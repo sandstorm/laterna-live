@@ -14,12 +14,12 @@ use crate::glm;
 use crate::texture::{Filter, PixelFormat, Texture, Wrap};
 use std::rc::Rc;
 
-const IRRADIANCE_VERT: &str = include_str!("../../shaders/ops/Ops.Gl.Pbr.PbrEnvironmentLight/att_irradiance.vert");
-const IRRADIANCE_FRAG: &str = include_str!("../../shaders/ops/Ops.Gl.Pbr.PbrEnvironmentLight/att_irradiance.frag");
-const PREFILTERING_VERT: &str = include_str!("../../shaders/ops/Ops.Gl.Pbr.PbrEnvironmentLight/att_prefiltering.vert");
-const PREFILTERING_FRAG: &str = include_str!("../../shaders/ops/Ops.Gl.Pbr.PbrEnvironmentLight/att_prefiltering.frag");
-const IBLLUT_VERT: &str = include_str!("../../shaders/ops/Ops.Gl.Pbr.PbrEnvironmentLight/att_IBLLUT.vert");
-const IBLLUT_FRAG: &str = include_str!("../../shaders/ops/Ops.Gl.Pbr.PbrEnvironmentLight/att_IBLLUT.frag");
+const IRRADIANCE_VERT: &str = shader!("ops/Ops.Gl.Pbr.PbrEnvironmentLight/att_irradiance.vert");
+const IRRADIANCE_FRAG: &str = shader!("ops/Ops.Gl.Pbr.PbrEnvironmentLight/att_irradiance.frag");
+const PREFILTERING_VERT: &str = shader!("ops/Ops.Gl.Pbr.PbrEnvironmentLight/att_prefiltering.vert");
+const PREFILTERING_FRAG: &str = shader!("ops/Ops.Gl.Pbr.PbrEnvironmentLight/att_prefiltering.frag");
+const IBLLUT_VERT: &str = shader!("ops/Ops.Gl.Pbr.PbrEnvironmentLight/att_IBLLUT.vert");
+const IBLLUT_FRAG: &str = shader!("ops/Ops.Gl.Pbr.PbrEnvironmentLight/att_IBLLUT.frag");
 
 /// Math.log(size) * 1.44269504088896340736 as JavaScript computes it (64 -> 5.999.., so 1 + floor = 6)
 fn mip_levels(size: f64) -> f64 {
@@ -416,35 +416,35 @@ impl Op for PbrEnvironmentLight {
 
 mod pbr_src {
     pub const VERT: [&str; 3] = [
-        include_str!("../../shaders/ops/Ops.Gl.Pbr.PbrMaterial/att_BasicPBR.vert"),
-        include_str!("../../shaders/ops/Ops.Gl.Pbr.PbrMaterial_v2/att_BasicPBR.vert"),
-        include_str!("../../shaders/ops/Ops.Gl.Pbr.PbrMaterial_v3/att_BasicPBR.vert"),
+        shader!("ops/Ops.Gl.Pbr.PbrMaterial/att_BasicPBR.vert"),
+        shader!("ops/Ops.Gl.Pbr.PbrMaterial_v2/att_BasicPBR.vert"),
+        shader!("ops/Ops.Gl.Pbr.PbrMaterial_v3/att_BasicPBR.vert"),
     ];
     pub const FRAG: [&str; 3] = [
-        include_str!("../../shaders/ops/Ops.Gl.Pbr.PbrMaterial/att_BasicPBR.frag"),
-        include_str!("../../shaders/ops/Ops.Gl.Pbr.PbrMaterial_v2/att_BasicPBR.frag"),
-        include_str!("../../shaders/ops/Ops.Gl.Pbr.PbrMaterial_v3/att_BasicPBR.frag"),
+        shader!("ops/Ops.Gl.Pbr.PbrMaterial/att_BasicPBR.frag"),
+        shader!("ops/Ops.Gl.Pbr.PbrMaterial_v2/att_BasicPBR.frag"),
+        shader!("ops/Ops.Gl.Pbr.PbrMaterial_v3/att_BasicPBR.frag"),
     ];
     pub const LIGHT_INCLUDES: [&str; 3] = [
-        include_str!("../../shaders/ops/Ops.Gl.Pbr.PbrMaterial/att_light_includes.frag"),
-        include_str!("../../shaders/ops/Ops.Gl.Pbr.PbrMaterial_v2/att_light_includes.frag"),
-        include_str!("../../shaders/ops/Ops.Gl.Pbr.PbrMaterial_v3/att_light_includes.frag"),
+        shader!("ops/Ops.Gl.Pbr.PbrMaterial/att_light_includes.frag"),
+        shader!("ops/Ops.Gl.Pbr.PbrMaterial_v2/att_light_includes.frag"),
+        shader!("ops/Ops.Gl.Pbr.PbrMaterial_v3/att_light_includes.frag"),
     ];
-    pub const LIGHT_HEAD: &str = include_str!("../../shaders/ops/Ops.Gl.Pbr.PbrMaterial/att_light_head.frag");
+    pub const LIGHT_HEAD: &str = shader!("ops/Ops.Gl.Pbr.PbrMaterial/att_light_head.frag");
     pub const BODY_POINT: [&str; 3] = [
-        include_str!("../../shaders/ops/Ops.Gl.Pbr.PbrMaterial/att_light_body_point.frag"),
-        include_str!("../../shaders/ops/Ops.Gl.Pbr.PbrMaterial_v2/att_light_body_point.frag"),
-        include_str!("../../shaders/ops/Ops.Gl.Pbr.PbrMaterial_v3/att_light_body_point.frag"),
+        shader!("ops/Ops.Gl.Pbr.PbrMaterial/att_light_body_point.frag"),
+        shader!("ops/Ops.Gl.Pbr.PbrMaterial_v2/att_light_body_point.frag"),
+        shader!("ops/Ops.Gl.Pbr.PbrMaterial_v3/att_light_body_point.frag"),
     ];
     pub const BODY_DIRECTIONAL: [&str; 3] = [
-        include_str!("../../shaders/ops/Ops.Gl.Pbr.PbrMaterial/att_light_body_directional.frag"),
-        include_str!("../../shaders/ops/Ops.Gl.Pbr.PbrMaterial_v2/att_light_body_directional.frag"),
-        include_str!("../../shaders/ops/Ops.Gl.Pbr.PbrMaterial_v3/att_light_body_directional.frag"),
+        shader!("ops/Ops.Gl.Pbr.PbrMaterial/att_light_body_directional.frag"),
+        shader!("ops/Ops.Gl.Pbr.PbrMaterial_v2/att_light_body_directional.frag"),
+        shader!("ops/Ops.Gl.Pbr.PbrMaterial_v3/att_light_body_directional.frag"),
     ];
     pub const BODY_SPOT: [&str; 3] = [
-        include_str!("../../shaders/ops/Ops.Gl.Pbr.PbrMaterial/att_light_body_spot.frag"),
-        include_str!("../../shaders/ops/Ops.Gl.Pbr.PbrMaterial_v2/att_light_body_spot.frag"),
-        include_str!("../../shaders/ops/Ops.Gl.Pbr.PbrMaterial_v3/att_light_body_spot.frag"),
+        shader!("ops/Ops.Gl.Pbr.PbrMaterial/att_light_body_spot.frag"),
+        shader!("ops/Ops.Gl.Pbr.PbrMaterial_v2/att_light_body_spot.frag"),
+        shader!("ops/Ops.Gl.Pbr.PbrMaterial_v3/att_light_body_spot.frag"),
     ];
 }
 

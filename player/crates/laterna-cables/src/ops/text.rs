@@ -174,8 +174,8 @@ fn text_mesh(b: &mut Builder, v3: bool) -> Box<dyn Op> {
 
     let mut s = Shader::new(
         "TextMesh",
-        include_str!("../../shaders/ops/Ops.Gl.Meshes.TextMesh_v2/att_textmesh.vert"),
-        include_str!("../../shaders/ops/Ops.Gl.Meshes.TextMesh_v2/att_textmesh.frag"),
+        shader!("ops/Ops.Gl.Meshes.TextMesh_v2/att_textmesh.vert"),
+        shader!("ops/Ops.Gl.Meshes.TextMesh_v2/att_textmesh.frag"),
     );
     s.add_uniform(Stage::Frag, "tex", UniformValue::Tex(0));
     s.add_uniform(Stage::Frag, "texMul", UniformValue::Tex(1));
@@ -455,8 +455,8 @@ pub fn text_texture_v6(b: &mut Builder) -> Box<dyn Op> {
 
     let mut s = Shader::new(
         "texttexture",
-        include_str!("../../shaders/ops/Ops.Gl.Textures.TextTexture_v6/att_text.vert"),
-        include_str!("../../shaders/ops/Ops.Gl.Textures.TextTexture_v6/att_text.frag"),
+        shader!("ops/Ops.Gl.Textures.TextTexture_v6/att_text.vert"),
+        shader!("ops/Ops.Gl.Textures.TextTexture_v6/att_text.frag"),
     );
     s.add_uniform(Stage::Frag, "tex", UniformValue::Tex(0));
     s.add_uniform(Stage::Vert, "aspect", UniformValue::F1(0.0));
@@ -992,8 +992,8 @@ pub fn text_texture_v5(b: &mut Builder) -> Box<dyn Op> {
     let out_lines = b.out_number("Num Lines");
     let shader = text_texture_shader(
         b,
-        include_str!("../../shaders/ops/Ops.Gl.Textures.TextTexture_v5/att_text.vert"),
-        include_str!("../../shaders/ops/Ops.Gl.Textures.TextTexture_v5/att_text.frag"),
+        shader!("ops/Ops.Gl.Textures.TextTexture_v5/att_text.vert"),
+        shader!("ops/Ops.Gl.Textures.TextTexture_v5/att_text.frag"),
     );
     Box::new(TextTextureV5 {
         draw_mesh, mesh_scale, size_mode, man_width, man_height, auto_height, text, auto_breaks, font, weight, font_size,
@@ -1227,8 +1227,8 @@ pub fn text_texture_v3(b: &mut Builder) -> Box<dyn Op> {
     b.e.set_num(out_aspect, 1.0);
     let shader = text_texture_shader(
         b,
-        include_str!("../../shaders/ops/Ops.Gl.Textures.TextTexture_v3/att_text.vert"),
-        include_str!("../../shaders/ops/Ops.Gl.Textures.TextTexture_v3/att_text.frag"),
+        shader!("ops/Ops.Gl.Textures.TextTexture_v3/att_text.vert"),
+        shader!("ops/Ops.Gl.Textures.TextTexture_v3/att_text.frag"),
     );
     Box::new(TextTextureV34 {
         v4: false, text, font, weight: None, maximize, font_size, line_distance, line_offset: None, debug: None, limit_lines,
@@ -1271,8 +1271,8 @@ pub fn text_texture_v4(b: &mut Builder) -> Box<dyn Op> {
     let out_lines = b.out_number("Num Lines");
     let shader = text_texture_shader(
         b,
-        include_str!("../../shaders/ops/Ops.Gl.Textures.TextTexture_v4/att_text.vert"),
-        include_str!("../../shaders/ops/Ops.Gl.Textures.TextTexture_v4/att_text.frag"),
+        shader!("ops/Ops.Gl.Textures.TextTexture_v4/att_text.vert"),
+        shader!("ops/Ops.Gl.Textures.TextTexture_v4/att_text.frag"),
     );
     Box::new(TextTextureV34 {
         v4: true, text, font, weight: Some(weight), maximize, font_size, line_distance, line_offset: Some(line_offset),

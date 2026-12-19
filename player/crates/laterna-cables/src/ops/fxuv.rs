@@ -7,7 +7,7 @@ use crate::cgl::{Shader, UniformValue};
 
 macro_rules! frag {
     ($op:literal, $file:literal) => {
-        include_str!(concat!("../../shaders/ops/", $op, "/", $file))
+        shader!("ops/", $op, "/", $file)
     };
 }
 

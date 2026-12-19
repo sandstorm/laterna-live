@@ -383,16 +383,16 @@ impl Op for ResetLights {
 // =============================================================================================
 // Ops.Gl.Phong.PhongMaterial_v7
 
-const PHONG_VERT: &str = include_str!("../../shaders/ops/Ops.Gl.Phong.PhongMaterial_v7/att_phong.vert");
-const PHONG_FRAG: &str = include_str!("../../shaders/ops/Ops.Gl.Phong.PhongMaterial_v7/att_phong.frag");
-const SNIPPET_HEAD: &str = include_str!("../../shaders/ops/Ops.Gl.Phong.PhongMaterial_v7/att_snippet_head.frag");
+const PHONG_VERT: &str = shader!("ops/Ops.Gl.Phong.PhongMaterial_v7/att_phong.vert");
+const PHONG_FRAG: &str = shader!("ops/Ops.Gl.Phong.PhongMaterial_v7/att_phong.frag");
+const SNIPPET_HEAD: &str = shader!("ops/Ops.Gl.Phong.PhongMaterial_v7/att_snippet_head.frag");
 
 fn phong_snippet(ty: &str) -> &'static str {
     match ty {
-        "spot" => include_str!("../../shaders/ops/Ops.Gl.Phong.PhongMaterial_v7/att_snippet_body_spot.frag"),
-        "ambient" => include_str!("../../shaders/ops/Ops.Gl.Phong.PhongMaterial_v7/att_snippet_body_ambient.frag"),
-        "directional" => include_str!("../../shaders/ops/Ops.Gl.Phong.PhongMaterial_v7/att_snippet_body_directional.frag"),
-        _ => include_str!("../../shaders/ops/Ops.Gl.Phong.PhongMaterial_v7/att_snippet_body_point.frag"),
+        "spot" => shader!("ops/Ops.Gl.Phong.PhongMaterial_v7/att_snippet_body_spot.frag"),
+        "ambient" => shader!("ops/Ops.Gl.Phong.PhongMaterial_v7/att_snippet_body_ambient.frag"),
+        "directional" => shader!("ops/Ops.Gl.Phong.PhongMaterial_v7/att_snippet_body_directional.frag"),
+        _ => shader!("ops/Ops.Gl.Phong.PhongMaterial_v7/att_snippet_body_point.frag"),
     }
 }
 
@@ -754,7 +754,7 @@ impl PhongMaterialV7 {
             head += &phong_head(i);
             if self.v6 && *ty == "ambient" {
                 // --- gl3 --- v6: the ambient light is not multiplied by baseColor
-                body += &include_str!("../../shaders/ops/Ops.Gl.Phong.PhongMaterial_v6/att_snippet_body_ambient.frag").replace("{{LIGHT_INDEX}}", &i.to_string());
+                body += &shader!("ops/Ops.Gl.Phong.PhongMaterial_v6/att_snippet_body_ambient.frag").replace("{{LIGHT_INDEX}}", &i.to_string());
             } else {
                 body += &phong_body(i, ty);
             }

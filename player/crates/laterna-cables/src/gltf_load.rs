@@ -889,8 +889,8 @@ impl Gltf {
                 title: "skin".into(),
                 name: "MODULE_VERTEX_POSITION",
                 priority: -2,
-                src_head_vert: include_str!("../shaders/ops/Ops.Gl.GLTF.GltfScene_v4/att_skin_head.vert").into(),
-                src_body_vert: include_str!("../shaders/ops/Ops.Gl.GLTF.GltfScene_v4/att_skin.vert").into(),
+                src_head_vert: shader!("ops/Ops.Gl.GLTF.GltfScene_v4/att_skin_head.vert").into(),
+                src_body_vert: shader!("ops/Ops.Gl.GLTF.GltfScene_v4/att_skin.vert").into(),
                 ..Default::default()
             });
             m.add_uniform(crate::cgl::Stage::Undeclared, "MOD_boneMats", UniformValue::M4Arr(vec![]));
@@ -1594,12 +1594,12 @@ impl Prim {
         let tex = md.tex.clone().unwrap();
         let modi = md.modifier.get_or_insert_with(|| {
             let mut m = crate::shadermod::ShaderModifier::new();
-            let body = if v5 { include_str!("../shaders/ops/Ops.Gl.GLTF.GltfScene_v5/att_targets.vert") } else { include_str!("../shaders/ops/Ops.Gl.GLTF.GltfScene_v4/att_targets.vert") };
+            let body = if v5 { shader!("ops/Ops.Gl.GLTF.GltfScene_v5/att_targets.vert") } else { shader!("ops/Ops.Gl.GLTF.GltfScene_v4/att_targets.vert") };
             m.add_module(crate::shadermod::ModuleDef {
                 title: "gltftarget".into(),
                 name: "MODULE_VERTEX_POSITION",
                 priority: -2,
-                src_head_vert: include_str!("../shaders/ops/Ops.Gl.GLTF.GltfScene_v5/att_targets_head.vert").into(),
+                src_head_vert: shader!("ops/Ops.Gl.GLTF.GltfScene_v5/att_targets_head.vert").into(),
                 src_body_vert: body.into(),
                 ..Default::default()
             });

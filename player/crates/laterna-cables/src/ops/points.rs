@@ -320,7 +320,7 @@ pub fn point_material_v6(b: &mut Builder) -> Box<dyn Op> {
         shader: 0,
     };
     b.out_object("shader");
-    let mut s = Shader::new("PointMaterial", include_str!("../../shaders/ops/Ops.Gl.Shader.PointMaterial_v6/att_pointmat.vert"), include_str!("../../shaders/ops/Ops.Gl.Shader.PointMaterial_v6/att_pointmat.frag"));
+    let mut s = Shader::new("PointMaterial", shader!("ops/Ops.Gl.Shader.PointMaterial_v6/att_pointmat.vert"), shader!("ops/Ops.Gl.Shader.PointMaterial_v6/att_pointmat.frag"));
     s.set_modules(&["MODULE_VERTEX_POSITION", "MODULE_COLOR", "MODULE_BEGIN_FRAG"]);
     s.define("MAKE_ROUND", "");
     for n in ["pointSize", "texPointSizeMul", "randomSize", "minPointSize"] {
@@ -504,9 +504,9 @@ fn point_material_v34(b: &mut Builder, v3: bool) -> Box<dyn Op> {
     };
     b.out_object("shader");
     let mut s = if v3 {
-        Shader::new("PointMaterial", include_str!("../../shaders/ops/Ops.Gl.Shader.PointMaterial_v3/att_pointmat.vert"), include_str!("../../shaders/ops/Ops.Gl.Shader.PointMaterial_v3/att_pointmat.frag"))
+        Shader::new("PointMaterial", shader!("ops/Ops.Gl.Shader.PointMaterial_v3/att_pointmat.vert"), shader!("ops/Ops.Gl.Shader.PointMaterial_v3/att_pointmat.frag"))
     } else {
-        Shader::new("PointMaterial", include_str!("../../shaders/ops/Ops.Gl.Shader.PointMaterial_v4/att_pointmat.vert"), include_str!("../../shaders/ops/Ops.Gl.Shader.PointMaterial_v4/att_pointmat.frag"))
+        Shader::new("PointMaterial", shader!("ops/Ops.Gl.Shader.PointMaterial_v4/att_pointmat.vert"), shader!("ops/Ops.Gl.Shader.PointMaterial_v4/att_pointmat.frag"))
     };
     s.set_modules(&["MODULE_VERTEX_POSITION", "MODULE_COLOR", "MODULE_BEGIN_FRAG"]);
     s.define("MAKE_ROUND", "");
@@ -655,7 +655,7 @@ pub fn point_material_v2(b: &mut Builder) -> Box<dyn Op> {
         shader: 0,
     };
     b.out_object("shader");
-    let mut s = Shader::new("PointMaterial", include_str!("../../shaders/ops/Ops.Gl.Shader.PointMaterial_v2/att_shader.vert"), include_str!("../../shaders/ops/Ops.Gl.Shader.PointMaterial_v2/att_shader.frag"));
+    let mut s = Shader::new("PointMaterial", shader!("ops/Ops.Gl.Shader.PointMaterial_v2/att_shader.vert"), shader!("ops/Ops.Gl.Shader.PointMaterial_v2/att_shader.frag"));
     s.set_modules(&["MODULE_VERTEX_POSITION", "MODULE_COLOR", "MODULE_BEGIN_FRAG"]);
     s.define("MAKE_ROUND", "");
     s.add_uniform(Stage::Undeclared, "pointSize", UniformValue::F1(0.0));
@@ -767,7 +767,7 @@ pub fn point_material_v1(b: &mut Builder) -> Box<dyn Op> {
         shader: 0,
     };
     b.out_object("shader");
-    let mut s = Shader::new("PointMaterial", include_str!("../../shaders/ops/Ops.Gl.Shader.PointMaterial/att_shader.vert"), include_str!("../../shaders/ops/Ops.Gl.Shader.PointMaterial/att_shader.frag"));
+    let mut s = Shader::new("PointMaterial", shader!("ops/Ops.Gl.Shader.PointMaterial/att_shader.vert"), shader!("ops/Ops.Gl.Shader.PointMaterial/att_shader.frag"));
     s.set_modules(&["MODULE_VERTEX_POSITION", "MODULE_COLOR", "MODULE_BEGIN_FRAG"]);
     s.define("MAKE_ROUND", "");
     for n in ["pointSize", "randomSize", "r", "g", "b", "a", "canvasWidth", "canvasHeight"] {
@@ -947,22 +947,22 @@ pub fn mesh_instancer_v4(b: &mut Builder) -> Box<dyn Op> {
         title: "Ops.Gl.MeshInstancer_v4".into(),
         name: "MODULE_VERTEX_POSITION",
         priority: -2,
-        src_head_vert: include_str!("../../shaders/ops/Ops.Gl.MeshInstancer_v4/att_instancer_head.vert").into(),
-        src_body_vert: include_str!("../../shaders/ops/Ops.Gl.MeshInstancer_v4/att_instancer_body.vert").into(),
+        src_head_vert: shader!("ops/Ops.Gl.MeshInstancer_v4/att_instancer_head.vert").into(),
+        src_body_vert: shader!("ops/Ops.Gl.MeshInstancer_v4/att_instancer_body.vert").into(),
         ..Default::default()
     });
     m.add_module(ModuleDef {
         title: "Ops.Gl.MeshInstancer_v4".into(),
         name: "MODULE_VERTEX_MODELVIEW",
-        src_body_vert: include_str!("../../shaders/ops/Ops.Gl.MeshInstancer_v4/att_billboard.vert").into(),
+        src_body_vert: shader!("ops/Ops.Gl.MeshInstancer_v4/att_billboard.vert").into(),
         ..Default::default()
     });
     m.add_module(ModuleDef {
         title: "Ops.Gl.MeshInstancer_v4".into(),
         name: "MODULE_COLOR",
         priority: -2,
-        src_head_frag: include_str!("../../shaders/ops/Ops.Gl.MeshInstancer_v4/att_instancer_head.frag").into(),
-        src_body_frag: include_str!("../../shaders/ops/Ops.Gl.MeshInstancer_v4/att_instancer_body.frag").into(),
+        src_head_frag: shader!("ops/Ops.Gl.MeshInstancer_v4/att_instancer_head.frag").into(),
+        src_body_frag: shader!("ops/Ops.Gl.MeshInstancer_v4/att_instancer_body.frag").into(),
         ..Default::default()
     });
     m.add_uniform(Stage::Vert, "MOD_scale", UniformValue::F1(1.0));

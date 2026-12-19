@@ -271,9 +271,9 @@ fn wireframe_geometry(src: &Geometry) -> Geometry {
 
 /// CGL shader library snippets (generated from cables by tools/vendor-shaders.ts).
 const SHADER_LIBS: [(&str, &str); 5] = [
-    ("CGL.BLENDMODES3", include_str!("../shaders/lib/blendmodes3.glsl")),
-    ("CGL.BLENDMODES", include_str!("../shaders/lib/blendmodes.glsl")),
-    ("CGL.LUMINANCE", include_str!("../shaders/lib/luminance.glsl")),
+    ("CGL.BLENDMODES3", shader!("lib/blendmodes3.glsl")),
+    ("CGL.BLENDMODES", shader!("lib/blendmodes.glsl")),
+    ("CGL.LUMINANCE", shader!("lib/luminance.glsl")),
     // cgl_shader_lib.js "CGL.RANDOM_TEX" (the texture is bound to unit 7 by the ops that use it)
     ("CGL.RANDOM_TEX", "\nUNI sampler2D CGLRNDTEX;\nfloat cgl_random(vec2 co)\n{\n    return texture(CGLRNDTEX,co*5711.0).r;\n}\nvec3 cgl_random3(vec2 co)\n{\n    return texture(CGLRNDTEX,co*5711.0).rgb;\n}"),
     // cgl_shader_lib.js "CGL.RANDOM_OLD"
@@ -1019,7 +1019,7 @@ impl Cgl {
             pbr_env_stack: vec![],
         };
         let default_frag = "\nIN vec2 texCoord;\n{{MODULES_HEAD}}\nvoid main()\n{\n    vec4 col=vec4(0.5,0.5,0.5,1.0);\n    {{MODULE_COLOR}}\n    outColor = col;\n}";
-        c.simple_shader = c.add_shader(Shader::new("simpleshader", include_str!("../shaders/default.vert"), default_frag));
+        c.simple_shader = c.add_shader(Shader::new("simpleshader", shader!("default.vert"), default_frag));
         c
     }
 

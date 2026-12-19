@@ -72,7 +72,7 @@ pub fn lambert_material(b: &mut Builder) -> Box<dyn Op> {
     let a = b.in_float("diffuse a", 1.0);
     let double_sided = b.in_bool("Double Sided", false);
     let next = b.out_trigger("next");
-    let mut s = Shader::new("LambertMaterial", include_str!("../../shaders/ops/Ops.Gl.Phong.LambertMaterial/att_lambert.vert"), include_str!("../../shaders/ops/Ops.Gl.Phong.LambertMaterial/att_lambert.frag"));
+    let mut s = Shader::new("LambertMaterial", shader!("ops/Ops.Gl.Phong.LambertMaterial/att_lambert.vert"), shader!("ops/Ops.Gl.Phong.LambertMaterial/att_lambert.frag"));
     s.define("NUM_LIGHTS", "1");
     let rgba = [r, g, bl, a];
     s.add_uniform(Stage::Undeclared, "color", UniformValue::F4(rgba.map(|p| b.e.num(p) as f32)));
@@ -138,7 +138,7 @@ pub fn lambert_material_v2(b: &mut Builder) -> Box<dyn Op> {
     let diffuse = b.in_texture("Diffuse Texture");
     let colorize = b.in_bool("Colorize Texture", false);
     let next = b.out_trigger("next");
-    let mut s = Shader::new("LambertMaterial", include_str!("../../shaders/ops/Ops.Gl.Phong.LambertMaterial_v2/att_lambert.vert"), include_str!("../../shaders/ops/Ops.Gl.Phong.LambertMaterial_v2/att_lambert.frag"));
+    let mut s = Shader::new("LambertMaterial", shader!("ops/Ops.Gl.Phong.LambertMaterial_v2/att_lambert.vert"), shader!("ops/Ops.Gl.Phong.LambertMaterial_v2/att_lambert.frag"));
     s.define("NUM_LIGHTS", "1");
     let rgba = [r, g, bl, a];
     s.add_uniform(Stage::Undeclared, "materialColor", UniformValue::F4(rgba.map(|p| b.e.num(p) as f32)));
@@ -336,7 +336,7 @@ pub fn matcap_material(b: &mut Builder) -> Box<dyn Op> {
     let tc_alpha = b.in_bool("Opacity TexCoords Transform", false);
     let discard = b.in_bool("Discard Transparent Pixels", false);
 
-    let mut s = Shader::new("MatCapMaterialNew", include_str!("../../shaders/ops/Ops.Gl.Shader.MatCapMaterial/att_matcap.vert"), include_str!("../../shaders/ops/Ops.Gl.Shader.MatCapMaterial/att_matcap.frag"));
+    let mut s = Shader::new("MatCapMaterialNew", shader!("ops/Ops.Gl.Shader.MatCapMaterial/att_matcap.vert"), shader!("ops/Ops.Gl.Shader.MatCapMaterial/att_matcap.frag"));
     s.add_uniform(Stage::Undeclared, "opacity", UniformValue::F1(1.0));
     s.set_modules(&["MODULE_VERTEX_POSITION", "MODULE_COLOR", "MODULE_BEGIN_FRAG"]);
     s.add_uniform(Stage::Undeclared, "texOffset", UniformValue::F2([0.0, 0.0]));
@@ -581,7 +581,7 @@ pub fn matcap_material_v3(b: &mut Builder) -> Box<dyn Op> {
     b.out_object("Shader");
     let alpha_src = b.in_string("Alpha Mask Source", "Luminance");
 
-    let mut s = Shader::new("MatCapMaterialNew3", include_str!("../../shaders/ops/Ops.Gl.Shader.MatCapMaterial_v3/att_matcap.vert"), include_str!("../../shaders/ops/Ops.Gl.Shader.MatCapMaterial_v3/att_matcap.frag"));
+    let mut s = Shader::new("MatCapMaterialNew3", shader!("ops/Ops.Gl.Shader.MatCapMaterial_v3/att_matcap.vert"), shader!("ops/Ops.Gl.Shader.MatCapMaterial_v3/att_matcap.frag"));
     s.add_uniform(Stage::Undeclared, "opacity", UniformValue::F1(1.0));
     s.add_uniform(Stage::Undeclared, "texMatcap", UniformValue::Tex(0));
     s.add_uniform(Stage::Undeclared, "texOffset", UniformValue::F2([0.0, 0.0]));
@@ -782,7 +782,7 @@ pub fn wireframe_material(b: &mut Builder) -> Box<dyn Op> {
     let fill = b.in_bool("fill", true);
     let width = b.in_float("width", 0.25);
     let opacity = b.in_float("opacity", 1.0);
-    let mut s = Shader::new("Wireframe Material", include_str!("../../shaders/ops/Ops.Gl.Shader.WireframeMaterial/att_wireframe.vert"), include_str!("../../shaders/ops/Ops.Gl.Shader.WireframeMaterial/att_wireframe.frag"));
+    let mut s = Shader::new("Wireframe Material", shader!("ops/Ops.Gl.Shader.WireframeMaterial/att_wireframe.vert"), shader!("ops/Ops.Gl.Shader.WireframeMaterial/att_wireframe.frag"));
     s.add_uniform(Stage::Undeclared, "width", UniformValue::F1(0.25));
     s.add_uniform(Stage::Undeclared, "opacity", UniformValue::F1(1.0));
     s.set_modules(&["MODULE_VERTEX_POSITION", "MODULE_COLOR", "MODULE_BEGIN_FRAG"]);
@@ -851,7 +851,7 @@ pub fn wireframe_material_v2(b: &mut Builder) -> Box<dyn Op> {
     let wire: Vec<PortId> = ["diffuse r", "diffuse g", "diffuse b", "diffuse A"].iter().map(|n| b.in_float(n, 1.0)).collect();
     let fill = b.in_bool("fill", true);
     let fill_col: Vec<PortId> = [("Fill R", 0.5), ("Fill G", 0.5), ("Fill B", 0.5), ("Fill A", 1.0)].iter().map(|(n, d)| b.in_float(n, *d)).collect();
-    let mut s = Shader::new("Wireframe Material", include_str!("../../shaders/ops/Ops.Gl.Shader.WireframeMaterial_v2/att_wireframe.vert"), include_str!("../../shaders/ops/Ops.Gl.Shader.WireframeMaterial_v2/att_wireframe.frag"));
+    let mut s = Shader::new("Wireframe Material", shader!("ops/Ops.Gl.Shader.WireframeMaterial_v2/att_wireframe.vert"), shader!("ops/Ops.Gl.Shader.WireframeMaterial_v2/att_wireframe.frag"));
     let uniforms: Vec<(&'static str, Vec<PortId>)> = vec![("width", vec![w]), ("aa", vec![aa]), ("colorFill", fill_col), ("colorWire", wire)];
     for (n, ports) in &uniforms {
         s.add_uniform(Stage::Undeclared, n, ports_uniform(b.e, ports));
@@ -1055,13 +1055,13 @@ const VDM_HEAD_FRAG: &str = "\nIN vec3 MOD_displHeightMapColor;\nvec3 MOD_map(ve
 const VDM_BODY_FRAG: &str = "\n#ifdef MOD_HEIGHTMAP_COLORIZE\n   col.rgb*=MOD_map( MOD_displHeightMapColor, 0.0,1.0 , MOD_colorizeMin,MOD_colorizeMax);\n#endif\n#ifdef MOD_DISPLACE_REMOVE_ZERO\n   if(MOD_displHeightMapColor.r==0.0)discard;\n#endif\n";
 
 pub fn vertex_displacement_map_v5(b: &mut Builder) -> Box<dyn Op> {
-    vertex_displacement_map(b, "Ops.Gl.ShaderEffects.VertexDisplacementMap_v5", include_str!("../../shaders/ops/Ops.Gl.ShaderEffects.VertexDisplacementMap_v5/att_vertdisplace_head.vert"), include_str!("../../shaders/ops/Ops.Gl.ShaderEffects.VertexDisplacementMap_v5/att_vertdisplace_body.vert"))
+    vertex_displacement_map(b, "Ops.Gl.ShaderEffects.VertexDisplacementMap_v5", shader!("ops/Ops.Gl.ShaderEffects.VertexDisplacementMap_v5/att_vertdisplace_head.vert"), shader!("ops/Ops.Gl.ShaderEffects.VertexDisplacementMap_v5/att_vertdisplace_body.vert"))
 }
 
 // --- gl3 ---
 /// v4: same ports and logic as v5, only the attachments differ (normalized Sobel normal, added to norm).
 pub fn vertex_displacement_map_v4(b: &mut Builder) -> Box<dyn Op> {
-    vertex_displacement_map(b, "Ops.Gl.ShaderEffects.VertexDisplacementMap_v4", include_str!("../../shaders/ops/Ops.Gl.ShaderEffects.VertexDisplacementMap_v4/att_vertdisplace_head.vert"), include_str!("../../shaders/ops/Ops.Gl.ShaderEffects.VertexDisplacementMap_v4/att_vertdisplace_body.vert"))
+    vertex_displacement_map(b, "Ops.Gl.ShaderEffects.VertexDisplacementMap_v4", shader!("ops/Ops.Gl.ShaderEffects.VertexDisplacementMap_v4/att_vertdisplace_head.vert"), shader!("ops/Ops.Gl.ShaderEffects.VertexDisplacementMap_v4/att_vertdisplace_body.vert"))
 }
 
 fn vertex_displacement_map(b: &mut Builder, title: &str, head_vert: &str, body_vert: &str) -> Box<dyn Op> {
@@ -1191,8 +1191,8 @@ pub fn perlin_area_deform_v4(b: &mut Builder) -> Box<dyn Op> {
         title: "Ops.Gl.ShaderEffects.PerlinAreaDeform_v4".into(),
         name: "MODULE_VERTEX_POSITION",
         priority: 6,
-        src_head_vert: include_str!("../../shaders/ops/Ops.Gl.ShaderEffects.PerlinAreaDeform_v4/att_perlindeform.vert").into(),
-        src_body_vert: include_str!("../../shaders/ops/Ops.Gl.ShaderEffects.PerlinAreaDeform_v4/att_perlindeform_body.vert").into(),
+        src_head_vert: shader!("ops/Ops.Gl.ShaderEffects.PerlinAreaDeform_v4/att_perlindeform.vert").into(),
+        src_body_vert: shader!("ops/Ops.Gl.ShaderEffects.PerlinAreaDeform_v4/att_perlindeform_body.vert").into(),
         ..Default::default()
     });
     let floats = [

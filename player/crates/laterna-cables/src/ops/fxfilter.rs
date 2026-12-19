@@ -7,7 +7,7 @@ use crate::engine::{Builder, Op};
 
 macro_rules! frag {
     ($op:literal, $file:literal) => {
-        include_str!(concat!("../../shaders/ops/", $op, "/", $file))
+        shader!("ops/", $op, "/", $file)
     };
 }
 
@@ -264,7 +264,7 @@ pub static ONE_PASS_BLUR: Spec = Spec {
 pub fn one_pass_blur(b: &mut Builder) -> Box<dyn Op> {
     let op = effect(b, &ONE_PASS_BLUR);
     let id = b.e.cgl.shaders.len() - 1;
-    let vert = include_str!("../../shaders/ops/Ops.Gl.ImageCompose.OnePassBlur/att_blur.vert");
+    let vert = shader!("ops/Ops.Gl.ImageCompose.OnePassBlur/att_blur.vert");
     let mut s = Shader::new(ONE_PASS_BLUR.name, vert, ONE_PASS_BLUR.frag);
     s.uniforms = std::mem::take(&mut b.e.cgl.shaders[id].uniforms);
     b.e.cgl.shaders[id] = s;

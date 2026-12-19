@@ -86,15 +86,15 @@ pub fn geometry_to_texture_v3(b: &mut Builder) -> Box<dyn Op> {
         title: "vert_Ops.Gl.Meshes.GeometryToTexture_v3".into(),
         name: "MODULE_VERTEX_POSITION",
         priority: 200,
-        src_head_vert: include_str!("../../shaders/ops/Ops.Gl.Meshes.GeometryToTexture_v3/att_vertpos_head.vert").into(),
-        src_body_vert: include_str!("../../shaders/ops/Ops.Gl.Meshes.GeometryToTexture_v3/att_vertpos.vert").into(),
+        src_head_vert: shader!("ops/Ops.Gl.Meshes.GeometryToTexture_v3/att_vertpos_head.vert").into(),
+        src_body_vert: shader!("ops/Ops.Gl.Meshes.GeometryToTexture_v3/att_vertpos.vert").into(),
         ..Default::default()
     });
     m.add_module(ModuleDef {
         title: "Ops.Gl.Meshes.GeometryToTexture_v3".into(),
         name: "MODULE_COLOR",
         src_head_frag: "IN vec3 MOD_pos;".into(),
-        src_body_frag: include_str!("../../shaders/ops/Ops.Gl.Meshes.GeometryToTexture_v3/att_fragpos.frag").into(),
+        src_body_frag: shader!("ops/Ops.Gl.Meshes.GeometryToTexture_v3/att_fragpos.frag").into(),
         ..Default::default()
     });
     m.add_uniform(Stage::Vert, "MOD_mul", UniformValue::F1(1.0));
@@ -387,7 +387,7 @@ pub fn point_cloud_from_texture(b: &mut Builder) -> Box<dyn Op> {
         title: "Ops.Gl.Meshes.PointCloudFromTexture".into(),
         name: "MODULE_VERTEX_POSITION",
         priority: -10,
-        src_body_vert: include_str!("../../shaders/ops/Ops.Gl.Meshes.PointCloudFromTexture/att_vertposbody.vert").into(),
+        src_body_vert: shader!("ops/Ops.Gl.Meshes.PointCloudFromTexture/att_vertposbody.vert").into(),
         ..Default::default()
     });
     m.add_uniform(Stage::Vert, "MOD_tex", UniformValue::Tex(0));

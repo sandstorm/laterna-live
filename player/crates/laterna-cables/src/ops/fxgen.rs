@@ -6,7 +6,7 @@ use crate::engine::{Builder, Op};
 
 macro_rules! frag {
     ($op:literal, $file:literal) => {
-        include_str!(concat!("../../shaders/ops/Ops.Gl.ImageCompose.", $op, "/", $file))
+        shader!("ops/Ops.Gl.ImageCompose.", $op, "/", $file)
     };
 }
 

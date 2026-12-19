@@ -16,11 +16,11 @@ use crate::texture::{Filter, PixelFormat, Texture, TextureEffect, Wrap};
 use std::cell::RefCell;
 use std::rc::Rc;
 
-const DEFAULT_VERT: &str = include_str!("../../shaders/default.vert");
+const DEFAULT_VERT: &str = shader!("default.vert");
 
 macro_rules! legacy_shader {
     ($op:literal, $file:literal) => {
-        include_str!(concat!("../../shaders/legacy/", $op, "/", $file))
+        shader!("legacy/", $op, "/", $file)
     };
 }
 
@@ -736,7 +736,7 @@ pub fn fullscreen_rectangle_v1(b: &mut Builder) -> Box<dyn Op> {
     let flip = [b.in_bool("Flip Y", false), b.in_bool("Flip X", false)];
     let texture = b.in_texture("Texture");
     let trigger = b.out_trigger("trigger");
-    let mut s = Shader::new("fullscreenrectangle", include_str!("../../shaders/ops/Ops.Gl.Meshes.FullscreenRectangle/att_shader.vert"), include_str!("../../shaders/ops/Ops.Gl.Meshes.FullscreenRectangle/att_shader.frag"));
+    let mut s = Shader::new("fullscreenrectangle", shader!("ops/Ops.Gl.Meshes.FullscreenRectangle/att_shader.vert"), shader!("ops/Ops.Gl.Meshes.FullscreenRectangle/att_shader.frag"));
     s.set_modules(&["MODULE_VERTEX_POSITION", "MODULE_COLOR", "MODULE_BEGIN_FRAG"]);
     s.add_uniform(Stage::Undeclared, "tex", UniformValue::Tex(0));
     s.add_uniform(Stage::Undeclared, "aspectTex", UniformValue::F1(0.0));
@@ -1106,7 +1106,7 @@ pub fn basic_material_v1(b: &mut Builder) -> Box<dyn Op> {
     b.in_trigger("render");
     let trigger = b.out_trigger("trigger");
     b.out_object("shader");
-    let mut s = Shader::new("BasicMaterial", include_str!("../../shaders/ops/Ops.Gl.Shader.BasicMaterial/att_shader.vert"), include_str!("../../shaders/ops/Ops.Gl.Shader.BasicMaterial/att_shader.frag"));
+    let mut s = Shader::new("BasicMaterial", shader!("ops/Ops.Gl.Shader.BasicMaterial/att_shader.vert"), shader!("ops/Ops.Gl.Shader.BasicMaterial/att_shader.frag"));
     s.set_modules(&["MODULE_VERTEX_POSITION", "MODULE_COLOR", "MODULE_BEGIN_FRAG"]);
     // default colour: Math.random() for r, g, b in port order
     let (r, g, bl) = (b.random(), b.random(), b.random());
@@ -1210,7 +1210,7 @@ pub fn copy_texture_v1(b: &mut Builder) -> Box<dyn Op> {
     for p in [alpha_method, greyscale, invert[0], invert[1], invert[2]] {
         b.hide(p);
     }
-    let mut s = Shader::new("copytexture", DEFAULT_VERT, include_str!("../../shaders/ops/Ops.Gl.Textures.CopyTexture/att_copytexture.frag"));
+    let mut s = Shader::new("copytexture", DEFAULT_VERT, shader!("ops/Ops.Gl.Textures.CopyTexture/att_copytexture.frag"));
     s.add_uniform(Stage::Frag, "tex", UniformValue::Tex(0));
     s.add_uniform(Stage::Frag, "texMask", UniformValue::Tex(1));
     let shader = b.e.cgl.add_shader(s);
@@ -1366,7 +1366,7 @@ impl Op for CopyTextureV1 {
 
 pub static CHROMATIC_ABERRATION_V1: Spec = Spec {
     name: "chromatic",
-    frag: include_str!("../../shaders/ops/Ops.Gl.ImageCompose.ChromaticAberration/att_chromatic.frag"),
+    frag: shader!("ops/Ops.Gl.ImageCompose.ChromaticAberration/att_chromatic.frag"),
     ports: &[P::Trigger("render"), P::Blend("Blend Mode"), P::Float("Amount", 1.0), P::Float("Pixel", 5.0), P::Float("Lens Distort", 0.0), P::Bool("Smooth", false), P::Texture("Mask"), P::OutTrigger("trigger")],
     uniforms: &[U::Tex("tex", 0), U::Computed("pixel"), U::Computed("onePixel"), U::Tex("texMask", 1), U::F("amount", "Amount"), U::F("lensDistort", "Lens Distort")],
     textures: &[(1, "Mask")],
@@ -1388,7 +1388,7 @@ pub static CHROMATIC_ABERRATION_V1: Spec = Spec {
 
 pub static GLITCH_NOISE_V1: Spec = Spec {
     name: "Ops.Gl.ImageCompose.Noise.GlitchNoise",
-    frag: include_str!("../../shaders/ops/Ops.Gl.ImageCompose.Noise.GlitchNoise/att_glitchnoise.frag"),
+    frag: shader!("ops/Ops.Gl.ImageCompose.Noise.GlitchNoise/att_glitchnoise.frag"),
     ports: &[
         P::Trigger("render"), P::Float("Amount", 1.0), P::Blend("Blend Mode"), P::Float("Seed", 0.5), P::Float("frequency", 1.0),
         P::Float("strength", 8.0), P::Float("Block size small x", 24.0), P::Float("Block size small y", 9.0), P::Float("Block size large x", 8.0),

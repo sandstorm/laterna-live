@@ -211,7 +211,7 @@ pub fn basic_material_v2(b: &mut Builder) -> Box<dyn Op> {
     b.in_trigger("render");
     let trigger = b.out_trigger("trigger");
     b.out_object("shader");
-    let mut s = Shader::new("basicmaterialnew", include_str!("../../shaders/ops/Ops.Gl.Shader.BasicMaterial_v2/att_basicmaterial.vert"), include_str!("../../shaders/ops/Ops.Gl.Shader.BasicMaterial_v2/att_basicmaterial.frag"));
+    let mut s = Shader::new("basicmaterialnew", shader!("ops/Ops.Gl.Shader.BasicMaterial_v2/att_basicmaterial.vert"), shader!("ops/Ops.Gl.Shader.BasicMaterial_v2/att_basicmaterial.frag"));
     s.set_modules(&["MODULE_VERTEX_POSITION", "MODULE_COLOR", "MODULE_BEGIN_FRAG"]);
     // default colour: Math.random() for r, g, b in port order
     let (r, g, bl) = (b.random(), b.random(), b.random());
@@ -303,7 +303,7 @@ pub fn basic_material_v3(b: &mut Builder) -> Box<dyn Op> {
     b.in_trigger("render");
     let trigger = b.out_trigger("trigger");
     b.out_object("shader");
-    let mut s = Shader::new("basicmaterial", include_str!("../../shaders/ops/Ops.Gl.Shader.BasicMaterial_v3/att_basicmaterial.vert"), include_str!("../../shaders/ops/Ops.Gl.Shader.BasicMaterial_v3/att_basicmaterial.frag"));
+    let mut s = Shader::new("basicmaterial", shader!("ops/Ops.Gl.Shader.BasicMaterial_v3/att_basicmaterial.vert"), shader!("ops/Ops.Gl.Shader.BasicMaterial_v3/att_basicmaterial.frag"));
     s.add_attribute("vec3", "vPosition", None);
     s.add_attribute("vec2", "attrTexCoord", None);
     s.add_attribute("vec3", "attrVertNormal", Some("norm"));

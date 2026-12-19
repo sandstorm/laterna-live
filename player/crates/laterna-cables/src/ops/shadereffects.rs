@@ -63,7 +63,7 @@ impl Op for ExplodeDividedMesh {
                 title: "Ops.Gl.ShaderEffects.ExplodeDividedMesh".into(),
                 name: "MODULE_VERTEX_POSITION".into(),
                 prefix: prefix.clone(),
-                src_head_vert: include_str!("../../shaders/ops/Ops.Gl.ShaderEffects.ExplodeDividedMesh/att_explode_divided_mesh.vert").into(),
+                src_head_vert: shader!("ops/Ops.Gl.ShaderEffects.ExplodeDividedMesh/att_explode_divided_mesh.vert").into(),
                 src_body_vert: BODY_VERT.into(),
                 ..Default::default()
             });
@@ -111,7 +111,7 @@ pub fn explode_divided_mesh_v2(b: &mut Builder) -> Box<dyn Op> {
     m.add_module(ModuleDef {
         title: "Ops.Gl.ShaderEffects.ExplodeDividedMesh_v2".into(),
         name: "MODULE_VERTEX_POSITION",
-        src_head_vert: include_str!("../../shaders/ops/Ops.Gl.ShaderEffects.ExplodeDividedMesh_v2/att_explode_divided_mesh.vert").into(),
+        src_head_vert: shader!("ops/Ops.Gl.ShaderEffects.ExplodeDividedMesh_v2/att_explode_divided_mesh.vert").into(),
         src_body_vert: BODY_VERT.into(),
         ..Default::default()
     });
@@ -206,8 +206,8 @@ pub fn color_area_v5(b: &mut Builder) -> Box<dyn Op> {
     m.add_module(ModuleDef {
         title: COLOR_AREA_TITLE.into(),
         name: "MODULE_COLOR",
-        src_head_frag: include_str!("../../shaders/ops/Ops.Gl.ShaderEffects.ColorArea_v5/att_colorarea_head.frag").into(),
-        src_body_frag: include_str!("../../shaders/ops/Ops.Gl.ShaderEffects.ColorArea_v5/att_colorarea.frag").into(),
+        src_head_frag: shader!("ops/Ops.Gl.ShaderEffects.ColorArea_v5/att_colorarea_head.frag").into(),
+        src_body_frag: shader!("ops/Ops.Gl.ShaderEffects.ColorArea_v5/att_colorarea.frag").into(),
         ..Default::default()
     });
     let vectors: Vec<(&'static str, Vec<PortId>)> = vec![
@@ -377,15 +377,15 @@ pub fn fresnel_glow(b: &mut Builder) -> Box<dyn Op> {
             title: "fresnelGlow".into(),
             name: "MODULE_VERTEX_POSITION",
             priority: 2,
-            src_head_vert: include_str!("../../shaders/ops/Ops.Gl.ShaderEffects.FresnelGlow/att_fresnel_head.vert").into(),
-            src_body_vert: include_str!("../../shaders/ops/Ops.Gl.ShaderEffects.FresnelGlow/att_fresnel_body.vert").into(),
+            src_head_vert: shader!("ops/Ops.Gl.ShaderEffects.FresnelGlow/att_fresnel_head.vert").into(),
+            src_body_vert: shader!("ops/Ops.Gl.ShaderEffects.FresnelGlow/att_fresnel_body.vert").into(),
             ..Default::default()
         },
         ModuleDef {
             title: "fresnelGlow".into(),
             name: "MODULE_COLOR",
-            src_head_frag: include_str!("../../shaders/ops/Ops.Gl.ShaderEffects.FresnelGlow/att_fresnel_head.frag").into(),
-            src_body_frag: include_str!("../../shaders/ops/Ops.Gl.ShaderEffects.FresnelGlow/att_fresnel_body.frag").into(),
+            src_head_frag: shader!("ops/Ops.Gl.ShaderEffects.FresnelGlow/att_fresnel_head.frag").into(),
+            src_body_frag: shader!("ops/Ops.Gl.ShaderEffects.FresnelGlow/att_fresnel_body.frag").into(),
             ..Default::default()
         },
     ];
@@ -405,7 +405,7 @@ pub fn transform_texture_coordinates(b: &mut Builder) -> Box<dyn Op> {
         title: "Ops.Gl.ShaderEffects.TransformTextureCoordinates".into(), // op.name: names only, never pixels
         name: "MODULE_VERTEX_POSITION",
         priority: -2,
-        src_body_vert: include_str!("../../shaders/ops/Ops.Gl.ShaderEffects.TransformTextureCoordinates/att_trans.vert").into(),
+        src_body_vert: shader!("ops/Ops.Gl.ShaderEffects.TransformTextureCoordinates/att_trans.vert").into(),
         ..Default::default()
     }];
     let uniforms = vec![("MOD_trans", Stage::Vert, vec![tx, ty]), ("MOD_scale", Stage::Vert, vec![sx, sy]), ("MOD_rot", Stage::Vert, vec![rot])];

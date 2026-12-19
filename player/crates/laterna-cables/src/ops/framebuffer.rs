@@ -9,7 +9,7 @@ use crate::texture::{Filter, PixelFormat, Texture, TextureEffect, Wrap};
 use std::cell::RefCell;
 use std::rc::Rc;
 
-const DEFAULT_VERT: &str = include_str!("../../shaders/default.vert");
+const DEFAULT_VERT: &str = shader!("default.vert");
 
 
 // ---------------------------------------------------------------------------------------------
@@ -348,7 +348,7 @@ pub fn copy_texture_v3(b: &mut Builder) -> Box<dyn Op> {
     for p in [alpha_method, greyscale, invert[0], invert[1], invert[2]] {
         b.hide(p);
     }
-    let mut s = Shader::new("copytexture", DEFAULT_VERT, include_str!("../../shaders/ops/Ops.Gl.Textures.CopyTexture_v3/att_copytexture.frag"));
+    let mut s = Shader::new("copytexture", DEFAULT_VERT, shader!("ops/Ops.Gl.Textures.CopyTexture_v3/att_copytexture.frag"));
     s.add_uniform(Stage::Frag, "tex", UniformValue::Tex(0));
     s.add_uniform(Stage::Frag, "texMask", UniformValue::Tex(1));
     let shader = b.e.cgl.add_shader(s);

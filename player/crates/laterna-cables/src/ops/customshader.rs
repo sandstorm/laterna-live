@@ -5,7 +5,7 @@ use crate::cgl::{Shader, ShaderId, Stage, UniformValue};
 use crate::engine::{Builder, Dir, Engine, Kind, Op, OpId, PortId, Value};
 
 const DEFAULT_FRAG: &str = "\nIN vec2 texCoord;\n{{MODULES_HEAD}}\nvoid main()\n{\n    vec4 col=vec4(0.5,0.5,0.5,1.0);\n    {{MODULE_COLOR}}\n    outColor = col;\n}";
-const DEFAULT_VERT: &str = include_str!("../../shaders/default.vert");
+const DEFAULT_VERT: &str = shader!("default.vert");
 const TEX_SLOT_OFF: i32 = 7;
 const BLACKLIST: [&str; 7] = ["modelMatrix", "viewMatrix", "normalMatrix", "mvMatrix", "projMatrix", "inverseViewMatrix", "camPos"];
 

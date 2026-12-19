@@ -14,11 +14,11 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
-const DEFAULT_VERT: &str = include_str!("../../shaders/default.vert");
+const DEFAULT_VERT: &str = shader!("default.vert");
 
 macro_rules! frag {
     ($op:literal, $file:literal) => {
-        include_str!(concat!("../../shaders/ops/", $op, "/", $file))
+        shader!("ops/", $op, "/", $file)
     };
 }
 
@@ -670,7 +670,7 @@ pub fn fullscreen_rectangle_v2(b: &mut Builder) -> Box<dyn Op> {
     let flip = [b.in_bool("Flip Y", false), b.in_bool("Flip X", false)];
     let texture = b.in_texture("Texture");
     let trigger = b.out_trigger("trigger");
-    let mut s = Shader::new("fullscreenrectangle", include_str!("../../shaders/ops/Ops.Gl.Meshes.FullscreenRectangle_v2/att_shader.vert"), include_str!("../../shaders/ops/Ops.Gl.Meshes.FullscreenRectangle_v2/att_shader.frag"));
+    let mut s = Shader::new("fullscreenrectangle", shader!("ops/Ops.Gl.Meshes.FullscreenRectangle_v2/att_shader.vert"), shader!("ops/Ops.Gl.Meshes.FullscreenRectangle_v2/att_shader.frag"));
     s.set_modules(&["MODULE_VERTEX_POSITION", "MODULE_COLOR", "MODULE_BEGIN_FRAG"]);
     s.add_uniform(Stage::Frag, "tex", UniformValue::Tex(0));
     s.add_uniform(Stage::Vert, "texScale", UniformValue::F2([1.0, 1.0]));

@@ -12,6 +12,13 @@ use laterna_core::png;
 #[cfg(feature = "video")]
 use laterna_core::video;
 
+/// The text of a file under the crate's `shaders/` folder (`include_str!`), wherever the including module sits
+macro_rules! shader {
+    ($($part:expr),+ $(,)?) => {
+        include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/shaders/", $($part),+))
+    };
+}
+
 pub mod anim;
 pub mod cgl;
 pub mod engine;
