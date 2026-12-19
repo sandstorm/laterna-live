@@ -2,88 +2,125 @@
 
 **Tempo, bar and band levels from sound.**
 
-This is a pure (side-effect-free) algorithm.
+This is a pure (side-effect-free) algorithm: it does not open the sound card, read files or keep a clock. You hand it
+samples and times; it hands back numbers.
 
-## Core Idea
+## Sound, briefly
+
+A sound card delivers sound as **samples**: numbers between -1.0 and 1.0 that say where the speaker membrane is, many
+thousand times per second. 48 kHz means 48,000 samples per second. Mono means one number per moment (for stereo,
+average left and right first).
 
 ```
- audio input (mono f32, e.g. 48 kHz)
-      │
-      ├──── every block ─────► Detector ──► levels [bass, mid, high, all] 0..1, hits (kicks)
-      │                                      fast, cheap: drives values that pulse with the sound
-      │
-      └── last 12 s (MEMORY) ─► Net ──────► Estimate { bpm, ago, confidence, in_bar }
-          about once a second   (Beat This!     slow (0.1–0.2 s), so on a thread of the caller
-                                 network)              │
-                                                       ▼
-                         TAP, ×2, ÷2, RESYNC ──► Tempo ──► Grid { bpm, at, beat }
-                         (from the user)         trusts an estimate        │
-                                                 only when it is clear     ▼
-                                                                  grid.beat(t): beat position at t
-                                                                  (0, 4, 8 … = the one; 3.5 = between beats 4 and 1)
+samples:  [ 0.00, 0.12, 0.31, 0.27, 0.05, -0.18, -0.33, -0.21, … ]   Vec<f32>, 48,000 per second
+
+   0.3 ┤   ▄▆▅
+   0.0 ┼─▂▄█  ▀▃─────▁▂      one swing of a sound wave, drawn from samples like the ones above
+  -0.3 ┤        ▀▇▆
+       └──────────────► time (about 1 ms)
 ```
 
-## Input
-
-The crate does not open the sound card: you read samples from wherever you get them (cpal, a file, a test) and
-hand them over. Two calls take sound, each at its own pace:
-
-- **`detector.push(&samples, attack_s, release_s)`**: whenever new samples arrived, any number of them (mono
-  `f32`, at the rate given to `Detector::new(rate)`). The detector collects them and analyses every 10 ms of
-  sound (1024-sample window), however big your blocks are. The switcher polls its audio input every 5 ms and
-  pushes what came since the last time.
-- **`net.estimate(&last_12_s, rate, tempo.known())`**: about once a second, the last `MEMORY` (12) seconds of the
-  same samples. It takes 0.1–0.2 s, so call it on a thread of its own; the switcher hands the copy over a channel.
-- **Time** as seconds on your clock (`now`: when the newest sample came; `t`: the frame's time). The crate has no
-  clock of its own.
-- **The user**, optional: `tempo.tap(now)`, `set(now, bpm)`, `scale(now, 2.0 | 0.5)`, `resync(now)` (now is the one).
-
-## Output
-
-- **`detector.levels`**: `[bass, mid, high, all]`, each 0..1 of the loudest of the last seconds.
-  **`detector.hits`**: how many hits (kicks) each band had so far; count the difference to react to one.
-- **`Estimate { bpm, ago, confidence, in_bar }`** from the network: tempo, seconds since the last beat it heard,
-  how sure it is, which beat of the bar that was.
-- **`tempo.grid`**: `Some(Grid { bpm, at, beat })` once a tempo is trusted. `grid.beat(t)` is the beat position at
-  any time `t`: whole numbers are beats, multiples of 4 the one. `tempo.confidence` says how sure the last
-  estimate was.
-
-## Example: beat and levels from an audio input
+The sound card hands them over in **blocks**, e.g. 480 samples (10 ms) at a time. In Rust that is a `&[f32]`:
 
 ```rust
-use laterna_algo_beat::{Detector, Net, Tempo, MEMORY};
+// What a block looks like: 10 ms of a 100 Hz tone at 48 kHz (in reality it comes from cpal, a file, …)
+let rate = 48000.0;
+let block: Vec<f32> = (0..480).map(|i| (i as f32 / rate * 100.0 * std::f32::consts::TAU).sin() * 0.5).collect();
+```
 
-// Setup. Net::new loads the compiled-in network; it fails only when the model does not load.
-let net = Net::new()?;
-let mut tempo = Tempo::default(); // auto: follows what the network hears
-let mut detector = Detector::new(48000.0);
-let mut memory: Vec<f32> = Vec::new(); // the last MEMORY seconds, for the network
+In the switcher, `laterna-base-media`'s audio input collects the samples, and the beat thread
+(`player/src/live/beat.rs`) takes what arrived every 5 ms and passes it on.
 
-// For every block of samples from the sound card (e.g. 480 samples = 10 ms):
-detector.push(&block, 0.01, 0.3); // attack 10 ms, release 300 ms
+## Core Idea: two separate tools
+
+The crate has **two independent parts**. They share nothing but the samples you give them; use one, the other or both.
+
+```
+ samples (blocks)
+   │
+   ├── every block ─────► A  Detector::push ──► levels [bass, mid, high, all]  0..1
+   │                                         └► hits   [counts]  (kicks, snares)
+   │
+   └── last 12 s, 1×/s ─► B  Net::estimate ──► Tempo::heard ──► tempo.grid ──► grid.beat(t)
+                             (neural net,       (trusts it or     (bpm + where     (beat position
+                              0.1–0.2 s)         not; TAP, ×2)     beat 0 was)      at any time t)
+```
+
+- **A** answers "how loud is it right now?" Fast and cheap. Good for values that pulse with the sound.
+- **B** answers "where in the beat are we?" Slow to find, then cheap to ask: `grid.beat(t)` is plain arithmetic,
+  so every frame can ask it.
+
+## A: levels and hits (`Detector`)
+
+Input: samples, as often as you get them, in any block size.
+
+```rust
+use laterna_algo_beat::Detector;
+
+let mut detector = Detector::new(48000.0); // the sample rate of what you will push
+// whenever a block arrived:
+detector.push(&block, 0.01, 0.3); // attack 10 ms (rise), release 300 ms (fall back)
+```
+
+Output: two fields, read whenever you like.
+
+```rust
+let [bass, mid, high, all] = detector.levels; // f32, 0..1: 1 = as loud as the loudest of the last seconds
+let hits_before = detector.hits;               // [i64; 4]: how many hits (sudden rises: kicks, snares) so far
+detector.push(&block, 0.01, 0.3);
+if detector.hits[0] > hits_before[0] {
+    println!("kick! bass now {:.2}", detector.levels[0]); // e.g. flash the screen
+}
+```
+
+Bands: bass 30–150 Hz, mid 150–2000 Hz, high 2–12 kHz, all 30 Hz–12 kHz.
+
+## B: the beat (`Net` → `Tempo` → `Grid`)
+
+Input: the **last 12 seconds** (`MEMORY`) of the same samples, about once a second, and the time on your clock.
+The crate keeps no sound itself: live, you keep a rolling 12 s (below); for a file, pass any 12 s of it directly.
+
+```rust
+use laterna_algo_beat::{Net, Tempo, MEMORY};
+
+let net = Net::new()?;            // loads the compiled-in network (about 10 MB)
+let mut tempo = Tempo::default(); // follows what the network hears
+
+// keep the last 12 s of samples:
+let mut memory: Vec<f32> = Vec::new();
 memory.extend_from_slice(&block);
 let keep = (MEMORY * 48000.0) as usize;
 if memory.len() > keep {
     memory.drain(..memory.len() - keep);
 }
-let [bass, _mid, _high, _all] = detector.levels; // 0..1, e.g. scale a shape with bass
 
-// About once a second (the switcher does this on a thread of its own: it takes 0.1–0.2 s).
-// `now` is the time of the newest sample, in seconds on your clock.
-let estimate = net.estimate(&memory, 48000.0, tempo.known());
-tempo.heard(estimate, now);
+// about once a second; it takes 0.1–0.2 s, so do it on a thread of its own.
+// `now` = when the newest sample came, in seconds on your clock.
+let estimate = net.estimate(&memory, 48000.0, tempo.known()); // Option<Estimate>
+tempo.heard(estimate, now); // takes it only when it is clear (confidence)
 
-// The operator taps the tempo or says where the one is:
+// the user can help: TAP, ×2 / ÷2, "now is the one"
 tempo.tap(now);
+tempo.scale(now, 2.0);
 tempo.resync(now);
+```
 
-// Per frame, at the frame's time t:
+Output: `tempo.grid`, once a tempo is trusted (`None` before). Ask it at any time `t`:
+
+```rust
 if let Some(grid) = tempo.grid {
-    let beat = grid.beat(t); // 12.25 = a quarter after the 13th beat
-    let pulse = 1.0 - beat.fract(); // 1 on the beat, falling to 0 before the next
-    let on_the_one = beat.rem_euclid(4.0) < 1.0; // first beat of the bar
-    println!("{:.1} bpm, beat {:.2}, pulse {:.2}, one {}", grid.bpm, beat, pulse, on_the_one);
+    let beat = grid.beat(t);                     // f64: 0.0, 1.0, 2.0 … are beats; 12.25 = a quarter after beat 12
+    let pulse = 1.0 - beat.fract();              // 1 on the beat, falling to 0 just before the next
+    let first_of_bar = beat.rem_euclid(4.0) < 1.0; // beats 0, 4, 8 … are "the one"
+    println!("{:.1} bpm, beat {:.2}, pulse {:.2}, one {}", grid.bpm, beat, pulse, first_of_bar);
 }
 ```
 
-The network files are compiled in (`include_bytes!`, about 10 MB).
+```
+beat(t):  0.0      1.0      2.0      3.0      4.0      5.0  …
+          │ one    │        │        │        │ one    │
+pulse:    █▆▄▂     █▆▄▂     █▆▄▂     █▆▄▂     █▆▄▂     █▆▄▂
+```
+
+`tempo.confidence` (0..1) says how sure the last estimate was. The network is "Beat This!" (small model, MIT; see
+`models/README.md`); its inference runs on two compute threads that `rten` owns.
