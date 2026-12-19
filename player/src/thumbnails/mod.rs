@@ -12,7 +12,7 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use laterna_core::show::catalog::Scene;
-use laterna_core::api::handle::Handle;
+use laterna_core::api::handle::SwitcherHandle;
 use laterna_core::api::me_view::MeView;
 use laterna_core::show::config::MeName;
 
@@ -44,7 +44,7 @@ impl Drop for Thumbnails {
 }
 
 /// `mes`: the MEs' names and sizes; `show`: what they are doing.
-pub fn start(root: PathBuf, mes: Vec<(MeName, (i32, i32))>, show: Handle) -> Thumbnails {
+pub fn start(root: PathBuf, mes: Vec<(MeName, (i32, i32))>, show: SwitcherHandle) -> Thumbnails {
     let stop = Arc::new(AtomicBool::new(false));
     let st = stop.clone();
     let thread = std::thread::Builder::new().name("screenshots".into()).spawn(move || run(&root, &mes, &show, &st)).ok();
@@ -65,7 +65,7 @@ fn busy(v: &MeView) -> bool {
 }
 
 /// Until no ME was busy for QUIET; false: stopped meanwhile.
-fn wait_quiet(show: &Handle, stop: &AtomicBool) -> bool {
+fn wait_quiet(show: &SwitcherHandle, stop: &AtomicBool) -> bool {
     let mut since = Instant::now();
     while since.elapsed() < QUIET {
         if !wait(Duration::from_millis(250), stop) {
@@ -89,7 +89,7 @@ fn gave_none(patch: &Path) -> bool {
     matches!((time(&patch.with_file_name(NONE)), time(patch)), (Some(none), Some(patch)) if none >= patch)
 }
 
-fn run(root: &Path, mes: &[(MeName, (i32, i32))], show: &Handle, stop: &AtomicBool) {
+fn run(root: &Path, mes: &[(MeName, (i32, i32))], show: &SwitcherHandle, stop: &AtomicBool) {
     // laterna-render, next to this executable (laterna:build puts both into target/release)
     let Some(exe) = std::env::current_exe().ok().and_then(|e| Some(e.parent()?.join("laterna-render"))) else { return };
     if !wait(AFTER, stop) {

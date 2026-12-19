@@ -46,8 +46,8 @@ assert!(serde_json::from_value::<Animation>(json!({"mode": "beat", "curve": "wob
          ShowState (state.json) ── State (owns it while the show runs: change(), PerFrame for the MEs)
          banks, hue, Costs
                                   │
- api/    Handle::send(Command) ───┼──► Owner::commands()      (whatever plays the show)
-         Handle::snapshot()  ◄────┴─── Owner::publish(Snapshot { mes: [MeSnapshot { view: MeView }], state, answers, .. })
+ api/    SwitcherHandle::send(Command) ───┼──► CommandInbox::commands()      (whatever plays the show)
+         SwitcherHandle::snapshot()  ◄────┴─── CommandInbox::publish(Snapshot { mes: [MeSnapshot { view: MeView }], state, answers, .. })
          (a command with a RequestId ──► its Answered { id, answer } in Snapshot::answers)
                                   │
  ports/  SourceLoader   scenes ──► Box<dyn Source>          Store        ShowState kept
@@ -107,19 +107,19 @@ use std::sync::Arc;
 use std::time::Duration;
 
 fn main() {
-    // One pair: the Handle goes to every control surface, the Owner to what plays the show.
-    let (handle, owner) = handle::pair();
+    // One pair: the SwitcherHandle goes to every control surface, the CommandInbox to what plays the show.
+    let (handle, inbox) = handle::pair();
 
     // A control surface cues a scene on ME 0 and takes it.
     handle.send(Command::Me(MeId(0), MeCommand::Cue(SceneId("led/01-waves".into()))));
     handle.send(Command::Me(MeId(0), MeCommand::Cut));
 
     // The playing side takes the commands in a batch and publishes what it did.
-    let first = owner.wait(Duration::from_millis(10));
-    let taken: Vec<Command> = first.into_iter().chain(owner.commands()).collect();
+    let first = inbox.wait(Duration::from_millis(10));
+    let taken: Vec<Command> = first.into_iter().chain(inbox.commands()).collect();
     let view = MeView { program: Some(OnProgram { scene: "led/01-waves".into(), render_time: Duration::ZERO }), ..Default::default() };
     let me = MeSnapshot { name: "LED".into(), size: (768, 256), view: Arc::new(view), ..Default::default() };
-    owner.publish(Snapshot { mes: vec![me], state: Arc::new(ShowState::default()), ..Default::default() });
+    inbox.publish(Snapshot { mes: vec![me], state: Arc::new(ShowState::default()), ..Default::default() });
 
     // The surface reads the new moment whole.
     println!("{} commands; on air: {:?}", taken.len(), handle.snapshot().mes[0].view.program);

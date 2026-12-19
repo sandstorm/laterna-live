@@ -5,7 +5,7 @@ cables.gl patches, ISF and Shadertoy shaders, and ships a conformance suite that
 against the real cables runtime in headless Chrome. Read README.md (what exists), TODO.md (what's next),
 docs/protocol.md (frame protocol + laterna-render's CLI contract). `docs/` is curated by a person; `docs/agent-notes/` holds dated notes written by agents, never updated (handoff-2026-12.md: decisions, history, gotchas; restructure-2026-12-19.md: the restructuring in progress). New agent write-ups go to `docs/agent-notes/`.
 
-## Owner preferences (keep these)
+## CommandInbox preferences (keep these)
 
 - Maximum runtime performance: native ops in Rust, **no JavaScript engine** in the player, no Electron/web shell.
   The cables editor UI stays in the browser.
@@ -122,7 +122,7 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
     `costs`), `api/` (`command::Command` in, scenes by `SceneId`; `snapshot::Snapshot` out with its plain views
     (`me_view::MeView`, `BeatView`, …); `answer`: a command that has an answer carries a `RequestId`, its answer comes out in
     `Snapshot::answers`, the latest per kind; `wizard`: the DeckLink setup's question in the snapshot, `SetupView`;
-    `handle::Handle`: send never blocks, the snapshot is swapped whole; no reply channels), `ports/`
+    `handle::SwitcherHandle`: send never blocks, the snapshot is swapped whole; no reply channels), `ports/`
     (`SourceLoader`: scenes to `Source`; `OutputFactory` + `Output`, `OutputError`: retry, reopen, give up;
     `retire_on_thread`; `DisplayRefreshes`; `Store`: the state; `ConfigStore`: show.json; `Windows`: output windows,
     answered by `OutputCommand::WindowShown` / `Displays`), `testing/` (`MemoryStore`, `MemoryConfig`,

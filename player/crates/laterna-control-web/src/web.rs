@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use laterna_core::api::answer::RequestId;
 use laterna_core::api::command::{Command, OutputCommand, RouteAnswer, SetupRequest};
-use laterna_core::api::handle::Handle;
+use laterna_core::api::handle::SwitcherHandle;
 use laterna_core::api::snapshot::Snapshot;
 use parking_lot::Mutex;
 
@@ -18,7 +18,7 @@ use crate::Config;
 /// What every request works with.
 pub(crate) struct Web {
     pub(crate) config: Config,
-    pub(crate) show: Handle,
+    pub(crate) show: SwitcherHandle,
     pub(crate) images: ImageLibrary,
     /// Operate with its socket's port and the PIN in it
     pub(crate) operate: String,

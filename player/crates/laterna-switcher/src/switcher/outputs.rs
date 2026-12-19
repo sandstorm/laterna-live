@@ -3,7 +3,7 @@
 
 use laterna_core::api::answer::RequestId;
 use laterna_core::api::command::{Command, IdentifyAsk, MeId, OutputCommand, RouteAnswer, RouteRequest, SetupRequest, WindowCommand};
-use laterna_core::api::handle::Handle;
+use laterna_core::api::handle::SwitcherHandle;
 use laterna_core::api::snapshot::OutputWindow;
 use laterna_core::show::config::MeName;
 use laterna_core::show::settings::AlwaysOnTop;
@@ -57,7 +57,7 @@ impl Desk {
         if let Some(windows) = &plan.windows {
             self.windows = windows.clone();
         }
-        let (routing, show, answers, shared) = (self.routing.clone(), self.owner.handle(), self.answers.clone(), self.shared.clone());
+        let (routing, show, answers, shared) = (self.routing.clone(), self.inbox.handle(), self.answers.clone(), self.shared.clone());
         std::thread::spawn(move || {
             let mut answer = routing::put_routes(&routing, &plan.routes, &plan.configs);
             if answer.error.is_none() || answer.partly {
@@ -144,7 +144,7 @@ impl Desk {
 }
 
 /// Opens or closes the output windows whose state or display a routing changed.
-fn show_windows(show: &Handle, windows: &[OutputWindow], before: &[OutputWindow]) {
+fn show_windows(show: &SwitcherHandle, windows: &[OutputWindow], before: &[OutputWindow]) {
     for (i, window) in windows.iter().enumerate() {
         if (window.open, window.display) != (before[i].open, before[i].display) {
             let display = window.display.filter(|_| window.has);

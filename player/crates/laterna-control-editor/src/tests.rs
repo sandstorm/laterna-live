@@ -31,7 +31,7 @@ fn zlib_stored(data: &[u8]) -> Vec<u8> {
 }
 
 /// Needs the built editor (.deps/editor): skipped without it.
-fn ctx(root: &Path) -> Option<(Ctx, laterna_core::api::handle::Owner)> {
+fn ctx(root: &Path) -> Option<(Ctx, laterna_core::api::handle::CommandInbox)> {
     let deps = EditorDeps::find().ok()?;
     let ops = OpCatalog::load(&deps.cables_src, HashSet::from(["Ops.Math.Sum".to_string()])).unwrap();
     let (show, owner) = laterna_core::api::handle::pair();

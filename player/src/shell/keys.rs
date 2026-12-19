@@ -39,7 +39,7 @@ pub(super) enum KeyAction {
 impl Shell {
     /// A key pressed in a window.
     pub(super) fn key(&mut self, k: KeyAction) {
-        let Some(handle) = self.handle.clone() else { return };
+        let Some(handle) = self.switcher.clone() else { return };
         let s = handle.snapshot();
         let n = s.mes.len();
         if n == 0 {

@@ -30,10 +30,10 @@ assert_eq!(device::encode(&Led::Pad { row: 7, col: 0, light: Light::On(Colour::R
 ## Core Idea
 
 ```
-  MIDI in ──► device.rs ──► Input ──► layout/input.rs: Layout::input ──► Command ──► Handle::send
+  MIDI in ──► device.rs ──► Input ──► layout/input.rs: Layout::input ──► Command ──► SwitcherHandle::send
                 (parse)                (+ pickup.rs: the faders)            (CUT, cue, a value, …)
   every 15 ms:
-  Handle::snapshot() ──► Layout::tick        ──► Command (a preset pad held 0.6 s: store)
+  SwitcherHandle::snapshot() ──► Layout::tick        ──► Command (a preset pad held 0.6 s: store)
                      ├─► Layout::controller  ──► ControllerView ──► Command::Show (when it changed)
                      └─► Layout::leds        ──► Led ──► device.rs: Device::show (encode, changes only) ──► MIDI out
 ```
@@ -50,7 +50,7 @@ value jump. Until then `ControllerView` says where it is.
 ## Input
 
 ```rust
-let (handle, owner) = laterna_core::api::handle::pair(); // or a running show's Handle
+let (handle, inbox) = laterna_core::api::handle::pair(); // or a running show's SwitcherHandle
 let apc = laterna_control_apc::start(handle); // looks for the device every 2 s
 // … the show runs …
 drop(apc); // stops, the device goes dark
@@ -63,7 +63,7 @@ The device may come and go while it runs (the log says so: "controller: APC mini
 ```rust
 use laterna_core::api::command::{Command, ShowCommand};
 
-for c in owner.commands() {
+for c in inbox.commands() {
     match c {
         Command::Me(me, c) => {}     // the active ME: Cut, Auto, Cue(id), Program(id), Key(k, Arm(id) | Auto), Brightness(0..1)
         Command::Values(id, c) => {} // the SEL scene: Set, Hue, CycleAnimation, StorePreset(1..), RecallPreset(1..), Randomize, Reset
@@ -86,11 +86,11 @@ use laterna_core::api::handle;
 use laterna_core::api::snapshot::{MeSnapshot, Snapshot};
 
 let (show, owner) = handle::pair();
-// what the controller shows: one ME "LED", no scenes (an Owner publishes the whole show, every frame)
-owner.publish(Snapshot { mes: vec![MeSnapshot { name: "LED".into(), ..Default::default() }], ..Default::default() });
+// what the controller shows: one ME "LED", no scenes (an CommandInbox publishes the whole show, every frame)
+inbox.publish(Snapshot { mes: vec![MeSnapshot { name: "LED".into(), ..Default::default() }], ..Default::default() });
 let _apc = laterna_control_apc::start(show);
 for _ in 0..100 {
-    for c in owner.commands() {
+    for c in inbox.commands() {
         println!("{:?}", c); // e.g. Me(MeId(0), Cut)
     }
     std::thread::sleep(std::time::Duration::from_millis(50));

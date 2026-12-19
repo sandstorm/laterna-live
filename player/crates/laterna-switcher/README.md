@@ -23,8 +23,8 @@ is a frame number at a `FrameRate`; a scene's time in seconds is computed from i
 ## Core Idea
 
 ```
- Handle::send(Command) ──► "switcher" thread (switcher::desk): carries out every command, keeps the state,
-                            publishes the Snapshot after each batch, at least every 30 ms ──► Handle::snapshot()
+ SwitcherHandle::send(Command) ──► "switcher" thread (switcher::desk): carries out every command, keeps the state,
+                            publishes the Snapshot after each batch, at least every 30 ms ──► SwitcherHandle::snapshot()
                                │ me::Cmd per ME            routing, retry, setup: threads of their own (they wait for every
                                │                           ME); their answers go into the next Snapshot (`answers`)
                                ▼

@@ -79,7 +79,7 @@ impl Shell {
         let s = surfaces(&switcher);
         self.workers = s.workers;
         self.local_web = s.local_web;
-        self.handle = Some(switcher.handle());
+        self.switcher = Some(switcher.handle());
         self.running = Some(Running { switcher, mes, multiview, gl, mv_window });
         self.started = Instant::now();
         crate::restart::started();

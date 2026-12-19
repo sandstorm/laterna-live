@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 use laterna_base_gl::{self as gl, OffscreenGlContext};
 use laterna_core::api::command::{BankId, Command, DskCommand, DskId, MeCommand, MeEdit, MeId, OutputCommand, PresetSlot, RouteRequest, SceneId, SetupRequest, ShowCommand, ValueCommand};
 use laterna_core::api::answer::{Answered, RequestId};
-use laterna_core::api::handle::Handle;
+use laterna_core::api::handle::SwitcherHandle;
 use laterna_core::api::snapshot::Snapshot;
 use laterna_core::ports::{ConfigStore, NoWindows};
 use laterna_core::show::brightness::Brightness;
@@ -40,7 +40,7 @@ fn start(gl: &OffscreenGlContext) -> (Switcher, Arc<MemoryConfig>) {
 }
 
 /// Waits (20 s at most) until the snapshot shows `ok`.
-fn until(h: &Handle, what: &str, ok: impl Fn(&Snapshot) -> bool) {
+fn until(h: &SwitcherHandle, what: &str, ok: impl Fn(&Snapshot) -> bool) {
     let end = Instant::now() + Duration::from_secs(20);
     while !ok(&h.snapshot()) {
         assert!(Instant::now() < end, "{}: {:?}", what, h.snapshot().mes[0].view);
@@ -49,7 +49,7 @@ fn until(h: &Handle, what: &str, ok: impl Fn(&Snapshot) -> bool) {
 }
 
 /// Waits (20 s at most) until the snapshot answers request `id`, and returns the answer.
-fn answer<T: Clone>(h: &Handle, id: RequestId, kind: impl Fn(&Snapshot) -> Option<&Answered<T>>) -> T {
+fn answer<T: Clone>(h: &SwitcherHandle, id: RequestId, kind: impl Fn(&Snapshot) -> Option<&Answered<T>>) -> T {
     let end = Instant::now() + Duration::from_secs(20);
     loop {
         if let Some(a) = kind(&h.snapshot()).filter(|a| a.id == id) {

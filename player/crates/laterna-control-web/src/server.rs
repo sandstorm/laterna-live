@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use laterna_core::api::handle::Handle;
+use laterna_core::api::handle::SwitcherHandle;
 use tiny_http::Server;
 
 use crate::address::{lan_ip, local_name};
@@ -15,7 +15,7 @@ use crate::{routes, socket, Config};
 const HTTP_THREADS: usize = 4;
 
 /// Starts the server; returns the address to print (with the PIN) and the port.
-pub fn start(config: Config, show: Handle) -> Result<(String, u16), String> {
+pub fn start(config: Config, show: SwitcherHandle) -> Result<(String, u16), String> {
     let addr = config.addr.clone();
     let server = Server::http(&addr).map_err(|e| format!("web: {}: {}", addr, e))?;
     let port = server.server_addr().to_ip().map(|a| a.port()).unwrap_or(8600);

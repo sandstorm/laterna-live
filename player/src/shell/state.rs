@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use laterna_core::api::command::Command;
-use laterna_core::api::handle::Handle;
+use laterna_core::api::handle::SwitcherHandle;
 use laterna_core::show::settings::WindowMode;
 use parking_lot::Mutex;
 
@@ -16,7 +16,7 @@ use super::window_port::{Ask, WindowPort};
 use crate::surfaces::Workers;
 
 /// The main thread's part of a running show: the windows, the keys, the multiview, quitting. The switcher itself runs
-/// on its own threads; the shell reaches it through `handle` and answers what it asks of the windows.
+/// on its own threads; the shell reaches it through `switcher` and answers what it asks of the windows.
 pub(super) struct Shell {
     /// The command line, as the shell was started with it.
     pub(super) opts: Options,
@@ -25,7 +25,7 @@ pub(super) struct Shell {
     /// `start` moves them out, and from then on this is `None`.
     pub(super) start: Option<Start>,
     /// Talks to the running switcher: sends it commands and reads its latest snapshot. `None` before it started.
-    pub(super) handle: Option<Handle>,
+    pub(super) switcher: Option<SwitcherHandle>,
     /// Everything that exists only while the show runs: the switcher, the multiview, the GL context and the ME
     /// windows. `None` before the switcher started.
     pub(super) running: Option<Running>,
@@ -133,7 +133,7 @@ impl Shell {
         Shell {
             opts,
             start: Some(start),
-            handle: None,
+            switcher: None,
             running: None,
             workers: Workers::default(),
             local_web: None,
@@ -152,8 +152,8 @@ impl Shell {
     }
 
     pub(super) fn send(&self, command: Command) {
-        if let Some(handle) = &self.handle {
-            handle.send(command);
+        if let Some(switcher) = &self.switcher {
+            switcher.send(command);
         }
     }
 }

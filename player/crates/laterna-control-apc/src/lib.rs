@@ -1,7 +1,7 @@
 //! Akai APC Mini MK2 as a show's hardware surface (one device; it follows the active ME and switches it).
 //!
 //! `device` talks to the APC (MIDI in and out), `layout` says what its pads, buttons and faders mean for the show,
-//! `pickup` keeps the faders from making values jump. This file connects them to the show's `Handle`: it looks for
+//! `pickup` keeps the faders from making values jump. This file connects them to the show's `SwitcherHandle`: it looks for
 //! the device, hands its inputs to the layout, the layout's commands to the show and the show's LEDs to the device.
 
 pub mod device;
@@ -14,7 +14,7 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use laterna_core::api::command::{Command, ControllerView, ShowCommand};
-use laterna_core::api::handle::Handle;
+use laterna_core::api::handle::SwitcherHandle;
 
 use device::Device;
 use layout::Layout;
@@ -35,7 +35,7 @@ impl Drop for Running {
 }
 
 /// Looks for the device (now and every two seconds) and runs it.
-pub fn start(show: Handle) -> Running {
+pub fn start(show: SwitcherHandle) -> Running {
     let stop = Arc::new(AtomicBool::new(false));
     let stop_seen = stop.clone();
     let thread = std::thread::Builder::new()
@@ -49,7 +49,7 @@ pub fn start(show: Handle) -> Running {
 type Apc = Option<(Device, Layout)>;
 
 /// The controller's thread: every 15 ms one step, every 2 s a look whether the device came or went.
-fn run(show: &Handle, stop: &AtomicBool) {
+fn run(show: &SwitcherHandle, stop: &AtomicBool) {
     let mut shown = Shown::default();
     let mut apc: Apc = None;
     let mut next_scan = Instant::now();
@@ -69,7 +69,7 @@ fn run(show: &Handle, stop: &AtomicBool) {
 }
 
 /// Opens the device when it appeared; forgets it (and tells the show) when it is gone.
-fn scan(apc: &mut Apc, show: &Handle, shown: &mut Shown) {
+fn scan(apc: &mut Apc, show: &SwitcherHandle, shown: &mut Shown) {
     match (&apc, device::present()) {
         (None, true) => match Device::open() {
             Ok(device) => {
@@ -88,7 +88,7 @@ fn scan(apc: &mut Apc, show: &Handle, shown: &mut Shown) {
 }
 
 /// The device's inputs to commands, time passing, the controller's view to the show, the show to the LEDs.
-fn step(device: &mut Device, layout: &mut Layout, show: &Handle, shown: &mut Shown) {
+fn step(device: &mut Device, layout: &mut Layout, show: &SwitcherHandle, shown: &mut Shown) {
     for input in device.inputs() {
         for command in layout.input(input, &show.snapshot(), Instant::now()) {
             show.send(command);
@@ -110,7 +110,7 @@ struct Shown(ControllerView);
 
 impl Shown {
     /// Sends `c` (`ShowCommand::Controller`) when it differs from what was sent.
-    fn publish(&mut self, show: &Handle, c: ControllerView) {
+    fn publish(&mut self, show: &SwitcherHandle, c: ControllerView) {
         if c != self.0 {
             self.0 = c.clone();
             show.send(Command::Show(ShowCommand::Controller(c)));

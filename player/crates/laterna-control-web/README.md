@@ -31,11 +31,11 @@ display, DeckLink card or Syphon server.
 ## Core Idea
 
 ```
-  Operate (ui/operate.html) ──WebSocket / POST──► messages::Message ──► Command ──► Handle::send   (the Owner carries it out)
+  Operate (ui/operate.html) ──WebSocket / POST──► messages::Message ──► Command ──► SwitcherHandle::send   (the CommandInbox carries it out)
   Setup (ui/setup.html) ──────── POST ──────────► messages::OutputsRequest, … ──► Command with a RequestId ──► ask: waits
                                                                  until the snapshot answers that id (applying waits for every ME)
 
-  Handle::snapshot() ──► Arc<Snapshot> ──► ui_state::state ──► UiState ──► JSON text, built once per snapshot ──► every open Operate
+  SwitcherHandle::snapshot() ──► Arc<Snapshot> ──► ui_state::state ──► UiState ──► JSON text, built once per snapshot ──► every open Operate
                                        ├─► ui_state::outputs ──► Outputs ──► GET /api/outputs
                                        └─► ui_state::wizard  ──► WizardState ──► GET|POST /api/setup (the DeckLink setup's question)
 
@@ -64,7 +64,7 @@ let config = Config {
 let (url, _port) = start(config, handle)?;
 ```
 
-`handle` is a `laterna_core::api::handle::Handle` (`handle::pair()`; the show keeps the Owner). The server runs on its own threads until the process ends.
+`handle` is a `laterna_core::api::handle::SwitcherHandle` (`handle::pair()`; the show keeps the CommandInbox). The server runs on its own threads until the process ends.
 
 ## Output
 

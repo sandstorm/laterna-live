@@ -7,7 +7,7 @@ use std::thread::JoinHandle;
 use std::time::Instant;
 
 use laterna_core::api::command::{MeCommand, MeId, WindowCommand};
-use laterna_core::api::handle::{self, Handle};
+use laterna_core::api::handle::{self, SwitcherHandle};
 use laterna_core::api::snapshot::OutputWindow;
 use laterna_core::show::config::Reference;
 use laterna_core::show::route::{Route, Sink};
@@ -24,7 +24,7 @@ use super::routing::Routing;
 use super::watchdog;
 
 pub struct Switcher {
-    handle: Handle,
+    handle: SwitcherHandle,
     shared: Arc<Shared>,
     /// counts the window side's frames (`alive`), for the watchdog
     alive: Arc<AtomicU64>,
@@ -64,7 +64,7 @@ impl Switcher {
         }
         let mes = started.handles.iter().map(|me| (me.name.clone(), me.sender())).collect();
         let routing = Arc::new(Routing { mes, routes: Mutex::new(started.routes), config: ports.config.clone(), wizard: ports.wizard, setup: Default::default() });
-        let (handle, owner) = handle::pair();
+        let (handle, inbox) = handle::pair();
         let (mark, alive) = (Arc::new(AtomicU64::new(0)), Arc::new(AtomicU64::new(0)));
         let frame_rates = started.infos.iter().map(|info| info.frame_rate).collect();
         let mut desk = Desk {
@@ -75,7 +75,7 @@ impl Switcher {
             config,
             ports,
             show,
-            owner,
+            inbox,
             mes: started.handles,
             frame_rates,
             own_frame_rate: started.own_frame_rate,
@@ -100,7 +100,7 @@ impl Switcher {
         Ok(Switcher { handle, shared, alive, thread: Some(thread) })
     }
 
-    pub fn handle(&self) -> Handle {
+    pub fn handle(&self) -> SwitcherHandle {
         self.handle.clone()
     }
 

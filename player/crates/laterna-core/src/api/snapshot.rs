@@ -1,5 +1,5 @@
 //! What the running show looks like, as one value: published by its owner whenever something changed (at most
-//! some 30 times a second), read by every control surface without a lock (`Handle::snapshot`). Each surface turns it into its
+//! some 30 times a second), read by every control surface without a lock (`SwitcherHandle::snapshot`). Each surface turns it into its
 //! own output (JSON, LEDs, a table).
 
 use std::collections::BTreeMap;

@@ -3,7 +3,7 @@
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
-use laterna_core::api::handle::Handle;
+use laterna_core::api::handle::SwitcherHandle;
 use parking_lot::Mutex;
 use serde_json::Value;
 use tiny_http::Request;
@@ -22,7 +22,7 @@ pub(crate) struct Ctx {
     /// ops.core.js, built once
     pub(crate) core_bundle: String,
     /// saves and edited values go to the show
-    pub(crate) show: Handle,
+    pub(crate) show: SwitcherHandle,
     /// the editor UI's preferences
     pub(crate) settings: Mutex<Value>,
     /// where they are kept across starts
@@ -37,7 +37,7 @@ pub struct Backend {
 impl Backend {
     /// `native_ops`: the ops that run natively (the editor marks the others); `settings_file`: where the
     /// editor's user settings are kept across starts.
-    pub fn new(root: &Path, native_ops: HashSet<String>, settings_file: Option<PathBuf>, show: Handle) -> Result<Backend, String> {
+    pub fn new(root: &Path, native_ops: HashSet<String>, settings_file: Option<PathBuf>, show: SwitcherHandle) -> Result<Backend, String> {
         let deps = EditorDeps::find()?;
         let ops = OpCatalog::load(&deps.cables_src, native_ops)?;
         let core_bundle = ops.core_bundle();

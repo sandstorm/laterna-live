@@ -1,5 +1,5 @@
-//! One way in, one way out: a control surface holds a `Handle`, sends `Command`s with it (never blocks) and reads
-//! the last published `Snapshot` (no lock). Whatever plays the show holds the `Owner`: it takes the commands and
+//! One way in, one way out: a control surface holds a `SwitcherHandle`, sends `Command`s with it (never blocks) and reads
+//! the last published `Snapshot` (no lock). Whatever plays the show holds the `CommandInbox`: it takes the commands and
 //! publishes.
 
 use std::sync::Arc;
@@ -11,14 +11,14 @@ use crate::api::command::Command;
 use crate::api::snapshot::Snapshot;
 
 #[derive(Clone)]
-pub struct Handle {
+pub struct SwitcherHandle {
     commands: Sender<Command>,
     published: Arc<ArcSwap<Snapshot>>,
 }
 
-impl Handle {
+impl SwitcherHandle {
     pub fn send(&self, c: Command) {
-        // (the owner is gone: nobody listens any more)
+        // (the inbox is gone: nobody listens any more)
         let _ = self.commands.send(c);
     }
 
@@ -28,19 +28,19 @@ impl Handle {
 }
 
 /// The side that plays the show.
-pub struct Owner {
+pub struct CommandInbox {
     commands: Receiver<Command>,
-    handle: Handle,
+    handle: SwitcherHandle,
 }
 
 /// A new pair; the snapshot is empty until the first `publish`.
-pub fn pair() -> (Handle, Owner) {
+pub fn pair() -> (SwitcherHandle, CommandInbox) {
     let (tx, rx) = channel();
-    let handle = Handle { commands: tx, published: Default::default() };
-    (handle.clone(), Owner { commands: rx, handle })
+    let handle = SwitcherHandle { commands: tx, published: Default::default() };
+    (handle.clone(), CommandInbox { commands: rx, handle })
 }
 
-impl Owner {
+impl CommandInbox {
     /// The next command, waiting for it at most `d`.
     pub fn wait(&self, d: std::time::Duration) -> Option<Command> {
         self.commands.recv_timeout(d).ok()
@@ -56,7 +56,7 @@ impl Owner {
     }
 
     /// Another handle.
-    pub fn handle(&self) -> Handle {
+    pub fn handle(&self) -> SwitcherHandle {
         self.handle.clone()
     }
 }

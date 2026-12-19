@@ -37,7 +37,7 @@ impl Drop for Running {
 impl Shell {
     /// The multiview drawn and shown; `screenshot`: then saved as a screenshot (P).
     pub(super) fn draw(&mut self, screenshot: bool) {
-        let Some(s) = self.handle.as_ref().map(|h| h.snapshot()) else { return };
+        let Some(s) = self.switcher.as_ref().map(|h| h.snapshot()) else { return };
         let r = self.running.as_mut().unwrap();
         let guard = r.gl.turn();
         r.multiview.draw(&r.gl, &s);

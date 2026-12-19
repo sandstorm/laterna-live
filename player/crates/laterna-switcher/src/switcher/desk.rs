@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 
 use laterna_core::api::answer::Answers;
 use laterna_core::api::command::{Command, ControllerView, MeId};
-use laterna_core::api::handle::Owner;
+use laterna_core::api::handle::CommandInbox;
 use laterna_core::api::snapshot::OutputWindow;
 use laterna_core::show::settings::{AlwaysOnTop, EditorReload, WindowMode};
 use parking_lot::Mutex;
@@ -32,7 +32,7 @@ pub(super) struct Desk {
     pub(super) show_frame_rate: FrameRate,
     pub(super) ports: Ports,
     pub(super) show: Show,
-    pub(super) owner: Owner,
+    pub(super) inbox: CommandInbox,
     /// field order = drop order: the MEs before the clock they may wait for
     pub(super) mes: Vec<MeHandle>,
     /// per ME: its frame rate now, and whether it has one of its own (the show's does not change it)
@@ -89,8 +89,8 @@ impl Desk {
 
     /// Waits for commands until the next snapshot is due and carries them out; whether there were any.
     fn carry_out_commands(&mut self) -> bool {
-        let first = self.owner.wait(PUBLISH.saturating_sub(self.published.elapsed()));
-        let commands: Vec<Command> = first.into_iter().chain(self.owner.commands()).collect();
+        let first = self.inbox.wait(PUBLISH.saturating_sub(self.published.elapsed()));
+        let commands: Vec<Command> = first.into_iter().chain(self.inbox.commands()).collect();
         let asked = !commands.is_empty();
         let measuring = self.shared.measure.lock().is_some();
         for command in commands {
@@ -150,7 +150,7 @@ impl Desk {
 
     /// A measuring run's next move.
     pub(super) fn measure_step(&mut self) {
-        let snapshot = self.owner.handle().snapshot();
+        let snapshot = self.inbox.handle().snapshot();
         let next = match self.shared.measure.lock().as_mut() {
             Some(measure) => (measure.me, measure.step(&snapshot)),
             None => return,
