@@ -3,7 +3,7 @@
 //! `fill_text` is ctx.fillText() with textAlign "left" and textBaseline "alphabetic".
 //!
 //! The system's fonts are looked at once per process (`system_faces`: the few tables with names and weights, not the
-//! whole files), and a loaded font file is shared by all engines: the switcher makes a new engine at every take. A font
+//! whole files), and a loaded font file is shared by all engines of the process (a patch loaded again reuses it). A font
 //! installed later is found after a restart.
 
 use ab_glyph::{Font, FontVec, PxScale, ScaleFont};

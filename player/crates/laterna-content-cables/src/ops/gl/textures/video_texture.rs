@@ -2,7 +2,7 @@
 //!
 //! The browser plays the <video> element on the wall clock once it can; here the video runs on the patch clock
 //! (`Engine::now`, the same clock as the patch's timers and animations), from when `play` turned on, at `speed`,
-//! from `set time`. So renders are exact and a live switcher's take can restart it. While paused it shows the frame at
+//! from `set time`. So renders are exact, and a patch loaded again starts it again. While paused it shows the frame at
 //! the paused time (the browser shows nothing until the video has played once). Audio is not played (the op's
 //! default is muted).
 

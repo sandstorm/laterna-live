@@ -2,7 +2,7 @@
 
 **cables.gl patches, run in Rust without a JavaScript engine.**
 
-Content: something the switcher shows. It loads a `patch.json` and draws its frames into a framebuffer you give it.
+Content: a `laterna_content::Content`. It loads a `patch.json` and draws its frames into a framebuffer you give it.
 
 ## cables patches, briefly
 
@@ -16,7 +16,7 @@ Content: something the switcher shows. It loads a `patch.json` and draws its fra
 ```
 
 The editor saves the patch as JSON: each op has its name with version (`objName`), an id, its input values and its
-links. A shortened excerpt of `tutorial/show/2-dynamics/05-fast-hits/patch.json`:
+links. A shortened excerpt:
 
 ```json
 { "ops": [
@@ -30,10 +30,8 @@ links. A shortened excerpt of `tutorial/show/2-dynamics/05-fast-hits/patch.json`
 ] }
 ```
 
-Every op here is a 1:1 Rust port of cables' JS op (`laterna-render list-ops` lists them); the conformance suite
-compares the frames with the real cables runtime in Chrome. In the switcher, each scene folder of a show holds a
-`patch.json` exported from the cables editor; the scene's source thread loads it and asks for one frame per output
-frame.
+Every op here is a 1:1 Rust port of cables' JS op: the same ports in the same order, the same defaults, the same
+results. `ops::registry()` maps each `objName` to its port.
 
 ## Core Idea
 
@@ -46,11 +44,11 @@ frame.
                                             ├─ anim_frame     (keyframes, timeline time)
                                             └─ MainLoop triggers ─► ops draw through cgl ─► pixels in `fbo`
 
- the switcher:  patch.params() / set_param(name, json)   variables, shader uniforms, image files as controls
+ controls:      patch.params() / set_param(name, json)   variables, shader uniforms, image files as controls
                 patch.number("outSeconds")                number variables the patch publishes
 ```
 
-`Patch` implements `laterna_content::Content`, the trait the switcher drives; the switcher uses nothing else.
+`Patch` implements `laterna_content::Content`; frames, controls, published numbers and the log all go through it.
 
 ## Input
 
@@ -61,8 +59,7 @@ use laterna_content_cables::Patch;
 
 // a GL context, current on this thread; the patch renders at its size
 let ctx = OffscreenGlContext::new(640, 360)?;
-// assets (textures, fonts, …) resolve against the patch's folder (or Some(dir)); the engine clock starts at 10 s,
-// as on the reference page
+// assets (textures, fonts, …) resolve against the patch's folder (or Some(dir)); the engine clock starts at 10 s
 let (mut patch, report) = Patch::load(&ctx, "patch.json", None, 10.0)?;
 // once per output frame: seconds since the start, and the framebuffer to draw into
 patch.frame(1.0 / 60.0, ctx.fbo);
@@ -82,7 +79,7 @@ println!("unsupported {:?}, warnings {:?}", report.unsupported, report.warnings)
 for p in patch.params() {
     println!("{} ({}) = {}", p.label, p.name, p.default);
 }
-let out: Option<f64> = patch.number("outSeconds"); // a number variable, e.g. how long a key's out animation takes
+let out: Option<f64> = patch.number("outSeconds"); // a number variable the patch sets
 let log: Vec<String> = patch.take_log(); // log lines since the last call (errors of ops, files not found, …)
 ```
 
@@ -95,7 +92,7 @@ use laterna_content::Content;
 use laterna_content_cables::Patch;
 
 let ctx = OffscreenGlContext::new(640, 360)?;
-let (mut patch, report) = Patch::load(&ctx, "tutorial/show/2-dynamics/05-fast-hits/patch.json", None, 10.0)?;
+let (mut patch, report) = Patch::load(&ctx, "patch.json", None, 10.0)?;
 if !report.unsupported.is_empty() {
     eprintln!("not ported yet: {}", report.unsupported.join(", ")); // those ops do nothing
 }
@@ -134,6 +131,6 @@ fn double(b: &mut Builder) -> Box<dyn Op> {
 // in the module's register(r: &mut Registry): r.insert("Ops.Math.Double", double);
 ```
 
-Porting an op (read the JS, port its ports in order, vendor its shaders, register it, add a conformance case): see
-"Porting an op" in `CLAUDE.md` at the repo root. Feature `video` (default) plays video files with the system's
+Porting an op: read the JS, create its ports in the same order with the same names and defaults, copy its shaders
+into `shaders/`, register it. Feature `video` (default) plays video files with the system's
 FFmpeg. The shaders under `shaders/` are cables' own (MIT).

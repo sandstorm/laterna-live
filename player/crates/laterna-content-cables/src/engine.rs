@@ -304,8 +304,8 @@ impl Lcg {
     }
 }
 
-/// The seed new engines start Math.random with: the protocol's 1234567 for renders; the switcher sets one
-/// from the clock (a browser's Math.random differs on every load) unless --seed is given.
+/// The seed new engines start Math.random with: the protocol's 1234567 for renders; a live program may
+/// set one from the clock (a browser's Math.random differs on every load).
 /// Seed of the generator that fills cables' random textures, fresh for each (protocol.ts RANDOM_TEXTURE_SEED).
 pub const RANDOM_TEXTURE_SEED: u32 = 2345678;
 

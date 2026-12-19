@@ -1,7 +1,6 @@
 //! cables.gl rebuilt in Rust, without a JavaScript engine: a patch (patch.json) is loaded into an `engine::Engine`
 //! whose ops (`ops`) are 1:1 ports of cables' JS ops, rendering through a CGL-like layer (`cgl`) on laterna-base-gl's
-//! GLES3. The conformance suite compares it frame by frame with the real cables runtime. `patch::Patch` is a patch as
-//! Laterna Live content.
+//! GLES3. `patch::Patch` is a patch as `laterna_content::Content`.
 
 /// The text of a file under the crate's `shaders/` folder (`include_str!`), wherever the including module sits
 macro_rules! shader {

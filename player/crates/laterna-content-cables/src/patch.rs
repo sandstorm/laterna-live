@@ -9,7 +9,8 @@ use crate::engine::{Engine, Value};
 use laterna_base_gl::{GLuint, OffscreenGlContext};
 use laterna_content::{Content, Param, ParamKind};
 
-/// Variables the switcher itself sets or reads (not controls).
+/// Variables set or read from outside the patch: `onAir` (1 while it is on air), `outSeconds` (how long it takes to go);
+/// not controls.
 pub const SWITCHER_VARS: [&str; 2] = ["onAir", "outSeconds"];
 
 /// A cables patch as content.
@@ -276,8 +277,8 @@ fn pair_xy(params: &mut Vec<Param>) -> std::collections::HashMap<String, Vec<Str
 /// Ops showing an image file (their port "File").
 const IMAGE_OPS: [&str; 2] = ["Ops.Gl.Texture_v3", "Ops.Gl.Texture_v2"];
 
-/// The image files of a patch's texture ops whose File port nothing links: controls "port/<op id>/File" (the
-/// switcher sets the port), labelled "image" (numbered when there are several).
+/// The image files of a patch's texture ops whose File port nothing links: controls "port/<op id>/File" (set
+/// through `set_param`), labelled "image" (numbered when there are several).
 fn images(e: &Engine) -> Vec<Param> {
     let ports: Vec<(String, Json)> = e
         .ops
@@ -321,7 +322,7 @@ impl Content for Patch {
         self.engine.frame(self.base + time);
     }
 
-    /// The patch variables (numbers, bools, strings) as loaded, but the switcher's own and those starting with "_";
+    /// The patch variables (numbers, bools, strings) as loaded, but `SWITCHER_VARS` and those starting with "_";
     /// then the unlinked uniforms of its shaders (`shader_uniforms`).
     fn params(&self) -> Vec<Param> {
         self.params.clone()
@@ -434,7 +435,7 @@ mod tests {
         }
     }
 
-    /// A patch's variables are its controls (not the switcher's own); a value set shows in the next frame.
+    /// A patch's variables are its controls (not `SWITCHER_VARS`); a value set shows in the next frame.
     #[test]
     fn patch_variables_are_params() {
         let _gl = laterna_base_gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
@@ -448,7 +449,7 @@ mod tests {
         let (mut p, _) = Patch::load(&ctx, &path.to_string_lossy(), None, 10.0).unwrap();
         let _ = std::fs::remove_dir_all(&dir);
         let params = p.params();
-        assert_eq!(params.iter().map(|q| q.name.as_str()).collect::<Vec<_>>(), ["speed"], "not the switcher's own, not _");
+        assert_eq!(params.iter().map(|q| q.name.as_str()).collect::<Vec<_>>(), ["speed"], "not SWITCHER_VARS, not _");
         assert_eq!(params[0].default, json!(0.5));
         assert_eq!(params[0].to_json()["kind"], "float");
         p.set_param("speed", &json!(2.5));
@@ -498,8 +499,8 @@ mod tests {
         assert_eq!(rings.kind, ParamKind::Float { min: Some(9.0), max: Some(90.0) });
     }
 
-    /// A lower third of shows/bauchbinde: its two texts are the string variables "name" and "role", text
-    /// fields in the SEL strip, and setting one changes what its TextTexture draws.
+    /// A lower third: its two texts are the string variables "name" and "role", text
+    /// controls, and setting one changes what its TextTexture draws.
     #[test]
     fn lower_third_texts_are_params() {
         let _gl = laterna_base_gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
