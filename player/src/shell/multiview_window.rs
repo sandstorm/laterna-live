@@ -134,7 +134,7 @@ impl MultiviewWindow {
         }
     }
 
-    /// Deletes the multiview's GL objects (`gl` current); before the context goes.
+    /// Deletes the multiview's GL objects, before the context goes.
     pub(super) fn delete(&mut self, gl: &OffscreenGlContext) {
         let _turn = gl.turn();
         self.multiview.delete(&gl.gl);

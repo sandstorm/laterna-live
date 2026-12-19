@@ -32,14 +32,16 @@ impl Shell {
 
     /// Starts the show if it waits, with `start`; a failure ends the run.
     pub(super) fn start(&mut self, start: impl FnOnce(Start, &Options) -> Result<Live, String>) {
-        if !matches!(self.phase, Phase::Waiting(_)) {
-            return;
-        }
-        let Phase::Waiting(s) = std::mem::replace(&mut self.phase, Phase::Closed) else { unreachable!() };
-        match start(s, &self.options) {
-            Ok(live) => self.phase = Phase::Running(live),
-            Err(e) => self.quit.fail(e),
-        }
+        self.phase = match std::mem::replace(&mut self.phase, Phase::Closed) {
+            Phase::Waiting(s) => match start(s, &self.options) {
+                Ok(live) => Phase::Running(live),
+                Err(e) => {
+                    self.quit.fail(e);
+                    Phase::Closed
+                }
+            },
+            other => other,
+        };
     }
 
     /// The show, if it runs.
