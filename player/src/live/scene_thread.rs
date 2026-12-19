@@ -698,7 +698,7 @@ impl Content for StuckTest {
 
 type Loaded = (Box<dyn Content>, RenderTarget, Vec<RenderTarget>);
 
-pub use crate::sources::{content_file, open, stamp, Kind};
+pub use crate::content_kinds::{content_file, open, stamp, Kind};
 
 /// The content with its work target at the render size, the slots at the output size.
 fn load(ctx: &Headless, file: &str, (rw, rh): (i32, i32), (w, h): (i32, i32)) -> Result<Loaded, String> {

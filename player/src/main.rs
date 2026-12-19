@@ -9,7 +9,7 @@ mod editor;
 mod live;
 mod output;
 mod pixelfont;
-mod sources;
+mod content_kinds;
 #[cfg(all(target_os = "macos", feature = "syphon"))]
 mod syphon;
 #[cfg(all(any(target_os = "macos", target_os = "linux"), feature = "decklink"))]
