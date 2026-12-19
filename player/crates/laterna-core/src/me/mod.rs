@@ -1,15 +1,15 @@
-//! One switcher ME on its own thread: PGM and PVW from the show's scenes (sources shared between MEs: sources.rs), AUTO / CUT /
-//! FTB, its key layers, automix, its outputs (DeckLink, Syphon, the output window) and its own GL context.
-//! Every scene renders on a thread of its own (source_thread.rs): loading one never stalls the program; the ME mixes
-//! the newest frames and presents them. The show clock (clock.rs) paces the MEs together: the master ME advances
-//! it, the others render at each tick.
-//! The context shares textures with the UI thread's: every frame the ME copies the program and the preview into
-//! one of three textures and publishes it (`Frames`), and the UI thread shows the newest in the multiview. They have
-//! the multiview's tile size (at most TILE_W wide), not the ME's: less to write and to read each frame.
+//! One ME on its own thread: PGM and PVW from the show's scenes (sources shared between MEs: `sources`), AUTO / CUT /
+//! FTB, its key layers, automix, its outputs (routed ones and the output window) and its own GL context.
+//! Every scene renders on a thread of its own (`source`): loading one never stalls the program; the ME mixes the
+//! newest frames and presents them. The show clock (`clock`) paces the MEs together: the master ME advances it, the
+//! others render at each tick.
+//! The context shares textures with the multiview's: every frame the ME copies the program and the preview into a
+//! ring of textures and publishes it (`Frames`); the multiview reads the newest. They have the multiview's tile size
+//! (at most TILE_W wide), not the ME's: less to write and to read each frame.
 //!
-//! What fails takes only itself down: a scene that crashes keeps its last frame on air (source_thread.rs), an output that
-//! fails is closed while the ME goes on at the same frame rate and is opened again by itself (outputs.rs), a crash in
-//! the ME's own frame costs that frame (health.rs). The web page shows all of it (`MeView::warnings`).
+//! What fails takes only itself down: a scene that crashes keeps its last frame on air (`source`), an output that
+//! fails is closed while the ME goes on at the same frame rate and is opened again as its `OutputError` says
+//! (outputs.rs), a crash in the ME's own frame costs that frame (health.rs). `MeView::warnings` lists all of it.
 //!
 //! The parts, each in its file: pacing (the show clock's tick, the frame rate, the display's refreshes), program (PGM,
 //! PVW, AUTO / CUT / FTB, loading), keys (the key layers), feeds (what each output gets, composed), outputs (the
@@ -30,14 +30,15 @@ use std::time::{Duration, Instant};
 
 use laterna_algo_frametime::{self as timing, Stage};
 use laterna_base_gl::{self as gl, GLuint, OffscreenGlContext, RenderTarget, ShareGroup};
-use laterna_core::catalog::{key_by_name, Scene};
-use laterna_core::command::{IdentifyAsk, MeCommand};
-use laterna_core::mixer::Mixer;
-use laterna_core::show_state::PerFrame;
+use crate::catalog::{key_by_name, Scene};
+use crate::command::{IdentifyAsk, MeCommand};
+use crate::mixer::Mixer;
+use crate::output::OutputFactory;
+use crate::show_state::PerFrame;
 
-use super::show::MeParts;
-use super::frame_ring::{FrameRing, RING};
-use super::source::{catch, SourceThread};
+use crate::show::MeParts;
+use crate::frame_ring::{FrameRing, RING};
+use crate::source::{catch, SourceThread};
 use automix::Automix;
 use feeds::Feeds;
 use health::Health;
@@ -46,9 +47,10 @@ use outputs::MeOutputs;
 use pacing::Pacing;
 use program::{Dest, Program};
 
-pub use laterna_core::show_config::{MeConfig, MeSpec};
-pub use laterna_core::snapshot::{KeyLayerView, MeView};
-pub use outputs::{apply_routes, retry_outputs, MakeOutputs, OutSurface, RoutePhase};
+pub use crate::show_config::{MeConfig, MeSpec};
+pub use crate::snapshot::{KeyLayerView, MeView};
+pub use outputs::{apply_routes, retry_outputs, OutSurface, RoutePhase};
+pub use pacing::refreshes;
 
 pub struct MeSettings {
     pub rate: f64,
@@ -58,7 +60,7 @@ pub struct MeSettings {
     /// swaps of the output window wait for the display (and pace the ME)
     pub vsync: bool,
     pub show: MeParts,
-    pub clock: Arc<super::clock::Clock>,
+    pub clock: Arc<crate::clock::Clock>,
     /// this ME advances the show clock (else it waits for its ticks)
     pub master: bool,
     /// this ME's number: its reader number for shared sources
@@ -77,13 +79,13 @@ pub enum Cmd {
     /// another frame rate (an output with a clock keeps its own)
     Fps(f64),
     /// a new routing (all MEs' routes; the ME takes its own), one step of apply_routes; answers when done
-    Route(Vec<laterna_core::route::Route>, RoutePhase, Sender<Result<(), String>>),
+    Route(Vec<crate::route::Route>, RoutePhase, Sender<Result<(), String>>),
     /// these outputs (the ME takes its own) show the test image instead of their feeds; asked again all the time
     Identify(Vec<IdentifyAsk>),
     Quit,
 }
 
-/// The ME's frames for the UI: triple-buffered (slots.rs; the flag: it has a preview).
+/// The ME's frames for the multiview: a `FrameRing` (its flag: the frame has a preview).
 pub struct Frames {
     /// the ME's frame size
     pub width: i32,
@@ -91,10 +93,10 @@ pub struct Frames {
     /// the textures' size (the multiview's tile size)
     pub tex_w: i32,
     pub tex_h: i32,
-    /// per slot: (program texture, preview texture), shared with the UI context
+    /// per slot: (program texture, preview texture), shared with the multiview's context
     pub textures: [(GLuint, GLuint); RING],
     pub ring: FrameRing,
-    /// how far the ME got (timing.rs `Lap::last`)
+    /// how far the ME got (`timing::Lap::last`)
     pub mark: Arc<std::sync::atomic::AtomicU64>,
 }
 
@@ -111,7 +113,7 @@ impl MeHandle {
     pub fn send(&self, c: Cmd) {
         let _ = self.tx.send(c);
     }
-    /// for another thread (the web page applies routings)
+    /// for another thread (one that applies routings)
     pub fn sender(&self) -> Sender<Cmd> {
         self.tx.clone()
     }
@@ -128,9 +130,9 @@ impl Drop for MeHandle {
 
 pub type Log = Arc<Mutex<VecDeque<String>>>;
 
+/// A line for the log in the view (the last 200), also to the `log` crate's logger (target: this module).
 pub fn say(log: &Log, s: String) {
-    eprintln!("{}", s);
-    super::watchdog::write(&s);
+    log::info!("{}", s);
     let mut l = log.lock().unwrap();
     l.push_back(s);
     while l.len() > 200 {
@@ -139,7 +141,7 @@ pub fn say(log: &Log, s: String) {
 }
 
 /// Starts the ME thread; returns once its context, outputs and frame textures exist (or failed).
-pub fn start(spec: MeSpec, group: ShareGroup, settings: MeSettings, make_outputs: MakeOutputs, log: Log, prefix: bool) -> Result<MeHandle, String> {
+pub fn start(spec: MeSpec, group: ShareGroup, settings: MeSettings, make_outputs: Arc<dyn OutputFactory>, log: Log, prefix: bool) -> Result<MeHandle, String> {
     let (tx, rx) = channel();
     let (ready_tx, ready_rx) = channel::<Result<Arc<Frames>, String>>();
     let view = Arc::new(Mutex::new(MeView::default()));
@@ -172,12 +174,15 @@ pub fn start(spec: MeSpec, group: ShareGroup, settings: MeSettings, make_outputs
     Ok(MeHandle { name, frames, view, window, tx, thread: Some(thread) })
 }
 
+/// The width of a multiview tile at most.
+pub const TILE_W: i32 = 640;
+
 /// The multiview tile size for frames of `w` x `h`: at most TILE_W wide, same aspect.
 fn tile_size(w: i32, h: i32) -> (i32, i32) {
-    if w <= super::TILE_W {
+    if w <= TILE_W {
         (w, h)
     } else {
-        (super::TILE_W, ((h as i64 * super::TILE_W as i64) / w.max(1) as i64).max(1) as i32)
+        (TILE_W, ((h as i64 * TILE_W as i64) / w.max(1) as i64).max(1) as i32)
     }
 }
 
@@ -244,7 +249,7 @@ struct Me {
 }
 
 impl Me {
-    fn new(spec: MeSpec, group: ShareGroup, s: MeSettings, make_outputs: MakeOutputs, log: Log, view: Arc<Mutex<MeView>>, tag: String) -> Result<Me, String> {
+    fn new(spec: MeSpec, group: ShareGroup, s: MeSettings, make_outputs: Arc<dyn OutputFactory>, log: Log, view: Arc<Mutex<MeView>>, tag: String) -> Result<Me, String> {
         // the outputs first: a DeckLink mode decides the frame size
         let outputs = MeOutputs::open(&spec.routes, make_outputs, &log, &tag);
         let feeds = Feeds::new(&spec.routes);
@@ -370,7 +375,7 @@ impl Me {
             if let Err(e) = res {
                 self.say(format!("stopped: {}", e));
                 self.view.lock().unwrap().error = Some(e);
-                // keep the thread (and its frames) until the UI quits
+                // keep the thread (and its frames) until its handle is dropped
                 for c in rx.iter() {
                     if matches!(c, Cmd::Quit) {
                         break;
@@ -518,7 +523,7 @@ impl Me {
         self.feeds.finish(&self.mixer, &self.gl.gl, self.gl.fbo, size, keep, self.brightness, &layers, &keys);
     }
 
-    /// The program for the UI, shrunk into a slot that is neither the newest nor being read: before the brightness, so
+    /// The program for the multiview, shrunk into a slot that is neither the newest nor being read: before the brightness, so
     /// that the multiview can be judged while the outputs are dark.
     fn multiview_program(&mut self) {
         self.tile = self.frames.ring.begin_write(&self.gl.gl).unwrap_or(0);
@@ -537,7 +542,7 @@ impl Me {
         }
     }
 
-    /// The rest of the frame for the UI: the preview (with what the next take shows) beside the program; then the
+    /// The rest of the frame for the multiview: the preview (with what the next take shows) beside the program; then the
     /// sources' frames are released.
     fn multiview(&mut self, tex: &Textures) {
         let g = &self.gl.gl;
@@ -550,7 +555,7 @@ impl Me {
             self.shrink(self.pvw_full.fbo, self.tiles[self.tile].1.fbo);
         }
         unsafe { (g.BindFramebuffer)(gl::FRAMEBUFFER, self.gl.fbo) };
-        // fences, no glFinish: the UI's GPU waits for this frame, the sources' GPUs for these reads
+        // fences, no glFinish: the multiview's GPU waits for this frame, the sources' GPUs for these reads
         for src in self.sources() {
             src.release(g, self.reader);
         }
@@ -608,8 +613,9 @@ impl Me {
         v.clocked = self.pacing.clocked;
         v.uneven_hz = self.pacing.uneven_hz(window);
         v.warnings = warnings;
-        if v.down != self.outputs.down {
-            v.down = self.outputs.down.clone();
+        let down: Vec<(crate::route::Route, String)> = self.outputs.down.iter().map(|(r, e)| (r.clone(), e.to_string())).collect();
+        if v.down != down {
+            v.down = down;
         }
         v.retry_in = self.outputs.reopen.seconds();
         v.keys = self.keys.iter().map(|d| KeyLayerView { src: d.src.as_ref().map(|s| s.name.clone()), on: d.state.on, level: d.state.level, tie: d.state.tie, rate: d.state.rate }).collect();
@@ -623,7 +629,7 @@ impl Me {
             drop(d.src.take());
         }
         self.program.loading.clear();
-        super::source::join_orphans();
+        crate::source::join_orphans();
         let _turn = self.gl.turn();
         self.health.delete();
         self.outputs.close(&self.gl);
@@ -653,25 +659,17 @@ struct Textures {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
-    use crate::live::clock::Clock;
-    use crate::live::route::Route;
-    use crate::live::sources::Ask;
-    use laterna_core::command::{KeyCommand, SceneId};
+    use crate::clock::Clock;
+    use crate::sources::Ask;
+    use crate::command::{KeyCommand, SceneId};
 
-    pub(crate) fn png_outputs(routes: &[Route]) -> Result<Vec<Box<dyn laterna_core::output::Output>>, String> {
-        outputs::tests::png_outputs(routes)
+    /// Outputs that keep their frames in memory.
+    pub(crate) fn recording() -> Arc<dyn OutputFactory> {
+        Arc::new(crate::testing::recording_outputs)
     }
 
-    /// The bauchbinde scenes as one group, the state in memory (the show's own state.json, made on the web page, does
-    /// not change the tests).
-    pub(crate) fn test_show() -> super::super::show::Show {
-        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../shows/bauchbinde");
-        let groups = vec![laterna_core::show_config::Group { name: "video".into(), folder: root.join("video"), restart: None }];
-        super::super::show::tests::show_in_memory(&root, groups).0
-    }
-
-    pub(crate) fn count(dir: &std::path::Path) -> usize {
-        std::fs::read_dir(dir).map(|d| d.count()).unwrap_or(0)
+    pub(crate) fn test_show() -> crate::show::Show {
+        crate::testing::test_show().0
     }
 
     /// A key whose scene has an out animation (`outSeconds`, set from outside here, as the patch would): going off
@@ -684,14 +682,14 @@ pub(crate) mod tests {
         let gl = OffscreenGlContext::new(16, 16).unwrap();
         let src = show.sources.source(Ask { scene: &e, size: (32, 18), scale: Default::default(), fresh: true, held: false }, gl.share_group(), Default::default(), String::new()).unwrap();
         let until = Instant::now() + Duration::from_secs(5);
-        while src.status() != super::super::source::Status::Ready && Instant::now() < until {
+        while src.status() != crate::source::Status::Ready && Instant::now() < until {
             std::thread::sleep(Duration::from_millis(20));
         }
         assert_eq!(src.out_seconds(), None, "no out animation: a fade");
         src.set_var("outSeconds", 0.2);
         let mut t = 0;
         while src.out_seconds().is_none() && t < 200 {
-            src.tick(super::super::clock::Tick::frame(t + 1, 50.0), Default::default());
+            src.tick(crate::clock::Tick::frame(t + 1, 50.0), Default::default());
             std::thread::sleep(Duration::from_millis(20));
             t += 1;
         }
@@ -722,7 +720,7 @@ pub(crate) mod tests {
             show.state.set_last_on("A", want.clone());
             let settings = MeSettings { rate: 1.0, automix: false, fps: 30.0, vsync: false, show: show.for_me(), clock: Default::default(), master: true, reader: 0 };
             let spec = MeSpec { name: "A".into(), folder: None, config: MeConfig { width: Some(32), height: Some(18), ..Default::default() }, routes: vec![], window: None };
-            let a = start(spec, gl.share_group(), settings, png_outputs, Default::default(), false).unwrap();
+            let a = start(spec, gl.share_group(), settings, recording(), Default::default(), false).unwrap();
             let until = Instant::now() + Duration::from_secs(20);
             while a.view.lock().unwrap().on() != Some(want.clone()) {
                 assert!(Instant::now() < until, "{:?} is not {:?}", a.view.lock().unwrap().on(), want);
@@ -747,8 +745,8 @@ pub(crate) mod tests {
         let config = MeConfig { width: Some(32), height: Some(18), keys: Some(3), ..Default::default() };
         let settings = |reader: usize| MeSettings { rate: 0.1, automix: false, fps: 30.0, vsync: false, show: show.for_me(), clock: clock.clone(), master: reader == 0, reader };
         let spec = |name: &str| MeSpec { name: name.into(), folder: None, config: config.clone(), routes: vec![], window: None };
-        let a = start(spec("A"), gl.share_group(), settings(0), png_outputs, log.clone(), true).unwrap();
-        let b = start(spec("B"), gl.share_group(), settings(1), png_outputs, log.clone(), true).unwrap();
+        let a = start(spec("A"), gl.share_group(), settings(0), recording(), log.clone(), true).unwrap();
+        let b = start(spec("B"), gl.share_group(), settings(1), recording(), log.clone(), true).unwrap();
         for h in [&a, &b] {
             h.send(Cmd::Me(MeCommand::Key(2, KeyCommand::Source(scene(key)))));
         }

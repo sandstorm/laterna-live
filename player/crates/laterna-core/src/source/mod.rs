@@ -3,16 +3,16 @@
 //! thread: the ME keeps mixing and presenting the program at its pace, with the newest frame each source has.
 //!
 //! The MEs `tick` their sources with the show clock's tick; a source renders one frame per tick (skipping ticks
-//! it is too slow for), however many MEs use it (sources.rs shares one source between MEs of the same size), into
-//! a ring of four shared textures and publishes it (frame_ring.rs: GPU fences, no CPU waits), like the ME does for
-//! the UI. Each ME reads the newest one (`acquire` .. `release` around its frame, as its own reader): one frame of
+//! it is too slow for), however many MEs use it (`sources` shares one source between MEs of the same size), into
+//! a ring of four shared textures and publishes it (`frame_ring`: GPU fences, no CPU waits), like the ME does for
+//! the multiview. Each ME reads the newest one (`acquire` .. `release` around its frame, as its own reader): one frame of
 //! latency, no waiting.
 //!
-//! A scene can be capped (the show's state, set per scene on the web page): it renders at most `fps` frames a second,
+//! A scene can be capped (the show's state, per scene): it renders at most `fps` frames a second,
 //! e.g. a slow background at 2. Between its renders it either holds the last frame or, with `blend`, crossfades
 //! from the previous render to the newest over the interval (one interval behind, smooth for slow pictures): a
 //! cheap blend per tick instead of the whole scene. Each second the source sums up its cost (CPU ms per frame,
-//! frames rendered) for the page.
+//! frames rendered) for control surfaces.
 //!
 //! A scene that crashes (a panic in its content) takes only itself down: its status is Failed, its last frame stays for
 //! the MEs that show it, and loading the scene again makes a new source. Not caught: a stack overflow, a crash in
@@ -26,8 +26,6 @@
 //! for that); `join_orphans` waits for those at the end (not for a stuck one).
 
 mod thread;
-#[cfg(test)]
-pub mod testing;
 
 use std::path::PathBuf;
 use std::sync::{Arc, Condvar, Mutex};
@@ -36,13 +34,13 @@ use std::time::{Duration, Instant};
 use laterna_algo_frametime::Cost;
 use laterna_base_gl::{Gl, GLuint, ShareGroup};
 use laterna_content::Param;
-use laterna_core::content_loader::ContentLoader;
+use crate::content_loader::ContentLoader;
 
-use super::beat::{Beat, Follow};
-use super::clock::Tick;
-use super::frame_ring::{FrameRing, RING};
-use super::me::Log;
-pub use laterna_core::show_state::{FrameRateCap, RenderScale};
+use crate::beat::{Beat, Follow};
+use crate::clock::Tick;
+use crate::frame_ring::{FrameRing, RING};
+use crate::me::Log;
+pub use crate::show_state::{FrameRateCap, RenderScale};
 
 #[derive(Clone, PartialEq, Debug)]
 pub enum Status {
@@ -97,7 +95,7 @@ struct SourceState {
     load_ms: f64,
     /// "unsupported: ..." from the load report
     load_note: Option<String>,
-    /// parameter values to set (the switcher's `onAir`, the SEL strip's controls), before the next frame
+    /// parameter values to set (`onAir`, the scene's controls), before the next frame
     vars: Vec<(String, serde_json::Value)>,
     /// the values that follow the beat or the sound, worked out at each frame
     follows: Follows,
@@ -335,7 +333,7 @@ fn join_within(wait: Duration) {
 
 #[cfg(test)]
 mod tests {
-    use super::testing::*;
+    use crate::testing::*;
     use super::*;
     use laterna_base_gl::{self as gl, OffscreenGlContext};
 
@@ -499,11 +497,11 @@ mod tests {
     fn values_reach_the_content() {
         let _gl = gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let gl = OffscreenGlContext::new(16, 16).unwrap();
-        let s = spawn("red", RED, (16, 16), RenderScale::default(), false, &gl, Default::default());
-        s.set_param("amount", serde_json::json!(0.0));
+        let s = spawn("glow", GLOW, (16, 16), RenderScale::default(), false, &gl, Default::default());
+        s.set_param("level", serde_json::json!(1.0));
         wait_ready(&s);
-        assert_eq!(s.params().iter().map(|p| p.name.as_str()).collect::<Vec<_>>(), ["amount"]);
-        assert_eq!(read_pixel(&gl, &s, 0, (8, 8)), [0, 0, 0, 255]);
+        assert_eq!(s.params().iter().map(|p| p.name.as_str()).collect::<Vec<_>>(), ["level", "tint", "on"]);
+        assert_eq!(read_pixel(&gl, &s, 0, (8, 8)), [255, 0, 0, 255]);
         drop(s);
         join_orphans();
     }

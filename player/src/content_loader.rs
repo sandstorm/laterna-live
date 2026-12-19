@@ -25,6 +25,12 @@ impl ContentLoader for ContentKinds {
     fn params(&self, file: &Path) -> Option<Vec<Param>> {
         (Kind::of(file) == Kind::Isf).then(|| laterna_content_isf::file_params(file).unwrap_or_default())
     }
+    fn watched(&self, file: &Path) -> bool {
+        Kind::of(file) != Kind::Cables
+    }
+    fn set_audio_level(&self, level: f64) {
+        laterna_base_media::audio::set_level(level as f32);
+    }
     fn load(&self, ctx: &OffscreenGlContext, file: &Path) -> Result<Box<dyn Content>, String> {
         open(ctx, &file.to_string_lossy())
     }
@@ -33,9 +39,9 @@ impl ContentLoader for ContentKinds {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::live::clock::Tick;
-    use crate::live::source::testing::{read_pixel, wait_ready};
-    use crate::live::source::{join_orphans, FrameRateCap, RenderScale, SourceSpec, SourceThread, Status};
+    use laterna_core::clock::Tick;
+    use laterna_core::source::{join_orphans, FrameRateCap, RenderScale, SourceSpec, SourceThread, Status};
+    use laterna_core::testing::{read_pixel, wait_ready};
     use laterna_base_gl as gl;
     use std::sync::Arc;
     use std::time::{Duration, Instant};

@@ -1,4 +1,4 @@
-//! A show's configuration as it was checked at start (`show.json`, read by laterna-store-folder): its MEs, the
+//! A show's configuration as it was checked at start (`show.json`): its MEs, the
 //! groups of scenes, the frame rate and the clock. It does not change while the show runs; what changes the MEs
 //! starts the switcher again.
 

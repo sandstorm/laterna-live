@@ -10,14 +10,14 @@ use std::sync::{Arc, OnceLock, Weak};
 use std::time::SystemTime;
 
 use laterna_base_gl::ShareGroup;
-use laterna_core::catalog::Scene;
-use laterna_core::show_state::RenderScale;
+use crate::catalog::Scene;
+use crate::show_state::RenderScale;
 use parking_lot::Mutex;
 
-use super::me::Log;
-use laterna_core::content_loader::ContentLoader;
+use crate::me::Log;
+use crate::content_loader::ContentLoader;
 
-use super::source::{SourceSpec, SourceThread};
+use crate::source::{SourceSpec, SourceThread};
 
 /// A running source is shared by the scene file, its save time, the output size and the render scale.
 type SourceKey = (PathBuf, Option<SystemTime>, (i32, i32), RenderScale);

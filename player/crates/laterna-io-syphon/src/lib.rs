@@ -14,7 +14,7 @@
 use std::ffi::{c_char, c_int, c_void, CString};
 
 use laterna_base_gl::{self as gl, GLenum, GLuint, OffscreenGlContext};
-use laterna_core::output::Output;
+use laterna_core::output::{Output, OutputError};
 
 extern "C" {
     fn cn_syphon_server_new(name: *const c_char) -> *mut c_void;
@@ -180,7 +180,7 @@ impl Output for SyphonServer {
         }
     }
 
-    fn present(&mut self, h: &OffscreenGlContext, src: GLuint, _index: u64) -> Result<(), String> {
+    fn present(&mut self, h: &OffscreenGlContext, src: GLuint, _index: u64) -> Result<(), OutputError> {
         // nobody watching: no copy, no wait for the GPU (a client that connects gets the next frame)
         if !self.has_clients() {
             return Ok(());
@@ -189,9 +189,9 @@ impl Output for SyphonServer {
             self.close(h);
             let surface = unsafe { cn_syphon_server_surface(self.server, h.width as usize, h.height as usize) };
             if surface.is_null() {
-                return Err("Syphon: could not create the IOSurface".into());
+                return Err(OutputError::Reopen("Syphon: could not create the IOSurface".into()));
             }
-            self.bound = Some(BoundSurface::new(h, surface)?);
+            self.bound = Some(BoundSurface::new(h, surface).map_err(OutputError::Reopen)?);
         }
         let b = self.bound.as_ref().unwrap();
         unsafe {

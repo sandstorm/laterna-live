@@ -1,16 +1,46 @@
-//! The port where finished frames go. Every output gets a framebuffer of the context after each frame (`OffscreenGlContext::fbo`,
-//! or in the switcher the feed it is routed to; GL rows bottom-up): GPU outputs (Syphon) copy it on the GPU, the rest
-//! read pixels back.
-//!
-//! Implemented by: laterna-io-syphon (Syphon server, macOS), laterna-io-decklink (DeckLink playout), the binary's PNG
-//! sequence (tests). Planned (see README "Live outputs"): fill + key on two windows/displays (colour on one, alpha as
-//! grey on the other).
+//! The ports where finished frames go. An `Output` gets a framebuffer of its context after each frame (an ME's feed it
+//! is routed to; GL rows bottom-up): GPU outputs copy it on the GPU, the rest read pixels back. An `OutputFactory`
+//! opens the outputs of routes; `OutputError` says what may be done about one that fails. `DisplayRefreshes` waits
+//! for an output window's display.
 
 use laterna_base_gl::{OffscreenGlContext, GLuint};
 
+use crate::route::Route;
+
+/// What went wrong with an output, and so what the ME does about it.
+#[derive(Clone, Debug, PartialEq, thiserror::Error)]
+pub enum OutputError {
+    /// The device or place is not there now (in use, unplugged, a card that stopped taking frames): the output is
+    /// closed and tried again after a wait, longer each time it fails again soon after it opened.
+    #[error("{0}")]
+    Retry(String),
+    /// What the output made for itself broke (a GL object, a shared surface), the device is fine: closed and opened
+    /// again at the next frame.
+    #[error("{0}")]
+    Reopen(String),
+    /// It cannot work as asked (not built in, a frame size the device does not take): closed and not tried again
+    /// until the routing names it anew.
+    #[error("{0}")]
+    GiveUp(String),
+}
+
+impl OutputError {
+    /// Tried again by itself.
+    pub fn retried(&self) -> bool {
+        !matches!(self, OutputError::GiveUp(_))
+    }
+}
+
+/// Most failures are of a device that may come back.
+impl From<String> for OutputError {
+    fn from(e: String) -> OutputError {
+        OutputError::Retry(e)
+    }
+}
+
 pub trait Output {
     /// Sends the frame in framebuffer `src` (of `gl`'s context, `gl`'s size); `index` counts frames from 1.
-    fn present(&mut self, gl: &OffscreenGlContext, src: GLuint, index: u64) -> Result<(), String>;
+    fn present(&mut self, gl: &OffscreenGlContext, src: GLuint, index: u64) -> Result<(), OutputError>;
     /// Releases GL resources; called once while the context is still current.
     fn close(&mut self, _gl: &OffscreenGlContext) {}
     /// Lets go of an output that failed, after `close`, without making the caller wait (a card can take seconds to
@@ -25,6 +55,31 @@ pub trait Output {
         None
     }
 }
+
+/// Opens the outputs of routes (none of them a window), in their order. The DeckLink outputs of one call start on the
+/// same frame.
+pub trait OutputFactory: Send + Sync {
+    fn open(&self, routes: &[Route]) -> Result<Vec<Box<dyn Output>>, OutputError>;
+}
+
+impl<F: Fn(&[Route]) -> Result<Vec<Box<dyn Output>>, OutputError> + Send + Sync> OutputFactory for F {
+    fn open(&self, routes: &[Route]) -> Result<Vec<Box<dyn Output>>, OutputError> {
+        self(routes)
+    }
+}
+
+/// Waits for a display's refreshes without GL (a swap that waits for them holds the lock every context of the share
+/// group needs, on ANGLE).
+pub trait DisplayRefreshes {
+    /// Waits until `n` refreshes passed since the last wait; how many more than `n` came meanwhile (missed by a late
+    /// frame). None: no refreshes come (the display sleeps).
+    fn wait(&mut self, n: u64) -> Option<u64>;
+}
+
+/// Starts waiting for the refreshes of a display (by its system id; macOS: CGDirectDisplayID) on the calling thread,
+/// the one that waits. None where that is not
+/// possible.
+pub type OpenRefreshes = fn(display: u32) -> Option<Box<dyn DisplayRefreshes>>;
 
 /// Threads closing failed outputs.
 static RETIRING: std::sync::Mutex<Vec<std::thread::JoinHandle<()>>> = std::sync::Mutex::new(Vec::new());

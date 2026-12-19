@@ -72,7 +72,7 @@ pub struct Route {
     pub ftb: bool,
     /// the output's brightness 0..1 (times the ME's): evens out an LED wall against a monitor
     pub trim: f64,
-    /// false: switched off on the Outputs page, its settings kept; nothing is opened for it
+    /// false: switched off, its settings kept; nothing is opened for it
     pub on: bool,
 }
 

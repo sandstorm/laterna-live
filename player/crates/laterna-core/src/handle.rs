@@ -17,7 +17,7 @@ pub struct Handle {
 
 impl Handle {
     pub fn send(&self, c: Command) {
-        // (the switcher is quitting: nobody listens any more)
+        // (the owner is gone: nobody listens any more)
         let _ = self.commands.send(c);
     }
 
@@ -49,7 +49,7 @@ impl Owner {
         self.handle.published.store(Arc::new(s));
     }
 
-    /// Another handle (for what the switcher starts itself).
+    /// Another handle.
     pub fn handle(&self) -> Handle {
         self.handle.clone()
     }

@@ -1,16 +1,16 @@
-//! The show's state (laterna_core::show_state) while the switcher runs: one owner, changed by calls, kept by the
-//! `Store` (laterna-store-folder writes it on its own thread). The MEs read what they need in every frame (frame
+//! The show's state (`show_state`) while the show runs: one owner, changed by calls, kept by the `Store` (which
+//! writes it elsewhere, later). The MEs read what they need in every frame (frame
 //! rate caps, render scales, restart on take, brightness) from a `PerFrame` that is swapped whenever it changes: the
-//! frame loop never waits for the lock the page and the controller take.
+//! frame loop never waits for the lock control surfaces take.
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 use arc_swap::ArcSwap;
-use laterna_core::catalog::Scene;
-use laterna_core::show_state::{Layout, LastOn, PerFrame, ShowState, Values, PRESETS};
-use laterna_core::store::Store;
+use crate::catalog::Scene;
+use crate::show_state::{Layout, LastOn, PerFrame, ShowState, Values, PRESETS};
+use crate::store::Store;
 use parking_lot::Mutex;
 use serde_json::Value;
 
@@ -22,7 +22,7 @@ pub struct State {
     restart_backgrounds: bool,
     /// the state as last handed out (`shared`); None after a change
     shared: Mutex<Option<Arc<ShowState>>>,
-    /// a measuring run (measure.rs): what was on air last is neither used nor changed
+    /// a measuring run: what was on air last is neither used nor changed
     pub measuring: AtomicBool,
     /// the layer shown, per ME (not kept)
     layer: Mutex<HashMap<String, usize>>,
@@ -74,12 +74,12 @@ impl State {
         self.store.flush();
     }
 
-    /// The whole state as the page reads it ("layout").
+    /// The whole state as JSON ("layout").
     pub fn to_json(&self) -> Value {
         self.read(|s| s.to_json())
     }
 
-    /// A layout from the page, in effect at once; the control values, presets and the rest stay.
+    /// A new layout, in effect at once; the control values, presets and the rest stay.
     pub fn set_layout(&self, l: Layout) {
         self.change(|s| s.set_layout(l));
     }
@@ -89,15 +89,15 @@ impl State {
         self.shared.lock().get_or_insert_with(|| Arc::new(self.state.lock().clone())).clone()
     }
 
-    /// The layer (laterna_core::layers) an ME shows, on the control page and the controller alike.
+    /// The layer (`layers`) an ME shows on control surfaces.
     pub fn layer(&self, me: &str) -> usize {
         self.layer.lock().get(me).copied().unwrap_or(0)
     }
     pub fn set_layer(&self, me: &str, n: usize) {
-        self.layer.lock().insert(me.to_string(), n.min(laterna_core::layers::LAYERS - 1));
+        self.layer.lock().insert(me.to_string(), n.min(crate::layers::LAYERS - 1));
     }
 
-    /// The SEL scene (the page's and the controller's).
+    /// The SEL scene (whose controls are shown).
     pub fn sel(&self) -> Option<String> {
         self.read(|s| s.sel.clone())
     }
@@ -163,7 +163,7 @@ impl State {
 #[cfg(test)]
 pub mod tests {
     use super::*;
-    use laterna_core::store::testing::MemoryStore;
+    use crate::store::testing::MemoryStore;
 
     /// A state in memory, and its store.
     pub fn in_memory(scenes: &[Scene]) -> (State, Arc<MemoryStore>) {

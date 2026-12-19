@@ -1207,6 +1207,7 @@ dependencies = [
  "laterna-io-syphon",
  "laterna-store-folder",
  "libc",
+ "log",
  "objc2 0.6.5",
  "parking_lot",
  "raw-window-handle",
@@ -1348,12 +1349,17 @@ name = "laterna-core"
 version = "0.1.0"
 dependencies = [
  "arc-swap",
+ "laterna-algo-beat",
  "laterna-algo-frametime",
  "laterna-base-gl",
+ "laterna-base-media",
  "laterna-content",
+ "libc",
+ "log",
  "parking_lot",
  "serde",
  "serde_json",
+ "thiserror 2.0.21",
 ]
 
 [[package]]

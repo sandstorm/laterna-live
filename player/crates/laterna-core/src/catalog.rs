@@ -31,7 +31,7 @@ pub fn key_by_name(name: &str) -> bool {
     n.starts_with("key-") || n.starts_with("lt-")
 }
 
-/// Finds the scenes of the groups (laterna-store-folder's `scan`, for a show folder).
+/// Finds the scenes of the groups (for a show folder: its subfolders).
 pub type Scan = Box<dyn Fn(&Path, &[Group]) -> Result<Vec<Scene>, String> + Send + Sync>;
 
 /// The groups and their scenes as last scanned.

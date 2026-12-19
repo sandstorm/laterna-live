@@ -10,9 +10,9 @@
 use std::sync::Arc;
 use std::time::Instant;
 
-use laterna_core::command::KeyCommand;
+use crate::command::KeyCommand;
 
-use super::super::source::SourceThread;
+use crate::source::SourceThread;
 use super::program::{Dest, RestartCopy, Taken};
 use super::{runs, Me};
 

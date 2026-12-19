@@ -28,7 +28,6 @@ pub struct Tick {
 
 impl Tick {
     /// Frame `n` at `fps`.
-    #[cfg(test)]
     pub fn frame(n: u64, fps: f64) -> Tick {
         Tick { n, time: n as f64 / fps, step: 1.0 / fps }
     }

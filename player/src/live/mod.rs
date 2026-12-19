@@ -30,30 +30,18 @@
 //! multiview to `--snap <dir>`/snap_N.png). `--seconds` quits after that long. Together with `--no-window` this
 //! is the switcher's test.
 //!
-//! Every patch renders on its own thread (source_thread.rs): loading one never stalls a program; each ME presents its
+//! Every patch renders on its own thread (laterna-core's `source`): loading one never stalls a program; each ME presents its
 //! outputs, its output window included, from its own thread.
 
 
-mod beat;
-mod hue;
-pub mod identify;
-mod thumbnails;
+pub mod decklink_wizard;
 pub mod measure;
 pub mod me_config;
-pub mod me;
-pub mod clock;
-pub mod show;
-mod sources;
-mod state;
-mod controls;
-mod costs;
 mod outputs;
-mod reopen;
-pub use laterna_core::route;
-pub mod decklink_wizard;
-mod frame_ring;
-pub(crate) mod source;
+mod thumbnails;
 mod watchdog;
+
+pub use laterna_core::{beat, clock, me, route, show};
 
 use std::collections::VecDeque;
 use std::path::PathBuf;
@@ -76,7 +64,8 @@ use laterna_control_web as web;
 use laterna_core::command::{Command, ControllerView, FaderView, KeyCommand, MeCommand, MeId, OutputCommand, RouteAnswer, RouteRequest, SceneId, ShowCommand, ValueCommand, WindowCommand};
 use laterna_core::handle::{self, Owner};
 use laterna_core::snapshot::{MeSnapshot, OutputWindow, OutputsView, SceneInfo, SetupView, Snapshot};
-use me::{MeHandle, MeSettings, MeSpec, Cmd, MakeOutputs};
+use laterna_core::output::OutputFactory;
+use me::{Cmd, MeHandle, MeSettings, MeSpec, TILE_W};
 use serde_json::Value;
 
 pub struct Options {
@@ -88,7 +77,7 @@ pub struct Options {
     pub clock: Option<String>,
     /// the show folder: the editor's root (an ME folder below it, or the one ME folder)
     pub root: PathBuf,
-    pub make_outputs: MakeOutputs,
+    pub make_outputs: Arc<dyn OutputFactory>,
     pub vsync: bool,
     /// AUTO / FTB duration in seconds
     pub rate: f64,
@@ -176,8 +165,7 @@ enum KeyAction {
 }
 
 
-/// The multiview: per ME a row of two tiles (PVW | PGM) this wide each, after the active-ME stripe.
-pub(crate) const TILE_W: i32 = 640;
+/// The multiview: per ME a row of two tiles (PVW | PGM), TILE_W wide each, after the active-ME stripe.
 const STRIPE: i32 = 8;
 /// the line under the pictures: tempo, beat, levels
 const BEAT_H: i32 = 36;
@@ -288,7 +276,7 @@ struct Shell {
     mv_down: Option<Instant>,
     measure: Option<measure::Measure>,
     /// the beat's thread
-    listener: Option<beat::Listener>,
+    listener: Option<crate::beat_listener::Listener>,
     /// makes the missing pictures of the patches
     thumbnails: Option<thumbnails::Thumbnails>,
 }
@@ -313,6 +301,7 @@ pub fn run(mut opts: Options) -> Result<(), String> {
         Demo::Off => vec![],
     };
     let specs = std::mem::take(&mut opts.mes);
+    watchdog::install();
     if !cfg!(test) {
         if let Some(f) = watchdog::open_log() {
             eprintln!("log: {}", f.display());
@@ -407,7 +396,7 @@ impl Shell {
         // the routing as show.json / the command line gave it (the Outputs page shows and changes it)
         let mut routes: Vec<route::Route> = self.specs.iter().flat_map(|s| s.routes.iter().cloned()).collect();
         let legacy: Vec<(String, std::path::PathBuf)> = self.specs.iter().filter_map(|s| Some((s.name.clone(), s.folder.clone()?))).collect();
-        let show = show::Show::open(self.opts.root.clone(), self.opts.groups.clone(), Arc::new(crate::content_loader::ContentKinds), self.opts.restart_at_take, &legacy)?;
+        let show = crate::show_folder::open(self.opts.root.clone(), self.opts.groups.clone(), self.opts.restart_at_take, &legacy)?;
         let groups = show.catalog.groups().len();
         self.say(format!("{} scenes in {} group{}", show.catalog.scenes().len(), groups, if groups == 1 { "" } else { "s" }));
         show.state.measuring.store(self.opts.measure.is_some(), Ordering::Relaxed);
@@ -463,7 +452,7 @@ impl Shell {
             let own_fps = spec.config.fps.is_some();
             let name = spec.name.clone();
             let off = spec.routes.iter().any(|r| r.sink == route::Sink::Window && !r.on);
-            let h = me::start(spec, group, settings, self.opts.make_outputs, self.log.clone(), multi).map_err(|e| format!("ME {}: {}", name, e))?;
+            let h = me::start(spec, group, settings, self.opts.make_outputs.clone(), self.log.clone(), multi).map_err(|e| format!("ME {}: {}", name, e))?;
             // framebuffers in this context on the ME's textures
             let _turn = gl.turn();
             let mut read = vec![];
@@ -501,7 +490,7 @@ impl Shell {
             }
             self.measure = Some(measure::Measure::new(me, s, &show.catalog.scenes())?);
         }
-        self.listener = Some(beat::listen(show.beat.clone()));
+        self.listener = Some(crate::beat_listener::listen(show.beat.clone()));
         self.cursor = vec![0; mes.len()];
         self.show_mes = self.opts.show_file.as_deref().and_then(laterna_store_folder::show_file::mes_summary);
         let outputs = Arc::new(outputs::Outputs {
@@ -646,7 +635,7 @@ impl Shell {
                 r.gl.make_current_surfaceless();
                 s
             };
-            b.out = Some(OutWin { surface: Arc::new(me::OutSurface::new(surface)), window, visible: false, #[cfg(target_os = "macos")] switched: None });
+            b.out = Some(OutWin { surface: Arc::new(me::OutSurface::new(surface, crate::display::refresh_waiter())), window, visible: false, #[cfg(target_os = "macos")] switched: None });
         }
         let o = b.out.as_mut().unwrap();
         o.window.set_visible(true);

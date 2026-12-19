@@ -6,8 +6,8 @@
 use std::collections::HashMap;
 
 use laterna_base_gl::{Gl, GLuint, RenderTarget};
-use laterna_core::mixer::Mixer;
-use laterna_core::route::{Feed, Route, Sink};
+use crate::mixer::Mixer;
+use crate::route::{Feed, Route, Sink};
 
 /// A feed as outputs take it: what (feed), whether it fades with FTB, its trim in TRIM_STEPS.
 pub type FeedKey = (Feed, bool, u16);

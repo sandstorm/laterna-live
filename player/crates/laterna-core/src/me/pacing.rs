@@ -8,9 +8,11 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use laterna_algo_frametime::SwapDelay;
+
+use crate::output::DisplayRefreshes;
 use laterna_base_gl::{self as gl, GLuint, OffscreenGlContext};
 
-use super::super::clock::{Clock, Tick};
+use crate::clock::{Clock, Tick};
 use super::outputs::OutSurface;
 
 pub struct Pacing {
@@ -38,10 +40,9 @@ pub struct Pacing {
     swap_delay: SwapDelay,
     /// the longest a swap itself took in this second, ms
     pub swap_worst: f64,
-    #[cfg(target_os = "macos")]
-    link: Option<crate::display::Link>,
+    /// the refreshes of the output window's display (its id), while they come
+    link: Option<(u32, Box<dyn DisplayRefreshes>)>,
     /// no refreshes came: the link is tried again then
-    #[cfg(target_os = "macos")]
     link_again: Option<Instant>,
     /// when the last frame began, and when the next one is due (paced by the system clock)
     last: Instant,
@@ -64,9 +65,7 @@ impl Pacing {
             refreshes_missed: 0,
             swap_delay: SwapDelay::default(),
             swap_worst: 0.0,
-            #[cfg(target_os = "macos")]
             link: None,
-            #[cfg(target_os = "macos")]
             link_again: None,
             last: Instant::now(),
             next: Instant::now(),
@@ -155,11 +154,8 @@ impl Pacing {
     pub fn window_changed(&mut self) {
         self.linked = false;
         self.swap_delay = SwapDelay::default();
-        #[cfg(target_os = "macos")]
-        {
-            self.link = None;
-            self.link_again = None;
-        }
+        self.link = None;
+        self.link_again = None;
     }
 
     /// Presents framebuffer `fbo` (`size`) in the output window. The display's refresh is waited for first where
@@ -189,18 +185,17 @@ impl Pacing {
     }
 
     /// Waits for the refresh the next frame is for; false: not possible here (the swap has to wait).
-    #[cfg(target_os = "macos")]
     fn wait_refresh(&mut self, win: &OutSurface) -> bool {
-        let id = win.display.load(std::sync::atomic::Ordering::Relaxed);
-        if id == 0 || self.link_again.is_some_and(|t| Instant::now() < t) {
+        let Some((id, open)) = win.refreshes() else { return false };
+        if self.link_again.is_some_and(|t| Instant::now() < t) {
             return false;
         }
-        if self.link.as_ref().is_none_or(|l| l.id != id) {
+        if self.link.as_ref().is_none_or(|l| l.0 != id) {
             self.link = None;
-            self.link = crate::display::Link::new(id);
+            self.link = open(id).map(|l| (id, l));
         }
         let n = win.interval(self.fps_cfg) as u64;
-        let more = self.link.as_mut().and_then(|l| gl::without_turn(|| l.wait(n)));
+        let more = self.link.as_mut().and_then(|l| gl::without_turn(|| l.1.wait(n)));
         self.link_again = None;
         if let Some(more) = more {
             self.refreshes_missed = more.div_ceil(n.max(1)) as u32;
@@ -209,10 +204,6 @@ impl Pacing {
             self.link_again = Some(Instant::now() + Duration::from_secs(2));
         }
         more.is_some()
-    }
-    #[cfg(not(target_os = "macos"))]
-    fn wait_refresh(&mut self, _: &OutSurface) -> bool {
-        false
     }
 }
 

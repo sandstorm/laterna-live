@@ -8,17 +8,17 @@ mod live;
 mod png_sequence;
 mod content_kinds;
 #[cfg(feature = "live")]
-mod content_loader;
-
-use laterna_core::output::Output;
+mod beat_listener;
 #[cfg(feature = "live")]
-mod timing;
+mod content_loader;
+#[cfg(feature = "live")]
+mod show_folder;
+
+use laterna_core::output::{Output, OutputError};
 mod stop;
 mod window;
 mod display;
 mod paths;
-#[cfg(feature = "live")]
-mod gpu_timer;
 
 use laterna_content_cables::{engine, ops};
 use laterna_base_media::audio;
@@ -300,7 +300,7 @@ fn switcher(dir: ShowDir, f: &SwitcherArgs, measure: Option<live_measure::Settin
             groups: sh.groups,
             clock: f.clock.clone().or(sh.clock),
             root,
-            make_outputs: me_outputs,
+            make_outputs: std::sync::Arc::new(me_outputs),
             vsync: !f.no_vsync,
             rate: f.rate,
             restart_at_take: f.restart_at_take,
@@ -392,7 +392,7 @@ fn devices(a: &DevicesArgs) -> Result<(), String> {
 /// The outputs of a live ME's routes (no windows), in their order; the DeckLink ones open together (one playback
 /// group: they start on the same frame).
 #[cfg(feature = "live")]
-fn me_outputs(routes: &[live::route::Route]) -> Result<Vec<Box<dyn Output>>, String> {
+fn me_outputs(routes: &[live::route::Route]) -> Result<Vec<Box<dyn Output>>, OutputError> {
     use live::route::Sink;
     let mut out: Vec<Option<Box<dyn Output>>> = routes.iter().map(|_| None).collect();
     #[allow(unused_variables)]
@@ -406,7 +406,7 @@ fn me_outputs(routes: &[live::route::Route]) -> Result<Vec<Box<dyn Output>>, Str
     }
     #[cfg(not(all(any(target_os = "macos", target_os = "linux"), feature = "decklink")))]
     if let Some((_, s)) = specs.first() {
-        return Err(format!("--decklink {}: built without the \"decklink\" feature", s));
+        return Err(OutputError::GiveUp(format!("--decklink {}: built without the \"decklink\" feature", s)));
     }
     for (i, r) in routes.iter().enumerate() {
         match &r.sink {
@@ -418,13 +418,13 @@ fn me_outputs(routes: &[live::route::Route]) -> Result<Vec<Box<dyn Output>>, Str
                     out[i] = Some(Box::new(laterna_io_syphon::SyphonServer::new(name)?));
                 }
                 #[cfg(not(all(target_os = "macos", feature = "syphon")))]
-                return Err(format!("syphon {}: Syphon needs macOS and the \"syphon\" feature", name));
+                return Err(OutputError::GiveUp(format!("syphon {}: Syphon needs macOS and the \"syphon\" feature", name)));
             }
             Sink::Png(dir, frames) => {
                 std::fs::create_dir_all(dir).map_err(|e| format!("{}: {}", dir, e))?;
                 out[i] = Some(Box::new(png_sequence::PngSequence { dir: dir.clone(), frames: frames.clone() }));
             }
-            Sink::Window => return Err("a window is not opened as an output".into()),
+            Sink::Window => return Err(OutputError::GiveUp("a window is not opened as an output".into())),
         }
     }
     Ok(out.into_iter().map(|o| o.expect("every route opened")).collect())

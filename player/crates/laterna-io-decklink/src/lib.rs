@@ -27,7 +27,7 @@ use std::sync::{Arc, Mutex};
 
 use laterna_base_gl::pack::{Format, Packer};
 use laterna_base_gl::{OffscreenGlContext, GLuint};
-use laterna_core::output::Output;
+use laterna_core::output::{Output, OutputError};
 
 pub mod wizard;
 
@@ -303,18 +303,18 @@ impl DeckLinkOutput {
 }
 
 impl Output for DeckLinkOutput {
-    fn present(&mut self, h: &OffscreenGlContext, src: GLuint, _index: u64) -> Result<(), String> {
+    fn present(&mut self, h: &OffscreenGlContext, src: GLuint, _index: u64) -> Result<(), OutputError> {
         if h.width != self.width || h.height != self.height {
-            return Err(format!(
+            return Err(OutputError::GiveUp(format!(
                 "--decklink {}: the patch renders {}x{}, the mode is {}x{} (leave out --width/--height)",
                 self.name, h.width, h.height, self.width, self.height
-            ));
+            )));
         }
         if let Some(e) = self.back.lock().unwrap().err.take() {
-            return Err(e);
+            return Err(OutputError::Retry(e));
         }
         if self.packer.is_none() {
-            self.packer = Some(Packer::new(&h.gl, self.width, self.height, self.format, self.key_only)?);
+            self.packer = Some(Packer::new(&h.gl, self.width, self.height, self.format, self.key_only).map_err(OutputError::Reopen)?);
         }
         let packer = self.packer.as_mut().unwrap();
         let mut frame = None;

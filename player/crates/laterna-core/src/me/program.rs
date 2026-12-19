@@ -7,10 +7,10 @@ use std::collections::HashSet;
 use std::sync::Arc;
 use std::time::Instant;
 
-use laterna_core::command::{MeCommand, SceneId};
+use crate::command::{MeCommand, SceneId};
 
-use super::super::sources::Ask;
-use super::super::source::{RenderScale, SourceThread, Status};
+use crate::sources::Ask;
+use crate::source::{RenderScale, SourceThread, Status};
 use super::{runs, Me};
 
 /// Where a scene that is loading goes once it is ready.

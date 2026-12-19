@@ -1,4 +1,4 @@
-//! Mixer: blends rendered pictures (cross-dissolve / Überblendung), scales them up and dims them; the switcher
+//! Mixer: blends rendered pictures (cross-dissolve / Überblendung), scales them up and dims them; an ME
 //! mixes its program with it (AUTO: a cross-dissolve, `weighted_sum`).
 //!
 //! Each picture is a texture (a `RenderTarget`); the mixer stacks them on the output framebuffer, each with an opacity:

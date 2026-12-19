@@ -1,4 +1,4 @@
-//! A ring of four frames handed from one thread's GL context to others' (a source to the MEs that use it, an ME to the UI),
+//! A ring of four frames handed from one thread's GL context to others' (a source to the MEs that use it, an ME to the multiview),
 //! synchronized on the GPU only: the producer fences each frame it writes and the consumer's GPU waits for that
 //! fence before reading; the consumer fences its reads and the producer's GPU waits for that before writing the
 //! frame again. No glFinish: on ANGLE a thread blocked in GL holds the lock every context of the share group

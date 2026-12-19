@@ -1,11 +1,13 @@
-//! Opening an ME's failed outputs again by itself (me.rs `retry_step`): when the next try is due, and the thread that
+//! Opening an ME's failed outputs again by itself (`Me::retry_step`): when the next try is due, and the thread that
 //! opens DeckLink cards (a card takes a second or more to open or close; the ME goes on meanwhile).
 
 use std::time::{Duration, Instant};
 
-use super::me::MakeOutputs;
-use super::route::Route;
-use laterna_core::output::Output;
+use std::sync::Arc;
+
+use crate::output::{OutputError, OutputFactory};
+use crate::route::Route;
+use crate::output::Output;
 
 /// Between two tries.
 const WAIT: Duration = Duration::from_secs(3);
@@ -16,7 +18,7 @@ const MAX_WAIT: Duration = Duration::from_secs(60);
 
 /// DeckLink outputs on their way between an ME's thread and the one that opens and closes them.
 pub struct Cards(pub Vec<Box<dyn Output>>);
-// only DeckLink outputs without GL objects (just opened, or after `close`), which may change threads (laterna-io-decklink)
+// only DeckLink outputs without GL objects (just opened, or after `close`), which may change threads
 unsafe impl Send for Cards {}
 
 /// What an attempt on the thread came to.
@@ -24,13 +26,13 @@ pub struct Attempt {
     pub routes: Vec<Route>,
     /// only tried whether the failed ones open; the ME's other cards are still on air
     pub probe: bool,
-    pub opened: Result<Cards, String>,
+    pub opened: Result<Cards, OutputError>,
 }
 
 struct Job {
     routes: Vec<Route>,
     probe: bool,
-    thread: std::thread::JoinHandle<Result<Cards, String>>,
+    thread: std::thread::JoinHandle<Result<Cards, OutputError>>,
 }
 
 #[derive(Default)]
@@ -86,11 +88,11 @@ impl Reopen {
     }
 
     /// Closes `close`, then opens `routes` together, on a thread; `finished` has the result.
-    pub fn start(&mut self, make: MakeOutputs, routes: Vec<Route>, probe: bool, close: Cards) {
+    pub fn start(&mut self, make: Arc<dyn OutputFactory>, routes: Vec<Route>, probe: bool, close: Cards) {
         let r = routes.clone();
         let thread = std::thread::Builder::new().name("reopen outputs".into()).spawn(move || {
             drop(close);
-            make(&r).map(Cards)
+            make.open(&r).map(Cards)
         });
         match thread {
             Ok(thread) => self.job = Some(Job { routes, probe, thread }),
@@ -100,7 +102,7 @@ impl Reopen {
 
     pub fn finished(&mut self) -> Option<Attempt> {
         let j = self.job.take_if(|j| j.thread.is_finished())?;
-        let opened = j.thread.join().unwrap_or_else(|_| Err("opening it crashed".into()));
+        let opened = j.thread.join().unwrap_or_else(|_| Err(OutputError::Retry("opening it crashed".into())));
         Some(Attempt { routes: j.routes, probe: j.probe, opened })
     }
 

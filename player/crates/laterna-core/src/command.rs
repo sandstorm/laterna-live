@@ -1,7 +1,6 @@
-//! What a control surface asks of the running show: one `Command` type for the page, the controller, the editor, the
-//! keyboard and scripts. A scene is always named by its id (`SceneId`), never by its place in the catalog, which a
-//! rescan changes. What only the window shell does (quit, capture the multiview, the cursor of the keyboard) is not a
-//! command: it stays in the binary.
+//! What a control surface asks of the running show: one `Command` type for every surface (a page, a
+//! controller, an editor, a keyboard, a script). A scene is always named by its id (`SceneId`), never by its place in the catalog, which a
+//! rescan changes. What only a window shell does (quit, capture the multiview, a keyboard cursor) is not a command.
 
 use std::sync::mpsc::Sender;
 
@@ -96,14 +95,14 @@ pub enum KeyCommand {
     RateDown,
 }
 
-/// The controls of a scene (the page's SEL strip, the controller's faders).
+/// The controls of a scene (a SEL strip, faders).
 #[derive(Clone, PartialEq, Debug)]
 pub enum ValueCommand {
     /// a control's value (kept; an event fires once)
     Set { name: String, value: Value },
     /// a colour's fader: its hue, 0..1
     Hue { name: String, pos: f64 },
-    /// what the value follows from now on: the beat or the sound (a follow as the page sends it; null: fixed again)
+    /// what the value follows from now on: the beat or the sound (a follow as JSON; null: fixed again)
     Follow { name: String, follow: Value },
     /// the button over a fader: fixed, the beat, the sound, fixed again
     NextFollow { name: String },
@@ -117,7 +116,7 @@ pub enum ValueCommand {
     Live { param: String, value: Value },
 }
 
-/// The show's outputs (the Outputs page).
+/// The show's outputs: routing, output windows, devices.
 #[derive(PartialEq, Debug)]
 pub enum OutputCommand {
     /// a new routing, applied to the running MEs and saved in show.json
@@ -136,7 +135,7 @@ pub enum OutputCommand {
     DisplayRate(MeId),
     /// the show runs at the refresh rate of the ME's output display (until it ends)
     ShowRate(MeId),
-    /// the DeckLink wizard: what the page shows now (the wizard's questions are JSON)
+    /// the DeckLink wizard: what it shows now (the wizard's questions are JSON)
     Setup(SetupRequest, Reply<Value>),
 }
 
@@ -150,7 +149,7 @@ pub enum WindowCommand {
     Show { open: bool, display: Option<usize> },
 }
 
-/// What the Outputs page asks for.
+/// What a routing request asks for.
 #[derive(Clone, PartialEq, Debug)]
 pub struct RouteRequest {
     pub routes: Vec<Route>,
@@ -178,7 +177,7 @@ pub struct RouteAnswer {
     pub saved: bool,
 }
 
-/// An output that shows the test image: its route, the page's words for it (name, connection), flashing or not.
+/// An output that shows the test image: its route, the words for it (name, connection), flashing or not.
 #[derive(Clone, PartialEq, Debug)]
 pub struct IdentifyAsk {
     pub route: Route,
@@ -188,7 +187,7 @@ pub struct IdentifyAsk {
 
 #[derive(Clone, PartialEq, Debug)]
 pub enum SetupRequest {
-    /// what to show now (a page that asks counts as one that is there)
+    /// what to show now (a surface that asks counts as one that is there)
     Look,
     Start { simulate: bool },
     /// the answer to question n
@@ -203,20 +202,20 @@ pub enum ShowCommand {
     Rescan,
     /// a scene was saved (the editor): reloaded where it runs
     SceneSaved(SceneId),
-    /// the page's layout (order, buttons, caps, scales, layers), in effect at once
+    /// the layout (order, buttons, caps, scales, layers), in effect at once
     Layout(Layout),
     Beat(BeatCommand),
-    /// the SEL scene, whose controls the page's strip and the controller's faders show
+    /// the SEL scene, whose controls a SEL strip and faders show
     Select(Option<SceneId>),
-    /// the ME the page, the controller and the keyboard act on
+    /// the ME control surfaces act on
     ActiveMe(MeId),
-    /// the layer (laterna_core::layers) an ME shows on the page and the controller
+    /// the layer (`layers`) an ME shows on control surfaces
     Layer(MeId, usize),
     /// a scene saved in the editor reloads on air too, or only on preview
     ReloadOnAir(bool),
-    /// the show's MEs from now on (show.json's "mes" as the Outputs page sends them); the switcher starts again
+    /// the show's MEs from now on (show.json's "mes"); the MEs start again
     Mes(Value, Reply<Result<(), String>>),
-    /// what the controller shows (the page and the multiview show it too)
+    /// what a hardware controller shows (the multiview shows it too)
     Controller(ControllerView),
 }
 

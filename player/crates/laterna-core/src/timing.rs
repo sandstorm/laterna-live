@@ -24,7 +24,7 @@ impl Lap {
         self.1.store((n + 1) << 8 | s as u64, std::sync::atomic::Ordering::Relaxed);
     }
 
-    /// Changes with every mark; its lowest 8 bits are the stage marked last (live/watchdog.rs).
+    /// Changes with every mark; its lowest 8 bits are the stage marked last.
     pub fn last(&self) -> std::sync::Arc<std::sync::atomic::AtomicU64> {
         self.1.clone()
     }

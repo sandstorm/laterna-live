@@ -19,6 +19,12 @@ pub trait ContentLoader: Send + Sync {
     fn params(&self, _file: &Path) -> Option<Vec<Param>> {
         None
     }
+    /// Its files are looked at for changes (`Show::changed_shaders`); content saved another way says so itself.
+    fn watched(&self, _file: &Path) -> bool {
+        false
+    }
+    /// How strongly the contents that listen to the sound themselves hear it (0..2, 1: as it is).
+    fn set_audio_level(&self, _level: f64) {}
     /// The content of `file` for the current GL context of `ctx`.
     fn load(&self, ctx: &OffscreenGlContext, file: &Path) -> Result<Box<dyn Content>, String>;
 }

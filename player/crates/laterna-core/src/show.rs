@@ -1,0 +1,85 @@
+//! The show's parts while it runs, each with one job: `Catalog` (the scenes), `State` (what is kept between runs),
+//! `SourceRegistry` (running sources, shared between the MEs), `Costs`, `Controls` (control values, presets, follows),
+//! the beat. The MEs get the catalog, the state's `PerFrame`, the registry, the costs and the beat (`MeParts`); control
+//! surfaces the rest.
+
+use std::collections::HashMap;
+
+use std::sync::Arc;
+use std::time::{Instant, SystemTime};
+
+use crate::catalog::Catalog;
+use crate::store::Store;
+use parking_lot::Mutex;
+
+use crate::beat::Beat;
+use crate::controls::Controls;
+use crate::costs::Costs;
+use crate::content_loader::ContentLoader;
+use crate::sources::SourceRegistry;
+use crate::state::State;
+
+#[derive(Clone)]
+pub struct Show {
+    pub catalog: Arc<Catalog>,
+    pub state: Arc<State>,
+    pub sources: Arc<SourceRegistry>,
+    pub costs: Arc<Costs>,
+    pub controls: Arc<Controls>,
+    pub beat: Arc<Beat>,
+    shaders: Arc<ShaderWatch>,
+}
+
+impl Show {
+    /// The show of `catalog`, its state kept by `store`.
+    pub fn with(catalog: Catalog, store: Box<dyn Store>, loader: Arc<dyn ContentLoader>, restart_backgrounds: bool) -> Result<Show, String> {
+        let catalog = Arc::new(catalog);
+        let state = Arc::new(State::load(store, &catalog.scenes(), restart_backgrounds)?);
+        let beat = Arc::new(Beat::new(state.read(|s| s.beat.clone()).unwrap_or_default()));
+        let sources = Arc::new(SourceRegistry::new(loader));
+        let controls = Controls::new(catalog.clone(), state.clone(), sources.clone(), beat.clone());
+        Ok(Show { catalog, state, sources, costs: Default::default(), controls, beat, shaders: Default::default() })
+    }
+
+    /// What an ME gets of the show.
+    pub fn for_me(&self) -> MeParts {
+        MeParts { catalog: self.catalog.clone(), state: self.state.clone(), sources: self.sources.clone(), costs: self.costs.clone(), beat: self.beat.clone() }
+    }
+
+    /// Scenes the loader watches (`ContentLoader::watched`) whose stamp changed since the last call (looked at every
+    /// half second at most); the first call only takes note.
+    pub fn changed_shaders(&self) -> Vec<String> {
+        let mut st = self.shaders.0.lock();
+        if st.1.is_some_and(|t| t.elapsed().as_secs_f32() < 0.5) {
+            return vec![];
+        }
+        let first = st.1.is_none();
+        st.1 = Some(Instant::now());
+        let mut out = vec![];
+        let loader = self.sources.loader();
+        for e in self.catalog.scenes().iter().filter(|e| loader.watched(&e.file)) {
+            let now = loader.stamp(&e.file);
+            let before = st.0.insert(e.id.clone(), now);
+            if !first && before.is_some_and(|b| b != now) {
+                out.push(e.id.clone());
+            }
+        }
+        out
+    }
+}
+
+/// What an ME uses of the show: the scenes, the state (its `PerFrame` in every frame; what was on air), the running
+/// sources, the costs it reports, the beat (automix).
+#[derive(Clone)]
+pub struct MeParts {
+    pub catalog: Arc<Catalog>,
+    pub state: Arc<State>,
+    pub sources: Arc<SourceRegistry>,
+    pub costs: Arc<Costs>,
+    pub beat: Arc<Beat>,
+}
+
+/// Shader folders as last looked at, and when.
+#[derive(Default)]
+struct ShaderWatch(Mutex<(HashMap<String, Option<SystemTime>>, Option<Instant>)>);
+

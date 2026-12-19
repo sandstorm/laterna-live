@@ -1,6 +1,6 @@
-//! What the running show looks like, as one value: published by the switcher whenever something changed (at most
-//! some 30 times a second), read by every control surface without a lock (`Handle::snapshot`). The page turns it
-//! into JSON, the controller into LEDs, `measure` into a table.
+//! What the running show looks like, as one value: published by its owner whenever something changed (at most
+//! some 30 times a second), read by every control surface without a lock (`Handle::snapshot`). Each surface turns it into its
+//! own output (JSON, LEDs, a table).
 
 use std::sync::Arc;
 use std::time::Instant;
@@ -19,7 +19,7 @@ use crate::show_state::{LastOn, PerFrame, ShowState, Values};
 #[derive(Clone, Default)]
 pub struct Snapshot {
     pub mes: Vec<MeSnapshot>,
-    /// the ME the page, the controller and the keyboard act on
+    /// the ME control surfaces act on
     pub active: usize,
     pub scenes: Arc<Vec<Scene>>,
     pub groups: Vec<Group>,
@@ -61,13 +61,13 @@ pub struct MeSnapshot {
     /// its frame size
     pub size: (i32, i32),
     pub view: MeView,
-    /// the layer the page and the controller show
+    /// the layer control surfaces show
     pub layer: usize,
     /// its output window (None: started without windows)
     pub window: Option<OutputWindow>,
 }
 
-/// An ME's output window (HDMI) as the Outputs page sees it.
+/// An ME's output window (HDMI) as control surfaces see it.
 #[derive(Clone, Copy, Default, PartialEq, Debug)]
 pub struct OutputWindow {
     pub open: bool,
@@ -195,7 +195,7 @@ pub struct BeatView {
     pub levels: [f32; 4],
     /// when it was taken
     pub at: Instant,
-    /// settings, tempo, levels, the sound inputs, as the page shows them
+    /// settings, tempo, levels, the sound inputs, as JSON for control surfaces
     pub page: Value,
 }
 
@@ -212,7 +212,7 @@ impl BeatView {
     }
 }
 
-/// The Outputs page's part.
+/// The outputs: routing, windows, devices.
 #[derive(Clone, Default, Debug)]
 pub struct OutputsView {
     /// the routing in effect

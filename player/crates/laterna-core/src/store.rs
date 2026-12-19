@@ -1,5 +1,4 @@
-//! The `Store` port: where the show's state is kept between runs. laterna-store-folder keeps it in the show's
-//! folder; `testing::MemoryStore` in memory.
+//! The `Store` port: where the show's state is kept between runs; `testing::MemoryStore` keeps it in memory.
 
 use crate::show_state::ShowState;
 

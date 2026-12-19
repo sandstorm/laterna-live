@@ -137,8 +137,8 @@ impl super::Me {
     }
 
     /// What automix does now, if it is on and it is time.
-    pub(super) fn automix_step(&mut self) -> Option<laterna_core::command::MeCommand> {
-        use laterna_core::command::{MeCommand, SceneId};
+    pub(super) fn automix_step(&mut self) -> Option<crate::command::MeCommand> {
+        use crate::command::{MeCommand, SceneId};
         let mut m = self.automix.take()?;
         let now = self.show.beat.now(self.show.beat.time());
         let p = &self.program;
@@ -173,7 +173,7 @@ impl super::Me {
         }
         of.retain(|&i| !self.recent.contains(&self.scenes[i].id));
         let seed = format!("{}{:?}", self.name, self.started);
-        (!of.is_empty()).then(|| of[(crate::live::beat::chance(&seed, n as i64) * of.len() as f64) as usize])
+        (!of.is_empty()).then(|| of[(crate::beat::chance(&seed, n as i64) * of.len() as f64) as usize])
     }
 }
 

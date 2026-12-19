@@ -32,11 +32,7 @@ fn rate(hz: f64) -> String {
     format!("{}", r)
 }
 
-/// How many refreshes a frame lasts, if it is a whole number (59.94 Hz counts as 60).
-pub fn refreshes(hz: f64, fps: f64) -> Option<u32> {
-    let n = (hz / fps).round();
-    (n >= 1.0 && (hz - n * fps).abs() <= 0.1 * n).then_some(n as u32)
-}
+use laterna_core::me::refreshes;
 
 /// The size an output's display should have: full HD, or the ME's if that is larger.
 pub fn wanted_size((w, h): (i32, i32)) -> (u64, u64) {
@@ -280,6 +276,17 @@ mod mac {
         }
     }
 
+    impl laterna_core::output::DisplayRefreshes for Link {
+        fn wait(&mut self, n: u64) -> Option<u64> {
+            Link::wait(self, n)
+        }
+    }
+
+    /// laterna-core's `OpenRefreshes`: a display link.
+    pub fn open_refreshes(id: u32) -> Option<Box<dyn laterna_core::output::DisplayRefreshes>> {
+        Link::new(id).map(|l| Box::new(l) as Box<dyn laterna_core::output::DisplayRefreshes>)
+    }
+
     impl Drop for Link {
         fn drop(&mut self) {
             unsafe {
@@ -309,6 +316,14 @@ mod mac {
 
 #[cfg(not(target_os = "macos"))]
 pub fn stay_awake() {}
+
+/// How to wait for a display's refreshes, where that is possible (macOS: a display link).
+pub fn refresh_waiter() -> Option<laterna_core::output::OpenRefreshes> {
+    #[cfg(target_os = "macos")]
+    return Some(open_refreshes);
+    #[cfg(not(target_os = "macos"))]
+    None
+}
 
 #[cfg(test)]
 mod tests {

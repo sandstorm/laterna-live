@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 use laterna_algo_frametime::{Cost, Drops, Stage, TimeWindowStats, Times};
 use laterna_base_gl::{Gl, OffscreenGlContext};
 
-use super::super::source::SourceThread;
+use crate::source::SourceThread;
 use super::Me;
 use crate::gpu_timer::GpuTimers;
 use crate::timing::{Lap, Stats};
@@ -17,7 +17,7 @@ use crate::timing::{Lap, Stats};
 /// the stages whose GPU time an ME measures
 const GPU_STAGES: [Stage; 3] = [Stage::Compose, Stage::Outputs, Stage::Multiview];
 
-/// How long the page shows a crash of the ME's own code.
+/// How long the view shows a crash of the ME's own code.
 const CRASH_SHOWN: Duration = Duration::from_secs(60);
 
 pub struct Health {
@@ -25,7 +25,7 @@ pub struct Health {
     crashed: Option<(String, Instant)>,
     /// frames in a row that crashed
     pub crashes: u32,
-    /// crashed scenes already noted (sources.rs)
+    /// crashed scenes already noted (`SourceRegistry`)
     noted: Vec<String>,
     /// the scenes whose frame is stuck (logged)
     stuck: Vec<String>,
@@ -63,7 +63,7 @@ impl Health {
         }
     }
 
-    /// How far the ME got (the watchdog reads it).
+    /// How far the ME got (for a watchdog).
     pub fn progress(&self) -> Arc<AtomicU64> {
         self.lap.last()
     }
@@ -186,7 +186,7 @@ pub fn drop_cause(pace: f32, missed_by: Option<(&str, Option<Cost>)>, on_air: &[
 }
 
 impl Me {
-    /// The ME's own code crashed: it goes on with the next frame, the page shows it for a while.
+    /// The ME's own code crashed: it goes on with the next frame, `MeView::warnings` has it for a while.
     pub(super) fn crash(&mut self, e: String) {
         if self.health.crashes <= 1 {
             self.say(format!("{} (the ME goes on)", e));
@@ -194,7 +194,7 @@ impl Me {
         self.health.crashed(e);
     }
 
-    /// What is wrong now (MeView::warnings); a scene that crashed is noted once (sources.rs) (its button's dot), one
+    /// What is wrong now (MeView::warnings); a scene that crashed is noted once (`SourceRegistry`) (its button's dot), one
     /// that hangs or no longer hangs is logged.
     pub(super) fn warnings(&mut self) -> Vec<String> {
         let mut crashed: Vec<(String, String)> = vec![];

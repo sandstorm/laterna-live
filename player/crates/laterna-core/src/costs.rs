@@ -1,5 +1,5 @@
 //! What each scene cost in the last second it ran (CPU ms per frame, frames a second, GPU), as the MEs report it
-//! from their sources; the page and `measure` read it.
+//! from their sources; control surfaces read it.
 
 use std::collections::HashMap;
 use std::time::Instant;

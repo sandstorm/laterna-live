@@ -1,38 +1,24 @@
-//! Beat and sound for the patches' values. One input for the whole show (device + channels, chosen on the control page;
-//! patches that listen themselves get it too), one tempo, one attack and release.
+//! Beat and sound for the patches' values. One input for the whole show (device + channels, chosen by command;
+//! patches that listen themselves get it too), one tempo, one attack and release. What listens to the input reports
+//! here (`wanted`, `opened`, `heard`, `found`); `Beat` itself opens no device.
 //!
-//! - **Tempo**: found in the last 12 s of sound, once a second (laterna-algo-beat), with the one of the bar, or by TAP, which turns the detection off until "auto". ×2 / ÷2 and RESYNC (now is
+//! - **Tempo**: found in the last 12 s of sound, once a second (`found`, `Tempo` of laterna-algo-beat), with the one of the bar, or by TAP, which turns the detection off until "auto". ×2 / ÷2 and RESYNC (now is
 //!   the one) correct either. Without a clear beat the last tempo goes on.
 //! - **Levels**: bass, mid, high and all, 0..1 of the loudest of the last seconds, smoothed by attack and release.
 //! - **`Follow`**: what a value follows: a curve over some beats, or a level, between two ends. Each running patch works
 //!   out its values at its own frames, from the beat position (`Beat::now`).
 
-use std::collections::VecDeque;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{sync_channel, Receiver, SyncSender};
-use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::sync::Mutex;
+use std::time::Instant;
 
-use laterna_algo_beat::{Detector, Net, Tempo, MEMORY};
-use laterna_base_media::audio;
-use laterna_core::command::BeatCommand;
-use laterna_core::snapshot::BeatView;
+use laterna_algo_beat::{Estimate, Tempo};
 use serde_json::{json, Value};
 
-/// seconds between two looks for it
-const LOOK: f64 = 1.0;
+use crate::command::BeatCommand;
+use crate::snapshot::BeatView;
 
-/// Chosen on the page, kept in the show's state ("beat").
-pub use laterna_core::show_state::BeatSettings as Settings;
-
-/// For audio::select.
-fn spec(s: &Settings) -> Option<String> {
-    match (s.input.as_str(), s.channels.as_str()) {
-        ("", _) => None,
-        (d, "") => Some(d.to_string()),
-        (d, c) => Some(format!("{}:{}", d, c)),
-    }
-}
+/// Chosen by command, kept in the show's state ("beat").
+pub use crate::show_state::BeatSettings as Settings;
 
 struct State {
     settings: Settings,
@@ -88,7 +74,7 @@ impl Beat {
         s.tempo.grid.is_some() || !s.settings.input.is_empty()
     }
 
-    /// A command from the page or the controller; new settings are returned, to be kept.
+    /// A command; new settings are returned, to be kept.
     pub fn command(&self, c: BeatCommand) -> Option<Settings> {
         let now = self.time();
         let mut s = self.state.lock().unwrap();
@@ -131,117 +117,53 @@ impl Beat {
         v["silent"] = json!(s.silent);
         v
     }
-}
 
-/// Listens until dropped.
-pub struct Listener {
-    stop: Arc<AtomicBool>,
-    thread: Option<std::thread::JoinHandle<()>>,
-}
+    // What the sound input reports.
 
-impl Drop for Listener {
-    fn drop(&mut self) {
-        self.stop.store(true, Ordering::Relaxed);
-        if let Some(t) = self.thread.take().filter(|t| t.is_finished()) {
-            let _ = t.join();
+    /// The settings, and whether the list of inputs was asked for since the last call.
+    pub fn wanted(&self) -> (Settings, bool) {
+        let mut s = self.state.lock().unwrap();
+        (s.settings.clone(), std::mem::take(&mut s.look))
+    }
+
+    /// The inputs there are: name, channels.
+    pub fn set_devices(&self, devices: Vec<(String, u16)>) {
+        self.state.lock().unwrap().devices = devices;
+    }
+
+    /// An input was opened (or did not open: why); the levels start again.
+    pub fn opened(&self, error: Option<String>) {
+        let mut s = self.state.lock().unwrap();
+        s.error = error;
+        s.levels = [0.0; 4];
+        s.silent = false;
+    }
+
+    /// What the tempo finder could not do.
+    pub fn failed(&self, error: String) {
+        self.state.lock().unwrap().error = Some(error);
+    }
+
+    /// The levels now (bass, mid, high, all; 0..1), whether the input was silent for a while, and per band how many
+    /// hits came since the last call.
+    pub fn heard(&self, levels: [f32; 4], silent: bool, new_hits: [i64; 4]) {
+        let now = self.time();
+        let mut s = self.state.lock().unwrap();
+        s.levels = levels;
+        s.silent = silent;
+        for (h, n) in s.hits.iter_mut().zip(new_hits).filter(|(_, n)| *n != 0) {
+            *h = (h.0 + n, now);
         }
     }
-}
 
-pub fn listen(beat: Arc<Beat>) -> Listener {
-    let stop = Arc::new(AtomicBool::new(false));
-    let st = stop.clone();
-    let (tx, rx) = sync_channel(1);
-    let b = beat.clone();
-    // (it ends with the listener, whose sounds stop coming)
-    let _ = std::thread::Builder::new().name("beat finder".into()).spawn(move || find(&b, rx));
-    let thread = std::thread::Builder::new().name("beat".into()).spawn(move || run(&beat, &st, tx)).ok();
-    Listener { stop, thread }
-}
-
-/// Sound to look for the beat in: the samples, their rate, when the newest came.
-type Heard = (Vec<f32>, f64, f64);
-
-/// Looks for the beat in what `listen` hands over (a thread of its own: the levels must not wait for it).
-fn find(beat: &Beat, sounds: Receiver<Heard>) {
-    let net = match Net::new() {
-        Ok(n) => n,
-        Err(e) => {
-            eprintln!("{}", e);
-            beat.state.lock().unwrap().error = Some(e);
-            return;
-        }
-    };
-    for (sound, rate, at) in sounds {
-        let known = beat.state.lock().unwrap().tempo.known();
-        let e = net.estimate(&sound, rate, known);
-        beat.state.lock().unwrap().tempo.heard(e, at);
+    /// The tempo the finder should look near (None: anything).
+    pub fn known_bpm(&self) -> Option<f64> {
+        self.state.lock().unwrap().tempo.known()
     }
-}
 
-fn run(beat: &Beat, stop: &AtomicBool, sounds: SyncSender<Heard>) {
-    // the last seconds
-    let mut memory: VecDeque<f32> = VecDeque::new();
-    let mut open: Option<String> = None;
-    let mut input: Option<Arc<audio::AudioIn>> = None;
-    let mut again = Instant::now();
-    let mut detector = Detector::new(48000.0);
-    let (mut heard, mut asked) = (0, Instant::now());
-    // when there was something to hear
-    let mut sound = Instant::now();
-    while !stop.load(Ordering::Relaxed) {
-        std::thread::sleep(Duration::from_millis(5));
-        let (settings, look) = {
-            let mut s = beat.state.lock().unwrap();
-            (s.settings.clone(), std::mem::take(&mut s.look))
-        };
-        if look {
-            let d = audio::devices();
-            beat.state.lock().unwrap().devices = d;
-        }
-        let want = spec(&settings);
-        if want != open || (want.is_some() && input.is_none() && Instant::now() >= again) {
-            let r = audio::select(want.as_deref());
-            let mut s = beat.state.lock().unwrap();
-            s.error = r.as_ref().err().cloned();
-            s.levels = [0.0; 4];
-            s.silent = false;
-            drop(s);
-            sound = Instant::now();
-            input = r.ok().flatten();
-            open = want;
-            again = Instant::now() + Duration::from_secs(3);
-            detector = Detector::new(input.as_ref().map_or(48000.0, |i| i.sample_rate()));
-            heard = input.as_ref().map_or(0, |i| i.delivered());
-            memory.clear();
-        }
-        let Some(i) = &input else { continue };
-        if i.sample_rate() != detector.rate {
-            detector = Detector::new(i.sample_rate());
-            memory.clear();
-        }
-        let samples = i.since(&mut heard);
-        let before = detector.hits;
-        detector.push(&samples, settings.attack, settings.release);
-        if samples.iter().any(|s| s.abs() > 0.001) {
-            sound = Instant::now();
-        }
-        memory.extend(&samples);
-        let most = (MEMORY * detector.rate) as usize;
-        memory.drain(..memory.len().saturating_sub(most));
-        let now = beat.time();
-        let mut s = beat.state.lock().unwrap();
-        s.levels = detector.levels;
-        s.silent = sound.elapsed() > Duration::from_secs(2);
-        for (k, h) in s.hits.iter_mut().enumerate().filter(|(k, _)| detector.hits[*k] != before[*k]) {
-            *h = (h.0 + detector.hits[k] - before[k], now);
-        }
-        drop(s);
-        if asked.elapsed().as_secs_f64() >= LOOK {
-            asked = Instant::now();
-            // (still at the last one: the next second)
-            let _ = sounds.try_send((memory.iter().copied().collect(), detector.rate, now));
-        }
+    /// What the finder found in the sound up to `at` (`time`).
+    pub fn found(&self, e: Option<Estimate>, at: f64) {
+        self.state.lock().unwrap().tempo.heard(e, at);
     }
 }
 
@@ -492,9 +414,8 @@ mod tests {
     #[test]
     fn settings_are_cleaned() {
         let s = Settings::default().with(&json!({"input": "Mic", "channels": "1-2", "attack": 99}));
-        assert_eq!((spec(&s).as_deref(), s.attack, s.release), (Some("Mic:1-2"), 5.0, 0.25));
+        assert_eq!((s.input.as_str(), s.channels.as_str(), s.attack, s.release), ("Mic", "1-2", 5.0, 0.25));
         assert_eq!(s.with(&json!({"channels": "x;"})).channels, "");
         assert_eq!(Settings::default().with(&serde_json::to_value(&s).unwrap()), s);
-        assert_eq!(spec(&Settings::default()), None);
     }
 }

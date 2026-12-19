@@ -104,9 +104,13 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
   - `content`: `laterna-content` (the `Content` trait, `Param`), `-content-cables` (cables.gl in Rust: engine, ops,
     shaders), `-content-isf`, `-content-shadertoy` (on -content-isf);
   - `core`: `laterna-core`, the centre: the show's data (`ShowConfig`, `Catalog` of `Scene`s, `ShowState` with its
-    JSON, `layers`, `route`), the ports `Output` and `Store` (`store::testing::MemoryStore` for tests), the mixer, and
-    how the switcher is operated: `Command` (scenes by `SceneId`), `Snapshot`, `Handle` (send never blocks; the
-    snapshot is swapped whole). The switcher in `src/live` moves there later. No files, sockets or devices in it;
+    JSON, `layers`, `route`) and the switcher that plays it: `show::Show` (`state`, `sources`, `controls`, `costs`,
+    `beat`), the show `clock`, `source` (a scene on its own thread, `frame_ring`), `me/` (one thread per ME: pacing,
+    program, keys, feeds, outputs, health, automix), the mixer. Ports: `ContentLoader` (scenes to `Content`),
+    `OutputFactory` + `Output` (`OutputError`: retry, reopen, give up), `DisplayRefreshes`, `Store`. Operated by
+    `Command` (scenes by `SceneId`), seen as `Snapshot`, through `Handle` (send never blocks; the snapshot is swapped
+    whole). `testing`: a `TestLoader` (red, a control, a crash, a hang), a show of it, recording outputs,
+    `store::testing::MemoryStore`. No files, sockets or devices in it;
   - `store` (adapter, implements `Store`, depends only on core): `-store-folder` (show.json read and written, the scene
     scan, `<show>/state.json` written atomically on its own thread; reads the older `layout.json` versions, never
     writes them);
@@ -116,9 +120,8 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
     other): `-control-web` (the control page and the Outputs page: `control.html`, `outputs.html`, page JSON to
     `Command`, `Snapshot` to page JSON, image choices and uploads), `-control-apc` (the APC Mini MK2),
     `-control-editor` (the cables editor's file backend; the binary hands it the native op list). Feature `live`.
-  In `player/src/live` the show's parts (show.rs bundles them): `state.rs` (the one owner of `ShowState`; MEs read a
-  lock-free `PerFrame`), `sources.rs` (running sources shared between MEs), `controls.rs` (values, presets, follows),
-  `costs.rs`. The shell (`live/mod.rs`) is the one owner of the switcher: it carries out the `Command`s (keys and
+  In `player/src`: `content_loader.rs` (`ContentKinds`, the three content crates as `ContentLoader`),
+  `show_folder.rs` (a show folder as `Show`), `beat_listener.rs` (the sound input for `Beat`). The shell (`live/mod.rs`) is the one owner of the switcher: it carries out the `Command`s (keys and
   `--demo` scripts are its `KeyAction`s) and publishes the `Snapshot`; `outputs.rs` applies the Outputs page's routing.
   The `laterna` binary (switcher, outputs, wiring) is `player/src`; `dev/laterna-render` (render,
   bench, list-ops) links only content + base. Diagnostics are cargo examples in the crate they test

@@ -8,8 +8,8 @@
 
 use std::time::{Duration, Instant};
 
-use super::route::Sink;
-use laterna_core::command::IdentifyAsk;
+use crate::route::Sink;
+use crate::command::IdentifyAsk;
 use laterna_base_gl::{self as gl, Gl, GLuint};
 use laterna_base_gl::RenderTarget;
 use laterna_base_media::pixelfont::{glyph, text};

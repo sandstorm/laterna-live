@@ -1,8 +1,7 @@
-//! Layers, as on a mixing desk: eight sets of columns per ME, one of them on the control page and under the controller's
-//! pads. Which scene sits where is free (a scene on several layers, gaps); an ME without an own arrangement has its scenes
+//! Layers, as on a mixing desk: eight sets of columns per ME, one of them on control surfaces at a time. Which scene sits where is free (a scene on several layers, gaps); an ME without an own arrangement has its scenes
 //! one after the other, as many to a layer as it has columns. In the state:
 //! `"layers": {"<ME>": {"cols": 8..16, "slots": [[id | null, …], …], "names": ["…" | "", …]}}` (no "slots": one after the
-//! other; scenes in columns past "cols" are kept but not shown; no name: the page shows the groups the layer's scenes are from).
+//! other; scenes in columns past "cols" are kept but not shown; no name: shown as the groups the layer's scenes are from).
 
 use serde_json::Value;
 

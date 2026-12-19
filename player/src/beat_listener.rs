@@ -1,0 +1,135 @@
+//! The show's sound input for laterna-core's `Beat`: a thread reads the chosen input (laterna-base-media's audio,
+//! cpal), hands levels and hits to the beat at once and the last seconds of sound once a second to a second thread,
+//! which looks for the tempo in them (laterna-algo-beat's net).
+
+use std::collections::VecDeque;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{sync_channel, Receiver, SyncSender};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use laterna_algo_beat::{Detector, Net, MEMORY};
+use laterna_base_media::audio;
+use laterna_core::beat::{Beat, Settings};
+
+/// Seconds between two looks for the tempo.
+const LOOK: f64 = 1.0;
+
+/// For audio::select.
+fn spec(s: &Settings) -> Option<String> {
+    match (s.input.as_str(), s.channels.as_str()) {
+        ("", _) => None,
+        (d, "") => Some(d.to_string()),
+        (d, c) => Some(format!("{}:{}", d, c)),
+    }
+}
+
+/// Listens until dropped.
+pub struct Listener {
+    stop: Arc<AtomicBool>,
+    thread: Option<std::thread::JoinHandle<()>>,
+}
+
+impl Drop for Listener {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::Relaxed);
+        if let Some(t) = self.thread.take().filter(|t| t.is_finished()) {
+            let _ = t.join();
+        }
+    }
+}
+
+/// Starts listening to the input `beat`'s settings choose.
+pub fn listen(beat: Arc<Beat>) -> Listener {
+    let stop = Arc::new(AtomicBool::new(false));
+    let st = stop.clone();
+    let (tx, rx) = sync_channel(1);
+    let b = beat.clone();
+    // (it ends with the listener, whose sounds stop coming)
+    let _ = std::thread::Builder::new().name("beat finder".into()).spawn(move || find(&b, rx));
+    let thread = std::thread::Builder::new().name("beat".into()).spawn(move || run(&beat, &st, tx)).ok();
+    Listener { stop, thread }
+}
+
+/// Sound to look for the beat in: the samples, their rate, when the newest came.
+type Heard = (Vec<f32>, f64, f64);
+
+/// Looks for the beat in what `listen` hands over (a thread of its own: the levels must not wait for it).
+fn find(beat: &Beat, sounds: Receiver<Heard>) {
+    let net = match Net::new() {
+        Ok(n) => n,
+        Err(e) => {
+            eprintln!("{}", e);
+            beat.failed(e);
+            return;
+        }
+    };
+    for (sound, rate, at) in sounds {
+        beat.found(net.estimate(&sound, rate, beat.known_bpm()), at);
+    }
+}
+
+fn run(beat: &Beat, stop: &AtomicBool, sounds: SyncSender<Heard>) {
+    // the last seconds
+    let mut memory: VecDeque<f32> = VecDeque::new();
+    let mut open: Option<String> = None;
+    let mut input: Option<Arc<audio::AudioIn>> = None;
+    let mut again = Instant::now();
+    let mut detector = Detector::new(48000.0);
+    let (mut heard, mut asked) = (0, Instant::now());
+    // when there was something to hear
+    let mut sound = Instant::now();
+    while !stop.load(Ordering::Relaxed) {
+        std::thread::sleep(Duration::from_millis(5));
+        let (settings, look) = beat.wanted();
+        if look {
+            beat.set_devices(audio::devices());
+        }
+        let want = spec(&settings);
+        if want != open || (want.is_some() && input.is_none() && Instant::now() >= again) {
+            let r = audio::select(want.as_deref());
+            beat.opened(r.as_ref().err().cloned());
+            sound = Instant::now();
+            input = r.ok().flatten();
+            open = want;
+            again = Instant::now() + Duration::from_secs(3);
+            detector = Detector::new(input.as_ref().map_or(48000.0, |i| i.sample_rate()));
+            heard = input.as_ref().map_or(0, |i| i.delivered());
+            memory.clear();
+        }
+        let Some(i) = &input else { continue };
+        if i.sample_rate() != detector.rate {
+            detector = Detector::new(i.sample_rate());
+            memory.clear();
+        }
+        let samples = i.since(&mut heard);
+        let before = detector.hits;
+        detector.push(&samples, settings.attack, settings.release);
+        if samples.iter().any(|s| s.abs() > 0.001) {
+            sound = Instant::now();
+        }
+        memory.extend(&samples);
+        let most = (MEMORY * detector.rate) as usize;
+        memory.drain(..memory.len().saturating_sub(most));
+        let now = beat.time();
+        beat.heard(detector.levels, sound.elapsed() > Duration::from_secs(2), std::array::from_fn(|k| detector.hits[k] - before[k]));
+        if asked.elapsed().as_secs_f64() >= LOOK {
+            asked = Instant::now();
+            // (still at the last one: the next second)
+            let _ = sounds.try_send((memory.iter().copied().collect(), detector.rate, now));
+        }
+    }
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_input_by_name_and_channels() {
+        let s = Settings::default().with(&serde_json::json!({"input": "Mic", "channels": "1-2"}));
+        assert_eq!(spec(&s).as_deref(), Some("Mic:1-2"));
+        assert_eq!(spec(&Settings::default()), None);
+    }
+}

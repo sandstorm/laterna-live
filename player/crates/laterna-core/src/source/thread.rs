@@ -6,16 +6,18 @@ use std::time::{Duration, Instant};
 
 use laterna_base_gl::{self as gl, GLuint, OffscreenGlContext, RenderTarget, ShareGroup};
 use laterna_content::Content;
-use laterna_core::mixer::Mixer;
 
-use super::super::beat::Beat;
-use super::super::clock::Tick;
-use super::super::frame_ring::RING;
-use super::super::me::{say, Log};
+use crate::content_loader::ContentLoader;
+use crate::mixer::Mixer;
+
+use crate::beat::Beat;
+use crate::clock::Tick;
+use crate::frame_ring::RING;
+use crate::me::{say, Log};
 use super::{catch, Follows, SourceSpec, Status, ThreadLink, AUDIO};
 use crate::gpu_timer::GpuTimers;
 use crate::timing::CostMeter;
-use laterna_core::show_state::FrameRateCap;
+use crate::show_state::FrameRateCap;
 
 /// The stack of a source's thread: a cables patch's triggers recurse one level per op of a chain, so a long one needs
 /// more than a thread's default 2 MB (the main thread has 8). Only what is used takes memory.
@@ -87,6 +89,7 @@ pub fn run(sh: &ThreadLink, spec: &SourceSpec, group: ShareGroup, log: &Log, tag
 /// A loaded content with its GL objects and where it is in time.
 struct Renderer {
     ctx: OffscreenGlContext,
+    loader: Arc<dyn ContentLoader>,
     content: Option<Box<dyn Content>>,
     /// what the content renders into, at the render size
     work: RenderTarget,
@@ -149,6 +152,7 @@ impl Renderer {
         };
         Ok(Renderer {
             ctx,
+            loader: spec.loader.clone(),
             content: Some(content),
             work,
             ring,
@@ -262,11 +266,11 @@ impl Renderer {
     /// The content renders its frame into `work`, with the values set since and those that follow the beat.
     fn draw(&mut self) -> Result<(), String> {
         let time = if self.first { 0.0 } else { (self.tick.time - self.start).max(0.0) };
-        let level = &mut self.level;
+        let (level, loader) = (&mut self.level, &self.loader);
         self.vars.retain(|(n, v)| {
             if n == AUDIO {
                 *level = v.as_f64().unwrap_or(1.0);
-                laterna_base_media::audio::set_level(*level as f32);
+                loader.set_audio_level(*level);
             }
             n != AUDIO
         });

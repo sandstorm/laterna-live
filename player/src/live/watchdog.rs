@@ -40,6 +40,30 @@ pub fn open_log() -> Option<PathBuf> {
     Some(name(0))
 }
 
+/// The `log` crate's logger: the lines of laterna's own crates to the terminal and the log file.
+struct Lines;
+
+impl log::Log for Lines {
+    fn enabled(&self, m: &log::Metadata) -> bool {
+        m.target().starts_with("laterna")
+    }
+    fn log(&self, r: &log::Record) {
+        if self.enabled(r.metadata()) {
+            let s = r.args().to_string();
+            eprintln!("{}", s);
+            write(&s);
+        }
+    }
+    fn flush(&self) {}
+}
+
+/// Logs to the terminal and the file from now on.
+pub fn install() {
+    if log::set_logger(&Lines).is_ok() {
+        log::set_max_level(log::LevelFilter::Info);
+    }
+}
+
 /// A line of the log, with the seconds since the start.
 pub fn write(s: &str) {
     if let Some((f, start)) = FILE.get() {

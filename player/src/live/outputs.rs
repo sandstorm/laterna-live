@@ -105,7 +105,7 @@ pub fn save_fps(o: &Outputs, fps: f64) -> Result<(), String> {
 
 /// The show's MEs from now on (`mes`: show.json's "mes"): saved; the renamed keep their state. The switcher then
 /// starts again.
-pub fn save_mes(o: &Outputs, state: &super::state::State, mes: &Value) -> Result<(), String> {
+pub fn save_mes(o: &Outputs, state: &laterna_core::state::State, mes: &Value) -> Result<(), String> {
     if o.setup.running() {
         return Err("the DeckLink setup is running".into());
     }

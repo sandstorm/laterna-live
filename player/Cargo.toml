@@ -2,8 +2,8 @@
 #   algo     pure algorithms, values in and out, nothing of ours: beat, frametime, keyframes, spectrum
 #   base     what any audio / video program needs: gl (EGL + GLES3, contexts, packing), media (images, audio, video)
 #   content  the Content port (laterna-content) and one crate per kind: cables, isf, shadertoy
-#   core     the centre: the show's data (config, scenes, state), the Output and Store ports, the mixer (the switcher in
-#            live/ moves there later)
+#   core     the centre: the show's data (config, scenes, state) and the switcher (sources, MEs, mixer); ports for
+#            content, outputs, storage
 #   store    where a show is kept, implementing core's Store: folder (show.json, state.json)
 #   io       outputs through devices, implementing core's Output: decklink, syphon
 #   control  what operates the switcher, sending core's Commands and reading its Snapshot: web (the pages), apc (the
@@ -76,6 +76,7 @@ raw-window-handle = "0.6"
 gltf = { version = "1.4.1", default-features = false, features = ["names"] } # main.rs: GLB of a patch export
 clap = { version = "4.6", features = ["derive"] } # the command line
 libc = { version = "0.2", optional = true } # live: stderr into the terminal UI's log
+log = "0.4" # live: laterna-core's log lines to the terminal and the log file
 
 [profile.release]
 opt-level = 3

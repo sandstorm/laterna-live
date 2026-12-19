@@ -1,25 +1,25 @@
-//! A scene's controls (the page's SEL strip, the controller's faders): its params (its ISF inputs, its cables
-//! variables) take values the page sets. They are kept in the show's state and reach every running copy of the scene
+//! A scene's controls (a SEL strip, faders): its params (its ISF inputs, its cables
+//! variables) take values set by command. They are kept in the show's state and reach every running copy of the scene
 //! at once and every new one from its first frame. 14 preset slots per scene store and recall all values and what
 //! they follow; reset goes back to the defaults; randomize picks floats, colours and points within their ranges. A
-//! value can follow the beat or the sound (beat.rs `Follow`).
+//! value can follow the beat or the sound (`beat::Follow`).
 
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::SystemTime;
 
 use laterna_content::{Param, ParamKind};
-use laterna_core::catalog::Catalog;
-use laterna_core::command::BeatCommand;
-use laterna_core::show_state::{Values, PRESETS};
+use crate::catalog::Catalog;
+use crate::command::BeatCommand;
+use crate::show_state::{Values, PRESETS};
 use parking_lot::Mutex;
 use serde_json::{json, Value};
 
-use super::beat::{Beat, Ends, Follow};
-use laterna_core::show_state::for_content;
-use super::source::{SourceThread, Status, AUDIO};
-use super::sources::SourceRegistry;
-use super::state::State;
+use crate::beat::{Beat, Ends, Follow};
+use crate::show_state::for_content;
+use crate::source::{SourceThread, Status, AUDIO};
+use crate::sources::SourceRegistry;
+use crate::state::State;
 
 pub struct Controls {
     catalog: Arc<Catalog>,
@@ -33,7 +33,7 @@ pub struct Controls {
     saved: Cached<Option<SystemTime>>,
     rng: Mutex<u64>,
     /// per id and control: the colour as its fader set it
-    hues: Mutex<HashMap<(String, String), super::hue::Set>>,
+    hues: Mutex<HashMap<(String, String), crate::hue::Set>>,
 }
 
 impl Controls {
@@ -50,7 +50,7 @@ impl Controls {
         c
     }
 
-    /// The values set on the page and what they follow, for a new source of `id`.
+    /// The values set and what they follow, for a new source of `id`.
     fn prime(&self, id: &str, s: &SourceThread) {
         for (n, v) in self.state.values(id) {
             s.set_param(&n, self.for_content(v));
@@ -97,7 +97,7 @@ impl Controls {
     }
 
     /// What the values of a source follow; only of controls that are numbers or colours, with ends of their kind.
-    fn follows_of(&self, id: &str) -> super::source::Follows {
+    fn follows_of(&self, id: &str) -> crate::source::Follows {
         let defs = self.param_defs(id);
         let fits = |n: &str, a: &Follow| defs.iter().find(|p| p.name == n).is_none_or(|p| matches!((&p.kind, a.ends), (ParamKind::Float { .. }, Ends::Numbers(..)) | (ParamKind::Color, Ends::Colors(..))));
         Arc::new(self.state.follows(id).iter().filter_map(|(n, v)| Some((n.clone(), Follow::parse(v)?))).filter(|(n, a)| fits(n, a)).collect())
@@ -163,7 +163,7 @@ impl Controls {
             // the ends it has
             (Some(a), _) => (a["from"].clone(), a["to"].clone()),
             (None, ParamKind::Color) => {
-                let Some(c) = super::hue::color_of(&value) else { return };
+                let Some(c) = crate::hue::color_of(&value) else { return };
                 (json!(c), json!([1.0 - c[0], 1.0 - c[1], 1.0 - c[2], c[3]]))
             }
             (None, ParamKind::Float { min: Some(min), max: Some(max) }) => {
@@ -214,8 +214,8 @@ impl Controls {
         let (values, follows) = (self.state.values(id), self.follow_values(id));
         let set = self.hues.lock();
         let pos = |p: &Param| {
-            let now = super::hue::color_of(follows.get(&p.name).or(values.get(&p.name)).unwrap_or(&p.default))?;
-            Some((p.name.clone(), json!(super::hue::pos(now, set.get(&(id.to_string(), p.name.clone()))))))
+            let now = crate::hue::color_of(follows.get(&p.name).or(values.get(&p.name)).unwrap_or(&p.default))?;
+            Some((p.name.clone(), json!(crate::hue::pos(now, set.get(&(id.to_string(), p.name.clone()))))))
         };
         defs.iter().filter(|p| p.kind == ParamKind::Color).filter_map(pos).collect()
     }
@@ -223,11 +223,11 @@ impl Controls {
     /// Moves the fader of the colour `name` to `pos` (0..1).
     pub fn set_hue(&self, id: &str, name: &str, pos: f64) {
         let Some(p) = self.own_params(id).into_iter().find(|p| p.name == name && p.kind == ParamKind::Color) else { return };
-        let Some(now) = super::hue::color_of(self.state.values(id).get(name).unwrap_or(&p.default)) else { return };
+        let Some(now) = crate::hue::color_of(self.state.values(id).get(name).unwrap_or(&p.default)) else { return };
         let key = (id.to_string(), name.to_string());
         let set = {
             let mut hues = self.hues.lock();
-            let set = super::hue::moved(now, hues.get(&key), pos);
+            let set = crate::hue::moved(now, hues.get(&key), pos);
             hues.insert(key, set);
             set
         };
@@ -301,7 +301,7 @@ impl Controls {
 /// How old an answer about a file may be.
 const LOOK: std::time::Duration = std::time::Duration::from_millis(500);
 
-/// What was found in the file system, by key, looked at again after LOOK (the page asks many times a second).
+/// What was found in the file system, by key, looked at again after LOOK (asked many times a second).
 struct Cached<T>(Mutex<HashMap<String, (std::time::Instant, T)>>);
 
 impl<T> Default for Cached<T> {
@@ -325,48 +325,28 @@ impl<T: Clone> Cached<T> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use super::super::show::tests::show_in_memory;
-    use super::super::sources::Ask;
-    use laterna_core::show_config::Group;
+    use crate::sources::Ask;
+    use crate::testing::{read_pixel, test_show};
 
-    /// Controls of an ISF patch: a value set reaches a running copy and a new one, is saved; presets, reset,
+    /// Controls of a scene: a value set reaches a running copy and a new one, is saved; presets, reset,
     /// randomize within the ranges.
     #[test]
     fn controls_values_presets() {
         let _gl = laterna_base_gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        let root = std::env::temp_dir().join(format!("cn-params-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
-        std::fs::create_dir_all(root.join("sh/glow")).unwrap();
-        std::fs::write(root.join("sh/glow/glow.fs"), r#"/*{"ISFVSN": "2", "INPUTS": [
-            {"NAME": "level", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 1.0},
-            {"NAME": "tint", "TYPE": "color", "DEFAULT": [0, 0, 1, 0.5]},
-            {"NAME": "on", "TYPE": "bool", "DEFAULT": true}]}*/
-void main() { gl_FragColor = vec4(level, tint.b, 0.0, 1.0); }"#).unwrap();
-        let groups = vec![Group { name: "sh".into(), folder: root.join("sh"), restart: None }];
-        let (show, store) = show_in_memory(&root, groups);
+        let (show, store) = test_show();
         let controls = &show.controls;
-        let e = show.catalog.scenes()[0].clone();
-        assert_eq!(controls.param_defs("sh/glow").iter().map(|p| p.name.as_str()).collect::<Vec<_>>()[..1], [AUDIO], "first, for every patch");
-        assert_eq!(controls.own_params("sh/glow").len(), 3, "read from the file before it runs");
+        let e = show.catalog.find("video/02-glow").unwrap();
+        assert_eq!(controls.param_defs("video/02-glow").iter().map(|p| p.name.as_str()).collect::<Vec<_>>()[..1], [AUDIO], "first, for every patch");
+        assert_eq!(controls.own_params("video/02-glow").len(), 3, "read from the file before it runs");
 
         let gl = laterna_base_gl::OffscreenGlContext::new(8, 8).unwrap();
         let red = |s: &SourceThread| {
             let t = std::time::Instant::now();
-            loop {
+            for n in 1.. {
+                s.tick(crate::clock::Tick::frame(n, 50.0), Default::default());
                 std::thread::sleep(std::time::Duration::from_millis(30));
-                if let Some(tex) = s.acquire(&gl.gl, 0) {
-                    let g = &gl.gl;
-                    let mut px = [0u8; 4];
-                    unsafe {
-                        let mut fbo = 0;
-                        (g.GenFramebuffers)(1, &mut fbo);
-                        (g.BindFramebuffer)(laterna_base_gl::FRAMEBUFFER, fbo);
-                        (g.FramebufferTexture2D)(laterna_base_gl::FRAMEBUFFER, laterna_base_gl::COLOR_ATTACHMENT0, laterna_base_gl::TEXTURE_2D, tex, 0);
-                        (g.ReadPixels)(4, 4, 1, 1, laterna_base_gl::RGBA, laterna_base_gl::UNSIGNED_BYTE, px.as_mut_ptr() as *mut _);
-                        (g.BindFramebuffer)(laterna_base_gl::FRAMEBUFFER, 0);
-                        (g.DeleteFramebuffers)(1, &fbo);
-                    }
-                    s.release(&gl.gl, 0);
+                if s.status() == Status::Ready {
+                    let px = read_pixel(&gl, s, 0, (4, 4));
                     if px[0] > 0 || t.elapsed().as_secs() > 5 {
                         return px[0];
                     }
@@ -374,49 +354,50 @@ void main() { gl_FragColor = vec4(level, tint.b, 0.0, 1.0); }"#).unwrap();
                     return 0;
                 }
             }
+            unreachable!()
         };
         let a = show.sources.source(Ask { scene: &e, size: (8, 8), scale: Default::default(), fresh: false, held: false }, gl.share_group(), Default::default(), String::new()).unwrap();
-        controls.set_param("sh/glow", "level", json!(1.0));
+        controls.set_param("video/02-glow", "level", json!(1.0));
         assert_eq!(red(&a), 255, "live on the running copy");
         let b = show.sources.source(Ask { scene: &e, size: (8, 8), scale: Default::default(), fresh: true, held: false }, gl.share_group(), Default::default(), String::new()).unwrap();
         assert_eq!(red(&b), 255, "a new copy starts with it");
         drop((a, b));
 
-        controls.store_preset("sh/glow", 3);
-        assert_eq!(show.state.presets("sh/glow"), std::array::from_fn(|k| k == 2));
-        controls.reset("sh/glow");
-        assert!(show.state.values("sh/glow").is_empty());
-        controls.recall_preset("sh/glow", 3);
-        assert_eq!(show.state.values("sh/glow")["level"], json!(1.0));
-        assert_eq!(show.state.values("sh/glow")["on"], json!(true), "a preset holds every value");
+        controls.store_preset("video/02-glow", 3);
+        assert_eq!(show.state.presets("video/02-glow"), std::array::from_fn(|k| k == 2));
+        controls.reset("video/02-glow");
+        assert!(show.state.values("video/02-glow").is_empty());
+        controls.recall_preset("video/02-glow", 3);
+        assert_eq!(show.state.values("video/02-glow")["level"], json!(1.0));
+        assert_eq!(show.state.values("video/02-glow")["on"], json!(true), "a preset holds every value");
 
         // a value that follows the beat: on a running copy and a new one, kept by presets, fixed again with null
         let up = json!({"mode": "audio", "band": "all", "from": 0.5, "to": 1.0});
-        controls.set_follow("sh/glow", "level", &up).unwrap();
-        assert!(controls.set_follow("sh/glow", "level", &json!({"mode": "nope"})).is_err());
+        controls.set_follow("video/02-glow", "level", &up).unwrap();
+        assert!(controls.set_follow("video/02-glow", "level", &json!({"mode": "nope"})).is_err());
         let c = show.sources.source(Ask { scene: &e, size: (8, 8), scale: Default::default(), fresh: true, held: false }, gl.share_group(), Default::default(), String::new()).unwrap();
         assert!((127..=128).contains(&red(&c)), "silence: where it starts");
-        assert_eq!(controls.follow_values("sh/glow")["level"], json!(0.5));
+        assert_eq!(controls.follow_values("video/02-glow")["level"], json!(0.5));
         drop(c);
-        controls.store_preset("sh/glow", 4);
-        controls.recall_preset("sh/glow", 3);
-        assert!(show.state.follows("sh/glow").is_empty(), "stored before it was animated");
-        controls.recall_preset("sh/glow", 4);
-        assert_eq!(show.state.follows("sh/glow")["level"], up);
+        controls.store_preset("video/02-glow", 4);
+        controls.recall_preset("video/02-glow", 3);
+        assert!(show.state.follows("video/02-glow").is_empty(), "stored before it was animated");
+        controls.recall_preset("video/02-glow", 4);
+        assert_eq!(show.state.follows("video/02-glow")["level"], up);
         controls.beat(BeatCommand::Settings(json!({"attack": 0.5})));
-        show.state.set_layout(laterna_core::show_state::Layout::parse(&json!({"order": [], "restart": {}, "cap": {}, "vis": {}})).unwrap());
+        show.state.set_layout(crate::show_state::Layout::parse(&json!({"order": [], "restart": {}, "cap": {}, "vis": {}})).unwrap());
         assert_eq!(show.state.to_json()["beat"]["attack"], json!(0.5));
-        assert_eq!(show.state.follows("sh/glow")["level"], up, "a layout from the page keeps it");
-        controls.set_follow("sh/glow", "level", &Value::Null).unwrap();
-        assert!(show.state.follows("sh/glow").is_empty());
+        assert_eq!(show.state.follows("video/02-glow")["level"], up, "a layout from the page keeps it");
+        controls.set_follow("video/02-glow", "level", &Value::Null).unwrap();
+        assert!(show.state.follows("video/02-glow").is_empty());
         // the button over the fader: fixed, beat, sound, fixed; each as it was last
         let next = |n: &str| {
-            controls.next_anim("sh/glow", n);
-            show.state.follows("sh/glow").get(n).cloned().unwrap_or(Value::Null)
+            controls.next_anim("video/02-glow", n);
+            show.state.follows("video/02-glow").get(n).cloned().unwrap_or(Value::Null)
         };
         assert_eq!(next("level")["curve"], "sine", "never followed the beat: a first choice");
         let beat = json!({"mode": "beat", "curve": "up", "beats": 2, "from": 0.2, "to": 0.4});
-        controls.set_follow("sh/glow", "level", &beat).unwrap();
+        controls.set_follow("video/02-glow", "level", &beat).unwrap();
         assert_eq!(next("level"), up, "the sound as it was set");
         assert_eq!(next("level"), Value::Null);
         assert_eq!(next("level"), beat);
@@ -426,31 +407,30 @@ void main() { gl_FragColor = vec4(level, tint.b, 0.0, 1.0); }"#).unwrap();
         let a = next("tint");
         assert_eq!((&a["mode"], &a["band"], &a["each"]), (&json!("audio"), &json!("bass"), &json!("randomColor")));
         assert_eq!(next("tint"), Value::Null);
-        show.state.change(|s| s.follows_off = std::collections::BTreeMap::from([("sh/glow".to_string(), std::collections::BTreeMap::from([("level".to_string(), up.clone())]))]));
+        show.state.change(|s| s.follows_off = std::collections::BTreeMap::from([("video/02-glow".to_string(), std::collections::BTreeMap::from([("level".to_string(), up.clone())]))]));
         assert_eq!(next("level")["mode"], "beat");
         assert_eq!(next("level"), up, "kept by an earlier version");
         next("level");
         // a colour's fader: blue is two thirds around, the top is white, the bottom black
-        assert!((controls.hues("sh/glow")["tint"].as_f64().unwrap() - (0.1 + 0.8 * 2.0 / 3.0)).abs() < 1e-9);
-        controls.set_hue("sh/glow", "tint", 1.0);
-        assert_eq!(show.state.values("sh/glow")["tint"], json!([1.0, 1.0, 1.0, 0.5]));
-        controls.set_hue("sh/glow", "tint", 0.0);
-        assert_eq!(show.state.values("sh/glow")["tint"], json!([0.0, 0.0, 0.0, 0.5]));
-        controls.set_hue("sh/glow", "tint", 0.97);
-        assert_eq!(controls.hues("sh/glow")["tint"], json!(0.97), "where it was put");
+        assert!((controls.hues("video/02-glow")["tint"].as_f64().unwrap() - (0.1 + 0.8 * 2.0 / 3.0)).abs() < 1e-9);
+        controls.set_hue("video/02-glow", "tint", 1.0);
+        assert_eq!(show.state.values("video/02-glow")["tint"], json!([1.0, 1.0, 1.0, 0.5]));
+        controls.set_hue("video/02-glow", "tint", 0.0);
+        assert_eq!(show.state.values("video/02-glow")["tint"], json!([0.0, 0.0, 0.0, 0.5]));
+        controls.set_hue("video/02-glow", "tint", 0.97);
+        assert_eq!(controls.hues("video/02-glow")["tint"], json!(0.97), "where it was put");
 
-        controls.randomize("sh/glow");
-        let v = show.state.values("sh/glow");
+        controls.randomize("video/02-glow");
+        let v = show.state.values("video/02-glow");
         let level = v["level"].as_f64().unwrap();
         assert!((0.0..=1.0).contains(&level));
         assert_eq!(v["tint"][3], json!(0.5), "alpha kept");
         assert_eq!(v["on"], json!(true), "bools stay");
 
-        // kept in the state (the store writes it); a layout from the page keeps them
-        show.state.set_layout(laterna_core::show_state::Layout::parse(&json!({"order": [], "restart": {}, "cap": {}, "vis": {}})).unwrap());
-        controls.set_param("sh/glow", "level", json!(0.25));
-        assert_eq!(store.saved().params["sh/glow"]["level"], json!(0.25));
-        assert!(store.saved().presets["sh/glow"].contains_key("3"));
-        let _ = std::fs::remove_dir_all(&root);
+        // kept in the state (the store writes it); a new layout keeps them
+        show.state.set_layout(crate::show_state::Layout::parse(&json!({"order": [], "restart": {}, "cap": {}, "vis": {}})).unwrap());
+        controls.set_param("video/02-glow", "level", json!(0.25));
+        assert_eq!(store.saved().params["video/02-glow"]["level"], json!(0.25));
+        assert!(store.saved().presets["video/02-glow"].contains_key("3"));
     }
 }
