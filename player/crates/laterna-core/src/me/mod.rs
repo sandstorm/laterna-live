@@ -32,7 +32,7 @@ use std::time::{Duration, Instant};
 
 use laterna_algo_frametime::{self as timing, Stage};
 use laterna_base_gl::{self as gl, GLuint, OffscreenGlContext, RenderTarget, ShareGroup};
-use crate::catalog::{key_by_name, Scene};
+use crate::catalog::Scene;
 use crate::command::{IdentifyAsk, MeCommand};
 use crate::mixer::Mixer;
 use crate::output::OutputFactory;
@@ -308,7 +308,7 @@ impl Me {
             }
         }
         if self.program.loading.is_empty() {
-            self.cue(self.scenes.iter().position(|e| !key_by_name(&e.name)).unwrap_or(0));
+            self.cue(self.scenes.iter().position(|e| !self.per_frame.is_key(&e.id)).unwrap_or(0));
         }
     }
 
@@ -702,7 +702,7 @@ pub(crate) mod tests {
             let want = (Some(ids[pgm].clone()), Some(ids[pvw].clone()));
             show.state.set_last_on("A", want.clone());
             let settings = MeSettings { rate: 1.0, automix: false, fps: 30.0, vsync: false, show: show.for_me(), clock: Default::default(), master: true, reader: 0 };
-            let spec = MeSpec { name: "A".into(), folder: None, config: MeConfig { width: Some(32), height: Some(18), ..Default::default() }, routes: vec![], window: None };
+            let spec = MeSpec { name: "A".into(), config: MeConfig { width: Some(32), height: Some(18), ..Default::default() }, routes: vec![], window: None };
             let a = start(spec, gl.share_group(), settings, recording()).unwrap();
             let until = Instant::now() + Duration::from_secs(20);
             while a.view.lock().on() != Some(want.clone()) {
@@ -712,7 +712,7 @@ pub(crate) mod tests {
         }
     }
 
-    /// Two MEs take the same key: one source renders it for both. It restarts on take (an lt- scene), so each ME
+    /// Two MEs take the same key: one source renders it for both. It restarts on take (a key), so each ME
     /// also has a fresh copy waiting at its first frame, which goes on air with the key.
     #[test]
     fn mes_share_a_source() {
@@ -727,7 +727,7 @@ pub(crate) mod tests {
         capture_log();
         let config = MeConfig { width: Some(32), height: Some(18), keys: Some(3), ..Default::default() };
         let settings = |reader: usize| MeSettings { rate: 0.1, automix: false, fps: 30.0, vsync: false, show: show.for_me(), clock: clock.clone(), master: reader == 0, reader };
-        let spec = |name: &str| MeSpec { name: name.into(), folder: None, config: config.clone(), routes: vec![], window: None };
+        let spec = |name: &str| MeSpec { name: name.into(), config: config.clone(), routes: vec![], window: None };
         let a = start(spec("A"), gl.share_group(), settings(0), recording()).unwrap();
         let b = start(spec("B"), gl.share_group(), settings(1), recording()).unwrap();
         for h in [&a, &b] {

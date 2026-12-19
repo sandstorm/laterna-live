@@ -23,14 +23,6 @@ pub struct Scene {
     pub file: PathBuf,
 }
 
-/// `key-…` and `lt-…` (after an optional number): shown on the key rows and restarting on take by default.
-pub fn key_by_name(name: &str) -> bool {
-    let n = name.trim_start_matches(|c: char| c.is_ascii_digit());
-    let n = if n.len() < name.len() { n.strip_prefix('-').unwrap_or(n) } else { n };
-    let n = n.to_ascii_lowercase();
-    n.starts_with("key-") || n.starts_with("lt-")
-}
-
 /// Finds the scenes of the groups (for a show folder: its subfolders).
 pub type Scan = Box<dyn Fn(&Path, &[Group]) -> Result<Vec<Scene>, String> + Send + Sync>;
 
@@ -93,15 +85,6 @@ impl Catalog {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn keys_by_name() {
-        assert!(key_by_name("lt-bar"));
-        assert!(key_by_name("03-lt-bar"));
-        assert!(key_by_name("Key-logo"));
-        assert!(!key_by_name("bg-lt-x"));
-        assert!(!key_by_name("12-shader"));
-    }
 
     #[test]
     fn rescan_counts() {

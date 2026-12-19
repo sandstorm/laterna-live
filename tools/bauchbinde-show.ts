@@ -1,5 +1,5 @@
 // Generates shows/bauchbinde: lower thirds (Bauchbinden) as key patches for the switcher's downstream keys, on a
-// 1920x1080 bus (show.json), plus two background scenes to key them over.
+// 1920x1080 ME (show.json; the lower thirds have the role key in state.json), plus two background scenes to key them over.
 //
 //   node tools/bauchbinde-show.ts [<out dir>]      (mise r show:bauchbinde)
 //
@@ -285,18 +285,17 @@ ${body}
 // ---- write -----------------------------------------------------------------------------------------------------
 
 const bus = join(out, "video");
-// layout.json (the control page's sections, columns and stars) and the routing in show.json ("outputs", set on the
+// the show's state (state.json: columns, buttons, roles, values) and the routing in show.json ("outputs", set on the
 // Outputs page) are the operator's: kept
-const layout = existsSync(join(bus, "layout.json")) ? readFileSync(join(bus, "layout.json")) : null;
-// the show's state (<show>/state.json; before: <show>/layout.json, version 3) too
-const showLayout = existsSync(join(out, "layout.json")) ? readFileSync(join(out, "layout.json")) : null;
 const showState = existsSync(join(out, "state.json")) ? readFileSync(join(out, "state.json")) : null;
 let outputs: unknown[] = [];
 try { outputs = JSON.parse(readFileSync(join(out, "show.json"), "utf8")).outputs ?? []; } catch {}
 rmSync(out, { recursive: true, force: true });
 mkdirSync(bus, { recursive: true });
-writeFileSync(join(out, "show.json"), JSON.stringify({ mes: [{ name: "VIDEO", folder: "video", width: 1920, height: 1080 }], outputs }, null, 2) + "\n");
+writeFileSync(join(out, "show.json"), JSON.stringify({ groups: [{ name: "video", folder: "video" }], mes: [{ name: "VIDEO", width: 1920, height: 1080 }], outputs }, null, 2) + "\n");
 let n = 0;
+// the lower thirds' scene ids: their role is key
+const keys: string[] = [];
 const dir = (name: string) => {
   const d = join(bus, `${String(++n).padStart(2, "0")}-${name}`);
   mkdirSync(d, { recursive: true });
@@ -305,10 +304,10 @@ const dir = (name: string) => {
 for (const [name, body] of BACKGROUNDS) writeFileSync(join(dir(name), "patch.json"), JSON.stringify(background(body), null, 1) + "\n");
 for (const s of STYLES) {
   const d = dir(`lt-${s.name}`);
+  keys.push(`video/${d.split("/").pop()}`);
   if (s.neoscon) copyFileSync(FONT, join(d, "SourceCodePro-Bold.otf"));
   writeFileSync(join(d, "patch.json"), JSON.stringify(lowerThird(s), null, 1) + "\n");
 }
-if (layout) writeFileSync(join(bus, "layout.json"), layout);
-if (showLayout) writeFileSync(join(out, "layout.json"), showLayout);
-if (showState) writeFileSync(join(out, "state.json"), showState);
+// a new show: the lower thirds are keys, the rest backgrounds
+writeFileSync(join(out, "state.json"), showState ?? JSON.stringify({ version: 3, roles: Object.fromEntries(keys.map((k) => [k, "key"])) }, null, 2) + "\n");
 console.log(`wrote ${BACKGROUNDS.length} backgrounds and ${STYLES.length} lower thirds to ${bus}`);

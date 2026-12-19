@@ -495,7 +495,7 @@ pub(crate) mod tests {
             let routes = vec![route(Sink::Syphon(name.into())), route(Sink::Png(dir.clone(), frames.clone()))];
             let config = MeConfig { width: Some(32), height: Some(18), ..Default::default() };
             let settings = MeSettings { rate: 1.0, automix: false, fps: 10.0, vsync: false, show: test_show().for_me(), clock: Default::default(), master: true, reader: 0 };
-            let spec = MeSpec { name: "A".into(), folder: None, config, routes: routes.clone(), window: None };
+            let spec = MeSpec { name: "A".into(), config, routes: routes.clone(), window: None };
             let a = start(spec, gl.share_group(), settings, Arc::new(outputs)).unwrap();
             std::thread::sleep(Duration::from_millis(1000));
             let v = a.view.lock().clone();
@@ -567,7 +567,7 @@ pub(crate) mod tests {
         let config = MeConfig { width: Some(32), height: Some(18), ..Default::default() };
         capture_log();
         let settings = MeSettings { rate: 1.0, automix: false, fps: 10.0, vsync: false, show: test_show().for_me(), clock: Default::default(), master: true, reader: 0 };
-        let spec = MeSpec { name: "A".into(), folder: None, config, routes: routes.clone(), window: None };
+        let spec = MeSpec { name: "A".into(), config, routes: routes.clone(), window: None };
         let a = start(spec, gl.share_group(), settings, Arc::new(cards)).unwrap();
         let mes = vec![("A".to_string(), a.sender())];
         let opened = || std::mem::take(&mut *OPENED.lock());
@@ -622,7 +622,7 @@ pub(crate) mod tests {
         capture_log();
         let config = MeConfig { width: Some(32), height: Some(18), ..Default::default() };
         let settings = |reader: usize| MeSettings { rate: 1.0, automix: false, fps: 30.0, vsync: false, show: show.for_me(), clock: clock.clone(), master: reader == 0, reader };
-        let spec = |name: &str, routes| MeSpec { name: name.into(), folder: None, config: config.clone(), routes, window: None };
+        let spec = |name: &str, routes| MeSpec { name: name.into(), config: config.clone(), routes, window: None };
         let a = start(spec("A", vec![png("one", "A", Feed::Program)]), gl.share_group(), settings(0), Arc::new(recording_outputs)).unwrap();
         let b = start(spec("B", vec![]), gl.share_group(), settings(1), Arc::new(recording_outputs)).unwrap();
         std::thread::sleep(Duration::from_millis(400));

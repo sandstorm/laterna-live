@@ -1,8 +1,13 @@
 {
+  "groups": [
+    {
+      "name": "video",
+      "folder": "video"
+    }
+  ],
   "mes": [
     {
       "name": "VIDEO",
-      "folder": "video",
       "width": 1920,
       "height": 1080
     }

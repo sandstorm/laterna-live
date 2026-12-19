@@ -20,7 +20,7 @@ use crate::output::{Output, OutputError};
 use crate::route::{Route, Sink};
 use crate::show::Show;
 use crate::show_config::Group;
-use crate::show_state::RenderScale;
+use crate::show_state::{RenderScale, Role, ShowState};
 use crate::source::{SourceSpec, SourceThread, Status};
 use crate::store::testing::MemoryStore;
 
@@ -153,7 +153,10 @@ pub fn test_show() -> (Show, Arc<MemoryStore>) {
     let groups = vec![Group { name: "video".into(), folder: root.join("video"), restart: None }];
     let scene = |name: &str, file: &str| Scene { id: format!("video/{}", name), name: name.into(), group: 0, file: root.join("video").join(name).join(file) };
     let scenes = vec![scene("01-red", RED), scene("02-glow", GLOW), scene("03-lt-key", RED), scene("04-red", RED)];
-    let store = Arc::new(MemoryStore::default());
+    // 03-lt-key is a key
+    let mut state = ShowState::default();
+    state.set_role("video/03-lt-key", Role::Key);
+    let store = Arc::new(MemoryStore::new(state));
     let show = Show::with(Catalog::fixed(root.clone(), groups, scenes), Box::new(store.clone()), Arc::new(TestLoader), false).expect("a test show");
     (show, store)
 }

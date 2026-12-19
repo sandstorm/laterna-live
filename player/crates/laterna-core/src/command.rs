@@ -7,7 +7,7 @@ use std::sync::mpsc::Sender;
 use serde_json::Value;
 
 use crate::route::Route;
-use crate::show_state::Layout;
+use crate::show_state::{Layout, Role};
 
 /// A scene by its id: its folder below the show root (`Scene::id`).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -208,6 +208,8 @@ pub enum ShowCommand {
     SceneSaved(SceneId),
     /// the layout (order, buttons, caps, scales, layers), in effect at once
     Layout(Layout),
+    /// a scene is a background or a key from now on
+    Role(SceneId, Role),
     Beat(BeatCommand),
     /// the SEL scene, whose controls a SEL strip and faders show
     Select(Option<SceneId>),

@@ -1,0 +1,33 @@
+{
+  "anims": {},
+  "animsOff": {},
+  "beat": null,
+  "brightness": {},
+  "cap": {},
+  "layers": {},
+  "names": {},
+  "on": {},
+  "order": [],
+  "params": {},
+  "presetAnims": {},
+  "presets": {},
+  "restart": {},
+  "roles": {
+    "led/25-key-smoke": "key",
+    "led/26-key-logo-neoscon": "key",
+    "led/27-key-logo-sandstorm": "key",
+    "led/28-key-logo-passcreator": "key",
+    "led/29-key-text": "key",
+    "led/30-key-video-drop": "key",
+    "lowerthirds/03-lt-neoscon-bar": "key",
+    "lowerthirds/04-lt-neoscon-line": "key",
+    "lowerthirds/05-lt-neoscon-minimal": "key",
+    "lowerthirds/06-lt-neutral-classic": "key",
+    "lowerthirds/07-lt-neutral-block": "key",
+    "lowerthirds/08-lt-neutral-news": "key"
+  },
+  "scale": {},
+  "sel": null,
+  "version": 3,
+  "vis": {}
+}

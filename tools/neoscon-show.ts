@@ -437,8 +437,7 @@ const scenes: Scene[] = [
   ...SHADERTOY_AUDIO.map(([name, dir, fixes]): Scene => [name, shadertoyFrag(dir, fixes, true), { bpm: BPM }, "audio"]),
 ];
 
-// state.json (and the older layout.json: the control page's columns, values, presets) is the operator's: kept
-const layout = existsSync(join(out, "layout.json")) ? readFileSync(join(out, "layout.json")) : null;
+// state.json (the control page's columns, roles, values, presets) is the operator's: kept
 const state = existsSync(join(out, "state.json")) ? readFileSync(join(out, "state.json")) : null;
 rmSync(out, { recursive: true, force: true });
 scenes.forEach(([name, frag, values, kind], i) => {
@@ -446,12 +445,15 @@ scenes.forEach(([name, frag, values, kind], i) => {
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, "patch.json"), JSON.stringify(patch(frag, values, kind), null, 1) + "\n");
 });
+const keys: string[] = [];
 KEYS.forEach(([name, files, make], i) => {
-  const dir = join(out, `${String(scenes.length + i + 1).padStart(2, "0")}-${name}`);
+  const id = `${String(scenes.length + i + 1).padStart(2, "0")}-${name}`;
+  keys.push(id);
+  const dir = join(out, id);
   mkdirSync(dir, { recursive: true });
   for (const [from, to] of files) copyFileSync(join(src, from), join(dir, to));
   writeFileSync(join(dir, "patch.json"), JSON.stringify(make(), null, 1) + "\n");
 });
-if (layout) writeFileSync(join(out, "layout.json"), layout);
-if (state) writeFileSync(join(out, "state.json"), state);
+// a new show: the KEYS have the role key, the rest are backgrounds
+writeFileSync(join(out, "state.json"), state ?? JSON.stringify({ version: 3, roles: Object.fromEntries(keys.map((k) => [k, "key"])) }, null, 2) + "\n");
 console.log(`wrote ${scenes.length} scenes and ${KEYS.length} keys to ${out}`);

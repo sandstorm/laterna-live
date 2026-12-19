@@ -407,10 +407,6 @@ mod tests {
         let a = next("tint");
         assert_eq!((&a["mode"], &a["band"], &a["each"]), (&json!("audio"), &json!("bass"), &json!("randomColor")));
         assert_eq!(next("tint"), Value::Null);
-        show.state.change(|s| s.follows_off = std::collections::BTreeMap::from([("video/02-glow".to_string(), std::collections::BTreeMap::from([("level".to_string(), up.clone())]))]));
-        assert_eq!(next("level")["mode"], "beat");
-        assert_eq!(next("level"), up, "kept by an earlier version");
-        next("level");
         // a colour's fader: blue is two thirds around, the top is white, the bottom black
         assert!((controls.hues("video/02-glow")["tint"].as_f64().unwrap() - (0.1 + 0.8 * 2.0 / 3.0)).abs() < 1e-9);
         controls.set_hue("video/02-glow", "tint", 1.0);

@@ -118,8 +118,7 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
     a control, a crash, a hang), a show of it, recording outputs, `store::testing::{MemoryStore, MemoryConfig}`. No
     files, sockets, devices or windows in it;
   - `store` (adapter, implements `Store` and `ConfigStore`, depends only on core): `-store-folder` (`ShowJson`:
-    show.json read and written; the scene scan, `<show>/state.json` written atomically on its own thread; reads the
-    older `layout.json` versions, never writes them);
+    show.json read and written; the scene scan, `<show>/state.json` written atomically on its own thread);
   - `io` (adapters, implement `Output`, depend only on core + base): `-io-decklink` (shim, vendored SDK headers, the
     wizard's logic), `-io-syphon` (shim, vendored Syphon core). The binary's features `decklink` / `syphon` turn them on.
   - `control` (adapters, send `Command`s and read the `Snapshot`, depend only on core + base / algo, never on each

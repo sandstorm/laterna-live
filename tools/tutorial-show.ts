@@ -6,8 +6,8 @@
 // Each lesson is built from cables core ops only (what you would drag into the editor), laid out top to bottom with
 // Ops.Ui.Comment_v2 notes beside the parts they explain, so the patch reads like a page of the guide when opened in
 // the editor (`laterna tutorial/show`, then "edit"). Values a show operator would change are patch
-// variables (VarSetNumber_v2 / VarSetString_v2): they are the switcher's SEL controls. The show's state.json (and an
-// older layout.json: the operator's columns and values) is kept when regenerating.
+// variables (VarSetNumber_v2 / VarSetString_v2): they are the switcher's SEL controls. The show's state.json (the
+// operator's columns, roles and values) is kept when regenerating; a new one gives the KEYS lessons the role key.
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { EASE, PatchBuilder, type PortValue } from "../conformance/lib/patch.ts";
@@ -3083,6 +3083,9 @@ const CHAPTERS: [string, string, [string, () => Lesson][], boolean?][] = [
   ["9 After Ducky 3D", "9-ducky", [["16a-iris", iris], ["16a2-iris-ops", irisOps], ["16b-warp", warp], ["16c-contours", contours], ["16c2-contours-ops", contoursOps], ["16d-ring-tunnel", tunnel], ["16d2-ring-tunnel-ops", tunnelOps], ["16e-halftone-logo", halftone], ["16f-burst", burst], ["16g-logo-rays", logoRays], ["16g2-logo-rays-ops", logoRaysOps], ["16h-logo-embers", logoEmbers], ["16i-blobs", blobs], ["16i2-blobs-ops", blobsOps], ["16j-cells", cells], ["16j2-cells-ops", cellsOps], ["16k-glass-cubes", glassCubesOps], ["16l-wormhole", wormholeOps], ["16m-logo-streaks", logoStreaksOps]]],
 ];
 
+// the lessons whose role is key (the rest are backgrounds), in a new state.json
+const KEYS = ["11-lt-lower-third", "12-key-logo-bug", "key-14c-logo-dissolve", "key-14d-logo-morph"];
+
 // the groups that are not lessons (patches of other shows) stay
 const others = existsSync(join(out, "show.json")) ? JSON.parse(readFileSync(join(out, "show.json"), "utf8")).groups.filter((g: { folder: string }) => !CHAPTERS.some((c) => c[1] === g.folder)) : [];
 
@@ -3116,4 +3119,8 @@ for (const [, folder, lessons] of CHAPTERS) {
   }
 }
 for (const [f, data] of shots) writeFileSync(f, data);
+if (!existsSync(join(out, "state.json"))) {
+  const roles = CHAPTERS.flatMap(([, folder, lessons]) => lessons.filter(([name]) => KEYS.includes(name)).map(([name]) => [`${folder}/${name}`, "key"]));
+  writeFileSync(join(out, "state.json"), JSON.stringify({ version: 3, roles: Object.fromEntries(roles) }, null, 2) + "\n");
+}
 console.log(`wrote ${n} lessons in ${CHAPTERS.length} chapters to ${out}`);

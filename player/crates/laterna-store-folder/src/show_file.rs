@@ -11,8 +11,8 @@ use serde_json::{json, Map, Value};
 
 use crate::write_json;
 
-/// An ME's fields besides name, folder and window: its settings, and (older shows) its program outputs.
-const ME_FIELDS: [&str; 6] = ["width", "height", "fps", "keys", "decklink", "syphon"];
+/// An ME's fields besides name and window: its settings.
+const ME_FIELDS: [&str; 4] = ["width", "height", "fps", "keys"];
 
 const MAX_MES: usize = 8;
 const SIZES: std::ops::RangeInclusive<u64> = 16..=8192;
@@ -23,9 +23,7 @@ const MAX_NAME: usize = 24;
 /// "mes": [{"name": "LED", "width": 768, "height": 256, "window": {"display": 1, "fullscreen": true}},
 /// {"name": "VIDEO", "keys": 2}],
 /// "outputs": [{"decklink": "0:1080p50:fillkey", "me": "VIDEO", "feed": "keys"}, ...], "onTop": false} (laterna_core::route).
-/// Every ME takes any patch of any group. Shows from before the pool give each ME a "folder" instead of "groups":
-/// each folder becomes a group. "buses" is the older name of "mes"; an ME's older "decklink" / "syphon" fields are
-/// program outputs. Every other field of an ME is one of live's flags (width, height, fps, keys).
+/// Every ME takes any patch of any group. An ME's other fields are its settings (width, height, fps, keys).
 pub fn read(dir: &Path) -> Result<ShowConfig, String> {
     let file = dir.join("show.json");
     let text = std::fs::read_to_string(&file).map_err(|e| format!("{}: {}", file.display(), e))?;
@@ -35,37 +33,31 @@ pub fn read(dir: &Path) -> Result<ShowConfig, String> {
 /// `read` for the content of `<dir>/show.json`.
 fn parse(dir: &Path, v: &Value) -> Result<ShowConfig, String> {
     let file = dir.join("show.json");
-    let mes = v.get("mes").or(v.get("buses")).and_then(|b| b.as_array()).ok_or(format!("{}: no \"mes\" list", file.display()))?;
+    let mes = v.get("mes").and_then(|b| b.as_array()).ok_or(format!("{}: no \"mes\" list", file.display()))?;
     let mut out = vec![];
     for (i, b) in mes.iter().enumerate() {
         let o = b.as_object().ok_or(format!("{}: ME {} is not an object", file.display(), i + 1))?;
-        let folder = o.get("folder").and_then(|f| f.as_str());
-        if let Some(folder) = folder.filter(|f| f.contains("..") || f.contains('/')) {
-            return Err(format!("{}: folder {}: a subfolder of the show, one level", file.display(), folder));
-        }
-        let name = o.get("name").and_then(|n| n.as_str()).or(folder).ok_or(format!("{}: ME {} has no \"name\"", file.display(), i + 1))?.to_string();
+        let name = o.get("name").and_then(|n| n.as_str()).ok_or(format!("{}: ME {} has no \"name\"", file.display(), i + 1))?.to_string();
         let window = match o.get("window") {
             None | Some(Value::Null) | Some(Value::Bool(false)) => None,
             Some(w) => Some((w.get("display").and_then(|d| d.as_u64()).map(|d| d as usize), w.get("fullscreen").and_then(|f| f.as_bool()).unwrap_or(false))),
         };
         let mut flags = HashMap::new();
         for (k, val) in o {
-            if ["name", "folder", "window"].contains(&k.as_str()) {
+            if ["name", "window"].contains(&k.as_str()) {
                 continue;
             }
             if !ME_FIELDS.contains(&k.as_str()) {
-                return Err(format!("{}: ME {}: unknown field \"{}\" (an ME has: name, folder, window, {})", file.display(), name, k, ME_FIELDS.join(", ")));
+                return Err(format!("{}: ME {}: unknown field \"{}\" (an ME has: name, window, {})", file.display(), name, k, ME_FIELDS.join(", ")));
             }
             let s = match val {
                 Value::String(s) => s.clone(),
-                Value::Array(a) => a.iter().filter_map(|x| x.as_str()).collect::<Vec<_>>().join(","),
                 other => other.to_string(),
             };
             flags.insert(k.clone(), s);
         }
-        let routes = route::from_flags(&name, &flags);
         let config = MeConfig::from_flags(&flags).map_err(|e| format!("{}: ME {}: {}", file.display(), name, e))?;
-        out.push(MeSpec { name, folder: folder.map(|f| dir.join(f)), config, routes, window });
+        out.push(MeSpec { name, config, routes: vec![], window });
     }
     if out.is_empty() {
         return Err(format!("{}: no MEs", file.display()));
@@ -80,16 +72,7 @@ fn parse(dir: &Path, v: &Value) -> Result<ShowConfig, String> {
         groups.push(Group { name, folder: dir.join(folder), restart: g.get("restart").and_then(|r| r.as_bool()) });
     }
     if groups.is_empty() {
-        // before the pool: each ME's folder is a group
-        for b in &out {
-            if let Some(f) = b.folder.as_ref().filter(|f| !groups.iter().any(|g: &Group| &g.folder == *f)) {
-                let name = f.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-                groups.push(Group { name, folder: f.clone(), restart: None });
-            }
-        }
-    }
-    if groups.is_empty() {
-        return Err(format!("{}: no \"groups\" (or a \"folder\" per ME)", file.display()));
+        return Err(format!("{}: no \"groups\"", file.display()));
     }
     let names: Vec<String> = out.iter().map(|b| b.name.clone()).collect();
     let mut outputs = vec![];
@@ -97,8 +80,7 @@ fn parse(dir: &Path, v: &Value) -> Result<ShowConfig, String> {
         outputs.push(route::Route::parse(r, (names.len() == 1).then(|| names[0].as_str())).map_err(|e| format!("{}: {}", file.display(), e))?);
     }
     // checked before they go to their MEs: an output naming no ME is an error, not dropped
-    let all: Vec<route::Route> = out.iter().flat_map(|b| b.routes.iter().cloned()).chain(outputs.iter().cloned()).collect();
-    route::check(&all, &names).map_err(|e| format!("{}: {}", file.display(), e))?;
+    route::check(&outputs, &names).map_err(|e| format!("{}: {}", file.display(), e))?;
     for r in outputs {
         if let Some(b) = out.iter_mut().find(|b| b.name == r.me) {
             b.routes.push(r);
@@ -118,12 +100,8 @@ fn parse(dir: &Path, v: &Value) -> Result<ShowConfig, String> {
 /// set), and the renamed ones (old, new). What else an ME has stays; the outputs follow a new name, those of a removed
 /// ME go.
 fn edit_mes(show: &Value, mes: &Value) -> Result<(Value, Vec<(String, String)>), String> {
-    let key = if show["mes"].is_array() { "mes" } else { "buses" };
-    if !show["groups"].as_array().is_some_and(|g| !g.is_empty()) {
-        return Err("this show.json is an older one (a folder per ME, no \"groups\"): set its MEs up there".into());
-    }
-    let old = show[key].as_array().cloned().unwrap_or_default();
-    let name_of = |o: &Value| o["name"].as_str().or(o["folder"].as_str()).unwrap_or_default().to_string();
+    let old = show["mes"].as_array().cloned().unwrap_or_default();
+    let name_of = |o: &Value| o["name"].as_str().unwrap_or_default().to_string();
     let list = mes.as_array().filter(|m| !m.is_empty()).ok_or("at least one ME")?;
     if list.len() > MAX_MES {
         return Err(format!("at most {} MEs", MAX_MES));
@@ -159,7 +137,7 @@ fn edit_mes(show: &Value, mes: &Value) -> Result<(Value, Vec<(String, String)>),
     }
     let new_name = |me: &str| names.iter().find(|(was, _)| was.as_deref() == Some(me)).map(|(_, n)| n.clone());
     let mut v = show.clone();
-    v[key] = Value::Array(out);
+    v["mes"] = Value::Array(out);
     if let Some(outputs) = v["outputs"].as_array_mut() {
         // (one without an "me" is the only ME's)
         let only = (old.len() == 1).then(|| name_of(&old[0]));
@@ -235,21 +213,16 @@ fn save_fps(file: &Path, fps: f64) -> Result<(), String> {
     write_json(file, &v)
 }
 
-/// Writes the routing into show.json as "outputs"; the MEs' older "decklink" / "syphon" fields go (they are in
-/// "outputs" now). `windows`: the MEs whose output window changes, as show.json has it (null: none any more).
+/// Writes the routing into show.json as "outputs". `windows`: the MEs whose output window changes, as show.json has it (null: none any more).
 fn save_routes(file: &Path, routes: &[Route], windows: &Map<String, Value>) -> Result<(), String> {
     let mut v = read_json(file)?;
-    for key in ["mes", "buses"] {
-        if let Some(list) = v.get_mut(key).and_then(|l| l.as_array_mut()) {
-            for b in list.iter_mut().filter_map(|b| b.as_object_mut()) {
-                b.remove("decklink");
-                b.remove("syphon");
-                let me = b.get("name").or(b.get("folder")).and_then(|n| n.as_str()).unwrap_or_default().to_string();
-                match windows.get(&me) {
-                    Some(Value::Null) => drop(b.remove("window")),
-                    Some(w) => drop(b.insert("window".into(), w.clone())),
-                    None => {}
-                }
+    if let Some(list) = v.get_mut("mes").and_then(|l| l.as_array_mut()) {
+        for b in list.iter_mut().filter_map(|b| b.as_object_mut()) {
+            let me = b.get("name").and_then(|n| n.as_str()).unwrap_or_default().to_string();
+            match windows.get(&me) {
+                Some(Value::Null) => drop(b.remove("window")),
+                Some(w) => drop(b.insert("window".into(), w.clone())),
+                None => {}
             }
         }
     }
@@ -260,8 +233,8 @@ fn save_routes(file: &Path, routes: &[Route], windows: &Map<String, Value>) -> R
 /// The MEs as show.json has them: {"fps", "mes": [{"name", "keys", "fps"}]}.
 fn mes_summary(file: &Path) -> Option<Value> {
     let v = read_json(file).ok()?;
-    let mes = v["mes"].as_array().or(v["buses"].as_array())?;
-    Some(json!({"fps": v["fps"], "mes": mes.iter().map(|m| json!({"name": m["name"].as_str().or(m["folder"].as_str()), "keys": m["keys"], "fps": m["fps"]})).collect::<Vec<_>>()}))
+    let mes = v["mes"].as_array()?;
+    Some(json!({"fps": v["fps"], "mes": mes.iter().map(|m| json!({"name": m["name"], "keys": m["keys"], "fps": m["fps"]})).collect::<Vec<_>>()}))
 }
 
 /// `<dir>/show.json` as laterna-core's `ConfigStore`.
@@ -340,22 +313,17 @@ mod tests {
         let led = &s.mes[0];
         assert_eq!((led.config.width, led.config.height), (Some(768), Some(256)));
         assert_eq!(led.window, Some((Some(1), true)));
-        assert!(led.folder.is_none());
         assert_eq!(s.mes[1].config.keys, Some(3));
         assert_eq!((s.mes[0].routes.len(), s.mes[1].routes.len()), (1, 1), "each output on its ME");
     }
 
-    /// Before the pool: a folder per ME (each a group), "buses" for "mes", the ME's own decklink / syphon fields
-    /// (program outputs; a list of devices too).
+    /// The shapes from before: "buses", a folder per ME, an ME's own "decklink" / "syphon": refused, named.
     #[test]
-    fn older_shapes() {
-        let (dir, s) = show(r#"{"buses": [{"folder": "led", "syphon": "wall"}, {"name": "VIDEO", "folder": "video", "decklink": ["0:1080p50:fill", "1:1080p50:fill"]}, {"name": "MV", "folder": "led"}]}"#);
-        let s = s.unwrap();
-        assert_eq!(s.mes.iter().map(|m| m.name.as_str()).collect::<Vec<_>>(), ["led", "VIDEO", "MV"], "a name from the folder");
-        assert_eq!(s.groups.iter().map(|g| g.folder.clone()).collect::<Vec<_>>(), [dir.join("led"), dir.join("video")], "each folder once");
-        assert_eq!(s.mes[0].routes.len(), 1);
-        assert_eq!(s.mes[1].routes.len(), 2);
-        assert!(s.mes[0].window.is_none() && s.fps.is_none() && s.clock.is_none());
+    fn older_shapes_refused() {
+        assert!(err(r#"{"buses": [{"name": "A"}], "groups": [{"folder": "a"}]}"#).contains("no \"mes\""));
+        assert!(err(r#"{"mes": [{"name": "A", "folder": "a"}], "groups": [{"folder": "a"}]}"#).contains("unknown field \"folder\""));
+        assert!(err(r#"{"mes": [{"name": "A", "syphon": "x"}], "groups": [{"folder": "a"}]}"#).contains("unknown field \"syphon\""));
+        assert!(err(r#"{"mes": [{"name": "A"}]}"#).contains("no \"groups\""));
     }
 
     /// The shows in the repository load.
@@ -372,7 +340,6 @@ mod tests {
         assert!(err(r#"{"groups": [{"folder": "a"}]}"#).contains("no \"mes\""));
         assert!(err(r#"{"mes": [], "groups": [{"folder": "a"}]}"#).contains("no MEs"));
         assert!(err(r#"{"mes": [{"name": "A"}]}"#).contains("no \"groups\""));
-        assert!(err(r#"{"mes": [{"folder": "../x"}]}"#).contains("one level"));
         assert!(err(r#"{"mes": [{"name": "A"}], "groups": [{"folder": "/etc"}]}"#).contains("a subfolder of the show"));
         assert!(err(r#"{"mes": [{"name": "A"}], "groups": [{"folder": "a"}], "clock": "B"}"#).contains("clock B"));
         assert!(err(r#"{"mes": [{"name": "A"}], "groups": [{"folder": "a"}], "outputs": [{"syphon": "x", "me": "B"}]}"#).contains("no ME"));
@@ -407,7 +374,6 @@ mod tests {
         for (mes, why) in [(json!([]), "at least one"), (json!([me("A", 100), me("A ", 100)]), "two MEs"), (json!([me(" ", 100)]), "name"), (json!([me("A", 9)]), "width"), (json!([{"was": "X", "name": "X", "width": 100, "height": 100}]), "no ME X")] {
             assert!(edit_mes(&me_show(), &mes).unwrap_err().contains(why), "{}", mes);
         }
-        assert!(edit_mes(&json!({"mes": [{"name": "A", "folder": "a"}]}), &json!([me("A", 100)])).unwrap_err().contains("older"));
         // the card sends 1920x1080
         let (v, _) = edit_mes(&me_show(), &json!([{"was": "STAGE", "name": "STAGE", "width": 1280, "height": 720}])).unwrap();
         assert!(check(Path::new("/x"), &v).unwrap_err().contains("sends 1920x1080"));
@@ -438,22 +404,22 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("cn-show-routes-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let file = dir.join("show.json");
-        std::fs::write(&file, r#"{"buses": [{"name": "KEY", "folder": "k", "decklink": "0:1080p50:fillkey", "width": 1920}], "x": 1}"#).unwrap();
+        std::fs::write(&file, r#"{"mes": [{"name": "KEY", "width": 1920}], "groups": [{"folder": "k"}], "x": 1}"#).unwrap();
         let routes = vec![Route::parse(&json!({"decklink": "1:1080p50:fill", "me": "KEY", "feed": "clean", "ftb": false}), None).unwrap()];
         save_routes(&file, &routes, &Map::new()).unwrap();
         let v: Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
         assert_eq!(v["x"], 1);
-        assert_eq!(v["buses"][0], json!({"name": "KEY", "folder": "k", "width": 1920}));
+        assert_eq!(v["mes"][0], json!({"name": "KEY", "width": 1920}));
         assert_eq!(v["outputs"], json!([{"decklink": "1:1080p50:fill", "me": "KEY", "feed": "clean", "ftb": false}]));
         // the output windows: one that is new or on another display, one that is gone
         let read = || serde_json::from_str::<Value>(&std::fs::read_to_string(&file).unwrap()).unwrap();
         let at1 = json!({"display": 1, "fullscreen": true});
         save_routes(&file, &routes, &Map::from_iter([("KEY".to_string(), at1.clone())])).unwrap();
-        assert_eq!(read()["buses"][0]["window"], at1);
+        assert_eq!(read()["mes"][0]["window"], at1);
         save_routes(&file, &routes, &Map::new()).unwrap();
-        assert_eq!(read()["buses"][0]["window"], at1, "not asked for: stays");
+        assert_eq!(read()["mes"][0]["window"], at1, "not asked for: stays");
         save_routes(&file, &routes, &Map::from_iter([("KEY".to_string(), Value::Null)])).unwrap();
-        assert!(read()["buses"][0].get("window").is_none());
+        assert!(read()["mes"][0].get("window").is_none());
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

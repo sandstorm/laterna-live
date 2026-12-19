@@ -7,8 +7,6 @@
 //! (`decklink` is a `--decklink` spec: device, mode, fill | key | fillkey | internal; or `"syphon": "<name>"`,
 //! `"png": "<dir>", "frames": [n, ...]`, `"window": true`). `feed`: program (default), clean, key1, key2, keys;
 //! `ftb`: the output fades with FTB (default true); `trim`: the output's own brightness, 0..1 (default 1, after the ME's).
-//! The older per-ME `"decklink"` / `"syphon"` fields still load,
-//! as program feeds.
 
 use std::collections::HashMap;
 
@@ -128,8 +126,8 @@ impl Route {
     }
 }
 
-/// The routes of an ME's older output flags (`decklink`: specs separated by commas or lines, `syphon`): program
-/// feeds with FTB.
+/// The routes of the command line's output flags for a folder without show.json (`decklink`: specs separated by
+/// commas, `syphon`): program feeds with FTB.
 pub fn from_flags(me: &str, f: &HashMap<String, String>) -> Vec<Route> {
     let mut out = vec![];
     for d in f.get("decklink").map(|s| s.split(['\n', ',']).map(|s| s.trim()).filter(|s| !s.is_empty()).collect::<Vec<_>>()).unwrap_or_default() {
@@ -207,10 +205,10 @@ mod tests {
         assert!(Feed::parse("key9").is_err());
         assert!(Route::parse(&json!({"me": "x"}), None).is_err());
         let f = HashMap::from([("decklink".to_string(), "0:1080p50:fill, 1:1080p50:key".to_string()), ("syphon".to_string(), "".to_string())]);
-        let old = from_flags("KEY", &f);
-        assert_eq!(old.len(), 3);
-        assert_eq!(old[1].sink, Sink::DeckLink("1:1080p50:key".into()));
-        assert_eq!(old[2].sink, Sink::Syphon("Laterna".into()));
+        let flags = from_flags("KEY", &f);
+        assert_eq!(flags.len(), 3);
+        assert_eq!(flags[1].sink, Sink::DeckLink("1:1080p50:key".into()));
+        assert_eq!(flags[2].sink, Sink::Syphon("Laterna".into()));
         let mes = vec!["VIDEO".to_string(), "LED".to_string()];
         assert!(check(&[r.clone(), w.clone()], &mes).is_ok());
         let clash = Route { sink: Sink::DeckLink("1:1080p50:fill".into()), ..r.clone() };

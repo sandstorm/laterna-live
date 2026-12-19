@@ -518,6 +518,7 @@ impl Desk {
             },
             ShowCommand::SceneSaved(id) => self.route_saved(id.as_str()),
             ShowCommand::Layout(l) => show.state.set_layout(l),
+            ShowCommand::Role(id, role) => show.state.change(|s| s.set_role(id.as_str(), role)),
             ShowCommand::Beat(b) => show.controls.beat(b),
             ShowCommand::Select(id) => show.state.set_sel(id.map(|i| i.0)),
             ShowCommand::ActiveMe(MeId(i)) => {
@@ -640,7 +641,7 @@ mod tests {
     use serde_json::json;
 
     fn me(name: &str) -> MeSpec {
-        MeSpec { name: name.into(), folder: None, config: MeConfig { width: Some(32), height: Some(18), keys: Some(2), ..Default::default() }, routes: vec![], window: None }
+        MeSpec { name: name.into(), config: MeConfig { width: Some(32), height: Some(18), keys: Some(2), ..Default::default() }, routes: vec![], window: None }
     }
 
     /// A switcher of one ME "A" over the test show, its config kept in memory.

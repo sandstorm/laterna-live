@@ -145,115 +145,137 @@
   "animsOff": {
     "2-dynamics/05-fast-hits": {
       "bpm": {
-        "beats": 4,
-        "curve": "sine",
-        "from": 120.0,
-        "mode": "beat",
-        "to": 180.0
+        "beat": {
+          "beats": 4,
+          "curve": "sine",
+          "from": 120.0,
+          "mode": "beat",
+          "to": 180.0
+        }
       }
     },
     "7-logos/14a-logo-dots": {
       "shader/hold": {
-        "beats": 4,
-        "curve": "sine",
-        "from": 18.51968503937008,
-        "mode": "beat",
-        "to": 3.0
+        "beat": {
+          "beats": 4,
+          "curve": "sine",
+          "from": 18.51968503937008,
+          "mode": "beat",
+          "to": 3.0
+        }
       },
       "shader/scatter": {
-        "band": "bass",
-        "each": "level",
-        "from": 3,
-        "mode": "audio",
-        "soft": false,
-        "to": 0
+        "audio": {
+          "band": "bass",
+          "each": "level",
+          "from": 3,
+          "mode": "audio",
+          "soft": false,
+          "to": 0
+        }
       }
     },
     "7-logos/key-14c-logo-dissolve": {
       "shader/col": {
-        "band": "bass",
-        "each": "randomColor",
-        "from": [
-          0.28662139097838824,
-          0.6065953934023409,
-          0.9375703373038394,
-          1
-        ],
-        "mode": "audio",
-        "soft": false,
-        "to": [
-          0.7133786090216118,
-          0.3934046065976591,
-          0.06242966269616057,
-          1
-        ]
+        "audio": {
+          "band": "bass",
+          "each": "randomColor",
+          "from": [
+            0.28662139097838824,
+            0.6065953934023409,
+            0.9375703373038394,
+            1
+          ],
+          "mode": "audio",
+          "soft": false,
+          "to": [
+            0.7133786090216118,
+            0.3934046065976591,
+            0.06242966269616057,
+            1
+          ]
+        }
       }
     },
     "8-brand/15a-neos-mosaic": {
       "gain": {
-        "beats": 4,
-        "curve": "sine",
-        "from": 1.1023622047244095,
-        "mode": "beat",
-        "to": 20.0
+        "beat": {
+          "beats": 4,
+          "curve": "sine",
+          "from": 1.1023622047244095,
+          "mode": "beat",
+          "to": 20.0
+        }
       }
     },
     "8-brand/15e-tile-floor": {
       "shader/base": {
-        "beats": 1,
-        "curve": "randomColor",
-        "from": [
-          0.13058823529411767,
-          0.20388142658638264,
-          0.2823529411764706,
-          1.0
-        ],
-        "mode": "beat",
-        "to": [
-          0.8694117647058823,
-          0.7961185734136174,
-          0.7176470588235294,
-          1.0
-        ]
+        "beat": {
+          "beats": 1,
+          "curve": "randomColor",
+          "from": [
+            0.13058823529411767,
+            0.20388142658638264,
+            0.2823529411764706,
+            1.0
+          ],
+          "mode": "beat",
+          "to": [
+            0.8694117647058823,
+            0.7961185734136174,
+            0.7176470588235294,
+            1.0
+          ]
+        }
       },
       "shader/reach": {
-        "beats": 4,
-        "curve": "sine",
-        "from": 2.04,
-        "mode": "beat",
-        "to": 6.0
+        "beat": {
+          "beats": 4,
+          "curve": "sine",
+          "from": 2.04,
+          "mode": "beat",
+          "to": 6.0
+        }
       },
       "shader/speed": {
-        "beats": 4,
-        "curve": "sine",
-        "from": 1.5433070866141732,
-        "mode": "beat",
-        "to": 0.0
+        "beat": {
+          "beats": 4,
+          "curve": "sine",
+          "from": 1.5433070866141732,
+          "mode": "beat",
+          "to": 0.0
+        }
       }
     },
     "9-ducky/16c-contours": {
       "shader/scale": {
-        "beats": 4,
-        "curve": "sine",
-        "from": 2.0984251968503935,
-        "mode": "beat",
-        "to": 4.0
+        "beat": {
+          "beats": 4,
+          "curve": "sine",
+          "from": 2.0984251968503935,
+          "mode": "beat",
+          "to": 4.0
+        }
       },
       "shader/sparkle": {
-        "beats": 4,
-        "curve": "sine",
-        "from": 0.5,
-        "mode": "beat",
-        "to": 1.0
+        "beat": {
+          "beats": 4,
+          "curve": "sine",
+          "from": 0.5,
+          "mode": "beat",
+          "to": 1.0
+        }
       }
     },
     "9-ducky/16c2-contours-ops": {
       "lines": {
-        "beats": 4,
-        "curve": "sine",
-        "from": 103.77952755905513,
-        "mode": "beat",
-        "to": 20.0
+        "beat": {
+          "beats": 4,
+          "curve": "sine",
+          "from": 103.77952755905513,
+          "mode": "beat",
+          "to": 20.0
+        }
       }
     },
     "9-ducky/16i2-blobs-ops": {
@@ -1209,16 +1231,29 @@
     }
   },
   "restart": {},
+  "roles": {
+    "13-keys-logos/25-key-smoke": "key",
+    "13-keys-logos/26-key-logo-neoscon": "key",
+    "13-keys-logos/27-key-logo-sandstorm": "key",
+    "13-keys-logos/28-key-logo-passcreator": "key",
+    "13-keys-logos/29-key-text": "key",
+    "13-keys-logos/30-key-video-drop": "key",
+    "15-lowerthirds/03-lt-neoscon-bar": "key",
+    "15-lowerthirds/04-lt-neoscon-line": "key",
+    "15-lowerthirds/05-lt-neoscon-minimal": "key",
+    "15-lowerthirds/06-lt-neutral-classic": "key",
+    "15-lowerthirds/07-lt-neutral-block": "key",
+    "15-lowerthirds/08-lt-neutral-news": "key",
+    "5-keys/11-lt-lower-third": "key",
+    "5-keys/12-key-logo-bug": "key",
+    "7-logos/key-14c-logo-dissolve": "key",
+    "7-logos/key-14d-logo-morph": "key"
+  },
   "scale": {},
   "sel": "14-bigscreen/06-horizon",
   "version": 3,
   "vis": {
-    "*": {},
     "STAGE": {
-      "dsk1": {
-        "9-ducky/16k-glass-cubes": true
-      },
-      "dsk2": {},
       "pgm": {
         "1-basics/02-time": true,
         "16-shaders/isf-plasma": true,

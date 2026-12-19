@@ -62,11 +62,9 @@ impl MeConfig {
 }
 
 /// What an ME is: a name, its settings and the outputs routed to it (route.rs).
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct MeSpec {
     pub name: String,
-    /// its own folder, in shows from before the groups (a group; its layout.json is merged)
-    pub folder: Option<PathBuf>,
     pub config: MeConfig,
     pub routes: Vec<Route>,
     /// an output window (HDMI) for this ME at start: (display, fullscreen)

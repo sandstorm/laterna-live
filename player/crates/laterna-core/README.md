@@ -98,7 +98,7 @@ fn main() -> Result<(), String> {
 
     // An ME of 64x32 at 25 fps; its program goes to an output that keeps frames 1 to 50 in memory.
     let route = Route { sink: Sink::Png("led-out".into(), (1..=50).collect()), me: "LED".into(), feed: Feed::Program, ftb: true, trim: 1.0, on: true };
-    let led = MeSpec { name: "LED".into(), folder: None, config: MeConfig { width: Some(64), height: Some(32), ..Default::default() }, routes: vec![route], window: None };
+    let led = MeSpec { name: "LED".into(), config: MeConfig { width: Some(64), height: Some(32), ..Default::default() }, routes: vec![route], window: None };
     let config = Config { mes: vec![led], clock: None, fps: 25.0, vsync: false, rate: 1.0, automix: false, restore: false, reload_on_air: false, on_top: false, multiview: false, measure: None };
     // The MEs share their frames with this context (a multiview would draw in it).
     let gl = OffscreenGlContext::new(16, 16)?;

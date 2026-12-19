@@ -1,5 +1,12 @@
 {
+  "anims": {},
+  "animsOff": {},
+  "beat": null,
+  "brightness": {},
   "cap": {},
+  "layers": {},
+  "names": {},
+  "on": {},
   "order": [
     "01-tixy-test-circles",
     "02-tixy-random",
@@ -63,10 +70,11 @@
       "shader/size": 0.5169
     }
   },
+  "presetAnims": {},
   "presets": {
     "09-tixy-organic-blob": {
       "1": {
-        "shader/bpm": 114.58161687862105,
+        "shader/bpm": 114.58161687862103,
         "shader/color1": [
           0.5369237092877376,
           0.9023823874230062,
@@ -75,15 +83,15 @@
         ],
         "shader/color2": [
           0.5228284883801304,
-          0.21716099683624202,
+          0.217160996836242,
           0.541211819945787,
           1.0
         ],
         "shader/mirror": false,
         "shader/param1": 0.8880243470289892,
-        "shader/segments": 10.824233153087949,
+        "shader/segments": 10.824233153087947,
         "shader/shade1Sensitivity": 0.878826315309404,
-        "shader/shade2Sensitivity": 0.39469784932657004
+        "shader/shade2Sensitivity": 0.3946978493265701
       },
       "2": {
         "shader/bpm": 42.72684388155923,
@@ -110,15 +118,23 @@
   "restart": {
     "25-key-smoke": false
   },
+  "roles": {
+    "25-key-smoke": "key",
+    "26-key-logo-neoscon": "key",
+    "27-key-logo-sandstorm": "key",
+    "28-key-logo-passcreator": "key",
+    "29-key-text": "key",
+    "30-key-video-drop": "key"
+  },
   "scale": {
     "25-key-smoke": {
       "dither": false,
       "div": 4
     }
   },
+  "sel": null,
   "version": 3,
   "vis": {
-    "*": {},
     "neoscon": {
       "key1": {
         "26-key-logo-neoscon": false

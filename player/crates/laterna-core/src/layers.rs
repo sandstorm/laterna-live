@@ -70,12 +70,12 @@ mod tests {
         ShowState::from_json(&v).unwrap()
     }
 
-    /// Columns as the page shows them: the state's order first, backgrounds on PVW / PGM, keys by name on the key rows,
+    /// Columns as the page shows them: the state's order first, backgrounds on PVW / PGM, keys on the key rows,
     /// hidden ones left out.
     #[test]
     fn one_after_the_other() {
         let es = [entry("g/01-a"), entry("g/02-lt-x"), entry("g/03-b"), entry("g/04-c")];
-        let s = state(json!({"order": ["g/03-b"], "vis": {"LED": {"pvw": {"g/04-c": false}}, "*": {"pvw": {"g/01-a": false}}}}));
+        let s = state(json!({"order": ["g/03-b"], "roles": {"g/02-lt-x": "key"}, "vis": {"LED": {"pvw": {"g/04-c": false}}, "*": {"pvw": {"g/01-a": false}}}}));
         assert_eq!(in_order(&s, "LED", &es, 2), vec![2, 1], "03-b first; 01-a hidden on *, 04-c on LED; the key on its rows");
         assert_eq!(in_order(&s, "LED", &es, 0), vec![2], "no key rows: the key has no button");
         assert_eq!(in_order(&s, "STAGE", &es, 0), vec![2, 3]);

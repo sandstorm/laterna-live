@@ -1,11 +1,9 @@
 //! A show as a folder (the `Store` and `ConfigStore` adapters of laterna-core): `show.json` read, checked and saved
 //! (`ShowJson`), the scenes found in the group folders (`scan`), the show's state kept in `<show>/state.json`. The
-//! only place that knows these file names, the older `layout.json` versions and how a file is written so that no
-//! reader ever sees half of it.
+//! only place that knows these file names and how a file is written so that no reader ever sees half of it.
 //!
-//! The state: `state.json`; a show without one reads `layout.json` (version 3 as it is; version 2 and the
-//! per-folder layout.json files of shows from before the groups converted, `upgrade`). layout.json is never
-//! deleted or written again. A file that is no JSON object is kept beside it as `<name>.broken`.
+//! The state: `state.json`, else the defaults. A file that is no JSON object is kept beside it as `<name>.broken`.
+//! A `layout.json` (the state's name before) is not read: the show starts empty and the log says so.
 //!
 //! Saving: `FolderStore::save` hands the state to the store's own thread and returns. The thread writes half a
 //! second after the last change (at most two seconds after the first one not yet written), atomically; `flush`
@@ -19,16 +17,16 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::{channel, RecvTimeoutError, Sender, SyncSender};
 use std::time::{Duration, Instant};
 
-use laterna_core::catalog::{key_by_name, Scene};
-use laterna_core::show_config::{Group, MAX_KEYS};
+use laterna_core::catalog::Scene;
+use laterna_core::show_config::Group;
 use laterna_core::show_state::ShowState;
 use laterna_core::store::Store;
-use serde_json::{json, Map, Value};
+use serde_json::Value;
 
 /// The show's state.
 pub const STATE: &str = "state.json";
-/// Its name before (read when there is no state.json, never written).
-pub const LAYOUT: &str = "layout.json";
+/// Its name before (not read any more).
+const LAYOUT: &str = "layout.json";
 
 /// Quiet this long after a change: written.
 const QUIET: Duration = Duration::from_millis(500);
@@ -90,17 +88,13 @@ enum Msg {
 /// The state of the show in `root` (see the module's comment).
 pub struct FolderStore {
     root: PathBuf,
-    /// (ME name, its folder) of shows from before the groups, whose layout.json files are merged
-    legacy: Vec<(String, PathBuf)>,
-    /// the scenes, for converting a version 2 layout
-    scenes: Vec<Scene>,
     /// None once dropped: the thread then writes what is left and ends
     tx: Option<Sender<Msg>>,
     thread: Option<std::thread::JoinHandle<()>>,
 }
 
 impl FolderStore {
-    pub fn open(root: PathBuf, legacy: Vec<(String, PathBuf)>, scenes: Vec<Scene>) -> FolderStore {
+    pub fn open(root: PathBuf) -> FolderStore {
         let (tx, rx) = channel::<Msg>();
         let file = root.join(STATE);
         let thread = std::thread::Builder::new()
@@ -142,7 +136,7 @@ impl FolderStore {
                 }
             })
             .expect("the state's thread");
-        FolderStore { root, legacy, scenes, tx: Some(tx), thread: Some(thread) }
+        FolderStore { root, tx: Some(tx), thread: Some(thread) }
     }
 
     fn send(&self, m: Msg) {
@@ -154,7 +148,7 @@ impl FolderStore {
 
 impl Store for FolderStore {
     fn load(&self) -> Result<ShowState, String> {
-        Ok(load(&self.root, &self.legacy, &self.scenes))
+        Ok(load(&self.root))
     }
 
     fn save(&self, state: &ShowState) {
@@ -199,8 +193,8 @@ fn keep_broken(file: &Path) {
     }
 }
 
-/// state.json, else layout.json (version 3, or 2 converted), else the per-folder layout.json files of `legacy`.
-fn load(root: &Path, legacy: &[(String, PathBuf)], scenes: &[Scene]) -> ShowState {
+/// state.json, else the defaults (and a word in the log about a layout.json, which is not read).
+fn load(root: &Path) -> ShowState {
     let file = root.join(STATE);
     if let Some(v) = read_object(&file) {
         match ShowState::from_json(&v) {
@@ -210,98 +204,17 @@ fn load(root: &Path, legacy: &[(String, PathBuf)], scenes: &[Scene]) -> ShowStat
                 keep_broken(&file);
             }
         }
+    } else if root.join(LAYOUT).is_file() {
+        log::warn!("{}: not read (the old name of {}): starting with an empty state", root.join(LAYOUT).display(), STATE);
     }
-    let layout = read_object(&root.join(LAYOUT)).filter(|v| v["version"] == 2 || v["version"] == 3).unwrap_or_else(|| merge_legacy(root, legacy));
-    if layout["version"] == 3 {
-        return ShowState::from_json(&layout).unwrap_or_else(|e| {
-            log::warn!("{}: {}", root.join(LAYOUT).display(), e);
-            ShowState::default()
-        });
-    }
-    upgrade(&layout, scenes)
-}
-
-fn strings(v: &Value) -> Option<Vec<String>> {
-    v.as_array()?.iter().map(|x| x.as_str().map(String::from)).collect()
-}
-
-/// A version 2 layout (or the per-folder ones merged into that shape) as a state, for these scenes: roles that
-/// differ from the name become "*" visibility (and restart, which followed the role), an ME's stars the
-/// visibility of its rows (a row without stars showed all of its section).
-fn upgrade(l: &Value, scenes: &[Scene]) -> ShowState {
-    let has = |k: &str, id: &str| l[k].as_array().is_some_and(|a| a.iter().any(|x| x.as_str() == Some(id)));
-    let key = |e: &Scene| if has("keys", &e.id) { true } else if has("scenes", &e.id) { false } else { key_by_name(&e.name) };
-    let rows: Vec<String> = ["pvw", "pgm"].iter().map(|r| r.to_string()).chain((1..=MAX_KEYS).map(|k| format!("key{}", k))).collect();
-    let on_row = |row: &str, k: bool| if row.starts_with("key") { k } else { !k };
-    let mut restart = l["restart"].as_object().cloned().unwrap_or_default();
-    let mut all = Map::new();
-    for e in scenes.iter().filter(|e| key(e) != key_by_name(&e.name)) {
-        for row in &rows {
-            all.entry(row.clone()).or_insert_with(|| json!({}))[&e.id] = json!(on_row(row, key(e)));
-        }
-        restart.entry(e.id.clone()).or_insert(json!(key(e)));
-    }
-    let mut vis = Map::new();
-    vis.insert("*".into(), Value::Object(all));
-    for (me, st) in l["stars"].as_object().into_iter().flatten() {
-        let mut m = Map::new();
-        for row in &rows {
-            let star = match row.strip_prefix("key") { Some(n) => format!("dsk{}", n), None => "scene".into() }; // version 2 named key rows dskN
-            let starred = strings(&st[star.as_str()]).unwrap_or_default();
-            if starred.is_empty() {
-                continue;
-            }
-            // starred: visible; the rest of that section hidden; the other section stays hidden by its role
-            let r: Map<String, Value> = scenes.iter().map(|e| (e.id.clone(), json!(starred.contains(&e.id)))).collect();
-            m.insert(row.clone(), Value::Object(r));
-        }
-        vis.insert(me.clone(), Value::Object(m));
-    }
-    let order = strings(&l["order"]).unwrap_or_default();
-    ShowState::from_json(&json!({"order": order, "restart": restart, "cap": l["cap"].as_object().cloned().unwrap_or_default(), "vis": vis})).unwrap_or_default()
-}
-
-/// The layout.json files of `legacy` (ME name and its folder; with one folder that folder is the root) in the shape
-/// of version 2.
-fn merge_legacy(root: &Path, legacy: &[(String, PathBuf)]) -> Value {
-    let (mut order, mut keys, mut backgrounds) = (vec![], vec![], vec![]);
-    let mut stars = Map::new();
-    let mut seen: Vec<&PathBuf> = vec![];
-    for (_, folder) in legacy {
-        if seen.contains(&folder) {
-            continue;
-        }
-        seen.push(folder);
-        let Some(l) = read_object(&folder.join(LAYOUT)) else { continue };
-        let id = |n: &str| rel_id(root, &folder.join(n));
-        let ids = |v: &Value| strings(v).unwrap_or_default().iter().map(|n| id(n)).collect::<Vec<_>>();
-        order.extend(ids(&l["order"]));
-        let mut st = Map::new();
-        if l.get("sections").is_some() || l.get("stars").is_some() {
-            keys.extend(ids(&l["sections"]["keys"]));
-            backgrounds.extend(ids(&l["sections"]["scenes"]));
-            for (k, list) in l["stars"].as_object().into_iter().flatten() {
-                st.insert(k.clone(), json!(ids(list)));
-            }
-        } else {
-            // {order, scene, key}: "scene" starred backgrounds, "key" a scene for every key row
-            let (bg, ky) = (ids(&l["scene"]), ids(&l["key"]));
-            keys.extend(ky.iter().filter(|n| !bg.contains(n)).cloned());
-            backgrounds.extend(bg.clone());
-            st.insert("scene".into(), json!(bg));
-            st.insert("dsk1".into(), json!(ky));
-            st.insert("dsk2".into(), json!(ky));
-        }
-        for (me, _) in legacy.iter().filter(|(_, f)| f == folder) {
-            stars.insert(me.clone(), Value::Object(st.clone()));
-        }
-    }
-    json!({"version": 2, "order": order, "keys": keys, "scenes": backgrounds, "restart": {}, "stars": stars})
+    ShowState::default()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use laterna_core::show_state::Role;
+    use serde_json::json;
 
     fn patch_json(p: &Path) -> Option<PathBuf> {
         Some(p.join("patch.json")).filter(|f| f.is_file())
@@ -330,70 +243,36 @@ mod tests {
         assert!(scan(root.path(), &[Group { name: "x".into(), folder: root.path().join("nope"), restart: None }], patch_json).is_err());
     }
 
-    /// The per-folder layout.json files of a show from before the groups: converted; written as state.json, read
-    /// again from there; layout.json stays.
+    /// A show with only a layout.json (the state's name before, any version, also one per group folder) starts
+    /// with an empty state and says so once; the file stays. state.json is read.
     #[test]
-    fn earliest_layouts_converted() {
-        let root = show(&["bg/01-a", "bg/02-b", "lt/03-lt-x", "lt/04-y"]);
-        let r = root.path().to_path_buf();
-        // an earlier per-folder layout: 04-y is a key there, starred on key 2
-        let old = r#"{"order": ["04-y", "03-lt-x"], "sections": {"scenes": [], "keys": ["04-y"]}, "stars": {"scene": [], "dsk2": ["04-y"]}}"#;
-        std::fs::write(r.join("lt").join(LAYOUT), old).unwrap();
-        let groups = [Group { name: "bg".into(), folder: r.join("bg"), restart: None }, Group { name: "lt".into(), folder: r.join("lt"), restart: Some(true) }];
-        let scenes = scan(&r, &groups, patch_json).unwrap();
-        let store = FolderStore::open(r.clone(), vec![("VIDEO".to_string(), r.join("lt"))], scenes.clone());
-        let s = store.load().unwrap();
-        let l = s.to_json();
-        assert_eq!(l["order"], json!(["lt/04-y", "lt/03-lt-x"]));
-        // 04-y was a key by the old layout (not by name): on the key rows, off PVW, for every ME
-        assert_eq!(l["vis"]["*"]["key1"]["lt/04-y"], true);
-        assert_eq!(l["vis"]["*"]["pvw"]["lt/04-y"], false);
-        assert_eq!(l["restart"]["lt/04-y"], true, "it restarted as a key");
-        // VIDEO starred it alone on key 2: visible there, the others hidden
-        assert_eq!(l["vis"]["VIDEO"]["key2"]["lt/04-y"], true);
-        assert_eq!(l["vis"]["VIDEO"]["key2"]["lt/03-lt-x"], false);
-        assert!(l["vis"]["VIDEO"].get("key1").is_none(), "no stars on key 1: by role");
-        store.save(&s);
-        store.flush();
-        assert_eq!(read(&r.join(STATE))["version"], 3);
-        let again = FolderStore::open(r.clone(), vec![], scenes).load().unwrap();
-        assert_eq!(again, s, "read from state.json");
-        assert_eq!(std::fs::read_to_string(r.join("lt").join(LAYOUT)).unwrap(), old, "never touched");
-    }
-
-    /// Version 2 (roles "keys" / "scenes", stars per ME) and version 3 of <show>/layout.json; state.json wins.
-    #[test]
-    fn layout_json_versions() {
+    fn layout_json_is_not_read() {
+        laterna_core::testing::capture_log();
         let root = show(&["g/a", "g/lt-b"]);
         let r = root.path().to_path_buf();
-        let scenes = scan(&r, &[Group { name: "g".into(), folder: r.join("g"), restart: None }], patch_json).unwrap();
-        let load = || FolderStore::open(r.clone(), vec![], scenes.clone()).load().unwrap();
-        std::fs::write(r.join(LAYOUT), r#"{"version": 2, "order": ["g/lt-b"], "keys": ["g/a"], "scenes": [], "restart": {}, "stars": {"LED": {"scene": ["g/lt-b"]}}}"#).unwrap();
-        let s = load();
-        assert_eq!((s.order.clone(), s.restart["g/a"], s.vis["*"]["key1"]["g/a"]), (vec!["g/lt-b".to_string()], true, true));
-        assert_eq!((s.vis["LED"]["pvw"]["g/lt-b"], s.vis["LED"]["pvw"]["g/a"]), (true, false));
-        std::fs::write(r.join(LAYOUT), r#"{"version": 3, "order": ["g/a"], "params": {"g/a": {"x": 1}}, "brightness": {"LED": 0.5}}"#).unwrap();
-        let s = load();
-        assert_eq!((s.order.clone(), s.values("g/a")["x"].clone(), s.brightness("LED")), (vec!["g/a".to_string()], json!(1), 0.5));
-        std::fs::write(r.join(STATE), r#"{"version": 3, "order": ["g/lt-b"]}"#).unwrap();
-        assert_eq!(load().order, ["g/lt-b"]);
-        std::fs::write(r.join(LAYOUT), r#"{"version": 1}"#).unwrap();
-        std::fs::remove_file(r.join(STATE)).unwrap();
-        let s = load();
-        assert!(s.order.is_empty() && s.restart.is_empty() && s.vis["*"].is_empty(), "an unknown version: none");
+        let layout = r#"{"version": 3, "order": ["g/a"], "params": {"g/a": {"x": 1}}}"#;
+        std::fs::write(r.join(LAYOUT), layout).unwrap();
+        std::fs::write(r.join("g").join(LAYOUT), r#"{"order": ["lt-b"], "key": ["lt-b"]}"#).unwrap();
+        let s = FolderStore::open(r.clone()).load().unwrap();
+        assert_eq!(s, ShowState::default());
+        let said = laterna_core::testing::log_lines();
+        assert_eq!(said.matches(&format!("{}: not read", r.join(LAYOUT).display())).count(), 1, "{}", said);
+        assert_eq!(std::fs::read_to_string(r.join(LAYOUT)).unwrap(), layout, "never touched");
+        std::fs::write(r.join(STATE), r#"{"version": 3, "order": ["g/lt-b"], "roles": {"g/lt-b": "key"}}"#).unwrap();
+        let s = FolderStore::open(r.clone()).load().unwrap();
+        assert_eq!((s.order.clone(), s.role("g/lt-b"), s.role("g/a")), (vec!["g/lt-b".to_string()], Role::Key, Role::Background));
     }
 
-    /// A state.json cut in half is kept aside; the show starts from layout.json, else empty.
+    /// A state.json cut in half is kept aside; the show starts empty.
     #[test]
     fn broken_file_kept() {
         let root = show(&["g/a"]);
         let r = root.path().to_path_buf();
         std::fs::write(r.join(STATE), r#"{"version": 3, "ord"#).unwrap();
-        std::fs::write(r.join(LAYOUT), r#"{"version": 3, "order": ["g/a"]}"#).unwrap();
-        assert_eq!(FolderStore::open(r.clone(), vec![], vec![]).load().unwrap().order, ["g/a"]);
+        assert_eq!(FolderStore::open(r.clone()).load().unwrap(), ShowState::default());
         assert_eq!(std::fs::read_to_string(r.join("state.json.broken")).unwrap(), r#"{"version": 3, "ord"#);
         std::fs::write(r.join(STATE), r#"{"restart": {"g/a": 7}}"#).unwrap();
-        FolderStore::open(r.clone(), vec![], vec![]).load().unwrap();
+        FolderStore::open(r.clone()).load().unwrap();
         assert!(std::fs::read_to_string(r.join("state.json.broken")).unwrap().contains("7"), "JSON, but not a state");
     }
 
@@ -404,7 +283,7 @@ mod tests {
         let root = show(&["g/a"]);
         let r = root.path().to_path_buf();
         let file = r.join(STATE);
-        let store = FolderStore::open(r.clone(), vec![], vec![]);
+        let store = FolderStore::open(r.clone());
         let state = |o: String| ShowState { order: vec![o], ..Default::default() };
         store.save(&state("first".into()));
         assert!(!file.exists(), "not at once");
@@ -436,7 +315,7 @@ mod tests {
     fn written_while_changing() {
         let root = show(&[]);
         let file = root.path().join(STATE);
-        let store = FolderStore::open(root.path().to_path_buf(), vec![], vec![]);
+        let store = FolderStore::open(root.path().to_path_buf());
         let t = Instant::now();
         while !file.exists() && t.elapsed() < AT_MOST * 2 {
             store.save(&ShowState { sel: Some(format!("{:?}", t.elapsed())), ..Default::default() });

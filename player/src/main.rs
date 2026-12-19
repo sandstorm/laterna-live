@@ -55,9 +55,6 @@ enum Command {
     Measure(MeasureArgs),
     /// What is connected: DeckLink devices and their modes, Syphon servers, audio inputs
     Devices(DevicesArgs),
-    /// The switcher with the older flags (--folder <dir> | --show <dir>, --measure): `laterna <show>` replaces it
-    #[command(hide = true)]
-    Live(LiveArgs),
 }
 
 /// The switcher's settings. Output flags (--width … --decklink) apply to a folder without show.json (show.json has
@@ -67,9 +64,6 @@ struct SwitcherArgs {
     /// the control page on [host:]port (default 0.0.0.0:8600)
     #[arg(long, value_name = "[HOST:]PORT", num_args = 0..=1, default_missing_value = "")]
     web: Option<String>,
-    /// the old name of --web
-    #[arg(long, hide = true, num_args = 0..=1, default_missing_value = "")]
-    edit: Option<String>,
     /// no control page (and no editor)
     #[arg(long)]
     no_web: bool,
@@ -164,25 +158,6 @@ struct MeasureArgs {
 }
 
 #[derive(Args)]
-struct LiveArgs {
-    /// one ME over this folder (one subfolder per patch)
-    #[arg(long, conflicts_with = "show")]
-    folder: Option<PathBuf>,
-    /// the MEs of <dir>/show.json (a folder without show.json is --folder)
-    #[arg(long)]
-    show: Option<PathBuf>,
-    /// = laterna measure: seconds each (default 3)
-    #[arg(long, num_args = 0..=1, default_missing_value = "3", value_parser = clap::value_parser!(u64).range(1..))]
-    measure: Option<u64>,
-    #[arg(long, value_delimiter = ',')]
-    measure_only: Vec<String>,
-    #[arg(long)]
-    measure_out: Option<PathBuf>,
-    #[command(flatten)]
-    switcher: SwitcherArgs,
-}
-
-#[derive(Args)]
 struct DevicesArgs {
     /// only this kind
     #[arg(value_enum)]
@@ -215,11 +190,6 @@ fn main() {
             switcher(ShowDir::Show(m.show), &m.switcher, Some(settings))
         }
         Some(Command::Devices(d)) => devices(&d),
-        Some(Command::Live(l)) => match (l.show, l.folder) {
-            (Some(d), _) => switcher(ShowDir::Show(d), &l.switcher, l.measure.map(|each| measure_settings(each, l.measure_only, l.measure_out))),
-            (None, Some(d)) => switcher(ShowDir::Folder(d), &l.switcher, l.measure.map(|each| measure_settings(each, l.measure_only, l.measure_out))),
-            (None, None) => Err("live: --folder <dir> (one ME) or --show <dir> (show.json); or: laterna <show dir>".into()),
-        },
         None => match cli.show {
             Some(d) => switcher(ShowDir::Show(d), &cli.switcher, None),
             None => {
@@ -283,12 +253,12 @@ fn switcher(dir: ShowDir, f: &SwitcherArgs, measure: Option<Measure>) -> Result<
                 let flags = me_flags(f);
                 let routes = laterna_core::route::from_flags(&name, &flags);
                 let group = laterna_core::show_config::Group { name: name.clone(), folder: folder.clone(), restart: None };
-                let me = laterna_core::me::MeSpec { name, folder: Some(folder.clone()), config: laterna_core::me::MeConfig::from_flags(&flags)?, routes, window };
+                let me = laterna_core::me::MeSpec { name, config: laterna_core::me::MeConfig::from_flags(&flags)?, routes, window };
                 (folder, laterna_core::show_config::ShowConfig { mes: vec![me], groups: vec![group], fps: None, clock: None, on_top: None, keep_display_mode: false })
             }
         };
         // the web page listens on the LAN: --web <port or host:port>, --no-web; `measure` only with --web
-        let web = match f.web.as_deref().or(f.edit.as_deref()) {
+        let web = match f.web.as_deref() {
             _ if f.no_web => None,
             None if measure.is_some() => None,
             None | Some("" | "true") => Some("0.0.0.0:8600".to_string()),
@@ -309,8 +279,7 @@ fn switcher(dir: ShowDir, f: &SwitcherArgs, measure: Option<Measure>) -> Result<
         if let Some(f) = logger::install(!cfg!(test)) {
             log::info!("log: {}", f.display());
         }
-        let legacy: Vec<(String, PathBuf)> = sh.mes.iter().filter_map(|s| Some((s.name.clone(), s.folder.clone()?))).collect();
-        let show = show_folder::open(root, sh.groups, f.restart_at_take, &legacy)?;
+        let show = show_folder::open(root, sh.groups, f.restart_at_take)?;
         let fps = f.fps.or(sh.fps).unwrap_or(60.0);
         let (measure, measure_out) = measure.unzip();
         let (automix, script) = match f.demo.as_deref() {
@@ -525,7 +494,7 @@ mod cli_tests {
         assert!(parse("shows/x --fullscreen --display 1").is_ok());
         assert!(parse("play --patch p.json").is_err(), "play is gone");
         assert!(parse("shows/x --fullscren").is_err());
-        assert!(parse("live --show s --web 8600 --pin 1234 --bogus").is_err());
+        assert!(parse("shows/x --edit 8600").is_err(), "--web, not --edit");
     }
 
     #[test]
@@ -536,9 +505,7 @@ mod cli_tests {
         let f = &c.switcher;
         assert_eq!((f.web.as_deref(), f.pin.as_deref(), f.syphon.as_deref(), f.demo.as_deref()), (Some("8600"), Some("1234"), Some(""), Some("")));
         assert_eq!(decklink_specs(&f.decklink), vec!["0:1080p50:fill", "1:1080p50:key", "2:1080p50"]);
-        // the old form stays
-        let Some(Command::Live(l)) = parse("live --show s --measure --measure-only a,b --no-web").unwrap().command else { panic!() };
-        assert_eq!((l.measure, l.measure_only, l.switcher.no_web), (Some(3), vec!["a".to_string(), "b".to_string()], true));
+        assert!(parse("live --show s").is_err(), "live is gone");
         let Some(Command::Measure(m)) = parse("measure tutorial/show --each 5 --only 16i2,16c2 --no-window").unwrap().command else { panic!() };
         assert_eq!((m.each, m.only.len(), m.switcher.no_window), (5, 2, true));
         assert!(parse("measure s --each 0").is_err());

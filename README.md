@@ -86,7 +86,8 @@ laterna --help                      # all flags (put the show folder first)
 - **PVW / PGM / CUT / AUTO** work as on an ATEM. One column per patch, 8 per page: swipe, or ▶ ◀. The controller turns along.
 - **⋯** holds what is not needed all the time: outputs, editor, the AUTO and key times, windows, the log.
 - **FTB** is only key **B** in the switcher's windows; while faded, the page has a button to fade up.
-- **KEY rows** put a patch over the program, keyed by its alpha. Patches named `key-…` or `lt-…` show up there.
+- **KEY rows** put a patch over the program, keyed by its alpha. Patches whose role is key show up there; a new patch is a
+  background (state.json `"roles"`, below).
 - **SEL** shows a patch's controls: its variables and shader uniforms, with 14 presets.
 - **setup** shows or hides buttons and reorders them. The selected patch's restart on take, frame rate and resolution
   show under the grid; its **⚙** changes them.
@@ -113,8 +114,8 @@ laterna --help                      # all flags (put the show folder first)
 Each patch button shows what the patch costs per frame (CPU and GPU ms).
 
 What the page arranges and sets (columns, buttons, layers, values, presets, brightness, what was on air) is kept in
-`<show>/state.json`, written half a second after the last change. A show from before reads its `layout.json` once;
-that file is left as it is.
+`<show>/state.json`, written half a second after the last change. The shows in this repository track theirs: their
+starting state. A `layout.json` (the file's name before) is not read; the log says so and the show starts empty.
 
 ### APC Mini MK2
 
@@ -161,9 +162,17 @@ Plug it in; the switcher finds it (and finds it again after a replug). It follow
    {"decklink": "1:1080p50:fillkey", "me": "STAGE", "feed": "keys", "ftb": false}]}
 ```
 
-The feeds are `program`, `clean` (without keys), `keys` and `key1`, `key2`, … (older shows: `dsk1`, …). An output is `decklink` (device,
+The feeds are `program`, `clean` (without keys), `keys` and `key1`, `key2`, …. An output is `decklink` (device,
 mode, `fill` | `key` | `fillkey`), `syphon` or `window`. `"trim": 0.8` dims one output (after the ME's
 brightness). Use `laterna devices` to find devices.
+
+### state.json
+
+What the page changes, kept by the switcher (one file per show, `"version": 3`). Most of it is set on the page; one
+field is set by hand for now: a scene's **role**, `"roles": {"<group>/<scene>": "key"}`. A scene not named there is a
+background (PVW / PGM rows); a key shows on the KEY rows and restarts on take (unless the scene's or its group's
+`restart` says otherwise). The page message `{"role": {"id": "<group>/<scene>", "role": "key" | "background"}}` sets it
+while the show runs.
 
 **The Outputs page** changes all of this while the show runs: what each output shows, on or off, HDMI displays added and
 removed. At the top: the **show's frame rate**; DeckLink outputs (where the card has that mode) and HDMI displays follow it, an

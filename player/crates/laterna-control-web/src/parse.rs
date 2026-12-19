@@ -2,7 +2,7 @@
 
 use laterna_core::command::{BeatCommand, Command, IdentifyAsk, KeyCommand, MeCommand, MeId, OutputCommand, RouteRequest, SceneId, SetupRequest, ShowCommand, ValueCommand, WindowAsk, WindowCommand};
 use laterna_core::route::Route;
-use laterna_core::show_state::Layout;
+use laterna_core::show_state::{Layout, Role};
 use laterna_core::snapshot::Snapshot;
 use serde_json::Value;
 
@@ -58,7 +58,7 @@ pub fn act(v: &Value, s: &Snapshot) -> Result<Command, String> {
 /// controls (the SEL strip): {"param": {id, name, value}}, {"hue": {id, name, pos}}, {"anim": {id, name, anim}} (what
 /// the value follows; null: fixed), {"follow": {id, name}} (the next of fixed, beat, sound), {"preset": {id, slot,
 /// op: "store" | "recall"}}, {"reset": id}, {"randomize": id}; {"beat": …} (see `beat`), {"sel": id | null},
-/// {"layer": {me: name, n}}.
+/// {"layer": {me: name, n}}, {"role": {id, role: "background" | "key"}}.
 pub fn message(v: &Value, s: &Snapshot) -> Result<Command, String> {
     if let Some(a) = v.get("act") {
         return act(a, s);
@@ -100,6 +100,10 @@ pub fn message(v: &Value, s: &Snapshot) -> Result<Command, String> {
     }
     if let Some(b) = v.get("beat") {
         return Ok(Command::Show(ShowCommand::Beat(beat(b))));
+    }
+    if let Some(p) = v.get("role") {
+        let (Some(id), Some(role)) = (str_of(p, "id"), p["role"].as_str()) else { return Err("role {id, role}".into()) };
+        return Ok(Command::Show(ShowCommand::Role(SceneId(id), Role::parse(role)?)));
     }
     if let Some(sel) = v.get("sel") {
         return Ok(Command::Show(ShowCommand::Select(sel.as_str().map(SceneId::from))));
@@ -226,6 +230,8 @@ mod tests {
         assert_eq!(message(&json!({"sel": "sh/a"}), &s), Ok(Command::Show(ShowCommand::Select(Some("sh/a".into())))));
         assert_eq!(message(&json!({"sel": null}), &s), Ok(Command::Show(ShowCommand::Select(None))));
         assert_eq!(message(&json!({"layer": {"me": "STAGE", "n": 2}}), &s), Ok(Command::Show(ShowCommand::Layer(MeId(1), 2))));
+        assert_eq!(message(&json!({"role": {"id": "sh/a", "role": "key"}}), &s), Ok(Command::Show(ShowCommand::Role("sh/a".into(), Role::Key))));
+        assert!(message(&json!({"role": {"id": "sh/a", "role": "lt"}}), &s).is_err());
         assert_eq!(message(&json!({"beat": {"tap": true}}), &s), Ok(Command::Show(ShowCommand::Beat(BeatCommand::Tap))));
         assert_eq!(beat(&json!({"bpm": 128})), BeatCommand::Bpm(128.0));
         assert_eq!(beat(&json!({"attack": 0.5})), BeatCommand::Settings(json!({"attack": 0.5})));

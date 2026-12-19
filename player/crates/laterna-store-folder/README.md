@@ -13,11 +13,9 @@ An adapter: it implements laterna-core's `Store` and `ConfigStore` ports and dep
                                                         ▼
  <show>/<group>/<scene>/ ──► scan(root, groups, source_file) ──► Vec<Scene>   sorted by name, group by group
 
- <show>/state.json ─────────────┐
- else <show>/layout.json        ├─► FolderStore::load() ──► ShowState
-   (version 3 as it is,         │
-    version 2 converted)        │
- else per-ME-folder layout.json ┘     (never written; a file that is no JSON object is kept as <name>.broken)
+ <show>/state.json ──► FolderStore::load() ──► ShowState   (none: the defaults; a file that is no JSON object is
+                                                          kept as <name>.broken; a layout.json is not read, the
+                                                          log says so)
 
  FolderStore::save(&state) ──► the store's thread ──► write_json(state.json)
    returns at once              0.5 s after the last change,    a new file renamed over the old one:
@@ -30,18 +28,16 @@ An adapter: it implements laterna-core's `Store` and `ConfigStore` ports and dep
 
 ## Input
 
-- **The show's folder** (`root`): `show.json`, the group folders, `state.json` or an older `layout.json`.
+- **The show's folder** (`root`): `show.json`, the group folders, `state.json`.
 - **What a scene is**: `scan` takes a `source_file(dir) -> Option<PathBuf>`; the caller decides which files
   count (e.g. patch.json, image.glsl, *.fs).
-- **Shows from before the groups**: `FolderStore::open(root, legacy, scenes)` with `legacy` = (ME name, its folder);
-  `scenes` for converting a version 2 layout. Today's shows pass `vec![]` and the scanned scenes.
 - **The state** to keep: `save(&state)` from any thread, as often as it changes.
 
 ## Output
 
 - **`ShowConfig`** from `ShowJson::new(dir).read()`: every mistake named, with the file.
 - **`Vec<Scene>`** from `scan`: id = the folder relative to `root`, '/'-separated.
-- **`ShowState`** from `load()`: state.json, else layout.json, else the defaults.
+- **`ShowState`** from `load()`: state.json, else the defaults (every scene a background).
 - **Files**: `<show>/state.json` (pretty JSON, version 3); `show.json` when `save_mes` / `save_routes` /
   `save_fps` write it, the one before kept as `show.json.before`. `write_json(file, &json)` writes any of the
   show's files the same atomic way; a symlink stays a link, the file keeps its permissions.
@@ -57,8 +53,8 @@ let root = std::path::PathBuf::from("my-show");
 let config = ShowJson::new(&root).read()?;
 // The scenes: subfolders of the groups that hold a patch.json (any test of a folder will do).
 let scenes = scan(&root, &config.groups, |dir| Some(dir.join("patch.json")).filter(|f| f.is_file()))?;
-// The store of this show (no folders from before the groups).
-let store = FolderStore::open(root, vec![], scenes);
+// The store of this show.
+let store = FolderStore::open(root);
 let mut state = store.load()?;
 // A change: kept, written to state.json on the store's thread half a second later.
 state.set_brightness("LED", 0.5);

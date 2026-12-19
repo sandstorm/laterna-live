@@ -1,25 +1,26 @@
 //! What a show keeps between two runs: the operator page's arrangement of the scenes (order, visible buttons,
-//! layers, names, restart on take, frame rate caps, render scales), the scenes' control values, presets and what the
-//! values follow (the beat, the sound), the beat's input, the MEs' brightness, what was on program and preview, and
-//! the SEL scene. One `ShowState` for the show; a `Store` (store.rs) keeps it.
+//! layers, names, roles, restart on take, frame rate caps, render scales), the scenes' control values, presets and
+//! what the values follow (the beat, the sound), the beat's input, the MEs' brightness, what was on program and
+//! preview, and the SEL scene. One `ShowState` for the show; a `Store` (store.rs) keeps it.
 //!
-//! The JSON is the one `layout.json` version 3 had (the page reads and sends it as "layout"), field by field:
-//! `{"version": 3, "order": [ids], "restart": {id: bool}, "cap": {id: {"fps", "blend"}}, "scale": {id: {"div",
-//! "dither"}}, "vis": {ME | "*": {"pvw" | "pgm" | "keyN": {id: bool}}}, "layers": {ME: …}, "names": {id: name},
-//! "params": {id: {name: value}}, "presets": {id: {"1".."14": {name: value}}}, "anims": {id: {name: follow}},
-//! "animsOff": {id: {name: {mode: follow}}}, "presetAnims": {id: {"1".."14": {name: follow} | null}}, "brightness":
-//! {ME: 0..1}, "on": {ME: {"pgm", "pvw"}}, "beat": {…} | null, "sel": id | null}`. A field this version does not
-//! know is kept as it is (`other`), so a newer version's data survives a run of an older one.
+//! The JSON (`<show>/state.json`; the page reads it as "layout" and sends the arrangement, `Layout`), field by field:
+//! `{"version": 3, "order": [ids], "roles": {id: "key"}, "restart": {id: bool}, "cap": {id: {"fps", "blend"}},
+//! "scale": {id: {"div", "dither"}}, "vis": {ME | "*": {"pvw" | "pgm" | "keyN": {id: bool}}}, "layers": {ME: …},
+//! "names": {id: name}, "params": {id: {name: value}}, "presets": {id: {"1".."14": {name: value}}}, "anims": {id:
+//! {name: follow}}, "animsOff": {id: {name: {mode: follow}}}, "presetAnims": {id: {"1".."14": {name: follow} |
+//! null}}, "brightness": {ME: 0..1}, "on": {ME: {"pgm", "pvw"}}, "beat": {…} | null, "sel": id | null}`. A scene not
+//! in "roles" is a background. A field this version does not know is kept as it is (`other`), so a newer version's
+//! data survives a run of an older one.
 //!
 //! Control values and what they follow stay JSON: a value's type is its control's (`laterna_source::Param`), and a
 //! follow is checked where it is used (`beat::Follow`).
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use crate::catalog::{key_by_name, Scene};
+use crate::catalog::Scene;
 use crate::show_config::{Group, MAX_KEYS};
 
 /// Control values by name.
@@ -39,6 +40,26 @@ pub fn for_source(root: &std::path::Path, v: Value) -> Value {
     match v.as_str().and_then(|s| s.strip_prefix(SHOW_FILE)) {
         Some(rest) => Value::String(root.join(rest).to_string_lossy().into_owned()),
         None => v,
+    }
+}
+
+/// What a scene is for: a background (PVW / PGM rows) or a key (the key rows, restarting on take). Stored per scene
+/// in `ShowState::roles`; a scene not named there is a background.
+#[derive(Clone, Copy, Default, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Role {
+    #[default]
+    Background,
+    Key,
+}
+
+impl Role {
+    pub fn parse(s: &str) -> Result<Role, String> {
+        match s {
+            "background" => Ok(Role::Background),
+            "key" => Ok(Role::Key),
+            _ => Err(format!("role {}: background or key", s)),
+        }
     }
 }
 
@@ -168,6 +189,8 @@ pub struct ShowState {
     pub version: u32,
     /// the columns' order, by id (the scenes not named follow as the catalog lists them)
     pub order: Vec<String>,
+    /// background or key, by id (a scene not named: a background)
+    pub roles: BTreeMap<String, Role>,
     /// restart on take, by id (else the group's, else by role)
     pub restart: BTreeMap<String, bool>,
     pub cap: BTreeMap<String, FrameRateCap>,
@@ -184,7 +207,7 @@ pub struct ShowState {
     /// what values follow, by id: {name: follow}
     #[serde(rename = "anims")]
     pub follows: BTreeMap<String, Values>,
-    /// what a value followed last, by id and name: {mode: follow} (layouts from before: the last follow itself)
+    /// what a value followed last, by id and name: {mode: follow}
     #[serde(rename = "animsOff")]
     pub follows_off: BTreeMap<String, BTreeMap<String, Value>>,
     /// what the values followed when a preset was stored, by id and slot
@@ -207,6 +230,7 @@ impl Default for ShowState {
         ShowState {
             version: VERSION,
             order: vec![],
+            roles: Default::default(),
             restart: Default::default(),
             cap: Default::default(),
             scale: Default::default(),
@@ -287,7 +311,20 @@ impl ShowState {
             scales: self.scale.iter().map(|(k, v)| (k.clone(), *v)).collect(),
             restart: self.restart.iter().map(|(k, v)| (k.clone(), *v)).collect(),
             brightness: self.brightness.iter().map(|(k, v)| (k.clone(), *v)).collect(),
+            keys: self.roles.iter().filter(|(_, r)| **r == Role::Key).map(|(k, _)| k.clone()).collect(),
             restart_backgrounds,
+        }
+    }
+
+    /// The scene's role (not set: a background).
+    pub fn role(&self, id: &str) -> Role {
+        self.roles.get(id).copied().unwrap_or_default()
+    }
+
+    pub fn set_role(&mut self, id: &str, role: Role) {
+        match role {
+            Role::Background => drop(self.roles.remove(id)),
+            Role::Key => drop(self.roles.insert(id.to_string(), role)),
         }
     }
 
@@ -383,12 +420,7 @@ impl ShowState {
 
     /// What `name` of `id` followed last, per mode ({"beat": …, "audio": …}).
     pub fn kept_follows(&self, id: &str, name: &str) -> Values {
-        let Some(kept) = self.follows_off.get(id).and_then(|m| m.get(name)) else { return Values::new() };
-        // (layouts from before: the last one only)
-        match kept["mode"].as_str() {
-            Some(m) => Values::from_iter([(m.to_string(), kept.clone())]),
-            None => kept.as_object().cloned().unwrap_or_default(),
-        }
+        self.follows_off.get(id).and_then(|m| m.get(name)).and_then(|kept| kept.as_object()).cloned().unwrap_or_default()
     }
 
     /// Keeps `old` (a follow) as what `name` of `id` followed last in its mode.
@@ -398,12 +430,12 @@ impl ShowState {
         self.follows_off.entry(id.to_string()).or_default().insert(name.to_string(), Value::Object(kept));
     }
 
-    /// The button rule (the page's `visible`): the ME's setting, else "*", else by name (key- / lt- on the key rows,
-    /// the others on PVW / PGM); PGM follows PVW.
+    /// The button rule (the page's `visible`): the ME's setting, else "*", else by role (keys on the key rows,
+    /// backgrounds on PVW / PGM); PGM follows PVW.
     pub fn visible(&self, me: &str, row: &str, e: &Scene) -> bool {
         let row = if row == "pgm" { "pvw" } else { row };
         let get = |m: &str| self.vis.get(m).and_then(|r| r.get(row)).and_then(|ids| ids.get(&e.id)).copied();
-        get(me).or(get("*")).unwrap_or(if row.starts_with("key") { key_by_name(&e.name) } else { !key_by_name(&e.name) })
+        get(me).or(get("*")).unwrap_or(row.starts_with("key") == (self.role(&e.id) == Role::Key))
     }
 }
 
@@ -415,6 +447,8 @@ pub struct PerFrame {
     scales: HashMap<String, RenderScale>,
     restart: HashMap<String, bool>,
     brightness: HashMap<String, f64>,
+    /// the scenes whose role is key
+    keys: HashSet<String>,
     /// backgrounds restart on take too (keys do by default)
     restart_backgrounds: bool,
 }
@@ -432,8 +466,13 @@ impl PerFrame {
         self.brightness.get(me).copied().unwrap_or(1.0)
     }
 
-    /// The scene waits at its first frame until it goes on air: set per scene, else its group's, else for keys by
-    /// name (and for the others with `restart_backgrounds`).
+    /// The scene's role is key.
+    pub fn is_key(&self, id: &str) -> bool {
+        self.keys.contains(id)
+    }
+
+    /// The scene waits at its first frame until it goes on air: set per scene, else its group's, else for keys
+    /// (and for backgrounds with `restart_backgrounds`).
     pub fn restart(&self, e: &Scene, groups: &[Group]) -> bool {
         if let Some(b) = self.restart.get(&e.id) {
             return *b;
@@ -441,7 +480,7 @@ impl PerFrame {
         if let Some(b) = groups.get(e.group).and_then(|g| g.restart) {
             return b;
         }
-        key_by_name(&e.name) || self.restart_backgrounds
+        self.is_key(&e.id) || self.restart_backgrounds
     }
 }
 
@@ -452,7 +491,7 @@ mod tests {
 
     #[test]
     fn round_trip_keeps_everything() {
-        let v = json!({"version": 3, "order": ["g/a"], "restart": {"g/a": true}, "cap": {"g/a": {"fps": 2.0, "blend": false}},
+        let v = json!({"version": 3, "order": ["g/a"], "roles": {"g/a": "key"}, "restart": {"g/a": true}, "cap": {"g/a": {"fps": 2.0, "blend": false}},
             "scale": {"g/a": {"div": 2, "dither": true}}, "vis": {"*": {"pvw": {"g/a": false}}}, "layers": {"LED": {"cols": 8, "slots": [["g/a", null]]}},
             "names": {"g/a": "Opener"}, "params": {"g/a": {"level": 0.5}}, "presets": {"g/a": {"3": {"level": 1.0}}},
             "anims": {"g/a": {"level": {"mode": "beat"}}}, "animsOff": {"g/a": {"level": {"audio": {"mode": "audio"}}}},
@@ -515,8 +554,6 @@ mod tests {
         s.keep_follow("x", "level", up.clone());
         s.keep_follow("x", "level", json!({"mode": "beat", "curve": "sine"}));
         assert_eq!(s.kept_follows("x", "level").keys().collect::<Vec<_>>(), ["audio", "beat"]);
-        s.follows_off.insert("y".into(), BTreeMap::from([("level".to_string(), up.clone())]));
-        assert_eq!(s.kept_follows("y", "level")["audio"], up, "kept by an earlier version: the last one");
     }
 
     #[test]
@@ -528,11 +565,18 @@ mod tests {
         let f = s.per_frame(false);
         assert!(f.restart(&scene("bg/a", 0), &groups), "set for it");
         assert!(!f.restart(&scene("bg/b", 0), &groups));
-        assert!(f.restart(&scene("bg/lt-x", 0), &groups), "a key by name");
+        assert!(!f.restart(&scene("bg/lt-x", 0), &groups), "no name rule: a background");
+        s.set_role("bg/k", Role::Key);
+        let f = s.per_frame(false);
+        assert!(f.restart(&scene("bg/k", 0), &groups), "a key");
         assert!(f.restart(&scene("lt/y", 1), &groups), "its group restarts");
         assert!(s.per_frame(true).restart(&scene("bg/b", 0), &groups), "--restart-at-take");
         s.vis.insert("*".into(), BTreeMap::from([("pvw".to_string(), BTreeMap::from([("bg/a".to_string(), false)]))]));
         assert!(!s.visible("LED", "pgm", &scene("bg/a", 0)), "PGM follows PVW, \"*\" for all");
-        assert!(s.visible("LED", "pvw", &scene("bg/b", 0)) && !s.visible("LED", "key1", &scene("bg/b", 0)), "by name");
+        assert!(s.visible("LED", "pvw", &scene("bg/b", 0)) && !s.visible("LED", "key1", &scene("bg/b", 0)), "a background");
+        assert!(!s.visible("LED", "pvw", &scene("bg/k", 0)) && s.visible("LED", "key8", &scene("bg/k", 0)), "a key");
+        assert!(!s.visible("LED", "key1", &scene("bg/lt-x", 0)), "never by name");
+        s.set_role("bg/k", Role::Background);
+        assert!(s.roles.is_empty(), "a background is not stored");
     }
 }
