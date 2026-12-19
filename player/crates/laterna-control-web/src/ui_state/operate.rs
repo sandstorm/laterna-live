@@ -2,10 +2,9 @@
 
 use std::collections::BTreeMap;
 
-use laterna_core::api::command::{BankId, ControllerView, MeId, SceneId};
+use laterna_core::api::command::{MeId, SceneId, SurfaceView};
 use laterna_core::api::snapshot::{BeatPage, Param, ParamKind, SceneInfo, Snapshot};
 use laterna_core::ports::SourceKind;
-use laterna_core::show::config::MeName;
 use laterna_core::show::settings::{AlwaysOnTop, AutoRestart, EditorReload, WindowMode};
 use laterna_core::show::state::{Animations, PRESETS, Role, ShowState, Values};
 use serde::Serialize;
@@ -40,7 +39,7 @@ pub struct UiState {
     pub log: Vec<String>,
     /// the cables editor is there
     pub editor: bool,
-    pub controller: Controller,
+    pub surface: SurfaceView,
     /// the selected scene (SEL), shared with the APC
     pub selected: Option<SceneId>,
     pub beat: BeatPage,
@@ -115,29 +114,6 @@ pub struct Cost {
     pub live: bool,
 }
 
-/// The hardware controller (the APC).
-#[derive(Serialize, TS)]
-pub struct Controller {
-    /// the device's name; null: none connected
-    pub device: Option<String>,
-    pub me: MeName,
-    pub bank: BankId,
-    pub selected: Option<SceneId>,
-    /// faders 1..9 (the last one the ME's brightness)
-    pub faders: Vec<ControllerFader>,
-}
-
-#[derive(Serialize, TS)]
-pub struct ControllerFader {
-    pub label: String,
-    /// the value it moves, 0..1 of its range
-    pub value: f64,
-    /// where the hardware fader is (null: not moved since it connected)
-    pub hw: Option<f64>,
-    /// it has picked up the value
-    pub caught: bool,
-}
-
 /// Operate's state of the snapshot.
 pub fn state(snapshot: &Snapshot, extra: &Extra) -> UiState {
     UiState {
@@ -149,7 +125,7 @@ pub fn state(snapshot: &Snapshot, extra: &Extra) -> UiState {
         active_me: snapshot.active_me,
         log: snapshot.log.clone(),
         editor: extra.editor,
-        controller: controller(&snapshot.controller),
+        surface: snapshot.surface.clone(),
         selected: snapshot.selected().map(SceneId::from),
         beat: snapshot.beat.page.clone(),
         setup_off_air: snapshot.outputs.setup.as_ref().is_some_and(|setup| setup.off_air),
@@ -183,16 +159,5 @@ fn scene(snapshot: &Snapshot, scene: &laterna_core::show::catalog::Scene, info: 
         params_known: info.params_known,
         edit: (extra.editor && info.kind == SourceKind::Cables).then(|| format!("/edit/{}", url)),
         thumb: extra.editor.then(|| extra.images.screenshot(&snapshot.scenes, id)).flatten().map(|(ext, saved)| format!("/patch/{}/screenshot.{}?t={}", url, ext, saved)),
-    }
-}
-
-/// The controller as Operate shows it (banks counted from 1).
-pub fn controller(view: &ControllerView) -> Controller {
-    Controller {
-        device: view.device.clone(),
-        me: view.me.clone(),
-        bank: view.bank,
-        selected: view.selected.clone(),
-        faders: view.faders.iter().map(|fader| ControllerFader { label: fader.label.clone(), value: fader.value, hw: fader.hw, caught: fader.caught }).collect(),
     }
 }

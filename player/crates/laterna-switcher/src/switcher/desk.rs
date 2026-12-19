@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use laterna_core::api::answer::Answers;
-use laterna_core::api::command::{Command, ControllerView, MeId};
+use laterna_core::api::command::{Command, SurfaceView, MeId};
 use laterna_core::api::handle::CommandInbox;
 use laterna_core::api::snapshot::OutputWindow;
 use laterna_core::show::settings::{AlwaysOnTop, EditorReload, WindowMode};
@@ -49,7 +49,7 @@ pub(super) struct Desk {
     pub(super) windows: Vec<OutputWindow>,
     /// the displays connected now
     pub(super) displays: Vec<String>,
-    pub(super) controller: ControllerView,
+    pub(super) surface: SurfaceView,
     /// the latest answers: set by the loop and by the threads it starts for routings, retries and the setup
     pub(super) answers: Arc<Mutex<Answers>>,
     /// the ME control surfaces act on

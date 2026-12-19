@@ -1,9 +1,9 @@
-//! `Layout`: what the controller remembers between inputs (Shift, a preset pad held, the faders' pickup), time
+//! `ApcMemory`: what the controller remembers between inputs (Shift, a preset pad held, the faders' pickup), time
 //! passing, and where the controller is for the show's view.
 
 use std::time::Instant;
 
-use laterna_core::api::command::{BankId, Command, ControllerView, PresetSlot, SceneId, ValueCommand};
+use laterna_core::api::command::{BankId, Command, SurfaceView, PresetSlot, SceneId, ValueCommand};
 use laterna_core::api::snapshot::Snapshot;
 
 use super::grid::HOLD;
@@ -13,7 +13,7 @@ use crate::pickup::Pickup;
 
 /// What the controller remembers between inputs: Shift, a preset pad held, the faders' pickup.
 #[derive(Default)]
-pub struct Layout {
+pub struct ApcMemory {
     pub(super) shift: bool,
     /// the preset pad held now: its slot (0..), the SEL scene and since when
     pub(super) held: Option<(usize, String, Instant)>,
@@ -22,7 +22,7 @@ pub struct Layout {
     pub(super) faders: Pickup,
 }
 
-impl Layout {
+impl ApcMemory {
     /// Time passing: a preset pad held long enough stores.
     pub fn tick(&mut self, s: &Snapshot, now: Instant) -> Vec<Command> {
         let mut out = vec![];
@@ -36,10 +36,10 @@ impl Layout {
     }
 
     /// Where the controller is (the active ME, its bank, the SEL scene, the faders); `None` without an ME.
-    pub fn controller(&self, s: &Snapshot, device: &str) -> Option<ControllerView> {
+    pub fn surface(&self, s: &Snapshot, device: &str) -> Option<SurfaceView> {
         let v = ApcView::of(s)?;
         let faders = self.faders.view(&v.targets());
-        Some(ControllerView { device: Some(device.to_string()), me: v.me_name().clone(), bank: BankId(v.bank as u8), selected: v.selected().map(SceneId), faders })
+        Some(SurfaceView { device: Some(device.to_string()), me: v.me_name().clone(), bank: BankId(v.bank as u8), selected: v.selected().map(SceneId), faders })
     }
 
     /// Stores the SEL scene's values as preset `slot` (0..); its pad lights up green for a moment.

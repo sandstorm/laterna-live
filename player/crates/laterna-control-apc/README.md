@@ -30,12 +30,12 @@ assert_eq!(device::encode(&Led::Pad { row: 7, col: 0, light: Light::On(Colour::R
 ## Core Idea
 
 ```
-  MIDI in ──► device.rs ──► Input ──► layout/input.rs: Layout::input ──► Command ──► SwitcherHandle::send
+  MIDI in ──► device.rs ──► Input ──► layout/input.rs: ApcMemory::input ──► Command ──► SwitcherHandle::send
                 (parse)                (+ pickup.rs: the faders)            (CUT, cue, a value, …)
   every 15 ms:
-  SwitcherHandle::snapshot() ──► Layout::tick        ──► Command (a preset pad held 0.6 s: store)
-                     ├─► Layout::controller  ──► ControllerView ──► Command::Show (when it changed)
-                     └─► Layout::leds        ──► Led ──► device.rs: Device::show (encode, changes only) ──► MIDI out
+  SwitcherHandle::snapshot() ──► ApcMemory::tick        ──► Command (a preset pad held 0.6 s: store)
+                     ├─► ApcMemory::surface     ──► SurfaceView ──► Command::Show (when it changed)
+                     └─► ApcMemory::leds        ──► Led ──► device.rs: Device::show (encode, changes only) ──► MIDI out
 ```
 
 `device.rs` knows MIDI and nothing of the show; `layout/` knows the show and no MIDI bytes. `lib.rs` connects
@@ -45,7 +45,7 @@ The layout (rows top to bottom): the bank, SEL, DSK 1, DSK 2, PGM, PVW, then two
 Columns are the scenes of the bank the active ME shows. `src/layout/grid.rs` documents every pad and button.
 
 A fader takes over only once it reaches the value it moves (pickup), so a fader left somewhere else never makes a
-value jump. Until then `ControllerView` says where it is.
+value jump. Until then `SurfaceView` says where it is.
 
 ## Input
 
@@ -67,14 +67,14 @@ for c in inbox.commands() {
     match c {
         Command::Me(me, c) => {}     // the active ME: Cut, Auto, Cue(id), Program(id), Key(k, Arm(id) | Auto), Brightness(0..1)
         Command::Values(id, c) => {} // the SEL scene: Set, Hue, CycleAnimation, StorePreset(1..), RecallPreset(1..), Randomize, Reset
-        Command::Show(ShowCommand::Controller(v)) => {} // when it changed: v.faders[k] label, value 0..1, hw (where the fader is), caught
+        Command::Show(ShowCommand::Surface(v)) => {} // when it changed: v.faders[k] label, value 0..1, hardware (where the fader is), picked_up
         Command::Show(c) => {}       // Select(id), ActiveMe(me), Bank(me, col), Beat(Tap)
         _ => {}
     }
 }
 ```
 
-Once the device is gone, `ControllerView::default()`.
+Once the device is gone, `SurfaceView::default()`.
 
 On the device's LEDs: tally (PGM red, PVW green, an armed key blinks), SEL blue, presets that hold something blue,
 TAP on the beat.
@@ -85,7 +85,7 @@ TAP on the beat.
 use laterna_core::api::handle;
 use laterna_core::api::snapshot::{MeSnapshot, Snapshot};
 
-let (show, owner) = handle::pair();
+let (show, inbox) = handle::pair();
 // what the controller shows: one ME "LED", no scenes (an CommandInbox publishes the whole show, every frame)
 inbox.publish(Snapshot { mes: vec![MeSnapshot { name: "LED".into(), ..Default::default() }], ..Default::default() });
 let _apc = laterna_control_apc::start(show);

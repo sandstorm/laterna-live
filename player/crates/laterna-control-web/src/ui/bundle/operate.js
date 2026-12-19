@@ -3479,22 +3479,22 @@ function renderBrightness(value) {
   byId("brightval").textContent = `${Math.round(shown * 100)}%`;
   byId("brightness").classList.toggle("low", shown < 0.995);
 }
-function renderController(controller) {
-  byId("apc").hidden = !controller?.device;
-  if (controller?.device) byId("apcinfo").textContent = `· ${controller.me} · bank ${controller.bank + 1}`;
+function renderSurface(surface) {
+  byId("apc").hidden = !surface?.device;
+  if (surface?.device) byId("apcinfo").textContent = `· ${surface.me} · bank ${surface.bank + 1}`;
 }
 function markFader(box, apcFader, n) {
   const hardware = box.querySelector(".hw");
   const number = box.querySelector(".fn");
-  hardware.hidden = apcFader?.hw == null || apcFader.caught;
-  hardware.style.setProperty("--hw", String(apcFader?.hw ?? 0));
+  hardware.hidden = apcFader?.hardware == null || apcFader.pickedUp;
+  hardware.style.setProperty("--hw", String(apcFader?.hardware ?? 0));
   number.textContent = apcFader ? `fader ${n}` : "";
-  number.classList.toggle("caught", !!apcFader?.caught);
+  number.classList.toggle("picked-up", !!apcFader?.pickedUp);
 }
-function renderFaders(controller) {
-  const playsThisScene = controller?.device && controller.selected === selected;
-  byId("strip").querySelectorAll(".vert").forEach((box, k) => markFader(box, playsThisScene && k < 8 ? controller.faders[k] : null, k + 1));
-  markFader(byId("brightness"), controller?.device ? controller.faders[8] : null, 9);
+function renderFaders(surface) {
+  const playsThisScene = surface?.device && surface.selected === selected;
+  byId("strip").querySelectorAll(".vert").forEach((box, k) => markFader(box, playsThisScene && k < 8 ? surface.faders[k] : null, k + 1));
+  markFader(byId("brightness"), surface?.device ? surface.faders[8] : null, 9);
 }
 
 // src/ui/operate/more.ts
@@ -3608,8 +3608,8 @@ function render(state2) {
   byId("auto").classList.toggle("lit", mixing);
   byId("autobar").style.width = mixing ? `${me.transitionPosition * 100}%` : "0";
   renderBrightness(me.brightness ?? 1);
-  renderController(state2.controller);
-  renderFaders(state2.controller);
+  renderSurface(state2.surface);
+  renderFaders(state2.surface);
   renderMore(state2, me);
 }
 byId("cut").onclick = () => act("cut");

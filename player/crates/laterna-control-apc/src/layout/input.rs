@@ -7,7 +7,7 @@ use laterna_core::api::snapshot::{ParamValue, Snapshot};
 use laterna_core::show::brightness::Brightness;
 
 use super::grid::{AUTO, CUT, DSK_ROWS, MES, PRESET_COLS, ROW_BANK, ROW_DSK, ROW_PGM, ROW_PRESETS, ROW_PVW, ROW_SEL, TAP, preset_pad, preset_slot};
-use super::state::Layout;
+use super::state::ApcMemory;
 use super::view::ApcView;
 use crate::device::{Button, Input};
 use crate::pickup::Target;
@@ -17,7 +17,7 @@ pub(super) fn values(id: &str, c: ValueCommand) -> Command {
     Command::Values(id.into(), c)
 }
 
-impl Layout {
+impl ApcMemory {
     /// What the show is asked to do for one input, `s` the show now.
     pub fn input(&mut self, i: Input, s: &Snapshot, now: Instant) -> Vec<Command> {
         match i {

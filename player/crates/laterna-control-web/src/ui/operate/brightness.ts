@@ -1,6 +1,6 @@
 // The ME's brightness (the fader at the strip's right) and the APC: which ME and bank it plays, where its faders are.
 import { byId, html } from "../common.ts";
-import type { Controller, ControllerFader } from "../generated/index.ts";
+import type { FaderView, SurfaceView } from "../generated/index.ts";
 import { act } from "./link.ts";
 import { selected } from "./strip.ts";
 import { fader } from "./widgets.ts";
@@ -42,28 +42,28 @@ export function renderBrightness(value: number): void {
 }
 
 /** Which ME and bank the APC plays (behind ⋯). */
-export function renderController(controller: Controller): void {
-  byId("apc").hidden = !controller?.device;
-  if (controller?.device) byId("apcinfo").textContent = `· ${controller.me} · bank ${controller.bank + 1}`;
+export function renderSurface(surface: SurfaceView): void {
+  byId("apc").hidden = !surface?.device;
+  if (surface?.device) byId("apcinfo").textContent = `· ${surface.me} · bank ${surface.bank + 1}`;
 }
 
 /** Marks fader `n` of the APC on a fader of the page: where the hardware fader is (until it has picked up the value),
  *  its number. */
-function markFader(box: Element, apcFader: ControllerFader | null, n: number): void {
+function markFader(box: Element, apcFader: FaderView | null, n: number): void {
   const hardware = box.querySelector<HTMLElement>(".hw")!;
   const number = box.querySelector<HTMLElement>(".fn")!;
-  hardware.hidden = apcFader?.hw == null || apcFader.caught;
-  hardware.style.setProperty("--hw", String(apcFader?.hw ?? 0));
+  hardware.hidden = apcFader?.hardware == null || apcFader.pickedUp;
+  hardware.style.setProperty("--hw", String(apcFader?.hardware ?? 0));
   number.textContent = apcFader ? `fader ${n}` : "";
-  number.classList.toggle("caught", !!apcFader?.caught);
+  number.classList.toggle("picked-up", !!apcFader?.pickedUp);
 }
 
 /** The APC's faders 1 to 8 on the strip: the SEL scene's first sliders and colours, in order; the last one is the
  *  brightness. */
-export function renderFaders(controller: Controller): void {
-  const playsThisScene = controller?.device && controller.selected === selected;
+export function renderFaders(surface: SurfaceView): void {
+  const playsThisScene = surface?.device && surface.selected === selected;
   byId("strip")
     .querySelectorAll(".vert")
-    .forEach((box, k) => markFader(box, playsThisScene && k < 8 ? controller.faders[k] : null, k + 1));
-  markFader(byId("brightness"), controller?.device ? controller.faders[8] : null, 9);
+    .forEach((box, k) => markFader(box, playsThisScene && k < 8 ? surface.faders[k] : null, k + 1));
+  markFader(byId("brightness"), surface?.device ? surface.faders[8] : null, 9);
 }

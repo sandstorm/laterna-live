@@ -65,7 +65,7 @@ impl Multiview {
     pub fn draw(&mut self, ctx: &OffscreenGlContext, snapshot: &Snapshot) {
         let g = &ctx.gl;
         self.acquire_frames(g);
-        let faders = Some(&snapshot.controller).filter(|c| c.device.is_some()).map_or(vec![], |c| c.faders.clone());
+        let faders = Some(&snapshot.surface).filter(|c| c.device.is_some()).map_or(vec![], |c| c.faders.clone());
         let (width, height) = self.size;
         let fbo = self.target.fbo;
         let rect = |x: i32, y: i32, w: i32, h: i32, colour: [f32; 3]| unsafe {

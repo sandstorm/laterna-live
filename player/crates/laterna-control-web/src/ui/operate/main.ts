@@ -11,7 +11,7 @@ import { buildArrange } from "./arrange.ts";
 import { drag } from "./arrange-drag.ts";
 import { selected, select, syncSelected, renderStrip } from "./strip.ts";
 import { renderBeat } from "./beat.ts";
-import { renderBrightness, renderController, renderFaders } from "./brightness.ts";
+import { renderBrightness, renderSurface, renderFaders } from "./brightness.ts";
 import { renderKeys, renderMore } from "./more.ts";
 import { flyoutButton, closeFlyout } from "./flyout.ts";
 import "./awake.ts";
@@ -56,8 +56,8 @@ function render(state: UiState): void {
   byId("auto").classList.toggle("lit", mixing);
   byId("autobar").style.width = mixing ? `${me.transitionPosition! * 100}%` : "0";
   renderBrightness(me.brightness ?? 1);
-  renderController(state.controller);
-  renderFaders(state.controller);
+  renderSurface(state.surface);
+  renderFaders(state.surface);
   renderMore(state, me);
 }
 

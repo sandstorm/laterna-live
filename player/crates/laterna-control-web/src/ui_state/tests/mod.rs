@@ -2,7 +2,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use laterna_algo_frametime::{Cost, FrameRate, TimeWindowStats, Times, STAGES};
-use laterna_core::api::command::{BankId, ControllerView, FaderView, MeId};
+use laterna_core::api::command::{BankId, SurfaceView, FaderView, MeId};
 use laterna_core::api::me_view::{DisplayFit, DskView, FadeToBlack, Fit, MeView, OnPreview, OnProgram, RetryIn};
 use laterna_core::api::snapshot::{BeatPage, MeSnapshot, OutputWindow, OutputsView, Param, ParamKind, ParamValue, SceneInfo, Snapshot, SoundInput};
 use laterna_core::api::wizard::{CardPicture, SetupView, WizardEnd, WizardItem, WizardQuestion, WizardScreen, WizardStep};
@@ -117,7 +117,7 @@ fn busy_show() -> Snapshot {
             show_mes: Some(json!({"frameRate": 50, "mes": [{"name": "LED", "dsks": 2, "frameRate": null}, {"name": "STAGE", "dsks": null, "frameRate": "60000/1001"}]})),
             setup: Some(setup),
         },
-        controller: ControllerView { device: Some("APC".into()), me: "LED".into(), bank: BankId(1), selected: Some("led/a b".into()), faders: vec![FaderView { label: "speed".into(), value: 0.5, hw: Some(0.25), caught: false }] },
+        surface: SurfaceView { device: Some("APC".into()), me: "LED".into(), bank: BankId(1), selected: Some("led/a b".into()), faders: vec![FaderView { label: "speed".into(), value: 0.5, hardware: Some(0.25), picked_up: false }] },
         ..Default::default()
     }
 }
@@ -136,7 +136,7 @@ fn state_lists_mes_and_tally() {
     assert_eq!(v["scenes"][1]["autoRestart"], true);
     assert_eq!(v["scenes"][0]["presets"][2], true);
     assert_eq!(v["mes"][0]["size"], json!([768, 256]));
-    assert_eq!(v["controller"]["bank"], 1, "counted from 0, as every bank");
+    assert_eq!(v["surface"]["bank"], 1, "counted from 0, as every bank");
     assert_eq!(serde_json::to_value(state(&Snapshot::default(), &x)).unwrap()["scenes"], json!([]));
     let t = timing(&TimeWindowStats { fps: 50.0, mean: Times([ms(1); STAGES]), ..Default::default() }, FrameRate::per_second(50));
     assert_eq!((t.period_ms, t.work, t.stages[0].name.as_str()), (20.0, 6.0, "clock"), "waiting (clock, display, pace) left out");

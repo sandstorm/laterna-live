@@ -10,7 +10,7 @@ use laterna_core::show::state::ShowState;
 use serde_json::json;
 
 use super::grid::{CUT, HOLD, ROW_BANK, ROW_DSK, ROW_PGM, ROW_PRESETS, ROW_PVW, ROW_SEL, TAP};
-use super::Layout;
+use super::ApcMemory;
 use crate::device::{Button, ButtonLight, Colour, Input, Led, Light};
 
 fn scene(id: &str) -> Scene {
@@ -41,14 +41,14 @@ fn selected(id: Option<&str>) -> Snapshot {
 
 /// A layout and the show it reads; `press` etc. return what it asks the show to do.
 struct Apc {
-    l: Layout,
+    l: ApcMemory,
     s: Snapshot,
     now: Instant,
 }
 
 impl Apc {
     fn new() -> Apc {
-        Apc { l: Layout::default(), s: show(ShowState::default()), now: Instant::now() }
+        Apc { l: ApcMemory::default(), s: show(ShowState::default()), now: Instant::now() }
     }
     fn input(&mut self, i: Input) -> Vec<Command> {
         self.l.input(i, &self.s, self.now)
@@ -157,10 +157,10 @@ fn faders_pick_up() {
 #[test]
 fn the_controller_view() {
     let a = Apc { s: selected(Some("sh/a")), ..Apc::new() };
-    let view = a.l.controller(&a.s, "APC mini mk2 Control").unwrap();
+    let view = a.l.surface(&a.s, "APC mini mk2 Control").unwrap();
     assert_eq!((view.me.as_str(), view.selected.as_ref().map(SceneId::as_str)), ("LED", Some("sh/a")));
     assert_eq!((view.faders[1].label.as_str(), view.faders[8].label.as_str()), ("level", "brightness"));
-    assert!(a.l.controller(&Snapshot::default(), "APC").is_none(), "no ME");
+    assert!(a.l.surface(&Snapshot::default(), "APC").is_none(), "no ME");
 }
 
 /// Tally: PGM red, PVW green, SEL blue; CUT lit once something is cued.
@@ -168,7 +168,7 @@ fn the_controller_view() {
 fn leds_show_the_me() {
     let mut s = selected(Some("sh/b"));
     s.mes[0].view = Arc::new(MeView { program: Some(OnProgram { scene: "sh/a".into(), render_time: Default::default() }), ..(*s.mes[0].view).clone() });
-    let leds = Layout::default().leds(&s, Instant::now());
+    let leds = ApcMemory::default().leds(&s, Instant::now());
     let pad = |row, col| leds.iter().find_map(|l| match l {
         Led::Pad { row: r, col: c, light } if (*r, *c) == (row, col) => Some(*light),
         _ => None,

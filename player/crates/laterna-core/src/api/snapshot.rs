@@ -13,7 +13,7 @@ use serde_json::Value;
 pub use laterna_source::{Param, ParamKind, ParamValue};
 
 use crate::api::answer::Answers;
-use crate::api::command::{BankId, ControllerView, MeId};
+use crate::api::command::{BankId, SurfaceView, MeId};
 use crate::api::me_view::MeView;
 use crate::api::wizard::SetupView;
 use crate::ports::SourceKind;
@@ -46,7 +46,7 @@ pub struct Snapshot {
     /// there are windows (the multiview, output windows), or not (--headless)
     pub window_mode: WindowMode,
     pub outputs: OutputsView,
-    pub controller: ControllerView,
+    pub surface: SurfaceView,
     /// the latest answer to each kind of request
     pub answers: Answers,
 }

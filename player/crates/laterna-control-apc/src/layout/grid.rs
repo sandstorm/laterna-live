@@ -14,7 +14,7 @@
 //! sound (blinks; the bass, unless set otherwise), one after the other; with Shift the first two are DSK 1 AUTO and
 //! DSK 2 AUTO. No FTB here: a stray press must not black out the show.
 //! Faders 1..8: the SEL patch's first eight sliders (numbers with a range, and colours: their hue); the ninth: the
-//! ME's brightness. A fader takes over only once it reaches the current value (pickup); `ControllerView` carries
+//! ME's brightness. A fader takes over only once it reaches the current value (pickup); `SurfaceView` carries
 //! both. Everything lit at full brightness; a pad with nothing on shows grey, the states colour.
 
 use std::time::Duration;

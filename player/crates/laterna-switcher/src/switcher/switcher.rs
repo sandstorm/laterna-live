@@ -86,7 +86,7 @@ impl Switcher {
             alive: alive.clone(),
             windows: started.windows,
             displays: vec![],
-            controller: Default::default(),
+            surface: Default::default(),
             answers: Default::default(),
             active_me: MeId(0),
             published: Instant::now(),

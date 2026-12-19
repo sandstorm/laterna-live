@@ -40,8 +40,8 @@ impl Target {
 #[derive(Default, Clone, Copy)]
 struct Fader {
     /// where it is, 0..1 (once moved)
-    hw: Option<f64>,
-    caught: bool,
+    hardware: Option<f64>,
+    picked_up: bool,
     /// the value it last set (0..1) and when: a change from elsewhere lets go of it
     set: Option<(f64, Instant)>,
 }
@@ -63,7 +63,7 @@ impl Pickup {
             let me_changed = self.bound.as_ref().map(|b| b.0) != Some(me);
             for (k, f) in self.faders.iter_mut().enumerate() {
                 if k < FADERS - 1 || me_changed {
-                    f.caught = false;
+                    f.picked_up = false;
                     f.set = None;
                 }
             }
@@ -75,23 +75,23 @@ impl Pickup {
     pub fn moved(&mut self, k: usize, hw: f64, target: Option<&Target>, now: Instant) -> bool {
         let f = &mut self.faders[k];
         let Some(t) = target else {
-            f.hw = Some(hw);
+            f.hardware = Some(hw);
             return false;
         };
         let value = t.norm();
         // set from elsewhere since (another control surface, a preset): pick it up again (what it set arrives a frame late)
-        if f.caught && f.set.is_some_and(|(x, at)| (x - value).abs() > CATCH && now.saturating_duration_since(at) > Duration::from_millis(300)) {
-            f.caught = false;
+        if f.picked_up && f.set.is_some_and(|(x, at)| (x - value).abs() > CATCH && now.saturating_duration_since(at) > Duration::from_millis(300)) {
+            f.picked_up = false;
         }
-        if !f.caught {
-            let crossed = f.hw.is_some_and(|p| (p - value).signum() != (hw - value).signum());
-            f.caught = crossed || (hw - value).abs() <= CATCH;
+        if !f.picked_up {
+            let crossed = f.hardware.is_some_and(|p| (p - value).signum() != (hw - value).signum());
+            f.picked_up = crossed || (hw - value).abs() <= CATCH;
         }
-        f.hw = Some(hw);
-        if f.caught {
+        f.hardware = Some(hw);
+        if f.picked_up {
             f.set = Some((hw, now));
         }
-        f.caught
+        f.picked_up
     }
 
     /// Each fader with what it moves.
@@ -100,8 +100,8 @@ impl Pickup {
             .iter()
             .zip(&self.faders)
             .map(|(t, f)| match t {
-                Some(t) => FaderView { label: t.label(), value: t.norm(), hw: f.hw, caught: f.caught },
-                None => FaderView { label: String::new(), value: 0.0, hw: f.hw, caught: false },
+                Some(t) => FaderView { label: t.label(), value: t.norm(), hardware: f.hardware, picked_up: f.picked_up },
+                None => FaderView { label: String::new(), value: 0.0, hardware: f.hardware, picked_up: false },
             })
             .collect()
     }

@@ -27,7 +27,7 @@ impl Desk {
             always_on_top: self.always_on_top,
             window_mode: self.config.window_mode,
             outputs: self.outputs_view(),
-            controller: self.controller.clone(),
+            surface: self.surface.clone(),
             answers: self.answers.lock().clone(),
             scenes,
             state: show.state.shared(),

@@ -277,8 +277,8 @@ pub enum ShowCommand {
     /// the show's MEs from now on (show.json's "mes"): a changed ME starts again in place; another number of MEs
     /// starts the show again (answer: `Answers::mes`)
     Mes(RequestId, Vec<MeEdit>),
-    /// what a hardware controller shows (the multiview shows it too)
-    Controller(ControllerView),
+    /// what a hardware control surface shows (the multiview shows it too)
+    Surface(SurfaceView),
 }
 
 /// An ME as it is to be saved: its name before (None: a new ME), its name, size, DSKs and frame rate (None: not
@@ -312,32 +312,36 @@ pub enum BeatCommand {
     Settings(Value),
 }
 
-/// What the controller shows: its device, the ME and bank it is on, the SEL scene, its faders.
-#[derive(Clone, PartialEq, Debug, Default)]
-pub struct ControllerView {
+/// What a hardware control surface (the APC) shows: its device, the ME and bank it is on, the SEL scene, its faders.
+#[derive(Clone, PartialEq, Debug, Default, serde::Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct SurfaceView {
     /// the connected device's port (None: none is connected)
     pub device: Option<String>,
     pub me: MeName,
     pub bank: BankId,
     /// the SEL scene
     pub selected: Option<SceneId>,
+    /// faders 1..9 (the last one the ME's brightness)
     pub faders: Vec<FaderView>,
 }
 
-#[derive(Clone, PartialEq, Debug)]
+#[derive(Clone, PartialEq, Debug, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(rename_all = "camelCase"))]
 pub struct FaderView {
     pub label: String,
     /// the value it moves, 0..1 of its range
     pub value: f64,
-    /// where the fader is, 0..1 (None: not moved since it connected)
-    pub hw: Option<f64>,
+    /// where the hardware fader is, 0..1 (None: not moved since it connected)
+    pub hardware: Option<f64>,
     /// it moves the value (it reached it once)
-    pub caught: bool,
+    pub picked_up: bool,
 }
 
 impl FaderView {
     /// Where the fader is while it does not have its value yet.
     pub fn waits(&self) -> Option<f64> {
-        self.hw.filter(|_| !self.caught)
+        self.hardware.filter(|_| !self.picked_up)
     }
 }

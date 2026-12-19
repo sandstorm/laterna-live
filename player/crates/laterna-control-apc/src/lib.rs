@@ -13,19 +13,19 @@ use std::sync::Arc;
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use laterna_core::api::command::{Command, ControllerView, ShowCommand};
+use laterna_core::api::command::{Command, SurfaceView, ShowCommand};
 use laterna_core::api::handle::SwitcherHandle;
 
 use device::Device;
-use layout::Layout;
+use layout::ApcMemory;
 
 /// The running controller: stops (and darkens the device) when dropped.
-pub struct Running {
+pub struct ApcThread {
     stop: Arc<AtomicBool>,
     thread: Option<JoinHandle<()>>,
 }
 
-impl Drop for Running {
+impl Drop for ApcThread {
     fn drop(&mut self) {
         self.stop.store(true, Ordering::Relaxed);
         if let Some(t) = self.thread.take() {
@@ -35,18 +35,18 @@ impl Drop for Running {
 }
 
 /// Looks for the device (now and every two seconds) and runs it.
-pub fn start(show: SwitcherHandle) -> Running {
+pub fn start(show: SwitcherHandle) -> ApcThread {
     let stop = Arc::new(AtomicBool::new(false));
     let stop_seen = stop.clone();
     let thread = std::thread::Builder::new()
         .name("apc".into())
         .spawn(move || run(&show, &stop_seen))
         .expect("apc thread");
-    Running { stop, thread: Some(thread) }
+    ApcThread { stop, thread: Some(thread) }
 }
 
 /// The APC while it is plugged in, and what it shows.
-type Apc = Option<(Device, Layout)>;
+type Apc = Option<(Device, ApcMemory)>;
 
 /// The controller's thread: every 15 ms one step, every 2 s a look whether the device came or went.
 fn run(show: &SwitcherHandle, stop: &AtomicBool) {
@@ -58,8 +58,8 @@ fn run(show: &SwitcherHandle, stop: &AtomicBool) {
             next_scan = Instant::now() + Duration::from_secs(2);
             scan(&mut apc, show, &mut shown);
         }
-        if let Some((device, layout)) = apc.as_mut() {
-            step(device, layout, show, &mut shown);
+        if let Some((device, memory)) = apc.as_mut() {
+            step(device, memory, show, &mut shown);
         }
         std::thread::sleep(Duration::from_millis(15));
     }
@@ -74,46 +74,46 @@ fn scan(apc: &mut Apc, show: &SwitcherHandle, shown: &mut Shown) {
         (None, true) => match Device::open() {
             Ok(device) => {
                 log::info!("controller: {}", device.name());
-                *apc = Some((device, Layout::default()));
+                *apc = Some((device, ApcMemory::default()));
             }
             Err(e) => log::warn!("controller: {}", e),
         },
         (Some((device, _)), false) => {
             log::info!("controller gone: {}", device.name());
             *apc = None;
-            shown.publish(show, ControllerView::default());
+            shown.publish(show, SurfaceView::default());
         }
         _ => {}
     }
 }
 
 /// The device's inputs to commands, time passing, the controller's view to the show, the show to the LEDs.
-fn step(device: &mut Device, layout: &mut Layout, show: &SwitcherHandle, shown: &mut Shown) {
+fn step(device: &mut Device, memory: &mut ApcMemory, show: &SwitcherHandle, shown: &mut Shown) {
     for input in device.inputs() {
-        for command in layout.input(input, &show.snapshot(), Instant::now()) {
+        for command in memory.input(input, &show.snapshot(), Instant::now()) {
             show.send(command);
         }
     }
     let (snapshot, now) = (show.snapshot(), Instant::now());
-    for command in layout.tick(&snapshot, now) {
+    for command in memory.tick(&snapshot, now) {
         show.send(command);
     }
-    if let Some(view) = layout.controller(&snapshot, device.name()) {
+    if let Some(view) = memory.surface(&snapshot, device.name()) {
         shown.publish(show, view);
     }
-    device.show(&layout.leds(&snapshot, now));
+    device.show(&memory.leds(&snapshot, now));
 }
 
 /// The controller's view as last sent to the show.
 #[derive(Default)]
-struct Shown(ControllerView);
+struct Shown(SurfaceView);
 
 impl Shown {
-    /// Sends `c` (`ShowCommand::Controller`) when it differs from what was sent.
-    fn publish(&mut self, show: &SwitcherHandle, c: ControllerView) {
+    /// Sends `c` (`ShowCommand::Surface`) when it differs from what was sent.
+    fn publish(&mut self, show: &SwitcherHandle, c: SurfaceView) {
         if c != self.0 {
             self.0 = c.clone();
-            show.send(Command::Show(ShowCommand::Controller(c)));
+            show.send(Command::Show(ShowCommand::Surface(c)));
         }
     }
 }
@@ -126,13 +126,13 @@ mod tests {
     /// The view of the faders goes out once, when it changes.
     #[test]
     fn the_page_sees_the_controller_once() {
-        let (show, owner) = pair();
+        let (show, inbox) = pair();
         let mut shown = Shown::default();
-        let c = ControllerView { device: Some("APC mini mk2 Control".into()), me: "LED".into(), ..Default::default() };
+        let c = SurfaceView { device: Some("APC mini mk2 Control".into()), me: "LED".into(), ..Default::default() };
         shown.publish(&show, c.clone());
         shown.publish(&show, c.clone());
-        assert_eq!(owner.commands().collect::<Vec<_>>(), [Command::Show(ShowCommand::Controller(c))]);
-        shown.publish(&show, ControllerView::default());
-        assert_eq!(owner.commands().collect::<Vec<_>>(), [Command::Show(ShowCommand::Controller(ControllerView::default()))]);
+        assert_eq!(inbox.commands().collect::<Vec<_>>(), [Command::Show(ShowCommand::Surface(c))]);
+        shown.publish(&show, SurfaceView::default());
+        assert_eq!(inbox.commands().collect::<Vec<_>>(), [Command::Show(ShowCommand::Surface(SurfaceView::default()))]);
     }
 }

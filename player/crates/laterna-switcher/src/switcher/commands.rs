@@ -59,7 +59,7 @@ impl Desk {
                 let answer = self.set_mes(&mes);
                 record(&self.answers, |a| a.with_mes(id, answer));
             }
-            ShowCommand::Controller(controller) => self.controller = controller,
+            ShowCommand::Surface(surface) => self.surface = surface,
         }
     }
 

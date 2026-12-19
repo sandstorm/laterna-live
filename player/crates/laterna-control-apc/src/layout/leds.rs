@@ -10,7 +10,7 @@ use laterna_core::show::catalog::Scene;
 use laterna_core::show::state::PRESETS;
 
 use super::grid::{preset_slot, AUTO, CUT, DSK_ROWS, MES, PRESET_COLS, ROW_BANK, ROW_DSK, ROW_PGM, ROW_PRESETS, ROW_PVW, ROW_SEL, STORED_SHOWN, TAP};
-use super::state::Layout;
+use super::state::ApcMemory;
 use super::view::ApcView;
 use crate::device::{Button, ButtonLight, Colour, Led, Light};
 use crate::pickup::Target;
@@ -31,7 +31,7 @@ fn on_or_grey(active: bool, colour: Colour) -> Light {
     Light::On(if active { colour } else { Colour::Grey })
 }
 
-impl Layout {
+impl ApcMemory {
     /// Every LED, `show` the show at `now`; none without an ME.
     pub fn leds(&self, show: &Snapshot, now: Instant) -> Vec<Led> {
         let Some(view) = ApcView::of(show) else { return vec![] };

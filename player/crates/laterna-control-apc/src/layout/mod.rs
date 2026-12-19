@@ -10,4 +10,4 @@ mod view;
 #[cfg(test)]
 mod tests;
 
-pub use state::Layout;
+pub use state::ApcMemory;

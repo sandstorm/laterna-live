@@ -78,7 +78,7 @@ pub(super) fn fader_panel(rect: Rect, faders: &[FaderView]) {
         rect(x, y, long, 4, [0.16, 0.16, 0.16]);
         let v = (f.value * long as f64) as i32;
         if v > 0 {
-            rect(x, y, v, 4, if f.caught { [0.3, 0.5, 0.85] } else { [0.35, 0.35, 0.35] });
+            rect(x, y, v, 4, if f.picked_up { [0.3, 0.5, 0.85] } else { [0.35, 0.35, 0.35] });
         }
         if let Some(hw) = f.waits() {
             rect(x + (hw * (long - 2) as f64) as i32, y - 6, 2, 16, [0.95, 0.8, 0.1]);
