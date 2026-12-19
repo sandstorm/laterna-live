@@ -494,7 +494,7 @@ fn message(shared: &Shared, v: &Value, acts: &Sender<WebAct>) -> Option<Value> {
     }
     if let Some(p) = v.get("anim") {
         let (Some(id), Some(name)) = (str_of(p, "id"), str_of(p, "name")) else { return Some(json!({"ok": false, "error": "anim {id, name, anim}"})) };
-        return pool.set_anim(&id, &name, &p["anim"]).err().map(|e| json!({"ok": false, "error": e}));
+        return pool.set_follow(&id, &name, &p["anim"]).err().map(|e| json!({"ok": false, "error": e}));
     }
     if let Some(p) = v.get("follow") {
         let (Some(id), Some(name)) = (str_of(p, "id"), str_of(p, "name")) else { return Some(json!({"ok": false, "error": "follow {id, name}"})) };
@@ -790,7 +790,7 @@ fn state(shared: &Shared, editor: bool) -> Value {
             json!({
                 "id": e.id, "name": e.name, "group": e.group, "keyByName": super::pool::key_by_name(&e.name), "restart": pool.restart(e), "cost": cost,
                 "note": pool.note(&e.id), "kind": kind.name(),
-                "params": params.iter().map(|p| p.to_json()).collect::<Vec<_>>(), "images": images, "values": pool.values(&e.id), "anims": pool.anims(&e.id), "animValues": pool.anim_values(&e.id), "hues": pool.hues(&e.id), "presets": pool.presets(&e.id), "paramsKnown": pool.params_known(&e.id), "edit": (editor && kind == super::scene_thread::Kind::Cables).then(|| format!("/edit/{}", url)), "thumb": thumb,
+                "params": params.iter().map(|p| p.to_json()).collect::<Vec<_>>(), "images": images, "values": pool.values(&e.id), "anims": pool.follows(&e.id), "animValues": pool.follow_values(&e.id), "hues": pool.hues(&e.id), "presets": pool.presets(&e.id), "paramsKnown": pool.params_known(&e.id), "edit": (editor && kind == super::scene_thread::Kind::Cables).then(|| format!("/edit/{}", url)), "thumb": thumb,
             })
         })
         .collect();

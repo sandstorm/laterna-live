@@ -4,7 +4,7 @@
 //! - **Tempo**: found in the last 12 s of sound, once a second (beat_net.rs), with the one of the bar, or by TAP, which turns the detection off until "auto". ×2 / ÷2 and RESYNC (now is
 //!   the one) correct either. Without a clear beat the last tempo goes on.
 //! - **Levels**: bass, mid, high and all, 0..1 of the loudest of the last seconds, smoothed by attack and release.
-//! - **`Anim`**: what a value follows: a curve over some beats, or a level, between two ends. Each running patch works
+//! - **`Follow`**: what a value follows: a curve over some beats, or a level, between two ends. Each running patch works
 //!   out its values at its own frames, from the beat position (`Beat::now`).
 
 use std::collections::VecDeque;
@@ -595,20 +595,20 @@ pub enum Ends {
     Colors([f64; 4], [f64; 4]),
 }
 
-/// What a value follows, between `from` and `to`.
+/// What a value follows, between `from` and `to` (stored as layout.json's `"anims"`).
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Anim {
+pub struct Follow {
     pub signal: Signal,
     pub ends: Ends,
     /// what changes in steps (random, at each hit) glides there instead of jumping
     pub soft: bool,
 }
 
-impl Anim {
+impl Follow {
     /// {"mode": "beat", "curve": "sine", "beats": 4, "from": 0, "to": 1} | {"mode": "audio", "band": "bass", …}; audio also
     /// with "each": "switch" | "random" | "randomColor" (a step at each hit, else the level); steps with "soft": true glide.
     /// The ends of a colour are [r, g, b, a].
-    pub fn parse(v: &Value) -> Option<Anim> {
+    pub fn parse(v: &Value) -> Option<Follow> {
         let num = |k: &str| v[k].as_f64().filter(|n| n.is_finite());
         let signal = match v["mode"].as_str()? {
             "beat" => Signal::Beat { curve: CURVES.iter().find(|(n, _)| v["curve"] == *n)?.1, beats: num("beats").filter(|b| (0.05..=256.0).contains(b))? },
@@ -636,7 +636,7 @@ impl Anim {
         if any_color && matches!(ends, Ends::Numbers(..)) {
             return None;
         }
-        Some(Anim { signal, ends, soft: v["soft"] == true })
+        Some(Follow { signal, ends, soft: v["soft"] == true })
     }
 
     /// `name`: the value's own; two that are random do not go together.
@@ -883,8 +883,8 @@ mod tests {
     #[test]
     fn values_follow() {
         let now = |beat: f64| Now { beat: Some(beat), bpm: 120.0, levels: [0.5, 0.0, 0.0, 1.0], hits: [(0, 9.0); 4], attack: 0.1, release: 0.2 };
-        let number = |a: &Anim, name: &str, now: &Now| a.value(name, now, 1.0).as_f64().unwrap();
-        let a = |v: Value| Anim::parse(&v).unwrap();
+        let number = |a: &Follow, name: &str, now: &Now| a.value(name, now, 1.0).as_f64().unwrap();
+        let a = |v: Value| Follow::parse(&v).unwrap();
         let beat = |curve: &str, beats: f64| a(json!({"mode": "beat", "curve": curve, "beats": beats, "from": 10, "to": 20}));
         assert_eq!(number(&a(json!({"mode": "audio", "band": "bass", "from": 2, "to": 0})), "x", &now(0.0)), 1.0, "also downwards");
         assert!((number(&beat("sine", 4.0), "x", &now(2.0)) - 20.0).abs() < 1e-9);
@@ -911,7 +911,7 @@ mod tests {
         let cs: Vec<Vec<f64>> = (0..60).map(|k| serde_json::from_value(any.value("x", &now(k as f64 + 0.5), 1.0)).unwrap()).collect();
         assert!(cs.iter().all(|c| c[3] == 0.5 && c[..3].iter().all(|v| (0.0..=1.0).contains(v))));
         assert!(cs.windows(2).all(|w| (0..3).map(|i| (w[0][i] - w[1][i]).abs()).sum::<f64>() > 0.4), "{:?}", cs);
-        assert_eq!(Anim::parse(&json!({"mode": "beat", "curve": "randomColor", "beats": 1, "from": 0, "to": 1})), None, "a number has no colour");
+        assert_eq!(Follow::parse(&json!({"mode": "beat", "curve": "randomColor", "beats": 1, "from": 0, "to": 1})), None, "a number has no colour");
         // a step at each hit: the other end, at once or gliding
         let hit = |n: i64, ago: f64| Now { hits: [(n, ago); 4], attack: 0.1, release: 0.4, ..Default::default() };
         let sw = |soft: bool| a(json!({"mode": "audio", "band": "bass", "each": "switch", "soft": soft, "from": 10, "to": 20}));
@@ -920,8 +920,8 @@ mod tests {
         let m = beat("randomCurve", 1.0);
         let at: std::collections::BTreeSet<i64> = (0..60).map(|k| (number(&m, "x", &now(k as f64 + 0.3)) * 1000.0) as i64).collect();
         assert!(at.len() >= 4, "several curves: {:?}", at);
-        assert_eq!(Anim::parse(&json!({"mode": "beat", "curve": "nope", "beats": 1, "from": 0, "to": 1})), None);
-        assert_eq!(Anim::parse(&json!(null)), None);
+        assert_eq!(Follow::parse(&json!({"mode": "beat", "curve": "nope", "beats": 1, "from": 0, "to": 1})), None);
+        assert_eq!(Follow::parse(&json!(null)), None);
     }
 
     #[test]

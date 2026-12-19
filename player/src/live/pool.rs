@@ -37,7 +37,7 @@ use std::time::SystemTime;
 
 use serde_json::{json, Map, Value};
 
-use super::beat::{Anim, Beat, Ends};
+use super::beat::{Follow, Beat, Ends};
 use super::scene_thread::AUDIO;
 use super::me::Log;
 use super::scene_thread::{Cap, Kind, Scale, SceneThread};
@@ -194,7 +194,7 @@ pub struct Pool {
     sel: Mutex<Option<String>>,
     /// the layer shown, per ME
     layer: Mutex<HashMap<String, usize>>,
-    /// the show's beat and sound (beat.rs), which values can follow (`"anims"`)
+    /// the show's beat and sound (beat.rs), which values can follow (`"follows"`)
     pub beat: Arc<Beat>,
     /// a measuring run (measure.rs): what was on air last is neither used nor changed
     pub measuring: std::sync::atomic::AtomicBool,
@@ -532,53 +532,53 @@ impl Pool {
         std::array::from_fn(|k| l["presets"][id][(k + 1).to_string()].is_object())
     }
 
-    /// What the values of `id` follow: {name: `Anim`'s JSON} (the others are fixed).
-    pub fn anims(&self, id: &str) -> Map<String, Value> {
+    /// What the values of `id` follow: {name: `Follow`'s JSON} (the others are fixed).
+    pub fn follows(&self, id: &str) -> Map<String, Value> {
         self.layout.lock().unwrap()["anims"][id].as_object().cloned().unwrap_or_default()
     }
 
     /// The same for a source; only of controls that are numbers or colours, with ends of their kind.
-    fn anims_of(&self, id: &str) -> super::scene_thread::Anims {
+    fn follows_of(&self, id: &str) -> super::scene_thread::Follows {
         let defs = self.param_defs(id);
-        let fits = |n: &str, a: &Anim| defs.iter().find(|p| p.name == n).is_none_or(|p| matches!((&p.kind, a.ends), (ParamKind::Float { .. }, Ends::Numbers(..)) | (ParamKind::Color, Ends::Colors(..))));
-        Arc::new(self.anims(id).iter().filter_map(|(n, v)| Some((n.clone(), Anim::parse(v)?))).filter(|(n, a)| fits(n, a)).collect())
+        let fits = |n: &str, a: &Follow| defs.iter().find(|p| p.name == n).is_none_or(|p| matches!((&p.kind, a.ends), (ParamKind::Float { .. }, Ends::Numbers(..)) | (ParamKind::Color, Ends::Colors(..))));
+        Arc::new(self.follows(id).iter().filter_map(|(n, v)| Some((n.clone(), Follow::parse(v)?))).filter(|(n, a)| fits(n, a)).collect())
     }
 
     /// The animated values of `id` as they are now.
-    pub fn anim_values(&self, id: &str) -> Map<String, Value> {
+    pub fn follow_values(&self, id: &str) -> Map<String, Value> {
         let now = self.beat.now(self.beat.time());
         let level = self.values(id).get(AUDIO).and_then(|v| v.as_f64()).unwrap_or(1.0);
-        self.anims_of(id).iter().map(|(n, a)| (n.clone(), a.value(n, &now, level))).collect()
+        self.follows_of(id).iter().map(|(n, a)| (n.clone(), a.value(n, &now, level))).collect()
     }
 
-    fn set_anims(&self, id: &str, anims: Map<String, Value>) {
+    fn set_follows(&self, id: &str, follows: Map<String, Value>) {
         let mut l = self.layout.lock().unwrap();
         if !l["anims"].is_object() {
             l["anims"] = json!({});
         }
         let m = l["anims"].as_object_mut().unwrap();
-        if anims.is_empty() {
+        if follows.is_empty() {
             m.remove(id);
         } else {
-            m.insert(id.to_string(), Value::Object(anims));
+            m.insert(id.to_string(), Value::Object(follows));
         }
         drop(l);
         self.touched();
-        let a = self.anims_of(id);
+        let a = self.follows_of(id);
         for s in self.running(id) {
-            s.set_anims(&self.beat, a.clone());
+            s.set_follows(&self.beat, a.clone());
         }
     }
 
     /// The value `name` follows this from now on (null: fixed again, at what it was set to).
-    pub fn set_anim(&self, id: &str, name: &str, v: &Value) -> Result<(), String> {
-        let mut all = self.anims(id);
+    pub fn set_follow(&self, id: &str, name: &str, v: &Value) -> Result<(), String> {
+        let mut all = self.follows(id);
         if !v.is_null() {
-            Anim::parse(v).ok_or("anim {mode: beat | audio, curve, beats | band, each, soft, from, to}")?;
+            Follow::parse(v).ok_or("anim {mode: beat | audio, curve, beats | band, each, soft, from, to}")?;
         }
         // what it followed is kept, one per mode, for `next_anim`
         if let Some(old) = all.remove(name).filter(|old| old["mode"] != v["mode"]) {
-            let mut kept = self.kept_anims(id, name);
+            let mut kept = self.kept_follows(id, name);
             kept.insert(old["mode"].as_str().unwrap_or_default().to_string(), old);
             let mut l = self.layout.lock().unwrap();
             if !l["animsOff"].is_object() {
@@ -592,7 +592,7 @@ impl Pool {
         if !v.is_null() {
             all.insert(name.to_string(), v.clone());
         }
-        self.set_anims(id, all);
+        self.set_follows(id, all);
         if v.is_null() {
             let fixed = self.values(id).get(name).cloned().or_else(|| self.param_defs(id).iter().find(|p| p.name == name).map(|p| p.default.clone()));
             if let Some(v) = fixed {
@@ -605,7 +605,7 @@ impl Pool {
     }
 
     /// What `name` followed last, per mode ({"beat": …, "audio": …}).
-    fn kept_anims(&self, id: &str, name: &str) -> Map<String, Value> {
+    fn kept_follows(&self, id: &str, name: &str) -> Map<String, Value> {
         let l = self.layout.lock().unwrap();
         let kept = &l["animsOff"][id][name];
         // (layouts from before: the last one only)
@@ -619,13 +619,13 @@ impl Pool {
     /// were last for this value, else: a number goes up and down over 4 beats, or with the level of the bass, between its
     /// value and the farther end of its range; a colour is another one on each beat, or at each hit of the bass.
     pub fn next_anim(&self, id: &str, name: &str) {
-        let now = self.anims(id).get(name).cloned();
+        let now = self.follows(id).get(name).cloned();
         let mode = match now.as_ref().and_then(|a| a["mode"].as_str()) {
             None => "beat",
             Some("beat") => "audio",
             Some(_) => return self.follow(id, name, &Value::Null),
         };
-        if let Some(last) = self.kept_anims(id, name).get(mode).filter(|a| Anim::parse(a).is_some()) {
+        if let Some(last) = self.kept_follows(id, name).get(mode).filter(|a| Follow::parse(a).is_some()) {
             return self.follow(id, name, last);
         }
         let Some(p) = self.own_params(id).into_iter().find(|p| p.name == name) else { return };
@@ -654,7 +654,7 @@ impl Pool {
     }
 
     fn follow(&self, id: &str, name: &str, to: &Value) {
-        if let Err(e) = self.set_anim(id, name, to) {
+        if let Err(e) = self.set_follow(id, name, to) {
             eprintln!("{} {}: {}", id, name, e);
         }
     }
@@ -693,10 +693,10 @@ impl Pool {
         if !defs.iter().any(|p| p.kind == ParamKind::Color) {
             return Map::new();
         }
-        let (values, anims) = (self.values(id), self.anim_values(id));
+        let (values, follows) = (self.values(id), self.follow_values(id));
         let set = self.hues.lock().unwrap();
         let pos = |p: &Param| {
-            let now = super::hue::color_of(anims.get(&p.name).or(values.get(&p.name)).unwrap_or(&p.default))?;
+            let now = super::hue::color_of(follows.get(&p.name).or(values.get(&p.name)).unwrap_or(&p.default))?;
             Some((p.name.clone(), json!(super::hue::pos(now, set.get(&(id.to_string(), p.name.clone()))))))
         };
         defs.iter().filter(|p| p.kind == ParamKind::Color).filter_map(pos).collect()
@@ -742,7 +742,7 @@ impl Pool {
 
     /// Back to the defaults, nothing animated.
     pub fn reset(&self, id: &str) {
-        self.set_anims(id, Map::new());
+        self.set_follows(id, Map::new());
         self.set_all(id, Map::new());
     }
 
@@ -783,7 +783,7 @@ impl Pool {
             (l["presets"][id][k.to_string()].as_object().cloned(), l["presetAnims"][id][k.to_string()].as_object().cloned())
         };
         if let Some(values) = p {
-            self.set_anims(id, follow.unwrap_or_default());
+            self.set_follows(id, follow.unwrap_or_default());
             self.set_all(id, values);
         }
     }
@@ -863,7 +863,7 @@ impl Pool {
         for (n, v) in self.values(&e.id) {
             s.set_param(&n, self.for_content(v));
         }
-        s.set_anims(&self.beat, self.anims_of(&e.id));
+        s.set_follows(&self.beat, self.follows_of(&e.id));
         self.all.lock().unwrap().push((e.id.clone(), Arc::downgrade(&s)));
         // a copy waiting at its first frame is its ME's own (another ME would get it frozen)
         if !held {
@@ -1222,31 +1222,31 @@ void main() { gl_FragColor = vec4(level, tint.b, 0.0, 1.0); }"#).unwrap();
 
         // a value that follows the beat: on a running copy and a new one, kept by presets, fixed again with null
         let up = json!({"mode": "audio", "band": "all", "from": 0.5, "to": 1.0});
-        pool.set_anim("sh/glow", "level", &up).unwrap();
-        assert!(pool.set_anim("sh/glow", "level", &json!({"mode": "nope"})).is_err());
+        pool.set_follow("sh/glow", "level", &up).unwrap();
+        assert!(pool.set_follow("sh/glow", "level", &json!({"mode": "nope"})).is_err());
         let c = pool.source(&e, (8, 8), true, false, gl.share_group(), Default::default(), String::new()).unwrap();
         assert!((127..=128).contains(&red(&c)), "silence: where it starts");
-        assert_eq!(pool.anim_values("sh/glow")["level"], json!(0.5));
+        assert_eq!(pool.follow_values("sh/glow")["level"], json!(0.5));
         drop(c);
         pool.store_preset("sh/glow", 4);
         pool.recall_preset("sh/glow", 3);
-        assert!(pool.anims("sh/glow").is_empty(), "stored before it was animated");
+        assert!(pool.follows("sh/glow").is_empty(), "stored before it was animated");
         pool.recall_preset("sh/glow", 4);
-        assert_eq!(pool.anims("sh/glow")["level"], up);
+        assert_eq!(pool.follows("sh/glow")["level"], up);
         pool.beat_message(&json!({"attack": 0.5}));
         pool.set_layout(&json!({"order": [], "restart": {}, "cap": {}, "vis": {}})).unwrap();
         assert_eq!(pool.layout()["beat"]["attack"], json!(0.5));
-        assert_eq!(pool.anims("sh/glow")["level"], up, "a layout from the page keeps it");
-        pool.set_anim("sh/glow", "level", &Value::Null).unwrap();
-        assert!(pool.anims("sh/glow").is_empty());
+        assert_eq!(pool.follows("sh/glow")["level"], up, "a layout from the page keeps it");
+        pool.set_follow("sh/glow", "level", &Value::Null).unwrap();
+        assert!(pool.follows("sh/glow").is_empty());
         // the button over the fader: fixed, beat, sound, fixed; each as it was last
         let next = |n: &str| {
             pool.next_anim("sh/glow", n);
-            pool.anims("sh/glow").get(n).cloned().unwrap_or(Value::Null)
+            pool.follows("sh/glow").get(n).cloned().unwrap_or(Value::Null)
         };
         assert_eq!(next("level")["curve"], "sine", "never followed the beat: a first choice");
         let beat = json!({"mode": "beat", "curve": "up", "beats": 2, "from": 0.2, "to": 0.4});
-        pool.set_anim("sh/glow", "level", &beat).unwrap();
+        pool.set_follow("sh/glow", "level", &beat).unwrap();
         assert_eq!(next("level"), up, "the sound as it was set");
         assert_eq!(next("level"), Value::Null);
         assert_eq!(next("level"), beat);

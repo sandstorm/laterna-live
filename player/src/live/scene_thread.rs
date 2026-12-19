@@ -35,7 +35,7 @@ use crate::gl::{self, GLuint, Headless, ShareGroup};
 use crate::mixer::{Mixer, RenderTarget};
 use crate::timing::{Cost, CostMeter};
 
-use super::beat::{Anim, Beat};
+use super::beat::{Follow, Beat};
 use super::me::{say, Log};
 use super::clock::Tick;
 use super::slots::{Slots, SLOTS};
@@ -99,7 +99,7 @@ fn thread_cpu_ms() -> f64 {
 }
 
 /// name -> what it follows
-pub type Anims = Arc<Vec<(String, Anim)>>;
+pub type Follows = Arc<Vec<(String, Follow)>>;
 
 /// A frame that takes longer than this is stuck.
 const STUCK: Duration = Duration::from_secs(3);
@@ -133,7 +133,7 @@ struct SceneState {
     /// parameter values to set (the switcher's `onAir`, the SEL strip's controls), before the next frame
     vars: Vec<(String, serde_json::Value)>,
     /// the values that follow the beat or the sound, worked out at each frame
-    anims: Anims,
+    follows: Follows,
     beat: Option<Arc<Beat>>,
     /// its controls (after loading)
     params: Vec<Param>,
@@ -161,7 +161,7 @@ impl SceneState {
         load_ms: 0.0,
         note: None,
         vars: vec![],
-        anims: Default::default(),
+        follows: Default::default(),
         beat: None,
         params: vec![],
         out_seconds: None,
@@ -260,9 +260,9 @@ impl SceneThread {
     }
 
     /// The values that follow the beat or the sound from its next frame on (all of them).
-    pub fn set_anims(&self, beat: &Arc<Beat>, anims: Anims) {
+    pub fn set_follows(&self, beat: &Arc<Beat>, follows: Follows) {
         let mut s = self.shared.state.lock().unwrap();
-        s.anims = anims;
+        s.follows = follows;
         s.beat = Some(beat.clone());
     }
 
@@ -404,9 +404,9 @@ fn run(sh: &ThreadLink, name: &str, patch: &str, group: ShareGroup, (w, h): (i32
     let mut rendered: Option<f64> = None;
     // values set before it loaded apply from its first frame
     let mut vars: Vec<(String, serde_json::Value)> = std::mem::take(&mut sh.state.lock().unwrap().vars);
-    let (mut anims, beat) = {
+    let (mut follows, beat) = {
         let s = sh.state.lock().unwrap();
-        (s.anims.clone(), s.beat.clone())
+        (s.follows.clone(), s.beat.clone())
     };
     // how strongly the beat and the sound move it (`AUDIO`)
     let mut level = 1.0;
@@ -440,7 +440,7 @@ fn run(sh: &ThreadLink, name: &str, patch: &str, group: ShareGroup, (w, h): (i32
             }
             cap = s.cap;
             vars.append(&mut s.vars);
-            anims = s.anims.clone();
+            follows = s.follows.clone();
         }
         // capped: render once the interval is over (a little early rather than a tick late)
         let interval = if cap.fps > 0.0 { 1.0 / cap.fps as f64 } else { 0.0 };
@@ -476,12 +476,12 @@ fn run(sh: &ThreadLink, name: &str, patch: &str, group: ShareGroup, (w, h): (i32
                 }
                 n != AUDIO
             });
-            if let Some(b) = beat.as_ref().filter(|_| !anims.is_empty()) {
+            if let Some(b) = beat.as_ref().filter(|_| !follows.is_empty()) {
                 let d = b.time() - tick.time;
                 let a = ahead.map_or(d, |a| if (d - a).abs() > 0.2 { d } else { a + 0.05 * (d - a) });
                 ahead = Some(a);
                 let now = b.now(tick.time + a);
-                vars.extend(anims.iter().map(|(n, a)| (n.clone(), a.value(n, &now, level))));
+                vars.extend(follows.iter().map(|(n, a)| (n.clone(), a.value(n, &now, level))));
             }
             let r = catch(|| {
                 for (n, v) in vars.drain(..) {

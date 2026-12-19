@@ -610,7 +610,7 @@ impl Surface {
         ]);
         out.extend((0..MES).map(|k| (SCENE + k, btn(k as usize == s.me, false))));
         out.extend((SCENE + MES..SCENE + 8).filter(|n| ![CUT, AUTO, TAP].contains(n)).map(|n| (n, (0, 0))));
-        let follows = s.sel_id().map(|id| self.pool.anims(&id)).unwrap_or_default();
+        let follows = s.sel_id().map(|id| self.pool.follows(&id)).unwrap_or_default();
         for (k, t) in self.targets(s).iter().take(8).enumerate() {
             let led = match t {
                 _ if self.shift => key(k),
@@ -696,14 +696,14 @@ void main() { gl_FragColor = vec4(level); }"#).unwrap();
         assert!(rx.try_recv().is_err(), "there is one ME");
         // the buttons over the faders: the beat for that value, with Shift the keys
         s.midi(&[0x90, TRACK, 127]);
-        assert!(s.pool.anims(&ids[0]).is_empty(), "the intensity itself follows nothing");
+        assert!(s.pool.follows(&ids[0]).is_empty(), "the intensity itself follows nothing");
         s.midi(&[0x90, TRACK + 1, 127]);
         assert!(rx.try_recv().is_err());
-        assert_eq!(s.pool.anims(&ids[0])["level"]["mode"], "beat");
+        assert_eq!(s.pool.follows(&ids[0])["level"]["mode"], "beat");
         s.midi(&[0x90, TRACK + 1, 127]);
-        assert_eq!(s.pool.anims(&ids[0])["level"]["band"], "bass");
+        assert_eq!(s.pool.follows(&ids[0])["level"]["band"], "bass");
         s.midi(&[0x90, TRACK + 1, 127]);
-        assert!(s.pool.anims(&ids[0]).is_empty());
+        assert!(s.pool.follows(&ids[0]).is_empty());
         s.midi(&[0x90, SHIFT, 127]);
         s.midi(&[0x90, TRACK + 1, 127]);
         s.midi(&[0x80, SHIFT, 0]);
