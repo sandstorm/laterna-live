@@ -232,6 +232,20 @@ description = "Per op: how many corpus patches use it and whether the native pla
 depends = ["corpus:fetch", "laterna:build"]
 run = "node tools/corpus-ops.ts"
 
+[tasks."video:probe"]
+description = "How a video file decodes here: software, GPU decoding copied, GPU decoding without a copy; ms per frame and a PNG per way"
+depends = ["laterna:build"]
+quiet = true
+usage = '''
+arg "<file>" help="the video file"
+flag "--frames <n>" default="120" help="frames to decode per way"
+flag "--out <dir>" default="out/video-probe" help="where the PNGs go"
+'''
+run = '''
+mkdir -p "${usage_out}"
+cargo run --quiet --release --manifest-path player/Cargo.toml -p laterna-base-media --example video-probe -- "${usage_file}" "${usage_frames}" "${usage_out}"
+'''
+
 [tasks."gpu:probe"]
 description = "Can this GPU time itself? Timer queries vs a fence vs glFinish on a test shader; --patch times a patch's frames"
 depends = ["laterna:build"]

@@ -42,6 +42,7 @@ mise run conformance          # op cases + corpus; steps: conformance:reference|
 mise run challenges:fetch     # cables.gl monthly challenge patches (pinned in corpus/challenges.json) -> .corpus/challenges;
                               #   --update re-pins the list from cables.gl; suite "challenges" (reference: current cables)
 mise run bench                # JS vs native frame times (needs a GPU machine to mean anything)
+mise run video:probe <clip>   # video decoding here: software / GPU copied / GPU zero-copy, ms per frame, a PNG each (owner, GPU)
 node conformance/reference.ts --suite ops --only <case-id>   # one case, reference side
 node conformance/native.ts    --suite ops --only <case-id>   # one case, native side
 node conformance/report.ts    # → out/report/index.html + results.json
@@ -101,7 +102,8 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
     AnalyserNode maths), `-algo-frametime` (Steady, frame statistics, SwapDelay), `-algo-keyframes` (cables' Anim,
     easings, Timer);
   - `base`: `-base-gl` (EGL + GLES3 by dlopen, `OffscreenGlContext`, share groups, GL turns, `RenderTarget`, `pack`),
-    `-base-media` (image, png, pixelfont, audio input, video with feature `video`);
+    `-base-media` (image, png, pixelfont, audio input, video with feature `video`: FFmpeg via ffmpeg-next, planes
+    to a YUV shader, GPU decoding live);
   - `source`: `laterna-source` (the `Source` trait, `Param`), `-source-cables` (cables.gl in Rust: engine, ops,
     shaders), `-source-isf`, `-source-shadertoy` (on -source-isf);
   - `core`: `laterna-core`, the centre: the show's data (`ShowConfig`, `Catalog` of `Scene`s, `ShowState` with its

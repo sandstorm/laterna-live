@@ -44,7 +44,11 @@ They share nothing; use the one you need.
  audio  sound card ──► (callback: mono mix ──► wait-free ring) ──► the last 32768 samples ──► AudioIn ──► latest(n) / since(seen)
                        one stream per device, shared by every reader; reopened when it comes back (by its id)
 
- video  file ──► Video::open ──► (a decoder thread, frames ahead) ──► frame_at(t) ──► Frame { time, rgba }
+ video  file ──► Video::open(…, Decode) ──► (a decoder thread, frames ahead) ──► frame_at(t) ──► Frame { time, picture }
+                                                                                          │
+        Picture::Memory (YUV planes, or RGBA)  /  Picture::Gpu (in the GPU decoder's memory) ◄┘
+                                                    │
+                                         Drawer::draw ──► your RGBA8 texture (a shader converts YUV → RGB)
 ```
 
 ## Pictures: `image`, `png`, `pixelfont`
@@ -90,18 +94,47 @@ if let Some(mic) = &mic {
 
 ## Video: `video` (feature `video`)
 
-```rust
-use laterna_base_media::video::Video;
+A video frame comes out of the decoder as **planes**, not RGBA: Y (brightness) at full size, U and V (colour) often at
+half width and height (4:2:0), sometimes A (alpha). The numbers mean colours through a matrix (BT.601 or BT.709) and a
+range (Y 16..235, or the full 0..255).
 
-let mut clip = Video::open(std::path::Path::new("loop.mov"), true)?; // looping
+```
+Y  ████████  w × h          U ████  w/2 × h/2      V ████  w/2 × h/2      (NV12: U and V interleaved in one plane)
+   ████████                   ████                   ████
+```
+
+Input: the file, whether it loops, and where it decodes. `Decode::Software` gives the same frames on every machine
+(renders); `Decode::Hardware` uses the GPU's decoder (VideoToolbox on macOS, VAAPI on Linux) where it has the codec,
+else software. `keep_on_gpu` leaves the frames in the decoder's memory, for a `Drawer` that can bind it
+(`Drawer::zero_copy`: IOSurfaces on ANGLE, dma-bufs on Linux EGL).
+
+```rust
+use laterna_base_gl::{OffscreenGlContext, RenderTarget};
+use laterna_base_media::video::{Decode, Drawer, Video};
+
+let ctx = OffscreenGlContext::new(1920, 1080)?;                      // GL, current on this thread
+let mut drawer = Drawer::new(&ctx.gl);
+let decode = Decode::Hardware { keep_on_gpu: drawer.zero_copy() };   // or Decode::Software
+let mut clip = Video::open(std::path::Path::new("loop.mov"), true, decode)?; // looping
 println!("{}×{}, {:.1} s", clip.width, clip.height, clip.duration);  // known at once
-if let Some(frame) = clip.frame_at(2.5) {                           // blocks until that frame is decoded
-    println!("frame of {:.2} s: {} bytes of RGBA", frame.time, frame.rgba.len());
+```
+
+Output: the frame showing at a time, and its picture drawn into an RGBA8 texture of the video's size.
+
+```rust
+let target = RenderTarget::new(&ctx.gl, clip.width as i32, clip.height as i32)?; // an RGBA8 texture to draw into
+if let Some(frame) = clip.frame_at(2.5) {                // blocks until that frame is decoded
+    // flip: the top row at the texture's last row (the GL way up)
+    let drawn = drawer.draw(&frame.picture, target.texture, true)?; // Drawn::Uploaded or Drawn::ZeroCopy
+    println!("frame of {:.2} s, decoded on the GPU: {}, {drawn:?}", frame.time, frame.picture.decoded_on_gpu());
 }
 ```
 
 Times keep running when it loops (the second pass of a 2 s clip is 2..4 s); a time back, or more than 2 s ahead,
-seeks. Alpha (ProRes 4444, VP9) is kept.
+seeks. Alpha (ProRes 4444, VP9 through libvpx) is kept. The shader uses swscale's matrix and range numbers and
+interpolates chroma between sample centres as swscale does: its RGBA is within 1 of swscale's. Formats it does not
+read (packed 4:2:2, palettes) go through swscale on the CPU. `examples/video-probe.rs` shows which path a file takes
+on a machine and how long each step takes.
 
 ## Example: a level meter from the live input
 
@@ -127,4 +160,6 @@ std::fs::write("level.png", png::encode_rgba(w as u32, h as u32, &px))?;
 
 Feature `video` (default) links the system's FFmpeg (`brew install ffmpeg`; Linux: the `libav*-dev` packages).
 Sound goes through cpal's default host: CoreAudio on macOS, ALSA on Linux (PipeWire and PulseAudio take ALSA clients).
+Homebrew's FFmpeg is GPL (x264, x265); a build that ships should link an LGPL FFmpeg (no `--enable-gpl`): decoding
+needs none of the GPL parts.
 Errors are `Result<_, String>`, readable for the log.

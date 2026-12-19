@@ -211,6 +211,17 @@ Done: animated ports, easings, loops, patch timer, timeline ops (see README).
 - [ ] Check on a Mac with an HDMI display: the mode switch (and back), the warnings on the control page, and whether single
       missed refreshes ("window 33 ms") stay with the output fullscreen and opaque on its own display.
 - [ ] Open from docs/agent-notes/review-2026-12-16.md: S6 (PIN length, lockout), then P9 (video decoder threads, measure).
+- [x] Video (2026-12-19): planes to the GPU and a YUV→RGB shader instead of swscale to RGBA (same numbers as swscale,
+      off by at most 1 in `shader_matches_swscale`); live, GPU decoding (VideoToolbox / VAAPI) and drawing from the
+      decoder's memory (IOSurface on ANGLE, dma-buf on Linux); renders stay software. VP9 with alpha now decodes through libvpx
+      (FFmpeg's own vp9 decoder dropped the alpha). Owner: `mise run video:probe
+      <clip>` on the Mac (which path each way took, ms per frame, PNGs to compare), `mise r conformance --suite ops
+      --only video-texture-v4-still`.
+- [ ] Video, not tried on hardware yet: the zero-copy paths (IOSurface binding, rectangle targets on older ANGLE, VAAPI
+      dma-buf on Intel/AMD), ProRes 4444 alpha through VideoToolbox as BGRA, how many clips at once. On NVIDIA/Linux:
+      software.
+- [ ] Video: move to rsmpeg once it builds against FFmpeg 9 (0.18 fails on 5 removed AVCodec fields); the FFI to swap
+      is in `laterna-base-media/src/video/hw.rs`.
 - [ ] Signal flow page: MEs, feeds and outputs with live tally and an inspector to edit (replaces /outputs).
 - [ ] Show page: fps, clock, audio, MEs, groups (now only in show.json).
 - [x] Setup: DeckLink wizard on the web page (live/decklink_wizard.rs).

@@ -4,13 +4,14 @@
 //! (`Engine::now`, the same clock as the patch's timers and animations), from when `play` turned on, at `speed`,
 //! from `set time`. So renders are exact, and a patch loaded again starts it again. While paused it shows the frame at
 //! the paused time (the browser shows nothing until the video has played once). Audio is not played (the op's
-//! default is muted).
+//! default is muted). Live (`Engine::hardware_video`) the GPU decodes where it can; a clip opened while the patch
+//! loaded is opened again for that on the first live frame.
 
 use crate::engine::{Builder, Engine, Op, PortId, Value};
 use crate::ops::Registry;
 use crate::ops::gl::textures::texture::resolve_asset;
 use crate::texture::{Filter, PixelFormat, Texture, Wrap};
-use laterna_base_media::video::Video;
+use laterna_base_media::video::{Decode, Drawer, Video};
 use std::rc::Rc;
 
 pub struct VideoTexture {
@@ -39,7 +40,9 @@ pub struct VideoTexture {
     has_error: PortId,
     error: PortId,
     video: Option<Video>,
-    loaded_file: Option<(String, bool)>,
+    loaded_file: Option<(String, bool, Decode)>,
+    /// draws the video's pictures into `tex`
+    drawer: Option<Drawer>,
     tex: Option<Rc<Texture>>,
     /// the video's time at `started` (patch clock); while paused, the time shown
     base: f64,
@@ -91,6 +94,7 @@ pub fn video_texture_v4(b: &mut Builder) -> Box<dyn Op> {
         error: b.out_string("Error Message"),
         video: None,
         loaded_file: None,
+        drawer: None,
         tex: None,
         base: 0.0,
         started: None,
@@ -108,10 +112,12 @@ impl VideoTexture {
     fn open(&mut self, e: &mut Engine) {
         let name = e.get(self.file).as_str();
         let looping = e.bool(self.looping);
-        if self.loaded_file.as_ref() == Some(&(name.clone(), looping)) {
+        let drawer = self.drawer.get_or_insert_with(|| Drawer::new(&e.cgl.gl));
+        let decode = if e.hardware_video { Decode::Hardware { keep_on_gpu: drawer.zero_copy() } } else { Decode::Software };
+        if self.loaded_file.as_ref() == Some(&(name.clone(), looping, decode)) {
             return;
         }
-        self.loaded_file = Some((name.clone(), looping));
+        self.loaded_file = Some((name.clone(), looping, decode));
         self.video = None;
         self.shown = None;
         e.set_num(self.has_error, 0.0);
@@ -120,7 +126,7 @@ impl VideoTexture {
         if name.len() <= 1 {
             return;
         }
-        let opened = resolve_asset(e, &name).ok_or_else(|| format!("file not found: {}", name)).and_then(|p| Video::open(&p, looping));
+        let opened = resolve_asset(e, &name).ok_or_else(|| format!("file not found: {}", name)).and_then(|p| Video::open(&p, looping, decode));
         match opened {
             Ok(v) => {
                 e.set_num(self.duration, v.duration);
@@ -172,21 +178,8 @@ impl VideoTexture {
         };
         let fresh = self.shown != Some(frame.time);
         if fresh {
-            let flip = e.bool(self.flip);
-            let flipped;
-            let data: &[u8] = if flip {
-                let row = w * 4;
-                let mut v = vec![0u8; row * h];
-                for y in 0..h {
-                    v[y * row..(y + 1) * row].copy_from_slice(&frame.rgba[(h - 1 - y) * row..(h - y) * row]);
-                }
-                flipped = v;
-                &flipped
-            } else {
-                &frame.rgba
-            };
-            match &self.tex {
-                Some(tex) if tex.width == w as i32 && tex.height == h as i32 => tex.upload(data),
+            let tex = match &self.tex {
+                Some(tex) if tex.width == w as i32 && tex.height == h as i32 => tex.clone(),
                 _ => {
                     let filter = if e.get(self.filter).as_str() == "nearest" { Filter::Nearest } else { Filter::Linear };
                     let wrap = match e.get(self.wrap).as_str().as_str() {
@@ -194,9 +187,14 @@ impl VideoTexture {
                         "mirrored repeat" => Wrap::MirroredRepeat,
                         _ => Wrap::ClampToEdge,
                     };
-                    self.tex = Some(Texture::new(&e.cgl.gl, w as i32, h as i32, filter, wrap, PixelFormat::Rgba8, Some(data)));
-                    e.cgl.state.vao = 0;
+                    let tex = Texture::new(&e.cgl.gl, w as i32, h as i32, filter, wrap, PixelFormat::Rgba8, None);
+                    self.tex = Some(tex.clone());
+                    tex
                 }
+            };
+            let drawer = self.drawer.get_or_insert_with(|| Drawer::new(&e.cgl.gl));
+            if let Err(err) = drawer.draw(&frame.picture, tex.tex, e.bool(self.flip)) {
+                e.log.push(format!("video: {}", err));
             }
             self.shown = Some(frame.time);
         }

@@ -313,6 +313,7 @@ impl Source for Patch {
     fn set_live(&mut self) {
         self.engine.trigger_limit = Some(LIVE_TRIGGERS);
         self.engine.background_loading = true;
+        self.engine.hardware_video = true;
     }
 
     fn frame(&mut self, time: f64, fbo: GLuint) {
