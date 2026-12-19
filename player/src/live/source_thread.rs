@@ -4,12 +4,12 @@
 //! presenting the program at its pace, with the newest frame each source has.
 //!
 //! The MEs `tick` their sources with the show clock's tick; a source renders one frame per tick (skipping ticks
-//! it is too slow for), however many MEs use it (pool.rs shares one source between MEs of the same size), into
+//! it is too slow for), however many MEs use it (sources.rs shares one source between MEs of the same size), into
 //! one of four shared textures and publishes it (slots.rs: GPU fences, no CPU waits), like the ME does for the
 //! UI. Each ME reads the newest one (`acquire` .. `release` around its frame, as its own reader): one frame of
 //! latency, no waiting.
 //!
-//! A patch can be capped (pool.rs, set per patch on the web page): it renders at most `fps` frames a second,
+//! A patch can be capped (the show's state, set per patch on the web page): it renders at most `fps` frames a second,
 //! e.g. a slow background at 2. Between its renders it either holds the last frame or, with `blend`, crossfades
 //! from the previous render to the newest over the interval (one interval behind, smooth for slow pictures): a
 //! cheap blend per tick instead of the whole patch. Each second the source sums up its cost (CPU ms per frame,
@@ -41,37 +41,7 @@ use super::beat::{Follow, Beat};
 use super::me::{say, Log};
 use super::clock::Tick;
 use super::slots::{Slots, SLOTS};
-
-/// How often a patch renders.
-#[derive(Clone, Copy, Default, PartialEq, Debug)]
-pub struct FrameRateCap {
-    /// at most this many frames a second (0: every tick)
-    pub fps: f32,
-    /// crossfade between renders (else hold the last one)
-    pub blend: bool,
-}
-
-/// At what size a patch renders: the ME's size divided by `div` (1, 2, 4), scaled up again into the source's
-/// output, with a fine noise against banding (`dither`) or plain bilinear.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub struct RenderScale {
-    pub div: u8,
-    pub dither: bool,
-}
-
-impl Default for RenderScale {
-    fn default() -> RenderScale {
-        RenderScale { div: 1, dither: false }
-    }
-}
-
-impl RenderScale {
-    /// The render size for an output of `w` x `h`.
-    pub fn of(self, w: i32, h: i32) -> (i32, i32) {
-        let d = self.div.max(1) as i32;
-        ((w / d).max(1), (h / d).max(1))
-    }
-}
+pub use laterna_core::show_state::{FrameRateCap, RenderScale};
 
 #[derive(Clone, PartialEq, Debug)]
 pub enum Status {

@@ -2,7 +2,11 @@
 name = "laterna-core"
 version = "0.1.0"
 edition = "2021"
-description = "Laterna Live's centre: the mixer and the Output port (the switcher moves here later). No files, sockets or devices"
+description = "Laterna Live's centre: the show's data (config, scenes, state), the Output and Store ports, the mixer. No files, sockets or devices"
 
 [dependencies]
 laterna-base-gl = { path = "../laterna-base-gl" }
+arc-swap = "1"
+parking_lot = "0.12"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

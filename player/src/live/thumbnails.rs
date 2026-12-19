@@ -13,7 +13,8 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use super::me::{say, MeView, Log};
-use super::pool::{Scene, Pool};
+use laterna_core::catalog::{Catalog, Scene};
+use super::images::ImageLibrary;
 
 /// the show starts first
 const AFTER: Duration = Duration::from_secs(20);
@@ -47,10 +48,10 @@ impl Drop for Thumbnails {
 }
 
 /// `mes`: the MEs' names and sizes; `views`: what they are doing.
-pub fn start(pool: Arc<Pool>, root: PathBuf, mes: Vec<(String, (i32, i32))>, views: Vec<Arc<Mutex<MeView>>>, log: Log) -> Thumbnails {
+pub fn start(catalog: Arc<Catalog>, images: Arc<ImageLibrary>, root: PathBuf, mes: Vec<(String, (i32, i32))>, views: Vec<Arc<Mutex<MeView>>>, log: Log) -> Thumbnails {
     let stop = Arc::new(AtomicBool::new(false));
     let st = stop.clone();
-    let thread = std::thread::Builder::new().name("screenshots".into()).spawn(move || run(&pool, &root, &mes, &views, &log, &st)).ok();
+    let thread = std::thread::Builder::new().name("screenshots".into()).spawn(move || run(&catalog, &images, &root, &mes, &views, &log, &st)).ok();
     Thumbnails { stop, thread }
 }
 
@@ -87,13 +88,13 @@ fn gave_none(patch: &Path) -> bool {
     matches!((time(&patch.with_file_name(NONE)), time(patch)), (Some(none), Some(patch)) if none >= patch)
 }
 
-fn run(pool: &Pool, root: &Path, mes: &[(String, (i32, i32))], views: &[Arc<Mutex<MeView>>], log: &Log, stop: &AtomicBool) {
+fn run(catalog: &Catalog, images: &ImageLibrary, root: &Path, mes: &[(String, (i32, i32))], views: &[Arc<Mutex<MeView>>], log: &Log, stop: &AtomicBool) {
     // laterna-render, next to this executable (laterna:build puts both into target/release)
     let Some(exe) = std::env::current_exe().ok().and_then(|e| Some(e.parent()?.join("laterna-render"))) else { return };
     if !wait(AFTER, stop) {
         return;
     }
-    let todo: Vec<Scene> = pool.entries().iter().filter(|e| pool.screenshot(root, &e.id).is_none() && !gave_none(&e.file)).cloned().collect();
+    let todo: Vec<Scene> = catalog.scenes().iter().filter(|e| images.screenshot(root, &e.id).is_none() && !gave_none(&e.file)).cloned().collect();
     if todo.is_empty() {
         return;
     }
@@ -103,11 +104,11 @@ fn run(pool: &Pool, root: &Path, mes: &[(String, (i32, i32))], views: &[Arc<Mute
         if !wait_quiet(views, stop) {
             return;
         }
-        let size = size_for(&pool.groups[e.group].folder, mes);
+        let size = size_for(&catalog.groups()[e.group].folder, mes);
         match shot(&exe, &e.file, size, stop).and_then(|png| {
             let dir = root.join(&e.id);
             // (the editor may have saved one meanwhile)
-            if pool.screenshot(root, &e.id).is_some() {
+            if images.screenshot(root, &e.id).is_some() {
                 return Ok(());
             }
             // in place at once: the pages load it as soon as it is there

@@ -1,185 +1,166 @@
-//! A show folder's `show.json`: its MEs, the source pool's groups, its outputs, frame rate and clock.
+//! The show's parts while the switcher runs, each with one job: `Catalog` (the scenes, laterna-core), `State` (what
+//! is kept between runs, state.rs), `SourceRegistry` (running sources, shared between the MEs), `Costs`, `Controls`
+//! (control values, presets, follows), `ImageLibrary` (images and thumbnails for the page), the beat. The MEs get
+//! the catalog, the state's `PerFrame`, the registry, the costs and the beat; the page and the controller the rest.
 
 use std::collections::HashMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::{Instant, SystemTime};
 
-use super::me::{MeSpec, MeConfig};
+use laterna_core::catalog::Catalog;
+use laterna_core::show_config::Group;
+use laterna_core::store::Store;
+use laterna_store_folder::FolderStore;
+use parking_lot::Mutex;
 
-/// An ME's fields besides name, folder and window: its settings, and (older shows) its program outputs.
-const ME_FIELDS: [&str; 6] = ["width", "height", "fps", "keys", "decklink", "syphon"];
-use super::pool::Group;
-use super::route;
+use super::beat::Beat;
+use super::controls::Controls;
+use super::costs::Costs;
+use super::images::ImageLibrary;
+use super::source_thread::{content_file, stamp, Kind};
+use super::sources::SourceRegistry;
+use super::state::State;
 
-/// A show: its MEs, the source pool's groups, the frame rate and what drives the show clock.
+#[derive(Clone)]
 pub struct Show {
-    pub mes: Vec<MeSpec>,
-    pub groups: Vec<Group>,
-    pub fps: Option<f64>,
-    pub clock: Option<String>,
-    /// "onTop": false starts the multiview as a normal window (default: above other windows)
-    pub on_top: Option<bool>,
-    /// "keepDisplayMode": true leaves the display of a fullscreen output as it is set (default, macOS: full HD at the
-    /// show's frame rate while the output is open)
-    pub keep_display_mode: bool,
+    pub catalog: Arc<Catalog>,
+    pub state: Arc<State>,
+    pub sources: Arc<SourceRegistry>,
+    pub costs: Arc<Costs>,
+    pub controls: Arc<Controls>,
+    pub images: Arc<ImageLibrary>,
+    pub beat: Arc<Beat>,
+    shaders: Arc<ShaderWatch>,
 }
 
-/// `<dir>/show.json`: {"fps": 50, "clock": "VIDEO" | "internal",
-/// "groups": [{"name": "Backgrounds", "folder": "led"}, {"name": "Lower thirds", "folder": "video", "restart": true}],
-/// "mes": [{"name": "LED", "width": 768, "height": 256, "window": {"display": 1, "fullscreen": true}},
-/// {"name": "VIDEO", "keys": 2}],
-/// "outputs": [{"decklink": "0:1080p50:fillkey", "me": "VIDEO", "feed": "keys"}, ...], "onTop": false} (live/route.rs).
-/// Every ME takes any patch of any group. Shows from before the pool give each ME a "folder" instead of "groups":
-/// each folder becomes a group. "buses" is the older name of "mes"; an ME's older "decklink" / "syphon" fields are
-/// program outputs. Every other field of an ME is one of live's flags (width, height, fps, keys).
-pub fn read(dir: &Path) -> Result<Show, String> {
-    let file = dir.join("show.json");
-    let text = std::fs::read_to_string(&file).map_err(|e| format!("{}: {}", file.display(), e))?;
-    parse(dir, &serde_json::from_str(&text).map_err(|e| format!("{}: {}", file.display(), e))?)
+impl Show {
+    /// The show in `root` with these groups; its state in the folder (laterna-store-folder). `legacy`: (ME name, its
+    /// folder) of shows from before the groups, whose layout.json files are merged.
+    pub fn open(root: PathBuf, groups: Vec<Group>, restart_backgrounds: bool, legacy: &[(String, PathBuf)]) -> Result<Show, String> {
+        let catalog = Catalog::new(root.clone(), groups, Box::new(|root: &Path, groups: &[Group]| laterna_store_folder::scan(root, groups, content_file)))?;
+        if catalog.scenes().is_empty() {
+            let folders: Vec<String> = catalog.groups().iter().map(|g| g.folder.display().to_string()).collect();
+            return Err(format!("{}: no subfolders with a patch.json, image.glsl or *.fs", folders.join(", ")));
+        }
+        let store = FolderStore::open(root, legacy.to_vec(), catalog.scenes().to_vec());
+        Show::with(catalog, Box::new(store), restart_backgrounds)
+    }
+
+    /// The show of `catalog`, its state kept by `store`.
+    pub fn with(catalog: Catalog, store: Box<dyn Store>, restart_backgrounds: bool) -> Result<Show, String> {
+        let catalog = Arc::new(catalog);
+        let state = Arc::new(State::load(store, &catalog.scenes(), restart_backgrounds)?);
+        let beat = Arc::new(Beat::new(state.read(|s| s.beat.clone()).unwrap_or_default()));
+        let sources = Arc::new(SourceRegistry::default());
+        let controls = Controls::new(catalog.clone(), state.clone(), sources.clone(), beat.clone());
+        Ok(Show { images: Arc::new(ImageLibrary::new(catalog.clone())), catalog, state, sources, costs: Default::default(), controls, beat, shaders: Default::default() })
+    }
+
+    /// What an ME gets of the show.
+    pub fn for_me(&self) -> MeParts {
+        MeParts { catalog: self.catalog.clone(), state: self.state.clone(), sources: self.sources.clone(), costs: self.costs.clone(), beat: self.beat.clone() }
+    }
+
+    /// Shader folders (ISF, Shadertoy) whose files changed since the last call (looked at every half second at
+    /// most); the first call only takes note. Cables patches are saved through the editor, which says so itself.
+    pub fn changed_shaders(&self) -> Vec<String> {
+        let mut st = self.shaders.0.lock();
+        if st.1.is_some_and(|t| t.elapsed().as_secs_f32() < 0.5) {
+            return vec![];
+        }
+        let first = st.1.is_none();
+        st.1 = Some(Instant::now());
+        let mut out = vec![];
+        for e in self.catalog.scenes().iter().filter(|e| Kind::of(&e.file) != Kind::Cables) {
+            let now = stamp(&e.file);
+            let before = st.0.insert(e.id.clone(), now);
+            if !first && before.is_some_and(|b| b != now) {
+                out.push(e.id.clone());
+            }
+        }
+        out
+    }
 }
 
-/// `read` for the content of `<dir>/show.json`.
-pub fn parse(dir: &Path, v: &serde_json::Value) -> Result<Show, String> {
-    let file = dir.join("show.json");
-    let mes = v.get("mes").or(v.get("buses")).and_then(|b| b.as_array()).ok_or(format!("{}: no \"mes\" list", file.display()))?;
-    let mut out = vec![];
-    for (i, b) in mes.iter().enumerate() {
-        let o = b.as_object().ok_or(format!("{}: ME {} is not an object", file.display(), i + 1))?;
-        let folder = o.get("folder").and_then(|f| f.as_str());
-        if let Some(folder) = folder.filter(|f| f.contains("..") || f.contains('/')) {
-            return Err(format!("{}: folder {}: a subfolder of the show, one level", file.display(), folder));
-        }
-        let name = o.get("name").and_then(|n| n.as_str()).or(folder).ok_or(format!("{}: ME {} has no \"name\"", file.display(), i + 1))?.to_string();
-        let window = match o.get("window") {
-            None | Some(serde_json::Value::Null) | Some(serde_json::Value::Bool(false)) => None,
-            Some(w) => Some((w.get("display").and_then(|d| d.as_u64()).map(|d| d as usize), w.get("fullscreen").and_then(|f| f.as_bool()).unwrap_or(false))),
-        };
-        let mut flags = HashMap::new();
-        for (k, val) in o {
-            if ["name", "folder", "window"].contains(&k.as_str()) {
-                continue;
-            }
-            if !ME_FIELDS.contains(&k.as_str()) {
-                return Err(format!("{}: ME {}: unknown field \"{}\" (an ME has: name, folder, window, {})", file.display(), name, k, ME_FIELDS.join(", ")));
-            }
-            let s = match val {
-                serde_json::Value::String(s) => s.clone(),
-                serde_json::Value::Array(a) => a.iter().filter_map(|x| x.as_str()).collect::<Vec<_>>().join(","),
-                other => other.to_string(),
-            };
-            flags.insert(k.clone(), s);
-        }
-        let routes = route::from_flags(&name, &flags);
-        let config = MeConfig::from_flags(&flags).map_err(|e| format!("{}: ME {}: {}", file.display(), name, e))?;
-        out.push(MeSpec { name, folder: folder.map(|f| dir.join(f)), config, routes, window });
-    }
-    if out.is_empty() {
-        return Err(format!("{}: no MEs", file.display()));
-    }
-    let mut groups = vec![];
-    for (i, g) in v.get("groups").and_then(|g| g.as_array()).into_iter().flatten().enumerate() {
-        let folder = g.get("folder").and_then(|f| f.as_str()).ok_or(format!("{}: group {} has no \"folder\"", file.display(), i + 1))?;
-        if folder.contains("..") || folder.starts_with('/') {
-            return Err(format!("{}: group folder {}: a subfolder of the show", file.display(), folder));
-        }
-        let name = g.get("name").and_then(|n| n.as_str()).unwrap_or(folder).to_string();
-        groups.push(Group { name, folder: dir.join(folder), restart: g.get("restart").and_then(|r| r.as_bool()) });
-    }
-    if groups.is_empty() {
-        // before the pool: each ME's folder is a group
-        for b in &out {
-            if let Some(f) = b.folder.as_ref().filter(|f| !groups.iter().any(|g: &Group| &g.folder == *f)) {
-                let name = f.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-                groups.push(Group { name, folder: f.clone(), restart: None });
-            }
-        }
-    }
-    if groups.is_empty() {
-        return Err(format!("{}: no \"groups\" (or a \"folder\" per ME)", file.display()));
-    }
-    let names: Vec<String> = out.iter().map(|b| b.name.clone()).collect();
-    let mut outputs = vec![];
-    for r in v.get("outputs").and_then(|o| o.as_array()).into_iter().flatten() {
-        outputs.push(route::Route::parse(r, (names.len() == 1).then(|| names[0].as_str())).map_err(|e| format!("{}: {}", file.display(), e))?);
-    }
-    // checked before they go to their MEs: an output naming no ME is an error, not dropped
-    let all: Vec<route::Route> = out.iter().flat_map(|b| b.routes.iter().cloned()).chain(outputs.iter().cloned()).collect();
-    route::check(&all, &names).map_err(|e| format!("{}: {}", file.display(), e))?;
-    for r in outputs {
-        if let Some(b) = out.iter_mut().find(|b| b.name == r.me) {
-            b.routes.push(r);
-        }
-    }
-    let fps = v.get("fps").and_then(|f| f.as_f64());
-    let clock = v.get("clock").and_then(|c| c.as_str()).map(String::from);
-    if let Some(c) = clock.as_deref().filter(|c| *c != "internal" && !names.iter().any(|n| n == c)) {
-        return Err(format!("{}: clock {}: \"internal\" or an ME's name", file.display(), c));
-    }
-    let on_top = v.get("onTop").and_then(|t| t.as_bool());
-    let keep_display_mode = v.get("keepDisplayMode").and_then(|t| t.as_bool()).unwrap_or(false);
-    Ok(Show { mes: out, groups, fps, clock, on_top, keep_display_mode })
+/// What an ME uses of the show: the scenes, the state (its `PerFrame` in every frame; what was on air), the running
+/// sources, the costs it reports, the beat (automix).
+#[derive(Clone)]
+pub struct MeParts {
+    pub catalog: Arc<Catalog>,
+    pub state: Arc<State>,
+    pub sources: Arc<SourceRegistry>,
+    pub costs: Arc<Costs>,
+    pub beat: Arc<Beat>,
 }
+
+/// Shader folders as last looked at, and when.
+#[derive(Default)]
+struct ShaderWatch(Mutex<(HashMap<String, Option<SystemTime>>, Option<Instant>)>);
 
 #[cfg(test)]
-mod tests {
+pub mod tests {
     use super::*;
+    use laterna_core::store::testing::MemoryStore;
 
-    fn show(json: &str) -> (std::path::PathBuf, Result<Show, String>) {
-        use std::sync::atomic::{AtomicUsize, Ordering};
-        static N: AtomicUsize = AtomicUsize::new(0);
-        let dir = std::env::temp_dir().join(format!("cn-show-{}-{}", std::process::id(), N.fetch_add(1, Ordering::Relaxed)));
-        std::fs::create_dir_all(&dir).unwrap();
-        std::fs::write(dir.join("show.json"), json).unwrap();
-        let r = read(&dir);
-        let _ = std::fs::remove_dir_all(&dir);
-        (dir, r)
+    /// A show of the group folders in `root` (scanned as the switcher does), its state in memory.
+    pub fn show_in_memory(root: &Path, groups: Vec<Group>) -> (Show, Arc<MemoryStore>) {
+        let catalog = Catalog::new(root.to_path_buf(), groups, Box::new(|root: &Path, groups: &[Group]| laterna_store_folder::scan(root, groups, content_file))).unwrap();
+        let store = Arc::new(MemoryStore::default());
+        (Show::with(catalog, Box::new(store.clone()), false).unwrap(), store)
     }
-    fn err(json: &str) -> String {
-        match show(json).1 {
-            Ok(_) => panic!("no error for {}", json),
-            Err(e) => e,
+
+    /// A shader folder whose files change (the .fs, a picture) is reported once; cables patches are not watched.
+    #[test]
+    fn shader_folders_are_watched() {
+        let root = std::env::temp_dir().join(format!("cn-watch-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        for d in ["g/a", "g/b"] {
+            std::fs::create_dir_all(root.join(d)).unwrap();
         }
+        std::fs::write(root.join("g/a/a.fs"), "/*{}*/").unwrap();
+        std::fs::write(root.join("g/b/patch.json"), "{}").unwrap();
+        let (show, _) = show_in_memory(&root, vec![Group { name: "g".into(), folder: root.join("g"), restart: None }]);
+        assert!(show.changed_shaders().is_empty(), "the first look only takes note");
+        let later = SystemTime::now() + std::time::Duration::from_secs(5);
+        let touch = |p: &str| std::fs::File::options().write(true).create(true).open(root.join(p)).unwrap().set_modified(later).unwrap();
+        touch("g/a/logo.png");
+        touch("g/b/patch.json");
+        assert!(show.changed_shaders().is_empty(), "not again within half a second");
+        std::thread::sleep(std::time::Duration::from_millis(520));
+        assert_eq!(show.changed_shaders(), ["g/a"]);
+        std::thread::sleep(std::time::Duration::from_millis(520));
+        assert!(show.changed_shaders().is_empty(), "once");
+        let _ = std::fs::remove_dir_all(&root);
     }
 
-    /// Today's shape: groups, MEs with their flags and window, outputs routed to MEs, the clock.
+    /// A show folder end to end: groups, scenes, the state written to state.json and read back at the next start.
     #[test]
-    fn groups_mes_outputs() {
-        let (dir, s) = show(r#"{"fps": 50, "clock": "VIDEO", "onTop": false,
-            "groups": [{"name": "Backgrounds", "folder": "led"}, {"folder": "video", "restart": true}],
-            "mes": [{"name": "LED", "width": 768, "height": 256, "window": {"display": 1, "fullscreen": true}}, {"name": "VIDEO", "keys": 3}],
-            "outputs": [{"decklink": "0:1080p50:fillkey", "me": "VIDEO", "feed": "keys"}, {"syphon": "led", "me": "LED"}]}"#);
-        let s = s.unwrap();
-        assert_eq!((s.fps, s.clock.as_deref(), s.on_top), (Some(50.0), Some("VIDEO"), Some(false)));
-        assert!(!s.keep_display_mode);
-        assert_eq!(s.groups.iter().map(|g| (g.name.as_str(), g.restart)).collect::<Vec<_>>(), [("Backgrounds", None), ("video", Some(true))]);
-        assert_eq!(s.groups[0].folder, dir.join("led"));
-        let led = &s.mes[0];
-        assert_eq!((led.config.width, led.config.height), (Some(768), Some(256)));
-        assert_eq!(led.window, Some((Some(1), true)));
-        assert!(led.folder.is_none());
-        assert_eq!(s.mes[1].config.keys, Some(3));
-        assert_eq!((s.mes[0].routes.len(), s.mes[1].routes.len()), (1, 1), "each output on its ME");
-    }
-
-    /// Before the pool: a folder per ME (each a group), "buses" for "mes", the ME's own decklink / syphon fields
-    /// (program outputs; a list of devices too).
-    #[test]
-    fn older_shapes() {
-        let (dir, s) = show(r#"{"buses": [{"folder": "led", "syphon": "wall"}, {"name": "VIDEO", "folder": "video", "decklink": ["0:1080p50:fill", "1:1080p50:fill"]}, {"name": "MV", "folder": "led"}]}"#);
-        let s = s.unwrap();
-        assert_eq!(s.mes.iter().map(|m| m.name.as_str()).collect::<Vec<_>>(), ["led", "VIDEO", "MV"], "a name from the folder");
-        assert_eq!(s.groups.iter().map(|g| g.folder.clone()).collect::<Vec<_>>(), [dir.join("led"), dir.join("video")], "each folder once");
-        assert_eq!(s.mes[0].routes.len(), 1);
-        assert_eq!(s.mes[1].routes.len(), 2);
-        assert!(s.mes[0].window.is_none() && s.fps.is_none() && s.clock.is_none());
-    }
-
-    /// The shows in the repository load.
-    #[test]
-    fn repository_shows_load() {
-        let shows = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../shows");
-        for d in std::fs::read_dir(&shows).unwrap().flatten().map(|d| d.path()).filter(|d| d.join("show.json").is_file()) {
-            read(&d).unwrap_or_else(|e| panic!("{}", e));
+    fn state_kept_in_the_folder() {
+        let root = std::env::temp_dir().join(format!("cn-show-state-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        for p in ["bg/01-a", "lt/03-lt-x"] {
+            std::fs::create_dir_all(root.join(p)).unwrap();
+            std::fs::write(root.join(p).join("patch.json"), "{}").unwrap();
         }
+        let groups = || vec![Group { name: "bg".into(), folder: root.join("bg"), restart: None }, Group { name: "lt".into(), folder: root.join("lt"), restart: Some(true) }];
+        let show = Show::open(root.clone(), groups(), false, &[]).unwrap();
+        let e = show.catalog.scenes();
+        assert_eq!(e.iter().map(|e| e.id.as_str()).collect::<Vec<_>>(), ["bg/01-a", "lt/03-lt-x"]);
+        assert!(!show.state.per_frame().restart(&e[0], show.catalog.groups()));
+        assert!(show.state.per_frame().restart(&e[1], show.catalog.groups()), "its group restarts");
+        show.state.set_layout(&serde_json::json!({"order": ["lt/03-lt-x"], "restart": {"bg/01-a": true}})).unwrap();
+        show.state.set_brightness("LED", 0.42);
+        show.state.set_sel(Some("bg/01-a".into()));
+        assert!(show.state.per_frame().restart(&e[0], show.catalog.groups()));
+        show.state.flush();
+        assert!(root.join("state.json").is_file() && !root.join("layout.json").exists());
+        drop(show);
+        let again = Show::open(root.clone(), groups(), false, &[]).unwrap();
+        assert_eq!((again.state.brightness("LED"), again.state.sel().as_deref()), (0.42, Some("bg/01-a")));
+        assert_eq!(again.state.read(|s| s.order.clone()), ["lt/03-lt-x"]);
+        assert!(Show::open(root.clone(), vec![Group { name: "x".into(), folder: root.join("lt/03-lt-x"), restart: None }], false, &[]).is_err(), "no scenes");
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     /// neoscon-live takes its LED and lower-third groups from the other shows (symlinked folders) and has shaders
@@ -187,9 +168,9 @@ mod tests {
     #[test]
     fn neoscon_live() {
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../shows/neoscon-live");
-        let show = read(&dir).unwrap();
+        let show = laterna_store_folder::show_file::read(&dir).unwrap();
         assert_eq!(show.mes.iter().map(|m| (m.name.as_str(), m.config.width, m.config.height)).collect::<Vec<_>>(), [("LED", Some(768), Some(256)), ("STAGE", Some(1920), Some(1080))]);
-        let entries = super::super::pool::scan(&dir, &show.groups).unwrap();
+        let entries = laterna_store_folder::scan(&dir, &show.groups, content_file).unwrap();
         let count = |g: usize| entries.iter().filter(|e| e.group == g).count();
         assert_eq!((count(0), count(1), count(2)), (30, 6, 8), "led, bigscreen, lower thirds");
         assert!(entries.iter().any(|e| e.id == "lowerthirds/03-lt-neoscon-bar"));
@@ -197,20 +178,5 @@ mod tests {
             let src = std::fs::read_to_string(&e.file).unwrap();
             laterna_content_isf::doc::parse(&src).unwrap_or_else(|err| panic!("{}: {}", e.id, err));
         }
-    }
-
-    #[test]
-    fn mistakes_are_named() {
-        assert!(err(r#"{"groups": [{"folder": "a"}]}"#).contains("no \"mes\""));
-        assert!(err(r#"{"mes": [], "groups": [{"folder": "a"}]}"#).contains("no MEs"));
-        assert!(err(r#"{"mes": [{"name": "A"}]}"#).contains("no \"groups\""));
-        assert!(err(r#"{"mes": [{"folder": "../x"}]}"#).contains("one level"));
-        assert!(err(r#"{"mes": [{"name": "A"}], "groups": [{"folder": "/etc"}]}"#).contains("a subfolder of the show"));
-        assert!(err(r#"{"mes": [{"name": "A"}], "groups": [{"folder": "a"}], "clock": "B"}"#).contains("clock B"));
-        assert!(err(r#"{"mes": [{"name": "A"}], "groups": [{"folder": "a"}], "outputs": [{"syphon": "x", "me": "B"}]}"#).contains("no ME"));
-        assert!(err(r#"{"mes": [7]}"#).contains("not an object"));
-        assert!(err(r#"{"mes": [{"name": "A", "widht": 5}], "groups": [{"folder": "a"}]}"#).contains("unknown field \"widht\""));
-        assert!(err(r#"{"mes": [{"name": "A", "keys": "x"}], "groups": [{"folder": "a"}]}"#).contains("ME A: bad keys"));
-        assert!(err(r#"{"mes": [{"name": "A", "keys": 99}], "groups": [{"folder": "a"}]}"#).contains("at most"));
     }
 }

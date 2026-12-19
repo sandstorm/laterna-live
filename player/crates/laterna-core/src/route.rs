@@ -34,8 +34,8 @@ impl Feed {
             "clean" => Ok(Feed::Clean),
             "keys" => Ok(Feed::Keys),
             d if d.starts_with("key") || d.starts_with("dsk") => match d[3..].parse::<usize>() {
-                Ok(n) if (1..=super::me::MAX_KEYS).contains(&n) => Ok(Feed::Key(n - 1)),
-                _ => Err(format!("feed {}: key1..key{}", s, super::me::MAX_KEYS)),
+                Ok(n) if (1..=crate::show_config::MAX_KEYS).contains(&n) => Ok(Feed::Key(n - 1)),
+                _ => Err(format!("feed {}: key1..key{}", s, crate::show_config::MAX_KEYS)),
             },
             _ => Err(format!("feed {}: program, clean, key1, key2, … or keys", s)),
         }

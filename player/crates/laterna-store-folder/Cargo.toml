@@ -1,0 +1,10 @@
+[package]
+name = "laterna-store-folder"
+version = "0.1.0"
+edition = "2021"
+description = "A show as a folder: reads and checks show.json, finds the scenes, keeps the show's state (state.json) atomically on its own thread"
+
+[dependencies]
+laterna-core = { path = "../laterna-core" }
+serde_json = "1"
+tempfile = "3"

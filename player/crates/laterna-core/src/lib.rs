@@ -1,5 +1,17 @@
-//! The centre of Laterna Live (ports and adapters): for now the mixer (`mixer`) and the port the outputs implement
-//! (`output::Output`). The switcher itself (today `live/` in the binary) moves here in a later step.
+//! The centre of Laterna Live (ports and adapters). No file access, no sockets, no devices: those are adapters.
+//!
+//! - the show's data: `show_config` (what show.json says, checked), `catalog` (the scenes), `show_state` (what is
+//!   kept between runs), `layers`, `route` (which output shows what);
+//! - the ports: `output::Output` (the io crates), `store::Store` (laterna-store-folder);
+//! - the mixer (`mixer`).
+//!
+//! The switcher itself (today `live/` in the binary) moves here in a later step.
 
+pub mod catalog;
+pub mod layers;
 pub mod mixer;
 pub mod output;
+pub mod route;
+pub mod show_config;
+pub mod show_state;
+pub mod store;

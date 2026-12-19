@@ -274,7 +274,7 @@ fn switcher(dir: ShowDir, f: &SwitcherArgs, measure: Option<live_measure::Settin
         };
         let (root, sh) = match dir {
             ShowDir::Show(root) => {
-                let sh = live::show::read(&root)?;
+                let sh = laterna_store_folder::show_file::read(&root)?;
                 (root, sh)
             }
             ShowDir::Folder(folder) => {
@@ -282,9 +282,9 @@ fn switcher(dir: ShowDir, f: &SwitcherArgs, measure: Option<live_measure::Settin
                 let name = folder.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "ME".into());
                 let flags = me_flags(f);
                 let routes = live::route::from_flags(&name, &flags);
-                let group = live::pool::Group { name: name.clone(), folder: folder.clone(), restart: None };
+                let group = laterna_core::show_config::Group { name: name.clone(), folder: folder.clone(), restart: None };
                 let me = live::me::MeSpec { name, folder: Some(folder.clone()), config: live::me::MeConfig::from_flags(&flags)?, routes, window };
-                (folder, live::show::Show { mes: vec![me], groups: vec![group], fps: None, clock: None, on_top: None, keep_display_mode: false })
+                (folder, laterna_core::show_config::ShowConfig { mes: vec![me], groups: vec![group], fps: None, clock: None, on_top: None, keep_display_mode: false })
             }
         };
         // the web page listens on the LAN: --web <port or host:port>, --no-web; `measure` only with --web

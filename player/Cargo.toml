@@ -2,7 +2,9 @@
 #   algo     pure algorithms, values in and out, nothing of ours: beat, frametime, keyframes, spectrum
 #   base     what any audio / video program needs: gl (EGL + GLES3, contexts, packing), media (images, audio, video)
 #   content  the Content port (laterna-content) and one crate per kind: cables, isf, shadertoy
-#   core     the centre: for now the mixer and the Output port (the switcher in live/ moves there later)
+#   core     the centre: the show's data (config, scenes, state), the Output and Store ports, the mixer (the switcher in
+#            live/ moves there later)
+#   store    where a show is kept, implementing core's Store: folder (show.json, state.json)
 #   io       outputs through devices, implementing core's Output: decklink, syphon
 # This package is the laterna binary (switcher, outputs, editor backend, wiring); dev/laterna-render renders for
 # conformance, thumbnails and stills (content crates only). The binary and target/ stay here.
@@ -12,6 +14,7 @@ members = [
     "crates/laterna-base-gl", "crates/laterna-base-media",
     "crates/laterna-content", "crates/laterna-content-cables", "crates/laterna-content-isf", "crates/laterna-content-shadertoy",
     "crates/laterna-core",
+    "crates/laterna-store-folder",
     "crates/laterna-io-decklink", "crates/laterna-io-syphon",
     "dev/laterna-render",
 ]
@@ -22,6 +25,7 @@ default-members = [
     "crates/laterna-base-gl", "crates/laterna-base-media",
     "crates/laterna-content", "crates/laterna-content-cables", "crates/laterna-content-isf", "crates/laterna-content-shadertoy",
     "crates/laterna-core",
+    "crates/laterna-store-folder",
     "crates/laterna-io-decklink", "crates/laterna-io-syphon",
     "dev/laterna-render",
 ]
@@ -52,6 +56,9 @@ laterna-content-cables = { path = "crates/laterna-content-cables", default-featu
 laterna-content-isf = { path = "crates/laterna-content-isf" }
 laterna-content-shadertoy = { path = "crates/laterna-content-shadertoy" }
 laterna-core = { path = "crates/laterna-core" }
+laterna-store-folder = { path = "crates/laterna-store-folder" }
+arc-swap = "1"
+parking_lot = "0.12"
 laterna-io-decklink = { path = "crates/laterna-io-decklink", optional = true }
 laterna-io-syphon = { path = "crates/laterna-io-syphon", optional = true }
 serde_json = "1"

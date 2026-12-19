@@ -20,42 +20,15 @@ use serde_json::{json, Value};
 /// seconds between two looks for it
 const LOOK: f64 = 1.0;
 
-/// Chosen on the page, kept in the layout ("beat").
-#[derive(Clone, PartialEq, Debug)]
-pub struct Settings {
-    /// a device's name ("": none)
-    pub input: String,
-    /// "1", "1,2", "3-4" ("": all)
-    pub channels: String,
-    /// seconds
-    pub attack: f64,
-    pub release: f64,
-}
+/// Chosen on the page, kept in the show's state ("beat").
+pub use laterna_core::show_state::BeatSettings as Settings;
 
-impl Default for Settings {
-    fn default() -> Settings {
-        Settings { input: String::new(), channels: String::new(), attack: 0.01, release: 0.25 }
-    }
-}
-
-impl Settings {
-    /// `self` with what `v` says.
-    pub fn with(&self, v: &Value) -> Settings {
-        let text = |k: &str, old: &str| v[k].as_str().unwrap_or(old).to_string();
-        let secs = |k: &str, old: f64| v[k].as_f64().filter(|s| s.is_finite()).map_or(old, |s| s.clamp(0.001, 5.0));
-        let channels = Some(text("channels", &self.channels)).filter(|c| c.chars().all(|c| c.is_ascii_digit() || c == ',' || c == '-')).unwrap_or_default();
-        Settings { input: text("input", &self.input), channels, attack: secs("attack", self.attack), release: secs("release", self.release) }
-    }
-    pub fn to_json(&self) -> Value {
-        json!({"input": self.input, "channels": self.channels, "attack": self.attack, "release": self.release})
-    }
-    /// For audio::select.
-    fn spec(&self) -> Option<String> {
-        match (self.input.as_str(), self.channels.as_str()) {
-            ("", _) => None,
-            (d, "") => Some(d.to_string()),
-            (d, c) => Some(format!("{}:{}", d, c)),
-        }
+/// For audio::select.
+fn spec(s: &Settings) -> Option<String> {
+    match (s.input.as_str(), s.channels.as_str()) {
+        ("", _) => None,
+        (d, "") => Some(d.to_string()),
+        (d, c) => Some(format!("{}:{}", d, c)),
     }
 }
 
@@ -147,7 +120,7 @@ impl Beat {
     pub fn to_json(&self) -> Value {
         let t = self.time();
         let s = self.state.lock().unwrap();
-        let mut v = s.settings.to_json();
+        let mut v = serde_json::to_value(&s.settings).unwrap_or_default();
         v["bpm"] = json!(s.tempo.grid.map(|g| g.bpm));
         v["beat"] = json!(s.tempo.grid.map(|g| g.beat(t)));
         v["auto"] = json!(s.tempo.auto);
@@ -226,7 +199,7 @@ fn run(beat: &Beat, stop: &AtomicBool, sounds: SyncSender<Heard>) {
             let d = audio::devices();
             beat.state.lock().unwrap().devices = d;
         }
-        let want = settings.spec();
+        let want = spec(&settings);
         if want != open || (want.is_some() && input.is_none() && Instant::now() >= again) {
             let r = audio::select(want.as_deref());
             let mut s = beat.state.lock().unwrap();
@@ -325,7 +298,7 @@ pub enum Ends {
     Colors([f64; 4], [f64; 4]),
 }
 
-/// What a value follows, between `from` and `to` (stored as layout.json's `"anims"`).
+/// What a value follows, between `from` and `to` (kept in the show's state as `"anims"`).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Follow {
     pub signal: Signal,
@@ -519,9 +492,9 @@ mod tests {
     #[test]
     fn settings_are_cleaned() {
         let s = Settings::default().with(&json!({"input": "Mic", "channels": "1-2", "attack": 99}));
-        assert_eq!((s.spec().as_deref(), s.attack, s.release), (Some("Mic:1-2"), 5.0, 0.25));
+        assert_eq!((spec(&s).as_deref(), s.attack, s.release), (Some("Mic:1-2"), 5.0, 0.25));
         assert_eq!(s.with(&json!({"channels": "x;"})).channels, "");
-        assert_eq!(Settings::default().with(&s.to_json()), s);
-        assert_eq!(Settings::default().spec(), None);
+        assert_eq!(Settings::default().with(&serde_json::to_value(&s).unwrap()), s);
+        assert_eq!(spec(&Settings::default()), None);
     }
 }

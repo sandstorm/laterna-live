@@ -6,19 +6,19 @@
 //!   ws://<host>:<ws port>/?pin=…   the page's connection (its own port, given in the page): the state (as
 //!                     /api/state) pushed whenever it changes (checked 30 times a second), and the page's actions
 //!                     and layout ({"act": {…as /api/act}} / {"layout": {…}}) the other way, without a request each;
-//!                     a patch's controls (the SEL strip, pool.rs): {"param": {"id", "name", "value"}},
+//!                     a scene's controls (the SEL strip, controls.rs): {"param": {"id", "name", "value"}},
 //!                     {"hue": {"id", "name", "pos": 0..1}}: a colour's fader (hue.rs),
 //!                     {"preset": {"id", "slot": 1..14, "op": "store" | "recall"}}, {"reset": id}, {"randomize": id},
 //!                     {"sel": id | null}: the SEL patch, {"layer": {"me", "n"}}: the layer it shows (shared with the controller)
-//!   GET  /api/state   the scene pool (groups, patches with their cost), its layout, the MEs with tally, key
+//!   GET  /api/state   the scenes (groups, scenes with their cost), its layout, the MEs with tally, key
 //!                     layers and frame timing per stage, the log (the page polls it when the socket is down)
 //!   POST /api/message a socket message (the page while its socket is down)
-//!   POST /api/act     {"me": 0, "action": "cue", "index": 2, "id": "video/03-lt-bar"}   (index: a pool entry, id: its
+//!   POST /api/act     {"me": 0, "action": "cue", "index": 2, "id": "video/03-lt-bar"}   (index: a catalog index, id: its
 //!                     id, which wins: the ME resolves it; key layer actions: "key": k; {"action": "brightness",
 //!                     "value": 0..1}: the ME's brightness)
 //!   POST /api/layout  {"layout": {"order": [ids], "restart": {id: bool}, "vis": {ME: {row: {id: bool}}},
 //!                     "cap": {id: {"fps": 2, "blend": true}}, "scale": {id: {"div": 2 | 4, "dither": bool}},
-//!                     (ME "*": every ME; rows pvw, pgm, dsk1..)}: the show's layout (pool.rs), in effect at once, saved as <show>/layout.json
+//!                     (ME "*": every ME; rows pvw, pgm, dsk1..)}: the show's layout (laterna_core::show_state::Layout), in effect at once, kept in <show>/state.json
 //!   /edit, /edit/...  the editor (editor::Backend), /patch/... patch files (thumbnails)
 
 use std::path::PathBuf;
@@ -31,7 +31,6 @@ use tiny_http::{Method, Request, Response, Server};
 
 use super::me::{MeView, Log};
 use laterna_algo_frametime::{Second, Stage};
-use super::pool::Pool;
 use super::route::{Route, Sink};
 use super::Action;
 use crate::editor::{self, Backend};
@@ -134,7 +133,7 @@ fn set_outputs(shared: &WebContext, v: &Value) -> Value {
         }
         if let Some(fps) = fps {
             *shared.switches.want_fps.lock().unwrap() = Some(fps);
-            if let Some(Err(e)) = shared.routing.show_file.as_ref().map(|f| save_fps(f, fps)) {
+            if let Some(Err(e)) = shared.routing.show_file.as_ref().map(|f| laterna_store_folder::show_file::save_fps(f, fps)) {
                 answer = json!({"ok": false, "error": e, "partly": true});
             }
         }
@@ -166,9 +165,9 @@ fn set_mes(shared: &WebContext, v: &Value) -> Value {
     let Some(file) = &shared.routing.show_file else {
         return json!({"ok": false, "error": "no show.json: start the switcher with --show"});
     };
-    match super::me_config::save(file, &v["mes"]) {
+    match laterna_store_folder::show_file::save_mes(file, &v["mes"]) {
         Ok(renamed) => {
-            shared.pool.rename_mes(&renamed);
+            shared.show.state.rename_mes(&renamed);
             shared.switches.restart.store(true, Ordering::Relaxed);
             json!({"ok": true})
         }
@@ -178,9 +177,7 @@ fn set_mes(shared: &WebContext, v: &Value) -> Value {
 
 /// The MEs as show.json has them (for their settings).
 fn show_mes(shared: &WebContext) -> Option<Value> {
-    let v: Value = serde_json::from_str(&std::fs::read_to_string(shared.routing.show_file.as_ref()?).ok()?).ok()?;
-    let mes = v["mes"].as_array().or(v["buses"].as_array())?;
-    Some(json!({"fps": v["fps"], "mes": mes.iter().map(|m| json!({"name": m["name"].as_str().or(m["folder"].as_str()), "keys": m["keys"], "fps": m["fps"]})).collect::<Vec<_>>()}))
+    laterna_store_folder::show_file::mes_summary(shared.routing.show_file.as_ref()?)
 }
 
 /// This run of the switcher (a page that waits for the next one sees it change).
@@ -201,7 +198,7 @@ pub fn put_routes(shared: &WebContext, routes: &[Route], windows: &Map<String, V
     }
     *shared.routing.routes.lock().unwrap() = routes.to_vec();
     let saved = match &shared.routing.show_file {
-        Some(f) => save_routes(f, routes, windows).map(|_| true),
+        Some(f) => laterna_store_folder::show_file::save_routes(f, routes, windows).map(|_| true),
         None => Ok(false),
     };
     match (applied, saved) {
@@ -222,37 +219,6 @@ pub fn setup_request(shared: &Arc<WebContext>, v: &Value) -> Value {
         shared.setup.answer(n, v["answer"].clone());
     }
     shared.setup.page()
-}
-
-/// Writes the show's frame rate into show.json.
-fn save_fps(file: &std::path::Path, fps: f64) -> Result<(), String> {
-    let text = std::fs::read_to_string(file).map_err(|e| format!("{}: {}", file.display(), e))?;
-    let mut v: Value = serde_json::from_str(&text).map_err(|e| format!("{}: {}", file.display(), e))?;
-    v["fps"] = if fps.fract() == 0.0 { json!(fps as u64) } else { json!(fps) };
-    super::pool::write_json(file, &v)
-}
-
-/// Writes the routing into show.json as "outputs"; the MEs' older "decklink" / "syphon" fields go (they are in
-/// "outputs" now). Everything else in the file stays.
-fn save_routes(file: &std::path::Path, routes: &[Route], windows: &Map<String, Value>) -> Result<(), String> {
-    let text = std::fs::read_to_string(file).map_err(|e| format!("{}: {}", file.display(), e))?;
-    let mut v: Value = serde_json::from_str(&text).map_err(|e| format!("{}: {}", file.display(), e))?;
-    for key in ["mes", "buses"] {
-        if let Some(list) = v.get_mut(key).and_then(|l| l.as_array_mut()) {
-            for b in list.iter_mut().filter_map(|b| b.as_object_mut()) {
-                b.remove("decklink");
-                b.remove("syphon");
-                let me = b.get("name").or(b.get("folder")).and_then(|n| n.as_str()).unwrap_or_default().to_string();
-                match windows.get(&me) {
-                    Some(Value::Null) => drop(b.remove("window")),
-                    Some(w) => drop(b.insert("window".into(), w.clone())),
-                    None => {}
-                }
-            }
-        }
-    }
-    v["outputs"] = Value::Array(routes.iter().map(|r| r.to_json()).collect());
-    super::pool::write_json(file, &v)
 }
 
 /// The app's icon, `n` pixels wide: the grid's pads (blue SEL, red PGM, green PVW) on black. PNG.
@@ -296,13 +262,13 @@ pub struct Routing {
     pub wizard: Option<super::decklink_wizard::Wizard>,
 }
 
-/// What the web server works with: the MEs, the pool, the log and the switches it reads and sets.
+/// What the web server works with: the MEs, the show, the log and the switches it reads and sets.
 pub struct WebContext {
     pub routing: Routing,
     /// the DeckLink wizard's run
     pub setup: super::decklink_wizard::Setup,
     pub mes: Vec<MeInfo>,
-    pub pool: Arc<Pool>,
+    pub show: super::show::Show,
     pub active: Arc<AtomicUsize>,
     pub log: Log,
     /// the editor's root, the show's (thumbnails: <root>/<id>/screenshot.png)
@@ -460,7 +426,6 @@ fn socket(stream: std::net::TcpStream, pin: &str, shared: &WebContext, acts: &Se
             Err(tungstenite::Error::Io(e)) if matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut) => {}
             Err(_) => return,
         }
-        shared.pool.save_if_due();
         let now = state_text(shared, editor, changed);
         if changed || (!Arc::ptr_eq(&now, &last) && now != last) {
             if ws.send(tungstenite::Message::text(&*now)).is_err() {
@@ -479,57 +444,57 @@ fn message(shared: &WebContext, v: &Value, acts: &Sender<WebAct>) -> Option<Valu
         return (r["ok"] != true).then_some(r);
     }
     if let Some(l) = v.get("layout") {
-        return shared.pool.set_layout(l).err().map(|e| json!({"ok": false, "error": e}));
+        return shared.show.state.set_layout(l).err().map(|e| json!({"ok": false, "error": e}));
     }
-    let pool = &shared.pool;
+    let (state, controls) = (&shared.show.state, &shared.show.controls);
     let str_of = |v: &Value, k: &str| v.get(k).and_then(|x| x.as_str()).map(String::from);
     if let Some(p) = v.get("param") {
         let (Some(id), Some(name)) = (str_of(p, "id"), str_of(p, "name")) else { return Some(json!({"ok": false, "error": "param {id, name, value}"})) };
-        pool.set_param(&id, &name, p.get("value").cloned().unwrap_or(Value::Null));
+        controls.set_param(&id, &name, p.get("value").cloned().unwrap_or(Value::Null));
         return None;
     }
     if let Some(p) = v.get("hue") {
         let (Some(id), Some(name), Some(pos)) = (str_of(p, "id"), str_of(p, "name"), p["pos"].as_f64()) else { return Some(json!({"ok": false, "error": "hue {id, name, pos}"})) };
-        pool.set_hue(&id, &name, pos);
+        controls.set_hue(&id, &name, pos);
         return None;
     }
     if let Some(p) = v.get("anim") {
         let (Some(id), Some(name)) = (str_of(p, "id"), str_of(p, "name")) else { return Some(json!({"ok": false, "error": "anim {id, name, anim}"})) };
-        return pool.set_follow(&id, &name, &p["anim"]).err().map(|e| json!({"ok": false, "error": e}));
+        return controls.set_follow(&id, &name, &p["anim"]).err().map(|e| json!({"ok": false, "error": e}));
     }
     if let Some(p) = v.get("follow") {
         let (Some(id), Some(name)) = (str_of(p, "id"), str_of(p, "name")) else { return Some(json!({"ok": false, "error": "follow {id, name}"})) };
-        pool.next_anim(&id, &name);
+        controls.next_anim(&id, &name);
         return None;
     }
     if let Some(b) = v.get("beat") {
-        pool.beat_message(b);
+        controls.beat_message(b);
         return None;
     }
     if let Some(p) = v.get("preset") {
         let (Some(id), Some(slot)) = (str_of(p, "id"), p.get("slot").and_then(|x| x.as_u64())) else { return Some(json!({"ok": false, "error": "preset {id, slot, op}"})) };
         match p.get("op").and_then(|x| x.as_str()) {
-            Some("store") => pool.store_preset(&id, slot as usize),
-            _ => pool.recall_preset(&id, slot as usize),
+            Some("store") => controls.store_preset(&id, slot as usize),
+            _ => controls.recall_preset(&id, slot as usize),
         }
         return None;
     }
     if let Some(s) = v.get("sel") {
-        pool.set_sel(s.as_str().map(String::from));
+        state.set_sel(s.as_str().map(String::from));
         return None;
     }
     if let Some(p) = v.get("layer") {
         if let (Some(me), Some(n)) = (str_of(p, "me"), p["n"].as_u64()) {
-            pool.set_layer(&me, n as usize);
+            state.set_layer(&me, n as usize);
         }
         return None;
     }
     if let Some(id) = v.get("reset").and_then(|x| x.as_str()) {
-        pool.reset(id);
+        controls.reset(id);
         return None;
     }
     if let Some(id) = v.get("randomize").and_then(|x| x.as_str()) {
-        pool.randomize(id);
+        controls.randomize(id);
         return None;
     }
     Some(json!({"ok": false, "error": "unknown message"}))
@@ -594,7 +559,6 @@ fn handle(mut req: Request, pin: &str, editor: Option<&Backend>, shared: &Arc<We
         return;
     }
     if path == "/api/state" {
-        shared.pool.save_if_due();
         let body = state_text(shared, editor.is_some(), true);
         let _ = req.respond(Response::from_string(&*body).with_header(editor::header("Content-Type", "application/json")).with_header(editor::header("Cache-Control", "no-cache")));
         return;
@@ -608,7 +572,7 @@ fn handle(mut req: Request, pin: &str, editor: Option<&Backend>, shared: &Arc<We
     }
     // an image a control can choose (its thumbnail on the page): /api/image?id=<patch>&f=<choice>
     if path == "/api/image" && *req.method() == Method::Get {
-        let file = editor::query(&url, "id").zip(editor::query(&url, "f")).and_then(|(id, f)| shared.pool.image_file(&id, &f));
+        let file = editor::query(&url, "id").zip(editor::query(&url, "f")).and_then(|(id, f)| shared.show.images.image_file(&id, &f));
         match file.and_then(|f| std::fs::read(&f).ok().map(|b| (f, b))) {
             Some((f, bytes)) => {
                 let ct = editor::mime(&f.to_string_lossy());
@@ -624,7 +588,7 @@ fn handle(mut req: Request, pin: &str, editor: Option<&Backend>, shared: &Arc<We
         let mut bytes = vec![];
         let r = match std::io::Read::read_to_end(&mut std::io::Read::take(req.as_reader(), MAX_UPLOAD + 1), &mut bytes) {
             Ok(_) if bytes.len() as u64 > MAX_UPLOAD => json!({"ok": false, "error": format!("{}: larger than {} MB", name, MAX_UPLOAD >> 20)}),
-            Ok(_) => match shared.pool.add_image(&name, &bytes) {
+            Ok(_) => match shared.show.images.add_image(&name, &bytes) {
                 Ok(v) => json!({"ok": true, "value": v}),
                 Err(e) => json!({"ok": false, "error": e}),
             },
@@ -688,7 +652,7 @@ fn handle(mut req: Request, pin: &str, editor: Option<&Backend>, shared: &Arc<We
         let mut body = String::new();
         let _ = req.as_reader().read_to_string(&mut body);
         let v: Value = serde_json::from_str(&body).unwrap_or(Value::Null);
-        let r = match shared.pool.set_layout(&v["layout"]) {
+        let r = match shared.show.state.set_layout(&v["layout"]) {
             Ok(()) => json!({"ok": true}),
             Err(e) => json!({"ok": false, "error": e}),
         };
@@ -776,29 +740,31 @@ fn state_text(shared: &WebContext, editor: bool, fresh: bool) -> Arc<str> {
 }
 
 fn state(shared: &WebContext, editor: bool) -> Value {
-    let pool = &shared.pool;
-    let entries: Vec<Value> = pool
-        .entries()
+    let show = &shared.show;
+    let pf = show.state.per_frame();
+    let entries: Vec<Value> = show
+        .catalog
+        .scenes()
         .iter()
         .map(|e| {
             let url = e.id.replace(' ', "%20");
-            let thumb = shared.edit_root.as_ref().and_then(|root| pool.screenshot(root, &e.id)).map(|(x, t)| format!("/patch/{}/screenshot.{}?t={}", url, x, t));
+            let thumb = shared.edit_root.as_ref().and_then(|root| show.images.screenshot(root, &e.id)).map(|(x, t)| format!("/patch/{}/screenshot.{}?t={}", url, x, t));
             let kind = super::source_thread::Kind::of(&e.file);
-            let params = pool.param_defs(&e.id);
+            let params = show.controls.param_defs(&e.id);
             // an image control's choices (the files of the patch's folder and the show's images/)
-            let images = params.iter().any(|p| p.kind == laterna_content::ParamKind::Image).then(|| pool.image_choices(&e.id));
-            let cost = pool.cost(&e.id).map(|(c, live)| json!({"ms": c.mean_ms, "cpuMs": c.cpu_ms, "maxMs": c.max_ms, "turnMs": c.turn_ms, "fps": c.fps, "gpuMs": c.gpu_ms, "live": live}));
+            let images = params.iter().any(|p| p.kind == laterna_content::ParamKind::Image).then(|| show.images.image_choices(&e.id));
+            let cost = show.costs.get(&e.id).map(|(c, live)| json!({"ms": c.mean_ms, "cpuMs": c.cpu_ms, "maxMs": c.max_ms, "turnMs": c.turn_ms, "fps": c.fps, "gpuMs": c.gpu_ms, "live": live}));
             json!({
-                "id": e.id, "name": e.name, "group": e.group, "keyByName": super::pool::key_by_name(&e.name), "restart": pool.restart(e), "cost": cost,
-                "note": pool.note(&e.id), "kind": kind.name(),
-                "params": params.iter().map(|p| p.to_json()).collect::<Vec<_>>(), "images": images, "values": pool.values(&e.id), "anims": pool.follows(&e.id), "animValues": pool.follow_values(&e.id), "hues": pool.hues(&e.id), "presets": pool.presets(&e.id), "paramsKnown": pool.params_known(&e.id), "edit": (editor && kind == super::source_thread::Kind::Cables).then(|| format!("/edit/{}", url)), "thumb": thumb,
+                "id": e.id, "name": e.name, "group": e.group, "keyByName": laterna_core::catalog::key_by_name(&e.name), "restart": pf.restart(e, show.catalog.groups()), "cost": cost,
+                "note": show.sources.note(&e.id), "kind": kind.name(),
+                "params": params.iter().map(|p| p.to_json()).collect::<Vec<_>>(), "images": images, "values": show.state.values(&e.id), "anims": show.state.follows(&e.id), "animValues": show.controls.follow_values(&e.id), "hues": show.controls.hues(&e.id), "presets": show.state.presets(&e.id), "paramsKnown": show.controls.params_known(&e.id), "edit": (editor && kind == super::source_thread::Kind::Cables).then(|| format!("/edit/{}", url)), "thumb": thumb,
             })
         })
         .collect();
-    let groups: Vec<Value> = pool.groups.iter().map(|g| json!({"name": g.name, "restart": g.restart})).collect();
+    let groups: Vec<Value> = show.catalog.groups().iter().map(|g| json!({"name": g.name, "restart": g.restart})).collect();
     let views: Vec<MeView> = shared.mes.iter().map(|b| b.view.lock().unwrap().clone()).collect();
     // the GPU time of everything that runs, per second
-    let patches: f32 = pool.entries().iter().filter_map(|e| pool.cost(&e.id)).filter(|(_, live)| *live).filter_map(|(c, _)| Some(c.gpu_ms? * c.fps)).sum();
+    let patches: f32 = show.catalog.scenes().iter().filter_map(|e| show.costs.get(&e.id)).filter(|(_, live)| *live).filter_map(|(c, _)| Some(c.gpu_ms? * c.fps)).sum();
     let mixers: f32 = views.iter().filter_map(|v| v.timing.as_ref()).map(|w| w.gpu.iter().flatten().sum::<f32>() * w.fps).sum();
     let gpu = (patches + mixers) / 1000.0;
     let mes: Vec<Value> = shared
@@ -811,10 +777,10 @@ fn state(shared: &WebContext, editor: bool) -> Value {
                 "pgm": v.pgm.as_ref().map(|p| json!({"name": p.0, "ms": p.1})),
                 "pvw": v.pvw.as_ref().map(|p| json!({"name": p.0, "ms": p.1, "held": p.2})),
                 "mix": v.mix, "rate": v.rate, "ftb": v.ftb, "ftbOn": v.ftb_on, "brightness": v.brightness,
-                "automix": v.automix, "layer": pool.layer(&b.name), "fps": v.fps, "error": v.error, "warnings": v.warnings, "loading": v.loading,
+                "automix": v.automix, "layer": show.state.layer(&b.name), "fps": v.fps, "error": v.error, "warnings": v.warnings, "loading": v.loading,
                 "down": v.down.iter().map(|(r, e)| json!({"output": r.to_json(), "error": e})).collect::<Vec<_>>(),
-                "retryIn": v.retry_in, "wrongHz": v.wrong_hz, "targetFps": v.target_fps, "gpuParts": gpu_parts(&v, pool),
-                "health": health(&v, v.pgm.as_ref().and_then(|p| pool.cost(&p.0)).filter(|(_, live)| *live).map(|(c, _)| c), v.pgm.as_ref().map_or(0.0, |p| pool.cap(&p.0).fps), gpu),
+                "retryIn": v.retry_in, "wrongHz": v.wrong_hz, "targetFps": v.target_fps, "gpuParts": gpu_parts(&v, &show.costs),
+                "health": health(&v, v.pgm.as_ref().and_then(|p| show.costs.get(&p.0)).filter(|(_, live)| *live).map(|(c, _)| c), v.pgm.as_ref().map_or(0.0, |p| pf.cap(&p.0).fps), gpu),
                 "timing": v.timing.as_ref().map(|w| timing_json(w, v.target_fps)),
                 "keys": v.keys.iter().map(|d| json!({"src": d.src, "on": d.on, "level": d.level, "tie": d.tie, "rate": d.rate})).collect::<Vec<_>>(),
             })
@@ -823,19 +789,19 @@ fn state(shared: &WebContext, editor: bool) -> Value {
     let log: Vec<String> = shared.log.lock().unwrap().iter().rev().take(40).rev().cloned().collect();
     let sw = &shared.switches;
     json!({
-        "groups": groups, "entries": entries, "layout": pool.layout(), "build": page_build(),
+        "groups": groups, "entries": entries, "layout": show.state.to_json(), "build": page_build(),
         "mes": mes, "active": shared.active.load(Ordering::Relaxed), "log": log, "editor": editor,
-        "controller": shared.controller.lock().unwrap().to_json(), "sel": pool.sel(), "beat": pool.beat.to_json(), "setupOffAir": shared.setup.off_air(),
+        "controller": shared.controller.lock().unwrap().to_json(), "sel": show.state.sel(), "beat": show.beat.to_json(), "setupOffAir": shared.setup.off_air(),
         "reloadPgm": sw.reload_pgm.load(Ordering::Relaxed), "onTop": sw.on_top.load(Ordering::Relaxed), "multiview": sw.multiview.load(Ordering::Relaxed),
     })
 }
 
 /// The GPU's load (1.0: all of it) by the patches this ME has on air and by the one only on preview.
-fn gpu_parts(v: &MeView, pool: &Pool) -> Value {
+fn gpu_parts(v: &MeView, costs: &super::costs::Costs) -> Value {
     let mut air: Vec<&str> = v.pgm.iter().map(|p| p.0.as_str()).chain(v.keys.iter().filter(|d| d.level > 0.0).filter_map(|d| d.src.as_deref())).collect();
     air.sort();
     air.dedup();
-    let of = |id: &str| pool.cost(id).filter(|(_, live)| *live).map_or(0.0, |(c, _)| c.gpu_ms.unwrap_or(0.0) * c.fps / 1000.0);
+    let of = |id: &str| costs.get(id).filter(|(_, live)| *live).map_or(0.0, |(c, _)| c.gpu_ms.unwrap_or(0.0) * c.fps / 1000.0);
     let pvw = v.pvw.as_ref().map(|p| p.0.as_str()).filter(|p| !air.contains(p));
     json!({"air": air.iter().map(|id| of(id)).sum::<f32>(), "preview": pvw.map_or(0.0, of)})
 }
@@ -883,12 +849,12 @@ pub mod tests {
         let root = std::env::temp_dir().join(format!("cn-shared-{}-{}", std::process::id(), N.fetch_add(1, Ordering::Relaxed)));
         std::fs::create_dir_all(root.join("one")).unwrap();
         std::fs::write(root.join("one").join("patch.json"), "{}").unwrap();
-        let groups = vec![super::super::pool::Group { name: "G".into(), folder: root.clone(), restart: None }];
+        let groups = vec![laterna_core::show_config::Group { name: "G".into(), folder: root.clone(), restart: None }];
         WebContext {
             routing: Routing { mes: vec![(me.into(), tx)], routes: Default::default(), show_file: None, devices: || vec![], wizard: None },
             setup: Default::default(),
             mes: vec![],
-            pool: Arc::new(Pool::new(root, groups, false, &[]).unwrap()),
+            show: super::super::show::tests::show_in_memory(&root, groups).0,
             active: Default::default(),
             log: Default::default(),
             edit_root: None,
@@ -969,14 +935,14 @@ pub mod tests {
             std::fs::create_dir_all(root.join(p)).unwrap();
             std::fs::write(root.join(p).join("patch.json"), "{}").unwrap();
         }
-        let groups = vec![super::super::pool::Group { name: "LED".into(), folder: root.join("led"), restart: None }];
-        let pool = Arc::new(Pool::new(root.clone(), groups, false, &[]).unwrap());
+        let groups = vec![laterna_core::show_config::Group { name: "LED".into(), folder: root.join("led"), restart: None }];
+        let show = super::super::show::tests::show_in_memory(&root, groups).0;
         let view = Arc::new(Mutex::new(MeView { pgm: Some(("led/a b".into(), 1.0)), rate: 1.0, ..Default::default() }));
         let shared = WebContext {
             routing: Routing { mes: vec![], routes: Default::default(), show_file: None, devices: || vec![], wizard: None },
             setup: Default::default(),
             mes: vec![MeInfo { name: "LED".into(), size: (768, 256), view }],
-            pool,
+            show,
             active: Arc::new(AtomicUsize::new(0)),
             log: Arc::new(Mutex::new(Default::default())),
             edit_root: None,
@@ -995,7 +961,7 @@ pub mod tests {
         assert_eq!(s["reloadPgm"], false);
         assert_eq!(s["layout"]["order"], json!([]));
         assert_eq!(s["entries"][0]["cost"], Value::Null, "no cost before it ran");
-        shared.pool.set_cost("led/a b", laterna_algo_frametime::Cost { mean_ms: 2.0, ..Default::default() });
+        shared.show.costs.set("led/a b", laterna_algo_frametime::Cost { mean_ms: 2.0, ..Default::default() });
         assert_eq!(state(&shared, true)["entries"][0]["cost"]["live"], true, "measured just now: it runs");
         assert_eq!(s["mes"][0]["timing"], Value::Null);
         let w = Second { fps: 50.0, mean: laterna_algo_frametime::Times([1.0; laterna_algo_frametime::STAGES]), ..Default::default() };
@@ -1017,7 +983,7 @@ pub mod tests {
         // the pages share a build; one that changed something gets its own
         let (a, b) = (state_text(&shared, true, false), state_text(&shared, true, false));
         assert!(Arc::ptr_eq(&a, &b));
-        shared.pool.set_sel(Some("led/lt-x".into()));
+        shared.show.state.set_sel(Some("led/lt-x".into()));
         assert!(state_text(&shared, true, true).contains("\"sel\":\"led/lt-x\""));
         // the socket's messages: an action to the ME (no answer), a layout (an answer only when it is refused)
         let (tx, rx) = std::sync::mpsc::channel();
@@ -1043,12 +1009,12 @@ pub mod tests {
     #[ignore]
     fn state_cost() {
         let root = PathBuf::from(std::env::var("LATERNA_SHOW").unwrap());
-        let groups = std::fs::read_dir(&root).unwrap().flatten().filter(|e| e.path().is_dir()).map(|e| super::super::pool::Group { name: e.file_name().to_string_lossy().into(), folder: e.path(), restart: None }).collect();
+        let groups = std::fs::read_dir(&root).unwrap().flatten().filter(|e| e.path().is_dir()).map(|e| laterna_core::show_config::Group { name: e.file_name().to_string_lossy().into(), folder: e.path(), restart: None }).collect();
         let shared = WebContext {
             routing: Routing { mes: vec![], routes: Default::default(), show_file: None, devices: || vec![], wizard: None },
             setup: Default::default(),
             mes: vec![],
-            pool: Arc::new(Pool::new(root.clone(), groups, false, &[]).unwrap()),
+            show: super::super::show::tests::show_in_memory(&root, groups).0,
             active: Default::default(),
             log: Default::default(),
             edit_root: Some(root),
@@ -1061,30 +1027,6 @@ pub mod tests {
         for _ in 0..200 {
             len = state(&shared, true).to_string().len();
         }
-        println!("{} patches, {} bytes, {:.2} ms a build", shared.pool.entries().len(), len, t.elapsed().as_secs_f64() * 5.0);
-    }
-
-    #[test]
-    fn routing_saved_in_show_json() {
-        let dir = std::env::temp_dir().join(format!("cn-show-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let file = dir.join("show.json");
-        std::fs::write(&file, r#"{"buses": [{"name": "KEY", "folder": "k", "decklink": "0:1080p50:fillkey", "width": 1920}], "x": 1}"#).unwrap();
-        let routes = vec![Route::parse(&json!({"decklink": "1:1080p50:fill", "me": "KEY", "feed": "clean", "ftb": false}), None).unwrap()];
-        save_routes(&file, &routes, &Map::new()).unwrap();
-        let v: Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
-        assert_eq!(v["x"], 1);
-        assert_eq!(v["buses"][0], json!({"name": "KEY", "folder": "k", "width": 1920}));
-        assert_eq!(v["outputs"], json!([{"decklink": "1:1080p50:fill", "me": "KEY", "feed": "clean", "ftb": false}]));
-        // the output windows: one that is new or on another display, one that is gone
-        let read = || serde_json::from_str::<Value>(&std::fs::read_to_string(&file).unwrap()).unwrap();
-        let at1 = json!({"display": 1, "fullscreen": true});
-        save_routes(&file, &routes, &Map::from_iter([("KEY".to_string(), at1.clone())])).unwrap();
-        assert_eq!(read()["buses"][0]["window"], at1);
-        save_routes(&file, &routes, &Map::new()).unwrap();
-        assert_eq!(read()["buses"][0]["window"], at1, "not asked for: stays");
-        save_routes(&file, &routes, &Map::from_iter([("KEY".to_string(), Value::Null)])).unwrap();
-        assert!(read()["buses"][0].get("window").is_none());
-        let _ = std::fs::remove_dir_all(&dir);
+        println!("{} patches, {} bytes, {:.2} ms a build", shared.show.catalog.scenes().len(), len, t.elapsed().as_secs_f64() * 5.0);
     }
 }

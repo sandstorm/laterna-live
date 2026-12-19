@@ -11,7 +11,7 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use super::me::MeView;
-use super::pool::Pool;
+use super::show::Show;
 use super::{web, Action};
 use laterna_algo_frametime::{Cost, Load};
 
@@ -72,8 +72,8 @@ pub enum Next {
 }
 
 impl Measure {
-    pub fn new(me: usize, settings: Settings, pool: &Pool) -> Result<Measure, String> {
-        let ids: Vec<String> = pool.entries().iter().map(|e| e.id.clone()).filter(|id| settings.only.is_empty() || settings.only.iter().any(|o| id.contains(o.as_str()))).collect();
+    pub fn new(me: usize, settings: Settings, show: &Show) -> Result<Measure, String> {
+        let ids: Vec<String> = show.catalog.scenes().iter().map(|e| e.id.clone()).filter(|id| settings.only.is_empty() || settings.only.iter().any(|o| id.contains(o.as_str()))).collect();
         if ids.is_empty() {
             return Err(format!("measure: no patch matches {}", settings.only.join(", ")));
         }
@@ -98,7 +98,7 @@ impl Measure {
     }
 
     /// Called every UI frame with the ME's state.
-    pub fn step(&mut self, v: &MeView, pool: &Pool) -> Next {
+    pub fn step(&mut self, v: &MeView, show: &Show) -> Next {
         let Some(id) = self.ids.get(self.at).cloned() else { return Next::Done };
         if let Some(e) = &v.error {
             self.ids.truncate(self.at + 1);
@@ -121,7 +121,7 @@ impl Measure {
                 if on_air && v.loading.is_empty() && here(v.pvw.as_ref().map(|p| &p.0)) {
                     self.phase = Some(Phase::Settling(now));
                 } else if now - *since > LOAD_LIMIT || (!on_air && now - *since > Duration::from_secs(1) && v.loading.is_empty()) {
-                    let why = pool.note(&id).unwrap_or("did not go on air".into());
+                    let why = show.sources.note(&id).unwrap_or("did not go on air".into());
                     return self.finish(Err(why), String::new());
                 }
                 Next::Wait
@@ -134,10 +134,10 @@ impl Measure {
             }
             Some(Phase::Measuring(since, seconds, drops, samples)) => {
                 if v.drops.seconds_seen != *seconds {
-                    if let (Some(w), Some((cost, true))) = (&v.timing, pool.cost(&id)) {
+                    if let (Some(w), Some((cost, true))) = (&v.timing, show.costs.get(&id)) {
                         let mixer = w.gpu.iter().flatten().sum::<f32>() * w.fps;
                         let gpu = (cost.gpu_ms.unwrap_or(0.0) * cost.fps + mixer) / 1000.0;
-                        if let Some(load) = web::load(v, &cost, pool.cap(&id).fps, gpu) {
+                        if let Some(load) = web::load(v, &cost, show.state.per_frame().cap(&id).fps, gpu) {
                             samples.push(Sample { fps: cost.fps, dropped: v.drops.total - *drops, cost, load });
                         }
                     }

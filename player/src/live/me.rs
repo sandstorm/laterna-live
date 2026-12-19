@@ -1,4 +1,4 @@
-//! One switcher ME on its own thread: PGM and PVW from the show's source pool (pool.rs), AUTO / CUT /
+//! One switcher ME on its own thread: PGM and PVW from the show's scenes (sources shared between MEs: sources.rs), AUTO / CUT /
 //! FTB, its key layers, automix, its outputs (DeckLink, Syphon, the output window) and its own GL context.
 //! Every patch renders on a thread of its own (source_thread.rs): loading one never stalls the program; the ME mixes
 //! the newest frames and presents them. The show clock (clock.rs) paces the MEs together: the master ME advances
@@ -12,12 +12,11 @@
 //! web page shows all of it (`MeView::warnings`).
 //!
 //! Key layers (downstream keys, "keyN" in routes; the ME's "keys", default 2) lie over the program, after the
-//! PGM/PVW mix: any patch of the pool, keyed by its alpha (premultiplied), each with ON AIR (cut), AUTO (a fade
+//! PGM/PVW mix: any scene of the show, keyed by its alpha (premultiplied), each with ON AIR (cut), AUTO (a fade
 //! at its own rate) and TIE (it goes on or off with the next CUT / AUTO). FTB fades them too. The preview shows the
 //! keys that will be on after the next take.
 
 use std::collections::{HashMap, VecDeque};
-use std::path::PathBuf;
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -33,49 +32,15 @@ use super::slots::{Slots, SLOTS};
 use super::clock::{Clock, Tick};
 use crate::timing::{Lap, Stats};
 use laterna_algo_frametime::{self as timing, Stage, SwapDelay, Times};
-use super::pool::{Scene, Pool};
+use laterna_core::catalog::{key_by_name, Scene};
+use laterna_core::show_state::PerFrame;
+use super::show::MeParts;
+use super::sources::Ask;
 use super::source_thread::{catch, SourceThread, Status};
 use super::reopen::{Cards, Reopen};
 use super::route::{Feed, Route, Sink};
+pub use laterna_core::show_config::{MeConfig, MeSpec};
 use super::Action;
-
-/// An ME's settings (show.json, or `live`'s command line with --folder); unset: from the outputs / the show.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct MeConfig {
-    pub width: Option<i32>,
-    pub height: Option<i32>,
-    pub fps: Option<f64>,
-    /// its downstream key layers (default 2, at most MAX_KEYS)
-    pub keys: Option<usize>,
-}
-
-impl MeConfig {
-    /// From flags / show.json fields (as strings); a bad number is an error.
-    pub fn from_flags(f: &HashMap<String, String>) -> Result<MeConfig, String> {
-        fn num<T: std::str::FromStr>(f: &HashMap<String, String>, k: &str) -> Result<Option<T>, String> {
-            f.get(k).map(|v| v.parse().map_err(|_| format!("bad {}: {}", k, v))).transpose()
-        }
-        let c = MeConfig { width: num(f, "width")?, height: num(f, "height")?, fps: num(f, "fps")?, keys: num(f, "keys")? };
-        if c.keys.is_some_and(|k| k > MAX_KEYS) {
-            return Err(format!("keys: at most {}", MAX_KEYS));
-        }
-        if c.width.is_some_and(|w| w <= 0) || c.height.is_some_and(|h| h <= 0) || c.fps.is_some_and(|f| f <= 0.0) {
-            return Err("width, height and fps are positive".into());
-        }
-        Ok(c)
-    }
-}
-
-/// What an ME is: a name, its settings and the outputs routed to it (route.rs).
-pub struct MeSpec {
-    pub name: String,
-    /// its own folder, in shows from before the source pool (a group of the pool; its layout.json is merged)
-    pub folder: Option<PathBuf>,
-    pub config: MeConfig,
-    pub routes: Vec<Route>,
-    /// an output window (HDMI) for this ME at start: (display, fullscreen)
-    pub window: Option<(Option<usize>, bool)>,
-}
 
 /// Opens the outputs of these routes (none of them a window), in their order (main.rs; the DeckLink devices of
 /// one call start on the same frame).
@@ -138,7 +103,7 @@ pub struct MeSettings {
     pub fps: f64,
     /// swaps of the output window wait for the display (and pace the ME)
     pub vsync: bool,
-    pub pool: Arc<Pool>,
+    pub show: MeParts,
     pub clock: Arc<Clock>,
     /// this ME advances the show clock (else it waits for its ticks)
     pub master: bool,
@@ -209,7 +174,7 @@ impl OutSurface {
 
 pub enum Cmd {
     Act(Action),
-    /// an action naming the patch with this id (resolved here: pool indexes change with a rescan)
+    /// an action naming the patch with this id (resolved here: catalog indexes change with a rescan)
     ActOn(String, Action),
     /// a patch was saved in the editor: its id ("pgm:" first: reload it on air too)
     Saved(String),
@@ -230,8 +195,6 @@ pub enum Cmd {
 /// the stages whose GPU time an ME measures
 const GPU_STAGES: [Stage; 3] = [Stage::Compose, Stage::Outputs, Stage::Multiview];
 
-/// key layers an ME can have
-pub const MAX_KEYS: usize = 8;
 
 /// What the UI shows of a downstream key.
 #[derive(Clone, Default)]
@@ -249,7 +212,7 @@ pub struct KeyLayerView {
 /// What the UI shows of an ME (the ME thread writes it every frame).
 #[derive(Clone, Default)]
 pub struct MeView {
-    /// the selected pool entry
+    /// the selected scene (catalog index)
     pub sel: usize,
     pub pgm: Option<(String, f64)>,
     pub pvw: Option<(String, f64, bool)>,
@@ -293,7 +256,7 @@ pub struct MeView {
 
 impl MeView {
     /// What is on program and preview, once nothing is loading (None: not settled, or both black).
-    pub fn on(&self) -> Option<super::pool::LastOn> {
+    pub fn on(&self) -> Option<laterna_core::show_state::LastOn> {
         let on = (self.pgm.as_ref().map(|p| p.0.clone()), self.pvw.as_ref().map(|p| p.0.clone()));
         (self.loading.is_empty() && on != (None, None)).then_some(on)
     }
@@ -609,9 +572,11 @@ struct Me {
     loading: Vec<(Arc<SourceThread>, Dest)>,
     /// the program was saved in the editor while on air: loaded again once it is back on preview
     pgm_stale: bool,
-    pool: Arc<Pool>,
-    /// the pool's entries as of this frame
+    show: MeParts,
+    /// the scenes as of this frame
     entries: Arc<Vec<Scene>>,
+    /// what this frame reads of the show's state (caps, scales, restart)
+    per_frame: Arc<PerFrame>,
     clock: Arc<Clock>,
     master: bool,
     reader: usize,
@@ -637,7 +602,7 @@ struct Me {
     crashed: Option<(String, Instant)>,
     /// frames in a row that crashed
     crashes: u32,
-    /// crashed patches already reported to the pool
+    /// crashed scenes already noted (sources.rs)
     noted: Vec<String>,
     /// the patches whose frame is stuck (logged)
     stuck: Vec<String>,
@@ -750,7 +715,8 @@ impl Me {
         let clocked = outputs.iter().any(|(_, o)| o.frame_rate().is_some());
         let fps = outputs.iter().find_map(|(_, o)| o.frame_rate()).unwrap_or(s.fps);
         let keys = spec.config.keys.unwrap_or(2);
-        let entries = s.pool.entries();
+        let entries = s.show.catalog.scenes();
+        let per_frame = s.show.state.per_frame();
         let mut b = Me {
             pgm: None,
             pvw: None,
@@ -759,8 +725,9 @@ impl Me {
             keys: (0..keys).map(|_| KeyLayer::default()).collect(),
             loading: vec![],
             pgm_stale: false,
-            pool: s.pool,
+            show: s.show,
             entries,
+            per_frame,
             clock: s.clock,
             master: s.master,
             reader: s.reader,
@@ -835,7 +802,7 @@ impl Me {
     /// Program and preview as they were when the show last ran. The first time (or if those patches are gone): black
     /// on program, the first background on preview. Keys and FTB start off.
     fn power_up(&mut self) {
-        if let Some((pgm, pvw)) = self.pool.last_on(&self.name) {
+        if let Some((pgm, pvw)) = self.show.state.last_on(&self.name) {
             // the program first: it lands first, so a patch on both is one running copy
             for (id, dest) in [(pgm, Dest::Pgm), (pvw, Dest::Pvw { reloaded: false })] {
                 if let Some(i) = id.and_then(|id| self.index_of(&id)) {
@@ -844,7 +811,7 @@ impl Me {
             }
         }
         if self.loading.is_empty() {
-            self.cue(self.entries.iter().position(|e| !super::pool::key_by_name(&e.name)).unwrap_or(0));
+            self.cue(self.entries.iter().position(|e| !key_by_name(&e.name)).unwrap_or(0));
         }
     }
 
@@ -865,7 +832,8 @@ impl Me {
                 self.clock.wait_after(self.tick.n, Duration::from_secs_f64(period))
             };
             self.lap.mark(&mut self.times, Stage::Clock);
-            self.entries = self.pool.entries();
+            self.entries = self.show.catalog.scenes();
+            self.per_frame = self.show.state.per_frame();
             let guard = self.gl.turn();
             self.lap.mark(&mut self.times, Stage::Turn);
             match catch(|| self.commands(&rx)) {
@@ -1055,7 +1023,7 @@ impl Me {
         self.crashed = Some((e, Instant::now()));
     }
 
-    /// What is wrong now (BusView::warnings); a patch that crashed is noted in the pool once (its button's dot).
+    /// What is wrong now (BusView::warnings); a patch that crashed is noted once (sources.rs) (its button's dot).
     fn warnings(&mut self) -> Vec<String> {
         let mut crashed: Vec<(String, String)> = vec![];
         let mut stuck: Vec<String> = vec![];
@@ -1068,7 +1036,7 @@ impl Me {
             }
         }
         for (n, e) in crashed.iter().filter(|(n, _)| !self.noted.contains(n)) {
-            self.pool.set_note(n, Some(e.clone()));
+            self.show.sources.set_note(n, Some(e.clone()));
         }
         self.noted = crashed.iter().map(|(n, _)| n.clone()).collect();
         for n in stuck.iter().filter(|n| !self.stuck.contains(n)) {
@@ -1088,7 +1056,7 @@ impl Me {
         v
     }
 
-    /// The sources' cost of the last second to the pool (the page shows it on their buttons).
+    /// The sources' cost of the last second (costs.rs) (the page shows it on their buttons).
     /// The output window's display sets this ME's pace (its swap waits for the refresh).
     fn vsynced(&self) -> bool {
         self.master && self.window.is_some() && self.vsync && !self.clocked && (self.linked || self.swap_ms > 2.0)
@@ -1152,7 +1120,7 @@ impl Me {
     fn publish_costs(&self) {
         for s in [&self.pgm, &self.pvw].into_iter().flatten().chain(self.keys.iter().filter_map(|d| d.src.as_ref())) {
             if let Some(c) = s.cost() {
-                self.pool.set_cost(&s.name, c);
+                self.show.costs.set(&s.name, c);
             }
         }
     }
@@ -1194,7 +1162,8 @@ impl Me {
         // restart on take: the fresh copy waits at its first frame until the take
         let held = matches!(dest, Dest::RestartCopy | Dest::RestartCopyKey(_));
         self.loading.retain(|(_, d)| !d.same_place(dest));
-        match self.pool.source(&e, (self.width, self.height), fresh, held, self.group, self.log.clone(), self.tag.clone()) {
+        let ask = Ask { scene: &e, size: (self.width, self.height), scale: self.per_frame.scale(&e.id), fresh, held };
+        match self.show.sources.source(ask, self.group, self.log.clone(), self.tag.clone()) {
             Ok(s) => self.loading.push((s, dest)),
             Err(err) => self.say(format!("{}: {}", e.id, err)),
         }
@@ -1216,10 +1185,10 @@ impl Me {
             let (s, dest) = self.loading.remove(k);
             if let Status::Failed(err) = status {
                 self.say(format!("{}: {}", s.name, err));
-                self.pool.set_note(&s.name, Some(err));
+                self.show.sources.set_note(&s.name, Some(err));
                 continue;
             }
-            self.pool.set_note(&s.name, s.load_note());
+            self.show.sources.set_note(&s.name, s.load_note());
             match dest {
                 Dest::Pvw { reloaded } => {
                     if runs(&self.pgm, &s.name) {
@@ -1324,7 +1293,7 @@ impl Me {
     /// while the key is off air, loads in the background and waits at its first frame; the take puts it on air
     /// (`take_fresh`, `start_keys`). Preview shows the patch running meanwhile. Once a frame.
     fn arm(&mut self) {
-        let restarts = |b: &Me, s: &Option<Arc<SourceThread>>| s.as_ref().and_then(|s| b.index_of(&s.name)).filter(|&i| b.pool.restart(&b.entries[i]));
+        let restarts = |b: &Me, s: &Option<Arc<SourceThread>>| s.as_ref().and_then(|s| b.index_of(&s.name)).filter(|&i| b.per_frame.restart(&b.entries[i], b.show.catalog.groups()));
         if self.auto.is_none() {
             match restarts(self, &self.pvw) {
                 Some(i) => {
@@ -1360,10 +1329,10 @@ impl Me {
     /// A patch whose render scale changed (setup, ⚙) is loaded again at that size where it is; a waiting fresh copy
     /// is made again. Once a frame.
     fn rescale(&mut self) {
-        let stale = |b: &Me, s: &Option<Arc<SourceThread>>| s.as_ref().filter(|s| s.scale != b.pool.scale(&s.name)).map(|s| (s.name.clone(), b.pool.scale(&s.name)));
+        let stale = |b: &Me, s: &Option<Arc<SourceThread>>| s.as_ref().filter(|s| s.scale != b.per_frame.scale(&s.name)).map(|s| (s.name.clone(), b.per_frame.scale(&s.name)));
         // only what is wanted now counts as asked for (half, full, half again: loaded again)
-        let pool = self.pool.clone();
-        self.rescaled.retain(|(n, sc)| pool.scale(n) == *sc);
+        let pf = self.per_frame.clone();
+        self.rescaled.retain(|(n, sc)| pf.scale(n) == *sc);
         let mut todo: Vec<(String, super::source_thread::RenderScale, Dest)> = vec![];
         if let Some((n, sc)) = stale(self, &self.pgm) {
             todo.push((n, sc, Dest::Pgm));
@@ -1442,8 +1411,8 @@ impl Me {
             Some(n) => (n, true),
             None => (name, false),
         };
-        if self.index_of(name).is_none() && self.pool.rescan().is_ok() {
-            self.entries = self.pool.entries();
+        if self.index_of(name).is_none() && self.show.catalog.rescan().is_ok() {
+            self.entries = self.show.catalog.scenes();
         }
         let Some(i) = self.index_of(name) else { return };
         for k in 0..self.keys.len() {
@@ -1578,9 +1547,9 @@ impl Me {
             Action::RateDown => self.rate = (self.rate - 0.25).max(0.0),
             Action::Rescan => {
                 let cur = self.entries.get(self.sel).map(|e| e.id.clone());
-                match self.pool.rescan() {
+                match self.show.catalog.rescan() {
                     Ok(n) => {
-                        self.entries = self.pool.entries();
+                        self.entries = self.show.catalog.scenes();
                         self.sel = cur.and_then(|c| self.index_of(&c)).unwrap_or(0);
                         self.say(format!("{} patches", n));
                     }
@@ -1641,7 +1610,7 @@ impl Me {
     /// What automix does now, if it is on and it is time.
     fn automix_step(&mut self) -> Option<Action> {
         let mut m = self.automix.take()?;
-        let now = self.pool.beat.now(self.pool.beat.time());
+        let now = self.show.beat.now(self.show.beat.time());
         let loading = self.loading.iter().any(|(_, d)| matches!(d, Dest::Pvw { .. }));
         let other = self.pvw.as_ref().is_some_and(|v| self.pgm.as_ref().is_none_or(|g| g.name != v.name));
         let sees = Sees {
@@ -1665,11 +1634,10 @@ impl Me {
 
     /// A random background for automix: one with a PVW button on this ME, none of the last few.
     fn another_background(&mut self, n: usize) -> Option<usize> {
-        let layout = self.pool.layout();
         if let Some(p) = &self.pgm {
             self.recent.push_back(p.name.clone());
         }
-        let mut of: Vec<usize> = (0..self.entries.len()).filter(|&i| super::layers::visible(&layout, &self.name, "pvw", &self.entries[i])).collect();
+        let mut of: Vec<usize> = self.show.state.read(|s| (0..self.entries.len()).filter(|&i| s.visible(&self.name, "pvw", &self.entries[i])).collect());
         while self.recent.len() > 4.min(of.len().saturating_sub(1)) {
             self.recent.pop_front();
         }
@@ -1932,7 +1900,7 @@ impl Me {
         let period = 1.0 / self.fps_cfg.max(1.0);
         let pvw_due = self.auto.is_some() || dt <= 1.25 * period || self.frame % 4 == 0;
         // on air every frame (or as capped); behind: off-air keys like the preview
-        let tick = |s: &Arc<SourceThread>| s.tick(self.tick, self.pool.cap(&s.name));
+        let tick = |s: &Arc<SourceThread>| s.tick(self.tick, self.per_frame.cap(&s.name));
         if let Some(s) = &self.pgm {
             tick(s);
         }
@@ -2242,7 +2210,7 @@ mod tests {
             let dir = out.join(name);
             let routes = vec![route(Sink::Syphon(name.into())), route(Sink::Png(dir.to_string_lossy().into_owned(), frames.clone()))];
             let config = MeConfig { width: Some(32), height: Some(18), ..Default::default() };
-            let settings = MeSettings { rate: 1.0, automix: false, fps: 10.0, vsync: false, pool: test_pool(), clock: Default::default(), master: true, reader: 0 };
+            let settings = MeSettings { rate: 1.0, automix: false, fps: 10.0, vsync: false, show: test_show().for_me(), clock: Default::default(), master: true, reader: 0 };
             let spec = MeSpec { name: "A".into(), folder: None, config, routes: routes.clone(), window: None };
             let a = start(spec, gl.share_group(), settings, png_outputs, Default::default(), true).unwrap();
             std::thread::sleep(Duration::from_millis(1000));
@@ -2315,7 +2283,7 @@ mod tests {
         let gl = Context::new(16, 16).unwrap();
         let config = MeConfig { width: Some(32), height: Some(18), ..Default::default() };
         let log: Log = Default::default();
-        let settings = MeSettings { rate: 1.0, automix: false, fps: 10.0, vsync: false, pool: test_pool(), clock: Default::default(), master: true, reader: 0 };
+        let settings = MeSettings { rate: 1.0, automix: false, fps: 10.0, vsync: false, show: test_show().for_me(), clock: Default::default(), master: true, reader: 0 };
         let spec = MeSpec { name: "A".into(), folder: None, config, routes: routes.clone(), window: None };
         let a = start(spec, gl.share_group(), settings, cards, log.clone(), true).unwrap();
         let mes = vec![("A".to_string(), a.sender())];
@@ -2358,14 +2326,12 @@ mod tests {
         drop(a);
     }
 
-    /// The bauchbinde patches as one group, in a show root of their own (no layout.json: the show's own one,
-    /// made on the web page, does not change the tests).
-    fn test_pool() -> Arc<Pool> {
-        let root = std::env::temp_dir().join(format!("cn-pool-root-{}", std::process::id()));
-        let _ = std::fs::create_dir_all(&root);
-        let video = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../shows/bauchbinde/video");
-        let groups = vec![super::super::pool::Group { name: "video".into(), folder: video, restart: None }];
-        Arc::new(Pool::new(root, groups, false, &[]).unwrap())
+    /// The bauchbinde patches as one group, the state in memory (the show's own state.json, made on the web page, does
+    /// not change the tests).
+    fn test_show() -> super::super::show::Show {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../shows/bauchbinde");
+        let groups = vec![laterna_core::show_config::Group { name: "video".into(), folder: root.join("video"), restart: None }];
+        super::super::show::tests::show_in_memory(&root, groups).0
     }
 
     fn count(dir: &std::path::Path) -> usize {
@@ -2377,10 +2343,10 @@ mod tests {
     #[test]
     fn key_plays_its_out_animation() {
         let _gl = gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        let pool = test_pool();
-        let e = pool.entries().iter().find(|e| e.name.contains("-lt-")).cloned().unwrap();
+        let pool = test_show();
+        let e = pool.catalog.scenes().iter().find(|e| e.name.contains("-lt-")).cloned().unwrap();
         let gl = Context::new(16, 16).unwrap();
-        let src = pool.source(&e, (32, 18), true, false, gl.share_group(), Default::default(), String::new()).unwrap();
+        let src = pool.sources.source(Ask { scene: &e, size: (32, 18), scale: Default::default(), fresh: true, held: false }, gl.share_group(), Default::default(), String::new()).unwrap();
         let mut d = KeyLayer { src: Some(src.clone()), on: true, level: 1.0, ..Default::default() };
         let until = Instant::now() + Duration::from_secs(5);
         while src.status() != super::super::source_thread::Status::Ready && Instant::now() < until {
@@ -2418,11 +2384,11 @@ mod tests {
     }
 
     /// A running ME takes a new routing: an output moves to another ME (closed there first), one is added. Two MEs
-    /// on one show clock (A drives it, B follows) and one pool.
+    /// on one show clock (A drives it, B follows) and one show.
     #[test]
     fn reroute_moves_outputs_between_mes() {
         let _gl = gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        let pool = test_pool();
+        let pool = test_show();
         let clock = Arc::new(Clock::default());
         let out = std::env::temp_dir().join(format!("cn-reroute-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&out);
@@ -2431,7 +2397,7 @@ mod tests {
         let gl = Context::new(16, 16).unwrap();
         let log: Log = Default::default();
         let config = MeConfig { width: Some(32), height: Some(18), ..Default::default() };
-        let settings = |reader: usize| MeSettings { rate: 1.0, automix: false, fps: 30.0, vsync: false, pool: pool.clone(), clock: clock.clone(), master: reader == 0, reader };
+        let settings = |reader: usize| MeSettings { rate: 1.0, automix: false, fps: 30.0, vsync: false, show: pool.for_me(), clock: clock.clone(), master: reader == 0, reader };
         let spec = |name: &str, routes| MeSpec { name: name.into(), folder: None, config: config.clone(), routes, window: None };
         let a = start(spec("A", vec![png("one", "A", Feed::Program)]), gl.share_group(), settings(0), png_outputs, log.clone(), true).unwrap();
         let b = start(spec("B", vec![]), gl.share_group(), settings(1), png_outputs, log.clone(), true).unwrap();
@@ -2475,13 +2441,13 @@ mod tests {
     #[test]
     fn starts_as_it_was() {
         let _gl = gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        let pool = test_pool();
-        let ids: Vec<String> = pool.entries().iter().map(|e| e.id.clone()).collect();
+        let pool = test_show();
+        let ids: Vec<String> = pool.catalog.scenes().iter().map(|e| e.id.clone()).collect();
         let gl = Context::new(16, 16).unwrap();
         for (pgm, pvw) in [(0, 1), (1, 1)] {
             let want = (Some(ids[pgm].clone()), Some(ids[pvw].clone()));
-            pool.set_last_on("A", want.clone());
-            let settings = MeSettings { rate: 1.0, automix: false, fps: 30.0, vsync: false, pool: pool.clone(), clock: Default::default(), master: true, reader: 0 };
+            pool.state.set_last_on("A", want.clone());
+            let settings = MeSettings { rate: 1.0, automix: false, fps: 30.0, vsync: false, show: pool.for_me(), clock: Default::default(), master: true, reader: 0 };
             let spec = MeSpec { name: "A".into(), folder: None, config: MeConfig { width: Some(32), height: Some(18), ..Default::default() }, routes: vec![], window: None };
             let a = start(spec, gl.share_group(), settings, png_outputs, Default::default(), false).unwrap();
             let until = Instant::now() + Duration::from_secs(20);
@@ -2508,15 +2474,15 @@ mod tests {
     #[test]
     fn mes_share_a_source() {
         let _gl = gl::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        let pool = test_pool();
-        let key = pool.entries().iter().position(|e| e.name.contains("-lt-")).unwrap();
-        let id = pool.entries()[key].id.clone();
-        assert!(pool.restart(&pool.entries()[key]));
+        let pool = test_show();
+        let key = pool.catalog.scenes().iter().position(|e| e.name.contains("-lt-")).unwrap();
+        let id = pool.catalog.scenes()[key].id.clone();
+        assert!(pool.state.per_frame().restart(&pool.catalog.scenes()[key], pool.catalog.groups()));
         let clock = Arc::new(Clock::default());
         let gl = Context::new(16, 16).unwrap();
         let log: Log = Default::default();
         let config = MeConfig { width: Some(32), height: Some(18), keys: Some(3), ..Default::default() };
-        let settings = |reader: usize| MeSettings { rate: 0.1, automix: false, fps: 30.0, vsync: false, pool: pool.clone(), clock: clock.clone(), master: reader == 0, reader };
+        let settings = |reader: usize| MeSettings { rate: 0.1, automix: false, fps: 30.0, vsync: false, show: pool.for_me(), clock: clock.clone(), master: reader == 0, reader };
         let spec = |name: &str| MeSpec { name: name.into(), folder: None, config: config.clone(), routes: vec![], window: None };
         let a = start(spec("A"), gl.share_group(), settings(0), png_outputs, log.clone(), true).unwrap();
         let b = start(spec("B"), gl.share_group(), settings(1), png_outputs, log.clone(), true).unwrap();
@@ -2528,7 +2494,7 @@ mod tests {
         assert_eq!(view(&a).len(), 3, "three key layers");
         assert_eq!(view(&a)[2].src.as_deref(), Some(id.as_str()));
         assert_eq!(view(&b)[2].src.as_deref(), Some(id.as_str()));
-        assert_eq!(pool.live_sources(&id), 1, "one source for both MEs (the fresh copies are their own)");
+        assert_eq!(pool.sources.live_sources(&pool.catalog.find(&id).unwrap().file), 1, "one source for both MEs (the fresh copies are their own)");
         for h in [&a, &b] {
             h.send(Cmd::Act(Action::KeyCut(2)));
         }
@@ -2554,8 +2520,8 @@ mod tests {
         std::thread::sleep(Duration::from_millis(300));
         assert!(clock.now() > t0, "A drives the show clock");
         // a PGM button changes only the program: the patch on preview goes on air and stays on preview
-        let bg = pool.entries().iter().position(|e| !e.name.contains("-lt-")).unwrap();
-        let bg_id = pool.entries()[bg].id.clone();
+        let bg = pool.catalog.scenes().iter().position(|e| !e.name.contains("-lt-")).unwrap();
+        let bg_id = pool.catalog.scenes()[bg].id.clone();
         let rows = |h: &MeHandle| {
             let v = h.view.lock().unwrap();
             (v.pgm.as_ref().map(|p| p.0.clone()), v.pvw.as_ref().map(|p| p.0.clone()))
@@ -2569,7 +2535,7 @@ mod tests {
         std::thread::sleep(Duration::from_millis(1200));
         assert_eq!(rows(&a), (Some(id.clone()), Some(bg_id.clone())), "preview untouched");
         // the page names the patch by id: a stale index does not matter
-        let third = pool.entries().iter().find(|e| e.id != id && e.id != bg_id).unwrap().id.clone();
+        let third = pool.catalog.scenes().iter().find(|e| e.id != id && e.id != bg_id).unwrap().id.clone();
         a.send(Cmd::ActOn(third.clone(), Action::CueIndex(usize::MAX)));
         std::thread::sleep(Duration::from_millis(800));
         assert_eq!(rows(&a).1, Some(third.clone()));

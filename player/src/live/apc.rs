@@ -2,7 +2,7 @@
 //!
 //! The 8 × 8 pads, top to bottom (fixed: rows never move up when an ME has fewer keys), the columns the ME's
 //! patches as the control page shows them (the first 8 of the layer):
-//!   row 0   the layer (layers.rs): which patches the columns are
+//!   row 0   the layer (laterna_core::layers): which patches the columns are
 //!   row 1   SEL (blue): the patch whose controls the faders move; a press on a pad of rows 2 to 5 selects it too
 //!   row 2-3 KEY 1, KEY 2: arm / disarm the patch as that key (armed blinks); CUT or AUTO takes it
 //!   row 4   PGM: straight on air
@@ -32,8 +32,10 @@ use midir::{MidiInput, MidiInputConnection, MidiOutput, MidiOutputConnection};
 use serde_json::{json, Value};
 
 use super::me::MeView;
-use super::layers::{layers, visible, Slots};
-use super::pool::{Scene, Pool, PRESETS};
+use laterna_core::catalog::Scene;
+use laterna_core::layers::{layers, Slots};
+use laterna_core::show_state::{ShowState, PRESETS};
+use super::show::Show;
 use super::web::WebAct;
 use super::Action;
 
@@ -136,10 +138,10 @@ impl Drop for Handle {
 }
 
 /// Looks for the device (now and every two seconds) and runs it.
-pub fn start(mes: Vec<Me>, active: Arc<AtomicUsize>, pool: Arc<Pool>, acts: Sender<WebAct>, say: impl Fn(String) + Send + 'static) -> Handle {
+pub fn start(mes: Vec<Me>, active: Arc<AtomicUsize>, show: Show, acts: Sender<WebAct>, say: impl Fn(String) + Send + 'static) -> Handle {
     let stop = Arc::new(AtomicBool::new(false));
     let view = Arc::new(Mutex::new(View::default()));
-    let mut s = Surface { mes, active, pool, acts, view: view.clone(), shift: false, held: None, stored: None, faders: Default::default(), bound: None, leds: HashMap::new() };
+    let mut s = Surface { mes, active, show, acts, view: view.clone(), shift: false, held: None, stored: None, faders: Default::default(), bound: None, leds: HashMap::new() };
     let st = stop.clone();
     let thread = std::thread::Builder::new()
         .name("apc".into())
@@ -264,8 +266,8 @@ struct Snapshot {
     layers: Slots,
     /// the one shown
     layer: usize,
-    layout: Value,
-    /// the SEL patch (the pool's, shared with the page)
+    state: ShowState,
+    /// the SEL scene (shared with the page)
     sel: Option<String>,
 }
 
@@ -279,7 +281,7 @@ impl Snapshot {
     }
     /// a patch's button on a row ("pvw", "pgm", "dsk1"…) is shown on this ME (as the page decides it)
     fn visible(&self, row: &str, e: &Scene) -> bool {
-        visible(&self.layout, &self.me_name, row, e)
+        self.state.visible(&self.me_name, row, e)
     }
     fn sel_id(&self) -> Option<String> {
         self.sel.clone()
@@ -299,7 +301,7 @@ fn preset_note(slot: usize) -> u8 {
 struct Surface {
     mes: Vec<Me>,
     active: Arc<AtomicUsize>,
-    pool: Arc<Pool>,
+    show: Show,
     acts: Sender<WebAct>,
     view: Arc<Mutex<View>>,
     shift: bool,
@@ -334,21 +336,21 @@ impl Surface {
         }
         let me = self.active.load(Ordering::Relaxed).min(self.mes.len() - 1);
         let view = self.mes[me].view.lock().unwrap().clone();
-        let entries = self.pool.entries();
-        let layout = self.pool.layout();
+        let entries = self.show.catalog.scenes();
+        let state = self.show.state.read(|s| s.clone());
         let me_name = self.mes[me].name.clone();
-        let layers = layers(&layout, &me_name, &entries, view.keys.len());
-        let layer = self.pool.layer(&me_name);
-        let sel = self.pool.sel().filter(|id| entries.iter().any(|e| &e.id == id));
-        Some(Snapshot { me, me_name, view, entries, layers, layer, layout, sel })
+        let layers = layers(&state, &me_name, &entries, view.keys.len());
+        let layer = self.show.state.layer(&me_name);
+        let sel = state.sel.clone().filter(|id| entries.iter().any(|e| &e.id == id));
+        Some(Snapshot { me, me_name, view, entries, layers, layer, state, sel })
     }
 
     /// the fader targets of the SEL patch (up to 8) and the brightness
     fn targets(&self, s: &Snapshot) -> Vec<Option<Target>> {
         let mut t: Vec<Option<Target>> = vec![None; FADERS];
         if let Some(id) = s.sel_id() {
-            let (values, hues) = (self.pool.values(&id), self.pool.hues(&id));
-            let ranged = self.pool.param_defs(&id).into_iter().filter_map(|p| match p.kind {
+            let (values, hues) = (self.show.state.values(&id), self.show.controls.hues(&id));
+            let ranged = self.show.controls.param_defs(&id).into_iter().filter_map(|p| match p.kind {
                 ParamKind::Float { min: Some(min), max: Some(max) } if max > min => {
                     let value = values.get(&p.name).and_then(|v| v.as_f64()).or(p.default.as_f64()).unwrap_or(min);
                     Some(Target::Param { id: id.clone(), name: p.name, label: p.label, min, max, value })
@@ -384,8 +386,8 @@ impl Surface {
         }
         // let go before it stored: recall
         if let Some((slot, id, _)) = self.held.take_if(|h| preset_note(h.0) == note) {
-            if self.pool.presets(&id)[slot] {
-                self.pool.recall_preset(&id, slot + 1);
+            if self.show.state.presets(&id)[slot] {
+                self.show.controls.recall_preset(&id, slot + 1);
             }
         }
     }
@@ -398,7 +400,7 @@ impl Surface {
             0..=63 => self.pad(&s, 7 - note as usize / 8, note as usize % 8),
             n if n == CUT => self.act(me, Action::Cut, None),
             n if n == AUTO => self.act(me, Action::Auto, None),
-            n if n == TAP => self.pool.beat.tap(),
+            n if n == TAP => self.show.beat.tap(),
             n if (SCENE..SCENE + MES).contains(&n) => {
                 let k = (n - SCENE) as usize;
                 if k < self.mes.len() {
@@ -412,7 +414,7 @@ impl Surface {
                         self.act(me, Action::KeyAuto(k), None);
                     }
                 } else if let Some(Target::Param { id, name, .. } | Target::Hue { id, name, .. }) = &self.targets(&s)[k] {
-                    self.pool.next_anim(id, name);
+                    self.show.controls.next_anim(id, name);
                 }
             }
             _ => {}
@@ -420,7 +422,7 @@ impl Surface {
     }
 
     fn store(&mut self, id: &str, slot: usize) {
-        self.pool.store_preset(id, slot + 1);
+        self.show.controls.store_preset(id, slot + 1);
         self.stored = Some((slot, Instant::now()));
     }
 
@@ -436,7 +438,7 @@ impl Surface {
             if let Some(id) = s.sel_id() {
                 let slot = (row - ROW_PRESETS) * PRESET_COLS + col;
                 if col == PRESET_COLS {
-                    if row == ROW_PRESETS { self.pool.randomize(&id) } else { self.pool.reset(&id) }
+                    if row == ROW_PRESETS { self.show.controls.randomize(&id) } else { self.show.controls.reset(&id) }
                 } else if self.shift {
                     self.store(&id, slot);
                 } else {
@@ -446,16 +448,16 @@ impl Surface {
             return;
         }
         if row == ROW_LAYER {
-            return self.pool.set_layer(&s.me_name, col);
+            return self.show.state.set_layer(&s.me_name, col);
         }
         let Some(i) = s.at(col) else { return };
         let e = &s.entries[i];
         let id = Some(e.id.clone());
         // switching selects, as on the page
-        let select = || self.pool.set_sel(id.clone());
+        let select = || self.show.state.set_sel(id.clone());
         match row {
             // SEL: the shared one (the page's strip follows); again: none
-            ROW_SEL => self.pool.set_sel(if s.sel == id { None } else { id }),
+            ROW_SEL => self.show.state.set_sel(if s.sel == id { None } else { id }),
             r if (ROW_KEY..ROW_KEY + KEY_ROWS).contains(&r) => {
                 let k = r - ROW_KEY;
                 if k < s.keys() && s.visible(&format!("dsk{}", k + 1), e) {
@@ -499,8 +501,8 @@ impl Surface {
         }
         f.set = Some((hw, Instant::now()));
         match t {
-            Target::Param { id, name, min, max, .. } => self.pool.set_param(id, name, json!(min + hw * (max - min))),
-            Target::Hue { id, name, .. } => self.pool.set_hue(id, name, hw),
+            Target::Param { id, name, min, max, .. } => self.show.controls.set_param(id, name, json!(min + hw * (max - min))),
+            Target::Hue { id, name, .. } => self.show.controls.set_hue(id, name, hw),
             Target::Brightness(_) => self.act(s.me, Action::Brightness(hw as f32), None),
         }
     }
@@ -551,7 +553,7 @@ impl Surface {
     fn leds_of(&self, s: &Snapshot) -> Vec<(u8, (u8, u8))> {
         let mut out = vec![];
         let v = &s.view;
-        let presets = s.sel_id().map(|id| self.pool.presets(&id)).unwrap_or([false; PRESETS]);
+        let presets = s.sel_id().map(|id| self.show.state.presets(&id)).unwrap_or([false; PRESETS]);
         for row in 0..8 {
             for col in 0..8 {
                 let note = pad_note(row, col);
@@ -606,11 +608,11 @@ impl Surface {
             (CUT, btn(v.pvw.is_some(), false)),
             (AUTO, btn(v.pvw.is_some(), v.mix.is_some())),
             // lit on the beat
-            (TAP, btn(self.pool.beat.now(self.pool.beat.time()).beat.is_some_and(|b| b.rem_euclid(1.0) < 0.3), false)),
+            (TAP, btn(self.show.beat.now(self.show.beat.time()).beat.is_some_and(|b| b.rem_euclid(1.0) < 0.3), false)),
         ]);
         out.extend((0..MES).map(|k| (SCENE + k, btn(k as usize == s.me, false))));
         out.extend((SCENE + MES..SCENE + 8).filter(|n| ![CUT, AUTO, TAP].contains(n)).map(|n| (n, (0, 0))));
-        let follows = s.sel_id().map(|id| self.pool.follows(&id)).unwrap_or_default();
+        let follows = s.sel_id().map(|id| self.show.state.follows(&id)).unwrap_or_default();
         for (k, t) in self.targets(s).iter().take(8).enumerate() {
             let led = match t {
                 _ if self.shift => key(k),
@@ -639,7 +641,7 @@ pub mod tests {
         Scene { id: id.into(), name: id.rsplit('/').next().unwrap().into(), group: 0, file: PathBuf::new() }
     }
 
-    /// A surface on a pool of two shaders (each with a "level" slider), one ME with two key layers.
+    /// A surface on a show of two shaders (each with a "level" slider), one ME with two key layers.
     fn surface(tag: &str) -> (Surface, std::sync::mpsc::Receiver<WebAct>, Arc<Mutex<MeView>>, PathBuf) {
         let root = std::env::temp_dir().join(format!("cn-apc-{}-{}", tag, std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
@@ -648,14 +650,14 @@ pub mod tests {
             std::fs::write(root.join("sh").join(n).join("x.fs"), r#"/*{"ISFVSN": "2", "INPUTS": [{"NAME": "level", "TYPE": "float", "DEFAULT": 0.0, "MIN": 0.0, "MAX": 2.0}, {"NAME": "tint", "TYPE": "color", "DEFAULT": [0, 1, 0, 1]}]}*/
 void main() { gl_FragColor = vec4(level); }"#).unwrap();
         }
-        let groups = vec![super::super::pool::Group { name: "sh".into(), folder: root.join("sh"), restart: None }];
-        let pool = Arc::new(Pool::new(root.clone(), groups, false, &[]).unwrap());
+        let groups = vec![laterna_core::show_config::Group { name: "sh".into(), folder: root.join("sh"), restart: None }];
+        let show = super::super::show::tests::show_in_memory(&root, groups).0;
         let view = Arc::new(Mutex::new(MeView { brightness: 1.0, keys: vec![Default::default(), Default::default()], ..Default::default() }));
         let (tx, rx) = channel();
         let s = Surface {
             mes: vec![Me { name: "LED".into(), view: view.clone() }],
             active: Arc::new(AtomicUsize::new(0)),
-            pool,
+            show,
             acts: tx,
             view: Default::default(),
             shift: false,
@@ -673,17 +675,17 @@ void main() { gl_FragColor = vec4(level); }"#).unwrap();
     #[test]
     fn pads_and_buttons_act() {
         let (mut s, rx, _, root) = surface("pads");
-        let ids: Vec<String> = s.pool.entries().iter().map(|e| e.id.clone()).collect();
+        let ids: Vec<String> = s.show.catalog.scenes().iter().map(|e| e.id.clone()).collect();
         s.midi(&[0x90, pad(ROW_PGM, 1), 127]);
         assert_eq!(rx.try_recv().unwrap(), (Some(0), Action::Program(1), Some(ids[1].clone())));
-        assert_eq!(s.pool.sel().as_deref(), Some(ids[1].as_str()), "switching selects");
+        assert_eq!(s.show.state.sel().as_deref(), Some(ids[1].as_str()), "switching selects");
         s.midi(&[0x90, pad(ROW_PVW, 0), 127]);
         assert_eq!(rx.try_recv().unwrap().1, Action::CueIndex(0));
         s.midi(&[0x90, pad(ROW_SEL, 1), 127]);
-        assert_eq!(s.pool.sel().as_deref(), Some(ids[1].as_str()), "SEL is the shared one");
+        assert_eq!(s.show.state.sel().as_deref(), Some(ids[1].as_str()), "SEL is the shared one");
         s.midi(&[0x90, pad(ROW_SEL, 1), 127]);
-        assert_eq!(s.pool.sel(), None, "again: none");
-        s.pool.set_sel(Some(ids[0].clone()));
+        assert_eq!(s.show.state.sel(), None, "again: none");
+        s.show.state.set_sel(Some(ids[0].clone()));
         s.midi(&[0x90, pad(ROW_PGM, 5), 127]);
         assert!(rx.try_recv().is_err(), "an empty column does nothing");
         s.midi(&[0x90, pad(ROW_KEY, 0), 127]);
@@ -696,56 +698,56 @@ void main() { gl_FragColor = vec4(level); }"#).unwrap();
         assert!(rx.try_recv().is_err(), "there is one ME");
         // the buttons over the faders: the beat for that value, with Shift the keys
         s.midi(&[0x90, TRACK, 127]);
-        assert!(s.pool.follows(&ids[0]).is_empty(), "the intensity itself follows nothing");
+        assert!(s.show.state.follows(&ids[0]).is_empty(), "the intensity itself follows nothing");
         s.midi(&[0x90, TRACK + 1, 127]);
         assert!(rx.try_recv().is_err());
-        assert_eq!(s.pool.follows(&ids[0])["level"]["mode"], "beat");
+        assert_eq!(s.show.state.follows(&ids[0])["level"]["mode"], "beat");
         s.midi(&[0x90, TRACK + 1, 127]);
-        assert_eq!(s.pool.follows(&ids[0])["level"]["band"], "bass");
+        assert_eq!(s.show.state.follows(&ids[0])["level"]["band"], "bass");
         s.midi(&[0x90, TRACK + 1, 127]);
-        assert!(s.pool.follows(&ids[0]).is_empty());
+        assert!(s.show.state.follows(&ids[0]).is_empty());
         s.midi(&[0x90, SHIFT, 127]);
         s.midi(&[0x90, TRACK + 1, 127]);
         s.midi(&[0x80, SHIFT, 0]);
         assert_eq!(rx.try_recv().unwrap().1, Action::KeyAuto(1));
         // another layer: empty until the second patch is put there
         s.midi(&[0x90, pad(ROW_LAYER, 1), 127]);
-        assert_eq!(s.pool.layer("LED"), 1);
+        assert_eq!(s.show.state.layer("LED"), 1);
         s.midi(&[0x90, pad(ROW_PVW, 2), 127]);
         assert!(rx.try_recv().is_err());
-        s.pool.set_layout(&json!({"order": [], "restart": {}, "cap": {}, "vis": {}, "layers": {"LED": {"cols": 8, "slots": [[], [null, null, ids[1]]]}}})).unwrap();
+        s.show.state.set_layout(&json!({"order": [], "restart": {}, "cap": {}, "vis": {}, "layers": {"LED": {"cols": 8, "slots": [[], [null, null, ids[1]]]}}})).unwrap();
         s.midi(&[0x90, pad(ROW_PVW, 2), 127]);
         assert_eq!(rx.try_recv().unwrap().1, Action::CueIndex(1));
-        s.pool.set_sel(Some(ids[0].clone()));
-        // presets of the SEL patch (pool entry 0): Shift + pad stores, pad recalls
+        s.show.state.set_sel(Some(ids[0].clone()));
+        // presets of the SEL patch (scene 0): Shift + pad stores, pad recalls
         s.midi(&[0x90, SHIFT, 127]);
         s.midi(&[0x90, pad(ROW_PRESETS, 2), 127]);
         s.midi(&[0x80, SHIFT, 0]);
-        assert!(s.pool.presets(&ids[0])[2]);
+        assert!(s.show.state.presets(&ids[0])[2]);
         // held: stores too; let go early: recalls
         s.midi(&[0x90, pad(ROW_PRESETS, 4), 127]);
         s.held();
-        assert!(!s.pool.presets(&ids[0])[4], "not yet");
+        assert!(!s.show.state.presets(&ids[0])[4], "not yet");
         s.held.as_mut().unwrap().2 -= HOLD;
         s.held();
         s.midi(&[0x80, pad(ROW_PRESETS, 4), 0]);
-        assert!(s.pool.presets(&ids[0])[4]);
-        s.pool.set_param(&ids[0], "level", json!(1.5));
+        assert!(s.show.state.presets(&ids[0])[4]);
+        s.show.controls.set_param(&ids[0], "level", json!(1.5));
         s.midi(&[0x90, pad(ROW_PRESETS, 4), 127]);
-        assert_eq!(s.pool.values(&ids[0])["level"], json!(1.5), "on letting go");
+        assert_eq!(s.show.state.values(&ids[0])["level"], json!(1.5), "on letting go");
         s.midi(&[0x90, pad(ROW_PRESETS, 4), 0]);
-        assert_ne!(s.pool.values(&ids[0]).get("level"), Some(&json!(1.5)), "recalled");
+        assert_ne!(s.show.state.values(&ids[0]).get("level"), Some(&json!(1.5)), "recalled");
         // the second row: 8 to 14; at the right the randomizer, below it reset
         s.midi(&[0x90, SHIFT, 127]);
         s.midi(&[0x90, pad(ROW_PRESETS + 1, 0), 127]);
         s.midi(&[0x90, pad(ROW_PRESETS + 1, 6), 127]);
         s.midi(&[0x80, SHIFT, 0]);
-        assert_eq!(s.pool.presets(&ids[0]), std::array::from_fn(|k| [2, 4, 7, 13].contains(&k)));
+        assert_eq!(s.show.state.presets(&ids[0]), std::array::from_fn(|k| [2, 4, 7, 13].contains(&k)));
         s.midi(&[0x90, pad(ROW_PRESETS, 7), 127]);
-        assert!(s.pool.values(&ids[0]).contains_key("level"));
+        assert!(s.show.state.values(&ids[0]).contains_key("level"));
         s.midi(&[0x90, pad(ROW_PRESETS + 1, 7), 127]);
-        assert!(s.pool.values(&ids[0]).is_empty(), "the defaults");
-        assert_eq!(s.pool.presets(&ids[0]).iter().filter(|p| **p).count(), 4, "the presets stay");
+        assert!(s.show.state.values(&ids[0]).is_empty(), "the defaults");
+        assert_eq!(s.show.state.presets(&ids[0]).iter().filter(|p| **p).count(), 4, "the presets stay");
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -753,9 +755,9 @@ void main() { gl_FragColor = vec4(level); }"#).unwrap();
     #[test]
     fn faders_pick_up() {
         let (mut s, rx, _view, root) = surface("faders");
-        let id = s.pool.entries()[0].id.clone();
-        s.pool.set_sel(Some(id.clone()));
-        let level = |s: &Surface| s.pool.values(&id).get("level").and_then(|v| v.as_f64());
+        let id = s.show.catalog.scenes()[0].id.clone();
+        s.show.state.set_sel(Some(id.clone()));
+        let level = |s: &Surface| s.show.state.values(&id).get("level").and_then(|v| v.as_f64());
         // level is 0 (of 0..2): the fader at the top does nothing
         s.midi(&[0xB0, FADER + 1, 127]);
         assert_eq!(level(&s), None);
@@ -768,23 +770,23 @@ void main() { gl_FragColor = vec4(level); }"#).unwrap();
         // the first one: how strongly the sound moves the patch, for every patch
         s.midi(&[0xB0, FADER, 0]);
         s.midi(&[0xB0, FADER, 127]);
-        assert_eq!(s.pool.values(&id)[super::super::source_thread::AUDIO], json!(2.0));
+        assert_eq!(s.show.state.values(&id)[super::super::source_thread::AUDIO], json!(2.0));
         // a colour: its hue; caught at green, up to blue
         s.midi(&[0xB0, FADER + 2, 0]);
         s.midi(&[0xB0, FADER + 2, 80]);
-        let c = s.pool.values(&id)["tint"].clone();
+        let c = s.show.state.values(&id)["tint"].clone();
         assert!(c[2].as_f64().unwrap() > 0.95 && c[0].as_f64().unwrap() < 0.1, "{}", c);
         s.midi(&[0xB0, FADER + 2, 127]);
-        assert_eq!(s.pool.values(&id)["tint"], json!([1.0, 1.0, 1.0, 1.0]), "still caught, white at the top");
+        assert_eq!(s.show.state.values(&id)["tint"], json!([1.0, 1.0, 1.0, 1.0]), "still caught, white at the top");
         // the master fader: the ME's brightness (1.0), caught at the top
         s.midi(&[0xB0, FADER + 8, 30]);
         assert!(rx.try_recv().is_err());
         s.midi(&[0xB0, FADER + 8, 127]);
         assert_eq!(rx.try_recv().unwrap().1, Action::Brightness(1.0));
         // another SEL patch: its faders let go, the master stays
-        s.pool.set_sel(Some(s.pool.entries()[1].id.clone()));
+        s.show.state.set_sel(Some(s.show.catalog.scenes()[1].id.clone()));
         s.midi(&[0xB0, FADER + 1, 100]);
-        assert!(s.pool.values(&s.pool.entries()[1].id).is_empty(), "let go");
+        assert!(s.show.state.values(&s.show.catalog.scenes()[1].id).is_empty(), "let go");
         s.midi(&[0xB0, FADER + 8, 100]);
         assert!(rx.try_recv().is_ok(), "the brightness fader still holds");
         let _ = std::fs::remove_dir_all(&root);

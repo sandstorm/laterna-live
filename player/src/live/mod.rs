@@ -1,7 +1,7 @@
 //! `live`: a vision mixer for patches, operated like a Blackmagic ATEM, with one or more MEs.
 //!
-//! The patches are one pool for the whole show (pool.rs): groups, each a folder of patches (its subfolders holding
-//! a `patch.json`). An ME takes any of them, with its own PGM (on air) and PVW (cued), key layers, its own
+//! The scenes are one catalog for the whole show (show.rs): groups, each a folder of scenes (its subfolders holding
+//! a `patch.json`, an ISF or Shadertoy file). An ME takes any of them, with its own PGM (on air) and PVW (cued), key layers, its own
 //! outputs and its own render thread (me.rs): e.g. the LED wall over HDMI and the overlays (fill + key) over
 //! DeckLink. The show clock (clock.rs) keeps the MEs in step; a patch used by two MEs of the same size renders
 //! once. `--folder` makes one ME on one group; `--show <dir>` reads `<dir>/show.json` (main.rs).
@@ -37,15 +37,18 @@ mod beat;
 mod hue;
 pub mod identify;
 mod thumbnails;
-mod layers;
 pub mod measure;
 pub mod me_config;
 pub mod me;
 pub mod clock;
-pub mod pool;
-mod reopen;
 pub mod show;
-pub mod route;
+mod sources;
+mod state;
+mod controls;
+mod costs;
+mod images;
+mod reopen;
+pub use laterna_core::route;
 pub mod decklink_wizard;
 mod slots;
 mod source_thread;
@@ -73,8 +76,8 @@ use me::{MeHandle, MeSettings, MeSpec, Cmd, MakeOutputs};
 
 pub struct Options {
     pub mes: Vec<MeSpec>,
-    /// the scene pool's groups
-    pub groups: Vec<pool::Group>,
+    /// the scenes' groups
+    pub groups: Vec<laterna_core::show_config::Group>,
     /// what drives the show clock: "internal", an ME's name, or None (the ME with a DeckLink output, else the
     /// internal clock; with one ME that ME)
     pub clock: Option<String>,
@@ -84,7 +87,7 @@ pub struct Options {
     pub vsync: bool,
     /// AUTO / FTB duration in seconds
     pub rate: f64,
-    /// backgrounds restart on take too (keys do by default; pool.rs)
+    /// backgrounds restart on take too (keys do by default; laterna_core::show_state::PerFrame::restart)
     pub restart_at_take: bool,
     pub demo: Demo,
     pub snap_dir: Option<PathBuf>,
@@ -190,7 +193,7 @@ pub enum Action {
 }
 
 impl Action {
-    /// The same action for the pool entry `i` (an action that names no patch stays as it is).
+    /// The same action for the scene `i` (catalog index) (an action that names no patch stays as it is).
     pub fn with_index(self, i: usize) -> Action {
         match self {
             Action::Select(_) => Action::Select(i),
@@ -283,7 +286,7 @@ struct Running {
 /// output windows (winit's application), and carries out the operator's actions.
 struct Shell {
     opts: Options,
-    pool: Option<Arc<pool::Pool>>,
+    show: Option<show::Show>,
     /// the internal show clock's thread and its stop flag
     /// the internal show clock, if that is what drives the show
     clock: Option<Arc<clock::Clock>>,
@@ -362,7 +365,7 @@ pub fn run(mut opts: Options) -> Result<(), String> {
     switches.multiview.store(!no_window, Ordering::Relaxed);
     let mut app = Shell {
         opts,
-        pool: None,
+        show: None,
         clock: None,
         clock_thread: None,
         switches,
@@ -438,13 +441,14 @@ impl Shell {
         // the routing as show.json / the command line gave it (the Outputs page shows and changes it)
         let mut routes: Vec<route::Route> = self.specs.iter().flat_map(|s| s.routes.iter().cloned()).collect();
         let legacy: Vec<(String, std::path::PathBuf)> = self.specs.iter().filter_map(|s| Some((s.name.clone(), s.folder.clone()?))).collect();
-        let pool = Arc::new(pool::Pool::new(self.opts.root.clone(), self.opts.groups.clone(), self.opts.restart_at_take, &legacy)?);
-        self.say(format!("{} patches in {} group{}", pool.entries().len(), pool.groups.len(), if pool.groups.len() == 1 { "" } else { "s" }));
-        pool.measuring.store(self.opts.measure.is_some(), Ordering::Relaxed);
+        let show = show::Show::open(self.opts.root.clone(), self.opts.groups.clone(), self.opts.restart_at_take, &legacy)?;
+        let groups = show.catalog.groups().len();
+        self.say(format!("{} scenes in {} group{}", show.catalog.scenes().len(), groups, if groups == 1 { "" } else { "s" }));
+        show.state.measuring.store(self.opts.measure.is_some(), Ordering::Relaxed);
         if !self.opts.restore {
-            pool.forget_last();
+            show.state.forget_last();
         }
-        self.pool = Some(pool.clone());
+        self.show = Some(show.clone());
         // the show clock: an ME drives it, or a thread
         let clock = Arc::new(clock::Clock::default());
         let master = match self.opts.clock.as_deref() {
@@ -484,7 +488,7 @@ impl Shell {
                 automix: matches!(self.opts.demo, Demo::Show),
                 fps: spec.config.fps.unwrap_or(self.opts.fps),
                 vsync: self.opts.vsync,
-                pool: pool.clone(),
+                show: show.for_me(),
                 clock: clock.clone(),
                 master: master == Some(reader),
                 reader,
@@ -510,7 +514,7 @@ impl Shell {
             }
             self.switches.windows.lock().unwrap().push(OutputWindow { open: open && el.is_some(), has: h.window.is_some(), display: h.window.and_then(|w| w.0) });
             // the brightness it had
-            h.send(Cmd::Act(Action::Brightness(pool.brightness(&h.name) as f32)));
+            h.send(Cmd::Act(Action::Brightness(show.state.brightness(&h.name) as f32)));
             mes.push(UiMe { h, read, cur: None, out: None, monitor, fps, own_fps, full });
         }
         let mv_h: i32 = mes.iter().map(|b| tile_h(b.h.frames.width, b.h.frames.height)).sum();
@@ -529,16 +533,16 @@ impl Shell {
             if el.is_some() && mes[me].h.window.is_none() {
                 self.want_output.push((me, true, false));
             }
-            self.measure = Some(measure::Measure::new(me, s, &pool)?);
+            self.measure = Some(measure::Measure::new(me, s, &show)?);
         }
         // operator actions from the web page and the controller
-        self.listener = Some(beat::listen(pool.beat.clone()));
+        self.listener = Some(beat::listen(show.beat.clone()));
         let (tx, rx) = channel();
         self.web_acts = Some(rx);
         let apc = apc::start(
             mes.iter().map(|b| apc::Me { name: b.h.name.clone(), view: b.h.view.clone() }).collect(),
             self.active.clone(),
-            pool.clone(),
+            show.clone(),
             tx.clone(),
             {
                 let log = self.log.clone();
@@ -572,7 +576,7 @@ impl Shell {
                 },
                 setup: Default::default(),
                 mes: mes.iter().map(|b| web::MeInfo { name: b.h.name.clone(), size: (b.h.frames.width, b.h.frames.height), view: b.h.view.clone() }).collect(),
-                pool: pool.clone(),
+                show: show.clone(),
                 active: self.active.clone(),
                 log: self.log.clone(),
                 edit_root: editor.is_some().then(|| self.opts.root.clone()),
@@ -581,9 +585,9 @@ impl Shell {
                 controller,
             });
             // (a measuring run measures, and tests have no player to render with)
-            if self.opts.edit && !pool.measuring.load(Ordering::Relaxed) && !cfg!(test) {
+            if self.opts.edit && !show.state.measuring.load(Ordering::Relaxed) && !cfg!(test) {
                 let sizes = mes.iter().map(|b| (b.h.name.clone(), (b.h.frames.width, b.h.frames.height))).collect();
-                self.thumbnails = Some(thumbnails::start(pool.clone(), self.opts.root.clone(), sizes, mes.iter().map(|b| b.h.view.clone()).collect(), self.log.clone()));
+                self.thumbnails = Some(thumbnails::start(show.catalog.clone(), show.images.clone(), self.opts.root.clone(), sizes, mes.iter().map(|b| b.h.view.clone()).collect(), self.log.clone()));
             }
             let pin = web::persistent_pin(self.opts.pin.clone());
             match web::start(&addr, pin.clone(), editor, shared, tx) {
@@ -825,11 +829,11 @@ impl Shell {
 
     /// A measuring run's next move; it alone switches.
     fn measure_step(&mut self, acts: &mut Vec<(Option<usize>, Action, Option<String>)>) {
-        let (Some(m), Some(pool), Some(r)) = (self.measure.as_mut(), &self.pool, &self.running) else { return };
+        let (Some(m), Some(show), Some(r)) = (self.measure.as_mut(), &self.show, &self.running) else { return };
         acts.retain(|(_, a, _)| *a == Action::Quit);
         let b = &r.mes[m.me];
         let v = b.h.view.lock().unwrap().clone();
-        match m.step(&v, pool) {
+        match m.step(&v, show) {
             measure::Next::Wait => {}
             measure::Next::Act(a, id) => acts.push((Some(m.me), a, Some(id))),
             measure::Next::Say(s) => self.say(s),
@@ -861,7 +865,7 @@ impl Shell {
     }
 
     /// An operator action; `patch`: the id of the patch it names (the page's), which the ME resolves itself, so
-    /// a rescan in between cannot make its pool index name another patch.
+    /// a rescan in between cannot make its catalog index name another scene.
     fn act_on(&mut self, me: Option<usize>, a: Action, patch: Option<String>) {
         let n = self.me_count();
         if n == 0 {
@@ -905,7 +909,7 @@ impl Shell {
             Action::Fullscreen => self.want_output.push((i, true, true)),
             Action::Edit(e) => {
                 let e = match &patch {
-                    Some(id) => match self.pool.as_ref().and_then(|p| p.entries().iter().position(|x| &x.id == id)) {
+                    Some(id) => match self.show.as_ref().and_then(|p| p.catalog.scenes().iter().position(|x| &x.id == id)) {
                         Some(k) => Some(k),
                         None => return self.say(format!("{}: no such patch (rescanned?)", id)),
                     },
@@ -915,8 +919,8 @@ impl Shell {
             }
             Action::Brightness(b) => {
                 if let Some(r) = &self.running {
-                    if let Some(p) = &self.pool {
-                        p.set_brightness(&r.mes[i].h.name, b as f64);
+                    if let Some(p) = &self.show {
+                        p.state.set_brightness(&r.mes[i].h.name, b as f64);
                     }
                     r.mes[i].h.send(Cmd::Act(Action::Brightness(b)));
                 }
@@ -942,9 +946,9 @@ impl Shell {
     /// Opens the editor for a patch of ME `i` in the browser on this machine.
     fn edit(&self, i: usize, entry: Option<usize>) {
         let Some((base, pin)) = &self.local_web else { return self.say("editor: the web page is off") };
-        let (Some(r), Some(pool)) = (&self.running, &self.pool) else { return };
+        let (Some(r), Some(show)) = (&self.running, &self.show) else { return };
         let sel = r.mes[i].h.view.lock().unwrap().sel;
-        let Some(e) = pool.entries().get(entry.unwrap_or(sel)).cloned() else { return };
+        let Some(e) = show.catalog.scenes().get(entry.unwrap_or(sel)).cloned() else { return };
         let url = format!("{}/edit/{}?pin={}", base, e.id.replace(' ', "%20"), pin);
         let opener = if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
         match std::process::Command::new(opener).arg(&url).spawn() {
@@ -953,7 +957,7 @@ impl Shell {
         }
     }
 
-    /// A saved patch (its path below the editor root: the pool id) goes to every ME.
+    /// A saved patch (its path below the editor root: the scene id) goes to every ME.
     fn route_saved(&self, id: &str) {
         let Some(r) = &self.running else { return };
         for b in &r.mes {
@@ -1019,14 +1023,13 @@ impl Shell {
         }
         self.measure_step(&mut acts);
         // values changed without the page (a brightness from the script or a controller) are kept too
-        if let Some(p) = &self.pool {
+        if let Some(p) = &self.show {
             for b in self.running.iter().flat_map(|r| &r.mes) {
                 let on = b.h.view.lock().unwrap().on();
                 if let Some(on) = on {
-                    p.set_last_on(&b.h.name, on);
+                    p.state.set_last_on(&b.h.name, on);
                 }
             }
-            p.save_if_due();
         }
         let mut saved: Vec<String> = vec![];
         for ev in self.saved.as_ref().map(|rx| rx.try_iter().collect::<Vec<_>>()).unwrap_or_default() {
@@ -1036,7 +1039,7 @@ impl Shell {
             }
         }
         // shader folders reload like a save in the editor
-        saved.extend(self.pool.as_ref().map(|p| p.changed_shaders()).unwrap_or_default());
+        saved.extend(self.show.as_ref().map(|p| p.changed_shaders()).unwrap_or_default());
         for name in saved {
             self.route_saved(&name);
         }
@@ -1150,7 +1153,7 @@ impl Shell {
             // RELOADED on a PVW a save just reloaded (top left of the tile)
             (g.BindFramebuffer)(gl::FRAMEBUFFER, r.multiview.fbo);
             (g.Enable)(gl::SCISSOR_TEST);
-            if let Some(p) = &self.pool {
+            if let Some(p) = &self.show {
                 beat_panel(&rect, &p.beat, mw);
                 fader_panel(&rect, &faders);
             }
@@ -1240,8 +1243,8 @@ impl Shell {
             me_config::start_again_if_asked();
             std::process::exit(1);
         });
-        if let Some(p) = &self.pool {
-            p.save_now();
+        if let Some(p) = &self.show {
+            p.state.flush();
         }
         if let Some(r) = self.running.take() {
             let guard = r.gl.turn();

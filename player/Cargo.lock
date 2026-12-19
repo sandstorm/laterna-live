@@ -154,6 +154,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "arc-swap"
+version = "1.9.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "84a22b5d51209f6de83d37a0b33d320acb8da88823e42a94c075140708f032a5"
+dependencies = [
+ "rustversion",
+]
+
+[[package]]
 name = "arrayref"
 version = "0.3.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -753,6 +762,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "fastrand"
+version = "2.5.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "da7c62ceae207dd37ea5b845da6a0696c799f85e97da1ab5b7910be3c1c80223"
+
+[[package]]
 name = "ffmpeg-next"
 version = "9.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1171,6 +1186,7 @@ dependencies = [
 name = "laterna"
 version = "0.1.0"
 dependencies = [
+ "arc-swap",
  "cap-std",
  "clap",
  "core-graphics",
@@ -1187,9 +1203,11 @@ dependencies = [
  "laterna-core",
  "laterna-io-decklink",
  "laterna-io-syphon",
+ "laterna-store-folder",
  "libc",
  "midir",
  "objc2 0.6.5",
+ "parking_lot",
  "percent-encoding",
  "raw-window-handle",
  "serde_json",
@@ -1297,7 +1315,11 @@ dependencies = [
 name = "laterna-core"
 version = "0.1.0"
 dependencies = [
+ "arc-swap",
  "laterna-base-gl",
+ "parking_lot",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -1334,6 +1356,15 @@ dependencies = [
  "laterna-content-isf",
  "laterna-content-shadertoy",
  "serde_json",
+]
+
+[[package]]
+name = "laterna-store-folder"
+version = "0.1.0"
+dependencies = [
+ "laterna-core",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]
@@ -2368,6 +2399,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8437a8b4601ee770ce0c773480d21c760ee62f8fd64acfa662c4ab70a984f7a9"
 dependencies = [
  "serde_core",
+ "serde_derive",
 ]
 
 [[package]]
@@ -2531,6 +2563,19 @@ dependencies = [
  "proc-macro2",
  "quote",
  "unicode-ident",
+]
+
+[[package]]
+name = "tempfile"
+version = "3.27.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
+dependencies = [
+ "fastrand",
+ "getrandom 0.4.4",
+ "once_cell",
+ "rustix 1.1.6",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
