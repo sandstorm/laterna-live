@@ -130,19 +130,24 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
     the ports' signatures;
     `laterna-switcher` (core + base + algo), the engine that plays a show: `switcher/` (`Switcher::start(Config,
     Show, Ports)`; `desk`: the one thread that carries out every `Command` and publishes the `Snapshot`; `commands`,
-    `outputs`, `mes`, `publish`; `routing`, `setup/` (the DeckLink wizard's run), `measure`, `watchdog`), `show/`
+    `outputs`, `mes`, `publish`; `routing`, `setup/` (the DeckLink wizard's run), `measure/` (`run`, `table`), `watchdog`), `show/`
     (`Show`: catalog, state, sources, costs, `controls/`, `beat/`), `clock` (the show clock), `source/` (a scene on
     its own thread: `SourceThread`, `renderer`, `frame_ring`, `registry`), `me/` (one thread per ME: `frame_loop`,
-    pacing, program, transition, loading, act, keys, feeds, compose, `outputs/`, health, automix), `render/` (mixer,
-    `multiview`: the multiview picture from the frame rings and the snapshot, gpu_timer, identify), `timing`,
-    `testing` (a `TestLoader`: red, a control, a crash, a hang; a show of it; recording outputs);
-  - `store` (adapter, implements `Store` and `ConfigStore`, depends only on laterna-core): `-store-folder` (`ShowJson`:
-    show.json read and written; the scene scan, `<show>/state.json` written atomically on its own thread);
+    pacing, program, transition, loading, act, keys, feeds, compose, `outputs/` (`me_outputs`, `present`, `reroute`: a new routing, `retry` + `reopen`:
+    failed outputs again, `routing`), health, drop_cause, warnings, automix), `render/` (`mixer/`, `multiview`: the
+    multiview picture from the frame rings and the snapshot, gpu_timer, `identify/` (`picture`)), `timing`, `testing/`
+    (`sources`: a `TestLoader`: red, a control, a crash, a hang; `show`: a show of it; `outputs`: recording outputs);
+  - `store` (adapter, implements `Store` and `ConfigStore`, depends only on laterna-core): `-store-folder` (`show_json/`:
+    `ShowJson`, `parse`, `write`, `edit_mes`, `startable`; `scan`: the scenes; `folder_store` + `state_file`:
+    `<show>/state.json`, written on its own thread by `write_json`, in one step);
   - `io` (adapters, implement `Output`, depend only on laterna-core + base): `-io-decklink` (shim, vendored SDK headers, the
     wizard's logic), `-io-syphon` (`ffi.rs`: the shim; `server`, `client`, `bound_surface`; vendored Syphon core). The binary's features `decklink` / `syphon` turn them on.
   - `control` (adapters, send `Command`s and read the `Snapshot`, depend only on laterna-core + base / algo, never on
     laterna-switcher or each other): `-control-web` (the Web UI: Operate and Setup, `ui/operate.html`, `ui/setup.html`, TypeScript bundled into `ui/bundle/`; the UI's JSON as Rust types,
-    `messages` to `Command`, `Snapshot` to `ui_state`, their TypeScript generated into `ui/generated/` by ts-rs; image choices and uploads), `-control-apc` (the APC Mini MK2: `device`, `layout/`, `pickup`),
+    `messages/` to `Command`, `Snapshot` to `ui_state/`, their TypeScript generated into `ui/generated/` by ts-rs
+    (`typescript.rs`); `server` (the HTTP threads), `routes`, `web` (`Web`: what every request works with), `ask`
+    (requests that wait for their answer), `socket` (Operate's WebSocket), `pin`, `address`, `http`, `ui_files` (the
+    compiled-in pages and bundles), `app` (manifest, icon), `images` (image choices and uploads)), `-control-apc` (the APC Mini MK2: `device`, `layout/`, `pickup`),
     `-control-editor` (the cables editor's file backend; the binary hands it the native op list). Feature `live`.
   In `player/src` (wiring and the main thread, nothing that decides what the show does): `main.rs` (the modules and
   `main`), `cli.rs` (clap: the show's flags, `measure`, `devices`), `run_switcher.rs` (the show config from show.json

@@ -153,8 +153,8 @@ impl Measure {
     }
 }
 
-/// A second's sample, once the ME has timings and the scene a cost with GPU times (`cost`'s `true`); `drops_before`:
-/// the ME's drops at the last sample.
+/// A second's sample, once the ME has timings and the scene runs now (`cost`: its cost, and whether it runs);
+/// `drops_before`: the ME's drops at the last sample.
 fn sample(view: &MeView, cost: Option<(Cost, bool)>, cap_fps: f32, drops_before: u64) -> Option<Sample> {
     let (timing, Some((cost, true))) = (view.timing.as_ref()?, cost) else { return None };
     // the GPU's share of a second: the scene's renders and the ME's stages

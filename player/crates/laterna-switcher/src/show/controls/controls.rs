@@ -51,7 +51,7 @@ impl Controls {
         source.set_follows(&self.beat, self.follows_of(id));
     }
 
-    /// `value` as a source takes it (laterna-core's `for_source`: a file of the show.s folder as its full path).
+    /// `value` as a source takes it (laterna-core's `for_source`: a file of the show's folder as its full path).
     pub(super) fn for_source(&self, value: ParamValue) -> ParamValue {
         for_source(self.catalog.root(), value)
     }

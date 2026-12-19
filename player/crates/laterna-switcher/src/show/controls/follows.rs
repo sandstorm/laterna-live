@@ -69,7 +69,7 @@ impl Controls {
     }
 
     /// The button over a fader: fixed, then with the beat, then with the sound, then fixed again. Beat and sound as they
-    /// were last for this value, else as `first_follow` makes them.
+    /// were last for this value, else as `first_ends` and `first_signal` make them.
     pub fn next_anim(&self, id: &str, name: &str) {
         let now = self.state.follows(id).get(name).copied();
         let mode = match now.map(|follow| follow.mode()) {
