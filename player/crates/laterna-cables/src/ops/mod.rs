@@ -133,7 +133,6 @@ pub fn registry() -> HashMap<&'static str, Constructor> {
         "Ops.Gl.ImageCompose.Levels_v2" => LEVELS_V2,
         "Ops.Gl.ImageCompose.Pixelate_v2" => PIXELATE_V2,
         "Ops.Gl.ImageCompose.BarrelDistortion_v3" => BARREL_DISTORTION_V3,
-        "Ops.Gl.ImageCompose.Vignette_v3" => VIGNETTE_V3,
         "Ops.Gl.ImageCompose.RgbMultiply" => RGB_MULTIPLY,
         "Ops.Gl.ImageCompose.Twirl_v2" => TWIRL_V2,
         "Ops.Gl.ImageCompose.Posterize_v2" => POSTERIZE_V2,
@@ -606,11 +605,8 @@ pub fn registry() -> HashMap<&'static str, Constructor> {
     r.insert("Ops.Array.ArrayPack3", arrays::array_pack3);
     r.insert("Ops.Array.ArrayUnpack3", arrays::array_unpack3);
     r.insert("Ops.Array.MapRangeArray", arrays::map_range_array);
-    r.insert("Ops.Array.ArrayMerge_v3", arrays::array_merge_v3);
-    r.insert("Ops.Gl.ArrayToTexture_v2", arrays::array_to_texture_v2);
     r.insert("Ops.Ui.Routing.RouteObject", triggers::ui_route_object);
     r.insert("Ops.Ui.VizLogger", triggers::ui_viz_logger);
-    r.insert("Ops.Ui.VizGraph", triggers::ui_viz_graph);
     r.insert("Ops.Color.HexToRGB_v2", logic::hex_to_rgb_v2);
     r.insert("Ops.String.SwitchString", logic::switch_string);
     r.insert("Ops.Number.RouteNumber", logic::route_number);

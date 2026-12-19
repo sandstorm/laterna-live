@@ -491,20 +491,6 @@ pub fn ui_viz_logger(b: &mut Builder) -> Box<dyn Op> {
 
 impl Op for VizLogger {}
 
-/// Ops.Ui.VizGraph: up to 8 numbers plotted over time in the editor; no outputs, nothing to do here
-struct VizGraph;
-
-pub fn ui_viz_graph(b: &mut Builder) -> Box<dyn Op> {
-    for i in 1..=8 {
-        b.in_float(&format!("Number {}", i), 0.0);
-    }
-    b.in_bool("Fill Graph", true);
-    b.in_trigger("Reset");
-    Box::new(VizGraph)
-}
-
-impl Op for VizGraph {}
-
 // Ops.Ui.VizNumberBar / VizBool / VizArrayTable_v2: pass the input through; the drawing is editor-only
 
 struct VizPass {
