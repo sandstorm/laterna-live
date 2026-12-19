@@ -53,6 +53,7 @@ let root = std::path::PathBuf::from("my-show");
 let config = ShowJson::new(&root).read()?;
 // The scenes: subfolders of the groups that hold a patch.json (any test of a folder will do).
 let scenes = scan(&root, &config.groups, |dir| Some(dir.join("patch.json")).filter(|f| f.is_file()))?;
+println!("{} scenes", scenes.len());
 // The store of this show.
 let store = FolderStore::open(root);
 let mut state = store.load()?;

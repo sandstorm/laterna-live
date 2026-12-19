@@ -630,7 +630,7 @@ impl Desk {
         spec.routes = self.routing.routes.lock().iter().filter(|r| r.me == spec.name).cloned().collect();
         let settings = MeSettings {
             rate: self.config.rate,
-            automix: false,
+            automix: self.config.automix,
             fps: spec.config.fps.unwrap_or(self.config.fps),
             vsync: self.config.vsync,
             show: self.show.for_me(),

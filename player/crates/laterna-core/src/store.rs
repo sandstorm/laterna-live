@@ -90,8 +90,8 @@ pub mod testing {
         pub mes: Option<Value>,
     }
 
-    /// Keeps a configuration in memory: `read` gives it with the MEs saved since (`save_mes` as show.json does it:
-    /// name, size, keys, frame rate; the outputs follow a new name), `saved` what was saved.
+    /// Keeps a configuration in memory: `read` gives it with the MEs saved since (name, size, keys, frame rate; the
+    /// outputs follow a new name), `saved` what was saved.
     pub struct MemoryConfig {
         config: Mutex<ShowConfig>,
         /// the configuration before the last `save_mes`
