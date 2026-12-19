@@ -1,8 +1,6 @@
-//! The outputs of an ME's routes, opened for the switcher (its `OutputFactory`): DeckLink, Syphon, PNG sequences.
+//! The outputs of an ME's routes, opened for the switcher (its `OutputFactory`): DeckLink and Syphon.
 
 use laterna_core::ports::{Output, OutputError};
-
-use crate::png_sequence;
 
 /// The outputs of a live ME's routes (no windows), in their order; the DeckLink ones open together (one playback
 /// group: they start on the same frame).
@@ -40,10 +38,6 @@ pub fn me_outputs(routes: &[laterna_core::show::route::Route]) -> Result<Vec<Box
                 }
                 #[cfg(not(all(target_os = "macos", feature = "syphon")))]
                 return Err(OutputError::GiveUp(format!("syphon {}: Syphon needs macOS and the \"syphon\" feature", name)));
-            }
-            Sink::Png(dir, frames) => {
-                std::fs::create_dir_all(dir).map_err(|e| format!("{}: {}", dir, e))?;
-                out[i] = Some(Box::new(png_sequence::PngSequence { dir: dir.clone(), frames: frames.clone() }));
             }
             Sink::Window => return Err(OutputError::GiveUp("a window is not opened as an output".into())),
         }

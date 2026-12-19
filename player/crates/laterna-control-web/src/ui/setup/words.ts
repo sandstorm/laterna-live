@@ -28,8 +28,7 @@ export function title(r: RouteAsked): [string, string, string] {
     const dev = parseDeckLink(r.decklink).dev;
     return ["SDI", `DeckLink ${dev}`, deviceName(dev)];
   }
-  if (r.syphon !== undefined) return ["SY", `Syphon “${r.syphon}”`, "for other apps on this Mac"];
-  return ["PNG", "PNG frames", r.png ?? ""];
+  return ["SY", `Syphon “${r.syphon}”`, "for other apps on this Mac"];
 }
 
 /** What the draft changes against what is applied, in words. */

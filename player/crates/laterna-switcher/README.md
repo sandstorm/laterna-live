@@ -88,8 +88,9 @@ fn main() -> Result<(), String> {
     // The show: its state kept in memory, scenes loaded by TestLoader (a real one loads patches and shaders).
     let show = Show::with(catalog, Box::new(MemoryStore::default()), Arc::new(TestLoader), false)?;
 
-    // An ME of 64x32 at 25 fps; its program goes to an output that keeps frames 1 to 50 in memory.
-    let route = Route { sink: Sink::Png("led-out".into(), (1..=50).collect()), me: "LED".into(), feed: Feed::Program, ftb: true, trim: 1.0, on: true };
+    // An ME of 64x32 at 25 fps; its program goes to an output that keeps its frames in memory
+    // (a recording output takes the place of a Syphon server here).
+    let route = Route { sink: Sink::Syphon("led-out".into()), me: "LED".into(), feed: Feed::Program, ftb: true, trim: 1.0, on: true };
     let led = MeSpec { name: "LED".into(), config: MeConfig { width: Some(64), height: Some(32), ..Default::default() }, routes: vec![route], window: None };
     let config = Config { mes: vec![led], clock: None, fps: Rate::per_second(25), vsync: false, rate: 1.0, automix: false, restore: false, reload_on_air: false, on_top: false, multiview: false, measure: None };
     // The MEs share their frames with this context (a multiview would draw in it).

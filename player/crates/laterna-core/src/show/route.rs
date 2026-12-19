@@ -1,6 +1,6 @@
 //! Routing: which output shows what. Every ME makes feeds from its program (`Feed`: all of it, without its keys,
-//! the keys alone), each with or without FTB. An output (`Sink`: a DeckLink connector or pair, a Syphon server, a
-//! PNG sequence, the ME's output window) takes one feed of one ME, as an ATEM's aux outputs do (`Route`).
+//! the keys alone), each with or without FTB. An output (`Sink`: a DeckLink connector or pair, a Syphon server, the ME's
+//! output window) takes one feed of one ME, as an ATEM's aux outputs do (`Route`).
 
 use std::collections::{HashMap, HashSet};
 
@@ -48,8 +48,6 @@ pub enum Sink {
     /// a `--decklink` spec (device:mode:signal)
     DeckLink(String),
     Syphon(String),
-    /// a PNG sequence: these frames into this folder (tests)
-    Png(String, Vec<u64>),
     /// the ME's output window (HDMI; opened from the multiview or show.json "window")
     Window,
 }
@@ -62,9 +60,6 @@ impl Sink {
             Some(Sink::DeckLink(spec.trim().to_string()))
         } else if let Some(name) = text("syphon") {
             Some(Sink::Syphon(name.to_string()))
-        } else if let Some(dir) = text("png") {
-            let frames = fields.get("frames").and_then(|f| f.as_array()).map(|list| list.iter().filter_map(|n| n.as_u64()).collect()).unwrap_or_default();
-            Some(Sink::Png(dir.to_string(), frames))
         } else if fields.get("window").and_then(|w| w.as_bool()) == Some(true) {
             Some(Sink::Window)
         } else {
@@ -90,15 +85,15 @@ pub struct Route {
 
 impl Route {
     /// An output as show.json has it: `{"decklink": "0:1080p50:fill", "me": "VIDEO", "feed": "clean", "ftb": true}`.
-    /// The sink: `"decklink"` (a `--decklink` spec: device, mode, fill | key | fillkey | internal), `"syphon": name`,
-    /// `"png": dir, "frames": [n, ...]` or `"window": true`. `feed`: program (default), clean, key1, key2, keys;
+    /// The sink: `"decklink"` (a `--decklink` spec: device, mode, fill | key | fillkey | internal), `"syphon": name`
+    /// or `"window": true`. `feed`: program (default), clean, key1, key2, keys;
     /// `ftb`: fades with FTB (default true); `trim`: its own brightness 0..1 (default 1, after the ME's); `on`
     /// (default true). Without "me": `default_me`.
     pub fn parse(json: &Value, default_me: Option<&str>) -> Result<Route, String> {
         let fields = json.as_object().ok_or("an output is not an object")?;
         let text = |key: &str| fields.get(key).and_then(|value| value.as_str());
         let flag = |key: &str| fields.get(key).and_then(|value| value.as_bool());
-        let sink = Sink::parse(fields).ok_or_else(|| format!("output {}: needs \"decklink\", \"syphon\", \"png\" or \"window\": true", json))?;
+        let sink = Sink::parse(fields).ok_or_else(|| format!("output {}: needs \"decklink\", \"syphon\" or \"window\": true", json))?;
         let me = text("me").or(default_me).ok_or(format!("output {}: which \"me\"?", json))?.to_string();
         let feed = Feed::parse(text("feed").unwrap_or(""))?;
         let trim = fields.get("trim").and_then(|t| t.as_f64()).unwrap_or(1.0).clamp(0.0, 1.0);
@@ -114,7 +109,6 @@ impl Route {
         let mut v = match &self.sink {
             Sink::DeckLink(d) => json!({"decklink": d}),
             Sink::Syphon(n) => json!({"syphon": n}),
-            Sink::Png(d, f) => json!({"png": d, "frames": f}),
             Sink::Window => json!({"window": true}),
         };
         v["me"] = json!(self.me);
@@ -150,7 +144,7 @@ impl serde::Serialize for Route {
     }
 }
 
-/// Route's JSON, for TypeScript: one of "decklink", "syphon", "png" (with "frames") or "window"; "trim" only below 1,
+/// Route's JSON, for TypeScript: one of "decklink", "syphon" or "window"; "trim" only below 1,
 /// "on" only when off.
 #[cfg(feature = "ts")]
 #[derive(ts_rs::TS)]
@@ -159,8 +153,6 @@ impl serde::Serialize for Route {
 pub struct RouteJson {
     decklink: Option<String>,
     syphon: Option<String>,
-    png: Option<String>,
-    frames: Option<Vec<u64>>,
     window: Option<bool>,
     me: String,
     /// program, clean, key1.., keys
@@ -213,7 +205,6 @@ pub fn describe(route: &Route) -> String {
     match &route.sink {
         Sink::DeckLink(spec) => format!("DeckLink {}", spec),
         Sink::Syphon(name) => format!("Syphon \"{}\"", name),
-        Sink::Png(dir, _) => format!("PNG {}", dir),
         Sink::Window => format!("{} output window", route.me),
     }
 }

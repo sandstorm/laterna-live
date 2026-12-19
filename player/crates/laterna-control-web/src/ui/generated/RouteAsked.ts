@@ -3,7 +3,7 @@
 /**
  * A route as Setup sends it: a `Route`'s JSON (read by `Route::parse`), for an output window with its display.
  */
-export type RouteAsked = { display?: number | null, decklink?: string, syphon?: string, png?: string, frames?: Array<number>, window?: boolean, me: string, 
+export type RouteAsked = { display?: number | null, decklink?: string, syphon?: string, window?: boolean, me: string, 
 /**
  * program, clean, key1.., keys
  */

@@ -18,13 +18,13 @@ use crate::me::tests::test_show;
 use crate::testing::{recorded, recording_outputs};
 use super::routing::{apply_routes, retry_outputs};
 
-/// Recording outputs, and as Syphon outputs: "missing" does not open, "fails" and "panics" are `Failing`.
+/// Recording outputs, except these Syphon names: "missing" does not open, "fails" and "panics" are `Failing`.
 fn outputs(routes: &[Route]) -> Result<Vec<Box<dyn Output>>, OutputError> {
     routes
         .iter()
         .map(|r| match &r.sink {
             Sink::Syphon(n) if n == "missing" => Err(OutputError::Retry("no such output".into())),
-            Sink::Syphon(n) => Ok(Box::new(Failing(n == "panics")) as Box<dyn Output>),
+            Sink::Syphon(n) if n == "fails" || n == "panics" => Ok(Box::new(Failing(n == "panics")) as Box<dyn Output>),
             _ => Ok(recording_outputs(std::slice::from_ref(r))?.remove(0)),
         })
         .collect()
@@ -54,12 +54,11 @@ impl Output for Failing {
 #[test]
 fn an_me_survives_failing_outputs() {
     let _gl = gl::TEST_LOCK.lock();
-    let frames: Vec<u64> = (1..100_000).collect();
     let route = |sink| Route { sink, me: "A".into(), feed: Feed::Program, ftb: true, trim: 1.0, on: true };
     let gl = OffscreenGlContext::new(16, 16).unwrap();
     for name in ["fails", "panics"] {
         let dir = format!("failing-{}", name);
-        let routes = vec![route(Sink::Syphon(name.into())), route(Sink::Png(dir.clone(), frames.clone()))];
+        let routes = vec![route(Sink::Syphon(name.into())), route(Sink::Syphon(dir.clone()))];
         let config = MeConfig { width: Some(32), height: Some(18), ..Default::default() };
         let settings = MeSettings { rate: 1.0, automix: false, fps: crate::clock::Rate::per_second(10), vsync: false, show: test_show().for_me(), clock: Default::default(), master: true, reader: 0 };
         let spec = MeSpec { name: "A".into(), config, routes: routes.clone(), window: None };
@@ -88,7 +87,7 @@ fn an_me_survives_failing_outputs() {
         assert!(a.view().warnings.is_empty(), "back");
         // one that does not open is down too, and keeps no other from opening
         let more = format!("{}-more", dir);
-        let unopened = vec![routes[0].clone(), route(Sink::Syphon("missing".into())), route(Sink::Png(more.clone(), frames.clone()))];
+        let unopened = vec![routes[0].clone(), route(Sink::Syphon("missing".into())), route(Sink::Syphon(more.clone()))];
         assert!(apply_routes(&mes, &unopened).unwrap_err().contains("no such output"));
         std::thread::sleep(Duration::from_millis(200));
         assert_eq!(a.view().down, [(unopened[1].clone(), "no such output".to_string())]);
@@ -183,24 +182,23 @@ fn reroute_moves_outputs_between_mes() {
     let _gl = gl::TEST_LOCK.lock();
     let show = test_show();
     let clock = Arc::new(Clock::default());
-    let frames: Vec<u64> = (1..100_000).collect();
-    let png = |name: &str, me: &str, feed| Route { sink: Sink::Png(format!("reroute-{}", name), frames.clone()), me: me.into(), feed, ftb: true, trim: 1.0, on: true };
+    let route = |name: &str, me: &str, feed| Route { sink: Sink::Syphon(format!("reroute-{}", name)), me: me.into(), feed, ftb: true, trim: 1.0, on: true };
     let gl = OffscreenGlContext::new(16, 16).unwrap();
     capture_log();
     let config = MeConfig { width: Some(32), height: Some(18), ..Default::default() };
     let settings = |reader: usize| MeSettings { rate: 1.0, automix: false, fps: crate::clock::Rate::per_second(30), vsync: false, show: show.for_me(), clock: clock.clone(), master: reader == 0, reader };
     let spec = |name: &str, routes| MeSpec { name: name.into(), config: config.clone(), routes, window: None };
-    let a = start(spec("A", vec![png("one", "A", Feed::Program)]), gl.share_group(), settings(0), Arc::new(recording_outputs)).unwrap();
+    let a = start(spec("A", vec![route("one", "A", Feed::Program)]), gl.share_group(), settings(0), Arc::new(recording_outputs)).unwrap();
     let b = start(spec("B", vec![]), gl.share_group(), settings(1), Arc::new(recording_outputs)).unwrap();
     std::thread::sleep(Duration::from_millis(400));
     assert!(recorded("reroute-one").len() > 0, "A writes one");
     let mes = vec![("A".to_string(), a.sender()), ("B".to_string(), b.sender())];
     // an ME that does not exist: refused, nothing changes
-    assert!(apply_routes(&mes, &[png("one", "C", Feed::Program)]).is_err());
-    apply_routes(&mes, &[png("one", "B", Feed::Clean), png("two", "A", Feed::Keys)]).unwrap();
+    assert!(apply_routes(&mes, &[route("one", "C", Feed::Program)]).is_err());
+    apply_routes(&mes, &[route("one", "B", Feed::Clean), route("two", "A", Feed::Keys)]).unwrap();
     let log_text = log_lines();
-    assert!(log_text.contains("A: output closed: PNG"), "{}", log_text);
-    assert!(log_text.contains("B: output: PNG") && log_text.contains("B clean"), "{}", log_text);
+    assert!(log_text.contains("A: output closed: Syphon"), "{}", log_text);
+    assert!(log_text.contains("B: output: Syphon") && log_text.contains("B clean"), "{}", log_text);
     let n = recorded("reroute-one").len();
     std::thread::sleep(Duration::from_millis(400));
     assert!(recorded("reroute-two").len() > 0, "A writes two");
@@ -211,7 +209,7 @@ fn reroute_moves_outputs_between_mes() {
         f[f.len() - 1].1.clone()
     };
     let empty = last("two");
-    let ask = IdentifyAsk { route: png("two", "A", Feed::Keys), lines: ["PNG".into(), "two".into()], flash: false };
+    let ask = IdentifyAsk { route: route("two", "A", Feed::Keys), lines: ["Syphon".into(), "two".into()], flash: false };
     for (_, tx) in &mes {
         tx.send(Cmd::Identify(vec![ask.clone()])).unwrap();
     }

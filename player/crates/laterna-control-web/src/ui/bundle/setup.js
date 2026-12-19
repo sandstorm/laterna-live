@@ -1680,8 +1680,7 @@ function copyRoutes(routes) {
 function outputKey(r) {
   if (r.window) return "window:" + r.me;
   if (r.decklink !== void 0) return "decklink:" + r.decklink.split(":")[0];
-  if (r.syphon !== void 0) return "syphon:" + r.syphon;
-  return "png:" + r.png;
+  return "syphon:" + r.syphon;
 }
 function sameRoute(a, b) {
   return JSON.stringify(a) === JSON.stringify(b);
@@ -1725,8 +1724,7 @@ function title(r) {
     const dev = parseDeckLink(r.decklink).dev;
     return ["SDI", `DeckLink ${dev}`, deviceName(dev)];
   }
-  if (r.syphon !== void 0) return ["SY", `Syphon “${r.syphon}”`, "for other apps on this Mac"];
-  return ["PNG", "PNG frames", r.png ?? ""];
+  return ["SY", `Syphon “${r.syphon}”`, "for other apps on this Mac"];
 }
 function changes() {
   const { applied, draft } = setup;

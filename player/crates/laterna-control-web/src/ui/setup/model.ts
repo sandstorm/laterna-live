@@ -50,8 +50,7 @@ export function copyRoutes(routes: RouteAsked[]): RouteAsked[] {
 export function outputKey(r: Route): string {
   if (r.window) return "window:" + r.me;
   if (r.decklink !== undefined) return "decklink:" + r.decklink.split(":")[0];
-  if (r.syphon !== undefined) return "syphon:" + r.syphon;
-  return "png:" + r.png;
+  return "syphon:" + r.syphon;
 }
 
 export function sameRoute(a: Route, b: Route): boolean {

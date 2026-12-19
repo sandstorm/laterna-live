@@ -12,7 +12,6 @@ mod display;
 mod logger;
 mod outputs;
 mod paths;
-mod png_sequence;
 mod restart;
 mod run_switcher;
 mod shell;

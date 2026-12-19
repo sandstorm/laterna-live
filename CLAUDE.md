@@ -151,8 +151,8 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
     `-control-editor` (the cables editor's file backend; the binary hands it the native op list).
   In `player/src` (wiring and the main thread, nothing that decides what the show does): `main.rs` (the modules and
   `main`), `cli.rs` (clap: the show's flags, `measure`, `devices`), `run_switcher.rs` (the show config from show.json
-  or a folder, the switcher's `Config`, the shell started), `outputs.rs` (the `OutputFactory`: DeckLink, Syphon,
-  PNG), `decklink.rs` (device lists, the wizard for Setup), `devices.rs` (`laterna devices`), `source_loader.rs`
+  or a folder, the switcher's `Config`, the shell started), `outputs.rs` (the `OutputFactory`: DeckLink and
+  Syphon), `decklink.rs` (device lists, the wizard for Setup), `devices.rs` (`laterna devices`), `source_loader.rs`
   (`SourceKinds`: the three source crates as `SourceLoader`), `show_folder.rs` (a show folder as `Show`),
   `surfaces.rs` (the Web UI, editor, APC, sound input and thumbnails started beside the switcher, `Workers` dropped in
   reverse order), `logger.rs` (`fern`: stderr, the log file, the last lines for the Web UI), `restart.rs` (another
