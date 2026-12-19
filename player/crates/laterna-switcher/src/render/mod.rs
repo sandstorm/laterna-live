@@ -5,3 +5,4 @@ pub mod gpu_timer;
 pub mod identify;
 pub mod mixer;
 pub mod multiview;
+mod multiview_panels;
