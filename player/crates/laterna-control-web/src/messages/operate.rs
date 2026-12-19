@@ -80,7 +80,6 @@ pub enum Action {
     KeyArm,
     KeyCut,
     KeyAuto,
-    KeyTie,
     #[serde(rename = "keyrate+")]
     KeyRateUp,
     #[serde(rename = "keyrate-")]
@@ -224,7 +223,6 @@ impl Act {
             KeyArm => KeyCommand::Arm(self.scene()?),
             KeyCut => KeyCommand::Cut,
             KeyAuto => KeyCommand::Auto,
-            KeyTie => KeyCommand::Tie,
             KeyRateUp => KeyCommand::RateUp,
             KeyRateDown => KeyCommand::RateDown,
             action => return Err(format!("{:?} is no key action", action)),

@@ -125,7 +125,6 @@ impl Me {
                     log::info!("{}: KEY {} AUTO {:.2} s ({})", self.name, k + 1, rate, if self.keys[k].state.on() { "on" } else { "off" });
                 }
             }
-            KeyCommand::Tie => self.keys[k].state.toggle_tie(),
             KeyCommand::RateUp => self.keys[k].state.rate_by(0.25),
             KeyCommand::RateDown => self.keys[k].state.rate_by(-0.25),
         }

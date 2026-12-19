@@ -74,8 +74,6 @@ pub enum KeyCommand {
     Cut,
     /// fades on or off at its own rate
     Auto,
-    /// goes on or off with the next CUT or AUTO, or not
-    Tie,
     /// its own rate, ±0.25 s
     RateUp,
     RateDown,
