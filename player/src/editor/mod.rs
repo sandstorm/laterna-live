@@ -20,7 +20,7 @@
 //! value edited in the editor (`nativeValue`: op id, port, value) on the same channel; the switcher sets it in the
 //! running copies (values live, structure on save).
 
-mod layout;
+mod op_positions;
 pub mod ops;
 
 use std::collections::HashSet;
@@ -522,7 +522,7 @@ fn get_patch(ctx: &Ctx, name: &str) -> Value {
             }
         }
         // generated patches have no op positions: lay them out (saved from the editor, they keep them)
-        layout::place_missing(ops);
+        op_positions::place_missing(ops);
     }
     let updated = std::fs::metadata(&file).and_then(|m| m.modified()).ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_millis() as u64);
     let mut project = json!({
