@@ -119,12 +119,3 @@ export async function getJson<T>(url: string): Promise<T> {
   const response = await fetch(url, { cache: "no-store" });
   return (await response.json()) as T;
 }
-
-// ---- for Operate's modules until they are TypeScript too ----
-export const $ = byId;
-export function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string): HTMLElementTagNameMap[K] {
-  const e = document.createElement(tag);
-  if (cls) e.className = cls;
-  if (text !== undefined) e.textContent = text;
-  return e;
-}

@@ -1,0 +1,160 @@
+// The beat: tempo and TAP in the top line, the rest (tempo by hand, the sound input, attack and release) in a flyout.
+// Built once, with the first beat the show sends; every state then updates it.
+import { byId, html, classes } from "../common.ts";
+import type { BeatMessage, BeatPage } from "../types.ts";
+import { message } from "./link.ts";
+import { openFlyout } from "./flyout.ts";
+import { fillTrack } from "./widgets.ts";
+
+const BANDS = ["bass", "mid", "high", "all"];
+
+/** the beat as last told, to go on from between two states */
+let beatAt: { beat: number | null; bpm: number | null; t: number } | null = null;
+/** updates the beat's elements; null until they are built */
+let updateBeat: ((b: BeatPage) => void) | null = null;
+
+function say(m: BeatMessage): void {
+  message({ beat: m });
+}
+
+/** A menu's options ([value, label]), one chosen. */
+function setOptions(menu: HTMLSelectElement, options: [string, string][], value: string): void {
+  menu.replaceChildren(...options.map(([v, label]) => html`<option value=${v}>${label}</option>`));
+  menu.value = value;
+}
+
+/** The four dots of the bar, lit one after the other with the beat (on every animation frame). */
+function beatDots(): HTMLElement {
+  const dots = html`<span class="dots"><i></i><i></i><i></i><i></i></span>`;
+  const tick = () => {
+    const now = beatAt && beatAt.beat != null && beatAt.bpm != null ? beatAt.beat + ((performance.now() - beatAt.t) / 60000) * beatAt.bpm : null;
+    [...dots.children].forEach((dot, k) => {
+      const lit = now != null && Math.floor(((now % 4) + 4) % 4) === k && now - Math.floor(now) < 0.6;
+      dot.classList.toggle("lit", lit);
+    });
+    requestAnimationFrame(tick);
+  };
+  tick();
+  return dots;
+}
+
+/** A slider for a time in seconds up to `max`, finer where it is short; returns how to show the show's value. */
+function timeSlider(box: HTMLElement, name: "attack" | "release", title: string, max: number): (seconds: number) => void {
+  const range = html<HTMLInputElement>`<input type="range" min="0" max="1" step="0.005" title=${title}>`;
+  const value = html`<b></b>`;
+  const seconds = () => Math.max(0.001, max * Number(range.value) ** 3);
+  const milliseconds = (s: number) => `${Math.round(s * 1000)} ms`;
+  range.oninput = () => {
+    value.textContent = milliseconds(seconds());
+    say(name === "attack" ? { attack: seconds() } : { release: seconds() });
+  };
+  box.append(name, range, value);
+  return (s) => {
+    if (document.activeElement !== range) {
+      range.value = String(Math.cbrt(s / max));
+      fillTrack(range);
+    }
+    value.textContent = milliseconds(s);
+  };
+}
+
+/** What the tempo follows, in words. */
+function tempoSays(b: BeatPage): string {
+  if (!b.auto) return "set by hand (TAP or typed): “auto” follows the sound again";
+  if (!b.input) return "choose a sound input below, or TAP";
+  if (b.error || b.silent) return "no sound to follow";
+  if (b.bpm == null) return "listening: the first tempo takes about 4 seconds of music";
+  if (b.confidence < 0.15) return "keeps the tempo: no clear beat right now";
+  return `follows the sound (${Math.round(b.confidence * 100)} % sure)`;
+}
+
+/** The channel choices of an input with `n` channels: all, each, each pair; the one set stays a choice. */
+function channelOptions(n: number, current: string): [string, string][] {
+  const options: [string, string][] = [["", "all"]];
+  for (let k = 1; k <= n; k++) options.push([`${k}`, `${k}`]);
+  for (let k = 1; k < n; k += 2) options.push([`${k}-${k + 1}`, `${k} + ${k + 1}`]);
+  if (!options.some(([v]) => v === current)) options.push([current, current]);
+  return options;
+}
+
+/** Builds the top line's beat (dots, tempo, TAP) and its flyout; returns how to update them. */
+function buildBeat(): (b: BeatPage) => void {
+  const panel = byId("flybeat");
+  const button = (text: string, title: string, m: () => BeatMessage) => html<HTMLButtonElement>`<button title=${title} onclick=${() => say(m())}>${text}</button>`;
+
+  // the top line: the beat, the tempo (a tap: the flyout), TAP
+  const tempo = html<HTMLButtonElement>`<button class="bpm" title="tempo, sound input, attack and release">–</button>`;
+  tempo.onclick = () => {
+    if (openFlyout(panel, tempo)) say({ look: true });
+  };
+  const tap = html`<button title="tap along: sets the tempo (from 4 taps on it turns auto off)">TAP</button>`;
+  tap.onpointerdown = (ev) => {
+    ev.preventDefault();
+    say({ tap: true });
+  };
+  byId("beat").replaceChildren(beatDots(), tempo, tap);
+
+  // the flyout: the tempo by hand
+  const bpm = html<HTMLInputElement>`<input type="number" min="20" max="400" step="any" inputmode="decimal" title="the tempo, beats a minute (a typed one turns auto off)">`;
+  bpm.onchange = () => {
+    if (Number(bpm.value) >= 20) say({ bpm: Number(bpm.value) });
+    bpm.blur();
+  };
+  const auto: HTMLButtonElement = button("auto", "the tempo follows the sound", () => ({ auto: !auto.classList.contains("on") }));
+  const tempoRow = html`<div class="tempo">
+    ${bpm}
+    ${button("÷2", "half the tempo", () => ({ scale: 0.5 }))}
+    ${button("×2", "twice the tempo", () => ({ scale: 2 }))}
+    ${button("1 = now", "now is the one (beat 1)", () => ({ resync: true }))}
+    ${auto}
+  </div>`;
+  // the sound: levels, input and channels, attack and release
+  const levels = html`<div class="levels">${BANDS.map((band) => html`<span><i></i><b>${band}</b></span>`)}</div>`;
+  const input = html<HTMLSelectElement>`<select></select>`;
+  const channels = html<HTMLSelectElement>`<select></select>`;
+  input.onchange = () => say({ input: input.value, channels: "" });
+  channels.onchange = () => say({ channels: channels.value });
+  const listen = html`<div class="listen">input${input}channels${channels}</div>`;
+  const showAttack = timeSlider(listen, "attack", "how fast animated values go up", 1);
+  const showRelease = timeSlider(listen, "release", "how fast they go down again", 3);
+  const error = html`<div class="err"></div>`;
+  const says = html`<div class="says"></div>`;
+  panel.replaceChildren(html`<h4>Tempo</h4>`, tempoRow, says, html`<h4>Sound</h4>`, levels, listen, error);
+
+  /** the inputs and channels offered (built again only when they change: an open menu stays) */
+  let offered = "";
+  return (b) => {
+    tempo.textContent = b.bpm == null ? "– bpm" : b.bpm.toFixed(1);
+    // (no sound where the tempo should come from it: to be seen without opening this)
+    const deaf = b.auto && b.input && (b.error || b.silent);
+    tempo.className = classes("bpm", !!deaf && "deaf", !b.auto && "hand");
+    if (panel.hidden) return;
+    if (document.activeElement !== bpm) bpm.value = b.bpm == null ? "" : b.bpm.toFixed(1);
+    auto.classList.toggle("on", b.auto);
+    [...levels.children].forEach((level, k) => {
+      (level.children[0] as HTMLElement).style.height = `${Math.round(b.levels[k] * 100)}%`;
+    });
+    showAttack(b.attack);
+    showRelease(b.release);
+    const silentText = `“${b.input}” is silent: is something playing into it? macOS must also allow the terminal the microphone (System Settings › Privacy & Security › Microphone).`;
+    error.textContent = b.error ?? (b.silent ? silentText : "");
+    says.textContent = tempoSays(b);
+    const devicesNow = JSON.stringify([b.devices, b.input, b.channels]);
+    if (devicesNow === offered) return;
+    offered = devicesNow;
+    const known = b.devices.some((d) => d.name === b.input);
+    const inputs: [string, string][] = [["", "none"], ...b.devices.map((d): [string, string] => [d.name, d.name])];
+    if (b.input && !known) inputs.push([b.input, b.input + " (not there)"]);
+    setOptions(input, inputs, b.input);
+    const channelCount = b.devices.find((d) => d.name === b.input)?.channels ?? 0;
+    setOptions(channels, channelOptions(channelCount, b.channels), b.channels);
+  };
+}
+
+/** Shows the beat the show sends. */
+export function renderBeat(b: BeatPage | null): void {
+  if (!b) return;
+  updateBeat ??= buildBeat();
+  beatAt = { beat: b.beat, bpm: b.bpm, t: performance.now() };
+  updateBeat(b);
+}

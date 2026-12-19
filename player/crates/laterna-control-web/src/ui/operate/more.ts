@@ -1,0 +1,60 @@
+// Behind ⋯: the links, AUTO's rate, the keys, the APC, automix, the switches for the computer's windows, health and the log.
+import { byId, html, morphChildren } from "../common.ts";
+import type { KeyLayer, Me, UiState } from "../types.ts";
+import { state, act } from "./link.ts";
+import { nameOf } from "./layout.ts";
+import { renderHealth } from "./health.ts";
+import { openFlyout } from "./flyout.ts";
+
+/** automix's choices: beats between takes (0: off) */
+const AUTOMIX_BEATS = [0, 8, 16, 32, 64];
+
+/** A key layer: its source, armed / on air, the level, the rate (switching happens in the grid's KEY rows). */
+function keyLayer(key: KeyLayer, k: number): HTMLElement {
+  const status = key.level > 0 ? html`<span class="state air">ON AIR</span>` : key.tie ? html`<span class="state armed">ARMED</span>` : null;
+  return html`<div class="keylayer">
+    <div class="title">KEY ${k + 1} · <b>${key.src ? nameOf(key.src) : "no source"}</b>${status}</div>
+    <div class="bar"><div style=${{ width: `${key.level * 100}%` }}></div></div>
+    <div class="rate">
+      <button onclick=${() => act("keyrate-", { key: k })}>−</button>
+      <div class="val">${key.rate.toFixed(2)} s</div>
+      <button onclick=${() => act("keyrate+", { key: k })}>+</button>
+    </div>
+  </div>`;
+}
+
+/** The active ME's key layers. */
+export function renderKeys(me: Me): void {
+  morphChildren(byId("keylayers"), (me.keys ?? []).map(keyLayer));
+}
+
+/** AUTO's rate, automix, the switches, the log (kept at its end when it was there). */
+export function renderMore(s: UiState, me: Me): void {
+  byId("rate").textContent = byId("autorate").textContent = `${me.rate.toFixed(2)} s`;
+  for (const button of byId("automix").querySelectorAll<HTMLElement>("button")) button.classList.toggle("on", Number(button.dataset.beats) === me.automix);
+  byId("reloadpgm").classList.toggle("on", s.reloadPgm);
+  byId("reloadpgm").hidden = !s.editor && !s.entries.some((e) => e.kind !== "cables");
+  byId("ontop").classList.toggle("on", s.onTop);
+  byId("ontop").hidden = !s.multiview;
+  const log = byId("log");
+  const atEnd = log.scrollTop + log.clientHeight >= log.scrollHeight - 4;
+  const text = s.log.join("\n");
+  if (log.textContent === text) return;
+  log.textContent = text;
+  if (atEnd) log.scrollTop = log.scrollHeight;
+}
+
+byId("ratedn").onclick = () => act("rate-");
+byId("rateup").onclick = () => act("rate+");
+byId("reloadpgm").onclick = () => act("reloadpgm");
+byId("ontop").onclick = () => act("ontop");
+byId("automix").append(
+  ...AUTOMIX_BEATS.map((n) => html`<button data-beats=${n} onclick=${() => act("automix", { value: n })}>${n ? `${n} beats` : "off"}</button>`),
+);
+byId("output").onclick = () => act("output");
+byId("fullscreen").onclick = () => act("fullscreen");
+byId("rescan").onclick = () => act("rescan");
+byId("more").onclick = () => {
+  if (state) renderHealth(state);
+  openFlyout(byId("flymore"), byId("more"));
+};

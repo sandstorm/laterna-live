@@ -1,0 +1,196 @@
+// The grid: the bank's columns with the rows of the APC (the banks, SEL, KEY 1..n, PGM, PVW); what is on air colours it.
+// Built again only when the layout changes (main.ts); the tally (many times a second) only sets classes and texts.
+import { byId, html, classes } from "../common.ts";
+import type { Me, Scene, UiState } from "../types.ts";
+import { currentState, act } from "./link.ts";
+import { layout, nameOf, isKeyRow, keyIndex, rowsOf, rowLabel, visible, type Row } from "./layout.ts";
+import { BANKS, columnsOf, banksOf, bankOf, showBank, bankName, type Bank } from "./banks.ts";
+import { arranging } from "./view.ts";
+import { selected, select } from "./strip.ts";
+import { showCost } from "./health.ts";
+
+/** A press on a scene's button (PVW, PGM, key) selects it: the SEL strip shows its controls, opening if closed. */
+function follow(id: string): void {
+  if (selected !== id) select(id);
+}
+
+/** The top line of a scene's button: its number (keys 1-9), a note, its frame rate cap and resolution. */
+function buttonTop(e: Scene, row: Row, number: number | undefined): HTMLElement {
+  const cap = layout().cap[e.id];
+  const scale = layout().scale[e.id];
+  const shownNumber = number === undefined ? null : row === "pgm" ? `⌃${number}` : `${number}`;
+  return html`<span class="num">
+    ${shownNumber}
+    ${e.note ? html`<span class="note" title=${e.note}></span>` : null}
+    ${cap ? html`<span class="capb">${cap.fps}/s${cap.blend ? " ⇢" : ""}</span>` : null}
+    ${scale ? html`<span class="capb">${scale.div === 2 ? "½" : "¼"}</span>` : null}
+  </span>`;
+}
+
+/** A key row's two halves: [secondary | primary] (their texts come with the tally). */
+function keyHalves(e: Scene, row: Row): HTMLElement {
+  const key = keyIndex(row);
+  const arm = (ev: Event) => {
+    ev.stopPropagation();
+    act("keyarm", { key, id: e.id });
+    follow(e.id);
+  };
+  const go = (ev: Event) => {
+    ev.stopPropagation();
+    act("keyauto", { key });
+    follow(e.id);
+  };
+  return html`<div class="halves"><span class="arm" onclick=${arm}></span><span class="go" onclick=${go}></span></div>`;
+}
+
+/** A scene's button on a row: PVW cues it, PGM takes it, a key row arms it. Its picture and name are on PVW, the name
+ *  on the keys too; PGM, right above PVW, is plain. */
+function sceneButton(e: Scene, row: Row, number: number | undefined): HTMLElement {
+  const thumb = e.thumb && row === "pvw";
+  const press = () => {
+    if (isKeyRow(row)) act("keyarm", { key: keyIndex(row), id: e.id });
+    else act(row === "pgm" ? "program" : "cue", { id: e.id });
+    follow(e.id);
+  };
+  return html`<button class=${classes("src", isKeyRow(row) ? "key" : row, thumb && "thumb")} style=${thumb ? `background-image: url("${e.thumb}");` : null}
+      title=${nameOf(e.id)} data-id=${e.id} data-row=${row} onclick=${press}>
+    ${buttonTop(e, row, number)}
+    ${row !== "pgm" ? html`<span class="label">${nameOf(e.id)}</span>` : null}
+    <span class="ms"></span>
+    <div class="cost"><span></span></div>
+    ${isKeyRow(row) && !arranging ? keyHalves(e, row) : null}
+  </button>`;
+}
+
+/** The bank buttons (as many as there are columns, up to 8) above the grid. */
+function bankButtons(me: Me, banks: Bank[], cols: number): HTMLElement[] {
+  const shown = bankOf(me);
+  return Array.from({ length: cols }, (_, k) => {
+    if (k >= BANKS) return html`<div></div>`;
+    const name = bankName(me, k, banks[k]);
+    return html`<button class=${classes("bankb", k === shown && "on", !name && "none")} title=${name} onclick=${() => showBank(k)}>
+      ${k + 1}${name ? html`<small>${name}</small>` : null}
+    </button>`;
+  });
+}
+
+/** The SEL buttons of the bank's columns. */
+function selButtons(bank: Bank): HTMLElement[] {
+  const entries = currentState().entries;
+  return bank.map((i) => {
+    if (i === null) return html`<div></div>`;
+    const id = entries[i].id;
+    return html`<button class="selb" title=${nameOf(id)} data-sel=${id} onclick=${() => select(selected === id ? null : id)}>SEL</button>`;
+  });
+}
+
+/** the visible PVW buttons of the bank, in order (keys 1-9) */
+export let sceneOrder: number[] = [];
+
+/** Builds the grid of ME `me`'s shown bank: the banks, SEL, KEY 1..n, PGM, PVW (the rows of the APC). */
+export function buildGrid(me: Me): void {
+  const l = layout();
+  const entries = currentState().entries;
+  const rows = rowsOf(me);
+  const banks = banksOf(me);
+  const cols = columnsOf(me);
+  const bank = banks[bankOf(me)];
+  const scrolled = document.querySelector(".gridwrap")?.scrollLeft ?? 0;
+  byId("strip").style.setProperty("--cols", String(cols));
+
+  const tracks = ["34px", "5px", "42px"];
+  const labels = [html`<div class="rl">BANK</div>`, html`<div class="rule"></div>`, html`<div class="rl sel">SEL</div>`];
+  const cells = [...bankButtons(me, banks, cols), html`<div class="rule all"></div>`, ...selButtons(bank)];
+  sceneOrder = bank.filter((i): i is number => i !== null && visible(l, me, "pvw", entries[i]));
+  for (const row of rows) {
+    // a gap between the key rows and PGM
+    if (row === "pgm" && rows[0] !== "pgm") {
+      for (let k = 0; k < cols; k++) cells.push(html`<div class="rowgap"></div>`);
+      labels.push(html`<div class="rowgap"></div>`);
+      tracks.push("4px");
+    }
+    labels.push(html`<div class="rl">${rowLabel(row)}</div>`);
+    tracks.push(isKeyRow(row) ? "48px" : "76px");
+    for (const i of bank) {
+      if (i === null || !visible(l, me, row, entries[i])) {
+        cells.push(html`<div class="cell"><div class="empty"></div></div>`);
+        continue;
+      }
+      const n = sceneOrder.indexOf(i) + 1;
+      const numbered = !isKeyRow(row) && n > 0 && n <= 9;
+      cells.push(html`<div class="cell">${sceneButton(entries[i], row, numbered ? n : undefined)}</div>`);
+    }
+  }
+
+  const grid = html`<div class="grid" style=${{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, minWidth: `${cols * 78 - 6}px`, gridTemplateRows: tracks.join(" ") }}>
+    ${cells}
+  </div>`;
+  const wrap = html`<div class="gridwrap">${grid}</div>`;
+  byId("labels").style.gridTemplateRows = tracks.join(" ");
+  byId("labels").replaceChildren(...labels);
+  swipeBetweenBanks(wrap);
+  byId("grid").replaceChildren(wrap);
+  wrap.scrollLeft = scrolled;
+}
+
+/** A swipe over the columns shows the next bank (where they all fit; else it scrolls). */
+function swipeBetweenBanks(wrap: HTMLElement): void {
+  let from: { x: number; y: number } | null = null;
+  wrap.addEventListener(
+    "touchstart",
+    (ev) => {
+      const t = ev.touches[0];
+      const allFit = wrap.scrollWidth <= wrap.clientWidth + 2;
+      from = ev.touches.length === 1 && allFit ? { x: t.clientX, y: t.clientY } : null;
+    },
+    { passive: true },
+  );
+  wrap.addEventListener("touchend", (ev) => {
+    if (!from) return;
+    const t = ev.changedTouches[0];
+    const dx = t.clientX - from.x;
+    const dy = t.clientY - from.y;
+    from = null;
+    if (Math.abs(dx) < 80 || Math.abs(dx) < 2 * Math.abs(dy)) return;
+    ev.preventDefault(); // no press of the button it began on
+    const s = currentState();
+    showBank(bankOf(s.mes[s.active]) + (dx < 0 ? 1 : -1));
+  });
+}
+
+/** A key row's button: the key's current source (armed or on air: yellow, two halves); disarmed and off air it is a
+ *  plain button again. */
+function keyTally(button: HTMLElement, me: Me, row: Row, id: string): void {
+  const key = me.keys[keyIndex(row)];
+  const current = key?.src === id && (key.tie || key.on || key.level > 0);
+  const onAir = current && key.level > 0;
+  button.classList.toggle("on", current);
+  button.classList.toggle("air", onAir);
+  button.classList.toggle("armed", current && key.tie);
+  const halves = button.querySelector(".halves");
+  if (!halves || !current) return;
+  // [secondary | primary]: armed: disarm | fade in now (TO PGM); on air: off with the take | fade out now (OFF)
+  const [secondary, primary] = halves.children as unknown as [HTMLElement, HTMLElement];
+  secondary.textContent = key.tie ? "✕ disarm" : "off with take";
+  primary.textContent = onAir ? "OFF" : "TO PGM";
+  secondary.dataset.short = key.tie ? "✕" : "take";
+  primary.dataset.short = onAir ? "OFF" : "PGM";
+}
+
+/** What is on air and next: the buttons' colours, and each scene's cost. */
+export function tally(s: UiState, me: Me): void {
+  const mixing = me.mix !== null && me.mix !== undefined;
+  const byIdOf = new Map(s.entries.map((e) => [e.id, e]));
+  const periodMs = me.timing?.periodMs ?? 1000 / 50;
+  const caps = layout().cap;
+  for (const button of byId("grid").querySelectorAll<HTMLElement>(".src")) {
+    const row = button.dataset.row!;
+    const id = button.dataset.id!;
+    showCost(button, byIdOf.get(id), periodMs, caps[id]);
+    if (row === "pgm") button.classList.toggle("on", id === me.pgm?.name);
+    else if (row === "pvw") {
+      button.classList.toggle("on", id === me.pvw?.name);
+      button.classList.toggle("mixing", mixing);
+    } else keyTally(button, me, row, id);
+  }
+}
