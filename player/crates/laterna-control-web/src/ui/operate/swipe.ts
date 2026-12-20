@@ -1,5 +1,5 @@
 // Banks by swiping: the bank's columns follow a finger, the mouse or two fingers on a trackpad, and slide over to the
-// next or the previous bank, or back. Dots under the grid show the banks that have scenes, the shown one long.
+// next or the previous bank, or back: when let go (a trackpad: when its motion has run out) far enough or fast. Dots under the grid show the banks that have scenes, the shown one long.
 // A page gets no three-finger swipes: the system keeps those. Where the columns do not fit they scroll instead.
 import { html } from "../common.ts";
 import { currentState } from "./link.ts";
@@ -8,17 +8,17 @@ import { arranging } from "./view.ts";
 import { bankCells } from "./grid.ts";
 
 /** dragged this part of the width: the next bank */
-const FAR = 0.2;
-/** a trackpad swipe this far (px) is enough too */
-const FAR_TRACKPAD = 120;
+const FAR = 0.3;
+/** a trackpad swipe still going this far (part of the width): the next bank, before the motion has run out */
+const NEARLY = 0.8;
 /** let go this fast (px/ms): the next bank, however short */
-const FLICK = 0.45;
+const FLICK = 0.6;
 /** this far (px), and more sideways than up or down, a press is a drag */
 const DRAG = 6;
 /** where there is no bank, the columns move only this part of the way */
 const RUBBER = 0.25;
 /** the slide, as in grid.css */
-const SLIDE_MS = 200;
+const SLIDE_MS = 320;
 /** the gap between columns, as in grid.css */
 const GAP = 6;
 
@@ -211,7 +211,7 @@ document.addEventListener("pointercancel", lift);
 
 // --- two fingers on a trackpad (wheel events), anywhere on Operate
 
-/** the trackpad's swipe: its distance; `over`: decided, what comes after it is the motion running out */
+/** the trackpad's swipe: its distance; `over`: decided (it went nearly a whole bank), what comes after it is the motion running out */
 let wheel: { dx: number; over: boolean; last: number } | null = null;
 let quiet = 0;
 
@@ -236,7 +236,8 @@ document.addEventListener(
     if (wheel.over) return;
     wheel.dx += ev.deltaX;
     const g = grid()!;
-    if (Math.abs(wheel.dx) < Math.min(FAR_TRACKPAD, g.clientWidth * FAR)) return follow(-wheel.dx);
+    // the columns go along, the motion after the fingers too; where that ends decides
+    if (Math.abs(wheel.dx) < span(g) * NEARLY) return follow(-wheel.dx);
     wheel.over = true;
     release(-wheel.dx, 0, true);
   },

@@ -92,7 +92,7 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
 .selb.on { background: var(--blue); color: #fff; }
 /* swiping between banks (swipe.ts): the columns below the bank row follow the finger and slide; the old bank's leave over them */
 .gridwrap { position: relative; } .gridwrap.fits { touch-action: pan-y; cursor: grab; overflow: hidden; }
-.grid > .slides { transform: translateX(var(--swipe, 0px)); transition: transform .2s cubic-bezier(.2, .7, .3, 1); }
+.grid > .slides { transform: translateX(var(--swipe, 0px)); transition: transform .32s cubic-bezier(.2, .7, .3, 1); }
 .grid.moving > .slides { transition: none; }
 .grid.beside { position: absolute; inset: 0; pointer-events: none; }
 .grid.beside > :not(.slides) { visibility: hidden; }

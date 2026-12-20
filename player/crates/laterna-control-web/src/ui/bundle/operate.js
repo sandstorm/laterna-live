@@ -2902,12 +2902,12 @@ function renderStrip(s) {
 }
 
 // src/ui/operate/swipe.ts
-var FAR = 0.2;
-var FAR_TRACKPAD = 120;
-var FLICK = 0.45;
+var FAR = 0.3;
+var NEARLY = 0.8;
+var FLICK = 0.6;
 var DRAG = 6;
 var RUBBER = 0.25;
-var SLIDE_MS = 200;
+var SLIDE_MS = 320;
 var GAP = 6;
 function activeMe() {
   const state2 = currentState();
@@ -3078,7 +3078,7 @@ document.addEventListener(
     if (wheel.over) return;
     wheel.dx += ev.deltaX;
     const g = grid();
-    if (Math.abs(wheel.dx) < Math.min(FAR_TRACKPAD, g.clientWidth * FAR)) return follow(-wheel.dx);
+    if (Math.abs(wheel.dx) < span(g) * NEARLY) return follow(-wheel.dx);
     wheel.over = true;
     release(-wheel.dx, 0, true);
   },
