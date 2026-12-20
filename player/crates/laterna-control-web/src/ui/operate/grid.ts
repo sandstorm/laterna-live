@@ -9,7 +9,7 @@ import { BANKS, columnsOf, banksOf, bankOf, showBank, bankName, type Bank } from
 import { arranging } from "./view.ts";
 import { selected, select } from "./strip.ts";
 import { showCost } from "./health.ts";
-import { builtGrid } from "./swipe.ts";
+import { arrivedCells, builtGrid } from "./swipe.ts";
 
 /** A press on a scene's button (PVW, PGM, key) selects it: the SEL strip shows its controls, opening if closed. */
 function selectPressed(id: string): void {
@@ -153,7 +153,7 @@ export function buildGrid(me: Me): void {
     labels.push(html`<div class="rl">${rowLabel(row)}</div>`);
     tracks.push(isDskRow(row) ? "calc(48px * var(--rows, 1))" : "calc(76px * var(--rows, 1))"); // divider.ts
   }
-  const cells = [...bankButtons(me, banks, cols), html`<div class="rule all"></div>`, ...bankCells(me, bank)];
+  const cells = [...bankButtons(me, banks, cols), html`<div class="rule all"></div>`, ...(arrivedCells(bankOf(me)) ?? bankCells(me, bank))];
 
   const grid = html`<div class="grid" style=${{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, minWidth: `${cols * 78 - 6}px`, gridTemplateRows: tracks.join(" ") }}>
     ${cells}

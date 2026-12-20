@@ -142,10 +142,21 @@ function slideTo(to: number, step: number): void {
   arriving = () => {
     arriving = null;
     clearTimeout(ending);
+    landing = to;
+    showBank(to); // builds the grid with the columns that slid in (arrivedCells)
+    landing = null;
     end();
-    showBank(to);
   };
-  ending = setTimeout(arriving, SLIDE_MS);
+  ending = setTimeout(arriving, SLIDE_MS + 30); // once the transition has ended
+}
+
+/** the bank whose columns just slid in, while the grid is built for it */
+let landing: number | null = null;
+
+/** The columns of bank `n` that just slid in: the grid takes them as they are (built again, their pictures would flash). */
+export function arrivedCells(n: number): HTMLElement[] | null {
+  const pane = landing === n ? [sides?.prev, sides?.next].find((s) => s?.n === n)?.pane : null;
+  return pane ? [...pane.querySelectorAll<HTMLElement>(":scope > .slides")] : null;
 }
 
 /** The grid was built (grid.ts). */

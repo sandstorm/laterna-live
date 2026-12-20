@@ -3002,10 +3002,17 @@ function slideTo(to, step) {
   arriving = () => {
     arriving = null;
     clearTimeout(ending);
-    end();
+    landing = to;
     showBank(to);
+    landing = null;
+    end();
   };
-  ending = setTimeout(arriving, SLIDE_MS);
+  ending = setTimeout(arriving, SLIDE_MS + 30);
+}
+var landing = null;
+function arrivedCells(n) {
+  const pane = landing === n ? [sides?.prev, sides?.next].find((s) => s?.n === n)?.pane : null;
+  return pane ? [...pane.querySelectorAll(":scope > .slides")] : null;
 }
 function builtGrid() {
   end();
@@ -3199,7 +3206,7 @@ function buildGrid(me) {
     labels.push(html2`<div class="rl">${rowLabel(row)}</div>`);
     tracks.push(isDskRow(row) ? "calc(48px * var(--rows, 1))" : "calc(76px * var(--rows, 1))");
   }
-  const cells = [...bankButtons(me, banks, cols), html2`<div class="rule all"></div>`, ...bankCells(me, bank)];
+  const cells = [...bankButtons(me, banks, cols), html2`<div class="rule all"></div>`, ...arrivedCells(bankOf(me)) ?? bankCells(me, bank)];
   const grid2 = html2`<div class="grid" style=${{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, minWidth: `${cols * 78 - 6}px`, gridTemplateRows: tracks.join(" ") }}>
     ${cells}
   </div>`;
