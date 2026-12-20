@@ -2971,7 +2971,7 @@ function place(dx, moving) {
   set(g, dx);
   set(sides?.prev?.pane, dx - span(g));
   set(sides?.next?.pane, dx + span(g));
-  dots(dx / span(g));
+  highlight(dx / span(g));
 }
 function follow(dx) {
   begin();
@@ -3016,20 +3016,16 @@ function arrivedCells(n) {
 }
 function builtGrid() {
   end();
-  dots(0);
   wrap()?.classList.toggle("fits", allFit());
 }
-function dots(progress) {
-  const box = document.getElementById("bankdots");
-  if (!box) return;
+function highlight(progress) {
   const filled = filledBanks();
-  const shown = filled.indexOf(bankOf(activeMe()));
-  if (box.childElementCount !== filled.length) {
-    box.replaceChildren(...filled.map((n) => html2`<button title=${`bank ${n + 1}`} onclick=${() => slideTo(n, n > bankOf(activeMe()) ? 1 : -1)}></button>`));
-  }
-  box.hidden = filled.length < 2;
-  const at = shown - progress;
-  [...box.children].forEach((dot, k) => dot.style.setProperty("--near", String(Math.max(0, 1 - Math.abs(k - at)))));
+  const at = filled.indexOf(bankOf(activeMe())) - progress;
+  document.querySelectorAll("#grid .gridwrap > .grid:not(.beside) .bankb").forEach((button, n) => {
+    const k = filled.indexOf(n);
+    button.classList.toggle("near", progress !== 0);
+    button.style.setProperty("--near", String(k < 0 ? 0 : Math.max(0, 1 - Math.abs(k - at))));
+  });
 }
 addEventListener("resize", () => wrap()?.classList.toggle("fits", allFit()));
 var press = null;
@@ -3213,7 +3209,7 @@ function buildGrid(me) {
   const wrap2 = html2`<div class="gridwrap">${grid2}</div>`;
   byId("labels").style.gridTemplateRows = tracks.join(" ");
   byId("labels").replaceChildren(...labels);
-  byId("grid").replaceChildren(wrap2, html2`<div class="bankdots" id="bankdots"></div>`);
+  byId("grid").replaceChildren(wrap2);
   wrap2.scrollLeft = scrolled;
   builtGrid();
 }
@@ -3511,17 +3507,17 @@ function setOptions(menu, options, value) {
   menu.value = value;
 }
 function beatDots() {
-  const dots2 = html2`<span class="dots"><i></i><i></i><i></i><i></i></span>`;
+  const dots = html2`<span class="dots"><i></i><i></i><i></i><i></i></span>`;
   const tick = () => {
     const now = beatAt && beatAt.beat != null && beatAt.bpm != null ? beatAt.beat + (performance.now() - beatAt.t) / 6e4 * beatAt.bpm : null;
-    [...dots2.children].forEach((dot, k) => {
+    [...dots.children].forEach((dot, k) => {
       const lit = now != null && Math.floor((now % 4 + 4) % 4) === k && now - Math.floor(now) < 0.6;
       dot.classList.toggle("lit", lit);
     });
     requestAnimationFrame(tick);
   };
   tick();
-  return dots2;
+  return dots;
 }
 function sayButton(text, title, beat) {
   return html2`<button title=${title} onclick=${() => send(beat())}>${text}</button>`;

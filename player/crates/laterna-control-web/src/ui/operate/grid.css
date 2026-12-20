@@ -96,7 +96,5 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
 .grid.moving > .slides { transition: none; }
 .grid.beside { position: absolute; inset: 0; pointer-events: none; }
 .grid.beside > :not(.slides) { visibility: hidden; }
-/* the banks with scenes as dots, the shown one long; while dragging the long one moves along */
-.bankdots { display: flex; justify-content: center; gap: 6px; padding: 8px 0 0; } .bankdots[hidden] { display: none; }
-.bankdots button { --near: 0; width: calc(8px + 18px * var(--near)); height: 8px; padding: 0; border-radius: 4px; min-width: 0;
-  background: color-mix(in srgb, var(--yellow) calc(var(--near) * 100%), #555); box-shadow: none; }
+/* while dragging, the bank row's yellow goes over to the bank coming in */
+.bankb.near, .bankb.on.near { background: color-mix(in srgb, var(--yellow) calc(var(--near) * 100%), transparent); color: color-mix(in srgb, #000 calc(var(--near) * 100%), var(--fg)); opacity: 1; }

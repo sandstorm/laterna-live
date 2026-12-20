@@ -1,5 +1,5 @@
 // Banks by swiping: the bank's columns follow a finger, the mouse or two fingers on a trackpad, and slide over to the
-// next or the previous bank, or back: when let go (a trackpad: when its motion has run out) far enough or fast. Dots under the grid show the banks that have scenes, the shown one long.
+// next or the previous bank, or back: when let go (a trackpad: when its motion has run out) far enough or fast.
 // A page gets no three-finger swipes: the system keeps those. Where the columns do not fit they scroll instead.
 import { html } from "../common.ts";
 import { currentState } from "./link.ts";
@@ -105,7 +105,7 @@ function place(dx: number, moving: boolean): void {
   set(g, dx);
   set(sides?.prev?.pane, dx - span(g));
   set(sides?.next?.pane, dx + span(g));
-  dots(dx / span(g));
+  highlight(dx / span(g));
 }
 
 /** Follows a drag of `dx` px. */
@@ -162,22 +162,18 @@ export function arrivedCells(n: number): HTMLElement[] | null {
 /** The grid was built (grid.ts). */
 export function builtGrid(): void {
   end();
-  dots(0);
   wrap()?.classList.toggle("fits", allFit());
 }
 
-/** The dots under the grid; `progress`: the drag, in widths. */
-function dots(progress: number): void {
-  const box = document.getElementById("bankdots");
-  if (!box) return;
+/** The bank row while a drag lasts: the yellow goes over from the shown bank to the one coming in; `progress`: the drag, in widths. */
+function highlight(progress: number): void {
   const filled = filledBanks();
-  const shown = filled.indexOf(bankOf(activeMe()));
-  if (box.childElementCount !== filled.length) {
-    box.replaceChildren(...filled.map((n) => html`<button title=${`bank ${n + 1}`} onclick=${() => slideTo(n, n > bankOf(activeMe()) ? 1 : -1)}></button>`));
-  }
-  box.hidden = filled.length < 2;
-  const at = shown - progress;
-  [...box.children].forEach((dot, k) => (dot as HTMLElement).style.setProperty("--near", String(Math.max(0, 1 - Math.abs(k - at)))));
+  const at = filled.indexOf(bankOf(activeMe())) - progress;
+  document.querySelectorAll<HTMLElement>("#grid .gridwrap > .grid:not(.beside) .bankb").forEach((button, n) => {
+    const k = filled.indexOf(n);
+    button.classList.toggle("near", progress !== 0);
+    button.style.setProperty("--near", String(k < 0 ? 0 : Math.max(0, 1 - Math.abs(k - at))));
+  });
 }
 
 addEventListener("resize", () => wrap()?.classList.toggle("fits", allFit()));

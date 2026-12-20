@@ -161,7 +161,7 @@ export function buildGrid(me: Me): void {
   const wrap = html`<div class="gridwrap">${grid}</div>`;
   byId("labels").style.gridTemplateRows = tracks.join(" ");
   byId("labels").replaceChildren(...labels);
-  byId("grid").replaceChildren(wrap, html`<div class="bankdots" id="bankdots"></div>`);
+  byId("grid").replaceChildren(wrap);
   wrap.scrollLeft = scrolled;
   builtGrid();
 }
