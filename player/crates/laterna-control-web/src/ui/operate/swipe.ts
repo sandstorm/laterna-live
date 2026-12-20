@@ -71,8 +71,8 @@ function side(g: HTMLElement, n: number | null): Side | null {
   if (n === null) return null;
   const pane = g.cloneNode(false) as HTMLElement;
   pane.className = "grid beside moving";
-  const above = g.querySelectorAll(":scope > :not(.slides)").length; // the bank row and its rule stay
-  for (let k = 0; k < above; k++) pane.append(html`<div></div>`);
+  // the bank row and its rule stay: in the pane, empty copies hold their places (the rule spans the row)
+  pane.append(...[...g.querySelectorAll(":scope > :not(.slides)")].map((cell) => cell.cloneNode(false)));
   pane.append(...bankCells(activeMe(), banksOf(activeMe())[n]));
   wrap()!.append(pane);
   return { n, pane };
