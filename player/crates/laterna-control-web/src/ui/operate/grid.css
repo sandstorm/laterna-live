@@ -94,5 +94,3 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
 .pages { display: flex; gap: 6px; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; }
 .pages::-webkit-scrollbar { display: none; }
 .page { flex: 0 0 100%; scroll-snap-align: start; scroll-snap-stop: always; content-visibility: auto; contain-intrinsic-size: auto 400px; }
-/* while the banks scroll, the bank row's yellow goes along */
-.bankb.near, .bankb.on.near { background: color-mix(in srgb, var(--yellow) calc(var(--near) * 100%), transparent); color: color-mix(in srgb, #000 calc(var(--near) * 100%), var(--fg)); opacity: 1; }

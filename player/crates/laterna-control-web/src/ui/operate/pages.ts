@@ -1,7 +1,7 @@
 // The banks side by side in one scroller that snaps to a bank (grid.css: scroll snap). A finger, or two on a
 // trackpad, scroll it; the browser moves and snaps it, and where it comes to rest is the shown bank. A bank shown
-// otherwise (its button, PageDown, the APC, another page) scrolls there. While it scrolls, the bank row's yellow goes
-// along. Pages out of sight are not drawn (content-visibility).
+// otherwise (its button, PageDown, the APC, another page) scrolls there. While it scrolls, the bank row's yellow is on
+// the bank nearest. Pages out of sight are not drawn (content-visibility).
 import { currentState } from "./link.ts";
 import { bankOf, showBank } from "./banks.ts";
 
@@ -35,13 +35,10 @@ function position(el: HTMLElement): number {
   return el.scrollLeft / stride(el);
 }
 
-/** The bank row: the yellow on the bank at `at` (between two while it moves). */
-function highlight(at: number, shown: number): void {
-  document.querySelectorAll<HTMLElement>("#grid .head .bankb").forEach((button, k) => {
-    button.classList.toggle("on", k === shown);
-    button.classList.toggle("near", at !== shown);
-    button.style.setProperty("--near", String(Math.max(0, 1 - Math.abs(k - at))));
-  });
+/** The bank row: the yellow on the bank nearest to `at` (a fraction while it moves). */
+function highlight(at: number): void {
+  const nearest = Math.round(at);
+  document.querySelectorAll<HTMLElement>("#grid .head .bankb").forEach((button, k) => button.classList.toggle("on", k === nearest));
 }
 
 /** The grid was built (grid.ts): its scroller at bank `shown`. */
@@ -51,7 +48,7 @@ export function builtPages(el: HTMLElement, shown: number): void {
   el.scrollLeft = shown * stride(el);
   el.addEventListener("scroll", () => {
     scrolled = performance.now();
-    highlight(position(el), bankOf(activeMe()));
+    highlight(position(el));
     clearTimeout(rest);
     rest = setTimeout(settled, REST_MS);
   });
@@ -67,7 +64,7 @@ function settled(): void {
   if (!pages) return;
   const at = Math.round(position(pages));
   if (at !== bankOf(activeMe())) showBank(at);
-  else highlight(at, at);
+  else highlight(at);
 }
 
 /** Each state (main.ts): a bank shown otherwise scrolls there; not while the scroller moves. */
@@ -77,7 +74,7 @@ export function syncPages(): void {
   if (Math.round(position(pages)) !== shown) {
     pages.scrollTo({ left: shown * stride(pages), behavior: "smooth" });
   }
-  highlight(shown, shown);
+  highlight(shown);
 }
 
 // another width: the same bank in view

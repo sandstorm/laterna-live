@@ -2920,12 +2920,9 @@ function stride(el) {
 function position(el) {
   return el.scrollLeft / stride(el);
 }
-function highlight(at, shown) {
-  document.querySelectorAll("#grid .head .bankb").forEach((button, k) => {
-    button.classList.toggle("on", k === shown);
-    button.classList.toggle("near", at !== shown);
-    button.style.setProperty("--near", String(Math.max(0, 1 - Math.abs(k - at))));
-  });
+function highlight(at) {
+  const nearest = Math.round(at);
+  document.querySelectorAll("#grid .head .bankb").forEach((button, k) => button.classList.toggle("on", k === nearest));
 }
 function builtPages(el, shown) {
   pages = el;
@@ -2933,7 +2930,7 @@ function builtPages(el, shown) {
   el.scrollLeft = shown * stride(el);
   el.addEventListener("scroll", () => {
     scrolled = performance.now();
-    highlight(position(el), bankOf(activeMe()));
+    highlight(position(el));
     clearTimeout(rest);
     rest = setTimeout(settled, REST_MS);
   });
@@ -2947,7 +2944,7 @@ function settled() {
   if (!pages) return;
   const at = Math.round(position(pages));
   if (at !== bankOf(activeMe())) showBank(at);
-  else highlight(at, at);
+  else highlight(at);
 }
 function syncPages() {
   if (!pages || moving()) return;
@@ -2955,7 +2952,7 @@ function syncPages() {
   if (Math.round(position(pages)) !== shown) {
     pages.scrollTo({ left: shown * stride(pages), behavior: "smooth" });
   }
-  highlight(shown, shown);
+  highlight(shown);
 }
 addEventListener("resize", () => pages && !moving() && (pages.scrollLeft = bankOf(activeMe()) * stride(pages)));
 
