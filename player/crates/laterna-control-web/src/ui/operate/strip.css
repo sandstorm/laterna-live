@@ -90,3 +90,8 @@
 .imgs label input { display: none; }
 /* a screen too low for grid and strip: the page scrolls as a whole */
 @media (max-height: 560px) { html { overflow-y: auto; } body { height: auto; min-height: 100%; overflow: visible; } .desk { flex: none; } .strip { overflow: visible; } .shead { position: static; } }
+/* the bar between the grid and the strip (divider.ts) */
+.divider { flex: none; height: 14px; margin: -8px 0 -6px; display: flex; align-items: center; justify-content: center; cursor: ns-resize; touch-action: none; }
+.divider span { width: 56px; height: 5px; border-radius: 3px; background: #4a4a4a; }
+.divider:hover span, .divider.on span { background: var(--blue); }
+body:has(.deck[hidden]) .divider { display: none; }

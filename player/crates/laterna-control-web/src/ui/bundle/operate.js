@@ -717,8 +717,8 @@ function isAttributeString(input) {
   }
   return true;
 }
-function lower(input, start2, end) {
-  return input.slice(start2, end).toLowerCase();
+function lower(input, start2, end2) {
+  return input.slice(start2, end2).toLowerCase();
 }
 function setAttribute(node, name, value) {
   if (node.namespaceURI === NS_SVG) {
@@ -1759,11 +1759,11 @@ function toggleArrange() {
   arranging = !arranging;
 }
 var builtFrom = "";
-function needsBuild(from) {
-  return from !== builtFrom;
+function needsBuild(from2) {
+  return from2 !== builtFrom;
 }
-function built(from) {
-  builtFrom = from;
+function built(from2) {
+  builtFrom = from2;
 }
 function rebuild() {
   builtFrom = "";
@@ -1833,12 +1833,12 @@ function arrangementText(fields) {
 }
 function saveArrangement(next) {
   const order = next.order.length ? next.order : columns().map((i) => currentState().scenes[i].id);
-  const saved = { order, buttons: next.buttons, banks: next.banks };
-  pendingArrangement = saved;
+  const saved2 = { order, buttons: next.buttons, banks: next.banks };
+  pendingArrangement = saved2;
   pendingSince = Date.now();
   rebuild();
   redraw();
-  send({ do: "setArrangement", arrangement: saved });
+  send({ do: "setArrangement", arrangement: saved2 });
 }
 function settleArrangement(state2) {
   if (!pendingArrangement) return;
@@ -1861,9 +1861,9 @@ function banksOf(me) {
     const indexOf = new Map(scenes.map((scene, i) => [scene.id, i]));
     filled = own.map((bank) => bank.map((id) => id === null ? null : indexOf.get(id) ?? null));
   } else {
-    const rows = rowsOf(me);
+    const rows2 = rowsOf(me);
     const groups = currentState().groups ?? [];
-    const placed2 = groups.flatMap((_, g) => columns(g)).filter((i) => rows.some((row) => visible(shown, me, row, scenes[i])));
+    const placed2 = groups.flatMap((_, g) => columns(g)).filter((i) => rows2.some((row) => visible(shown, me, row, scenes[i])));
     filled = Array.from({ length: BANKS }, (_, k) => placed2.slice(k * cols, (k + 1) * cols));
   }
   return Array.from({ length: BANKS }, (_, k) => Array.from({ length: cols }, (_2, c) => filled[k]?.[c] ?? null));
@@ -1895,8 +1895,8 @@ function bankName(me, n, bank) {
   return arrangement().banks[me.name]?.names?.[n] || groupsOf(bank);
 }
 function rowButtons(me, scene) {
-  const rows = ["pvw", ...rowsOf(me).filter(isDskRow)];
-  return rows.map((row) => {
+  const rows2 = ["pvw", ...rowsOf(me).filter(isDskRow)];
+  return rows2.map((row) => {
     const on = visible(arrangement(), me, row, scene);
     const label = row === "pvw" ? "PGM / PVW" : rowLabel(row);
     return html2`<button class=${classes("rowb", on && "on")} onclick=${() => setVisible(me, row, scene, !on)}>${label}</button>`;
@@ -2044,8 +2044,8 @@ function droppedFrames(me, health) {
     if (!dropped) return;
     const height = Math.max(6, Math.min(1, dropped / full) * 28);
     const color = dropped < full / 2 ? WARN : BAD;
-    const bar = svg2`<rect x=${i * 4} width="3" y=${30 - height} height=${height} rx="1" fill=${color} />`;
-    bars.push(withTip(bar, `${secondsAgo(59 - i)}: ${dropped} dropped`));
+    const bar2 = svg2`<rect x=${i * 4} width="3" y=${30 - height} height=${height} rx="1" fill=${color} />`;
+    bars.push(withTip(bar2, `${secondsAgo(59 - i)}: ${dropped} dropped`));
   });
   const uneven = me.displayFit?.fit === "uneven" && !health.recent.slice(-10).some((n) => n);
   const verdict = me.error ? "✕ stopped" : health.smooth ? "✓ smooth" : uneven ? "✕ uneven" : "✕ stutters";
@@ -2070,8 +2070,8 @@ function loadLine(me, health) {
       const height = Math.min(part * 26, top - 2);
       if (height <= 0) return;
       top -= height;
-      const bar = svg2`<rect x=${x(second) - 2} width="4" y=${top.toFixed(1)} height=${height.toFixed(1)} fill=${GPU_PARTS[k].color} />`;
-      marks.push(withTip(bar, `${secondsAgo(now - second)}: ${GPU_PARTS[k].name} ${percent(part)}`));
+      const bar2 = svg2`<rect x=${x(second) - 2} width="4" y=${top.toFixed(1)} height=${height.toFixed(1)} fill=${GPU_PARTS[k].color} />`;
+      marks.push(withTip(bar2, `${secondsAgo(now - second)}: ${GPU_PARTS[k].name} ${percent(part)}`));
     });
   }
   let path = "";
@@ -2131,12 +2131,12 @@ var frameMs = (cost) => Math.max(cost.ms, cost.gpuMs ?? 0);
 var gpuText = (cost) => cost.gpuMs != null ? cost.gpuMs.toFixed(2) + " ms" : "not measured";
 function showCost(button, scene, periodMs, cap) {
   const cost = scene?.cost?.live ? scene.cost : null;
-  const bar = button.querySelector(".cost > span");
+  const bar2 = button.querySelector(".cost > span");
   const text = button.querySelector(".ms");
-  if (!bar || !text) return;
+  if (!bar2 || !text) return;
   const share = cost ? frameMs(cost) / periodMs : 0;
-  bar.style.width = `${Math.min(100, share * 100)}%`;
-  bar.parentElement.className = "cost" + (share > 0.75 ? " hot" : share > 0.4 ? " warm" : "");
+  bar2.style.width = `${Math.min(100, share * 100)}%`;
+  bar2.parentElement.className = "cost" + (share > 0.75 ? " hot" : share > 0.4 ? " warm" : "");
   if (!cost) {
     text.textContent = "";
     text.title = "";
@@ -2410,27 +2410,27 @@ function animationEditor(id, param, at) {
     return fragment`<h4>sound</h4>${segment(BANDS, f.band, (v) => f.band = v)}
       <h4>it moves</h4>${segment(hits, f.each, (v) => f.each = v)}`;
   };
-  const colourEnd = (f, end) => {
-    const color = f[end];
+  const colourEnd = (f, end2) => {
+    const color = f[end2];
     const pick = (ev) => {
-      f[end] = fromHex(ev.target.value, color[3]);
+      f[end2] = fromHex(ev.target.value, color[3]);
       save();
     };
-    return fragment`<span>${end}</span><input type="color" value=${toHex(color)} oninput=${pick}>`;
+    return fragment`<span>${end2}</span><input type="color" value=${toHex(color)} oninput=${pick}>`;
   };
-  const numberEnd = (f, end) => {
-    const label = html2`<span>${end} ${formatValue(f[end])}</span>`;
+  const numberEnd = (f, end2) => {
+    const label = html2`<span>${end2} ${formatValue(f[end2])}</span>`;
     const slid = (v) => {
-      label.textContent = `${end} ${formatValue(v)}`;
-      f[end] = v;
+      label.textContent = `${end2} ${formatValue(v)}`;
+      f[end2] = v;
       save();
     };
-    return fragment`${label}${numberInput(range.min, range.max, f[end], slid)}`;
+    return fragment`${label}${numberInput(range.min, range.max, f[end2], slid)}`;
   };
   const animationChoices = (f) => {
     const steps = f.mode === "beat" ? f.curve === "random" || f.curve === "randomColor" : f.each !== "level";
     const anyColourChosen = (f.mode === "beat" ? f.curve : f.each) === "randomColor";
-    const ends = ["from", "to"].map((end) => isColor ? colourEnd(f, end) : numberEnd(f, end));
+    const ends = ["from", "to"].map((end2) => isColor ? colourEnd(f, end2) : numberEnd(f, end2));
     return fragment`${f.mode === "beat" ? beatChoices(f) : soundChoices(f)}
       ${steps ? fragment`<h4>change</h4>${segment([[false, "hard"], [true, "soft"]], !!f.soft, (v) => f.soft = v)}` : null}
       ${!anyColourChosen || !steps ? fragment`<h4>between</h4><div class="ends">${ends}</div>` : null}`;
@@ -2822,25 +2822,24 @@ function presetSlot(scene, slot) {
     button.classList.add("flash");
     setTimeout(() => button.classList.remove("flash"), 300);
   };
-  const press = (ev) => {
+  const press2 = (ev) => {
     ev.preventDefault();
     stored = false;
     button.classList.add("holding");
     holdTimer = setTimeout(store, HOLD_MS);
   };
-  const release = () => {
+  const release2 = () => {
     const wasHeld = holdTimer !== null;
     stopHolding();
     if (wasHeld && !stored) send(onScene(scene.id, { do: "recallPreset", slot }));
   };
   const noMenu = (ev) => ev.preventDefault();
-  const button = html2`<button class="slot" title="tap: recall · hold: store" onpointerdown=${press} onpointerup=${release} onpointerleave=${stopHolding} onpointercancel=${stopHolding} oncontextmenu=${noMenu}>${slot}</button>`;
+  const button = html2`<button class="slot" title="tap: recall · hold: store" onpointerdown=${press2} onpointerup=${release2} onpointerleave=${stopHolding} onpointercancel=${stopHolding} oncontextmenu=${noMenu}>${slot}</button>`;
   return button;
 }
 function stripHead(scene) {
   const randomize = () => send(onScene(scene.id, { do: "randomize" }));
   const reset = () => send(onScene(scene.id, { do: "reset" }));
-  const close = () => select(null);
   const slots = [];
   for (let k = 1; k <= PRESET_SLOTS; k++) {
     slots.push(presetSlot(scene, k));
@@ -2853,7 +2852,6 @@ function stripHead(scene) {
     </div>
     <div class="slots">${slots}<button class="reset" title="the patch's own values, nothing follows the beat" onclick=${reset}>reset</button></div>
     ${scene.edit ? html2`<a class="sbtn" href=${scene.edit} target="_blank">edit ↗</a>` : null}
-    <button class="sbtn" onclick=${close}>✕</button>
     ${settingsOpen ? settings(scene, true) : null}
   </div>`;
 }
@@ -2888,9 +2886,9 @@ function renderStrip(s) {
     return;
   }
   box.hidden = false;
-  const from = builtFromOf(s, scene);
-  if (from !== builtFrom2) {
-    builtFrom2 = from;
+  const from2 = builtFromOf(s, scene);
+  if (from2 !== builtFrom2) {
+    builtFrom2 = from2;
     buildStrip(box, scene);
   }
   const cost = box.querySelector(".scost");
@@ -2902,6 +2900,153 @@ function renderStrip(s) {
   }
   box.querySelectorAll(".slots .slot").forEach((b, k) => b.classList.toggle("full", !!scene.controls.presets?.[k + 1]));
 }
+
+// src/ui/operate/swipe.ts
+var FAR = 0.2;
+var FAR_TRACKPAD = 120;
+var FLICK = 0.45;
+var DRAG = 10;
+var RUBBER = 0.25;
+var SLIDE_MS = 200;
+function activeMe() {
+  const state2 = currentState();
+  return state2.mes[state2.activeMe];
+}
+function filledBanks() {
+  return banksOf(activeMe()).flatMap((bank, n) => bank.some((i) => i !== null) ? [n] : []);
+}
+function neighbour(step) {
+  const shown = bankOf(activeMe());
+  const filled = filledBanks();
+  return (step > 0 ? filled.find((n) => n > shown) : filled.reverse().find((n) => n < shown)) ?? null;
+}
+function grid() {
+  return document.querySelector("#grid .grid");
+}
+function wrap() {
+  return document.querySelector("#grid .gridwrap");
+}
+function allFit() {
+  const w = wrap();
+  return !!w && w.scrollWidth <= w.clientWidth + 2;
+}
+function place(g, dx, moving) {
+  g.classList.toggle("moving", moving);
+  g.style.setProperty("--swipe", `${dx}px`);
+  dots(dx / g.clientWidth);
+}
+function follow(dx) {
+  const g = grid();
+  if (!g) return;
+  place(g, neighbour(dx < 0 ? 1 : -1) === null ? dx * RUBBER : dx, true);
+}
+var leaving = null;
+function release(dx, speed, far = false) {
+  const g = grid();
+  if (!g) return;
+  const step = dx < 0 ? 1 : -1;
+  const to = far || Math.abs(dx) > g.clientWidth * FAR || Math.abs(speed) > FLICK ? neighbour(step) : null;
+  if (to === null) return place(g, 0, false);
+  slideTo(to, step, dx);
+}
+function slideTo(to, step, from2 = 0) {
+  const g = grid();
+  if (g) {
+    const columns2 = g.cloneNode(true);
+    columns2.classList.add("leaving");
+    leaving = { from: from2, step, columns: columns2 };
+  }
+  showBank(to);
+}
+function builtGrid() {
+  dots(0);
+  wrap()?.classList.toggle("fits", allFit());
+  const g = grid();
+  const w = wrap();
+  if (!leaving || !g || !w) return;
+  const { from: from2, step, columns: columns2 } = leaving;
+  leaving = null;
+  const width = g.clientWidth;
+  w.append(columns2);
+  place(columns2, from2, true);
+  place(g, from2 + step * width, true);
+  void g.offsetWidth;
+  place(columns2, from2 - step * width, false);
+  place(g, 0, false);
+  setTimeout(() => columns2.remove(), SLIDE_MS);
+}
+function dots(progress) {
+  const box = document.getElementById("bankdots");
+  if (!box) return;
+  const filled = filledBanks();
+  const shown = filled.indexOf(bankOf(activeMe()));
+  if (box.childElementCount !== filled.length) {
+    box.replaceChildren(...filled.map((n) => html2`<button title=${`bank ${n + 1}`} onclick=${() => slideTo(n, n > bankOf(activeMe()) ? 1 : -1)}></button>`));
+  }
+  box.hidden = filled.length < 2;
+  const at = shown - progress;
+  [...box.children].forEach((dot, k) => dot.style.setProperty("--near", String(Math.max(0, 1 - Math.abs(k - at)))));
+}
+addEventListener("resize", () => wrap()?.classList.toggle("fits", allFit()));
+var press = null;
+document.addEventListener("pointerdown", (ev) => {
+  if (arranging || !ev.isPrimary || ev.button !== 0 || !ev.target.closest?.("#grid .gridwrap") || !allFit()) return;
+  press = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, t: ev.timeStamp, dragging: false, lastX: ev.clientX, lastT: ev.timeStamp, speed: 0 };
+});
+document.addEventListener("pointermove", (ev) => {
+  if (!press || ev.pointerId !== press.id) return;
+  const dx = ev.clientX - press.x;
+  if (!press.dragging) {
+    if (Math.abs(dx) < DRAG || Math.abs(dx) < Math.abs(ev.clientY - press.y)) return;
+    press.dragging = true;
+    ev.target.setPointerCapture?.(ev.pointerId);
+  }
+  const dt = ev.timeStamp - press.lastT;
+  if (dt > 0) press.speed = 0.7 * ((ev.clientX - press.lastX) / dt) + 0.3 * press.speed;
+  press.lastX = ev.clientX;
+  press.lastT = ev.timeStamp;
+  follow(dx);
+});
+function lift(ev) {
+  if (!press || ev.pointerId !== press.id) return;
+  const { dragging: dragging2, x, speed, lastT } = press;
+  press = null;
+  if (!dragging2) return;
+  clicksOffUntil = ev.timeStamp + 300;
+  release(ev.clientX - x, ev.timeStamp - lastT > 80 ? 0 : speed);
+}
+var clicksOffUntil = 0;
+addEventListener("click", (ev) => ev.timeStamp < clicksOffUntil && (ev.stopPropagation(), ev.preventDefault()), { capture: true });
+document.addEventListener("pointerup", lift);
+document.addEventListener("pointercancel", lift);
+var wheel = null;
+var quiet = 0;
+document.addEventListener(
+  "wheel",
+  (ev) => {
+    if (arranging || ev.ctrlKey || !grid()) return;
+    const d = Math.abs(ev.deltaX);
+    if (wheel?.over && d > 2 * wheel.last + 4) wheel = null;
+    if (!wheel) {
+      if (d <= Math.abs(ev.deltaY) || !allFit()) return;
+      wheel = { dx: 0, over: false, last: d };
+    }
+    ev.preventDefault();
+    clearTimeout(quiet);
+    quiet = setTimeout(() => {
+      if (wheel && !wheel.over) release(-wheel.dx, 0);
+      wheel = null;
+    }, 90);
+    wheel.last = d;
+    if (wheel.over) return;
+    wheel.dx += ev.deltaX;
+    const g = grid();
+    if (Math.abs(wheel.dx) < Math.min(FAR_TRACKPAD, g.clientWidth * FAR)) return follow(-wheel.dx);
+    wheel.over = true;
+    release(-wheel.dx, 0, true);
+  },
+  { passive: false }
+);
 
 // src/ui/operate/grid.ts
 function selectPressed(id) {
@@ -2941,13 +3086,13 @@ function dskHalves(scene, row) {
 }
 function sceneButton(scene, row, number) {
   const thumb = scene.thumbnail && row === "pvw";
-  const press = () => {
+  const press2 = () => {
     if (isDskRow(row)) send(armDsk(dskIndex(row), scene.id));
     else send(onActiveMe(row === "pgm" ? { do: "program", scene: scene.id } : { do: "cue", scene: scene.id }));
     selectPressed(scene.id);
   };
   return html2`<button class=${classes("src", isDskRow(row) ? "key" : row, thumb && "thumb")} style=${thumb ? `background-image: url("${scene.thumbnail}");` : null}
-      title=${nameOf(scene.id)} data-id=${scene.id} data-row=${row} onclick=${press}>
+      title=${nameOf(scene.id)} data-id=${scene.id} data-row=${row} onclick=${press2}>
     ${buttonTop(scene, row, number)}
     ${row !== "pgm" ? html2`<span class="label">${nameOf(scene.id)}</span>` : null}
     <span class="ms"></span>
@@ -2977,7 +3122,7 @@ var sceneOrder = [];
 function buildGrid(me) {
   const shown = arrangement();
   const scenes = currentState().scenes;
-  const rows = rowsOf(me);
+  const rows2 = rowsOf(me);
   const banks = banksOf(me);
   const cols = columnsOf(me);
   const bank = banks[bankOf(me)];
@@ -2987,14 +3132,14 @@ function buildGrid(me) {
   const labels = [html2`<div class="rl">BANK</div>`, html2`<div class="rule"></div>`, html2`<div class="rl sel">SEL</div>`];
   const cells = [...bankButtons(me, banks, cols), html2`<div class="rule all"></div>`, ...selButtons(bank)];
   sceneOrder = bank.filter((i) => i !== null && visible(shown, me, "pvw", scenes[i]));
-  for (const row of rows) {
-    if (row === "pgm" && rows[0] !== "pgm") {
+  for (const row of rows2) {
+    if (row === "pgm" && rows2[0] !== "pgm") {
       for (let k = 0; k < cols; k++) cells.push(html2`<div class="rowgap"></div>`);
       labels.push(html2`<div class="rowgap"></div>`);
       tracks.push("4px");
     }
     labels.push(html2`<div class="rl">${rowLabel(row)}</div>`);
-    tracks.push(isDskRow(row) ? "48px" : "76px");
+    tracks.push(isDskRow(row) ? "calc(48px * var(--rows, 1))" : "calc(76px * var(--rows, 1))");
     for (const i of bank) {
       if (i === null || !visible(shown, me, row, scenes[i])) {
         cells.push(html2`<div class="cell"><div class="empty"></div></div>`);
@@ -3005,38 +3150,16 @@ function buildGrid(me) {
       cells.push(html2`<div class="cell">${sceneButton(scenes[i], row, numbered ? n : void 0)}</div>`);
     }
   }
-  const grid = html2`<div class="grid" style=${{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, minWidth: `${cols * 78 - 6}px`, gridTemplateRows: tracks.join(" ") }}>
+  const grid2 = html2`<div class="grid" style=${{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, minWidth: `${cols * 78 - 6}px`, gridTemplateRows: tracks.join(" ") }}>
     ${cells}
   </div>`;
-  const wrap = html2`<div class="gridwrap">${grid}</div>`;
+  const wrap2 = html2`<div class="gridwrap">${grid2}</div>`;
   byId("labels").style.gridTemplateRows = tracks.join(" ");
   byId("labels").replaceChildren(...labels);
-  swipeBetweenBanks(wrap);
-  byId("grid").replaceChildren(wrap);
-  wrap.scrollLeft = scrolled;
-}
-function swipeBetweenBanks(wrap) {
-  let from = null;
-  wrap.addEventListener(
-    "touchstart",
-    (ev) => {
-      const touch = ev.touches[0];
-      const allFit = wrap.scrollWidth <= wrap.clientWidth + 2;
-      from = ev.touches.length === 1 && allFit ? { x: touch.clientX, y: touch.clientY } : null;
-    },
-    { passive: true }
-  );
-  wrap.addEventListener("touchend", (ev) => {
-    if (!from) return;
-    const touch = ev.changedTouches[0];
-    const dx = touch.clientX - from.x;
-    const dy = touch.clientY - from.y;
-    from = null;
-    if (Math.abs(dx) < 80 || Math.abs(dx) < 2 * Math.abs(dy)) return;
-    ev.preventDefault();
-    const state2 = currentState();
-    showBank(bankOf(state2.mes[state2.activeMe]) + (dx < 0 ? 1 : -1));
-  });
+  for (const cell of [...grid2.children].slice(cols + 1)) cell.classList.add("slides");
+  byId("grid").replaceChildren(wrap2, html2`<div class="bankdots" id="bankdots"></div>`);
+  wrap2.scrollLeft = scrolled;
+  builtGrid();
 }
 function dskTally(button, me, row, id) {
   const dsk = me.dsks[dskIndex(row)];
@@ -3092,13 +3215,13 @@ function nameBank(me, n, name) {
   const names = Array.from({ length: BANKS }, (_, k) => k === n ? name : own.names?.[k] ?? "");
   saveArrangement({ ...now, banks: { ...now.banks, [me.name]: { ...own, names } } });
 }
-function placed(old, id, from, to) {
+function placed(old, id, from2, to) {
   const slots = old.map((bank2) => [...bank2]);
-  if (from) slots[from.bank][from.column] = null;
+  if (from2) slots[from2.bank][from2.column] = null;
   if (!to) return slots;
   const bank = slots[to.bank];
   if (bank[to.column] !== null) {
-    let gap = from?.bank === to.bank ? from.column : bank.indexOf(null, to.column);
+    let gap = from2?.bank === to.bank ? from2.column : bank.indexOf(null, to.column);
     if (gap < 0) gap = bank.lastIndexOf(null, to.column);
     if (gap < 0) {
       const next = [...slots.slice(to.bank + 1), ...slots.slice(0, to.bank)].find((b) => b.includes(null));
@@ -3112,8 +3235,8 @@ function placed(old, id, from, to) {
   bank[to.column] = id;
   return slots;
 }
-function putScene(me, id, from, to) {
-  const slots = placed(slotIds(me), id, from, to);
+function putScene(me, id, from2, to) {
+  const slots = placed(slotIds(me), id, from2, to);
   if (slots) saveSlots(me, slots);
   else redraw();
 }
@@ -3146,7 +3269,7 @@ function pressReset(me) {
 
 // src/ui/operate/arrange-drag.ts
 var drag = null;
-function dragTile(ev, me, scene, from) {
+function dragTile(ev, me, scene, from2) {
   ev.preventDefault();
   const dragged = ev.currentTarget;
   const start2 = { x: ev.clientX, y: ev.clientY };
@@ -3160,7 +3283,7 @@ function dragTile(ev, me, scene, from) {
     column: Number(placeTile.dataset.k),
     rect: placeTile.getBoundingClientRect()
   }));
-  const placeAt = (p) => places.find((place) => place.bank === p.bank && place.column === p.column);
+  const placeAt = (p) => places.find((place2) => place2.bank === p.bank && place2.column === p.column);
   const scrollTop = box.scrollTop;
   const scrolled = () => box.scrollTop - scrollTop;
   let ghost = null;
@@ -3172,16 +3295,16 @@ function dragTile(ev, me, scene, from) {
     const first = places[0].rect;
     const last = places.at(-1).rect;
     if (y >= first.top - 8 && y <= last.bottom + 4 && pointer.clientX >= first.left - 8 && pointer.clientX <= last.right + 8) {
-      const distance = (place) => Math.hypot(pointer.clientX - (place.rect.left + place.rect.right) / 2, 3 * (y - (place.rect.top + place.rect.bottom) / 2));
-      const nearest = places.reduce((best, place) => distance(place) < distance(best) ? place : best);
+      const distance = (place2) => Math.hypot(pointer.clientX - (place2.rect.left + place2.rect.right) / 2, 3 * (y - (place2.rect.top + place2.rect.bottom) / 2));
+      const nearest = places.reduce((best, place2) => distance(place2) < distance(best) ? place2 : best);
       return { bank: nearest.bank, column: nearest.column };
     }
     const below = stock.getBoundingClientRect();
     const overStock = pointer.clientX >= below.left && pointer.clientX <= below.right && pointer.clientY >= below.top && pointer.clientY <= below.bottom;
-    return from && overStock ? null : void 0;
+    return from2 && overStock ? null : void 0;
   };
   const preview = () => {
-    const now = to === void 0 ? old : placed(old, scene.id, from, to);
+    const now = to === void 0 ? old : placed(old, scene.id, from2, to);
     stock.classList.toggle("over", to === null);
     hole.hidden = !to || !now;
     if (to) {
@@ -3205,7 +3328,7 @@ function dragTile(ev, me, scene, from) {
     for (const p of places) {
       const id = old[p.bank][p.column];
       if (id === null) continue;
-      if (from && p.bank === from.bank && p.column === from.column) {
+      if (from2 && p.bank === from2.bank && p.column === from2.column) {
         p.tile.style.opacity = to === void 0 ? "" : "0";
         continue;
       }
@@ -3231,10 +3354,10 @@ function dragTile(ev, me, scene, from) {
     to = now;
     preview();
   };
-  const end = (pointer) => {
+  const end2 = (pointer) => {
     document.removeEventListener("pointermove", move);
-    document.removeEventListener("pointerup", end);
-    document.removeEventListener("pointercancel", end);
+    document.removeEventListener("pointerup", end2);
+    document.removeEventListener("pointercancel", end2);
     document.body.classList.remove("dragging");
     stock.classList.remove("over");
     drag = null;
@@ -3246,12 +3369,12 @@ function dragTile(ev, me, scene, from) {
     }
     ghost.remove();
     hole.remove();
-    if (pointer.type === "pointerup" && to !== void 0) putScene(me, scene.id, from, to);
+    if (pointer.type === "pointerup" && to !== void 0) putScene(me, scene.id, from2, to);
     else redraw();
   };
   document.addEventListener("pointermove", move);
-  document.addEventListener("pointerup", end);
-  document.addEventListener("pointercancel", end);
+  document.addEventListener("pointerup", end2);
+  document.addEventListener("pointercancel", end2);
 }
 
 // src/ui/operate/arrange.ts
@@ -3319,8 +3442,8 @@ function gallery(me, inBanks) {
 }
 function buildArrange(me) {
   const banks = banksOf(me);
-  const rows = banks.map((bank, n) => bankRow(me, bank, n));
-  morphChildren(byId("arrange"), [tools(me), ...rows, gallery(me, new Set(banks.flat()))]);
+  const rows2 = banks.map((bank, n) => bankRow(me, bank, n));
+  morphChildren(byId("arrange"), [tools(me), ...rows2, gallery(me, new Set(banks.flat()))]);
 }
 
 // src/ui/operate/beat.ts
@@ -3332,17 +3455,17 @@ function setOptions(menu, options, value) {
   menu.value = value;
 }
 function beatDots() {
-  const dots = html2`<span class="dots"><i></i><i></i><i></i><i></i></span>`;
+  const dots2 = html2`<span class="dots"><i></i><i></i><i></i><i></i></span>`;
   const tick = () => {
     const now = beatAt && beatAt.beat != null && beatAt.bpm != null ? beatAt.beat + (performance.now() - beatAt.t) / 6e4 * beatAt.bpm : null;
-    [...dots.children].forEach((dot, k) => {
+    [...dots2.children].forEach((dot, k) => {
       const lit = now != null && Math.floor((now % 4 + 4) % 4) === k && now - Math.floor(now) < 0.6;
       dot.classList.toggle("lit", lit);
     });
     requestAnimationFrame(tick);
   };
   tick();
-  return dots;
+  return dots2;
 }
 function sayButton(text, title, beat) {
   return html2`<button title=${title} onclick=${() => send(beat())}>${text}</button>`;
@@ -3408,7 +3531,7 @@ function buildBeat() {
   const input = html2`<select onchange=${chooseInput}></select>`;
   const channels = html2`<select onchange=${chooseChannels}></select>`;
   const attack = timeSlider("attack", "how fast animated values go up", 1);
-  const release = timeSlider("release", "how fast they go down again", 3);
+  const release2 = timeSlider("release", "how fast they go down again", 3);
   const error = html2`<div class="err"></div>`;
   const says = html2`<div class="says"></div>`;
   panel.replaceChildren(fragment`
@@ -3423,7 +3546,7 @@ function buildBeat() {
     ${says}
     <h4>Sound</h4>
     ${levels}
-    <div class="listen">input${input}channels${channels}${attack.parts}${release.parts}</div>
+    <div class="listen">input${input}channels${channels}${attack.parts}${release2.parts}</div>
     ${error}
   `);
   let offered = "";
@@ -3438,7 +3561,7 @@ function buildBeat() {
       level.children[0].style.height = `${Math.round(b.levels[k] * 100)}%`;
     });
     attack.show(b.attack);
-    release.show(b.release);
+    release2.show(b.release);
     const silentText = `“${b.input}” is silent: is something playing into it? macOS must also allow the terminal the microphone (System Settings › Privacy & Security › Microphone).`;
     error.textContent = b.error ?? (b.silent ? silentText : "");
     says.textContent = tempoSays(b);
@@ -3625,38 +3748,44 @@ async function stayAwake() {
 document.addEventListener("pointerup", stayAwake);
 document.addEventListener("visibilitychange", stayAwake);
 
-// src/ui/operate/trackpad.ts
-var SWIPE = 60;
-var QUIET = 250;
-var swipe = null;
-var quietTimer = 0;
-function scrollsSideways(target) {
-  for (let el = target instanceof Element ? target : null; el; el = el.parentElement) {
-    const overflow = getComputedStyle(el).overflowX;
-    if ((overflow === "auto" || overflow === "scroll") && el.scrollWidth > el.clientWidth + 2) return true;
-  }
-  return false;
+// src/ui/operate/divider.ts
+var LOWEST = 0.45;
+var HIGHEST = 2.5;
+var KEPT = "cn-rows";
+function setRows(scale) {
+  const rows2 = Math.min(HIGHEST, Math.max(LOWEST, scale));
+  document.documentElement.style.setProperty("--rows", rows2.toFixed(3));
+  localStorage.setItem(KEPT, rows2.toFixed(3));
 }
-document.addEventListener(
-  "wheel",
-  (ev) => {
-    if (arranging || ev.ctrlKey) return;
-    if (!swipe) {
-      if (Math.abs(ev.deltaX) <= Math.abs(ev.deltaY) || scrollsSideways(ev.target)) return;
-      swipe = { dx: 0, dy: 0, done: false };
-    }
-    ev.preventDefault();
-    clearTimeout(quietTimer);
-    quietTimer = setTimeout(() => swipe = null, QUIET);
-    swipe.dx += ev.deltaX;
-    swipe.dy += ev.deltaY;
-    if (swipe.done || Math.abs(swipe.dx) < SWIPE || Math.abs(swipe.dx) < 2 * Math.abs(swipe.dy)) return;
-    swipe.done = true;
-    const state2 = currentState();
-    showBank(bankOf(state2.mes[state2.activeMe]) + (swipe.dx > 0 ? 1 : -1));
-  },
-  { passive: false }
-);
+function rows() {
+  return Number(getComputedStyle(document.documentElement).getPropertyValue("--rows")) || 1;
+}
+function stretchable() {
+  const grid2 = document.querySelector("#grid .grid");
+  if (!grid2) return 1;
+  const heights = getComputedStyle(grid2).gridTemplateRows.split(" ").map(parseFloat);
+  const fixed = 34 + 5 + 42 + heights.filter((h) => h === 4).length * 4;
+  return Math.max(1, (heights.reduce((a, b) => a + b, 0) - fixed) / rows());
+}
+var saved = Number(localStorage.getItem(KEPT));
+if (saved) setRows(saved);
+var bar = byId("divider");
+var from = null;
+bar.addEventListener("pointerdown", (ev) => {
+  bar.setPointerCapture(ev.pointerId);
+  from = { y: ev.clientY, rows: rows(), per: stretchable() };
+  bar.classList.add("on");
+});
+bar.addEventListener("pointermove", (ev) => {
+  if (from) setRows(from.rows + (ev.clientY - from.y) / from.per);
+});
+var end = () => {
+  from = null;
+  bar.classList.remove("on");
+};
+bar.addEventListener("pointerup", end);
+bar.addEventListener("pointercancel", end);
+bar.addEventListener("dblclick", () => setRows(1));
 
 // src/ui/operate/main.ts
 function gridBuiltFrom(state2, me) {
@@ -3665,10 +3794,10 @@ function gridBuiltFrom(state2, me) {
   return parts.join("#");
 }
 function buildView(state2, me) {
-  const from = gridBuiltFrom(state2, me);
+  const from2 = gridBuiltFrom(state2, me);
   const renaming = document.activeElement?.classList.contains("bname");
-  if (!needsBuild(from) || drag || renaming) return;
-  built(from);
+  if (!needsBuild(from2) || drag || renaming) return;
+  built(from2);
   if (arranging) buildArrange(me);
   else {
     buildGrid(me);

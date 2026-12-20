@@ -9,6 +9,7 @@ import { BANKS, columnsOf, banksOf, bankOf, showBank, bankName, type Bank } from
 import { arranging } from "./view.ts";
 import { selected, select } from "./strip.ts";
 import { showCost } from "./health.ts";
+import { builtGrid } from "./swipe.ts";
 
 /** A press on a scene's button (PVW, PGM, key) selects it: the SEL strip shows its controls, opening if closed. */
 function selectPressed(id: string): void {
@@ -125,7 +126,7 @@ export function buildGrid(me: Me): void {
       tracks.push("4px");
     }
     labels.push(html`<div class="rl">${rowLabel(row)}</div>`);
-    tracks.push(isDskRow(row) ? "48px" : "76px");
+    tracks.push(isDskRow(row) ? "calc(48px * var(--rows, 1))" : "calc(76px * var(--rows, 1))"); // divider.ts
     for (const i of bank) {
       if (i === null || !visible(shown, me, row, scenes[i])) {
         cells.push(html`<div class="cell"><div class="empty"></div></div>`);
@@ -143,34 +144,11 @@ export function buildGrid(me: Me): void {
   const wrap = html`<div class="gridwrap">${grid}</div>`;
   byId("labels").style.gridTemplateRows = tracks.join(" ");
   byId("labels").replaceChildren(...labels);
-  swipeBetweenBanks(wrap);
-  byId("grid").replaceChildren(wrap);
+  // what follows the bank row slides when the bank changes (swipe.ts)
+  for (const cell of [...grid.children].slice(cols + 1)) cell.classList.add("slides");
+  byId("grid").replaceChildren(wrap, html`<div class="bankdots" id="bankdots"></div>`);
   wrap.scrollLeft = scrolled;
-}
-
-/** A swipe over the columns shows the next bank (where they all fit; else it scrolls). */
-function swipeBetweenBanks(wrap: HTMLElement): void {
-  let from: { x: number; y: number } | null = null;
-  wrap.addEventListener(
-    "touchstart",
-    (ev) => {
-      const touch = ev.touches[0];
-      const allFit = wrap.scrollWidth <= wrap.clientWidth + 2;
-      from = ev.touches.length === 1 && allFit ? { x: touch.clientX, y: touch.clientY } : null;
-    },
-    { passive: true },
-  );
-  wrap.addEventListener("touchend", (ev) => {
-    if (!from) return;
-    const touch = ev.changedTouches[0];
-    const dx = touch.clientX - from.x;
-    const dy = touch.clientY - from.y;
-    from = null;
-    if (Math.abs(dx) < 80 || Math.abs(dx) < 2 * Math.abs(dy)) return;
-    ev.preventDefault(); // no press of the button it began on
-    const state = currentState();
-    showBank(bankOf(state.mes[state.activeMe]) + (dx < 0 ? 1 : -1));
-  });
+  builtGrid();
 }
 
 /** A DSK row's button: the DSK's current source (armed or on air: yellow, two halves); disarmed and off air it is a
