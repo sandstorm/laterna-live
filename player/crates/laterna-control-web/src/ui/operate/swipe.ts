@@ -1,7 +1,6 @@
 // Banks by swiping: the bank's columns follow a finger, the mouse or two fingers on a trackpad, and slide over to the
 // next or the previous bank, or back: when let go (a trackpad: when its motion has run out) far enough or fast.
 // A page gets no three-finger swipes: the system keeps those. Where the columns do not fit they scroll instead.
-import { html } from "../common.ts";
 import { currentState } from "./link.ts";
 import { banksOf, bankOf, showBank } from "./banks.ts";
 import { arranging } from "./view.ts";
