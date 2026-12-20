@@ -9,7 +9,7 @@ import { BANKS, columnsOf, banksOf, bankOf, showBank, bankName, type Bank } from
 import { arranging } from "./view.ts";
 import { selected, select } from "./strip.ts";
 import { showCost } from "./health.ts";
-import { arrivedCells, builtGrid } from "./swipe.ts";
+import { builtPages } from "./pages.ts";
 
 /** A press on a scene's button (PVW, PGM, key) selects it: the SEL strip shows its controls, opening if closed. */
 function selectPressed(id: string): void {
@@ -100,8 +100,10 @@ function selButtons(bank: Bank): HTMLElement[] {
   });
 }
 
-/** the visible PVW buttons of the bank, in order (keys 1-9) */
-export let sceneOrder: number[] = [];
+/** The visible PVW buttons of the ME's shown bank, in order (keys 1-9). */
+export function sceneOrder(me: Me): number[] {
+  return orderOf(me, banksOf(me)[bankOf(me)]);
+}
 
 /** The visible PVW buttons of a bank, in order (keys 1-9). */
 function orderOf(me: Me, bank: Bank): number[] {
@@ -109,8 +111,8 @@ function orderOf(me: Me, bank: Bank): number[] {
   return bank.filter((i): i is number => i !== null && visible(arrangement(), me, "pvw", scenes[i]));
 }
 
-/** A bank's cells under the bank row: SEL, DSK 1..n, PGM, PVW. They slide when the bank changes (swipe.ts). */
-export function bankCells(me: Me, bank: Bank): HTMLElement[] {
+/** A bank's cells under the bank row: SEL, DSK 1..n, PGM, PVW. */
+function bankCells(me: Me, bank: Bank): HTMLElement[] {
   const shown = arrangement();
   const scenes = currentState().scenes;
   const rows = rowsOf(me);
@@ -129,22 +131,19 @@ export function bankCells(me: Me, bank: Bank): HTMLElement[] {
       cells.push(html`<div class="cell">${sceneButton(scenes[i], row, numbered ? n : undefined)}</div>`);
     }
   }
-  for (const cell of cells) cell.classList.add("slides");
   return cells;
 }
 
-/** Builds the grid of ME `me`'s shown bank: the banks, SEL, DSK 1..n, PGM, PVW (the rows of the APC). */
+/** Builds the grid of ME `me`: the bank row, and under it every bank side by side (SEL, DSK 1..n, PGM, PVW: the rows
+ *  of the APC), scrolled to the shown one (pages.ts). */
 export function buildGrid(me: Me): void {
   const rows = rowsOf(me);
   const banks = banksOf(me);
   const cols = columnsOf(me);
-  const bank = banks[bankOf(me)];
-  const scrolled = document.querySelector(".gridwrap")?.scrollLeft ?? 0;
   byId("strip").style.setProperty("--cols", String(cols));
 
-  const tracks = ["34px", "5px", "42px"];
+  const tracks = ["42px"];
   const labels = [html`<div class="rl">BANK</div>`, html`<div class="rule"></div>`, html`<div class="rl sel">SEL</div>`];
-  sceneOrder = orderOf(me, bank);
   for (const row of rows) {
     if (row === "pgm" && rows[0] !== "pgm") {
       labels.push(html`<div class="rowgap"></div>`);
@@ -153,17 +152,15 @@ export function buildGrid(me: Me): void {
     labels.push(html`<div class="rl">${rowLabel(row)}</div>`);
     tracks.push(isDskRow(row) ? "calc(48px * var(--rows, 1))" : "calc(76px * var(--rows, 1))"); // divider.ts
   }
-  const cells = [...bankButtons(me, banks, cols), html`<div class="rule all"></div>`, ...(arrivedCells(bankOf(me)) ?? bankCells(me, bank))];
-
-  const grid = html`<div class="grid" style=${{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, minWidth: `${cols * 78 - 6}px`, gridTemplateRows: tracks.join(" ") }}>
-    ${cells}
-  </div>`;
-  const wrap = html`<div class="gridwrap">${grid}</div>`;
-  byId("labels").style.gridTemplateRows = tracks.join(" ");
+  const columnsStyle = { gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, minWidth: `${cols * 78 - 6}px` };
+  const head = html`<div class="grid head" style=${columnsStyle}>${bankButtons(me, banks, cols)}<div class="rule all"></div></div>`;
+  const pages = html`<div class="pages">${banks.map(
+    (bank) => html`<div class="grid page" style=${{ ...columnsStyle, gridTemplateRows: tracks.join(" ") }}>${bankCells(me, bank)}</div>`,
+  )}</div>`;
+  byId("labels").style.gridTemplateRows = ["34px", "5px", ...tracks].join(" ");
   byId("labels").replaceChildren(...labels);
-  byId("grid").replaceChildren(wrap);
-  wrap.scrollLeft = scrolled;
-  builtGrid();
+  byId("grid").replaceChildren(html`<div class="gridwrap">${head}${pages}</div>`);
+  builtPages(pages, bankOf(me));
 }
 
 /** A DSK row's button: the DSK's current source (armed or on air: yellow, two halves); disarmed and off air it is a

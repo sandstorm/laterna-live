@@ -19,11 +19,11 @@ function rows(): number {
 
 /** The scene rows' height at their own size (px): what a drag stretches. */
 function stretchable(): number {
-  const grid = document.querySelector<HTMLElement>("#grid .grid");
+  const grid = document.querySelector<HTMLElement>("#grid .page");
   if (!grid) return 1;
   const heights = getComputedStyle(grid).gridTemplateRows.split(" ").map(parseFloat);
-  // the bank row, its rule, SEL and the gaps between the DSKs and PGM keep their height
-  const fixed = 34 + 5 + 42 + heights.filter((h) => h === 4).length * 4;
+  // SEL and the gap between the DSKs and PGM keep their height
+  const fixed = 42 + heights.filter((h) => h === 4).length * 4;
   return Math.max(1, (heights.reduce((a, b) => a + b, 0) - fixed) / rows());
 }
 

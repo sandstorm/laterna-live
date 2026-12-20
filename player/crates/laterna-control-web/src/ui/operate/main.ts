@@ -8,6 +8,7 @@ import { bankOf, showBank } from "./banks.ts";
 import { arranging, toggleArrange, needsBuild, built } from "./view.ts";
 import { renderMes } from "./mes.ts";
 import { buildGrid, tally, sceneOrder } from "./grid.ts";
+import { syncPages } from "./pages.ts";
 import { buildArrange } from "./arrange.ts";
 import { drag } from "./arrange-drag.ts";
 import { selected, select, syncSelected, renderStrip } from "./strip.ts";
@@ -16,13 +17,13 @@ import { renderBrightness, renderSurface, renderFaders } from "./brightness.ts";
 import { fullscreen, renderKeys, renderMore, toggleAutomix, toggleOutputWindow } from "./more.ts";
 import { flyoutButton, closeFlyout } from "./flyout.ts";
 import "./awake.ts";
-import "./swipe.ts";
 import "./divider.ts";
 
 /** What the grid (or arrange) is built from: what is on air only colours its buttons, so a take never builds it. */
 function gridBuiltFrom(state: UiState, me: Me): string {
   const scenes = state.scenes.map((scene) => scene.id + (scene.thumbnail ?? "") + (scene.note ?? "") + scene.autoRestart + JSON.stringify(lookOf(scene))).join("|");
-  const parts = [state.activeMe, arranging, arranging ? selected : "", bankOf(me), arrangementText(arrangement()), (me.dsks ?? []).length, JSON.stringify(state.groups), scenes];
+  // (the grid has every bank: another one only scrolls it, pages.ts)
+  const parts = [state.activeMe, arranging, arranging ? selected : "", arranging ? bankOf(me) : "", arrangementText(arrangement()), (me.dsks ?? []).length, JSON.stringify(state.groups), scenes];
   return parts.join("#");
 }
 
@@ -51,6 +52,7 @@ function render(state: UiState): void {
   byId("arrange").hidden = !arranging;
   byId("deck").hidden = byId("desk").hidden = arranging;
   buildView(state, me);
+  if (!arranging) syncPages();
   const mixing = me.transitionPosition != null;
   tally(state, me);
   renderKeys(me);
@@ -106,7 +108,7 @@ function onKey(ev: KeyboardEvent, state: UiState): void {
   }
   // 1-9: the visible PVW buttons as numbered on the page (with ctrl / cmd: to PGM)
   if (/^[1-9]$/.test(key)) {
-    const i = sceneOrder[Number(key) - 1];
+    const i = sceneOrder(state.mes[state.activeMe])[Number(key) - 1];
     const scene = i !== undefined ? state.scenes[i].id : undefined;
     if (scene !== undefined) send(onActiveMe(ev.ctrlKey || ev.metaKey ? { do: "program", scene } : { do: "cue", scene }));
     ev.preventDefault();

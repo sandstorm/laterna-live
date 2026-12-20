@@ -15,8 +15,8 @@
 #mes { display: flex; flex-direction: column; gap: 6px; margin-bottom: auto; }
 #mes button { height: 42px; font-size: 13px; letter-spacing: 0; white-space: nowrap; text-overflow: ellipsis; padding: 0 6px; } #mes button.on { background: var(--yellow); color: #000; }
 /* one column per patch of the bank; they keep a width one can hit: a small screen scrolls sideways */
-.gridwrap { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior: contain; }
-.gridwrap::-webkit-scrollbar { display: none; }
+.gridwrap { display: grid; row-gap: 6px; min-width: 0; }
+.grid.head { grid-template-rows: 34px 5px; }
 .bankb { height: 100%; width: 100%; padding: 2px 8px; border-radius: 17px; background: none; box-shadow: inset 0 0 0 1px #4a4a4a; display: flex; align-items: center; justify-content: center; gap: 6px; font-weight: 800; font-size: 13px; min-width: 0; }
 .bankb small { font-size: 10px; font-weight: 600; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .bankb.none { opacity: .35; } .bankb.on { background: var(--yellow); box-shadow: none; color: #000; opacity: 1; } .bankb.on small { color: #333; }
@@ -90,11 +90,9 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
 .selb { width: 100%; height: 100%; font-size: 11px; font-weight: 800; letter-spacing: .1em; color: #7fb0ff; border-radius: 4px 4px 8px 8px; background: #1d2a3f; box-shadow: inset 0 3px 0 var(--blue); }
 .rule { align-self: center; height: 1px; background: #3a3a3a; } .rule.all { grid-column: 1 / -1; } .rl.sel { color: #7fb0ff; }
 .selb.on { background: var(--blue); color: #fff; }
-/* swiping between banks (swipe.ts): the columns below the bank row follow the finger and slide; the old bank's leave over them */
-.gridwrap { position: relative; } .gridwrap.fits { touch-action: pan-y; cursor: grab; overflow: hidden; }
-.grid > .slides { transform: translateX(var(--swipe, 0px)); transition: transform .32s cubic-bezier(.2, .7, .3, 1); }
-.grid.moving > .slides { transition: none; }
-.grid.beside { position: absolute; inset: 0; pointer-events: none; }
-.grid.beside > :not(.slides) { visibility: hidden; }
-/* while dragging, the bank row's yellow goes over to the bank coming in */
+/* the banks side by side, snapping to one (pages.ts); a bank out of sight is not drawn */
+.pages { display: flex; gap: 6px; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; }
+.pages::-webkit-scrollbar { display: none; }
+.page { flex: 0 0 100%; scroll-snap-align: start; scroll-snap-stop: always; content-visibility: auto; contain-intrinsic-size: auto 400px; }
+/* while the banks scroll, the bank row's yellow goes along */
 .bankb.near, .bankb.on.near { background: color-mix(in srgb, var(--yellow) calc(var(--near) * 100%), transparent); color: color-mix(in srgb, #000 calc(var(--near) * 100%), var(--fg)); opacity: 1; }
