@@ -96,7 +96,7 @@
       "feed": "program",
       "ftb": true,
       "me": "STAGE",
-      "window": {"fullscreen": false}
+      "window": true
     },
     {
       "decklink": "3:1080p50:fill",
@@ -109,7 +109,7 @@
       "ftb": true,
       "me": "LED",
       "trim": 0.06,
-      "window": {"fullscreen": false}
+      "window": true
     },
     {
       "decklink": "0:1080p50:fill",
