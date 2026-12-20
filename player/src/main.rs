@@ -20,6 +20,7 @@ mod source_kinds;
 mod source_loader;
 mod stop;
 mod surfaces;
+mod terminal;
 mod thumbnails;
 mod window;
 

@@ -153,10 +153,10 @@ impl Drop for Switcher {
 /// The show clock's thread, unless ME `leader` advances it.
 fn start_clock(config: &Config, clock: &Arc<Clock>, leader: Option<usize>) -> Option<ClockThread> {
     if let Some(me) = leader {
-        log::info!("show clock: ME {}", config.mes[me].name);
+        log::info!("clock: from ME {}", config.mes[me].name);
         return None;
     }
-    log::info!("show clock: internal, {} fps", config.frame_rate);
+    log::info!("clock: its own, {} fps", config.frame_rate);
     Some(ClockThread::start(clock, config.frame_rate))
 }
 

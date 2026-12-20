@@ -44,6 +44,9 @@ pub fn run(dir: PathBuf, f: &SwitcherArgs, measure: Option<Measure>) -> Result<(
         devices: decklink::devices,
     };
     surfaces::check(&surfaces)?;
+    if measure.is_none() {
+        crate::terminal::banner(&root);
+    }
     if let Some(file) = logger::install(!cfg!(test)) {
         log::info!("log: {}", file.display());
     }

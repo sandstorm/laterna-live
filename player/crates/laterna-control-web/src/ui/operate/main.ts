@@ -16,6 +16,7 @@ import { renderBrightness, renderSurface, renderFaders } from "./brightness.ts";
 import { fullscreen, renderKeys, renderMore, toggleAutomix, toggleOutputWindow } from "./more.ts";
 import { flyoutButton, closeFlyout } from "./flyout.ts";
 import "./awake.ts";
+import "./trackpad.ts";
 
 /** What the grid (or arrange) is built from: what is on air only colours its buttons, so a take never builds it. */
 function gridBuiltFrom(state: UiState, me: Me): string {

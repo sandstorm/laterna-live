@@ -53,7 +53,7 @@ impl Live {
         }
         serialize_gl_if_needed(&gl);
         let groups = show.catalog.groups().len();
-        log::info!("{} scenes in {} group{}", show.catalog.scenes().len(), groups, if groups == 1 { "" } else { "s" });
+        log::info!("show: {} scenes in {} group{}", show.catalog.scenes().len(), groups, if groups == 1 { "" } else { "s" });
         let (port, port_end) = OutputWindowsPort::new();
         let windows: Arc<dyn Windows> = match el {
             Some(_) => port,
@@ -83,6 +83,6 @@ fn serialize_gl_if_needed(gl: &OffscreenGlContext) {
     };
     gl::SERIALIZE.store(serial, Ordering::Relaxed);
     if serial {
-        log::info!("GL serialized: the MEs take turns on the GPU (ANGLE OpenGL backend)");
+        log::info!("renderer: the MEs take turns on the GPU (ANGLE on OpenGL)");
     }
 }

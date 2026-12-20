@@ -30,7 +30,7 @@ pub fn install(file: bool) -> Option<PathBuf> {
     let mut dispatch = fern::Dispatch::new()
         .level(LevelFilter::Info)
         .filter(|m| m.target().starts_with("laterna"))
-        .chain(fern::Dispatch::new().format(|out, text, r| out.finish(format_args!("{}", readable(r.level(), text)))).chain(std::io::stderr()))
+        .chain(fern::Dispatch::new().format(|out, text, r| out.finish(format_args!("{}", crate::terminal::line(r.level(), &text.to_string())))).chain(std::io::stderr()))
         .chain(fern::Output::call(|r| {
             let mut lines = LAST.lock();
             lines.push_back(readable(r.level(), r.args()));

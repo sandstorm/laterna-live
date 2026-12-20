@@ -3625,6 +3625,39 @@ async function stayAwake() {
 document.addEventListener("pointerup", stayAwake);
 document.addEventListener("visibilitychange", stayAwake);
 
+// src/ui/operate/trackpad.ts
+var SWIPE = 60;
+var QUIET = 250;
+var swipe = null;
+var quietTimer = 0;
+function scrollsSideways(target) {
+  for (let el = target instanceof Element ? target : null; el; el = el.parentElement) {
+    const overflow = getComputedStyle(el).overflowX;
+    if ((overflow === "auto" || overflow === "scroll") && el.scrollWidth > el.clientWidth + 2) return true;
+  }
+  return false;
+}
+document.addEventListener(
+  "wheel",
+  (ev) => {
+    if (arranging || ev.ctrlKey) return;
+    if (!swipe) {
+      if (Math.abs(ev.deltaX) <= Math.abs(ev.deltaY) || scrollsSideways(ev.target)) return;
+      swipe = { dx: 0, dy: 0, done: false };
+    }
+    ev.preventDefault();
+    clearTimeout(quietTimer);
+    quietTimer = setTimeout(() => swipe = null, QUIET);
+    swipe.dx += ev.deltaX;
+    swipe.dy += ev.deltaY;
+    if (swipe.done || Math.abs(swipe.dx) < SWIPE || Math.abs(swipe.dx) < 2 * Math.abs(swipe.dy)) return;
+    swipe.done = true;
+    const state2 = currentState();
+    showBank(bankOf(state2.mes[state2.activeMe]) + (swipe.dx > 0 ? 1 : -1));
+  },
+  { passive: false }
+);
+
 // src/ui/operate/main.ts
 function gridBuiltFrom(state2, me) {
   const scenes = state2.scenes.map((scene) => scene.id + (scene.thumbnail ?? "") + (scene.note ?? "") + scene.autoRestart + JSON.stringify(lookOf(scene))).join("|");
