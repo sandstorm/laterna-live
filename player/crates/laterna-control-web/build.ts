@@ -32,7 +32,8 @@ const bundles = result.outputFiles!.map((f) => ({
 }));
 
 if (!check) {
-  for (const b of bundles) writeFileSync(b.path, b.text);
+  // only what changed: an unchanged bundle keeps its time, and cargo does not build again
+  for (const b of bundles) if (!existsSync(b.path) || readFileSync(b.path, "utf8") !== b.text) writeFileSync(b.path, b.text);
 } else {
   const stale = bundles.filter((f) => {
     const committed = existsSync(f.path) ? readFileSync(f.path, "utf8") : "";
