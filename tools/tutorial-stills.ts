@@ -11,6 +11,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { crc32, deflateSync, inflateSync } from "node:zlib";
+import { LOOKS } from "./tutorial-looks/index.ts";
 
 const root = new URL("..", import.meta.url).pathname;
 const show = process.argv[2] || join(root, "tutorial/show");
@@ -63,6 +64,8 @@ const STILLS: Record<string, [number, number, number]> = {
   "16k-glass-cubes": [960, 540, 60],
   "16l-wormhole": [960, 540, 60],
   "16m-logo-streaks": [960, 540, 60],
+  // the audio looks (tools/tutorial-looks): their own still frame
+  ...Object.fromEntries(LOOKS.map((look) => [look.name, [960, 540, look.still ?? 60]])),
 };
 
 /** the backdrop under keys (premultiplied RGBA from the player): a dark slate */

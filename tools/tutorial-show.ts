@@ -1,7 +1,7 @@
 // Generates tutorial/show: the lesson patches of the show-visuals tutorial (tutorial/README.md), one cables patch per
 // lesson, in chapter folders, as a switcher show (show.json: a 1080p ME with keys and one for an LED wall, each with an HDMI output window).
 //
-//   node tools/tutorial-show.ts [<out dir>]      (mise r tutorial:show)
+//   node tools/tutorial-show.ts [<out dir>] [<lessons, comma separated>]      (mise r tutorial:show)
 //
 // Each lesson is built from cables core ops only (what you would drag into the editor), laid out top to bottom with
 // Ops.Ui.Comment_v2 notes beside the parts they explain, so the patch reads like a page of the guide when opened in
@@ -11,9 +11,13 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { EASE, PatchBuilder, type PortValue } from "../conformance/lib/patch.ts";
+import { NEOS, SAND, vec3, type Look } from "./tutorial-looks/look.ts";
+import { LOOKS } from "./tutorial-looks/index.ts";
 
 const root = new URL("..", import.meta.url).pathname;
 const out = process.argv[2] || join(root, "tutorial/show");
+/** only these lessons (comma separated names), e.g. to try one look in a scratch folder: node tools/tutorial-show.ts <dir> 16n-ripple-mark */
+const only = process.argv[3] ? process.argv[3].split(",") : null;
 const FONT = join(root, "shows/neoscon/29-key-text/SourceCodePro-Bold.otf");
 const LOGO = join(root, "shows/neoscon/26-key-logo-neoscon/neoscon.png");
 const SANDSTORM = join(root, "shows/neoscon/27-key-logo-sandstorm/sandstorm.png");
@@ -271,15 +275,7 @@ const FULL = "Ops.Gl.Meshes.FullscreenRectangle_v2";
 const NAVY = [0x26 / 255, 0x22 / 255, 0x4b / 255];
 const LILAC = [0xb8 / 255, 0xb7 / 255, 0xc4 / 255];
 
-// ---- brand colours (from neos.io and sandstorm.de, for dark backgrounds) ---------------------------------------
-
-const hex = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
-/** neos.io: navy to royal blue, cyan, purple, yellow, green */
-const NEOS = { navy: hex("#2a2550"), blue: hex("#0d1abf"), cyan: hex("#5fcbf5"), purple: hex("#5b35a8"), yellow: hex("#e9c440"), green: hex("#5db54c") };
-/** sandstorm.de: sand, cream, coral, petrol; a warm dark and a petrol dark for backgrounds */
-const SAND = { sand: hex("#efc674"), cream: hex("#fbefd5"), coral: hex("#c9605b"), petrol: hex("#42768f"), dark: hex("#14110d"), deep: hex("#0b1a22") };
-/** a colour as the three ports of a CustomShader vec3 uniform */
-const vec3 = (name: string, c: number[]) => ({ [`${name} X`]: c[0], [`${name} Y`]: c[1], [`${name} Z`]: c[2] });
+// hex, NEOS, SAND, vec3 (the brand colours): in tools/tutorial-looks/look.ts, the audio looks use them too
 
 /** GLSL shared by the brand shaders: hash, value noise, rounded-diamond and rounded-box distances */
 const SHAPES_GLSL = `
@@ -3069,6 +3065,87 @@ function logoStreaksOps(): Lesson {
   return L;
 }
 
+// ---- 16n and on: audio looks, one CustomShader each (tools/tutorial-looks/) --------------------------------------
+
+/** does the fragment code declare uniform `name`? (the frame links only those) */
+const declares = (frag: string, name: string) => new RegExp(`^\\s*UNI\\s+\\w+\\s+${name}\\s*;`, "m").test(frag);
+
+/** The sound as a look's shaders want it: level, bass, beat and the spectrum, all updated every frame from `trigger`.
+ *  Returns the ops and ports to link into the shader. */
+function sound(L: Lesson, trigger: [string, string]) {
+  const an = audio(L, trigger, { "FFT size": 1024, Smoothing: 0.5 });
+  const each = L.seq([an, "Trigger Out"]);
+  // the level: lesson 06
+  const gain = L.number("gain", 4, [0, 20]);
+  const amp = L.op("Ops.Math.Multiply");
+  L.link(an, "Average Volume", amp, "number1").link(gain, "Value", amp, "number2");
+  const level = L.op("Ops.Anim.Smooth", { "Separate inc/dec": true, "Inc factor": 1.5, "Dec factor": 12 });
+  L.link(each, "trigger 0", level, "Update").link(amp, "result", level, "Value");
+  // the bass (~100 Hz, 0..1): fast up, down in about 0.3 s
+  const bassRaw = L.op("Ops.Array.ArrayGetNumber", { index: 2 });
+  const bassNow = L.op("Ops.Math.Divide", { number2: 255 });
+  L.link(an, "FFT Array", bassRaw, "array").link(bassRaw, "value", bassNow, "number1");
+  const bass = L.op("Ops.Anim.Smooth", { "Separate inc/dec": true, "Inc factor": 1, "Dec factor": 5 });
+  L.link(each, "trigger 1", bass, "Update").link(bassNow, "result", bass, "Value");
+  // the beat: lesson 07 (the bass above its own average + threshold), as an envelope 1 -> 0 in 0.5 s
+  const avg = L.op("Ops.Anim.Smooth", { "Inc factor": 30 });
+  L.link(each, "trigger 2", avg, "Update").link(bassNow, "result", avg, "Value");
+  const threshold = L.number("threshold", 0.12, [0, 0.5]);
+  const above = L.op("Ops.Math.Sum");
+  const isBeat = L.op("Ops.Math.Compare.GreaterThan");
+  const onBeat = L.op("Ops.Boolean.TriggerChangedTrue");
+  L.link(avg, "Result", above, "number1").link(threshold, "Value", above, "number2");
+  L.link(bassNow, "result", isBeat, "number1").link(above, "result", isBeat, "number2").link(isBeat, "result", onBeat, "Value");
+  // SimpleAnim_v2 runs 0 -> 1 in 0.5 s after each reset (and once at the start), then holds 1; beat = 1 - that.
+  // (Not start 1, end 0: SimpleAnim reads start and end only when the duration changes or on a reset, so until the
+  // first beat it would run its defaults 0 -> 1 and hold 1.)
+  const ramp = L.op("Ops.Anim.SimpleAnim_v2", { duration: 0.5, "Wait for Reset": false });
+  L.link(each, "trigger 3", ramp, "exe").link(onBeat, "Next", ramp, "reset");
+  const beat = L.op("Ops.Math.OneMinus");
+  L.link(ramp, "result", beat, "Value");
+  // the spectrum as a texture (lesson 08): 512 raw values, scaled in the shader
+  const fft = L.op("Ops.Gl.ArrayToTexture_v2", { "Source Structure": "MONO", Size: "Row", Filter: "linear" });
+  L.link(an, "FFT Array", fft, "array").link(each, "trigger 4", fft, "Update");
+  return { level: [level, "Result"], bass: [bass, "Result"], beat: [beat, "Result"], fft: [fft, "Texture out"] } as Record<string, [string, string]>;
+}
+
+/** A look from tools/tutorial-looks as a patch: the sound, the logo and text (if it has a mark), the shader. */
+function audioLook(look: Look): Lesson {
+  const L = new Lesson();
+  L.intro(look.title, look.intro);
+  const seq = start(L, { clear: [0, 0, 0] });
+  L.part("The sound", `${look.notes.audio}
+    AudioAnalyzer_v2 measures the input every frame. level: loudness x gain, smoothed (lesson 06). bass: the band at ~100 Hz.
+    beat: 1 when the bass jumps above its own average + threshold (lesson 07), falling to 0 in half a second.
+    The spectrum goes to the GPU as a texture (lesson 08). gain and threshold are SEL controls: set them at the sound check.`);
+  const inputs = sound(L, [seq, "trigger 0"]);
+  if (look.mark) {
+    L.part("Logo or text", `Both go into the shader; its switch useText (SEL) picks one. The logo is an image control in SEL (its alpha is the shape),
+      the text a text control. FontFile loads the font; TextTexture_v6 draws the text into a texture when it is triggered.`);
+    const file = look.mark.logo === "neoscon" ? [LOGO, "neoscon.png"] : [SANDSTORM, "sandstorm.png"];
+    const logo = logoTexture(L, file[0], file[1]);
+    L.files.push([FONT, "SourceCodePro-Bold.otf"]);
+    L.op("Ops.Html.FontFile_v2", { file: "SourceCodePro-Bold.otf", family: "SourceCodePro" });
+    const text = L.text("text", look.mark.text);
+    const tt = L.op("Ops.Gl.Textures.TextTexture_v6", { "Draw Mesh": false, font: "SourceCodePro", weight: "bold", fontSize: 240, align: "center", "background A": 0, filter: "mipmap" });
+    L.link(text, "Value", tt, "text").link(seq, "trigger 1", tt, "Render");
+    inputs.logo = [logo, "Texture"];
+    inputs.logoAspect = [logo, "Aspect Ratio"];
+    inputs.textTex = [tt, "texture"];
+    inputs.textAspect = [tt, "Aspect"];
+  }
+  L.part("The shader", look.notes.shader);
+  const info = L.op("Ops.Gl.CanvasInfo");
+  const timer = L.op("Ops.Anim.Timer_v2");
+  const sh = L.op("Ops.Gl.Shader.CustomShader_v2", { "Fragment Code": look.frag, ...look.values });
+  const full = L.op(FULL);
+  L.link(seq, "trigger 2", sh, "render").link(sh, "trigger", full, "render");
+  inputs.time = [timer, "Time"];
+  inputs.aspect = [info, "Aspect Ratio"];
+  for (const [name, [op, port]] of Object.entries(inputs)) if (declares(look.frag, name)) L.link(op, port, sh, name);
+  return L;
+}
+
 // ---- the show --------------------------------------------------------------------------------------------------
 
 const CHAPTERS: [string, string, [string, () => Lesson][], boolean?][] = [
@@ -3080,7 +3157,8 @@ const CHAPTERS: [string, string, [string, () => Lesson][], boolean?][] = [
   ["6 GPU, not CPU", "6-gpu", [["13a-many-cpu", manyCpu], ["13b-many-instanced", manyInstanced], ["13c-many-shader", manyShader]]],
   ["7 Playing with logos", "7-logos", [["14a-logo-dots", logoDots], ["14b-logo-light", logoLight], ["key-14c-logo-dissolve", logoDissolve], ["key-14d-logo-morph", logoMorph]], true],
   ["8 Brand looks", "8-brand", [["15a-neos-mosaic", neosMosaic], ["15b-sandstorm-hits", sandstormHits], ["15c-sandstorm-dunes", sandstormDunes], ["15d-glow-columns", glowColumns], ["15e-tile-floor", tileFloor]]],
-  ["9 After Ducky 3D", "9-ducky", [["16a-iris", iris], ["16a2-iris-ops", irisOps], ["16b-warp", warp], ["16c-contours", contours], ["16c2-contours-ops", contoursOps], ["16d-ring-tunnel", tunnel], ["16d2-ring-tunnel-ops", tunnelOps], ["16e-halftone-logo", halftone], ["16f-burst", burst], ["16g-logo-rays", logoRays], ["16g2-logo-rays-ops", logoRaysOps], ["16h-logo-embers", logoEmbers], ["16i-blobs", blobs], ["16i2-blobs-ops", blobsOps], ["16j-cells", cells], ["16j2-cells-ops", cellsOps], ["16k-glass-cubes", glassCubesOps], ["16l-wormhole", wormholeOps], ["16m-logo-streaks", logoStreaksOps]]],
+  ["9 After Ducky 3D", "9-ducky", [["16a-iris", iris], ["16a2-iris-ops", irisOps], ["16b-warp", warp], ["16c-contours", contours], ["16c2-contours-ops", contoursOps], ["16d-ring-tunnel", tunnel], ["16d2-ring-tunnel-ops", tunnelOps], ["16e-halftone-logo", halftone], ["16f-burst", burst], ["16g-logo-rays", logoRays], ["16g2-logo-rays-ops", logoRaysOps], ["16h-logo-embers", logoEmbers], ["16i-blobs", blobs], ["16i2-blobs-ops", blobsOps], ["16j-cells", cells], ["16j2-cells-ops", cellsOps], ["16k-glass-cubes", glassCubesOps], ["16l-wormhole", wormholeOps], ["16m-logo-streaks", logoStreaksOps],
+    ...LOOKS.map((look) => [look.name, () => audioLook(look)] as [string, () => Lesson])]],
 ];
 
 // the lessons whose role is key (the rest are backgrounds), in a new state.json
@@ -3110,6 +3188,7 @@ writeFileSync(join(out, "show.json"), JSON.stringify(show, null, 2) + "\n");
 let n = 0;
 for (const [, folder, lessons] of CHAPTERS) {
   for (const [name, make] of lessons) {
+    if (only && !only.includes(name)) continue;
     const L = make();
     const dir = join(out, folder, name);
     mkdirSync(dir, { recursive: true });

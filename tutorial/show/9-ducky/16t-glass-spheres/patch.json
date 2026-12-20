@@ -1,0 +1,1014 @@
+{
+ "ops": [
+  {
+   "objName": "Ops.Gl.MainLoop_v2",
+   "id": "op1",
+   "portsIn": [],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 504
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.ClearColor",
+   "id": "op2",
+   "portsIn": [
+    {
+     "name": "r",
+     "value": 0
+    },
+    {
+     "name": "g",
+     "value": 0
+    },
+    {
+     "name": "b",
+     "value": 0
+    },
+    {
+     "name": "a",
+     "value": 1
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op2",
+       "objOut": "op1"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 614
+    }
+   }
+  },
+  {
+   "objName": "Ops.Trigger.Sequence",
+   "id": "op3",
+   "portsIn": [
+    {
+     "name": "exe",
+     "links": [
+      {
+       "portIn": "exe",
+       "portOut": "trigger",
+       "objIn": "op3",
+       "objOut": "op2"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 724
+    }
+   }
+  },
+  {
+   "objName": "Ops.WebAudio.AudioInput_v3",
+   "id": "op4",
+   "portsIn": [],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 1308
+    }
+   }
+  },
+  {
+   "objName": "Ops.WebAudio.AudioAnalyzer_v2",
+   "id": "op5",
+   "portsIn": [
+    {
+     "name": "FFT size",
+     "value": 1024
+    },
+    {
+     "name": "Smoothing",
+     "value": 0.5
+    },
+    {
+     "name": "Audio In",
+     "links": [
+      {
+       "portIn": "Audio In",
+       "portOut": "Audio Out",
+       "objIn": "op5",
+       "objOut": "op4"
+      }
+     ]
+    },
+    {
+     "name": "Trigger In",
+     "links": [
+      {
+       "portIn": "Trigger In",
+       "portOut": "trigger 0",
+       "objIn": "op5",
+       "objOut": "op3"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 1418
+    }
+   }
+  },
+  {
+   "objName": "Ops.Trigger.Sequence",
+   "id": "op6",
+   "portsIn": [
+    {
+     "name": "exe",
+     "links": [
+      {
+       "portIn": "exe",
+       "portOut": "Trigger Out",
+       "objIn": "op6",
+       "objOut": "op5"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 1528
+    }
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarSetNumber_v2",
+   "id": "op7",
+   "portsIn": [
+    {
+     "name": "Value",
+     "value": 4
+    },
+    {
+     "name": "Variable",
+     "value": "gain"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 390,
+     "y": 1308
+    },
+    "title": "gain  range 0 20"
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarGetNumber_v2",
+   "id": "op8",
+   "portsIn": [
+    {
+     "name": "Variable",
+     "value": "gain"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 430,
+     "y": 1418
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.Multiply",
+   "id": "op9",
+   "portsIn": [
+    {
+     "name": "number1",
+     "links": [
+      {
+       "portIn": "number1",
+       "portOut": "Average Volume",
+       "objIn": "op9",
+       "objOut": "op5"
+      }
+     ]
+    },
+    {
+     "name": "number2",
+     "links": [
+      {
+       "portIn": "number2",
+       "portOut": "Value",
+       "objIn": "op9",
+       "objOut": "op8"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 810,
+     "y": 1528
+    }
+   }
+  },
+  {
+   "objName": "Ops.Anim.Smooth",
+   "id": "op10",
+   "portsIn": [
+    {
+     "name": "Separate inc/dec",
+     "value": true
+    },
+    {
+     "name": "Inc factor",
+     "value": 1.5
+    },
+    {
+     "name": "Dec factor",
+     "value": 12
+    },
+    {
+     "name": "Update",
+     "links": [
+      {
+       "portIn": "Update",
+       "portOut": "trigger 0",
+       "objIn": "op10",
+       "objOut": "op6"
+      }
+     ]
+    },
+    {
+     "name": "Value",
+     "links": [
+      {
+       "portIn": "Value",
+       "portOut": "result",
+       "objIn": "op10",
+       "objOut": "op9"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 430,
+     "y": 1638
+    }
+   }
+  },
+  {
+   "objName": "Ops.Array.ArrayGetNumber",
+   "id": "op11",
+   "portsIn": [
+    {
+     "name": "index",
+     "value": 2
+    },
+    {
+     "name": "array",
+     "links": [
+      {
+       "portIn": "array",
+       "portOut": "FFT Array",
+       "objIn": "op11",
+       "objOut": "op5"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 470,
+     "y": 1528
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.Divide",
+   "id": "op12",
+   "portsIn": [
+    {
+     "name": "number2",
+     "value": 255
+    },
+    {
+     "name": "number1",
+     "links": [
+      {
+       "portIn": "number1",
+       "portOut": "value",
+       "objIn": "op12",
+       "objOut": "op11"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 770,
+     "y": 1638
+    }
+   }
+  },
+  {
+   "objName": "Ops.Anim.Smooth",
+   "id": "op13",
+   "portsIn": [
+    {
+     "name": "Separate inc/dec",
+     "value": true
+    },
+    {
+     "name": "Inc factor",
+     "value": 1
+    },
+    {
+     "name": "Dec factor",
+     "value": 5
+    },
+    {
+     "name": "Update",
+     "links": [
+      {
+       "portIn": "Update",
+       "portOut": "trigger 1",
+       "objIn": "op13",
+       "objOut": "op6"
+      }
+     ]
+    },
+    {
+     "name": "Value",
+     "links": [
+      {
+       "portIn": "Value",
+       "portOut": "result",
+       "objIn": "op13",
+       "objOut": "op12"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 410,
+     "y": 1748
+    }
+   }
+  },
+  {
+   "objName": "Ops.Anim.Smooth",
+   "id": "op14",
+   "portsIn": [
+    {
+     "name": "Inc factor",
+     "value": 30
+    },
+    {
+     "name": "Update",
+     "links": [
+      {
+       "portIn": "Update",
+       "portOut": "trigger 2",
+       "objIn": "op14",
+       "objOut": "op6"
+      }
+     ]
+    },
+    {
+     "name": "Value",
+     "links": [
+      {
+       "portIn": "Value",
+       "portOut": "result",
+       "objIn": "op14",
+       "objOut": "op12"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 750,
+     "y": 1748
+    }
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarSetNumber_v2",
+   "id": "op15",
+   "portsIn": [
+    {
+     "name": "Value",
+     "value": 0.12
+    },
+    {
+     "name": "Variable",
+     "value": "threshold"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 730,
+     "y": 1308
+    },
+    "title": "threshold  range 0 0.5"
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarGetNumber_v2",
+   "id": "op16",
+   "portsIn": [
+    {
+     "name": "Variable",
+     "value": "threshold"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 770,
+     "y": 1418
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.Sum",
+   "id": "op17",
+   "portsIn": [
+    {
+     "name": "number1",
+     "links": [
+      {
+       "portIn": "number1",
+       "portOut": "Result",
+       "objIn": "op17",
+       "objOut": "op14"
+      }
+     ]
+    },
+    {
+     "name": "number2",
+     "links": [
+      {
+       "portIn": "number2",
+       "portOut": "Value",
+       "objIn": "op17",
+       "objOut": "op16"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 760,
+     "y": 1858
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.Compare.GreaterThan",
+   "id": "op18",
+   "portsIn": [
+    {
+     "name": "number1",
+     "links": [
+      {
+       "portIn": "number1",
+       "portOut": "result",
+       "objIn": "op18",
+       "objOut": "op12"
+      }
+     ]
+    },
+    {
+     "name": "number2",
+     "links": [
+      {
+       "portIn": "number2",
+       "portOut": "result",
+       "objIn": "op18",
+       "objOut": "op17"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 765,
+     "y": 1968
+    }
+   }
+  },
+  {
+   "objName": "Ops.Boolean.TriggerChangedTrue",
+   "id": "op19",
+   "portsIn": [
+    {
+     "name": "Value",
+     "links": [
+      {
+       "portIn": "Value",
+       "portOut": "result",
+       "objIn": "op19",
+       "objOut": "op18"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 765,
+     "y": 2078
+    }
+   }
+  },
+  {
+   "objName": "Ops.Anim.SimpleAnim_v2",
+   "id": "op20",
+   "portsIn": [
+    {
+     "name": "duration",
+     "value": 0.5
+    },
+    {
+     "name": "Wait for Reset",
+     "value": false
+    },
+    {
+     "name": "exe",
+     "links": [
+      {
+       "portIn": "exe",
+       "portOut": "trigger 3",
+       "objIn": "op20",
+       "objOut": "op6"
+      }
+     ]
+    },
+    {
+     "name": "reset",
+     "links": [
+      {
+       "portIn": "reset",
+       "portOut": "Next",
+       "objIn": "op20",
+       "objOut": "op19"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 407.5,
+     "y": 2188
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.OneMinus",
+   "id": "op21",
+   "portsIn": [
+    {
+     "name": "Value",
+     "links": [
+      {
+       "portIn": "Value",
+       "portOut": "result",
+       "objIn": "op21",
+       "objOut": "op20"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 407.5,
+     "y": 2298
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.ArrayToTexture_v2",
+   "id": "op22",
+   "portsIn": [
+    {
+     "name": "Source Structure",
+     "value": "MONO"
+    },
+    {
+     "name": "Size",
+     "value": "Row"
+    },
+    {
+     "name": "Filter",
+     "value": "linear"
+    },
+    {
+     "name": "array",
+     "links": [
+      {
+       "portIn": "array",
+       "portOut": "FFT Array",
+       "objIn": "op22",
+       "objOut": "op5"
+      }
+     ]
+    },
+    {
+     "name": "Update",
+     "links": [
+      {
+       "portIn": "Update",
+       "portOut": "trigger 4",
+       "objIn": "op22",
+       "objOut": "op6"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 1638
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.CanvasInfo",
+   "id": "op23",
+   "portsIn": [],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1310,
+     "y": 1308
+    }
+   }
+  },
+  {
+   "objName": "Ops.Anim.Timer_v2",
+   "id": "op24",
+   "portsIn": [],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1650,
+     "y": 1308
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.Shader.CustomShader_v2",
+   "id": "op25",
+   "portsIn": [
+    {
+     "name": "Fragment Code",
+     "value": "IN vec2 texCoord;\nUNI float time;   // hidden: seconds since the patch started\nUNI float aspect; // hidden: width / height of the frame\nUNI float level;  // hidden: loudness, smoothed (fast up, slow down), x gain: 0 silence, ~1 loud, can exceed 1\nUNI float bass;   // hidden: the kick / bass band (~100 Hz), 0..1, fast up, falls in ~0.3 s\nUNI float beat;   // hidden: 1 on each bass beat, falling to 0 in 0.5 s (an envelope); 0 between beats\nUNI sampler2D fft; // the spectrum: one row, x 0..1 = low..high frequencies (linear), values 0..255 (float texture)\nUNI float size;    // range 0.15 0.6\nUNI float pulse;   // range 0 1\nUNI float speed;   // range 0 2\nUNI float shine;   // range 0.3 2.5\nUNI vec3 colA;     // color\nUNI vec3 colB;     // color\nUNI vec3 colC;     // color\nUNI vec3 colD;     // color\n\nfloat hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat hash1(float n) { return fract(sin(n * 91.345) * 47453.5453); }\nfloat vnoise(vec2 p)\n{\n    vec2 i = floor(p), f = fract(p);\n    f = f * f * (3.0 - 2.0 * f);\n    return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);\n}\nfloat fbm(vec2 p)\n{\n    float s = 0.0, a = 0.5;\n    for (int i = 0; i < 4; i++) { s += a * vnoise(p); p = p * 2.03 + 17.0; a *= 0.5; }\n    return s;\n}\n// the spectrum at f (0 = lowest, 1 = highest), 0..1; f is bent (pow) so the bass and mids get most of the range\nfloat spectrum(float f)\n{\n    return clamp(texture(fft, vec2(pow(clamp(f, 0.0, 1.0), 1.8) * 0.6 + 0.002, 0.5)).r / 255.0, 0.0, 1.0);\n}\n// vignette and a little grain: depth, and no banding in dark gradients on big screens. p: centred, y -0.5..0.5\nvec3 finish(vec3 col, vec2 p, float strength)\n{\n    col *= 1.0 - strength * smoothstep(0.35, 0.95, length(p * vec2(0.75, 1.0)));\n    return col + (hash(p * 811.0 + fract(time) * 31.0) - 0.5) * 0.02;\n}\n\n// THE IDEA\n// The frame is cut into a hexagonal grid (every second row shifted by half). The nearest grid point is a sphere's\n// centre. Inside a sphere, x and y across it give the third coordinate z = sqrt(1 - x*x - y*y): the round surface's\n// normal. Polished balls show mostly reflections: we mirror the view on that normal (reflect) and look up what the\n// mirror sees in a made-up studio, env(): a big soft window light, a dark room, the neighbouring balls at the horizon.\n// That reflection, tinted with the ball's colour (metal and coloured glass tint what they reflect), is the whole look.\n\nconst float SQ3 = 1.7320508;\n\n// the ball colour of a grid cell: one of the four colours, by a hash of the cell\nvec3 ballColor(vec2 id)\n{\n    float h = hash(id + 3.7);\n    return h < 0.3 ? colA : h < 0.55 ? colB : h < 0.8 ? colC : colD;\n}\n\n// the nearest hexagonal grid point to g (in grid units: neighbours 1 apart): (centre, cell id)\nvec4 hexCell(vec2 g)\n{\n    vec2 r = vec2(1.0, SQ3);\n    vec2 a = mod(g, r) - r * 0.5, b = mod(g - r * 0.5, r) - r * 0.5;   // two shifted square grids make the hex grid\n    vec2 o = dot(a, a) < dot(b, b) ? a : b;\n    vec2 c = g - o;\n    return vec4(c, floor(c * vec2(2.0, 2.0 / SQ3) + 0.5));\n}\n\n// the main light's direction: upper left and towards the viewer, turned round the view axis by ang\nvec3 keyDir(float ang) { return normalize(vec3(-0.62 * cos(ang) - 0.55 * sin(ang), -0.62 * sin(ang) + 0.55 * cos(ang), 0.75)); }\n\n// the studio, seen in direction R (z towards the viewer): a soft gradient from the light side to the dark side, a big\n// softbox (the window), a small hard light opposite (the rim line), the neighbouring balls at the horizon\nvec3 env(vec3 R, float ang, vec2 centre)\n{\n    vec3 L = keyDir(ang);\n    float g = dot(R, L);\n    // the room: a broad soft gradient, warm white towards the light, almost black away from it\n    vec3 col = vec3(0.012) + vec3(0.30, 0.28, 0.26) * pow(smoothstep(-0.4, 1.0, g), 2.0);\n    // the softbox: a tall soft oval of light around L (in a frame made of L and two directions across it)\n    vec3 ax = normalize(cross(L, vec3(0.0, 0.0, 1.0)));\n    vec3 ay = cross(ax, L);\n    vec2 w = vec2(dot(R, ax), dot(R, ay));\n    float win = smoothstep(1.0, 0.3, length(w / vec2(0.42, 0.66))) * step(0.0, g);\n    col += vec3(1.0, 0.96, 0.9) * win * 1.25;\n    // a small hard light behind and opposite: a thin bright line on the far rim\n    float kick = pow(max(dot(R, normalize(vec3(-L.xy * 1.2, -0.25))), 0.0), 24.0);\n    col += vec3(1.0, 0.92, 0.85) * kick * 1.3;\n    // at the horizon (R almost in the frame's plane) the mirror sees the six neighbouring balls: their colours, dim,\n    // each by how well R points at it (smooth weights: no seams)\n    float side = pow(1.0 - abs(R.z), 2.5);\n    vec2 dir = normalize(R.xy + 1e-4);\n    for (int k = 0; k < 6; k++)\n    {\n        float a = float(k) * 1.0472;\n        vec2 nd = vec2(cos(a), sin(a));\n        vec4 nb = hexCell(centre + nd);\n        col += ballColor(nb.zw) * side * 0.4 * pow(max(dot(dir, nd), 0.0), 6.0);\n    }\n    return col;\n}\n\nvoid main()\n{\n    vec2 tc = vec2(texCoord.x, 1.0 - texCoord.y);\n    vec2 p = (tc - 0.5) * vec2(aspect, 1.0);\n    float lv = clamp(level, 0.0, 1.5);\n    // the grid drifts slowly sideways; size is the distance between neighbours in frame heights\n    vec2 g = p / size + vec2(time * speed * 0.04, time * speed * 0.013);\n    vec4 cell = hexCell(g);\n    vec2 o = g - cell.xy;                                           // position in the cell, 1 = neighbour distance\n    // each ball breathes with the bass, by the spectrum band of its column: low bands left, high bands right\n    float band = spectrum(clamp(tc.x + (hash(cell.zw) - 0.5) * 0.15, 0.0, 1.0));\n    float rad = 0.44 + pulse * (0.055 * bass + 0.04 * band) + 0.006 * sin(time * 0.9 + hash(cell.zw) * 6.3);\n    rad = min(rad, 0.5);\n    float d = length(o) / rad;                                      // 0 at the centre, 1 at the rim\n    // the light: drifts slowly by itself, every ball's a little differently; the beat swings it\n    float ang = time * speed * 0.12 + 0.35 * beat + (hash(cell.zw + 9.0) - 0.5) * 0.5;\n    vec3 base = ballColor(cell.zw);\n    // warmer and brighter with the level: towards orange\n    base = mix(base, base * vec3(1.25, 0.95, 0.75) + vec3(0.06, 0.02, 0.0), 0.5 * min(lv, 1.0)) * (0.85 + 0.35 * lv);\n\n    // between the balls: black, a faint warm glow from them (the gaps are not dead)\n    float gap = length(o) - rad;\n    vec3 col = vec3(0.012, 0.008, 0.007) + base * 0.06 * exp(-max(gap, 0.0) * 18.0);\n    float aa = fwidth(d) * 1.5;\n    float inside = smoothstep(1.0, 1.0 - aa, d);\n    if (inside > 0.0)\n    {\n        vec2 xy = o / rad;\n        vec3 N = vec3(xy, sqrt(max(1.0 - dot(xy, xy), 0.0)));\n        vec3 R = reflect(vec3(0.0, 0.0, -1.0), N);\n        vec3 refl = env(R, ang, cell.xy);\n        vec3 L = keyDir(ang);\n        // the body: the ball's own colour, lit softly from the light side (wrapped: the shadow side is not black)\n        float wrap = pow(clamp(dot(N, L) * 0.5 + 0.5, 0.0, 1.0), 2.2);\n        vec3 body = base * (0.05 + 0.75 * wrap);\n        // glass: light enters on the lit side and comes out glowing on the far side (the ball works as a lens)\n        float lens = pow(clamp(dot(N.xy, -normalize(L.xy)), 0.0, 1.0), 1.5) * N.z;\n        body += base * base * lens * 0.55;\n        // fresnel: the rims mirror more and whiter, the face mirrors tinted by the ball's colour (polished, coloured)\n        float fres = 0.06 + 0.94 * pow(1.0 - N.z, 4.0);\n        vec3 ball = body + refl * mix(base * 1.1 + 0.15, vec3(1.0), fres) * shine * (0.55 + 0.6 * fres);\n        // the ball sits in its neighbours' shadow at its very rim: darker just inside the bright rim line\n        ball *= 0.7 + 0.3 * smoothstep(1.0, 0.9, d);\n        // the thin bright rim: the very edge mirrors the whole lit studio at a grazing angle\n        ball += vec3(1.0, 0.9, 0.8) * pow(1.0 - N.z, 7.0) * 0.45 * shine * (0.6 + 0.4 * wrap);\n        col = mix(col, ball, inside);\n    }\n    col = col / (1.0 + 0.2 * max(col - 0.9, 0.0));\n    outColor = vec4(finish(col, p, 0.5), 1.0);\n}"
+    },
+    {
+     "name": "size",
+     "value": 0.36
+    },
+    {
+     "name": "pulse",
+     "value": 0.6
+    },
+    {
+     "name": "speed",
+     "value": 0.5
+    },
+    {
+     "name": "shine",
+     "value": 1
+    },
+    {
+     "name": "colA X",
+     "value": 0.85
+    },
+    {
+     "name": "colA Y",
+     "value": 0.45
+    },
+    {
+     "name": "colA Z",
+     "value": 0.25
+    },
+    {
+     "name": "colB X",
+     "value": 0.95
+    },
+    {
+     "name": "colB Y",
+     "value": 0.5
+    },
+    {
+     "name": "colB Z",
+     "value": 0.55
+    },
+    {
+     "name": "colC X",
+     "value": 1
+    },
+    {
+     "name": "colC Y",
+     "value": 0.5
+    },
+    {
+     "name": "colC Z",
+     "value": 0.15
+    },
+    {
+     "name": "colD X",
+     "value": 0.45
+    },
+    {
+     "name": "colD Y",
+     "value": 0.12
+    },
+    {
+     "name": "colD Z",
+     "value": 0.08
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 2",
+       "objIn": "op25",
+       "objOut": "op3"
+      }
+     ]
+    },
+    {
+     "name": "level",
+     "links": [
+      {
+       "portIn": "level",
+       "portOut": "Result",
+       "objIn": "op25",
+       "objOut": "op10"
+      }
+     ]
+    },
+    {
+     "name": "bass",
+     "links": [
+      {
+       "portIn": "bass",
+       "portOut": "Result",
+       "objIn": "op25",
+       "objOut": "op13"
+      }
+     ]
+    },
+    {
+     "name": "beat",
+     "links": [
+      {
+       "portIn": "beat",
+       "portOut": "Result",
+       "objIn": "op25",
+       "objOut": "op21"
+      }
+     ]
+    },
+    {
+     "name": "fft",
+     "links": [
+      {
+       "portIn": "fft",
+       "portOut": "Texture out",
+       "objIn": "op25",
+       "objOut": "op22"
+      }
+     ]
+    },
+    {
+     "name": "time",
+     "links": [
+      {
+       "portIn": "time",
+       "portOut": "Time",
+       "objIn": "op25",
+       "objOut": "op24"
+      }
+     ]
+    },
+    {
+     "name": "aspect",
+     "links": [
+      {
+       "portIn": "aspect",
+       "portOut": "Aspect Ratio",
+       "objIn": "op25",
+       "objOut": "op23"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1480,
+     "y": 1418
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.Meshes.FullscreenRectangle_v2",
+   "id": "op26",
+   "portsIn": [
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op26",
+       "objOut": "op25"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1480,
+     "y": 1528
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op27",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "16t · Glass spheres"
+    },
+    {
+     "name": "text",
+     "value": "After a Blender render of polished balls: big glossy spheres in\ncopper, rose, orange and red-brown, packed in a hexagonal grid\nand cut off by the frame.\nEach one mirrors a soft studio window on one side, dark on the\nother, with a bright thin rim and the colours of its neighbours\nat its edge.\nThe bass makes them swell, each by the spectrum band of its\ncolumn; a beat swings the reflected light; the level warms the\ncolours. In silence the light drifts slowly."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 0
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op28",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": "Every frame"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 414
+    },
+    "hasArea": true,
+    "comment_title": "Every frame",
+    "title": "Every frame",
+    "area": {
+     "w": 480,
+     "h": 400,
+     "id": "area0"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op29",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "The sound"
+    },
+    {
+     "name": "text",
+     "value": "bass: the balls swell, each by the spectrum band of its column\n(low left, high right). beat: the reflected window swings.\nlevel: warmer, brighter colours.\nAudioAnalyzer_v2 measures the input every frame. level: loudness\nx gain, smoothed (lesson 06). bass: the band at ~100 Hz.\nbeat: 1 when the bass jumps above its own average + threshold\n(lesson 07), falling to 0 in half a second.\nThe spectrum goes to the GPU as a texture (lesson 08). gain and\nthreshold are SEL controls: set them at the sound check."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 964
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op30",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": ""
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 914
+    },
+    "hasArea": true,
+    "comment_title": " ",
+    "title": "",
+    "area": {
+     "w": 1160,
+     "h": 1474,
+     "id": "area1"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op31",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "The shader"
+    },
+    {
+     "name": "text",
+     "value": "Open Fragment Code: hexCell() finds the nearest ball centre (two\nshifted square grids); main() turns the position on the ball\ninto a normal N,\nmirrors the view on it (reflect) and asks env() what the mirror\nsees: a soft window, a small hard light (the rim line), the\nneighbours' colours at the horizon.\nThe ball's colour tints the reflection; fresnel makes the rims\nwhiter. size (ball distance in frame heights), pulse, speed,\nshine and four colours are SEL controls."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1310,
+     "y": 964
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op32",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": ""
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1260,
+     "y": 914
+    },
+    "hasArea": true,
+    "comment_title": " ",
+    "title": "",
+    "area": {
+     "w": 740,
+     "h": 704,
+     "id": "area2"
+    }
+   }
+  }
+ ],
+ "settings": {}
+}

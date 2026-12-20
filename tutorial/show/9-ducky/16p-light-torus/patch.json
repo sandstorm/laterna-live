@@ -1,0 +1,1006 @@
+{
+ "ops": [
+  {
+   "objName": "Ops.Gl.MainLoop_v2",
+   "id": "op1",
+   "portsIn": [],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 504
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.ClearColor",
+   "id": "op2",
+   "portsIn": [
+    {
+     "name": "r",
+     "value": 0
+    },
+    {
+     "name": "g",
+     "value": 0
+    },
+    {
+     "name": "b",
+     "value": 0
+    },
+    {
+     "name": "a",
+     "value": 1
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op2",
+       "objOut": "op1"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 614
+    }
+   }
+  },
+  {
+   "objName": "Ops.Trigger.Sequence",
+   "id": "op3",
+   "portsIn": [
+    {
+     "name": "exe",
+     "links": [
+      {
+       "portIn": "exe",
+       "portOut": "trigger",
+       "objIn": "op3",
+       "objOut": "op2"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 724
+    }
+   }
+  },
+  {
+   "objName": "Ops.WebAudio.AudioInput_v3",
+   "id": "op4",
+   "portsIn": [],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 1334
+    }
+   }
+  },
+  {
+   "objName": "Ops.WebAudio.AudioAnalyzer_v2",
+   "id": "op5",
+   "portsIn": [
+    {
+     "name": "FFT size",
+     "value": 1024
+    },
+    {
+     "name": "Smoothing",
+     "value": 0.5
+    },
+    {
+     "name": "Audio In",
+     "links": [
+      {
+       "portIn": "Audio In",
+       "portOut": "Audio Out",
+       "objIn": "op5",
+       "objOut": "op4"
+      }
+     ]
+    },
+    {
+     "name": "Trigger In",
+     "links": [
+      {
+       "portIn": "Trigger In",
+       "portOut": "trigger 0",
+       "objIn": "op5",
+       "objOut": "op3"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 1444
+    }
+   }
+  },
+  {
+   "objName": "Ops.Trigger.Sequence",
+   "id": "op6",
+   "portsIn": [
+    {
+     "name": "exe",
+     "links": [
+      {
+       "portIn": "exe",
+       "portOut": "Trigger Out",
+       "objIn": "op6",
+       "objOut": "op5"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 1554
+    }
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarSetNumber_v2",
+   "id": "op7",
+   "portsIn": [
+    {
+     "name": "Value",
+     "value": 4
+    },
+    {
+     "name": "Variable",
+     "value": "gain"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 390,
+     "y": 1334
+    },
+    "title": "gain  range 0 20"
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarGetNumber_v2",
+   "id": "op8",
+   "portsIn": [
+    {
+     "name": "Variable",
+     "value": "gain"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 430,
+     "y": 1444
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.Multiply",
+   "id": "op9",
+   "portsIn": [
+    {
+     "name": "number1",
+     "links": [
+      {
+       "portIn": "number1",
+       "portOut": "Average Volume",
+       "objIn": "op9",
+       "objOut": "op5"
+      }
+     ]
+    },
+    {
+     "name": "number2",
+     "links": [
+      {
+       "portIn": "number2",
+       "portOut": "Value",
+       "objIn": "op9",
+       "objOut": "op8"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 810,
+     "y": 1554
+    }
+   }
+  },
+  {
+   "objName": "Ops.Anim.Smooth",
+   "id": "op10",
+   "portsIn": [
+    {
+     "name": "Separate inc/dec",
+     "value": true
+    },
+    {
+     "name": "Inc factor",
+     "value": 1.5
+    },
+    {
+     "name": "Dec factor",
+     "value": 12
+    },
+    {
+     "name": "Update",
+     "links": [
+      {
+       "portIn": "Update",
+       "portOut": "trigger 0",
+       "objIn": "op10",
+       "objOut": "op6"
+      }
+     ]
+    },
+    {
+     "name": "Value",
+     "links": [
+      {
+       "portIn": "Value",
+       "portOut": "result",
+       "objIn": "op10",
+       "objOut": "op9"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 430,
+     "y": 1664
+    }
+   }
+  },
+  {
+   "objName": "Ops.Array.ArrayGetNumber",
+   "id": "op11",
+   "portsIn": [
+    {
+     "name": "index",
+     "value": 2
+    },
+    {
+     "name": "array",
+     "links": [
+      {
+       "portIn": "array",
+       "portOut": "FFT Array",
+       "objIn": "op11",
+       "objOut": "op5"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 470,
+     "y": 1554
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.Divide",
+   "id": "op12",
+   "portsIn": [
+    {
+     "name": "number2",
+     "value": 255
+    },
+    {
+     "name": "number1",
+     "links": [
+      {
+       "portIn": "number1",
+       "portOut": "value",
+       "objIn": "op12",
+       "objOut": "op11"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 770,
+     "y": 1664
+    }
+   }
+  },
+  {
+   "objName": "Ops.Anim.Smooth",
+   "id": "op13",
+   "portsIn": [
+    {
+     "name": "Separate inc/dec",
+     "value": true
+    },
+    {
+     "name": "Inc factor",
+     "value": 1
+    },
+    {
+     "name": "Dec factor",
+     "value": 5
+    },
+    {
+     "name": "Update",
+     "links": [
+      {
+       "portIn": "Update",
+       "portOut": "trigger 1",
+       "objIn": "op13",
+       "objOut": "op6"
+      }
+     ]
+    },
+    {
+     "name": "Value",
+     "links": [
+      {
+       "portIn": "Value",
+       "portOut": "result",
+       "objIn": "op13",
+       "objOut": "op12"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 410,
+     "y": 1774
+    }
+   }
+  },
+  {
+   "objName": "Ops.Anim.Smooth",
+   "id": "op14",
+   "portsIn": [
+    {
+     "name": "Inc factor",
+     "value": 30
+    },
+    {
+     "name": "Update",
+     "links": [
+      {
+       "portIn": "Update",
+       "portOut": "trigger 2",
+       "objIn": "op14",
+       "objOut": "op6"
+      }
+     ]
+    },
+    {
+     "name": "Value",
+     "links": [
+      {
+       "portIn": "Value",
+       "portOut": "result",
+       "objIn": "op14",
+       "objOut": "op12"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 750,
+     "y": 1774
+    }
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarSetNumber_v2",
+   "id": "op15",
+   "portsIn": [
+    {
+     "name": "Value",
+     "value": 0.12
+    },
+    {
+     "name": "Variable",
+     "value": "threshold"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 730,
+     "y": 1334
+    },
+    "title": "threshold  range 0 0.5"
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarGetNumber_v2",
+   "id": "op16",
+   "portsIn": [
+    {
+     "name": "Variable",
+     "value": "threshold"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 770,
+     "y": 1444
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.Sum",
+   "id": "op17",
+   "portsIn": [
+    {
+     "name": "number1",
+     "links": [
+      {
+       "portIn": "number1",
+       "portOut": "Result",
+       "objIn": "op17",
+       "objOut": "op14"
+      }
+     ]
+    },
+    {
+     "name": "number2",
+     "links": [
+      {
+       "portIn": "number2",
+       "portOut": "Value",
+       "objIn": "op17",
+       "objOut": "op16"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 760,
+     "y": 1884
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.Compare.GreaterThan",
+   "id": "op18",
+   "portsIn": [
+    {
+     "name": "number1",
+     "links": [
+      {
+       "portIn": "number1",
+       "portOut": "result",
+       "objIn": "op18",
+       "objOut": "op12"
+      }
+     ]
+    },
+    {
+     "name": "number2",
+     "links": [
+      {
+       "portIn": "number2",
+       "portOut": "result",
+       "objIn": "op18",
+       "objOut": "op17"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 765,
+     "y": 1994
+    }
+   }
+  },
+  {
+   "objName": "Ops.Boolean.TriggerChangedTrue",
+   "id": "op19",
+   "portsIn": [
+    {
+     "name": "Value",
+     "links": [
+      {
+       "portIn": "Value",
+       "portOut": "result",
+       "objIn": "op19",
+       "objOut": "op18"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 765,
+     "y": 2104
+    }
+   }
+  },
+  {
+   "objName": "Ops.Anim.SimpleAnim_v2",
+   "id": "op20",
+   "portsIn": [
+    {
+     "name": "duration",
+     "value": 0.5
+    },
+    {
+     "name": "Wait for Reset",
+     "value": false
+    },
+    {
+     "name": "exe",
+     "links": [
+      {
+       "portIn": "exe",
+       "portOut": "trigger 3",
+       "objIn": "op20",
+       "objOut": "op6"
+      }
+     ]
+    },
+    {
+     "name": "reset",
+     "links": [
+      {
+       "portIn": "reset",
+       "portOut": "Next",
+       "objIn": "op20",
+       "objOut": "op19"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 407.5,
+     "y": 2214
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.OneMinus",
+   "id": "op21",
+   "portsIn": [
+    {
+     "name": "Value",
+     "links": [
+      {
+       "portIn": "Value",
+       "portOut": "result",
+       "objIn": "op21",
+       "objOut": "op20"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 407.5,
+     "y": 2324
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.ArrayToTexture_v2",
+   "id": "op22",
+   "portsIn": [
+    {
+     "name": "Source Structure",
+     "value": "MONO"
+    },
+    {
+     "name": "Size",
+     "value": "Row"
+    },
+    {
+     "name": "Filter",
+     "value": "linear"
+    },
+    {
+     "name": "array",
+     "links": [
+      {
+       "portIn": "array",
+       "portOut": "FFT Array",
+       "objIn": "op22",
+       "objOut": "op5"
+      }
+     ]
+    },
+    {
+     "name": "Update",
+     "links": [
+      {
+       "portIn": "Update",
+       "portOut": "trigger 4",
+       "objIn": "op22",
+       "objOut": "op6"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 1664
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.CanvasInfo",
+   "id": "op23",
+   "portsIn": [],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1310,
+     "y": 1334
+    }
+   }
+  },
+  {
+   "objName": "Ops.Anim.Timer_v2",
+   "id": "op24",
+   "portsIn": [],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1650,
+     "y": 1334
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.Shader.CustomShader_v2",
+   "id": "op25",
+   "portsIn": [
+    {
+     "name": "Fragment Code",
+     "value": "IN vec2 texCoord;\nUNI float time;   // hidden: seconds since the patch started\nUNI float aspect; // hidden: width / height of the frame\nUNI float level;  // hidden: loudness, smoothed (fast up, slow down), x gain: 0 silence, ~1 loud, can exceed 1\nUNI float bass;   // hidden: the kick / bass band (~100 Hz), 0..1, fast up, falls in ~0.3 s\nUNI float beat;   // hidden: 1 on each bass beat, falling to 0 in 0.5 s (an envelope); 0 between beats\nUNI sampler2D fft; // the spectrum: one row, x 0..1 = low..high frequencies (linear), values 0..255 (float texture)\nUNI float shape;  // range 0 3\nUNI float speed;  // range 0 2\nUNI float lines;  // range 16 96\nUNI float glow;   // range 0 2\nUNI float funnel; // range 0 1\nUNI vec3 colA;    // color\nUNI vec3 colB;    // color\nUNI vec3 bg;      // color\n\nfloat hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat hash1(float n) { return fract(sin(n * 91.345) * 47453.5453); }\nfloat vnoise(vec2 p)\n{\n    vec2 i = floor(p), f = fract(p);\n    f = f * f * (3.0 - 2.0 * f);\n    return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);\n}\nfloat fbm(vec2 p)\n{\n    float s = 0.0, a = 0.5;\n    for (int i = 0; i < 4; i++) { s += a * vnoise(p); p = p * 2.03 + 17.0; a *= 0.5; }\n    return s;\n}\n// the spectrum at f (0 = lowest, 1 = highest), 0..1; f is bent (pow) so the bass and mids get most of the range\nfloat spectrum(float f)\n{\n    return clamp(texture(fft, vec2(pow(clamp(f, 0.0, 1.0), 1.8) * 0.6 + 0.002, 0.5)).r / 255.0, 0.0, 1.0);\n}\n// vignette and a little grain: depth, and no banding in dark gradients on big screens. p: centred, y -0.5..0.5\nvec3 finish(vec3 col, vec2 p, float strength)\n{\n    col *= 1.0 - strength * smoothstep(0.35, 0.95, length(p * vec2(0.75, 1.0)));\n    return col + (hash(p * 811.0 + fract(time) * 31.0) - 0.5) * 0.02;\n}\n\n// ---------------------------------------------------------------------------------------------------------------\n// The idea. The shape is not a solid: it is a see-through shell of light lines, like a long exposure of lights\n// moving over a donut. So we do not look for the first surface a ray hits and shade it. We walk along the ray and,\n// every time it crosses the shell (front side, back side, the funnel), we ask: is this point on one of the lines?\n// If yes, we add its light. Far crossings count less (depth). Light adds up, so where lines overlap it gets brighter.\n//\n// Coordinates on the shape: every shape here is round about its own y axis, so the same two angles work for all:\n//   u = the angle around the axis (0..1, \"the long way\" round a torus),\n//   v = the angle around a centre circle of radius Rc (for the torus: around the tube, \"the short way\";\n//       Rc = 0 for the others, then v is like a latitude).\n// Lines at constant v run the long way, lines at constant u the short way.\n// ---------------------------------------------------------------------------------------------------------------\n\nconst float TAU = 6.2831853;\n\n// set once per pixel in main(): the audio swell and the shape's own numbers\nfloat swell;   // 1 in silence, a little more on a bass hit: the shape breathes with the kick\nfloat tubeR;   // the torus' tube radius\nfloat Rc;      // radius of the centre circle the v angle is measured around (torus 1, others 0)\nfloat helix;   // how many turns the long lines make while going round once (vortex: they become spirals)\n\nmat3 rotX(float a) { float c = cos(a), s = sin(a); return mat3(1.0, 0.0, 0.0, 0.0, c, s, 0.0, -s, c); }\nmat3 rotY(float a) { float c = cos(a), s = sin(a); return mat3(c, 0.0, -s, 0.0, 1.0, 0.0, s, 0.0, c); }\nmat3 rotZ(float a) { float c = cos(a), s = sin(a); return mat3(c, s, 0.0, -s, c, 0.0, 0.0, 0.0, 1.0); }\n\n// signed distance to a capped solid: d.x across the side, d.y beyond the top/bottom cap (the usual capped-cylinder trick)\nfloat capped(vec2 d) { return min(max(d.x, d.y), 0.0) + length(max(d, 0.0)); }\n\n// signed distance from p to shape k: 0 torus, 1 sphere, 2 tube (a short fat cylinder), 3 spiral vortex (an hourglass)\nfloat shapeDist(int k, vec3 p)\n{\n    float rho = length(p.xz);                                  // distance from the axis\n    if (k == 0) return length(vec2(rho - 1.0, p.y)) - tubeR;   // torus: a circle of radius 1, thickened by tubeR\n    if (k == 1) return length(p) - 1.2 * swell;\n    if (k == 2) return capped(vec2(rho - 1.1 * swell, abs(p.y) - 0.6));\n    // hourglass: the radius grows from a narrow waist (0.3) towards top and bottom. Not an exact distance, so\n    // it is scaled down (x 0.6): the walk then takes smaller, safe steps.\n    float r = sqrt(0.09 + 1.2 * p.y * p.y) * swell;\n    return capped(vec2((rho - r) * 0.6, abs(p.y) - 0.9));\n}\n\n// the shape for the control \"shape\": whole numbers pick one, in between the two distances are blended (a morph)\nfloat shapeAt(vec3 p)\n{\n    float s = clamp(shape, 0.0, 3.0);\n    int k = int(floor(s));\n    float f = smoothstep(0.0, 1.0, s - float(k));\n    if (k >= 3 || f <= 0.0) return shapeDist(min(k, 3), p);\n    return mix(shapeDist(k, p), shapeDist(k + 1, p), f);\n}\n\n// the funnel through the hole: a cone narrowing down to a point far below (apex at y = -1.7, rim 0.5 at y = 0.35)\nfloat funnelDist(vec3 p)\n{\n    float y = clamp((p.y + 1.7) / 2.05, 0.0, 1.0);\n    float r = 0.5 * pow(y, 1.6);\n    return max((length(p.xz) - r) * 0.5, abs(p.y + 0.675) - 1.025);\n}\n\n// the light of one thin line, given d = distance to the line's centre in \"line cells\" (0 .. 0.5):\n// a sharp core plus a wide soft halo (the glow control)\nfloat lineLight(float d) { return exp(-d * d * 130.0) + 0.3 * glow * exp(-d * 9.0); }\n\n// The light where the ray crosses the shape at p. sp = how fast the highlights travel, lv = the level.\nvec3 shadeShape(vec3 p, float sp, float lv)\n{\n    float rho = length(p.xz);\n    float u = atan(p.z, p.x) / TAU;            // around the axis, -0.5 .. 0.5\n    float v = atan(p.y, rho - Rc) / TAU;       // around the tube (or latitude), -0.5 .. 0.5\n    // the vortex opens like a cone, where that angle hardly changes: there the height is the second coordinate\n    if (helix > 0.0) v = p.y * 0.35;\n    float N = floor(lines * (2.0 - Rc));      // the bigger shapes (Rc 0) get twice the lines, so they stay as fine\n\n    // the long lines: constant v. a counts lines; helix > 0 tilts them into spirals (a whole number keeps the seam closed)\n    float a = v * N + u * helix;\n    float id = floor(a + 0.5);\n    float lid = mod(id, N);                    // the line's number 0..N-1, for its random values\n    float h = hash1(lid + 3.1);\n    float d = abs(a - id);\n    // each line has its own brightness; the spectrum lifts lines (line number = frequency) when there is sound\n    float bright = (0.3 + 0.7 * h) * (0.7 + 1.2 * spectrum(lid / N));\n    // a highlight travelling along each line: a sawtooth in u, sharp at the head, a fading tail behind it.\n    // Two per line, each line at its own speed and phase.\n    float q = fract(u * 2.0 + h * 5.0 - time * sp * (0.15 + 0.35 * h));\n    float streak = pow(q, 14.0) * 4.0 * step(0.35, hash1(lid + 9.7));\n    // the beat: a bright band runs once round the shape along every long line (0.5 s, the beat's envelope)\n    float pd = abs(fract(u - (1.0 - beat) + 0.5) - 0.5);\n    float pulse = beat * exp(-pd * pd * 300.0) * 2.5;\n    float longL = lineLight(d) * bright * (1.0 + streak + pulse);\n\n    // the short lines: constant u (fewer, dimmer); faded near the axis, where they would all meet (sphere poles)\n    float b = u * floor(N * 0.5) - v * helix * 4.0;   // vortex: these twist the other way, a criss-cross of spirals\n    float db = abs(b - floor(b + 0.5));\n    float shortL = lineLight(db) * 0.25 * smoothstep(0.0, 0.4, rho);\n\n    // colour: cyan-blue and mint, drifting over the surface and varying a little per line\n    float m = clamp(0.5 + 0.45 * sin(u * TAU + v * TAU * 2.0 + time * 0.2) + (h - 0.5) * 0.5, 0.0, 1.0);\n    vec3 c = mix(colA, colB, m);\n    float open = helix > 0.0 ? smoothstep(0.88, 0.8, abs(p.y)) : 1.0;   // the vortex is open: no lines on its lids\n    return c * (longL + shortL) * (1.4 + 1.4 * lv) * open;\n}\n\n// The light where the ray crosses the funnel: rings that are a helix (one turn per ring), denser towards the point,\n// flowing down into it.\nvec3 shadeFunnel(vec3 p, float sp, float lv)\n{\n    float u = atan(p.z, p.x) / TAU;\n    float y = clamp((p.y + 1.7) / 2.05, 0.0, 1.0);             // 0 at the point, 1 at the rim\n    float s = pow(y, 0.6) * 18.0 + u + time * sp * 0.6;        // + time: the rings move down\n    float d = abs(fract(s) - 0.5);\n    float ring = exp(-pow(0.5 - d, 2.0) * 160.0);               // light where s is a whole number\n    return mix(colB, colA, y) * ring * funnel * (0.6 + 0.8 * lv) * smoothstep(0.0, 0.5, y)\n         * smoothstep(0.34, 0.3, p.y);                          // not on the funnel's flat lid\n}\n\nvoid main()\n{\n    vec2 tc = vec2(texCoord.x, 1.0 - texCoord.y);\n    vec2 p = (tc - 0.5) * vec2(aspect, 1.0);\n    float lv = clamp(level, 0.0, 1.5);\n\n    // the audio: bass swells the shape a little, the level speeds up the highlights\n    swell = 1.0 + 0.06 * bass;\n    tubeR = 0.42 * (1.0 + 0.15 * bass);\n    float s = clamp(shape, 0.0, 3.0);\n    Rc = 1.0 - smoothstep(0.0, 1.0, clamp(s, 0.0, 1.0));      // torus 1, sphere and the rest 0\n    helix = s > 2.5 ? 6.0 : 0.0;                               // the vortex' lines are spirals\n    float sp = speed * (1.0 + 1.5 * lv);\n\n    // the camera: above and in front, looking down at the centre\n    vec3 ro = vec3(0.0, 2.1, 2.5);\n    vec3 fw = normalize(vec3(0.0, -0.1, 0.0) - ro);\n    vec3 rt = normalize(cross(fw, vec3(0.0, 1.0, 0.0)));\n    vec3 up = cross(rt, fw);\n    vec3 rd = normalize(p.x * rt + p.y * up + 1.25 * fw);\n\n    // the shape turns: slowly round its axis (never still), with a gentle wobble of its tilt.\n    // Instead of turning the shape we turn the camera the other way (once per pixel, not per step).\n    mat3 M = rotY(time * (0.05 + 0.1 * speed)) * rotX(0.28 + 0.08 * sin(time * 0.13)) * rotZ(0.12 * sin(time * 0.09));\n    ro = ro * M;   // v * M = transpose(M) * v: into the shape's own space\n    rd = rd * M;\n\n    // only walk where the shape can be: inside a sphere of radius 1.85 round the centre\n    float bc = dot(ro, rd), cc = dot(ro, ro) - 1.85 * 1.85, disc = bc * bc - cc;\n    vec3 col = vec3(0.0);\n    float mind = 10.0;                     // how close the ray came to any surface: a soft haze round the shape\n    if (disc > 0.0) {\n        float t = -bc - sqrt(disc), t1 = -bc + sqrt(disc);\n        float tNear = t;\n        int hits = 0;\n        // The walk (sphere tracing on the unsigned distance): step by the distance to the nearest surface; when\n        // that is tiny we are on a surface: add its light, hop a little past it and go on to the next crossing.\n        for (int i = 0; i < 80; i++) {\n            if (t > t1) break;\n            vec3 q = ro + rd * t;\n            float ds = abs(shapeAt(q));\n            float df = funnel > 0.01 ? abs(funnelDist(q)) : 10.0;\n            float d = min(ds, df);\n            mind = min(mind, d);\n            if (d < 0.0025) {\n                float depth = exp(-(t - tNear) * 0.55);                 // far side dimmer\n                col += (ds < df ? shadeShape(q, sp, lv) : shadeFunnel(q, sp, lv)) * depth;\n                if (++hits >= 6) break;\n                t += 0.04;\n            } else {\n                t += d * 0.9;\n            }\n        }\n    }\n    // a faint haze where rays pass close to the shell, and a little light in the middle\n    col += colA * 0.05 * glow * exp(-mind * 7.0) * (0.8 + lv);\n    col += colB * 0.05 * exp(-length(p) * 3.0);\n    col = 1.0 - exp(-col * 1.1);           // soft tone map: overlaps glow instead of clipping\n    outColor = vec4(finish(bg + col, p, 0.55), 1.0);\n}"
+    },
+    {
+     "name": "shape",
+     "value": 0
+    },
+    {
+     "name": "speed",
+     "value": 0.7
+    },
+    {
+     "name": "lines",
+     "value": 56
+    },
+    {
+     "name": "glow",
+     "value": 1
+    },
+    {
+     "name": "funnel",
+     "value": 1
+    },
+    {
+     "name": "colA X",
+     "value": 0.22
+    },
+    {
+     "name": "colA Y",
+     "value": 0.62
+    },
+    {
+     "name": "colA Z",
+     "value": 1
+    },
+    {
+     "name": "colB X",
+     "value": 0.35
+    },
+    {
+     "name": "colB Y",
+     "value": 1
+    },
+    {
+     "name": "colB Z",
+     "value": 0.72
+    },
+    {
+     "name": "bg X",
+     "value": 0.004
+    },
+    {
+     "name": "bg Y",
+     "value": 0.016
+    },
+    {
+     "name": "bg Z",
+     "value": 0.02
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 2",
+       "objIn": "op25",
+       "objOut": "op3"
+      }
+     ]
+    },
+    {
+     "name": "level",
+     "links": [
+      {
+       "portIn": "level",
+       "portOut": "Result",
+       "objIn": "op25",
+       "objOut": "op10"
+      }
+     ]
+    },
+    {
+     "name": "bass",
+     "links": [
+      {
+       "portIn": "bass",
+       "portOut": "Result",
+       "objIn": "op25",
+       "objOut": "op13"
+      }
+     ]
+    },
+    {
+     "name": "beat",
+     "links": [
+      {
+       "portIn": "beat",
+       "portOut": "Result",
+       "objIn": "op25",
+       "objOut": "op21"
+      }
+     ]
+    },
+    {
+     "name": "fft",
+     "links": [
+      {
+       "portIn": "fft",
+       "portOut": "Texture out",
+       "objIn": "op25",
+       "objOut": "op22"
+      }
+     ]
+    },
+    {
+     "name": "time",
+     "links": [
+      {
+       "portIn": "time",
+       "portOut": "Time",
+       "objIn": "op25",
+       "objOut": "op24"
+      }
+     ]
+    },
+    {
+     "name": "aspect",
+     "links": [
+      {
+       "portIn": "aspect",
+       "portOut": "Aspect Ratio",
+       "objIn": "op25",
+       "objOut": "op23"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1480,
+     "y": 1444
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.Meshes.FullscreenRectangle_v2",
+   "id": "op26",
+   "portsIn": [
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op26",
+       "objOut": "op25"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1480,
+     "y": 1554
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op27",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "16p · Light torus"
+    },
+    {
+     "name": "text",
+     "value": "After a Blender loop of a torus drawn in long-exposure light: a\nbig donut made only of thin glowing lines, the long way and the\nshort way round, turning slowly; through its hole a funnel of\nrings spirals down to a point.\nHighlights run along the lines; far lines are dimmer. The shape\ncontrol swaps the torus for a sphere, a tube or a spiral vortex\n(in between they morph).\nLoud = faster, brighter highlights; the kick makes the shape\nswell, each beat sends a pulse of light round it."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 0
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op28",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": "Every frame"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 414
+    },
+    "hasArea": true,
+    "comment_title": "Every frame",
+    "title": "Every frame",
+    "area": {
+     "w": 480,
+     "h": 400,
+     "id": "area0"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op29",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "The sound"
+    },
+    {
+     "name": "text",
+     "value": "The level speeds up the highlights and brightens every line; the\nbass swells the shape; each beat sends a bright band once round\nall long lines. The spectrum sets each long line's brightness\n(line number = frequency).\nAudioAnalyzer_v2 measures the input every frame. level: loudness\nx gain, smoothed (lesson 06). bass: the band at ~100 Hz.\nbeat: 1 when the bass jumps above its own average + threshold\n(lesson 07), falling to 0 in half a second.\nThe spectrum goes to the GPU as a texture (lesson 08). gain and\nthreshold are SEL controls: set them at the sound check."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 964
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op30",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": ""
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 914
+    },
+    "hasArea": true,
+    "comment_title": " ",
+    "title": "",
+    "area": {
+     "w": 1160,
+     "h": 1500,
+     "id": "area1"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op31",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "The shader"
+    },
+    {
+     "name": "text",
+     "value": "Open Fragment Code. main() sets up the camera, turns it round\nthe shape and walks each ray through it; at every crossing of\nthe shell it adds the light of shadeShape() (the lines) or\nshadeFunnel() (the rings in the hole).\nshapeDist() holds the four shapes as distance functions;\nshapeAt() picks or morphs them (control shape 0-3). lineLight()\nis one line's profile: a sharp core and a soft halo (glow).\nlines = how many long lines; speed = turning and highlights;\nfunnel = the funnel's brightness (0 = off). Cost: up to 80 steps\nof a few distance functions per pixel."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1310,
+     "y": 964
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op32",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": ""
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1260,
+     "y": 914
+    },
+    "hasArea": true,
+    "comment_title": " ",
+    "title": "",
+    "area": {
+     "w": 740,
+     "h": 730,
+     "id": "area2"
+    }
+   }
+  }
+ ],
+ "settings": {}
+}

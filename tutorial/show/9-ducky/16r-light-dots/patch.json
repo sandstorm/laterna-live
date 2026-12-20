@@ -1,0 +1,1247 @@
+{
+ "ops": [
+  {
+   "objName": "Ops.Gl.MainLoop_v2",
+   "id": "op1",
+   "portsIn": [],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 478
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.ClearColor",
+   "id": "op2",
+   "portsIn": [
+    {
+     "name": "r",
+     "value": 0
+    },
+    {
+     "name": "g",
+     "value": 0
+    },
+    {
+     "name": "b",
+     "value": 0
+    },
+    {
+     "name": "a",
+     "value": 1
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op2",
+       "objOut": "op1"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 588
+    }
+   }
+  },
+  {
+   "objName": "Ops.Trigger.Sequence",
+   "id": "op3",
+   "portsIn": [
+    {
+     "name": "exe",
+     "links": [
+      {
+       "portIn": "exe",
+       "portOut": "trigger",
+       "objIn": "op3",
+       "objOut": "op2"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 698
+    }
+   }
+  },
+  {
+   "objName": "Ops.WebAudio.AudioInput_v3",
+   "id": "op4",
+   "portsIn": [],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 1308
+    }
+   }
+  },
+  {
+   "objName": "Ops.WebAudio.AudioAnalyzer_v2",
+   "id": "op5",
+   "portsIn": [
+    {
+     "name": "FFT size",
+     "value": 1024
+    },
+    {
+     "name": "Smoothing",
+     "value": 0.5
+    },
+    {
+     "name": "Audio In",
+     "links": [
+      {
+       "portIn": "Audio In",
+       "portOut": "Audio Out",
+       "objIn": "op5",
+       "objOut": "op4"
+      }
+     ]
+    },
+    {
+     "name": "Trigger In",
+     "links": [
+      {
+       "portIn": "Trigger In",
+       "portOut": "trigger 0",
+       "objIn": "op5",
+       "objOut": "op3"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 1418
+    }
+   }
+  },
+  {
+   "objName": "Ops.Trigger.Sequence",
+   "id": "op6",
+   "portsIn": [
+    {
+     "name": "exe",
+     "links": [
+      {
+       "portIn": "exe",
+       "portOut": "Trigger Out",
+       "objIn": "op6",
+       "objOut": "op5"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 1528
+    }
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarSetNumber_v2",
+   "id": "op7",
+   "portsIn": [
+    {
+     "name": "Value",
+     "value": 4
+    },
+    {
+     "name": "Variable",
+     "value": "gain"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 390,
+     "y": 1308
+    },
+    "title": "gain  range 0 20"
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarGetNumber_v2",
+   "id": "op8",
+   "portsIn": [
+    {
+     "name": "Variable",
+     "value": "gain"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 430,
+     "y": 1418
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.Multiply",
+   "id": "op9",
+   "portsIn": [
+    {
+     "name": "number1",
+     "links": [
+      {
+       "portIn": "number1",
+       "portOut": "Average Volume",
+       "objIn": "op9",
+       "objOut": "op5"
+      }
+     ]
+    },
+    {
+     "name": "number2",
+     "links": [
+      {
+       "portIn": "number2",
+       "portOut": "Value",
+       "objIn": "op9",
+       "objOut": "op8"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 810,
+     "y": 1528
+    }
+   }
+  },
+  {
+   "objName": "Ops.Anim.Smooth",
+   "id": "op10",
+   "portsIn": [
+    {
+     "name": "Separate inc/dec",
+     "value": true
+    },
+    {
+     "name": "Inc factor",
+     "value": 1.5
+    },
+    {
+     "name": "Dec factor",
+     "value": 12
+    },
+    {
+     "name": "Update",
+     "links": [
+      {
+       "portIn": "Update",
+       "portOut": "trigger 0",
+       "objIn": "op10",
+       "objOut": "op6"
+      }
+     ]
+    },
+    {
+     "name": "Value",
+     "links": [
+      {
+       "portIn": "Value",
+       "portOut": "result",
+       "objIn": "op10",
+       "objOut": "op9"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 430,
+     "y": 1638
+    }
+   }
+  },
+  {
+   "objName": "Ops.Array.ArrayGetNumber",
+   "id": "op11",
+   "portsIn": [
+    {
+     "name": "index",
+     "value": 2
+    },
+    {
+     "name": "array",
+     "links": [
+      {
+       "portIn": "array",
+       "portOut": "FFT Array",
+       "objIn": "op11",
+       "objOut": "op5"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 470,
+     "y": 1528
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.Divide",
+   "id": "op12",
+   "portsIn": [
+    {
+     "name": "number2",
+     "value": 255
+    },
+    {
+     "name": "number1",
+     "links": [
+      {
+       "portIn": "number1",
+       "portOut": "value",
+       "objIn": "op12",
+       "objOut": "op11"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 770,
+     "y": 1638
+    }
+   }
+  },
+  {
+   "objName": "Ops.Anim.Smooth",
+   "id": "op13",
+   "portsIn": [
+    {
+     "name": "Separate inc/dec",
+     "value": true
+    },
+    {
+     "name": "Inc factor",
+     "value": 1
+    },
+    {
+     "name": "Dec factor",
+     "value": 5
+    },
+    {
+     "name": "Update",
+     "links": [
+      {
+       "portIn": "Update",
+       "portOut": "trigger 1",
+       "objIn": "op13",
+       "objOut": "op6"
+      }
+     ]
+    },
+    {
+     "name": "Value",
+     "links": [
+      {
+       "portIn": "Value",
+       "portOut": "result",
+       "objIn": "op13",
+       "objOut": "op12"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 410,
+     "y": 1748
+    }
+   }
+  },
+  {
+   "objName": "Ops.Anim.Smooth",
+   "id": "op14",
+   "portsIn": [
+    {
+     "name": "Inc factor",
+     "value": 30
+    },
+    {
+     "name": "Update",
+     "links": [
+      {
+       "portIn": "Update",
+       "portOut": "trigger 2",
+       "objIn": "op14",
+       "objOut": "op6"
+      }
+     ]
+    },
+    {
+     "name": "Value",
+     "links": [
+      {
+       "portIn": "Value",
+       "portOut": "result",
+       "objIn": "op14",
+       "objOut": "op12"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 750,
+     "y": 1748
+    }
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarSetNumber_v2",
+   "id": "op15",
+   "portsIn": [
+    {
+     "name": "Value",
+     "value": 0.12
+    },
+    {
+     "name": "Variable",
+     "value": "threshold"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 730,
+     "y": 1308
+    },
+    "title": "threshold  range 0 0.5"
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarGetNumber_v2",
+   "id": "op16",
+   "portsIn": [
+    {
+     "name": "Variable",
+     "value": "threshold"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 770,
+     "y": 1418
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.Sum",
+   "id": "op17",
+   "portsIn": [
+    {
+     "name": "number1",
+     "links": [
+      {
+       "portIn": "number1",
+       "portOut": "Result",
+       "objIn": "op17",
+       "objOut": "op14"
+      }
+     ]
+    },
+    {
+     "name": "number2",
+     "links": [
+      {
+       "portIn": "number2",
+       "portOut": "Value",
+       "objIn": "op17",
+       "objOut": "op16"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 760,
+     "y": 1858
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.Compare.GreaterThan",
+   "id": "op18",
+   "portsIn": [
+    {
+     "name": "number1",
+     "links": [
+      {
+       "portIn": "number1",
+       "portOut": "result",
+       "objIn": "op18",
+       "objOut": "op12"
+      }
+     ]
+    },
+    {
+     "name": "number2",
+     "links": [
+      {
+       "portIn": "number2",
+       "portOut": "result",
+       "objIn": "op18",
+       "objOut": "op17"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 765,
+     "y": 1968
+    }
+   }
+  },
+  {
+   "objName": "Ops.Boolean.TriggerChangedTrue",
+   "id": "op19",
+   "portsIn": [
+    {
+     "name": "Value",
+     "links": [
+      {
+       "portIn": "Value",
+       "portOut": "result",
+       "objIn": "op19",
+       "objOut": "op18"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 765,
+     "y": 2078
+    }
+   }
+  },
+  {
+   "objName": "Ops.Anim.SimpleAnim_v2",
+   "id": "op20",
+   "portsIn": [
+    {
+     "name": "duration",
+     "value": 0.5
+    },
+    {
+     "name": "Wait for Reset",
+     "value": false
+    },
+    {
+     "name": "exe",
+     "links": [
+      {
+       "portIn": "exe",
+       "portOut": "trigger 3",
+       "objIn": "op20",
+       "objOut": "op6"
+      }
+     ]
+    },
+    {
+     "name": "reset",
+     "links": [
+      {
+       "portIn": "reset",
+       "portOut": "Next",
+       "objIn": "op20",
+       "objOut": "op19"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 407.5,
+     "y": 2188
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.OneMinus",
+   "id": "op21",
+   "portsIn": [
+    {
+     "name": "Value",
+     "links": [
+      {
+       "portIn": "Value",
+       "portOut": "result",
+       "objIn": "op21",
+       "objOut": "op20"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 407.5,
+     "y": 2298
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.ArrayToTexture_v2",
+   "id": "op22",
+   "portsIn": [
+    {
+     "name": "Source Structure",
+     "value": "MONO"
+    },
+    {
+     "name": "Size",
+     "value": "Row"
+    },
+    {
+     "name": "Filter",
+     "value": "linear"
+    },
+    {
+     "name": "array",
+     "links": [
+      {
+       "portIn": "array",
+       "portOut": "FFT Array",
+       "objIn": "op22",
+       "objOut": "op5"
+      }
+     ]
+    },
+    {
+     "name": "Update",
+     "links": [
+      {
+       "portIn": "Update",
+       "portOut": "trigger 4",
+       "objIn": "op22",
+       "objOut": "op6"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 1638
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.Texture_v3",
+   "id": "op23",
+   "portsIn": [
+    {
+     "name": "File",
+     "value": "neoscon.png"
+    },
+    {
+     "name": "Filter",
+     "value": "mipmap"
+    },
+    {
+     "name": "Wrap",
+     "value": "clamp to edge"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 2752
+    }
+   }
+  },
+  {
+   "objName": "Ops.Html.FontFile_v2",
+   "id": "op24",
+   "portsIn": [
+    {
+     "name": "file",
+     "value": "SourceCodePro-Bold.otf"
+    },
+    {
+     "name": "family",
+     "value": "SourceCodePro"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 390,
+     "y": 2752
+    }
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarSetString_v2",
+   "id": "op25",
+   "portsIn": [
+    {
+     "name": "Value",
+     "value": "LIGHT"
+    },
+    {
+     "name": "Variable",
+     "value": "text"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 730,
+     "y": 2752
+    }
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarGetString",
+   "id": "op26",
+   "portsIn": [
+    {
+     "name": "Variable",
+     "value": "text"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 730,
+     "y": 2862
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.Textures.TextTexture_v6",
+   "id": "op27",
+   "portsIn": [
+    {
+     "name": "Draw Mesh",
+     "value": false
+    },
+    {
+     "name": "font",
+     "value": "SourceCodePro"
+    },
+    {
+     "name": "weight",
+     "value": "bold"
+    },
+    {
+     "name": "fontSize",
+     "value": 240
+    },
+    {
+     "name": "align",
+     "value": "center"
+    },
+    {
+     "name": "background A",
+     "value": 0
+    },
+    {
+     "name": "filter",
+     "value": "mipmap"
+    },
+    {
+     "name": "text",
+     "links": [
+      {
+       "portIn": "text",
+       "portOut": "Value",
+       "objIn": "op27",
+       "objOut": "op26"
+      }
+     ]
+    },
+    {
+     "name": "Render",
+     "links": [
+      {
+       "portIn": "Render",
+       "portOut": "trigger 1",
+       "objIn": "op27",
+       "objOut": "op3"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 730,
+     "y": 2972
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.CanvasInfo",
+   "id": "op28",
+   "portsIn": [],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1310,
+     "y": 2986
+    }
+   }
+  },
+  {
+   "objName": "Ops.Anim.Timer_v2",
+   "id": "op29",
+   "portsIn": [],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1650,
+     "y": 2986
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.Shader.CustomShader_v2",
+   "id": "op30",
+   "portsIn": [
+    {
+     "name": "Fragment Code",
+     "value": "IN vec2 texCoord;\nUNI float time;   // hidden: seconds since the patch started\nUNI float aspect; // hidden: width / height of the frame\nUNI float level;  // hidden: loudness, smoothed (fast up, slow down), x gain: 0 silence, ~1 loud, can exceed 1\nUNI float bass;   // hidden: the kick / bass band (~100 Hz), 0..1, fast up, falls in ~0.3 s\nUNI float beat;   // hidden: 1 on each bass beat, falling to 0 in 0.5 s (an envelope); 0 between beats\nUNI sampler2D fft; // the spectrum: one row, x 0..1 = low..high frequencies (linear), values 0..255 (float texture)\nUNI sampler2D logo;   // the logo (alpha = its shape), mipmapped\nUNI float logoAspect; // hidden\nUNI sampler2D textTex; // the text, white on transparent, mipmapped\nUNI float textAspect; // hidden\nUNI bool useText;     // off: the logo, on: the text\nUNI float rows;    // range 20 90    LED rows over the frame's height\nUNI float size;    // range 0.3 1    how wide the mark is (share of the frame's width)\nUNI float beams;   // range 0 2      how strong the beams out of the dots are\nUNI float blocks;  // range 0 1      how many moving pixel blocks light up beside the mark\nUNI float glow;    // range 0 1      the soft glow round every lit dot\nUNI vec3 colA;     // color          the LEDs\nUNI vec3 colB;     // color          the beams\nUNI vec3 bg;       // color          the dark between the dots\n\nfloat hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat hash1(float n) { return fract(sin(n * 91.345) * 47453.5453); }\nfloat vnoise(vec2 p)\n{\n    vec2 i = floor(p), f = fract(p);\n    f = f * f * (3.0 - 2.0 * f);\n    return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);\n}\nfloat fbm(vec2 p)\n{\n    float s = 0.0, a = 0.5;\n    for (int i = 0; i < 4; i++) { s += a * vnoise(p); p = p * 2.03 + 17.0; a *= 0.5; }\n    return s;\n}\n// the spectrum at f (0 = lowest, 1 = highest), 0..1; f is bent (pow) so the bass and mids get most of the range\nfloat spectrum(float f)\n{\n    return clamp(texture(fft, vec2(pow(clamp(f, 0.0, 1.0), 1.8) * 0.6 + 0.002, 0.5)).r / 255.0, 0.0, 1.0);\n}\n// vignette and a little grain: depth, and no banding in dark gradients on big screens. p: centred, y -0.5..0.5\nvec3 finish(vec3 col, vec2 p, float strength)\n{\n    col *= 1.0 - strength * smoothstep(0.35, 0.95, length(p * vec2(0.75, 1.0)));\n    return col + (hash(p * 811.0 + fract(time) * 31.0) - 0.5) * 0.02;\n}\n\nfloat markAspect() { return useText ? textAspect : logoAspect; }\n// where a frame position (0..1, y up) lies on the mark (0..1 inside): centred at pos, \"size\" of the frame's width wide\nvec2 markUV(vec2 tc, vec2 pos, float size)\n{\n    float w = size * aspect;\n    return (tc - pos) * vec2(aspect, 1.0) / vec2(w, w / markAspect()) + 0.5;\n}\n// the mark's alpha at uv (0 outside)\nfloat markAlpha(vec2 uv)\n{\n    if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return 0.0;\n    return useText ? texture(textTex, uv).a : texture(logo, uv).a;\n}\n// how much of an area \"texels\" mark pixels wide the mark covers (a mipmap level: blurred, cheap), 0 outside\nfloat markCover(vec2 uv, float texels)\n{\n    if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return 0.0;\n    float lod = max(0.0, log2(texels));\n    return useText ? textureLod(textTex, uv, lod).a : textureLod(logo, uv, lod).a;\n}\n// the mark's width in its own pixels (for markCover's \"texels\")\nfloat markTexels() { return useText ? float(textureSize(textTex, 0).x) : float(textureSize(logo, 0).x); }\n\n// A cluster of LEDs that fires a beam: where (frame position, on a dot's centre) and how strong (0 = not firing).\n// Up to five at once: three on the beat, two slow ones that come and go by themselves (silence keeps living).\n// They are worked out once per pixel in main() and stored here.\nvec2 srcAt[5];\nfloat srcOn[5];\n\n// a dot's centre (frame position 0..1) from a grid position\nvec2 dotCentre(vec2 cell) { return (cell + 0.5) / rows / vec2(aspect, 1.0); }\n\n// Pick a cluster: a random dot somewhere on the mark's area (r: two random numbers). The mark sits in the middle,\n// size wide; we pick inside its box so the beams mostly come out of the letters (and light the dots round them anyway).\nvec2 pickSource(vec2 r)\n{\n    vec2 box = vec2(size, size * aspect / markAspect());   // the mark's width and height in frame units\n    vec2 tc = vec2(0.5) + (r - 0.5) * box * vec2(0.9, 0.8);\n    return dotCentre(floor(tc * vec2(aspect, 1.0) * rows));\n}\n\n// ONE BEAM: a bundle of thin straight streaks fanning out of the cluster at s, like light from a dot coming towards\n// the camera. Streaks are noise read on the circle round s (the direction away from s), sharpened by a high pow:\n// only the peaks remain, thin bright lines. They fan out away from the frame's centre (a vanishing point at the camera\n// sees beams near the edge tilt outward) and fade with distance; a bright core sits on the cluster.\nvec3 beam(vec2 tc, vec2 s, float strength, float seed)\n{\n    vec2 d = (tc - s) * vec2(aspect, 1.0);\n    float r = length(d);\n    vec2 dir = d / max(r, 1e-4);\n    vec2 away = normalize((s - 0.5) * vec2(aspect, 1.0) + vec2(0.0, 0.001));\n    float fan = 0.25 + 0.75 * smoothstep(-0.3, 0.7, dot(dir, away));\n    float streaks = pow(vnoise(dir * 18.0 + seed), 6.0) * 2.5 + pow(vnoise(dir * 47.0 + seed * 3.1), 10.0) * 4.0\n                  + 0.15 * vnoise(dir * 6.0 + seed);\n    float len = 0.2 + 0.25 * strength;\n    float body = streaks * fan * exp(-r / len) * smoothstep(0.0, 0.02, r);\n    float core = exp(-r * r / 0.0012) * 1.5;\n    return colB * strength * (body + core);\n}\n\nvoid main()\n{\n    vec2 tc = vec2(texCoord.x, 1.0 - texCoord.y);       // y up: the mark stands upright\n    vec2 p = (tc - 0.5) * vec2(aspect, 1.0);\n    float lv = clamp(level, 0.0, 1.5);\n\n    // THE CLUSTERS THAT FIRE.\n    // Beat clusters: the frame knows no beat counter, but it can be worked out: beat falls from 1 to 0 in 0.5 s, so the\n    // last beat was at time - (1 - beat) * 0.5. That moment, rounded to a quarter second, is a number that stays the\n    // same for the whole beat and is new on the next one: hash it, and every beat fires from new places.\n    float lastBeat = floor((time - (1.0 - beat) * 0.5) * 4.0 + 0.5);\n    for (int k = 0; k < 3; k++)\n    {\n        float fk = float(k);\n        srcAt[k] = pickSource(vec2(hash1(lastBeat * 3.1 + fk), hash1(lastBeat * 7.7 + fk + 0.5)));\n        srcOn[k] = beams * beat * beat * (0.7 + 0.6 * lv) * step(fk, 0.5 + 2.0 * lv);   // quiet: one beam, loud: three\n    }\n    // Slow clusters: each lives 4 s (a slot), swells in and out (sin squared), new place each slot; the two are half a\n    // slot apart, so there is nearly always one gently beaming, even in silence.\n    for (int k = 3; k < 5; k++)\n    {\n        float fk = float(k);\n        float slot = time * 0.25 + fk * 0.5;\n        float id = floor(slot);\n        float s = sin(3.1416 * fract(slot));\n        srcAt[k] = pickSource(vec2(hash1(id * 5.3 + fk), hash1(id * 2.9 + fk + 0.3)));\n        srcOn[k] = beams * 0.7 * s * s;\n    }\n\n    // THE DOT GRID: rows dots high; each pixel looks only at its own dot.\n    vec2 g = tc * vec2(aspect, 1.0) * rows;\n    vec2 cell = floor(g);\n    vec2 f = g - cell - 0.5;                             // position inside the dot's cell, -0.5..0.5\n    vec2 home = dotCentre(cell);\n    float h = hash(cell);\n\n    // 1. the mark: each dot asks how much of its own area the mark covers (a mip level as big as one dot):\n    //    blocky pixel letters, thin strokes still light their dot\n    float m = smoothstep(0.06, 0.3, markCover(markUV(home, vec2(0.5), size), markTexels() / (size * aspect * rows)));\n    // 2. moving pixel blocks: a coarse grid (blocks of 4 x 3 dots), each block lit where a slowly drifting noise is\n    //    high: blocky shapes wander across the wall, like a matrix display running its own animation\n    vec2 bc = floor(cell / vec2(4.0, 3.0));\n    float blk = step(0.74, vnoise(bc * 0.45 + vec2(time * 0.35, sin(time * 0.1) * 2.0))) * blocks * (1.0 - m);\n    // 3. the equaliser: the spectrum (low on the left, high on the right) as columns rising from the bottom, in the dots\n    //    outside the mark; each column is 2 dots wide\n    float colX = floor(cell.x * 0.5) * 2.0 / (rows * aspect);\n    float eq = step(home.y, spectrum(colX) * 0.85) * (1.0 - m);\n    // 4. the dots round a firing cluster light up with it (so beams always come out of lit dots)\n    float cl = 0.0;\n    for (int k = 0; k < 5; k++)\n        cl += srcOn[k] * smoothstep(2.6, 0.8, length((home - srcAt[k]) * vec2(aspect, 1.0) * rows));\n\n    // how bright this dot is: off dots stay faintly visible (the wall is there), some lit dots flicker dim now and then\n    float flick = 0.55 + 0.45 * step(0.08, hash(cell + floor(time * 2.0 + h * 3.0)));\n    float on = m * flick * (0.75 + 0.35 * lv) + blk * 0.45 + eq * 0.4 + min(cl, 1.5);\n    float lum = 0.045 + 0.05 * h + on;\n\n    // the dot itself: a round LED, a hot centre, a dark gap between dots\n    float d = length(f);\n    float aa = fwidth(g.y);\n    float disc = 1.0 - smoothstep(0.34 - aa, 0.34 + aa, d);\n    float hot = exp(-d * d / 0.025);\n    vec3 led = mix(colA * 0.55, colA, smoothstep(0.0, 0.6, on));\n    led = mix(led, vec3(1.0, 0.93, 0.75), smoothstep(0.7, 1.4, on) * hot);   // very bright LEDs burn nearly white\n    vec3 col = bg + led * lum * disc * (0.75 + 0.5 * hot);\n    // glow: a soft halo round lit dots (stays inside the cell, so neighbours do not need to be asked)\n    col += colA * glow * on * 0.35 * exp(-d * d / 0.09);\n    // a big soft glow under the lit mark, so the wall looks lit from inside\n    col += colA * 0.08 * markCover(markUV(tc, vec2(0.5), size), 64.0) * (1.0 + lv);\n\n    // THE BEAMS on top of everything\n    for (int k = 0; k < 5; k++)\n        if (srcOn[k] > 0.001) col += beam(tc, srcAt[k], srcOn[k], dot(srcAt[k], vec2(91.7, 37.3)));\n\n    outColor = vec4(finish(col, p, 0.6), 1.0);\n}"
+    },
+    {
+     "name": "rows",
+     "value": 48
+    },
+    {
+     "name": "size",
+     "value": 0.8
+    },
+    {
+     "name": "beams",
+     "value": 1
+    },
+    {
+     "name": "blocks",
+     "value": 0.4
+    },
+    {
+     "name": "glow",
+     "value": 0.6
+    },
+    {
+     "name": "useText",
+     "value": false
+    },
+    {
+     "name": "colA X",
+     "value": 1
+    },
+    {
+     "name": "colA Y",
+     "value": 0.62
+    },
+    {
+     "name": "colA Z",
+     "value": 0.18
+    },
+    {
+     "name": "colB X",
+     "value": 1
+    },
+    {
+     "name": "colB Y",
+     "value": 0.75
+    },
+    {
+     "name": "colB Z",
+     "value": 0.4
+    },
+    {
+     "name": "bg X",
+     "value": 0.012
+    },
+    {
+     "name": "bg Y",
+     "value": 0.008
+    },
+    {
+     "name": "bg Z",
+     "value": 0.006
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 2",
+       "objIn": "op30",
+       "objOut": "op3"
+      }
+     ]
+    },
+    {
+     "name": "level",
+     "links": [
+      {
+       "portIn": "level",
+       "portOut": "Result",
+       "objIn": "op30",
+       "objOut": "op10"
+      }
+     ]
+    },
+    {
+     "name": "bass",
+     "links": [
+      {
+       "portIn": "bass",
+       "portOut": "Result",
+       "objIn": "op30",
+       "objOut": "op13"
+      }
+     ]
+    },
+    {
+     "name": "beat",
+     "links": [
+      {
+       "portIn": "beat",
+       "portOut": "Result",
+       "objIn": "op30",
+       "objOut": "op21"
+      }
+     ]
+    },
+    {
+     "name": "fft",
+     "links": [
+      {
+       "portIn": "fft",
+       "portOut": "Texture out",
+       "objIn": "op30",
+       "objOut": "op22"
+      }
+     ]
+    },
+    {
+     "name": "logo",
+     "links": [
+      {
+       "portIn": "logo",
+       "portOut": "Texture",
+       "objIn": "op30",
+       "objOut": "op23"
+      }
+     ]
+    },
+    {
+     "name": "logoAspect",
+     "links": [
+      {
+       "portIn": "logoAspect",
+       "portOut": "Aspect Ratio",
+       "objIn": "op30",
+       "objOut": "op23"
+      }
+     ]
+    },
+    {
+     "name": "textTex",
+     "links": [
+      {
+       "portIn": "textTex",
+       "portOut": "texture",
+       "objIn": "op30",
+       "objOut": "op27"
+      }
+     ]
+    },
+    {
+     "name": "textAspect",
+     "links": [
+      {
+       "portIn": "textAspect",
+       "portOut": "Aspect",
+       "objIn": "op30",
+       "objOut": "op27"
+      }
+     ]
+    },
+    {
+     "name": "time",
+     "links": [
+      {
+       "portIn": "time",
+       "portOut": "Time",
+       "objIn": "op30",
+       "objOut": "op29"
+      }
+     ]
+    },
+    {
+     "name": "aspect",
+     "links": [
+      {
+       "portIn": "aspect",
+       "portOut": "Aspect Ratio",
+       "objIn": "op30",
+       "objOut": "op28"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1480,
+     "y": 3096
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.Meshes.FullscreenRectangle_v2",
+   "id": "op31",
+   "portsIn": [
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op31",
+       "objOut": "op30"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1480,
+     "y": 3206
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op32",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "16r · LED dot matrix"
+    },
+    {
+     "name": "text",
+     "value": "After a Blender loop of an LED dot-matrix wall: a grid of round\namber LEDs, the logo (or a text, useText in SEL) lit in blocky\npixels, blocks of light wandering beside it. On every beat beams\nof thin light streaks shoot out of a few clusters of dots\ntowards the viewer, from new places each beat; in silence a slow\nbeam comes and goes now and then.\nThe spectrum rises as an equaliser in the dim dots; loud =\nbrighter dots and more beams."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 0
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op33",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": "Every frame"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 388
+    },
+    "hasArea": true,
+    "comment_title": "Every frame",
+    "title": "Every frame",
+    "area": {
+     "w": 480,
+     "h": 400,
+     "id": "area0"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op34",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "The sound"
+    },
+    {
+     "name": "text",
+     "value": "beat: beams fire from up to three clusters of dots, new places\neach beat (more of them when loud). level: the dots get\nbrighter. spectrum: equaliser columns in the dim dots outside\nthe mark.\nAudioAnalyzer_v2 measures the input every frame. level: loudness\nx gain, smoothed (lesson 06). bass: the band at ~100 Hz.\nbeat: 1 when the bass jumps above its own average + threshold\n(lesson 07), falling to 0 in half a second.\nThe spectrum goes to the GPU as a texture (lesson 08). gain and\nthreshold are SEL controls: set them at the sound check."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 938
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op35",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": ""
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 888
+    },
+    "hasArea": true,
+    "comment_title": " ",
+    "title": "",
+    "area": {
+     "w": 1160,
+     "h": 1500,
+     "id": "area1"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op36",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "Logo or text"
+    },
+    {
+     "name": "text",
+     "value": "Both go into the shader; its switch useText (SEL) picks one. The\nlogo is an image control in SEL (its alpha is the shape),\nthe text a text control. FontFile loads the font; TextTexture_v6\ndraws the text into a texture when it is triggered."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 2538
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op37",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": ""
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 2488
+    },
+    "hasArea": true,
+    "comment_title": " ",
+    "title": "",
+    "area": {
+     "w": 1160,
+     "h": 574,
+     "id": "area2"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op38",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "The shader"
+    },
+    {
+     "name": "text",
+     "value": "Open Fragment Code. main() first picks the clusters that fire\n(srcAt / srcOn): three on the beat (the beat's moment, hashed:\nnew places each beat), two slow ones (each lives 4 s, half a\nslot apart: silence still gets a slow beam). Then the dot grid:\neach pixel asks its own dot how lit it is\n(the mark at the dot's size, moving blocks from noise, the\nequaliser from spectrum(), the clusters), draws a round LED with\na hot centre,\nand beam() adds the streaks (noise on a circle, sharpened).\nControls: rows (dot size), size (the mark), beams, blocks, glow,\ncolA LEDs, colB beams, bg.\nCost: 2 texture reads and up to 5 beams (6 noise reads each) a\npixel: cheap."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1310,
+     "y": 2538
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op39",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": ""
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1260,
+     "y": 2488
+    },
+    "hasArea": true,
+    "comment_title": " ",
+    "title": "",
+    "area": {
+     "w": 740,
+     "h": 808,
+     "id": "area3"
+    }
+   }
+  }
+ ],
+ "settings": {}
+}

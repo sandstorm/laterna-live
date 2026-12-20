@@ -1,0 +1,1018 @@
+{
+ "ops": [
+  {
+   "objName": "Ops.Gl.MainLoop_v2",
+   "id": "op1",
+   "portsIn": [],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 478
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.ClearColor",
+   "id": "op2",
+   "portsIn": [
+    {
+     "name": "r",
+     "value": 0
+    },
+    {
+     "name": "g",
+     "value": 0
+    },
+    {
+     "name": "b",
+     "value": 0
+    },
+    {
+     "name": "a",
+     "value": 1
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op2",
+       "objOut": "op1"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 588
+    }
+   }
+  },
+  {
+   "objName": "Ops.Trigger.Sequence",
+   "id": "op3",
+   "portsIn": [
+    {
+     "name": "exe",
+     "links": [
+      {
+       "portIn": "exe",
+       "portOut": "trigger",
+       "objIn": "op3",
+       "objOut": "op2"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 698
+    }
+   }
+  },
+  {
+   "objName": "Ops.WebAudio.AudioInput_v3",
+   "id": "op4",
+   "portsIn": [],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 1334
+    }
+   }
+  },
+  {
+   "objName": "Ops.WebAudio.AudioAnalyzer_v2",
+   "id": "op5",
+   "portsIn": [
+    {
+     "name": "FFT size",
+     "value": 1024
+    },
+    {
+     "name": "Smoothing",
+     "value": 0.5
+    },
+    {
+     "name": "Audio In",
+     "links": [
+      {
+       "portIn": "Audio In",
+       "portOut": "Audio Out",
+       "objIn": "op5",
+       "objOut": "op4"
+      }
+     ]
+    },
+    {
+     "name": "Trigger In",
+     "links": [
+      {
+       "portIn": "Trigger In",
+       "portOut": "trigger 0",
+       "objIn": "op5",
+       "objOut": "op3"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 1444
+    }
+   }
+  },
+  {
+   "objName": "Ops.Trigger.Sequence",
+   "id": "op6",
+   "portsIn": [
+    {
+     "name": "exe",
+     "links": [
+      {
+       "portIn": "exe",
+       "portOut": "Trigger Out",
+       "objIn": "op6",
+       "objOut": "op5"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 1554
+    }
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarSetNumber_v2",
+   "id": "op7",
+   "portsIn": [
+    {
+     "name": "Value",
+     "value": 4
+    },
+    {
+     "name": "Variable",
+     "value": "gain"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 390,
+     "y": 1334
+    },
+    "title": "gain  range 0 20"
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarGetNumber_v2",
+   "id": "op8",
+   "portsIn": [
+    {
+     "name": "Variable",
+     "value": "gain"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 430,
+     "y": 1444
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.Multiply",
+   "id": "op9",
+   "portsIn": [
+    {
+     "name": "number1",
+     "links": [
+      {
+       "portIn": "number1",
+       "portOut": "Average Volume",
+       "objIn": "op9",
+       "objOut": "op5"
+      }
+     ]
+    },
+    {
+     "name": "number2",
+     "links": [
+      {
+       "portIn": "number2",
+       "portOut": "Value",
+       "objIn": "op9",
+       "objOut": "op8"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 810,
+     "y": 1554
+    }
+   }
+  },
+  {
+   "objName": "Ops.Anim.Smooth",
+   "id": "op10",
+   "portsIn": [
+    {
+     "name": "Separate inc/dec",
+     "value": true
+    },
+    {
+     "name": "Inc factor",
+     "value": 1.5
+    },
+    {
+     "name": "Dec factor",
+     "value": 12
+    },
+    {
+     "name": "Update",
+     "links": [
+      {
+       "portIn": "Update",
+       "portOut": "trigger 0",
+       "objIn": "op10",
+       "objOut": "op6"
+      }
+     ]
+    },
+    {
+     "name": "Value",
+     "links": [
+      {
+       "portIn": "Value",
+       "portOut": "result",
+       "objIn": "op10",
+       "objOut": "op9"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 430,
+     "y": 1664
+    }
+   }
+  },
+  {
+   "objName": "Ops.Array.ArrayGetNumber",
+   "id": "op11",
+   "portsIn": [
+    {
+     "name": "index",
+     "value": 2
+    },
+    {
+     "name": "array",
+     "links": [
+      {
+       "portIn": "array",
+       "portOut": "FFT Array",
+       "objIn": "op11",
+       "objOut": "op5"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 470,
+     "y": 1554
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.Divide",
+   "id": "op12",
+   "portsIn": [
+    {
+     "name": "number2",
+     "value": 255
+    },
+    {
+     "name": "number1",
+     "links": [
+      {
+       "portIn": "number1",
+       "portOut": "value",
+       "objIn": "op12",
+       "objOut": "op11"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 770,
+     "y": 1664
+    }
+   }
+  },
+  {
+   "objName": "Ops.Anim.Smooth",
+   "id": "op13",
+   "portsIn": [
+    {
+     "name": "Separate inc/dec",
+     "value": true
+    },
+    {
+     "name": "Inc factor",
+     "value": 1
+    },
+    {
+     "name": "Dec factor",
+     "value": 5
+    },
+    {
+     "name": "Update",
+     "links": [
+      {
+       "portIn": "Update",
+       "portOut": "trigger 1",
+       "objIn": "op13",
+       "objOut": "op6"
+      }
+     ]
+    },
+    {
+     "name": "Value",
+     "links": [
+      {
+       "portIn": "Value",
+       "portOut": "result",
+       "objIn": "op13",
+       "objOut": "op12"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 410,
+     "y": 1774
+    }
+   }
+  },
+  {
+   "objName": "Ops.Anim.Smooth",
+   "id": "op14",
+   "portsIn": [
+    {
+     "name": "Inc factor",
+     "value": 30
+    },
+    {
+     "name": "Update",
+     "links": [
+      {
+       "portIn": "Update",
+       "portOut": "trigger 2",
+       "objIn": "op14",
+       "objOut": "op6"
+      }
+     ]
+    },
+    {
+     "name": "Value",
+     "links": [
+      {
+       "portIn": "Value",
+       "portOut": "result",
+       "objIn": "op14",
+       "objOut": "op12"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 750,
+     "y": 1774
+    }
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarSetNumber_v2",
+   "id": "op15",
+   "portsIn": [
+    {
+     "name": "Value",
+     "value": 0.12
+    },
+    {
+     "name": "Variable",
+     "value": "threshold"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 730,
+     "y": 1334
+    },
+    "title": "threshold  range 0 0.5"
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarGetNumber_v2",
+   "id": "op16",
+   "portsIn": [
+    {
+     "name": "Variable",
+     "value": "threshold"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 770,
+     "y": 1444
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.Sum",
+   "id": "op17",
+   "portsIn": [
+    {
+     "name": "number1",
+     "links": [
+      {
+       "portIn": "number1",
+       "portOut": "Result",
+       "objIn": "op17",
+       "objOut": "op14"
+      }
+     ]
+    },
+    {
+     "name": "number2",
+     "links": [
+      {
+       "portIn": "number2",
+       "portOut": "Value",
+       "objIn": "op17",
+       "objOut": "op16"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 760,
+     "y": 1884
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.Compare.GreaterThan",
+   "id": "op18",
+   "portsIn": [
+    {
+     "name": "number1",
+     "links": [
+      {
+       "portIn": "number1",
+       "portOut": "result",
+       "objIn": "op18",
+       "objOut": "op12"
+      }
+     ]
+    },
+    {
+     "name": "number2",
+     "links": [
+      {
+       "portIn": "number2",
+       "portOut": "result",
+       "objIn": "op18",
+       "objOut": "op17"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 765,
+     "y": 1994
+    }
+   }
+  },
+  {
+   "objName": "Ops.Boolean.TriggerChangedTrue",
+   "id": "op19",
+   "portsIn": [
+    {
+     "name": "Value",
+     "links": [
+      {
+       "portIn": "Value",
+       "portOut": "result",
+       "objIn": "op19",
+       "objOut": "op18"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 765,
+     "y": 2104
+    }
+   }
+  },
+  {
+   "objName": "Ops.Anim.SimpleAnim_v2",
+   "id": "op20",
+   "portsIn": [
+    {
+     "name": "duration",
+     "value": 0.5
+    },
+    {
+     "name": "Wait for Reset",
+     "value": false
+    },
+    {
+     "name": "exe",
+     "links": [
+      {
+       "portIn": "exe",
+       "portOut": "trigger 3",
+       "objIn": "op20",
+       "objOut": "op6"
+      }
+     ]
+    },
+    {
+     "name": "reset",
+     "links": [
+      {
+       "portIn": "reset",
+       "portOut": "Next",
+       "objIn": "op20",
+       "objOut": "op19"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 407.5,
+     "y": 2214
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.OneMinus",
+   "id": "op21",
+   "portsIn": [
+    {
+     "name": "Value",
+     "links": [
+      {
+       "portIn": "Value",
+       "portOut": "result",
+       "objIn": "op21",
+       "objOut": "op20"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 407.5,
+     "y": 2324
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.ArrayToTexture_v2",
+   "id": "op22",
+   "portsIn": [
+    {
+     "name": "Source Structure",
+     "value": "MONO"
+    },
+    {
+     "name": "Size",
+     "value": "Row"
+    },
+    {
+     "name": "Filter",
+     "value": "linear"
+    },
+    {
+     "name": "array",
+     "links": [
+      {
+       "portIn": "array",
+       "portOut": "FFT Array",
+       "objIn": "op22",
+       "objOut": "op5"
+      }
+     ]
+    },
+    {
+     "name": "Update",
+     "links": [
+      {
+       "portIn": "Update",
+       "portOut": "trigger 4",
+       "objIn": "op22",
+       "objOut": "op6"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 1664
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.CanvasInfo",
+   "id": "op23",
+   "portsIn": [],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1310,
+     "y": 1308
+    }
+   }
+  },
+  {
+   "objName": "Ops.Anim.Timer_v2",
+   "id": "op24",
+   "portsIn": [],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1650,
+     "y": 1308
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.Shader.CustomShader_v2",
+   "id": "op25",
+   "portsIn": [
+    {
+     "name": "Fragment Code",
+     "value": "IN vec2 texCoord;\nUNI float time;   // hidden: seconds since the patch started\nUNI float aspect; // hidden: width / height of the frame\nUNI float level;  // hidden: loudness, smoothed (fast up, slow down), x gain: 0 silence, ~1 loud, can exceed 1\nUNI float bass;   // hidden: the kick / bass band (~100 Hz), 0..1, fast up, falls in ~0.3 s\nUNI float beat;   // hidden: 1 on each bass beat, falling to 0 in 0.5 s (an envelope); 0 between beats\nUNI sampler2D fft; // the spectrum: one row, x 0..1 = low..high frequencies (linear), values 0..255 (float texture)\nUNI float lines;  // range 20 140\nUNI float pinch;  // range 0.005 0.2\nUNI float spread; // range 0.3 1.5\nUNI float speed;  // range 0 2\nUNI float glow;   // range 0 2\nUNI vec3 colA;    // color\nUNI vec3 colB;    // color\nUNI vec3 colC;    // color\nUNI vec3 bg;      // color\n\nfloat hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat hash1(float n) { return fract(sin(n * 91.345) * 47453.5453); }\nfloat vnoise(vec2 p)\n{\n    vec2 i = floor(p), f = fract(p);\n    f = f * f * (3.0 - 2.0 * f);\n    return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);\n}\nfloat fbm(vec2 p)\n{\n    float s = 0.0, a = 0.5;\n    for (int i = 0; i < 4; i++) { s += a * vnoise(p); p = p * 2.03 + 17.0; a *= 0.5; }\n    return s;\n}\n// the spectrum at f (0 = lowest, 1 = highest), 0..1; f is bent (pow) so the bass and mids get most of the range\nfloat spectrum(float f)\n{\n    return clamp(texture(fft, vec2(pow(clamp(f, 0.0, 1.0), 1.8) * 0.6 + 0.002, 0.5)).r / 255.0, 0.0, 1.0);\n}\n// vignette and a little grain: depth, and no banding in dark gradients on big screens. p: centred, y -0.5..0.5\nvec3 finish(vec3 col, vec2 p, float strength)\n{\n    col *= 1.0 - strength * smoothstep(0.35, 0.95, length(p * vec2(0.75, 1.0)));\n    return col + (hash(p * 811.0 + fract(time) * 31.0) - 0.5) * 0.02;\n}\n\n// ---------------------------------------------------------------------------------------------------------------\n// The idea. Every line follows the same rule: y = (its number / lines) x halfWidth(x). halfWidth is small in the\n// middle (pinch) and large at the left and right edges (spread), so the lines fan out towards the edges and squeeze\n// together in the middle: the hourglass. To draw them we turn the rule round: for a pixel at (x, y),\n// o = y / halfWidth(x) x lines says which line number would pass through it. The nearest whole numbers are the\n// nearest lines; how far o is from them is how far the pixel is from those lines. No loop over hundreds of lines.\n// In the middle the lines are closer together than a pixel, so they melt into one bright band by themselves.\n// Several layers with different bends, counts and colours lie on top: the lines cross, and the pattern hides.\n// ---------------------------------------------------------------------------------------------------------------\n\nfloat pinchW;   // the band's half-width in the middle (pinch, squeezed by the bass, breathing slowly)\nfloat flow;     // how fast light runs along the lines (speed, faster when loud)\n\n// the colour of a line from its random value h: mostly green, some cyan and deep blue, a few yellow and orange-red\nvec3 lineColour(float h)\n{\n    if (h < 0.45) return colA;                                   // green\n    if (h < 0.62) return mix(colA, colB, 0.5) * 1.1;             // cyan between green and blue\n    if (h < 0.78) return colB;                                   // deep blue\n    if (h < 0.9) return colC;                                    // yellow\n    return mix(colC, vec3(1.0, 0.25, 0.12), 0.65);               // orange-red\n}\n\n// One layer of lines. xn: -1 (left edge) .. 1 (right edge); k: how the bundle opens (bigger = stays narrow longer,\n// then fans out fast); N: how many lines across the half-width; seed: the layer's own randomness; lv: the level.\nvec3 layer(vec2 p, float xn, float k, float N, float seed, float lv)\n{\n    float ax = abs(xn);\n    float w = mix(pinchW, spread, pow(ax, k));                   // the bundle's half-width here\n    // how fast w changes with x (for the line's slope below); 0.5 * aspect = frame units per xn unit\n    float dw = (spread - pinchW) * k * pow(max(ax, 1e-3), k - 1.0) / (0.5 * aspect);\n    // the bundle's middle bends a little, slowly, its own way per layer\n    float cy = 0.035 * sin(xn * 1.7 + seed * 3.0 + time * 0.13) * (0.4 + ax);\n    float o = (p.y - cy) / w * N;                                // the line number at this pixel (not whole: between lines)\n    float o0 = floor(o + 0.5);\n    vec3 acc = vec3(0.0);\n    // the line at o0 and its neighbours: each line is pushed a little off its place (randomly, by a slow wave and\n    // by its own band of the spectrum), so the nearest line may be one number away\n    for (int j = -1; j <= 1; j++) {\n        float id = o0 + float(j);\n        float h = hash(vec2(id, seed));\n        float h2 = hash(vec2(id, seed + 7.3));\n        float f = clamp(abs(id) / N, 0.0, 1.0);                 // the middle lines are the low frequencies, outer ones high\n        float sp = spectrum(f * 0.8);\n        float off = (h - 0.5) * 0.4\n                  + 0.25 * sin(xn * (2.0 + 3.0 * h2) + h * 20.0 + time * 0.35)   // the line waves slowly\n                  + 0.35 * sp * sign(id + 0.5);                                  // its band pushes it outwards\n        float slope = (id + off) / N * dw * sign(xn);\n        float d = abs(o - id - off) * w / N / sqrt(1.0 + slope * slope);         // distance to the line, frame heights\n        // a sharp core (about a pixel at 1080p) and a soft halo (glow)\n        float lightL = exp(-pow(d / 0.0011, 2.0)) + 0.18 * glow * exp(-d / 0.004);\n        // light running along the line: from both edges in towards the middle, each line at its own pace\n        float q = fract(ax * (0.6 + 0.6 * h2) + time * flow * (0.2 + 0.4 * h2) + h * 9.0);\n        float run = pow(q, 6.0) * 2.5;\n        float b = (0.2 + 0.8 * h2 * h2) * (0.7 + 1.5 * sp) * (0.5 + run);\n        b *= step(0.25, hash(vec2(id, seed + 3.1)));                 // some numbers have no line: gaps, less regular\n        b *= smoothstep(1.5, 0.7, abs(id) / N);                     // the outermost lines fade out\n        acc += lineColour(h) * lightL * b;\n    }\n    return acc;\n}\n\nvoid main()\n{\n    vec2 tc = vec2(texCoord.x, 1.0 - texCoord.y);\n    vec2 p = (tc - 0.5) * vec2(aspect, 1.0);\n    float xn = p.x / (0.5 * aspect);                             // -1 left edge .. 1 right edge\n    float lv = clamp(level, 0.0, 1.5);\n\n    // the audio: the bass squeezes the pinch, the level makes the light run faster and brighter\n    pinchW = pinch * (1.0 + 0.2 * sin(time * 0.4)) * (1.0 - 0.45 * clamp(bass, 0.0, 1.0));\n    flow = speed * (1.0 + 1.5 * lv);\n    float N = floor(lines);\n\n    // four layers: different bends (k), counts and seeds, so the lines cross and the pattern never repeats\n    vec3 col = layer(p, xn, 1.6, N, 1.0, lv)\n             + layer(p, xn, 2.3, floor(N * 0.8), 2.0, lv) * 0.9\n             + layer(p, xn, 1.2, floor(N * 0.6), 3.0, lv) * 0.7\n             + layer(p, xn, 3.0, floor(N * 0.5), 4.0, lv) * 0.8;\n    col *= 0.8 + 0.9 * lv;\n\n    // the bloom of the bunched band in the middle: bright where the bundle is narrow, soft in y.\n    // The beat flashes only this band (a partial flash, not the whole screen).\n    float w = mix(pinchW, spread, pow(abs(xn), 1.6));\n    float band = exp(-pow(p.y / (w * 0.9 + 0.02), 2.0)) * exp(-abs(xn) * 2.2);\n    col += mix(colA, vec3(0.9, 1.0, 0.85), 0.4) * band * (0.22 * glow + 0.5 * beat + 0.25 * lv);\n\n    col = 1.0 - exp(-col * 1.2);                                 // soft tone map: the band glows instead of clipping\n    col = bg + col;\n    col += (hash(tc * 1213.0 + fract(time * 7.0)) - 0.5) * 0.025; // a little extra fine grain\n    outColor = vec4(finish(col, p, 0.5), 1.0);\n}"
+    },
+    {
+     "name": "lines",
+     "value": 80
+    },
+    {
+     "name": "pinch",
+     "value": 0.035
+    },
+    {
+     "name": "spread",
+     "value": 0.85
+    },
+    {
+     "name": "speed",
+     "value": 0.6
+    },
+    {
+     "name": "glow",
+     "value": 1
+    },
+    {
+     "name": "colA X",
+     "value": 0.25
+    },
+    {
+     "name": "colA Y",
+     "value": 0.95
+    },
+    {
+     "name": "colA Z",
+     "value": 0.35
+    },
+    {
+     "name": "colB X",
+     "value": 0.1
+    },
+    {
+     "name": "colB Y",
+     "value": 0.25
+    },
+    {
+     "name": "colB Z",
+     "value": 1
+    },
+    {
+     "name": "colC X",
+     "value": 1
+    },
+    {
+     "name": "colC Y",
+     "value": 0.82
+    },
+    {
+     "name": "colC Z",
+     "value": 0.25
+    },
+    {
+     "name": "bg X",
+     "value": 0.006
+    },
+    {
+     "name": "bg Y",
+     "value": 0.02
+    },
+    {
+     "name": "bg Z",
+     "value": 0.012
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 2",
+       "objIn": "op25",
+       "objOut": "op3"
+      }
+     ]
+    },
+    {
+     "name": "level",
+     "links": [
+      {
+       "portIn": "level",
+       "portOut": "Result",
+       "objIn": "op25",
+       "objOut": "op10"
+      }
+     ]
+    },
+    {
+     "name": "bass",
+     "links": [
+      {
+       "portIn": "bass",
+       "portOut": "Result",
+       "objIn": "op25",
+       "objOut": "op13"
+      }
+     ]
+    },
+    {
+     "name": "beat",
+     "links": [
+      {
+       "portIn": "beat",
+       "portOut": "Result",
+       "objIn": "op25",
+       "objOut": "op21"
+      }
+     ]
+    },
+    {
+     "name": "fft",
+     "links": [
+      {
+       "portIn": "fft",
+       "portOut": "Texture out",
+       "objIn": "op25",
+       "objOut": "op22"
+      }
+     ]
+    },
+    {
+     "name": "time",
+     "links": [
+      {
+       "portIn": "time",
+       "portOut": "Time",
+       "objIn": "op25",
+       "objOut": "op24"
+      }
+     ]
+    },
+    {
+     "name": "aspect",
+     "links": [
+      {
+       "portIn": "aspect",
+       "portOut": "Aspect Ratio",
+       "objIn": "op25",
+       "objOut": "op23"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1480,
+     "y": 1418
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.Meshes.FullscreenRectangle_v2",
+   "id": "op26",
+   "portsIn": [
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op26",
+       "objOut": "op25"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1480,
+     "y": 1528
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op27",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "16v · Light lines"
+    },
+    {
+     "name": "text",
+     "value": "After the Blender 4.x splash: countless thin lines of light\nstream in from the left and right and pinch together into one\nbright band through the middle, an hourglass seen from the side.\nMostly green, with cyan, deep blue, yellow and orange-red lines\nmixed in. Light runs along the lines towards the middle; the\npinch breathes slowly.\nLoud = faster and brighter; the kick squeezes the pinch and the\nbeat flashes the middle band."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 0
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op28",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": "Every frame"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 388
+    },
+    "hasArea": true,
+    "comment_title": "Every frame",
+    "title": "Every frame",
+    "area": {
+     "w": 480,
+     "h": 400,
+     "id": "area0"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op29",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "The sound"
+    },
+    {
+     "name": "text",
+     "value": "The bass squeezes the pinch, the beat flashes the bright band in\nthe middle (only the band), the level speeds up and brightens\nthe light on the lines. Each line has its own band of the\nspectrum (middle lines low, outer lines high): it pushes the\nline outwards and brightens it.\nAudioAnalyzer_v2 measures the input every frame. level: loudness\nx gain, smoothed (lesson 06). bass: the band at ~100 Hz.\nbeat: 1 when the bass jumps above its own average + threshold\n(lesson 07), falling to 0 in half a second.\nThe spectrum goes to the GPU as a texture (lesson 08). gain and\nthreshold are SEL controls: set them at the sound check."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 938
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op30",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": ""
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 888
+    },
+    "hasArea": true,
+    "comment_title": " ",
+    "title": "",
+    "area": {
+     "w": 1160,
+     "h": 1526,
+     "id": "area1"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op31",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "The shader"
+    },
+    {
+     "name": "text",
+     "value": "Open Fragment Code. layer() draws one layer of lines: it turns\nthe pixel's height into a line number (o) and measures the\ndistance to the nearest lines; lineColour() gives each line its\ncolour.\nmain() adds four layers with different bends and counts and the\nbloom of the middle band. pinch = the band's width in the\nmiddle, spread = the width at the edges, lines = lines per\nlayer.\nCost: 4 layers x 3 lines per pixel, no loops over the lines\nthemselves: cheap."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1310,
+     "y": 938
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op32",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": ""
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1260,
+     "y": 888
+    },
+    "hasArea": true,
+    "comment_title": " ",
+    "title": "",
+    "area": {
+     "w": 740,
+     "h": 730,
+     "id": "area2"
+    }
+   }
+  }
+ ],
+ "settings": {}
+}

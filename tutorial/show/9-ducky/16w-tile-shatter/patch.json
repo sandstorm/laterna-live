@@ -1,0 +1,1243 @@
+{
+ "ops": [
+  {
+   "objName": "Ops.Gl.MainLoop_v2",
+   "id": "op1",
+   "portsIn": [],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 478
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.ClearColor",
+   "id": "op2",
+   "portsIn": [
+    {
+     "name": "r",
+     "value": 0
+    },
+    {
+     "name": "g",
+     "value": 0
+    },
+    {
+     "name": "b",
+     "value": 0
+    },
+    {
+     "name": "a",
+     "value": 1
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op2",
+       "objOut": "op1"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 588
+    }
+   }
+  },
+  {
+   "objName": "Ops.Trigger.Sequence",
+   "id": "op3",
+   "portsIn": [
+    {
+     "name": "exe",
+     "links": [
+      {
+       "portIn": "exe",
+       "portOut": "trigger",
+       "objIn": "op3",
+       "objOut": "op2"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 698
+    }
+   }
+  },
+  {
+   "objName": "Ops.WebAudio.AudioInput_v3",
+   "id": "op4",
+   "portsIn": [],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 1360
+    }
+   }
+  },
+  {
+   "objName": "Ops.WebAudio.AudioAnalyzer_v2",
+   "id": "op5",
+   "portsIn": [
+    {
+     "name": "FFT size",
+     "value": 1024
+    },
+    {
+     "name": "Smoothing",
+     "value": 0.5
+    },
+    {
+     "name": "Audio In",
+     "links": [
+      {
+       "portIn": "Audio In",
+       "portOut": "Audio Out",
+       "objIn": "op5",
+       "objOut": "op4"
+      }
+     ]
+    },
+    {
+     "name": "Trigger In",
+     "links": [
+      {
+       "portIn": "Trigger In",
+       "portOut": "trigger 0",
+       "objIn": "op5",
+       "objOut": "op3"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 1470
+    }
+   }
+  },
+  {
+   "objName": "Ops.Trigger.Sequence",
+   "id": "op6",
+   "portsIn": [
+    {
+     "name": "exe",
+     "links": [
+      {
+       "portIn": "exe",
+       "portOut": "Trigger Out",
+       "objIn": "op6",
+       "objOut": "op5"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 1580
+    }
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarSetNumber_v2",
+   "id": "op7",
+   "portsIn": [
+    {
+     "name": "Value",
+     "value": 4
+    },
+    {
+     "name": "Variable",
+     "value": "gain"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 390,
+     "y": 1360
+    },
+    "title": "gain  range 0 20"
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarGetNumber_v2",
+   "id": "op8",
+   "portsIn": [
+    {
+     "name": "Variable",
+     "value": "gain"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 430,
+     "y": 1470
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.Multiply",
+   "id": "op9",
+   "portsIn": [
+    {
+     "name": "number1",
+     "links": [
+      {
+       "portIn": "number1",
+       "portOut": "Average Volume",
+       "objIn": "op9",
+       "objOut": "op5"
+      }
+     ]
+    },
+    {
+     "name": "number2",
+     "links": [
+      {
+       "portIn": "number2",
+       "portOut": "Value",
+       "objIn": "op9",
+       "objOut": "op8"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 810,
+     "y": 1580
+    }
+   }
+  },
+  {
+   "objName": "Ops.Anim.Smooth",
+   "id": "op10",
+   "portsIn": [
+    {
+     "name": "Separate inc/dec",
+     "value": true
+    },
+    {
+     "name": "Inc factor",
+     "value": 1.5
+    },
+    {
+     "name": "Dec factor",
+     "value": 12
+    },
+    {
+     "name": "Update",
+     "links": [
+      {
+       "portIn": "Update",
+       "portOut": "trigger 0",
+       "objIn": "op10",
+       "objOut": "op6"
+      }
+     ]
+    },
+    {
+     "name": "Value",
+     "links": [
+      {
+       "portIn": "Value",
+       "portOut": "result",
+       "objIn": "op10",
+       "objOut": "op9"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 430,
+     "y": 1690
+    }
+   }
+  },
+  {
+   "objName": "Ops.Array.ArrayGetNumber",
+   "id": "op11",
+   "portsIn": [
+    {
+     "name": "index",
+     "value": 2
+    },
+    {
+     "name": "array",
+     "links": [
+      {
+       "portIn": "array",
+       "portOut": "FFT Array",
+       "objIn": "op11",
+       "objOut": "op5"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 470,
+     "y": 1580
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.Divide",
+   "id": "op12",
+   "portsIn": [
+    {
+     "name": "number2",
+     "value": 255
+    },
+    {
+     "name": "number1",
+     "links": [
+      {
+       "portIn": "number1",
+       "portOut": "value",
+       "objIn": "op12",
+       "objOut": "op11"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 770,
+     "y": 1690
+    }
+   }
+  },
+  {
+   "objName": "Ops.Anim.Smooth",
+   "id": "op13",
+   "portsIn": [
+    {
+     "name": "Separate inc/dec",
+     "value": true
+    },
+    {
+     "name": "Inc factor",
+     "value": 1
+    },
+    {
+     "name": "Dec factor",
+     "value": 5
+    },
+    {
+     "name": "Update",
+     "links": [
+      {
+       "portIn": "Update",
+       "portOut": "trigger 1",
+       "objIn": "op13",
+       "objOut": "op6"
+      }
+     ]
+    },
+    {
+     "name": "Value",
+     "links": [
+      {
+       "portIn": "Value",
+       "portOut": "result",
+       "objIn": "op13",
+       "objOut": "op12"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 410,
+     "y": 1800
+    }
+   }
+  },
+  {
+   "objName": "Ops.Anim.Smooth",
+   "id": "op14",
+   "portsIn": [
+    {
+     "name": "Inc factor",
+     "value": 30
+    },
+    {
+     "name": "Update",
+     "links": [
+      {
+       "portIn": "Update",
+       "portOut": "trigger 2",
+       "objIn": "op14",
+       "objOut": "op6"
+      }
+     ]
+    },
+    {
+     "name": "Value",
+     "links": [
+      {
+       "portIn": "Value",
+       "portOut": "result",
+       "objIn": "op14",
+       "objOut": "op12"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 750,
+     "y": 1800
+    }
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarSetNumber_v2",
+   "id": "op15",
+   "portsIn": [
+    {
+     "name": "Value",
+     "value": 0.12
+    },
+    {
+     "name": "Variable",
+     "value": "threshold"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 730,
+     "y": 1360
+    },
+    "title": "threshold  range 0 0.5"
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarGetNumber_v2",
+   "id": "op16",
+   "portsIn": [
+    {
+     "name": "Variable",
+     "value": "threshold"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 770,
+     "y": 1470
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.Sum",
+   "id": "op17",
+   "portsIn": [
+    {
+     "name": "number1",
+     "links": [
+      {
+       "portIn": "number1",
+       "portOut": "Result",
+       "objIn": "op17",
+       "objOut": "op14"
+      }
+     ]
+    },
+    {
+     "name": "number2",
+     "links": [
+      {
+       "portIn": "number2",
+       "portOut": "Value",
+       "objIn": "op17",
+       "objOut": "op16"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 760,
+     "y": 1910
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.Compare.GreaterThan",
+   "id": "op18",
+   "portsIn": [
+    {
+     "name": "number1",
+     "links": [
+      {
+       "portIn": "number1",
+       "portOut": "result",
+       "objIn": "op18",
+       "objOut": "op12"
+      }
+     ]
+    },
+    {
+     "name": "number2",
+     "links": [
+      {
+       "portIn": "number2",
+       "portOut": "result",
+       "objIn": "op18",
+       "objOut": "op17"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 765,
+     "y": 2020
+    }
+   }
+  },
+  {
+   "objName": "Ops.Boolean.TriggerChangedTrue",
+   "id": "op19",
+   "portsIn": [
+    {
+     "name": "Value",
+     "links": [
+      {
+       "portIn": "Value",
+       "portOut": "result",
+       "objIn": "op19",
+       "objOut": "op18"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 765,
+     "y": 2130
+    }
+   }
+  },
+  {
+   "objName": "Ops.Anim.SimpleAnim_v2",
+   "id": "op20",
+   "portsIn": [
+    {
+     "name": "duration",
+     "value": 0.5
+    },
+    {
+     "name": "Wait for Reset",
+     "value": false
+    },
+    {
+     "name": "exe",
+     "links": [
+      {
+       "portIn": "exe",
+       "portOut": "trigger 3",
+       "objIn": "op20",
+       "objOut": "op6"
+      }
+     ]
+    },
+    {
+     "name": "reset",
+     "links": [
+      {
+       "portIn": "reset",
+       "portOut": "Next",
+       "objIn": "op20",
+       "objOut": "op19"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 407.5,
+     "y": 2240
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.OneMinus",
+   "id": "op21",
+   "portsIn": [
+    {
+     "name": "Value",
+     "links": [
+      {
+       "portIn": "Value",
+       "portOut": "result",
+       "objIn": "op21",
+       "objOut": "op20"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 407.5,
+     "y": 2350
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.ArrayToTexture_v2",
+   "id": "op22",
+   "portsIn": [
+    {
+     "name": "Source Structure",
+     "value": "MONO"
+    },
+    {
+     "name": "Size",
+     "value": "Row"
+    },
+    {
+     "name": "Filter",
+     "value": "linear"
+    },
+    {
+     "name": "array",
+     "links": [
+      {
+       "portIn": "array",
+       "portOut": "FFT Array",
+       "objIn": "op22",
+       "objOut": "op5"
+      }
+     ]
+    },
+    {
+     "name": "Update",
+     "links": [
+      {
+       "portIn": "Update",
+       "portOut": "trigger 4",
+       "objIn": "op22",
+       "objOut": "op6"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 1690
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.Texture_v3",
+   "id": "op23",
+   "portsIn": [
+    {
+     "name": "File",
+     "value": "neoscon.png"
+    },
+    {
+     "name": "Filter",
+     "value": "mipmap"
+    },
+    {
+     "name": "Wrap",
+     "value": "clamp to edge"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 2804
+    }
+   }
+  },
+  {
+   "objName": "Ops.Html.FontFile_v2",
+   "id": "op24",
+   "portsIn": [
+    {
+     "name": "file",
+     "value": "SourceCodePro-Bold.otf"
+    },
+    {
+     "name": "family",
+     "value": "SourceCodePro"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 390,
+     "y": 2804
+    }
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarSetString_v2",
+   "id": "op25",
+   "portsIn": [
+    {
+     "name": "Value",
+     "value": "NEOS"
+    },
+    {
+     "name": "Variable",
+     "value": "text"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 730,
+     "y": 2804
+    }
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarGetString",
+   "id": "op26",
+   "portsIn": [
+    {
+     "name": "Variable",
+     "value": "text"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 730,
+     "y": 2914
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.Textures.TextTexture_v6",
+   "id": "op27",
+   "portsIn": [
+    {
+     "name": "Draw Mesh",
+     "value": false
+    },
+    {
+     "name": "font",
+     "value": "SourceCodePro"
+    },
+    {
+     "name": "weight",
+     "value": "bold"
+    },
+    {
+     "name": "fontSize",
+     "value": 240
+    },
+    {
+     "name": "align",
+     "value": "center"
+    },
+    {
+     "name": "background A",
+     "value": 0
+    },
+    {
+     "name": "filter",
+     "value": "mipmap"
+    },
+    {
+     "name": "text",
+     "links": [
+      {
+       "portIn": "text",
+       "portOut": "Value",
+       "objIn": "op27",
+       "objOut": "op26"
+      }
+     ]
+    },
+    {
+     "name": "Render",
+     "links": [
+      {
+       "portIn": "Render",
+       "portOut": "trigger 1",
+       "objIn": "op27",
+       "objOut": "op3"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 730,
+     "y": 3024
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.CanvasInfo",
+   "id": "op28",
+   "portsIn": [],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1310,
+     "y": 3090
+    }
+   }
+  },
+  {
+   "objName": "Ops.Anim.Timer_v2",
+   "id": "op29",
+   "portsIn": [],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1650,
+     "y": 3090
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.Shader.CustomShader_v2",
+   "id": "op30",
+   "portsIn": [
+    {
+     "name": "Fragment Code",
+     "value": "IN vec2 texCoord;\nUNI float time;   // hidden: seconds since the patch started\nUNI float aspect; // hidden: width / height of the frame\nUNI float level;  // hidden: loudness, smoothed (fast up, slow down), x gain: 0 silence, ~1 loud, can exceed 1\nUNI float bass;   // hidden: the kick / bass band (~100 Hz), 0..1, fast up, falls in ~0.3 s\nUNI float beat;   // hidden: 1 on each bass beat, falling to 0 in 0.5 s (an envelope); 0 between beats\nUNI sampler2D fft; // the spectrum: one row, x 0..1 = low..high frequencies (linear), values 0..255 (float texture)\nUNI sampler2D logo;   // the logo (alpha = its shape), mipmapped\nUNI float logoAspect; // hidden\nUNI sampler2D textTex; // the text, white on transparent, mipmapped\nUNI float textAspect; // hidden\nUNI bool useText;     // off: the logo, on: the text\nUNI float speed;   // range 0 3\nUNI float tiles;   // range 4 24\nUNI float shatter; // range 0 1\nUNI float size;    // range 0.2 0.9\nUNI vec3 colA;     // color\nUNI vec3 rim;      // color\nUNI vec3 bg;       // color\n\nfloat hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat hash1(float n) { return fract(sin(n * 91.345) * 47453.5453); }\nfloat vnoise(vec2 p)\n{\n    vec2 i = floor(p), f = fract(p);\n    f = f * f * (3.0 - 2.0 * f);\n    return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);\n}\nfloat fbm(vec2 p)\n{\n    float s = 0.0, a = 0.5;\n    for (int i = 0; i < 4; i++) { s += a * vnoise(p); p = p * 2.03 + 17.0; a *= 0.5; }\n    return s;\n}\n// the spectrum at f (0 = lowest, 1 = highest), 0..1; f is bent (pow) so the bass and mids get most of the range\nfloat spectrum(float f)\n{\n    return clamp(texture(fft, vec2(pow(clamp(f, 0.0, 1.0), 1.8) * 0.6 + 0.002, 0.5)).r / 255.0, 0.0, 1.0);\n}\n// vignette and a little grain: depth, and no banding in dark gradients on big screens. p: centred, y -0.5..0.5\nvec3 finish(vec3 col, vec2 p, float strength)\n{\n    col *= 1.0 - strength * smoothstep(0.35, 0.95, length(p * vec2(0.75, 1.0)));\n    return col + (hash(p * 811.0 + fract(time) * 31.0) - 0.5) * 0.02;\n}\n\nfloat markAspect() { return useText ? textAspect : logoAspect; }\n// where a frame position (0..1, y up) lies on the mark (0..1 inside): centred at pos, \"size\" of the frame's width wide\nvec2 markUV(vec2 tc, vec2 pos, float size)\n{\n    float w = size * aspect;\n    return (tc - pos) * vec2(aspect, 1.0) / vec2(w, w / markAspect()) + 0.5;\n}\n// the mark's alpha at uv (0 outside)\nfloat markAlpha(vec2 uv)\n{\n    if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return 0.0;\n    return useText ? texture(textTex, uv).a : texture(logo, uv).a;\n}\n// how much of an area \"texels\" mark pixels wide the mark covers (a mipmap level: blurred, cheap), 0 outside\nfloat markCover(vec2 uv, float texels)\n{\n    if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return 0.0;\n    float lod = max(0.0, log2(texels));\n    return useText ? textureLod(textTex, uv, lod).a : textureLod(logo, uv, lod).a;\n}\n// the mark's width in its own pixels (for markCover's \"texels\")\nfloat markTexels() { return useText ? float(textureSize(textTex, 0).x) : float(textureSize(logo, 0).x); }\n\n// ---------------------------------------------------------------------------------------------------------------\n// The idea. A picture is cut into tiles. Every tile belongs to one of GROUPS groups (picked by its random number),\n// and all tiles of a group sit at the same depth d (the camera's distance, 1 = where the picture is whole).\n// Perspective in 2D: a point at depth d shows up at (its position) / d on the screen. So, the other way round,\n// a pixel p shows what lies at p * d on that group's plane. For each group we look up the tile at p * d, check\n// that this tile belongs to the group and that the pixel is inside it (tiles shrink and vanish while they fly),\n// and keep the hits. Groups at different depths overlap; we paint them far to near.\n// While the picture is whole all groups have d ~ 1 (a little off each other: the tiles sit at slightly different\n// depths), so every pixel finds exactly one tile: the picture. Pulled apart, each group has its own d: a group\n// flying towards the camera (d getting small) grows and spreads out from the centre, a far one shrinks into it.\n// ---------------------------------------------------------------------------------------------------------------\n\n#define GROUPS 8\n\n// The picture: an eye close up, orange-gold fibres round a black pupil, white of the eye, warm skin, eyelids.\n// q: frame position, centred, y up, frame heights. lv: the level (the pupil narrows when it is loud).\nvec3 eye(vec2 q, float lv)\n{\n    float r = length(q);\n    float a = atan(q.y, q.x);\n    // the almond of the eye: the lids are two arcs; lid > 0 inside the eye\n    float lidY = 0.47 * (1.0 - pow(abs(q.x) / 0.95, 2.0));\n    float lid = lidY - abs(q.y - 0.02 * q.x);\n    // skin: warm, a little texture, darker into the corners of the frame\n    vec3 skin = vec3(0.62, 0.45, 0.38) * (0.75 + 0.5 * fbm(q * 9.0)) * (1.0 - 0.4 * length(q));\n    skin *= 1.0 - 0.5 * smoothstep(0.08, 0.0, -lid);                            // the shadow of the lid's crease\n    // the white of the eye: not white, a pinkish grey, red veins and shadow towards the corners and under the lid\n    float vein = smoothstep(0.62, 0.8, vnoise(vec2(a * 9.0, r * 3.0)) * vnoise(q * 25.0 + 3.0) * 1.6);\n    vec3 white = mix(vec3(0.82, 0.78, 0.74), vec3(0.7, 0.25, 0.22), vein * smoothstep(0.35, 0.8, r));\n    white *= 1.0 - 0.55 * smoothstep(0.35, 0.95, abs(q.x)) - 0.4 * smoothstep(0.25, 0.47, q.y);\n    // the iris: thin radial fibres (noise stretched along the angle), gold at the pupil, brown-orange outside\n    float R = 0.36;\n    float pr = 0.11 * (1.0 - 0.4 * clamp(lv, 0.0, 1.0)) * (1.0 + 0.04 * sin(time * 0.8));\n    float k = clamp((r - pr) / (R - pr), 0.0, 1.0);\n    float fib = vnoise(vec2(a * 70.0, r * 9.0)) * 0.6 + vnoise(vec2(a * 190.0 + 5.0, r * 4.0)) * 0.6;\n    vec3 iris = mix(colA * 1.3, colA * vec3(0.75, 0.42, 0.25), smoothstep(0.15, 0.8, k)) * (0.35 + fib);\n    iris *= 1.0 - 0.75 * smoothstep(0.75, 1.0, k);                               // the dark ring at the edge of the iris\n    iris += colA * 0.5 * exp(-pow((r - pr) / 0.015, 2.0));                       // a bright rim round the pupil\n    iris = mix(vec3(0.01), iris, smoothstep(pr - 0.004, pr + 0.006, r));        // the pupil\n    iris += vec3(0.9) * smoothstep(0.035, 0.0, length(q - vec2(-0.09, 0.1)));    // a window's reflection\n    vec3 inside = mix(iris, white, smoothstep(R - 0.006, R + 0.006, r));\n    inside *= 1.0 - 0.45 * smoothstep(0.1, 0.0, lid);                            // the lid shades the eye\n    return mix(skin, inside, smoothstep(-0.005, 0.005, lid));\n}\n\n// The whole picture: the eye with the mark (logo or text) laid over it, cream with a soft dark shadow.\n// q: frame position, centred. Works everywhere, also outside the frame (tiles that flew in from outside).\nvec3 picture(vec2 q, float lv)\n{\n    vec3 col = eye(q, lv);\n    vec2 tc = q / vec2(aspect, 1.0) + 0.5;\n    vec2 uv = markUV(tc, vec2(0.5, 0.5), size);\n    float shadow = markCover(uv + vec2(-0.004, 0.02), markTexels() * 0.02);\n    col *= 1.0 - 0.75 * clamp(shadow * 1.6, 0.0, 1.0);\n    return mix(col, vec3(1.0, 0.95, 0.86), markAlpha(uv));\n}\n\n// The tile at grid position g (grid units): xy = its centre, zw = its half size. The grid is subdivided by chance:\n// some 2 x 2 cells are one big tile, some cells stay whole, the rest are cut into quarters or into flat strips.\nvec4 tileAt(vec2 g)\n{\n    vec2 c2 = floor(g / 2.0);\n    if (hash(c2 + 3.1) < 0.16) return vec4((c2 + 0.5) * 2.0, 1.0, 1.0);        // a big tile\n    vec2 c = floor(g);\n    float h = hash(c);\n    if (h < 0.3) return vec4(c + 0.5, 0.5, 0.5);                                // a whole cell\n    if (h < 0.55) return vec4(c.x + 0.5, floor(g.y * 4.0) / 4.0 + 0.125, 0.5, 0.125); // four wide flat strips\n    vec2 c1 = floor(g * 2.0) / 2.0;\n    if (hash(c1 + 7.0) < 0.5) return vec4(c1 + 0.25, 0.25, 0.25);               // a quarter\n    return vec4(c1.x + 0.25, floor(g.y * 4.0) / 4.0 + 0.125, 0.25, 0.125);     // a quarter cut in two flat strips\n}\n\nvoid main()\n{\n    vec2 tc = vec2(texCoord.x, 1.0 - texCoord.y);\n    vec2 p = (tc - 0.5) * vec2(aspect, 1.0);\n    float lv = clamp(level, 0.0, 1.5);\n    float px = fwidth(p.y);                                                     // one pixel in frame heights\n\n    // The cycle (about 32 s at speed 1): whole -> breaking apart -> scattered -> coming back. cyc 0..1.\n    float ph = fract(time * speed / 32.0 + 0.08);\n    float cyc = smoothstep(0.15, 0.4, ph) * (1.0 - smoothstep(0.75, 0.97, ph));\n    // How far it breaks: in silence only \"shatter\" (a little loosening), the louder the further.\n    float e = clamp(cyc * (shatter + lv), 0.0, 1.0);\n    float ee = e * e * (3.0 - 2.0 * e);\n\n    // the hits of each group: colour, coverage, depth\n    vec3 hc[GROUPS];\n    float ha[GROUPS];\n    float hd[GROUPS];\n    for (int k = 0; k < GROUPS; k++)\n    {\n        float rk = hash1(float(k) + 1.0);\n        // depth while whole: 1, each group a little off and breathing (the tiles' slightly different depths)\n        float dWhole = 1.0 + 0.004 * (rk - 0.5) + 0.004 * sin(time * 0.7 + rk * 6.2832);\n        // depth while scattered: flying towards the camera from far (1.9) to past it (0.2), then again from far\n        float u = fract(rk * 3.7 + time * speed * (0.02 + 0.03 * rk));\n        float dFly = mix(1.9, 0.2, u);\n        float d = mix(dWhole, dFly, ee);\n        // a beat knocks the groups towards the camera, each by its own amount: the picture cracks for a moment\n        d -= beat * (0.04 + 0.1 * rk) * (0.4 + lv) * (1.0 - 0.5 * ee);\n        // groups also drift sideways once loose, further when it is loud\n        vec2 side = (vec2(hash1(rk * 13.0), hash1(rk * 29.0)) - 0.5) * 0.5 * ee * (1.0 + lv);\n        side += 0.03 * ee * vec2(sin(time * 0.3 + rk * 9.0), cos(time * 0.23 + rk * 5.0));\n        // which plane point this pixel sees in this group, in grid units (tiles rows per frame height)\n        vec2 q = p * d + side;\n        vec2 g = q * tiles;\n        vec4 t = tileAt(g);\n        float id = hash(t.xy * 0.731 + 0.5);\n        hc[k] = vec3(0.0); ha[k] = 0.0; hd[k] = d;\n        if (floor(id * float(GROUPS)) != float(k) || d < 0.05) continue;       // not one of this group's tiles\n        // the tile shrinks when loose (gaps open), vanishes one by one, and fades out just before it passes the camera\n        float hid = hash(t.xy + 17.0);\n        float shrink = mix(1.0, 0.6 + 0.3 * hid, ee) * clamp((hash(t.xy + 41.0) + 0.08 - ee * 0.48) / 0.08, 0.0, 1.0);\n        shrink *= mix(1.0, smoothstep(0.0, 0.08, u) * smoothstep(1.0, 0.85, u), smoothstep(0.0, 0.4, ee));\n        vec2 loc = g - t.xy;\n        float gap = 0.004 * tiles / d;                                          // the thin black gaps, in grid units\n        vec2 half_ = t.zw * shrink - gap;\n        vec2 edge = half_ - abs(loc);\n        float inside = min(edge.x, edge.y) / tiles / d;                         // distance to the tile's edge on screen\n        float cover = smoothstep(-px, px, inside) * step(0.0, min(half_.x, half_.y));\n        if (cover <= 0.0) continue;\n        // the tile shows its own piece of the picture (squeezed when it shrank)\n        vec2 src = (t.xy + loc / max(shrink, 0.01)) / tiles;\n        vec3 c = picture(src, lv);\n        c *= 0.85 + 0.3 * hid;                                                  // each tile catches the light a little differently\n        c += 0.08 * (loc.y / max(t.w, 0.01)) * vec3(1.0);                       // a soft sheen across the tile\n        // glowing rims: faint while whole, brighter when loose and on a beat\n        float rimLine = exp(-max(inside, 0.0) / (px * 2.5));\n        c += rim * rimLine * (0.05 + 0.2 * ee + 0.6 * beat * ee);\n        // far tiles sink into the dark, and a few loose ones glow in the rim colour (the cyan tiles of the reference)\n        c *= exp(-max(d - 1.0, 0.0) * 0.6);\n        c = mix(c, rim * (0.6 + 0.9 * hid) * (0.6 + lv), step(0.94, hash(t.xy + 5.0)) * ee * 0.85);\n        hc[k] = c; ha[k] = cover;\n    }\n\n    // paint far to near: pick the farthest group not painted yet, eight times (8 x 8 compares: cheap)\n    vec3 col = bg * (1.0 - 0.6 * length(p)) + rim * 0.04 * ee * exp(-length(p) * 2.0);\n    float done[GROUPS];\n    for (int k = 0; k < GROUPS; k++) done[k] = 0.0;\n    for (int n = 0; n < GROUPS; n++)\n    {\n        int best = 0;\n        float far_ = -1.0;\n        for (int k = 0; k < GROUPS; k++) if (done[k] < 0.5 && hd[k] > far_) { far_ = hd[k]; best = k; }\n        done[best] = 1.0;\n        col = mix(col, hc[best], ha[best]);\n    }\n    outColor = vec4(finish(col, p, 0.55), 1.0);\n}"
+    },
+    {
+     "name": "speed",
+     "value": 1
+    },
+    {
+     "name": "tiles",
+     "value": 9
+    },
+    {
+     "name": "shatter",
+     "value": 0.35
+    },
+    {
+     "name": "size",
+     "value": 0.6
+    },
+    {
+     "name": "colA X",
+     "value": 0.95
+    },
+    {
+     "name": "colA Y",
+     "value": 0.62
+    },
+    {
+     "name": "colA Z",
+     "value": 0.2
+    },
+    {
+     "name": "rim X",
+     "value": 0.37254901960784315
+    },
+    {
+     "name": "rim Y",
+     "value": 0.796078431372549
+    },
+    {
+     "name": "rim Z",
+     "value": 0.9607843137254902
+    },
+    {
+     "name": "bg X",
+     "value": 0.01
+    },
+    {
+     "name": "bg Y",
+     "value": 0.012
+    },
+    {
+     "name": "bg Z",
+     "value": 0.02
+    },
+    {
+     "name": "useText",
+     "value": false
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 2",
+       "objIn": "op30",
+       "objOut": "op3"
+      }
+     ]
+    },
+    {
+     "name": "level",
+     "links": [
+      {
+       "portIn": "level",
+       "portOut": "Result",
+       "objIn": "op30",
+       "objOut": "op10"
+      }
+     ]
+    },
+    {
+     "name": "bass",
+     "links": [
+      {
+       "portIn": "bass",
+       "portOut": "Result",
+       "objIn": "op30",
+       "objOut": "op13"
+      }
+     ]
+    },
+    {
+     "name": "beat",
+     "links": [
+      {
+       "portIn": "beat",
+       "portOut": "Result",
+       "objIn": "op30",
+       "objOut": "op21"
+      }
+     ]
+    },
+    {
+     "name": "fft",
+     "links": [
+      {
+       "portIn": "fft",
+       "portOut": "Texture out",
+       "objIn": "op30",
+       "objOut": "op22"
+      }
+     ]
+    },
+    {
+     "name": "logo",
+     "links": [
+      {
+       "portIn": "logo",
+       "portOut": "Texture",
+       "objIn": "op30",
+       "objOut": "op23"
+      }
+     ]
+    },
+    {
+     "name": "logoAspect",
+     "links": [
+      {
+       "portIn": "logoAspect",
+       "portOut": "Aspect Ratio",
+       "objIn": "op30",
+       "objOut": "op23"
+      }
+     ]
+    },
+    {
+     "name": "textTex",
+     "links": [
+      {
+       "portIn": "textTex",
+       "portOut": "texture",
+       "objIn": "op30",
+       "objOut": "op27"
+      }
+     ]
+    },
+    {
+     "name": "textAspect",
+     "links": [
+      {
+       "portIn": "textAspect",
+       "portOut": "Aspect",
+       "objIn": "op30",
+       "objOut": "op27"
+      }
+     ]
+    },
+    {
+     "name": "time",
+     "links": [
+      {
+       "portIn": "time",
+       "portOut": "Time",
+       "objIn": "op30",
+       "objOut": "op29"
+      }
+     ]
+    },
+    {
+     "name": "aspect",
+     "links": [
+      {
+       "portIn": "aspect",
+       "portOut": "Aspect Ratio",
+       "objIn": "op30",
+       "objOut": "op28"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1480,
+     "y": 3200
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.Meshes.FullscreenRectangle_v2",
+   "id": "op31",
+   "portsIn": [
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op31",
+       "objOut": "op30"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1480,
+     "y": 3310
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op32",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "16w · Tile shatter"
+    },
+    {
+     "name": "text",
+     "value": "After a Blender loop of a picture cut into tiles that break away\nand fly past the camera.\nAn eye close up, the logo (or a text) over it, cut into tiles of\nmixed sizes: big ones, small ones, flat strips.\nAbout every 30 seconds the tiles loosen, fly towards you and\npast you, float scattered in the dark and come back together.\nIn silence it only loosens a little and the tiles breathe; the\nlouder, the further it breaks; every beat cracks it."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 0
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op33",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": "Every frame"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 388
+    },
+    "hasArea": true,
+    "comment_title": "Every frame",
+    "title": "Every frame",
+    "area": {
+     "w": 480,
+     "h": 400,
+     "id": "area0"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op34",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "The sound"
+    },
+    {
+     "name": "text",
+     "value": "The level decides how far the picture breaks (shatter is the\npart that stays in silence) and how far the loose tiles drift\napart.\nEach beat knocks the tiles towards the camera, each group by its\nown amount: the picture cracks for a moment, and the rims of\nloose tiles flash.\nAudioAnalyzer_v2 measures the input every frame. level: loudness\nx gain, smoothed (lesson 06). bass: the band at ~100 Hz.\nbeat: 1 when the bass jumps above its own average + threshold\n(lesson 07), falling to 0 in half a second.\nThe spectrum goes to the GPU as a texture (lesson 08). gain and\nthreshold are SEL controls: set them at the sound check."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 938
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op35",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": ""
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 888
+    },
+    "hasArea": true,
+    "comment_title": " ",
+    "title": "",
+    "area": {
+     "w": 1160,
+     "h": 1552,
+     "id": "area1"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op36",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "Logo or text"
+    },
+    {
+     "name": "text",
+     "value": "Both go into the shader; its switch useText (SEL) picks one. The\nlogo is an image control in SEL (its alpha is the shape),\nthe text a text control. FontFile loads the font; TextTexture_v6\ndraws the text into a texture when it is triggered."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 2590
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op37",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": ""
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 2540
+    },
+    "hasArea": true,
+    "comment_title": " ",
+    "title": "",
+    "area": {
+     "w": 1160,
+     "h": 574,
+     "id": "area2"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op38",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "The shader"
+    },
+    {
+     "name": "text",
+     "value": "picture() is the source image: eye() draws an eye from noise\n(fibres of the iris, white, lids, skin), the mark goes on top\nwith a soft shadow.\ntileAt() cuts the plane into tiles of mixed sizes. main() is the\n3D: eight groups of tiles, each at its own depth d; a pixel p\nsees p * d on a group's plane.\nFor each group: which tile is there, does it belong to the\ngroup, is the pixel inside it (shrinking, vanishing), and what\npiece of the picture does it show.\nThen the groups are painted far to near. Controls: speed (the\ncycle, ~32 s at 1, and the flight), tiles (rows of the grid),\nshatter (how far it breaks in silence),\nsize (the mark), colA (the iris), rim (glowing edges and the few\nglowing tiles), bg. Cost: eight tile look-ups per pixel and the\npicture once per tile hit (usually one or two)."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1310,
+     "y": 2590
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op39",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": ""
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1260,
+     "y": 2540
+    },
+    "hasArea": true,
+    "comment_title": " ",
+    "title": "",
+    "area": {
+     "w": 740,
+     "h": 860,
+     "id": "area3"
+    }
+   }
+  }
+ ],
+ "settings": {}
+}
