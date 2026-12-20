@@ -5,15 +5,19 @@
 import { currentState } from "./link.ts";
 import { bankOf, showBank } from "./banks.ts";
 
-/** no scroll events for this long (ms): it has come to rest (where the browser has no "scrollend") */
-const REST_MS = 120;
-const SCROLLEND = "onscrollend" in window;
+/** no scroll events for this long (ms): it has come to rest (sooner where the browser says "scrollend") */
+const REST_MS = 150;
 
 /** the scroller of the grid built last */
 let pages: HTMLElement | null = null;
-/** it moves: by a finger, or towards a bank shown otherwise */
-let moving = false;
+/** the last scroll event (ms; performance.now) */
+let scrolled = -Infinity;
 let rest = 0;
+
+/** It moves: scroll events keep coming (a finger, the motion after it, or a slide to a bank shown otherwise). */
+function moving(): boolean {
+  return performance.now() - scrolled < REST_MS;
+}
 
 function activeMe() {
   const state = currentState();
@@ -35,7 +39,7 @@ function position(el: HTMLElement): number {
 function highlight(at: number, shown: number): void {
   document.querySelectorAll<HTMLElement>("#grid .head .bankb").forEach((button, k) => {
     button.classList.toggle("on", k === shown);
-    button.classList.toggle("near", moving);
+    button.classList.toggle("near", at !== shown);
     button.style.setProperty("--near", String(Math.max(0, 1 - Math.abs(k - at))));
   });
 }
@@ -43,22 +47,24 @@ function highlight(at: number, shown: number): void {
 /** The grid was built (grid.ts): its scroller at bank `shown`. */
 export function builtPages(el: HTMLElement, shown: number): void {
   pages = el;
-  moving = false;
+  scrolled = -Infinity;
   el.scrollLeft = shown * stride(el);
   el.addEventListener("scroll", () => {
-    moving = true;
+    scrolled = performance.now();
     highlight(position(el), bankOf(activeMe()));
     clearTimeout(rest);
-    if (!SCROLLEND) rest = setTimeout(settled, REST_MS);
+    rest = setTimeout(settled, REST_MS);
   });
-  if (SCROLLEND) el.addEventListener("scrollend", settled);
+  el.addEventListener("scrollend", () => {
+    scrolled = -Infinity;
+    settled();
+  });
 }
 
 /** It has come to rest: the bank there is shown. */
 function settled(): void {
   clearTimeout(rest);
-  if (!pages || !moving) return;
-  moving = false;
+  if (!pages) return;
   const at = Math.round(position(pages));
   if (at !== bankOf(activeMe())) showBank(at);
   else highlight(at, at);
@@ -66,14 +72,13 @@ function settled(): void {
 
 /** Each state (main.ts): a bank shown otherwise scrolls there; not while the scroller moves. */
 export function syncPages(): void {
-  if (!pages || moving) return;
+  if (!pages || moving()) return;
   const shown = bankOf(activeMe());
   if (Math.round(position(pages)) !== shown) {
-    moving = true;
     pages.scrollTo({ left: shown * stride(pages), behavior: "smooth" });
   }
   highlight(shown, shown);
 }
 
 // another width: the same bank in view
-addEventListener("resize", () => pages && !moving && (pages.scrollLeft = bankOf(activeMe()) * stride(pages)));
+addEventListener("resize", () => pages && !moving() && (pages.scrollLeft = bankOf(activeMe()) * stride(pages)));

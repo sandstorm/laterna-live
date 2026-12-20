@@ -2902,11 +2902,13 @@ function renderStrip(s) {
 }
 
 // src/ui/operate/pages.ts
-var REST_MS = 120;
-var SCROLLEND = "onscrollend" in window;
+var REST_MS = 150;
 var pages = null;
-var moving = false;
+var scrolled = -Infinity;
 var rest = 0;
+function moving() {
+  return performance.now() - scrolled < REST_MS;
+}
 function activeMe() {
   const state2 = currentState();
   return state2.mes[state2.activeMe];
@@ -2921,40 +2923,41 @@ function position(el) {
 function highlight(at, shown) {
   document.querySelectorAll("#grid .head .bankb").forEach((button, k) => {
     button.classList.toggle("on", k === shown);
-    button.classList.toggle("near", moving);
+    button.classList.toggle("near", at !== shown);
     button.style.setProperty("--near", String(Math.max(0, 1 - Math.abs(k - at))));
   });
 }
 function builtPages(el, shown) {
   pages = el;
-  moving = false;
+  scrolled = -Infinity;
   el.scrollLeft = shown * stride(el);
   el.addEventListener("scroll", () => {
-    moving = true;
+    scrolled = performance.now();
     highlight(position(el), bankOf(activeMe()));
     clearTimeout(rest);
-    if (!SCROLLEND) rest = setTimeout(settled, REST_MS);
+    rest = setTimeout(settled, REST_MS);
   });
-  if (SCROLLEND) el.addEventListener("scrollend", settled);
+  el.addEventListener("scrollend", () => {
+    scrolled = -Infinity;
+    settled();
+  });
 }
 function settled() {
   clearTimeout(rest);
-  if (!pages || !moving) return;
-  moving = false;
+  if (!pages) return;
   const at = Math.round(position(pages));
   if (at !== bankOf(activeMe())) showBank(at);
   else highlight(at, at);
 }
 function syncPages() {
-  if (!pages || moving) return;
+  if (!pages || moving()) return;
   const shown = bankOf(activeMe());
   if (Math.round(position(pages)) !== shown) {
-    moving = true;
     pages.scrollTo({ left: shown * stride(pages), behavior: "smooth" });
   }
   highlight(shown, shown);
 }
-addEventListener("resize", () => pages && !moving && (pages.scrollLeft = bankOf(activeMe()) * stride(pages)));
+addEventListener("resize", () => pages && !moving() && (pages.scrollLeft = bankOf(activeMe()) * stride(pages)));
 
 // src/ui/operate/grid.ts
 function selectPressed(id) {
@@ -3202,13 +3205,13 @@ function dragTile(ev, me, scene, from2) {
   }));
   const placeAt = (p) => places.find((place) => place.bank === p.bank && place.column === p.column);
   const scrollTop = box.scrollTop;
-  const scrolled = () => box.scrollTop - scrollTop;
+  const scrolled2 = () => box.scrollTop - scrollTop;
   let ghost = null;
   let hole = null;
   let to;
   drag = { id: scene.id };
   const target = (pointer) => {
-    const y = pointer.clientY + scrolled();
+    const y = pointer.clientY + scrolled2();
     const first = places[0].rect;
     const last = places.at(-1).rect;
     if (y >= first.top - 8 && y <= last.bottom + 4 && pointer.clientX >= first.left - 8 && pointer.clientX <= last.right + 8) {
@@ -3226,7 +3229,7 @@ function dragTile(ev, me, scene, from2) {
     hole.hidden = !to || !now;
     if (to) {
       const r = placeAt(to).rect;
-      Object.assign(hole.style, { left: r.left + "px", top: r.top - scrolled() + "px", width: r.width + "px", height: r.height + "px" });
+      Object.assign(hole.style, { left: r.left + "px", top: r.top - scrolled2() + "px", width: r.width + "px", height: r.height + "px" });
     }
     const free = [];
     (now ?? old).forEach(
