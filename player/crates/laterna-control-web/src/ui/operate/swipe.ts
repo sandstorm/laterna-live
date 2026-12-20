@@ -58,10 +58,10 @@ function span(g: HTMLElement): number {
   return g.clientWidth + GAP;
 }
 
-/** the banks beside the shown one while a drag lasts: the previous and the next */
+/** the banks beside the shown one, out of sight until a drag: the previous and the next */
 let sides: { prev: Side | null; next: Side | null } | null = null;
 type Side = { n: number; pane: HTMLElement };
-/** taking the sides away once the columns are back */
+/** the end of a slide to another bank */
 let ending = 0;
 /** a slide to another bank that has not ended: a new drag ends it at once */
 let arriving: (() => void) | null = null;
@@ -78,14 +78,22 @@ function side(g: HTMLElement, n: number | null): Side | null {
   return { n, pane };
 }
 
-/** The banks beside the shown one, from the start of a drag on. */
+/** The banks beside the shown one, drawn out of sight as soon as the grid is (a drag finds them ready, their pictures
+ *  loaded); none where the columns do not fit (they scroll instead). */
+function prepare(): void {
+  const g = grid();
+  const fits = allFit();
+  wrap()?.classList.toggle("fits", fits);
+  if (!fits) return end();
+  if (!sides && g) sides = { prev: side(g, neighbour(-1)), next: side(g, neighbour(1)) };
+  place(0, true);
+}
+
+/** A drag starts: a slide still running ends at once. */
 function begin(): void {
   clearTimeout(ending);
   arriving?.();
-  const g = grid();
-  if (sides || !g) return;
-  sides = { prev: side(g, neighbour(-1)), next: side(g, neighbour(1)) };
-  place(0, true);
+  if (!sides) prepare();
 }
 
 function end(): void {
@@ -123,7 +131,6 @@ function release(dx: number, speed: number, far = false): void {
   const to = far || Math.abs(dx) > g.clientWidth * FAR || Math.abs(speed) > FLICK ? neighbour(step) : null;
   if (to !== null) return slideTo(to, step);
   place(0, false);
-  ending = setTimeout(end, SLIDE_MS);
 }
 
 /** Slides bank `to` in from the side of `step` (1: from the right), then shows it. */
@@ -162,7 +169,7 @@ export function arrivedCells(n: number): HTMLElement[] | null {
 /** The grid was built (grid.ts). */
 export function builtGrid(): void {
   end();
-  wrap()?.classList.toggle("fits", allFit());
+  prepare();
 }
 
 /** The bank row while a drag lasts: the yellow goes over from the shown bank to the one coming in; `progress`: the drag, in widths. */
@@ -176,7 +183,7 @@ function highlight(progress: number): void {
   });
 }
 
-addEventListener("resize", () => wrap()?.classList.toggle("fits", allFit()));
+addEventListener("resize", () => !press && !wheel && !arriving && prepare());
 
 // --- a finger or the mouse on the grid
 

@@ -2948,13 +2948,18 @@ function side(g, n) {
   wrap().append(pane);
   return { n, pane };
 }
+function prepare() {
+  const g = grid();
+  const fits = allFit();
+  wrap()?.classList.toggle("fits", fits);
+  if (!fits) return end();
+  if (!sides && g) sides = { prev: side(g, neighbour(-1)), next: side(g, neighbour(1)) };
+  place(0, true);
+}
 function begin() {
   clearTimeout(ending);
   arriving?.();
-  const g = grid();
-  if (sides || !g) return;
-  sides = { prev: side(g, neighbour(-1)), next: side(g, neighbour(1)) };
-  place(0, true);
+  if (!sides) prepare();
 }
 function end() {
   sides?.prev?.pane.remove();
@@ -2985,7 +2990,6 @@ function release(dx, speed, far = false) {
   const to = far || Math.abs(dx) > g.clientWidth * FAR || Math.abs(speed) > FLICK ? neighbour(step) : null;
   if (to !== null) return slideTo(to, step);
   place(0, false);
-  ending = setTimeout(end, SLIDE_MS);
 }
 function slideTo(to, step) {
   begin();
@@ -3016,7 +3020,7 @@ function arrivedCells(n) {
 }
 function builtGrid() {
   end();
-  wrap()?.classList.toggle("fits", allFit());
+  prepare();
 }
 function highlight(progress) {
   const filled = filledBanks();
@@ -3027,7 +3031,7 @@ function highlight(progress) {
     button.style.setProperty("--near", String(k < 0 ? 0 : Math.max(0, 1 - Math.abs(k - at))));
   });
 }
-addEventListener("resize", () => wrap()?.classList.toggle("fits", allFit()));
+addEventListener("resize", () => !press && !wheel && !arriving && prepare());
 var press = null;
 document.addEventListener("pointerdown", (ev) => {
   if (arranging || !ev.isPrimary || ev.button !== 0 || !ev.target.closest?.("#grid .gridwrap") || !allFit()) return;
