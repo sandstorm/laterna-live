@@ -103,10 +103,38 @@ function selButtons(bank: Bank): HTMLElement[] {
 /** the visible PVW buttons of the bank, in order (keys 1-9) */
 export let sceneOrder: number[] = [];
 
-/** Builds the grid of ME `me`'s shown bank: the banks, SEL, DSK 1..n, PGM, PVW (the rows of the APC). */
-export function buildGrid(me: Me): void {
+/** The visible PVW buttons of a bank, in order (keys 1-9). */
+function orderOf(me: Me, bank: Bank): number[] {
+  const scenes = currentState().scenes;
+  return bank.filter((i): i is number => i !== null && visible(arrangement(), me, "pvw", scenes[i]));
+}
+
+/** A bank's cells under the bank row: SEL, DSK 1..n, PGM, PVW. They slide when the bank changes (swipe.ts). */
+export function bankCells(me: Me, bank: Bank): HTMLElement[] {
   const shown = arrangement();
   const scenes = currentState().scenes;
+  const rows = rowsOf(me);
+  const order = orderOf(me, bank);
+  const cells = selButtons(bank);
+  for (const row of rows) {
+    // a gap between the DSK rows and PGM
+    if (row === "pgm" && rows[0] !== "pgm") for (let k = 0; k < bank.length; k++) cells.push(html`<div class="rowgap"></div>`);
+    for (const i of bank) {
+      if (i === null || !visible(shown, me, row, scenes[i])) {
+        cells.push(html`<div class="cell"><div class="empty"></div></div>`);
+        continue;
+      }
+      const n = order.indexOf(i) + 1;
+      const numbered = !isDskRow(row) && n > 0 && n <= 9;
+      cells.push(html`<div class="cell">${sceneButton(scenes[i], row, numbered ? n : undefined)}</div>`);
+    }
+  }
+  for (const cell of cells) cell.classList.add("slides");
+  return cells;
+}
+
+/** Builds the grid of ME `me`'s shown bank: the banks, SEL, DSK 1..n, PGM, PVW (the rows of the APC). */
+export function buildGrid(me: Me): void {
   const rows = rowsOf(me);
   const banks = banksOf(me);
   const cols = columnsOf(me);
@@ -116,27 +144,16 @@ export function buildGrid(me: Me): void {
 
   const tracks = ["34px", "5px", "42px"];
   const labels = [html`<div class="rl">BANK</div>`, html`<div class="rule"></div>`, html`<div class="rl sel">SEL</div>`];
-  const cells = [...bankButtons(me, banks, cols), html`<div class="rule all"></div>`, ...selButtons(bank)];
-  sceneOrder = bank.filter((i): i is number => i !== null && visible(shown, me, "pvw", scenes[i]));
+  sceneOrder = orderOf(me, bank);
   for (const row of rows) {
-    // a gap between the DSK rows and PGM
     if (row === "pgm" && rows[0] !== "pgm") {
-      for (let k = 0; k < cols; k++) cells.push(html`<div class="rowgap"></div>`);
       labels.push(html`<div class="rowgap"></div>`);
       tracks.push("4px");
     }
     labels.push(html`<div class="rl">${rowLabel(row)}</div>`);
     tracks.push(isDskRow(row) ? "calc(48px * var(--rows, 1))" : "calc(76px * var(--rows, 1))"); // divider.ts
-    for (const i of bank) {
-      if (i === null || !visible(shown, me, row, scenes[i])) {
-        cells.push(html`<div class="cell"><div class="empty"></div></div>`);
-        continue;
-      }
-      const n = sceneOrder.indexOf(i) + 1;
-      const numbered = !isDskRow(row) && n > 0 && n <= 9;
-      cells.push(html`<div class="cell">${sceneButton(scenes[i], row, numbered ? n : undefined)}</div>`);
-    }
   }
+  const cells = [...bankButtons(me, banks, cols), html`<div class="rule all"></div>`, ...bankCells(me, bank)];
 
   const grid = html`<div class="grid" style=${{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, minWidth: `${cols * 78 - 6}px`, gridTemplateRows: tracks.join(" ") }}>
     ${cells}
@@ -144,8 +161,6 @@ export function buildGrid(me: Me): void {
   const wrap = html`<div class="gridwrap">${grid}</div>`;
   byId("labels").style.gridTemplateRows = tracks.join(" ");
   byId("labels").replaceChildren(...labels);
-  // what follows the bank row slides when the bank changes (swipe.ts)
-  for (const cell of [...grid.children].slice(cols + 1)) cell.classList.add("slides");
   byId("grid").replaceChildren(wrap, html`<div class="bankdots" id="bankdots"></div>`);
   wrap.scrollLeft = scrolled;
   builtGrid();

@@ -14,9 +14,9 @@ var html = Object.assign(hypertext(renderHtml, (fragment2) => {
     return null;
   if (fragment2.firstChild === fragment2.lastChild)
     return fragment2.removeChild(fragment2.firstChild);
-  const span = document.createElement("span");
-  span.appendChild(fragment2);
-  return span;
+  const span2 = document.createElement("span");
+  span2.appendChild(fragment2);
+  return span2;
 }), { fragment: hypertext(renderHtml, (fragment2) => fragment2) });
 var svg = Object.assign(hypertext(renderSvg, (g) => {
   if (g.firstChild === null)
@@ -717,8 +717,8 @@ function isAttributeString(input) {
   }
   return true;
 }
-function lower(input, start2, end2) {
-  return input.slice(start2, end2).toLowerCase();
+function lower(input, start2, end3) {
+  return input.slice(start2, end3).toLowerCase();
 }
 function setAttribute(node, name, value) {
   if (node.namespaceURI === NS_SVG) {
@@ -2410,27 +2410,27 @@ function animationEditor(id, param, at) {
     return fragment`<h4>sound</h4>${segment(BANDS, f.band, (v) => f.band = v)}
       <h4>it moves</h4>${segment(hits, f.each, (v) => f.each = v)}`;
   };
-  const colourEnd = (f, end2) => {
-    const color = f[end2];
+  const colourEnd = (f, end3) => {
+    const color = f[end3];
     const pick = (ev) => {
-      f[end2] = fromHex(ev.target.value, color[3]);
+      f[end3] = fromHex(ev.target.value, color[3]);
       save();
     };
-    return fragment`<span>${end2}</span><input type="color" value=${toHex(color)} oninput=${pick}>`;
+    return fragment`<span>${end3}</span><input type="color" value=${toHex(color)} oninput=${pick}>`;
   };
-  const numberEnd = (f, end2) => {
-    const label = html2`<span>${end2} ${formatValue(f[end2])}</span>`;
+  const numberEnd = (f, end3) => {
+    const label = html2`<span>${end3} ${formatValue(f[end3])}</span>`;
     const slid = (v) => {
-      label.textContent = `${end2} ${formatValue(v)}`;
-      f[end2] = v;
+      label.textContent = `${end3} ${formatValue(v)}`;
+      f[end3] = v;
       save();
     };
-    return fragment`${label}${numberInput(range.min, range.max, f[end2], slid)}`;
+    return fragment`${label}${numberInput(range.min, range.max, f[end3], slid)}`;
   };
   const animationChoices = (f) => {
     const steps = f.mode === "beat" ? f.curve === "random" || f.curve === "randomColor" : f.each !== "level";
     const anyColourChosen = (f.mode === "beat" ? f.curve : f.each) === "randomColor";
-    const ends = ["from", "to"].map((end2) => isColor ? colourEnd(f, end2) : numberEnd(f, end2));
+    const ends = ["from", "to"].map((end3) => isColor ? colourEnd(f, end3) : numberEnd(f, end3));
     return fragment`${f.mode === "beat" ? beatChoices(f) : soundChoices(f)}
       ${steps ? fragment`<h4>change</h4>${segment([[false, "hard"], [true, "soft"]], !!f.soft, (v) => f.soft = v)}` : null}
       ${!anyColourChosen || !steps ? fragment`<h4>between</h4><div class="ends">${ends}</div>` : null}`;
@@ -2905,9 +2905,10 @@ function renderStrip(s) {
 var FAR = 0.2;
 var FAR_TRACKPAD = 120;
 var FLICK = 0.45;
-var DRAG = 10;
+var DRAG = 6;
 var RUBBER = 0.25;
 var SLIDE_MS = 200;
+var GAP = 6;
 function activeMe() {
   const state2 = currentState();
   return state2.mes[state2.activeMe];
@@ -2928,52 +2929,88 @@ function wrap() {
 }
 function allFit() {
   const w = wrap();
-  return !!w && w.scrollWidth <= w.clientWidth + 2;
+  const g = grid();
+  return !!w && !!g && g.offsetWidth <= w.clientWidth + 2;
 }
-function place(g, dx, moving) {
-  g.classList.toggle("moving", moving);
-  g.style.setProperty("--swipe", `${dx}px`);
-  dots(dx / g.clientWidth);
+function span(g) {
+  return g.clientWidth + GAP;
 }
-function follow(dx) {
+var sides = null;
+var ending = 0;
+var arriving = null;
+function side(g, n) {
+  if (n === null) return null;
+  const pane = g.cloneNode(false);
+  pane.className = "grid beside moving";
+  const above = g.querySelectorAll(":scope > :not(.slides)").length;
+  for (let k = 0; k < above; k++) pane.append(html2`<div></div>`);
+  pane.append(...bankCells(activeMe(), banksOf(activeMe())[n]));
+  wrap().append(pane);
+  return { n, pane };
+}
+function begin() {
+  clearTimeout(ending);
+  arriving?.();
+  const g = grid();
+  if (sides || !g) return;
+  sides = { prev: side(g, neighbour(-1)), next: side(g, neighbour(1)) };
+  place(0, true);
+}
+function end() {
+  sides?.prev?.pane.remove();
+  sides?.next?.pane.remove();
+  sides = null;
+}
+function place(dx, moving) {
   const g = grid();
   if (!g) return;
-  place(g, neighbour(dx < 0 ? 1 : -1) === null ? dx * RUBBER : dx, true);
+  const set = (el, x) => {
+    el?.classList.toggle("moving", moving);
+    el?.style.setProperty("--swipe", `${x}px`);
+  };
+  set(g, dx);
+  set(sides?.prev?.pane, dx - span(g));
+  set(sides?.next?.pane, dx + span(g));
+  dots(dx / span(g));
 }
-var leaving = null;
+function follow(dx) {
+  begin();
+  const toward = dx < 0 ? sides?.next : sides?.prev;
+  place(toward ? dx : dx * RUBBER, true);
+}
 function release(dx, speed, far = false) {
   const g = grid();
   if (!g) return;
   const step = dx < 0 ? 1 : -1;
   const to = far || Math.abs(dx) > g.clientWidth * FAR || Math.abs(speed) > FLICK ? neighbour(step) : null;
-  if (to === null) return place(g, 0, false);
-  slideTo(to, step, dx);
+  if (to !== null) return slideTo(to, step);
+  place(0, false);
+  ending = setTimeout(end, SLIDE_MS);
 }
-function slideTo(to, step, from2 = 0) {
+function slideTo(to, step) {
+  begin();
   const g = grid();
-  if (g) {
-    const columns2 = g.cloneNode(true);
-    columns2.classList.add("leaving");
-    leaving = { from: from2, step, columns: columns2 };
+  if (!g || !sides) return;
+  const key = step > 0 ? "next" : "prev";
+  if (sides[key]?.n !== to) {
+    sides[key]?.pane.remove();
+    sides[key] = side(g, to);
+    place(Number(g.style.getPropertyValue("--swipe").replace("px", "")) || 0, true);
+    void g.offsetWidth;
   }
-  showBank(to);
+  place(-step * span(g), false);
+  arriving = () => {
+    arriving = null;
+    clearTimeout(ending);
+    end();
+    showBank(to);
+  };
+  ending = setTimeout(arriving, SLIDE_MS);
 }
 function builtGrid() {
+  end();
   dots(0);
   wrap()?.classList.toggle("fits", allFit());
-  const g = grid();
-  const w = wrap();
-  if (!leaving || !g || !w) return;
-  const { from: from2, step, columns: columns2 } = leaving;
-  leaving = null;
-  const width = g.clientWidth;
-  w.append(columns2);
-  place(columns2, from2, true);
-  place(g, from2 + step * width, true);
-  void g.offsetWidth;
-  place(columns2, from2 - step * width, false);
-  place(g, 0, false);
-  setTimeout(() => columns2.remove(), SLIDE_MS);
 }
 function dots(progress) {
   const box = document.getElementById("bankdots");
@@ -3119,9 +3156,32 @@ function selButtons(bank) {
   });
 }
 var sceneOrder = [];
-function buildGrid(me) {
+function orderOf(me, bank) {
+  const scenes = currentState().scenes;
+  return bank.filter((i) => i !== null && visible(arrangement(), me, "pvw", scenes[i]));
+}
+function bankCells(me, bank) {
   const shown = arrangement();
   const scenes = currentState().scenes;
+  const rows2 = rowsOf(me);
+  const order = orderOf(me, bank);
+  const cells = selButtons(bank);
+  for (const row of rows2) {
+    if (row === "pgm" && rows2[0] !== "pgm") for (let k = 0; k < bank.length; k++) cells.push(html2`<div class="rowgap"></div>`);
+    for (const i of bank) {
+      if (i === null || !visible(shown, me, row, scenes[i])) {
+        cells.push(html2`<div class="cell"><div class="empty"></div></div>`);
+        continue;
+      }
+      const n = order.indexOf(i) + 1;
+      const numbered = !isDskRow(row) && n > 0 && n <= 9;
+      cells.push(html2`<div class="cell">${sceneButton(scenes[i], row, numbered ? n : void 0)}</div>`);
+    }
+  }
+  for (const cell of cells) cell.classList.add("slides");
+  return cells;
+}
+function buildGrid(me) {
   const rows2 = rowsOf(me);
   const banks = banksOf(me);
   const cols = columnsOf(me);
@@ -3130,33 +3190,22 @@ function buildGrid(me) {
   byId("strip").style.setProperty("--cols", String(cols));
   const tracks = ["34px", "5px", "42px"];
   const labels = [html2`<div class="rl">BANK</div>`, html2`<div class="rule"></div>`, html2`<div class="rl sel">SEL</div>`];
-  const cells = [...bankButtons(me, banks, cols), html2`<div class="rule all"></div>`, ...selButtons(bank)];
-  sceneOrder = bank.filter((i) => i !== null && visible(shown, me, "pvw", scenes[i]));
+  sceneOrder = orderOf(me, bank);
   for (const row of rows2) {
     if (row === "pgm" && rows2[0] !== "pgm") {
-      for (let k = 0; k < cols; k++) cells.push(html2`<div class="rowgap"></div>`);
       labels.push(html2`<div class="rowgap"></div>`);
       tracks.push("4px");
     }
     labels.push(html2`<div class="rl">${rowLabel(row)}</div>`);
     tracks.push(isDskRow(row) ? "calc(48px * var(--rows, 1))" : "calc(76px * var(--rows, 1))");
-    for (const i of bank) {
-      if (i === null || !visible(shown, me, row, scenes[i])) {
-        cells.push(html2`<div class="cell"><div class="empty"></div></div>`);
-        continue;
-      }
-      const n = sceneOrder.indexOf(i) + 1;
-      const numbered = !isDskRow(row) && n > 0 && n <= 9;
-      cells.push(html2`<div class="cell">${sceneButton(scenes[i], row, numbered ? n : void 0)}</div>`);
-    }
   }
+  const cells = [...bankButtons(me, banks, cols), html2`<div class="rule all"></div>`, ...bankCells(me, bank)];
   const grid2 = html2`<div class="grid" style=${{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, minWidth: `${cols * 78 - 6}px`, gridTemplateRows: tracks.join(" ") }}>
     ${cells}
   </div>`;
   const wrap2 = html2`<div class="gridwrap">${grid2}</div>`;
   byId("labels").style.gridTemplateRows = tracks.join(" ");
   byId("labels").replaceChildren(...labels);
-  for (const cell of [...grid2.children].slice(cols + 1)) cell.classList.add("slides");
   byId("grid").replaceChildren(wrap2, html2`<div class="bankdots" id="bankdots"></div>`);
   wrap2.scrollLeft = scrolled;
   builtGrid();
@@ -3354,10 +3403,10 @@ function dragTile(ev, me, scene, from2) {
     to = now;
     preview();
   };
-  const end2 = (pointer) => {
+  const end3 = (pointer) => {
     document.removeEventListener("pointermove", move);
-    document.removeEventListener("pointerup", end2);
-    document.removeEventListener("pointercancel", end2);
+    document.removeEventListener("pointerup", end3);
+    document.removeEventListener("pointercancel", end3);
     document.body.classList.remove("dragging");
     stock.classList.remove("over");
     drag = null;
@@ -3373,8 +3422,8 @@ function dragTile(ev, me, scene, from2) {
     else redraw();
   };
   document.addEventListener("pointermove", move);
-  document.addEventListener("pointerup", end2);
-  document.addEventListener("pointercancel", end2);
+  document.addEventListener("pointerup", end3);
+  document.addEventListener("pointercancel", end3);
 }
 
 // src/ui/operate/arrange.ts
@@ -3779,12 +3828,12 @@ bar.addEventListener("pointerdown", (ev) => {
 bar.addEventListener("pointermove", (ev) => {
   if (from) setRows(from.rows + (ev.clientY - from.y) / from.per);
 });
-var end = () => {
+var end2 = () => {
   from = null;
   bar.classList.remove("on");
 };
-bar.addEventListener("pointerup", end);
-bar.addEventListener("pointercancel", end);
+bar.addEventListener("pointerup", end2);
+bar.addEventListener("pointercancel", end2);
 bar.addEventListener("dblclick", () => setRows(1));
 
 // src/ui/operate/main.ts

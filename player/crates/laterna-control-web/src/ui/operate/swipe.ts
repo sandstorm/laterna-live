@@ -5,6 +5,7 @@ import { html } from "../common.ts";
 import { currentState } from "./link.ts";
 import { banksOf, bankOf, showBank } from "./banks.ts";
 import { arranging } from "./view.ts";
+import { bankCells } from "./grid.ts";
 
 /** dragged this part of the width: the next bank */
 const FAR = 0.2;
@@ -13,11 +14,13 @@ const FAR_TRACKPAD = 120;
 /** let go this fast (px/ms): the next bank, however short */
 const FLICK = 0.45;
 /** this far (px), and more sideways than up or down, a press is a drag */
-const DRAG = 10;
+const DRAG = 6;
 /** where there is no bank, the columns move only this part of the way */
 const RUBBER = 0.25;
 /** the slide, as in grid.css */
 const SLIDE_MS = 200;
+/** the gap between columns, as in grid.css */
+const GAP = 6;
 
 function activeMe() {
   const state = currentState();
@@ -46,25 +49,71 @@ function wrap(): HTMLElement | null {
 
 function allFit(): boolean {
   const w = wrap();
-  return !!w && w.scrollWidth <= w.clientWidth + 2;
+  const g = grid();
+  return !!w && !!g && g.offsetWidth <= w.clientWidth + 2;
 }
 
-/** The columns `dx` px aside, as the finger has them (`moving`: no transition). */
-function place(g: HTMLElement, dx: number, moving: boolean): void {
-  g.classList.toggle("moving", moving);
-  g.style.setProperty("--swipe", `${dx}px`);
-  dots(dx / g.clientWidth);
+/** The grid's columns are a bank this far apart (px): its width and the gap between columns. */
+function span(g: HTMLElement): number {
+  return g.clientWidth + GAP;
+}
+
+/** the banks beside the shown one while a drag lasts: the previous and the next */
+let sides: { prev: Side | null; next: Side | null } | null = null;
+type Side = { n: number; pane: HTMLElement };
+/** taking the sides away once the columns are back */
+let ending = 0;
+/** a slide to another bank that has not ended: a new drag ends it at once */
+let arriving: (() => void) | null = null;
+
+/** Bank `n`'s columns in a copy of the grid's frame, beside the shown bank. */
+function side(g: HTMLElement, n: number | null): Side | null {
+  if (n === null) return null;
+  const pane = g.cloneNode(false) as HTMLElement;
+  pane.className = "grid beside moving";
+  const above = g.querySelectorAll(":scope > :not(.slides)").length; // the bank row and its rule stay
+  for (let k = 0; k < above; k++) pane.append(html`<div></div>`);
+  pane.append(...bankCells(activeMe(), banksOf(activeMe())[n]));
+  wrap()!.append(pane);
+  return { n, pane };
+}
+
+/** The banks beside the shown one, from the start of a drag on. */
+function begin(): void {
+  clearTimeout(ending);
+  arriving?.();
+  const g = grid();
+  if (sides || !g) return;
+  sides = { prev: side(g, neighbour(-1)), next: side(g, neighbour(1)) };
+  place(0, true);
+}
+
+function end(): void {
+  sides?.prev?.pane.remove();
+  sides?.next?.pane.remove();
+  sides = null;
+}
+
+/** The shown bank `dx` px aside and its neighbours beside it (`moving`: as the finger has them, no transition). */
+function place(dx: number, moving: boolean): void {
+  const g = grid();
+  if (!g) return;
+  const set = (el: HTMLElement | undefined, x: number) => {
+    el?.classList.toggle("moving", moving);
+    el?.style.setProperty("--swipe", `${x}px`);
+  };
+  set(g, dx);
+  set(sides?.prev?.pane, dx - span(g));
+  set(sides?.next?.pane, dx + span(g));
+  dots(dx / span(g));
 }
 
 /** Follows a drag of `dx` px. */
 function follow(dx: number): void {
-  const g = grid();
-  if (!g) return;
-  place(g, neighbour(dx < 0 ? 1 : -1) === null ? dx * RUBBER : dx, true);
+  begin();
+  const toward = dx < 0 ? sides?.next : sides?.prev;
+  place(toward ? dx : dx * RUBBER, true);
 }
-
-/** the columns that are leaving and where they go, when the grid is built for the next bank */
-let leaving: { from: number; step: number; columns: HTMLElement } | null = null;
 
 /** Ends a drag of `dx` px let go at `speed` px/ms: the next or previous bank, or back. */
 function release(dx: number, speed: number, far = false): void {
@@ -72,38 +121,38 @@ function release(dx: number, speed: number, far = false): void {
   if (!g) return;
   const step = dx < 0 ? 1 : -1;
   const to = far || Math.abs(dx) > g.clientWidth * FAR || Math.abs(speed) > FLICK ? neighbour(step) : null;
-  if (to === null) return place(g, 0, false);
-  slideTo(to, step, dx);
+  if (to !== null) return slideTo(to, step);
+  place(0, false);
+  ending = setTimeout(end, SLIDE_MS);
 }
 
-/** Shows bank `to`, its columns coming in from the side of `step` (1: from the right), the old ones leaving from `from` px. */
-function slideTo(to: number, step: number, from = 0): void {
+/** Slides bank `to` in from the side of `step` (1: from the right), then shows it. */
+function slideTo(to: number, step: number): void {
+  begin();
   const g = grid();
-  if (g) {
-    const columns = g.cloneNode(true) as HTMLElement;
-    columns.classList.add("leaving");
-    leaving = { from, step, columns };
+  if (!g || !sides) return;
+  const key = step > 0 ? "next" : "prev";
+  if (sides[key]?.n !== to) {
+    sides[key]?.pane.remove();
+    sides[key] = side(g, to);
+    place(Number(g.style.getPropertyValue("--swipe").replace("px", "")) || 0, true);
+    void g.offsetWidth; // from there
   }
-  showBank(to);
+  place(-step * span(g), false);
+  arriving = () => {
+    arriving = null;
+    clearTimeout(ending);
+    end();
+    showBank(to);
+  };
+  ending = setTimeout(arriving, SLIDE_MS);
 }
 
-/** The grid was built (grid.ts): the old bank's columns slide out, the new ones in. */
+/** The grid was built (grid.ts). */
 export function builtGrid(): void {
+  end();
   dots(0);
   wrap()?.classList.toggle("fits", allFit());
-  const g = grid();
-  const w = wrap();
-  if (!leaving || !g || !w) return;
-  const { from, step, columns } = leaving;
-  leaving = null;
-  const width = g.clientWidth;
-  w.append(columns);
-  place(columns, from, true);
-  place(g, from + step * width, true);
-  void g.offsetWidth; // from there
-  place(columns, from - step * width, false);
-  place(g, 0, false);
-  setTimeout(() => columns.remove(), SLIDE_MS);
 }
 
 /** The dots under the grid; `progress`: the drag, in widths. */
