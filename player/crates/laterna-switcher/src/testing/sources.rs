@@ -16,6 +16,8 @@ pub const RED: &str = "red";
 pub const GLOW: &str = "glow";
 /// Fills its frame with its second colour "colB" (at first dark green); its main colour is "colA" (red).
 pub const PAIR: &str = "pair";
+/// Fills its frame with red as strong as it hears the sound (`set_audio_level`).
+pub const HEARS: &str = "hears";
 /// Renders red and crashes in its third frame.
 pub const CRASH: &str = "crash";
 /// Its third frame takes until STUCK_GO is set.
@@ -53,6 +55,7 @@ impl SourceLoader for TestLoader {
         Ok(match file.file_name().and_then(|name| name.to_str()).unwrap_or("") {
             RED | TIMELINE => Box::new(Fill { gl: context.gl, level: 1.0, params: vec![], numbers: vec![] }),
             GLOW => Box::new(Fill { gl: context.gl, level: 0.0, params: glow_params(), numbers: vec![] }),
+            HEARS => Box::new(Hears { gl: context.gl, level: 1.0 }),
             PAIR => Box::new(Pair { gl: context.gl, second: [0.0, 0.5, 0.0, 1.0] }),
             CRASH => Box::new(Crash { gl: context.gl, frames: 0 }),
             STUCK_AT_3 => Box::new(Stuck { frames: 0 }),
@@ -105,6 +108,20 @@ impl Source for Fill {
     }
     fn number(&self, name: &str) -> Option<f64> {
         self.numbers.iter().find(|(kept, _)| kept == name).map(|(_, number)| *number)
+    }
+}
+
+struct Hears {
+    gl: gl::Gl,
+    level: f32,
+}
+
+impl Source for Hears {
+    fn frame(&mut self, _time: f64, fbo: GLuint) {
+        fill(&self.gl, fbo, self.level);
+    }
+    fn set_audio_level(&mut self, level: f32) {
+        self.level = level;
     }
 }
 

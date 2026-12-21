@@ -31,6 +31,9 @@ pub type Animations = Arc<Vec<(String, Animation)>>;
 /// the scene hears itself (0..2, 1: as it is).
 pub const AUDIO: &str = "@audio";
 
+/// How strongly the scene hears the sound before `AUDIO` (its look's `AudioGain`); no control, passed like one.
+pub(super) const AUDIO_GAIN: &str = "@audioGain";
+
 /// A frame that takes longer than this is stuck.
 pub(super) const STUCK: Duration = Duration::from_secs(3);
 

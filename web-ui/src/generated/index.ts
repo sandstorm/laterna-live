@@ -3,6 +3,7 @@ export type { AfterSong } from "./AfterSong.ts";
 export type { Animation } from "./Animation.ts";
 export type { AnimationEnd } from "./AnimationEnd.ts";
 export type { Arrangement } from "./Arrangement.ts";
+export type { AudioGain } from "./AudioGain.ts";
 export type { AutoRestart } from "./AutoRestart.ts";
 export type { Automix } from "./Automix.ts";
 export type { AutomixPicks } from "./AutomixPicks.ts";

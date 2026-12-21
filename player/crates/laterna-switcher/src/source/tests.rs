@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 
 use laterna_base_gl::{self as gl, OffscreenGlContext};
 use laterna_core::show::color_wheel::Harmony;
-use laterna_core::show::state::{Animation, Ends, FrameRateCap, RenderScale, Signal};
+use laterna_core::show::state::{Animation, AudioGain, Ends, FrameRateCap, RenderScale, Signal};
 use laterna_core::testing::{capture_log, log_lines};
 use laterna_source::ParamValue;
 use parking_lot::{Condvar, Mutex};
@@ -14,7 +14,7 @@ use crate::clock::{FrameRate, Tick};
 use crate::show::beat::Beat;
 use crate::testing::*;
 use super::frame_ring::FrameRing;
-use super::link::{STUCK, SourceState, Status, ThreadLink};
+use super::link::{AUDIO, STUCK, SourceState, Status, ThreadLink};
 use super::orphans::{join_orphans, join_within};
 use super::source_thread::SourceThread;
 
@@ -201,6 +201,28 @@ fn values_reach_the_source() {
     wait_ready(&s);
     assert_eq!(s.params().iter().map(|p| p.name.as_str()).collect::<Vec<_>>(), ["level", "tint", "on"]);
     assert_eq!(read_pixel(&gl, &s, 0, (8, 8)), [255, 0, 0, 255]);
+    drop(s);
+    join_orphans();
+}
+
+/// The scene hears the sound at its "audio" fader times its look's gain, each kept when the other changes.
+#[test]
+fn it_hears_at_its_fader_times_its_gain() {
+    let _gl = gl::TEST_LOCK.lock();
+    let gl = OffscreenGlContext::new(16, 16).unwrap();
+    let s = spawn("hears", HEARS, (16, 16), RenderScale::default(), false, &gl);
+    s.set_audio_gain(AudioGain(0.5));
+    wait_ready(&s);
+    let heard = |n| {
+        s.tick(Tick::frame(n, FrameRate::per_second(50)), FrameRateCap::default());
+        assert!(s.wait_for_frame(Instant::now() + Duration::from_secs(5)));
+        read_pixel(&gl, &s, 0, (8, 8))[0]
+    };
+    assert_eq!(heard(1), 128, "the gain alone");
+    s.set_param(AUDIO, ParamValue::Float(0.5));
+    assert_eq!(heard(2), 64, "fader and gain");
+    s.set_audio_gain(AudioGain(2.0));
+    assert_eq!(heard(3), 255, "a new gain, the fader as it was");
     drop(s);
     join_orphans();
 }

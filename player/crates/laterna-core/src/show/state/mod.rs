@@ -29,7 +29,7 @@ pub use music::{AfterSong, Music, MusicSong, MusicSongId, MUSIC_FOLDER};
 pub use on_air::{MeOnAir, OnAir};
 pub use per_frame::PerFrame;
 pub use scene_controls::{Preset, SceneControls};
-pub use scene_look::{FrameRateCap, RenderScale, Role, SceneLook};
+pub use scene_look::{AudioGain, FrameRateCap, RenderScale, Role, SceneLook};
 pub use show_state::{ShowState, VERSION};
 pub use song_folders::{linked_file, SongFolders};
 pub use sound_outputs::{ChannelOutputs, SoundOutput, SoundOutputId, SoundOutputs};

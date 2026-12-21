@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::time::SystemTime;
 
 use laterna_core::show::catalog::Catalog;
-use laterna_core::show::state::{for_source, State};
+use laterna_core::show::state::{for_source, AudioGain, State};
 use laterna_source::{Param, ParamKind, ParamValue};
 use parking_lot::Mutex;
 
@@ -50,6 +50,19 @@ impl Controls {
         }
         source.set_animations(&self.beat, self.animations_of(id));
         source.set_harmony(self.harmony(id));
+        source.set_audio_gain(self.audio_gain(id));
+    }
+
+    /// How strongly the scene `id` hears the sound before its "audio" fader (its look's).
+    fn audio_gain(&self, id: &str) -> AudioGain {
+        self.state.read(|state| state.look(id).audio_gain.unwrap_or_default())
+    }
+
+    /// The scene's look changed: where it runs, it hears the sound at its gain from the next frame on.
+    pub fn look_changed(&self, id: &str) {
+        for source in self.sources.running(id) {
+            source.set_audio_gain(self.audio_gain(id));
+        }
     }
 
     /// `value` as a source takes it (laterna-core's `for_source`: a file of the show's folder as its full path).

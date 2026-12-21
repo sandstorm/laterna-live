@@ -176,7 +176,10 @@ impl Desk {
                 Err(e) => log::warn!("new timeline: {}", e),
             },
             ShowCommand::SetArrangement { arrangement } => show.state.set_arrangement(arrangement),
-            ShowCommand::SetLook { scene, look } => show.state.set_look(scene.as_str(), look),
+            ShowCommand::SetLook { scene, look } => {
+                show.state.set_look(scene.as_str(), look);
+                show.controls.look_changed(scene.as_str());
+            }
             ShowCommand::Beat(beat) => show.controls.beat(beat),
             ShowCommand::SetSoundOutputs { outputs } => show.state.change(|state| state.clone().with_sound(outputs)),
             ShowCommand::UnlinkSongFolder { name } => self.set_song_folders(show.state.shared().song_folders().without(&name)),

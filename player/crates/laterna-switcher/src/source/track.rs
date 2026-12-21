@@ -171,6 +171,7 @@ impl TrackSource {
         let spec = SourceSpec { name: scene.id.clone(), file: scene.file, loader: self.parts.loader.clone(), size: self.size, scale, held: true };
         match SourceThread::spawn(spec, self.group.clone()) {
             Ok(source) => {
+                source.set_audio_gain(self.parts.state.read(|state| state.look(&scene.id).audio_gain.unwrap_or_default()));
                 let mut running = RunningClip { scene: clip.scene.clone(), source, params: None, sent: Values::new(), animations: Animations::new(), harmony: None, asked: None };
                 running.set(&self.parts, timeline.first_look(clip));
                 self.clips.insert(clip.id, running);

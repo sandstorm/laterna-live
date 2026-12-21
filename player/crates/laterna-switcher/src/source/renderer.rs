@@ -22,7 +22,7 @@ use crate::show::beat::{animation_value, Beat, Now};
 use crate::timing::CostMeter;
 use super::catch::catch;
 use super::frame_ring::RING;
-use super::link::{AUDIO, Animations, ThreadLink};
+use super::link::{AUDIO, AUDIO_GAIN, Animations, ThreadLink};
 use super::source_thread::SourceSpec;
 use super::thread::thread_cpu;
 
@@ -67,6 +67,8 @@ pub(super) struct Renderer {
     pub(super) palette: Option<Arc<Palette>>,
     /// how strongly the beat and the sound move it (`AUDIO`)
     pub(super) level: f64,
+    /// how strongly it hears the sound before `level` (`AUDIO_GAIN`)
+    pub(super) gain: f64,
     /// the beat's time minus the show clock's (which is even; the moment a frame gets to render is not)
     pub(super) ahead: Option<f64>,
 }
@@ -125,6 +127,7 @@ impl Renderer {
             harmony,
             palette,
             level: 1.0,
+            gain: 1.0,
             ahead: None,
         })
     }
@@ -288,12 +291,19 @@ impl Renderer {
         })
     }
 
-    /// `AUDIO` among the values set: how strongly the beat and the sound move the scene, kept and passed on.
+    /// `AUDIO` and `AUDIO_GAIN` among the values set: how strongly the beat and the sound move the scene, kept; the
+    /// source hears the sound at both (the gain does not move the values that follow the beat: it calibrates what the
+    /// scene makes of the sound itself).
     fn take_audio_level(&mut self) {
-        let Some(at) = self.vars.iter().rposition(|(name, _)| name == AUDIO) else { return };
-        self.level = self.vars[at].1.as_f64().unwrap_or(1.0);
-        self.vars.retain(|(name, _)| name != AUDIO);
-        self.source.as_mut().expect("loaded").set_audio_level(self.level as f32);
+        let last = |vars: &[(String, ParamValue)], wanted: &str| vars.iter().rev().find(|(name, _)| name == wanted).map(|(_, value)| value.as_f64().unwrap_or(1.0));
+        let (level, gain) = (last(&self.vars, AUDIO), last(&self.vars, AUDIO_GAIN));
+        if level.is_none() && gain.is_none() {
+            return;
+        }
+        self.level = level.unwrap_or(self.level);
+        self.gain = gain.unwrap_or(self.gain);
+        self.vars.retain(|(name, _)| name != AUDIO && name != AUDIO_GAIN);
+        self.source.as_mut().expect("loaded").set_audio_level((self.level * self.gain) as f32);
     }
 
     /// How fast the scene's spectrums follow the sound: the show's attack and release.
