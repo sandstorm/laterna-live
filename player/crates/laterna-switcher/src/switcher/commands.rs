@@ -5,7 +5,6 @@ use std::time::Instant;
 use std::sync::Arc;
 
 use laterna_core::api::command::{InternalCommand, MeCommand, MeId, MusicCommand, SceneId, ShowCommand, SceneCommand, TimelineCommand};
-use laterna_core::api::song_view::SongOwner;
 use laterna_core::show::config::MeName;
 use laterna_core::show::palette::{KeepsColors, Palette};
 use laterna_core::show::settings::{EditorReload, ShowMode};
@@ -14,6 +13,7 @@ use laterna_core::show::state::SongFolders;
 use crate::me::{Cmd, MeHandle};
 use super::desk::{record, Desk};
 use super::music::Did;
+use super::song_finder::SongSearch;
 
 impl Desk {
     pub(super) fn me_command(&mut self, me: usize, command: MeCommand) {
@@ -149,11 +149,11 @@ impl Desk {
         self.find_songs();
     }
 
-    /// The sound files as they are now: the timelines' and the music player's.
+    /// The sound files looked for again, on a thread: the timelines' and the music player's.
     fn find_songs(&self) {
-        let state = self.show.state.shared();
-        let music = self.music.places(self.show.catalog.root(), state.song_folders(), &*self.ports.timelines);
-        self.show.songs.set_files(self.timelines.songs(state.song_folders()).into_iter().chain([(SongOwner::Music, music)]));
+        let folders = self.show.state.shared().song_folders().clone();
+        let show = self.show.catalog.root().to_path_buf();
+        self.song_finder.find(SongSearch { show, folders, timelines: self.timelines.song_search(), music: self.music.playlist() });
     }
 
     fn set_song_folders(&self, folders: SongFolders) {

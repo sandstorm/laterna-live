@@ -20,6 +20,7 @@ use super::config::{Config, Ending, Ports};
 use super::me_slot::MeSlot;
 use super::measure::Next;
 use super::music::MusicPlayer;
+use super::song_finder::SongFinder;
 use super::operator::OperatorSettings;
 use super::routing::Routing;
 use super::show_clock::ShowClock;
@@ -54,6 +55,8 @@ pub(super) struct Desk {
     pub(super) timelines: Timelines,
     /// The show's one music player.
     pub(super) music: MusicPlayer,
+    /// Looks for the timelines' and the music player's sound files.
+    pub(super) song_finder: SongFinder,
     /// When it was last kept where they and the music are.
     pub(super) positions_kept: Instant,
     /// The routes in effect and the threads that present, shared with the threads that apply routings and run the

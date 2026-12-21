@@ -1,16 +1,14 @@
 //! `MusicPlayer`: the show's one music player while it runs: what plays, what comes next, how one song follows another. Its
 //! playlist and settings are in the show's state (`Music`); the sound, the loader and the beat read `LiveMusic`.
 
-use std::path::Path;
 use std::sync::Arc;
 
 use laterna_core::api::command::{MusicCommand, SceneId};
 use laterna_core::api::music_view::{MusicTransport, MusicView};
-use laterna_core::ports::TimelineStore;
-use laterna_core::show::state::{linked_file, AfterSong, Music, MusicSong, MusicSongId, SongFolders, State, MUSIC_FOLDER};
+use laterna_core::show::state::{linked_file, AfterSong, Music, MusicSong, MusicSongId, State};
 
 use crate::show::music::{Leaves, LiveMusic, MusicNow, MusicRun, CROSSFADE};
-use crate::show::songs::{SongPlace, Songs};
+use crate::show::songs::Songs;
 use crate::show::timelines::FADE_OUT;
 use super::timelines::SOUND_LEAD;
 
@@ -57,16 +55,9 @@ impl MusicPlayer {
         MusicPlayer { state, songs, live, playing: None, follows: None, past: vec![], chosen: None, starts: None }
     }
 
-    /// The files of its playlist: those in the `show`'s folder of music, and the linked ones.
-    pub(super) fn places(&self, show: &Path, folders: &SongFolders, store: &dyn TimelineStore) -> Vec<SongPlace> {
-        let place = |song: &MusicSong| {
-            let path = match linked_file(&song.file) {
-                Some((folder, below)) => folders.find(folder).and_then(|folder| store.linked_song(folder, below)),
-                None => store.linked_song(&show.join(MUSIC_FOLDER), &song.file),
-            };
-            SongPlace { name: song.file.clone(), path }
-        };
-        self.state.shared().music().songs().iter().map(place).collect()
+    /// The files of its playlist: in the show's folder of music, or linked (`SongSearch` finds them).
+    pub(super) fn playlist(&self) -> Vec<String> {
+        self.state.shared().music().songs().iter().map(|song: &MusicSong| song.file.clone()).collect()
     }
 
     /// Carries out `command` when the show clock is at `now`. `held_by`: the timeline on air that plays its songs; with one,

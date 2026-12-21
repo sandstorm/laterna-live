@@ -6,6 +6,8 @@ use laterna_core::testing::MemoryTimelines;
 
 use super::*;
 use crate::show::Show;
+use super::super::song_finder::SongSearch;
+use laterna_core::show::state::SongFolders;
 use crate::testing::timeline_show;
 
 const A: MusicSongId = MusicSongId(1);
@@ -33,7 +35,8 @@ impl Stage {
     /// The files as they are looked for, none of them read.
     fn find(&self) {
         let folders = SongFolders::default().with("/music/set".into()).unwrap();
-        self.show.songs.set_files([(SongOwner::Music, self.player.places(Path::new("/show"), &folders, &MemoryTimelines::default()))]);
+        let search = SongSearch { show: "/show".into(), folders, timelines: vec![], music: self.player.playlist() };
+        self.show.songs.set_files(search.places(&MemoryTimelines::default()));
     }
 
     fn change(&self, file: &str, change: impl FnOnce(&mut crate::show::songs::SongFile)) {

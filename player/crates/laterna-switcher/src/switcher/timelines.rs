@@ -6,14 +6,13 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use laterna_core::api::command::{SceneId, TimelineCommand};
-use laterna_core::api::song_view::SongOwner;
 use laterna_core::api::timeline_view::TimelineView;
 use laterna_core::ports::TimelineStore;
-use laterna_core::show::state::{linked_file, SongFolders};
+use laterna_core::show::state::linked_file;
 use laterna_core::show::timeline::{Timeline, TimelineEdit};
 
-use crate::show::songs::SongPlace;
 use crate::show::timelines::{LiveTimeline, LiveTimelines, Transport};
+use super::song_finder::TimelineSearch;
 
 pub(super) struct Timelines {
     store: Arc<dyn TimelineStore>,
@@ -80,16 +79,9 @@ impl Running {
         if song { SOUND_LEAD } else { 0.0 }
     }
 
-    /// Its sound files: those beside it, and the linked ones that it has or that can still be found.
-    fn songs(&self, folders: &SongFolders, store: &dyn TimelineStore) -> Vec<SongPlace> {
-        let used = linked_songs(&self.timeline);
-        let linked = |name: &String| {
-            let (folder, below) = linked_file(name)?;
-            let folder = folders.find(folder);
-            let path = folder.and_then(|folder| store.linked_song(folder, below));
-            (folder.is_some() || used.contains(name)).then(|| SongPlace { name: name.clone(), path })
-        };
-        store.songs(&self.file).into_iter().filter_map(SongPlace::beside).chain(self.linked.iter().filter_map(linked)).collect()
+    /// Where its sound files are looked for: beside it, and the linked ones that it has or that can still be found.
+    fn song_search(&self, scene: &SceneId) -> TimelineSearch {
+        TimelineSearch { scene: scene.clone(), file: self.file.clone(), linked: self.linked.clone(), used: linked_songs(&self.timeline) }
     }
 
     fn has_songs(&self) -> bool {
@@ -141,8 +133,8 @@ impl Timelines {
     }
 
     /// The sound files each of them can use, with those of the linked `folders`.
-    pub(super) fn songs(&self, folders: &SongFolders) -> Vec<(SongOwner, Vec<SongPlace>)> {
-        self.timelines.iter().map(|(scene, running)| (SongOwner::Timeline(scene.clone()), running.songs(folders, &*self.store))).collect()
+    pub(super) fn song_search(&self) -> Vec<TimelineSearch> {
+        self.timelines.iter().map(|(scene, running)| running.song_search(scene)).collect()
     }
 
     /// Whether one uses a sound file since the last call that it did not use before.
@@ -310,6 +302,9 @@ mod tests {
     use super::*;
     use laterna_core::testing::MemoryTimelines;
     use serde_json::json;
+    use super::super::song_finder::SongSearch;
+    use laterna_core::api::song_view::SongOwner;
+    use laterna_core::show::state::SongFolders;
 
     fn edit(scene: &str) -> TimelineCommand {
         serde_json::from_value(json!({"do": "edit", "edits": [{"do": "putClip", "target": {"me": "A"}, "clip": {"id": 1, "start": 0, "length": 8, "scene": scene}}]})).unwrap()
@@ -432,7 +427,8 @@ mod tests {
         let edit = |edit: serde_json::Value| serde_json::from_value::<TimelineCommand>(json!({"do": "edit", "edits": [edit]})).unwrap();
         let folders = SongFolders::default().with("/music/set".into()).unwrap();
         let songs = |t: &Timelines, folders: &SongFolders| {
-            let (_, songs) = t.songs(folders).into_iter().find(|(owner, _)| *owner == SongOwner::Timeline("g/show".into())).unwrap();
+            let search = SongSearch { show: "/show".into(), folders: folders.clone(), timelines: t.song_search(), music: vec![] };
+            let (_, songs) = search.places(&*store).into_iter().find(|(owner, _)| *owner == SongOwner::Timeline("g/show".into())).unwrap();
             songs.into_iter().map(|song| (song.name, song.path)).collect::<Vec<_>>()
         };
         let found = |name: &str| (name.to_string(), Some(PathBuf::from("/music").join(name)));
@@ -448,7 +444,7 @@ mod tests {
         assert_eq!(songs(&t, &SongFolders::default()), [("set/none.mp3".into(), None)], "unlinked: only what it uses, not found");
         // started again: what its songs name
         store.flush();
-        let mut again = Timelines::new(store, Default::default());
+        let mut again = Timelines::new(store.clone(), Default::default());
         again.set_scenes([(id.clone(), PathBuf::from("g/show"))].into_iter(), &BTreeMap::new());
         assert_eq!(songs(&again, &folders), [("set/none.mp3".into(), None)]);
     }

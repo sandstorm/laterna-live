@@ -18,6 +18,7 @@ mod publish;
 mod routing;
 pub mod setup;
 mod show_clock;
+mod song_finder;
 mod switcher;
 mod timelines;
 mod watchdog;
