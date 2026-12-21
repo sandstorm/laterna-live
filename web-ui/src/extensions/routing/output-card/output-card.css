@@ -1,0 +1,246 @@
+/* An output's card, with the colour of what it shows (--source-color) */
+.output-card {
+  background: var(--panel);
+  padding: 10px;
+  border: 2px solid transparent;
+  position: relative;
+}
+
+.output-card--chosen {
+  border-color: var(--light);
+}
+
+.output-card--changed {
+  box-shadow: inset 4px 0 0 var(--light);
+}
+
+.output-card--down {
+  outline: 3px solid var(--red);
+}
+
+.output-card__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.output-card__icon {
+  width: 34px;
+  height: 34px;
+  background: var(--btn-hi);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  flex: none;
+}
+
+.output-card__title {
+  font-weight: 700;
+  flex: 1;
+  min-width: 12em;
+  overflow-wrap: anywhere;
+}
+
+.output-card__what {
+  color: var(--dim);
+  font-weight: 400;
+  display: block;
+  font-size: 12px;
+}
+
+.output-card__source {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 13px;
+  padding: 4px 8px;
+  background: #000;
+}
+
+.output-card__dot {
+  width: 10px;
+  height: 10px;
+  background: var(--source-color);
+}
+
+.output-card__button {
+  min-height: 44px;
+  padding: 6px 10px;
+}
+
+.output-card__button--identify,
+.output-card__button--remove {
+  padding: 6px 12px;
+  font-weight: 700;
+}
+
+/* (it is held) */
+.output-card__button--identify {
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+
+.output-card__button--identify:active {
+  background: var(--here);
+  color: #fff;
+  box-shadow: var(--tab);
+}
+
+.output-card__button--identify:disabled {
+  opacity: .35;
+}
+
+.output-card__switch {
+  min-width: 64px;
+  min-height: 44px;
+  padding: 6px 12px;
+  font-weight: 800;
+  color: var(--dim);
+}
+
+.output-card__switch--on {
+  background: var(--here);
+  color: #fff;
+  box-shadow: var(--tab);
+}
+
+.output-card__settings {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+  align-items: center;
+  font-size: 13px;
+}
+
+.output-card__settings--fading {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+}
+
+select.output-card__menu {
+  flex: 1 1 160px;
+  max-width: 320px;
+}
+
+.output-card__option {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  min-height: 44px;
+  color: var(--dim);
+}
+
+.output-card__name {
+  flex: 1 1 160px;
+  max-width: 320px;
+}
+
+.output-card__checkbox {
+  width: 24px;
+  height: 24px;
+}
+
+.output-card--off .output-card__title,
+.output-card--off .output-card__icon,
+.output-card--off .output-card__source,
+.output-card--off .output-card__settings,
+.output-card--off .output-card__connectors {
+  opacity: .4;
+}
+
+.output-card__connectors {
+  display: flex;
+  gap: 4px;
+  margin-top: 8px;
+}
+
+.output-card__connector {
+  font: 11px/1 ui-monospace, Menlo, monospace;
+  padding: 4px 6px;
+  background: #000;
+  color: #fff;
+  border: 1px solid #666;
+}
+
+.output-card__connector--key {
+  color: #bbb;
+  border-color: #555;
+  background: #222;
+}
+
+.output-card__note {
+  color: var(--dim);
+  font-size: 12px;
+}
+
+.output-card__note--wrong {
+  color: #ff6b63;
+  font-size: 13px;
+}
+
+.output-card__down {
+  background: var(--red);
+  color: #fff;
+  font-weight: 700;
+  padding: 8px 10px;
+  margin-top: 8px;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.output-card__error {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.output-card__retry {
+  background: #fff;
+  color: #000;
+  padding: 8px 12px;
+  font-weight: 700;
+}
+
+/* an output's brightness: a light track, not the blue of a scene's controls */
+.trim {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  min-height: 44px;
+  color: var(--dim);
+}
+
+input.trim__slider {
+  --blue: var(--light);
+  --thumb: 16px;
+  flex: 1;
+  min-width: 60px;
+  max-width: 320px;
+  height: 44px;
+}
+
+input.trim__slider::-webkit-slider-thumb {
+  height: 16px;
+  margin-top: -5px;
+  border-radius: 50%;
+}
+
+input.trim__slider::-moz-range-thumb {
+  height: 16px;
+  border-radius: 50%;
+}
+
+.trim__value {
+  min-width: 3.2em;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: #ddd;
+}
+
+.trim--low .trim__value {
+  color: #f5c542;
+}

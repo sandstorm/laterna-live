@@ -1,0 +1,98 @@
+import type { Show } from "../../../core/show/show.ts";
+import type { MeEdit, Outputs, Reply, SetupMe } from "../../../generated/index.ts";
+import { getJson, postJson } from "../../../hosts/connection/connection.ts";
+import { frameRateInterruption, mesInterruption, type Situation } from "../model/mes/interruption.ts";
+import { onAirMes } from "../model/mes/on-air.ts";
+import { currentMes } from "../model/mes/me-edits.ts";
+import { withFrameRate, type Plan } from "../model/plan/plan.ts";
+import { NOT_REACHABLE, type RoutingModel } from "../model/routing-model.ts";
+import { confirmInterruption } from "./confirm.ts";
+import { MeSettings } from "./me-settings.ts";
+
+/** How often a show that starts again is looked for, and how long that may take (ms). */
+const LOOK_MS = 700;
+const LONGEST_START_MS = 60_000;
+/** The page opens on this screen again when the restart loads it anew. */
+const HERE = "#routing";
+
+/** The changes that interrupt the show: each asks first, and nothing is sent before the answer. */
+export class CrucialChanges {
+  readonly #model: RoutingModel;
+  readonly #show: Show;
+  readonly #host: HTMLElement;
+
+  /** `host`: where the dialogs are put. */
+  constructor(model: RoutingModel, show: Show, host: HTMLElement) {
+    this.#model = model;
+    this.#show = show;
+    this.#host = host;
+  }
+
+  async setFrameRate(rate: number): Promise<void> {
+    const { info, draft } = this.#model;
+    if (info && (await this.#mayRunAt(withFrameRate(draft, rate, info)))) this.#model.setFrameRate(rate);
+  }
+
+  /** Back to before the last change; that may be another frame rate. */
+  async undo(): Promise<void> {
+    const { undoPlan } = this.#model;
+    if (undoPlan && (await this.#mayRunAt(undoPlan))) this.#model.undo();
+  }
+
+  /** The settings of `me`, or of a new one (null). */
+  openMeSettings(me: SetupMe | null): void {
+    const { info, applied, isSending } = this.#model;
+    if (!info || isSending) return;
+    const settings = new MeSettings({ mes: currentMes(info), showRate: applied.frameRate, save: (mes) => this.#saveMes(mes) });
+    settings.open(this.#host, me?.name ?? null);
+  }
+
+  /** Closes what is open; it counts as cancelled. */
+  close(): void {
+    for (const dialog of this.#host.querySelectorAll("dialog")) dialog.close();
+  }
+
+  async #mayRunAt(next: Plan): Promise<boolean> {
+    const situation = this.#situation();
+    if (!situation) return false;
+    if (next.frameRate === situation.applied.frameRate) return true;
+    return confirmInterruption(this.#host, frameRateInterruption(situation, next));
+  }
+
+  /** These MEs from now on. The answer: done (true), cancelled (false), or why not. */
+  async #saveMes(mes: MeEdit[]): Promise<boolean | string> {
+    const situation = this.#situation();
+    if (!situation) return NOT_REACHABLE;
+    const interruption = mesInterruption(situation, currentMes(situation.info), mes);
+    // (nothing to change)
+    if (!interruption) return true;
+    if (!(await confirmInterruption(this.#host, interruption))) return false;
+    const reply = await postJson<Reply>("/api/mes", mes).catch(() => ({ ok: false, error: NOT_REACHABLE }));
+    if (!reply.ok) return reply.error ?? "not saved";
+    void this.#waitForStart(situation.info.run);
+    return true;
+  }
+
+  #situation(): Situation | null {
+    const { info, applied } = this.#model;
+    return info && { info, applied, onAir: onAirMes(this.#show.state.live.mes, applied) };
+  }
+
+  /** Until the show is there with another run than `run`; then the page goes on with that one. */
+  async #waitForStart(run: number): Promise<void> {
+    const address = location.pathname + location.search;
+    history.replaceState(null, "", address + HERE);
+    const since = Date.now();
+    const isAnother = async () => {
+      const now = await getJson<Outputs>("/api/outputs").catch(() => null);
+      return now !== null && now.run !== run;
+    };
+    while (!(await isAnother())) {
+      this.#model.say(Date.now() - since < LONGEST_START_MS ? "the switcher starts again…" : "the switcher does not come back: look at the computer");
+      await new Promise((done) => setTimeout(done, LOOK_MS));
+    }
+    history.replaceState(null, "", address);
+    await this.#model.load();
+    this.#model.say("started again");
+  }
+}

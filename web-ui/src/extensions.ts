@@ -1,5 +1,39 @@
+import { alarms } from "./extensions/alarms/alarms.ts";
+import { animations } from "./extensions/animations/animations.ts";
+import { apc } from "./extensions/apc/apc.ts";
+import { arrange } from "./extensions/arrange/arrange.ts";
+import { automix } from "./extensions/automix/automix.ts";
+import { awake } from "./extensions/awake/awake.ts";
+import { beat } from "./extensions/beat/beat.ts";
+import { brightness } from "./extensions/brightness/brightness.ts";
+import { colors } from "./extensions/colors/colors.ts";
 import { grid } from "./extensions/grid/grid.ts";
+import { health } from "./extensions/health/health.ts";
+import { images } from "./extensions/images/images.ts";
+import { mes } from "./extensions/mes/mes.ts";
+import { routing } from "./extensions/routing/routing.ts";
+import { sceneStrip } from "./extensions/scene-strip/scene-strip.ts";
+import { showMenu } from "./extensions/show-menu/show-menu.ts";
+import { transition } from "./extensions/transition/transition.ts";
 import type { Extension } from "./hosts/extension-host/extension-host.ts";
 
 /** What the page is made of. */
-export const extensions: readonly Extension[] = [grid];
+export const extensions: readonly Extension[] = [
+  grid,
+  sceneStrip,
+  animations,
+  colors,
+  images,
+  mes,
+  beat,
+  transition,
+  automix,
+  brightness,
+  alarms,
+  showMenu,
+  apc,
+  health,
+  awake,
+  arrange,
+  routing,
+];

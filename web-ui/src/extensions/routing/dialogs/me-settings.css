@@ -1,0 +1,42 @@
+.me-settings__field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 52px;
+  color: var(--dim);
+}
+
+.me-settings__input {
+  font: 16px/1 system-ui;
+  color: var(--fg);
+  background: var(--field);
+  border: 1px solid var(--line);
+  padding: 10px;
+  width: 9em;
+}
+
+.me-settings__sizes {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 4px 0;
+}
+
+.me-settings__size {
+  padding: 8px 12px;
+  min-height: 44px;
+}
+
+.me-settings__note {
+  color: var(--dim);
+  font-size: 13px;
+}
+
+.me-settings__buttons {
+  flex-wrap: wrap;
+}
+
+.me-settings__remove {
+  margin-right: auto;
+}

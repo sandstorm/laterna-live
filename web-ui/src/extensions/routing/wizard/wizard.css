@@ -1,0 +1,63 @@
+/* The DeckLink wizard: one question at a time */
+.wizard {
+  max-width: 720px;
+}
+
+.wizard__step {
+  font-size: 13px;
+  color: var(--dim);
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+
+.wizard__text {
+  margin: 0 0 8px;
+  white-space: pre-wrap;
+}
+
+.wizard__text--warning {
+  color: var(--yellow);
+}
+
+.wizard__prompt {
+  margin: 14px 0 8px;
+}
+
+.wizard__choices {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 42vh;
+  overflow-y: auto;
+}
+
+.wizard__choice {
+  text-align: left;
+  padding: 12px 14px;
+  font-weight: 700;
+  border: 2px solid transparent;
+  flex: none;
+}
+
+.wizard__choice--likely {
+  border-color: var(--light);
+}
+
+.wizard__choice:disabled {
+  opacity: .55;
+  cursor: default;
+}
+
+.wizard__why {
+  display: block;
+  font-weight: 400;
+  color: var(--dim);
+}
+
+.wizard__where {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 12px 0;
+}

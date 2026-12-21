@@ -11,8 +11,6 @@ import "./grid.css";
 const DSK_ROW = "calc(48px * var(--rows, 1))";
 const SCENE_ROW = "calc(76px * var(--rows, 1))";
 const GAP_ROW = "4px";
-/** The narrowest a column gets, with its gap: a small screen scrolls sideways. */
-const COLUMN = 78;
 
 /** The grid's elements: the bank row, and under it every bank side by side. Built again it is morphed into the page: a
  *  swipe, and the button under a finger, stay. */
@@ -34,7 +32,7 @@ export class GridView {
     const banks = banksOf(state, activeMe);
     const count = columnCount(state, activeMe);
     document.documentElement.style.setProperty("--columns", String(count));
-    const columns = { gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))`, minWidth: `${count * COLUMN - 6}px` };
+    const columns = { gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))` };
     const heights = ["42px", ...lines(activeMe).map((line) => (line === null ? GAP_ROW : isDskRow(line) ? DSK_ROW : SCENE_ROW))].join(" ");
 
     this.#labels.style.gridTemplateRows = `34px 5px ${heights}`;

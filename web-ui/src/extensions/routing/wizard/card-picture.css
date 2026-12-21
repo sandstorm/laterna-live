@@ -1,0 +1,50 @@
+/* A card's connectors in a row, as at its back */
+.card-picture {
+  display: flex;
+  background: #000;
+  border: 1px solid #444;
+  padding: 10px 6px;
+  margin: 10px 0;
+  text-align: center;
+}
+
+.card-picture__connector {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 2px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.card-picture__connector--current {
+  background: var(--here);
+}
+
+.card-picture__connector--clock {
+  opacity: .4;
+}
+
+.card-picture__plug {
+  display: block;
+  width: 30px;
+  height: 30px;
+  margin: 0 auto 4px;
+  border-radius: 50%;
+  border: 5px solid #8a8a8a;
+  background: #222;
+}
+
+.card-picture__connector--current .card-picture__plug {
+  border-color: var(--light);
+}
+
+.card-picture__label {
+  display: block;
+  color: var(--dim);
+}
+
+.card-picture__shows {
+  display: block;
+  min-height: 2.7em;
+  font-weight: 700;
+}

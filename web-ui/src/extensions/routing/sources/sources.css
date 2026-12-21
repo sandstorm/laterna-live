@@ -1,0 +1,136 @@
+/* What can be shown: an ME with its feeds, or the multiview, in the colour of its wires (--source-color) */
+.source-card {
+  background: var(--panel);
+  padding: 10px;
+  margin-bottom: 12px;
+  border-left: 5px solid var(--source-color);
+}
+
+.source-card--multiview {
+  --source-color: var(--light);
+}
+
+.source-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.source-card__name {
+  font-weight: 800;
+  font-size: 17px;
+}
+
+.source-card__size {
+  color: var(--dim);
+  font-size: 12px;
+  margin-left: 6px;
+}
+
+.source-card__settings {
+  min-height: 44px;
+  padding: 6px 12px;
+}
+
+.source-card__feeds {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.source-card__feeds--alone {
+  margin-top: 0;
+}
+
+.feed {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 10px;
+  text-align: left;
+  background: var(--btn);
+  border: 2px solid transparent;
+}
+
+.feed--used {
+  background: var(--btn-hi);
+}
+
+/* the chosen output can show it */
+.feed--target {
+  border-color: var(--light);
+  animation: feed-pulses 1s infinite alternate;
+}
+
+@keyframes feed-pulses {
+  from {
+    background: var(--btn);
+  }
+
+  to {
+    background: var(--here);
+  }
+}
+
+.feed__label {
+  font-size: 13px;
+  letter-spacing: .04em;
+}
+
+.feed__description {
+  color: var(--dim);
+  font-size: 12px;
+}
+
+.feed__picture {
+  width: 46px;
+  height: 26px;
+  flex: none;
+  background: #000;
+  position: relative;
+  overflow: hidden;
+}
+
+.feed__picture--transparent {
+  background: repeating-conic-gradient(#555 0 25%, #333 0 50%) 0 0 / 8px 8px;
+}
+
+.feed__layer {
+  position: absolute;
+}
+
+.feed__layer--background {
+  inset: 0;
+  background: linear-gradient(135deg, #3b4a5c, #1b2330);
+}
+
+.feed__layer--key1 {
+  left: 4px;
+  bottom: 4px;
+  width: 22px;
+  height: 5px;
+  background: var(--light);
+}
+
+.feed__layer--key2 {
+  right: 4px;
+  top: 4px;
+  width: 8px;
+  height: 8px;
+  background: #fff;
+}
+
+.feed__picture--tiles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+  padding: 2px;
+}
+
+.feed__tile {
+  background: linear-gradient(135deg, #3b4a5c, #1b2330);
+}
