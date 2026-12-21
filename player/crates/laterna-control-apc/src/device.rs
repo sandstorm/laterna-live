@@ -45,9 +45,9 @@ pub enum Input {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Colour {
     Grey = 118, // #757575
+    White = 3,
     Red = 5,
     Orange = 9,
-    Yellow = 13,
     Green = 21,
     Blue = 45,
     Purple = 53,
@@ -209,7 +209,7 @@ mod tests {
     #[test]
     fn leds_as_midi() {
         assert_eq!(encode(&Led::Pad { row: 7, col: 0, light: Light::On(Colour::Red) }), [0x96, 0x00, 5]);
-        assert_eq!(encode(&Led::Pad { row: 0, col: 7, light: Light::Blink(Colour::Yellow) }), [0x9E, 63, 13]);
+        assert_eq!(encode(&Led::Pad { row: 0, col: 7, light: Light::Blink(Colour::Red) }), [0x9E, 63, 5]);
         assert_eq!(encode(&Led::Pad { row: 3, col: 3, light: Light::Off }), [0x90, 35, 0]);
         assert_eq!(encode(&Led::Button(Button::Scene(4), ButtonLight::On)), [0x90, 0x74, 1]);
         assert_eq!(encode(&Led::Button(Button::Track(7), ButtonLight::Blink)), [0x90, 0x6B, 2]);

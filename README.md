@@ -131,7 +131,7 @@ Plug it in; the switcher finds it (and finds it again after a replug). It follow
 
 - **Pads**, one column per patch (8 per page), top to bottom:
   - SEL (blue; switching a patch selects it too);
-  - DSK 1 and DSK 2 (arm or disarm; armed blinks);
+  - DSK 1 and DSK 2 (arm or disarm; green: comes with the next take, red: on air, blinking red: goes with the next take);
   - PGM;
   - PVW;
   - two free rows;

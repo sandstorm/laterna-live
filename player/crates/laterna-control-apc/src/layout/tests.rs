@@ -6,7 +6,7 @@ use laterna_core::api::me_view::{DskView, MeView, OnProgram};
 use laterna_core::api::snapshot::{MeSnapshot, Param, ParamKind, ParamValue, SceneInfo, Snapshot};
 use laterna_core::show::brightness::Brightness;
 use laterna_core::show::catalog::Scene;
-use laterna_core::show::state::ShowState;
+use laterna_core::show::state::{Role, SceneLook, ShowState};
 use serde_json::json;
 
 use super::grid::{CUT, HOLD, ROW_BANK, ROW_DSK, ROW_PGM, ROW_PRESETS, ROW_PVW, ROW_SEL, TAP};
@@ -182,4 +182,25 @@ fn leds_show_the_me() {
     assert_eq!(leds.len(), 64 + 8 + 8);
     assert!(leds.contains(&Led::Button(CUT, ButtonLight::Off)));
     assert!(leds.contains(&Led::Button(Button::Scene(0), ButtonLight::On)), "ME 1 is active");
+}
+
+/// A key: green comes with the next take, red is on air, blinking red goes with the next take; only loaded it is grey.
+/// The bank shown is white.
+#[test]
+fn leds_of_the_keys_and_the_bank() {
+    let pads = |on_air: bool, tie: bool| {
+        let mut s = show(ShowState::default().with_look("sh/a", SceneLook::default().with_role(Role::Key)));
+        let key = DskView { source: Some("sh/a".into()), on_air, level: if on_air { 1.0 } else { 0.0 }, tie, ..Default::default() };
+        s.mes[0].view = Arc::new(MeView { dsks: vec![key, DskView::default()], ..Default::default() });
+        let leds = ApcMemory::default().leds(&s, Instant::now());
+        let light = |row| leds.iter().find_map(|led| match led {
+            Led::Pad { row: r, col: 0, light } if *r == row => Some(*light),
+            _ => None,
+        });
+        (light(ROW_DSK).unwrap(), light(ROW_BANK).unwrap())
+    };
+    assert_eq!(pads(false, true), (Light::On(Colour::Green), Light::On(Colour::White)));
+    assert_eq!(pads(true, false).0, Light::On(Colour::Red));
+    assert_eq!(pads(true, true).0, Light::Blink(Colour::Red));
+    assert_eq!(pads(false, false).0, Light::On(Colour::Grey));
 }

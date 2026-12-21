@@ -76,8 +76,8 @@ for c in inbox.commands() {
 
 Once the device is gone, `SurfaceView::default()`.
 
-On the device's LEDs: tally (PGM red, PVW green, an armed key blinks), SEL blue, presets that hold something blue,
-TAP on the beat.
+On the device's LEDs: tally (PGM red, PVW green; a key red on air, green when it comes with the next take, blinking red when
+it goes with it), SEL blue, presets that hold something blue, the bank shown white, TAP on the beat.
 
 ## Example: a show that only logs what the controller asks for
 

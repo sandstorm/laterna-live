@@ -41,8 +41,6 @@ pub(super) const TAP: Button = Button::Scene(7);
 
 /// a preset pad held this long stores
 pub(super) const HOLD: Duration = Duration::from_millis(600);
-/// a stored preset's pad stays green this long
-pub(super) const STORED_SHOWN: Duration = Duration::from_millis(700);
 
 /// The pad of a preset slot (0..): (row, column).
 pub(super) fn preset_pad(slot: usize) -> (usize, usize) {

@@ -163,7 +163,7 @@ export function buildGrid(me: Me): void {
   followPages(byId("grid").querySelector<HTMLElement>(".pages")!);
 }
 
-/** A DSK row's button: the DSK's current source (armed or on air: yellow, two halves); disarmed and off air it is a
+/** A DSK row's button: the DSK's current source (armed: green, on air: red, two halves); disarmed and off air it is a
  *  plain button again. */
 function dskTally(button: HTMLElement, me: Me, row: Row, id: string): void {
   const dsk = me.dsks[dskIndex(row)];

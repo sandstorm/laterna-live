@@ -8,7 +8,7 @@ use laterna_core::show::brightness::Brightness;
 use laterna_core::show::state::Row;
 
 use super::grid::{AUTO, CUT, DSK_ROWS, MES, PRESET_COLS, ROW_BANK, ROW_DSK, ROW_PGM, ROW_PRESETS, ROW_PVW, ROW_SEL, TAP, preset_pad, preset_slot};
-use super::state::ApcMemory;
+use super::state::{store, ApcMemory};
 use super::view::ApcView;
 use crate::device::{Button, Input};
 use crate::pickup::Target;
@@ -81,7 +81,7 @@ impl ApcMemory {
                 return vec![values(&id, if row == ROW_PRESETS { SceneCommand::Randomize } else { SceneCommand::Reset })];
             }
             if self.shift {
-                return vec![self.store(&id, slot, now)];
+                return vec![store(&id, slot)];
             }
             self.held = Some((slot, id, now));
             return vec![];

@@ -1,5 +1,6 @@
 //! The `Snapshot` as the APC's lights: the pads, the round buttons on the right, and the animation buttons over the
-//! faders.
+//! faders. The pads' colours as in the Web UI: red is on air, green comes with the next take, blue is the SEL scene
+//! and its presets; what is active otherwise is white.
 
 use std::time::Instant;
 
@@ -9,7 +10,7 @@ use laterna_core::api::snapshot::Snapshot;
 use laterna_core::show::catalog::Scene;
 use laterna_core::show::state::{Row, PRESETS};
 
-use super::grid::{preset_slot, AUTO, CUT, DSK_ROWS, MES, PRESET_COLS, ROW_BANK, ROW_DSK, ROW_PGM, ROW_PRESETS, ROW_PVW, ROW_SEL, STORED_SHOWN, TAP};
+use super::grid::{preset_slot, AUTO, CUT, DSK_ROWS, MES, PRESET_COLS, ROW_BANK, ROW_DSK, ROW_PGM, ROW_PRESETS, ROW_PVW, ROW_SEL, TAP};
 use super::state::ApcMemory;
 use super::view::ApcView;
 use crate::device::{Button, ButtonLight, Colour, Led, Light};
@@ -38,7 +39,7 @@ impl ApcMemory {
         let mut out = vec![];
         for row in 0..8 {
             for col in 0..8 {
-                out.push(Led::Pad { row, col, light: self.pad_light(&view, row, col, now) });
+                out.push(Led::Pad { row, col, light: self.pad_light(&view, row, col) });
             }
         }
         out.extend(self.right_buttons(&view, now));
@@ -46,7 +47,7 @@ impl ApcMemory {
         out
     }
 
-    fn pad_light(&self, view: &ApcView, row: usize, col: usize, now: Instant) -> Light {
+    fn pad_light(&self, view: &ApcView, row: usize, col: usize) -> Light {
         let me = &view.show.mes[view.me].view;
         let sel = view.selected();
         match (row, view.at(col)) {
@@ -54,8 +55,8 @@ impl ApcMemory {
                 Some(_) => Light::On(if row == ROW_PRESETS { Colour::Purple } else { Colour::Orange }),
                 None => Light::Off,
             },
-            (ROW_PRESETS.., _) => self.preset_light(view, preset_slot(row, col), now),
-            (ROW_BANK, _) if view.bank == col => Light::On(Colour::Yellow),
+            (ROW_PRESETS.., _) => self.preset_light(view, preset_slot(row, col)),
+            (ROW_BANK, _) if view.bank == col => Light::On(Colour::White),
             (ROW_BANK, _) if view.banks[col].iter().any(|c| c.is_some()) => Light::On(Colour::Grey),
             (ROW_BANK, _) | (_, None) => Light::Off,
             (ROW_SEL, Some(scene)) => on_or_grey(sel.as_deref() == Some(scene.id.as_str()), Colour::Blue),
@@ -70,14 +71,11 @@ impl ApcMemory {
         }
     }
 
-    /// Just stored: green for a moment; held: yellow; a stored preset: blue.
-    fn preset_light(&self, view: &ApcView, slot: usize, now: Instant) -> Light {
+    /// Held: white (until it is stored); a stored preset: blue.
+    fn preset_light(&self, view: &ApcView, slot: usize) -> Light {
         let presets = view.selected().map(|id| view.show.state.controls(&id).filled_slots()).unwrap_or([false; PRESETS]);
-        let just_stored = self.stored.is_some_and(|(stored, at)| stored == slot && now.saturating_duration_since(at) < STORED_SHOWN);
-        if just_stored {
-            Light::On(Colour::Green)
-        } else if self.held.as_ref().is_some_and(|held| held.0 == slot) {
-            Light::On(Colour::Yellow)
+        if self.held.as_ref().is_some_and(|held| held.0 == slot) {
+            Light::On(Colour::White)
         } else if view.selected().is_some() && presets[slot] {
             Light::On(Colour::Blue)
         } else {
@@ -121,8 +119,8 @@ impl ApcMemory {
     }
 }
 
-/// A DSK row's pad: the DSK's source blinks while armed (red when it is also on air), else red on air, yellow
-/// set; another scene grey.
+/// A DSK row's pad: the DSK's source is red on air (blinking: it goes with the next take), green when it comes with
+/// the next take; any other scene grey.
 fn dsk_light(view: &ApcView, me: &MeView, k: usize, scene: &Scene) -> Light {
     let key: Option<&DskView> = me.dsks.get(k);
     match key {
@@ -130,9 +128,9 @@ fn dsk_light(view: &ApcView, me: &MeView, k: usize, scene: &Scene) -> Light {
             let mine = key.source.as_ref().map(|s| s.as_str()) == Some(scene.id.as_str());
             let on_air = mine && key.shows();
             match (mine, on_air, key.tie) {
-                (true, _, true) => Light::Blink(if on_air { Colour::Red } else { Colour::Yellow }),
+                (true, true, true) => Light::Blink(Colour::Red),
                 (true, true, false) => Light::On(Colour::Red),
-                (true, false, false) => Light::On(Colour::Yellow),
+                (true, false, true) => Light::On(Colour::Green),
                 _ => Light::On(Colour::Grey),
             }
         }
