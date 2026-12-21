@@ -23,6 +23,8 @@ export interface Surface {
 }
 
 interface Drag {
+  /** the finger (or mouse) that drags: another one on the surface does not move it */
+  readonly pointer: number;
   readonly key: string;
   readonly grip: Grip;
   readonly from: Point;
@@ -55,7 +57,7 @@ export class SurfaceView {
   constructor(options: SurfaceViewOptions) {
     this.#options = options;
     this.element.addEventListener("pointermove", (event) => this.#pull(event));
-    for (const name of ["pointerup", "pointercancel"] as const) this.element.addEventListener(name, () => this.#letGo());
+    for (const name of ["pointerup", "pointercancel"] as const) this.element.addEventListener(name, (event) => this.#letGo(event));
   }
 
   draw(surface: Surface): void {
@@ -93,12 +95,12 @@ export class SurfaceView {
     // (a handle is inside its section)
     event.stopPropagation();
     this.element.setPointerCapture(event.pointerId);
-    this.#drag = { key, grip, from: this.#at(event), section: shown.section, hasMoved: false };
+    this.#drag = { pointer: event.pointerId, key, grip, from: this.#at(event), section: shown.section, hasMoved: false };
   }
 
   #pull(event: PointerEvent): void {
     const drag = this.#drag;
-    if (!drag) return;
+    if (!drag || event.pointerId !== drag.pointer) return;
     const at = this.#at(event);
     const way = { x: at.x - drag.from.x, y: at.y - drag.from.y };
     if (!drag.hasMoved && Math.hypot(way.x, way.y) < SLOP * this.#pixelsPerPixel) return;
@@ -122,8 +124,9 @@ export class SurfaceView {
     return { to: resizedTo(section, grip, to), on };
   }
 
-  #letGo(): void {
+  #letGo(event: PointerEvent): void {
     const drag = this.#drag;
+    if (drag && event.pointerId !== drag.pointer) return;
     this.#drag = null;
     this.#showGuides(NO_LINES);
     if (drag?.hasMoved) this.#options.onDone();

@@ -59,6 +59,19 @@ test("a corner makes it larger", () => {
   expect(testView().pull(".section-box__corner--bottom-right", { clientX: 116, clientY: 59 })).toEqual({ ...section, x: 1080, y: 545, width: 1760, height: 990 });
 });
 
+test("a second finger neither moves it nor lets it go", () => {
+  const { view, changes, onDone } = testView();
+  const finger = (type: string, pointerId: number, clientX: number) => Object.assign(new MouseEvent(type, { bubbles: true, clientX, clientY: 50 }), { pointerId });
+  view.element.querySelector(".section-box")!.dispatchEvent(finger("pointerdown", 1, 100));
+  view.element.dispatchEvent(finger("pointermove", 2, 300));
+  view.element.dispatchEvent(finger("pointerup", 2, 300));
+  expect(changes).toEqual([]);
+  view.element.dispatchEvent(finger("pointermove", 1, 130));
+  view.element.dispatchEvent(finger("pointerup", 1, 130));
+  expect(changes.at(-1)?.x).toBe(1300);
+  expect(onDone).toHaveBeenCalledOnce();
+});
+
 test("an output that is gone loses its section", () => {
   const { view } = testView();
   view.draw({ ...surface, sections: [] });

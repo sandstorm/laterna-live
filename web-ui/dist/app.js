@@ -7238,7 +7238,7 @@ var SurfaceView = class {
   constructor(options) {
     this.#options = options;
     this.element.addEventListener("pointermove", (event) => this.#pull(event));
-    for (const name of ["pointerup", "pointercancel"]) this.element.addEventListener(name, () => this.#letGo());
+    for (const name of ["pointerup", "pointercancel"]) this.element.addEventListener(name, (event) => this.#letGo(event));
   }
   draw(surface) {
     this.#surface = surface;
@@ -7273,11 +7273,11 @@ var SurfaceView = class {
     if (!shown3 || this.#drag || key !== this.#surface.chosen) return;
     event.stopPropagation();
     this.element.setPointerCapture(event.pointerId);
-    this.#drag = { key, grip, from: this.#at(event), section: shown3.section, hasMoved: false };
+    this.#drag = { pointer: event.pointerId, key, grip, from: this.#at(event), section: shown3.section, hasMoved: false };
   }
   #pull(event) {
     const drag = this.#drag;
-    if (!drag) return;
+    if (!drag || event.pointerId !== drag.pointer) return;
     const at = this.#at(event);
     const way = { x: at.x - drag.from.x, y: at.y - drag.from.y };
     if (!drag.hasMoved && Math.hypot(way.x, way.y) < SLOP * this.#pixelsPerPixel) return;
@@ -7299,8 +7299,9 @@ var SurfaceView = class {
     const { to, on } = snapPoint({ x: corner.x + way.x, y: corner.y + way.y }, lines2, near);
     return { to: resizedTo(section, grip, to), on };
   }
-  #letGo() {
+  #letGo(event) {
     const drag = this.#drag;
+    if (drag && event.pointerId !== drag.pointer) return;
     this.#drag = null;
     this.#showGuides(NO_LINES);
     if (drag?.hasMoved) this.#options.onDone();
