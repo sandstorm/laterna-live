@@ -96,6 +96,14 @@ fn the_music() {
     assert!(!music(MusicCommand::PlayMusic).needs_setup());
 }
 
+/// The keys O and F (the page's and the windows') change the installation's outputs: locked outside setup mode.
+#[test]
+fn output_windows_need_setup_mode() {
+    assert!(Command::Outputs(OutputCommand::ShowWindow { me: MeId(0), open: false }).needs_setup());
+    assert!(Command::Outputs(OutputCommand::Fullscreen { me: MeId(0), on: FullScreen(true) }).needs_setup());
+    assert!(!Command::Outputs(OutputCommand::DisplayRate { me: MeId(0) }).needs_setup());
+}
+
 #[test]
 fn a_timeline() {
     let timeline = |c| Command::Timeline("shows/a".into(), c);

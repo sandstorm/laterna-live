@@ -1,7 +1,7 @@
 //! The keys in the windows and what each one means (`KeyAction`; `Keyboard` carries them out).
 //!   Tab: next ME   ↑/↓ select   Enter: cue to PVW
 //!   Space: AUTO   C: CUT   B: FTB   +/-: rate   E: the selected patch in the editor   D: automix   S: rescan
-//!   O: the ME's first window   F: full screen   P: screenshot   Q twice: quit
+//!   O: the ME's first window   F: full screen (both in setup mode only)   P: screenshot   Q twice: quit
 
 use winit::keyboard::{Key, NamedKey};
 

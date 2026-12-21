@@ -8,7 +8,7 @@ use laterna_core::api::snapshot::Snapshot;
 use laterna_core::show::automix::Automix;
 use laterna_core::show::output_window::WindowId;
 use laterna_core::show::route::first_window;
-use laterna_core::show::settings::FullScreen;
+use laterna_core::show::settings::{FullScreen, ShowMode, NOT_IN_SETUP_MODE};
 use winit::keyboard::Key;
 
 use super::keys::{window_key, KeyAction};
@@ -90,6 +90,12 @@ impl Keyboard {
             }
             KeyAction::NextMe => Some(Command::Show(ShowCommand::ActiveMe { me: MeId((me + 1) % n) })),
             KeyAction::Rescan => Some(Command::Show(ShowCommand::Rescan)),
+            // (only in setup mode, as the desk refuses them else; there is no asking in a window, so setup mode is the
+            // question: who unlocked it means to change outputs)
+            KeyAction::OutputWindow(_) | KeyAction::Fullscreen(_) if s.mode != ShowMode::Setup => {
+                log::warn!("output windows: {}", NOT_IN_SETUP_MODE);
+                None
+            }
             KeyAction::OutputWindow(at) => {
                 let i = me_of(s, at).unwrap_or(me);
                 let open = first_window(&s.outputs.routes, s.mes[i].name.as_str()).is_some_and(|(route, _)| route.open);

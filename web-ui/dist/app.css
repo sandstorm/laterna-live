@@ -3500,6 +3500,9 @@ input.trim__slider::-moz-range-thumb {
   height: 44px;
   font-size: 13px;
 }
+.menu-pair__button:disabled {
+  opacity: 0.4;
+}
 .menu-log {
   flex: none;
   max-height: 14em;

@@ -4718,11 +4718,11 @@ var LinkedFolders = class {
     return this.#ports.show.state.sound.folders;
   }
   async #load() {
-    const asked = JSON.stringify(this.#names);
-    this.#asked = asked;
+    const asked2 = JSON.stringify(this.#names);
+    this.#asked = asked2;
     try {
       const folders = await this.#ports.server.folders();
-      if (this.#asked !== asked) return;
+      if (this.#asked !== asked2) return;
       this.#folders = folders;
       this.#playLinked();
       this.#draw();
@@ -8024,6 +8024,29 @@ var LogView = class {
   }
 };
 
+// src/extensions/show-menu/model/window-change.ts
+function toggleWindow(state) {
+  const me = state.live.mes[state.show.activeMe];
+  const command = { do: "showWindow", me: state.show.activeMe, open: !me.windowOpen };
+  const interruption = me.windowOpen ? asked(me, `Close the output window of ${me.name}?`, "Its picture is gone from that display.", "close") : null;
+  return { command, interruption };
+}
+function toggleFullScreen(state) {
+  const me = state.live.mes[state.show.activeMe];
+  const on = !(me.windowOpen && me.windowFullScreen);
+  const command = { do: "fullscreen", me: state.show.activeMe, on };
+  const what = on ? "full screen" : "a window";
+  const interruption = me.windowOpen ? asked(me, `Output window of ${me.name} as ${what}?`, "Its picture moves on that display; it is black there for a moment.", on ? "full screen" : "window") : null;
+  return { command, interruption };
+}
+function asked(me, question, effect, confirm) {
+  if (!isSeen(me)) return null;
+  return { question, effects: [effect], onAir: [me.name], confirm };
+}
+function isSeen(me) {
+  return (me.program !== null || me.dsks.some(({ onAir }) => onAir)) && !me.fadeToBlack?.on;
+}
+
 // src/extensions/show-menu/show-menu.ts
 var showMenu = {
   id: "show-menu",
@@ -8059,17 +8082,29 @@ function switches({ show: show2, window: window3, subscriptions }) {
   draw();
 }
 function windowButtons2({ show: show2, window: window3, actions, subscriptions }) {
+  const change = async (of2) => {
+    if (show2.state.show.mode !== "setup") return window3.showMessage("Output windows: unlock first.");
+    const { command, interruption } = of2(show2.state);
+    if (interruption && !await confirmInterruption(document.body, interruption)) return;
+    show2.send(command);
+  };
   const things = [
-    { label: "output window", key: "o", action: "show-menu.outputWindow", act: () => show2.send({ do: "showWindow", me: show2.state.show.activeMe, open: !show2.activeMe.windowOpen }) },
-    { label: "full screen", key: "f", action: "show-menu.fullscreen", act: () => show2.send({ do: "fullscreen", me: show2.state.show.activeMe, on: !(show2.activeMe.windowOpen && show2.activeMe.windowFullScreen) }) },
-    { label: "rescan", key: "s", action: "show-menu.rescan", act: () => show2.send({ do: "rescan" }) }
+    { label: "output window", key: "o", action: "show-menu.outputWindow", setup: true, act: () => void change(toggleWindow) },
+    { label: "full screen", key: "f", action: "show-menu.fullscreen", setup: true, act: () => void change(toggleFullScreen) },
+    { label: "rescan", key: "s", action: "show-menu.rescan", setup: false, act: () => show2.send({ do: "rescan" }) }
   ];
   const buttons2 = things.map(({ label, action }) => html2`<button class="menu-pair__button" onclick=${() => actions.run(action)}>${label}</button>`);
+  const draw = () => {
+    const locked = show2.state.show.mode !== "setup";
+    things.forEach(({ setup }, k) => buttons2[k].disabled = setup && locked);
+  };
   subscriptions.push(
     window3.addTo("menu", html2`<div class="menu-pair">${buttons2}</div>`, 51),
     ...things.map(({ action, act }) => actions.register(action, act)),
-    ...things.map(({ key, action }) => actions.registerKey({ key, action, when: () => window3.takesShowKeys }))
+    ...things.map(({ key, action }) => actions.registerKey({ key, action, when: () => window3.takesShowKeys })),
+    show2.onDidChange(["show"], draw)
   );
+  draw();
 }
 function log({ show: show2, window: window3, subscriptions }) {
   const view = new LogView();

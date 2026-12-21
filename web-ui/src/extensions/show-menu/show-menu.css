@@ -29,6 +29,11 @@
   font-size: 13px;
 }
 
+/* locked: an output window changes only in setup mode */
+.menu-pair__button:disabled {
+  opacity: 0.4;
+}
+
 /* the show's last log lines */
 .menu-log {
   flex: none;

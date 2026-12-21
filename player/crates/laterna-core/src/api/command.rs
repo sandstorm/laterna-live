@@ -162,8 +162,10 @@ impl Command {
             Command::Me(..) | Command::Scene(..) | Command::Timeline(..) | Command::Music(..) => false,
             Command::Outputs(command) => match command {
                 OutputCommand::Route { .. } | OutputCommand::Identify { .. } | OutputCommand::Setup { request: WizardRequest::Start { .. } | WizardRequest::Answer { .. }, .. } => true,
+                // (an output window is an output of the installation, saved in show.json; a key pressed by mistake must not
+                // take one on air away)
+                OutputCommand::Fullscreen { .. } | OutputCommand::ShowWindow { .. } => true,
                 OutputCommand::Setup { request: WizardRequest::Look | WizardRequest::Cancel, .. } | OutputCommand::Retry(_) => false,
-                OutputCommand::Fullscreen { .. } | OutputCommand::ShowWindow { .. } => false,
                 OutputCommand::DisplayRate { .. } | OutputCommand::ShowRate { .. } => false,
             },
             Command::Show(command) => match command {
