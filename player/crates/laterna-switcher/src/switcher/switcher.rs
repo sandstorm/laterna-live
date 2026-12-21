@@ -88,7 +88,7 @@ impl Switcher {
             // (not saved: a measuring run changes nothing)
             outputs::apply_routes(&presenters, &routes)?;
         }
-        let routing = Arc::new(Routing { presenters, routes: Mutex::new(routes), surfaces: Mutex::new(config.surfaces.clone()), applying: Default::default(), config: ports.config.clone(), wizard: ports.wizard, setup: Default::default() });
+        let routing = Arc::new(Routing { presenters, routes: Arc::new(Mutex::new(routes)), surfaces: Arc::new(Mutex::new(config.surfaces.clone())), applying: Default::default(), config: ports.config.clone(), wizard: ports.wizard, setup: Default::default() });
         let main_thread_frames = Arc::new(AtomicU64::new(0));
         let operator = OperatorSettings { active_me: MeId(0), mode: Default::default(), editor_reload: config.editor_reload, edited_timeline: None, surface: Default::default(), displays: vec![] };
         let timelines = Timelines::new(ports.timelines.clone(), show.timelines.clone());

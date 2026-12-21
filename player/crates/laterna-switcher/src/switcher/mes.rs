@@ -6,7 +6,6 @@ use laterna_core::api::command::{MeCommand, MeEdit, RouteRequest};
 use laterna_core::ports::ConfigStore;
 use laterna_core::show::config::{MeName, MeSpec};
 use laterna_core::show::surface;
-use parking_lot::Mutex;
 
 use crate::me::{self, Cmd, Frames, MeSettings};
 use crate::multiview;
@@ -118,15 +117,36 @@ impl Desk {
     }
 }
 
-/// `routing` with ME `i` replaced; the setup starts from nothing.
+/// `routing` with ME `i` replaced: the same routes, surfaces and lock; the setup starts from nothing.
 fn with_presenter(routing: &Routing, i: usize, me: Presenter) -> Routing {
     let mut presenters = routing.presenters.clone();
     presenters[i] = me;
-    let (routes, surfaces) = (Mutex::new(routing.routes.lock().clone()), Mutex::new(routing.surfaces.lock().clone()));
-    Routing { presenters, routes, surfaces, applying: Default::default(), config: routing.config.clone(), wizard: routing.wizard, setup: Default::default() }
+    let (routes, surfaces, applying) = (routing.routes.clone(), routing.surfaces.clone(), routing.applying.clone());
+    Routing { presenters, routes, surfaces, applying, config: routing.config.clone(), wizard: routing.wizard, setup: Default::default() }
 }
 
 /// Renamed MEs (old, new) the other way round.
 pub(super) fn back(renamed: &[(MeName, MeName)]) -> Vec<(MeName, MeName)> {
     renamed.iter().map(|(old, new)| (new.clone(), old.clone())).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::mpsc::channel;
+    use std::sync::Arc;
+
+    use laterna_core::show::route::{Route, Sink};
+
+    use super::super::routing::tests::routing_with;
+    use super::*;
+
+    /// An apply still running with the routing before an ME's new start holds the same lock and sees the same routes.
+    #[test]
+    fn a_new_start_shares_the_routing() {
+        let routing = routing_with("A", channel().0);
+        let again = with_presenter(&routing, 0, routing.presenters[0].clone());
+        assert!(Arc::ptr_eq(&routing.applying, &again.applying));
+        *again.routes.lock() = vec![Route::program(Sink::Syphon("x".into()), "A")];
+        assert_eq!(routing.routes.lock().len(), 1);
+    }
 }

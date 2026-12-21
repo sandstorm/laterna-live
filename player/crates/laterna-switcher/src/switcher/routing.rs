@@ -20,12 +20,13 @@ use super::setup::{Setup, Wizard};
 pub struct Routing {
     /// the threads that present: the MEs in the show's order, then the multiview's
     pub presenters: Vec<Presenter>,
-    /// the routing in effect (as last asked for)
-    pub routes: Mutex<Vec<Route>>,
+    /// the routing in effect (as last asked for); shared with the `Routing` an ME's new start makes, so an apply still running
+    /// with this one is not overtaken
+    pub routes: Arc<Mutex<Vec<Route>>>,
     /// the surfaces its routes are on
-    pub surfaces: Mutex<Vec<Surface>>,
-    /// held while a routing is applied: one after the other
-    pub applying: Mutex<()>,
+    pub surfaces: Arc<Mutex<Vec<Surface>>>,
+    /// held while a routing is applied: one after the other (shared as `routes`)
+    pub applying: Arc<Mutex<()>>,
     /// where it is saved, if anywhere
     pub config: Option<Arc<dyn ConfigStore>>,
     /// the DeckLink wizard (None: built without DeckLink) and its run
