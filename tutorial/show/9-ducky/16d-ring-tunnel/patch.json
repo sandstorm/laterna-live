@@ -1,0 +1,564 @@
+{
+ "ops": [
+  {
+   "objName": "Ops.Gl.MainLoop_v2",
+   "id": "op1",
+   "portsIn": [],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 426
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.ClearColor",
+   "id": "op2",
+   "portsIn": [
+    {
+     "name": "r",
+     "value": 0
+    },
+    {
+     "name": "g",
+     "value": 0
+    },
+    {
+     "name": "b",
+     "value": 0
+    },
+    {
+     "name": "a",
+     "value": 1
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op2",
+       "objOut": "op1"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 536
+    }
+   }
+  },
+  {
+   "objName": "Ops.Trigger.Sequence",
+   "id": "op3",
+   "portsIn": [
+    {
+     "name": "exe",
+     "links": [
+      {
+       "portIn": "exe",
+       "portOut": "trigger",
+       "objIn": "op3",
+       "objOut": "op2"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 646
+    }
+   }
+  },
+  {
+   "objName": "Ops.WebAudio.AudioInput_v3",
+   "id": "op4",
+   "portsIn": [],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 1022
+    }
+   }
+  },
+  {
+   "objName": "Ops.WebAudio.AudioAnalyzer_v2",
+   "id": "op5",
+   "portsIn": [
+    {
+     "name": "FFT size",
+     "value": 1024
+    },
+    {
+     "name": "Smoothing",
+     "value": 0.5
+    },
+    {
+     "name": "Audio In",
+     "links": [
+      {
+       "portIn": "Audio In",
+       "portOut": "Audio Out",
+       "objIn": "op5",
+       "objOut": "op4"
+      }
+     ]
+    },
+    {
+     "name": "Trigger In",
+     "links": [
+      {
+       "portIn": "Trigger In",
+       "portOut": "trigger 0",
+       "objIn": "op5",
+       "objOut": "op3"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 1132
+    }
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarSetNumber_v2",
+   "id": "op6",
+   "portsIn": [
+    {
+     "name": "Value",
+     "value": 4
+    },
+    {
+     "name": "Variable",
+     "value": "gain"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 390,
+     "y": 1022
+    },
+    "title": "gain  range 0 20"
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarGetNumber_v2",
+   "id": "op7",
+   "portsIn": [
+    {
+     "name": "Variable",
+     "value": "gain"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 430,
+     "y": 1132
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.Multiply",
+   "id": "op8",
+   "portsIn": [
+    {
+     "name": "number1",
+     "links": [
+      {
+       "portIn": "number1",
+       "portOut": "Average Volume",
+       "objIn": "op8",
+       "objOut": "op5"
+      }
+     ]
+    },
+    {
+     "name": "number2",
+     "links": [
+      {
+       "portIn": "number2",
+       "portOut": "Value",
+       "objIn": "op8",
+       "objOut": "op7"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 240,
+     "y": 1242
+    }
+   }
+  },
+  {
+   "objName": "Ops.Anim.Smooth",
+   "id": "op9",
+   "portsIn": [
+    {
+     "name": "Separate inc/dec",
+     "value": true
+    },
+    {
+     "name": "Inc factor",
+     "value": 12
+    },
+    {
+     "name": "Dec factor",
+     "value": 1.5
+    },
+    {
+     "name": "Update",
+     "links": [
+      {
+       "portIn": "Update",
+       "portOut": "Trigger Out",
+       "objIn": "op9",
+       "objOut": "op5"
+      }
+     ]
+    },
+    {
+     "name": "Value",
+     "links": [
+      {
+       "portIn": "Value",
+       "portOut": "result",
+       "objIn": "op9",
+       "objOut": "op8"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 145,
+     "y": 1352
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.CanvasInfo",
+   "id": "op10",
+   "portsIn": [],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 1780
+    }
+   }
+  },
+  {
+   "objName": "Ops.Anim.Timer_v2",
+   "id": "op11",
+   "portsIn": [],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 390,
+     "y": 1780
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.Shader.CustomShader_v2",
+   "id": "op12",
+   "portsIn": [
+    {
+     "name": "Fragment Code",
+     "value": "IN vec2 texCoord;\nUNI float time; // hidden\nUNI float aspect; // hidden\nUNI float level; // hidden\nUNI float rings; // range 2 16\nUNI float twist; // range 0 3\nUNI float speed; // range 0 3\nUNI vec3 colA; // color\nUNI vec3 colB; // color\nUNI vec3 colC; // color\nUNI vec3 bg; // color\n\nfloat hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat vnoise(vec2 p)\n{\n    vec2 i = floor(p), f = fract(p);\n    f = f * f * (3.0 - 2.0 * f);\n    return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);\n}\n// distance to a box of half size b with corners rounded by r (negative inside)\nfloat roundBox(vec2 p, vec2 b, float r) { vec2 q = abs(p) - b + r; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r; }\n// sandstorm's rounded diamond: a rounded square turned by 45 degrees, \"s\" from the centre to a corner\nfloat diamond(vec2 p, float s, float r) { p = mat2(0.7071, -0.7071, 0.7071, 0.7071) * p; return roundBox(p, vec2(s * 0.7071), r); }\n\nvec3 finish(vec3 col, vec2 p, float strength)\n{\n    col *= 1.0 - strength * smoothstep(0.35, 0.95, length(p * vec2(0.75, 1.0)));\n    return col + (hash(p * 811.0 + fract(time) * 31.0) - 0.5) * 0.02;\n}\n\nvoid main()\n{\n    vec2 tc = vec2(texCoord.x, 1.0 - texCoord.y);\n    vec2 p = (tc - 0.5) * vec2(aspect, 1.0);\n    // the far end drifts slowly: the tunnel bends\n    vec2 c = vec2(sin(time * 0.21), cos(time * 0.17)) * 0.12;\n    p -= c * (1.0 - smoothstep(0.0, 0.7, length(p)));\n    float r = length(p);\n    float z = 0.25 / max(r, 1e-3);                                    // depth: the centre is far away\n    float a = atan(p.y, p.x) / 6.2832 + z * twist * 0.1 + time * 0.02;\n    float u = z * rings - time * speed * (1.0 + level);\n    float id = floor(u);\n    float f = fract(u);\n    // every ring a round tube with a dark gap, three colours in turn, fine grooves along it, a glossy highlight\n    float m = mod(id, 3.0);\n    vec3 band = m < 1.0 ? colA : (m < 2.0 ? colB : colC);\n    float tube = smoothstep(0.12, 0.3, f) * smoothstep(0.98, 0.8, f);\n    float s = sin(clamp((f - 0.12) / 0.86, 0.0, 1.0) * 3.1416);       // 0 at the tube's edges, 1 on its top\n    float groove = 0.6 + 0.4 * pow(abs(sin(a * 3.1416 * 120.0 + id * 3.0)), 2.0);\n    vec3 col = band * tube * groove * (0.25 + 0.75 * s * s);\n    col += vec3(1.0) * 0.35 * pow(s, 24.0) * tube;                     // the highlight along the top of each tube\n    col *= exp(-z * 0.45) * 1.2;                                       // far = dark\n    col += colB * 0.12 * smoothstep(0.08, 0.0, r) * (0.5 + level);\n    outColor = vec4(finish(bg + col, p, 0.8), 1.0);\n}"
+    },
+    {
+     "name": "rings",
+     "value": 7
+    },
+    {
+     "name": "twist",
+     "value": 1.5
+    },
+    {
+     "name": "speed",
+     "value": 0.6
+    },
+    {
+     "name": "colA X",
+     "value": 0.07647058823529412
+    },
+    {
+     "name": "colA Y",
+     "value": 0.15294117647058825
+    },
+    {
+     "name": "colA Z",
+     "value": 1.1235294117647059
+    },
+    {
+     "name": "colB X",
+     "value": 0.37254901960784315
+    },
+    {
+     "name": "colB Y",
+     "value": 0.796078431372549
+    },
+    {
+     "name": "colB Z",
+     "value": 0.9607843137254902
+    },
+    {
+     "name": "colC X",
+     "value": 0.36470588235294116
+    },
+    {
+     "name": "colC Y",
+     "value": 0.7098039215686275
+    },
+    {
+     "name": "colC Z",
+     "value": 0.2980392156862745
+    },
+    {
+     "name": "bg X",
+     "value": 0
+    },
+    {
+     "name": "bg Y",
+     "value": 0
+    },
+    {
+     "name": "bg Z",
+     "value": 0.01
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "Next",
+       "objIn": "op12",
+       "objOut": "op9"
+      }
+     ]
+    },
+    {
+     "name": "level",
+     "links": [
+      {
+       "portIn": "level",
+       "portOut": "Result",
+       "objIn": "op12",
+       "objOut": "op9"
+      }
+     ]
+    },
+    {
+     "name": "aspect",
+     "links": [
+      {
+       "portIn": "aspect",
+       "portOut": "Aspect Ratio",
+       "objIn": "op12",
+       "objOut": "op10"
+      }
+     ]
+    },
+    {
+     "name": "time",
+     "links": [
+      {
+       "portIn": "time",
+       "portOut": "Time",
+       "objIn": "op12",
+       "objOut": "op11"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 220,
+     "y": 1890
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.Meshes.FullscreenRectangle_v2",
+   "id": "op13",
+   "portsIn": [
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op13",
+       "objOut": "op12"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 220,
+     "y": 2000
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op14",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "16d · Ring tunnel"
+    },
+    {
+     "name": "text",
+     "value": "After Ducky 3D's tunnel loops: a tunnel of ring bands, three\ncolours in turn, flying towards you, its far end drifting.\nThe trick: depth = 1 / distance from the centre. Bands in depth\nare rings on the screen, crowding towards the middle.\nGrooves along the bands and darkness at the far end make it read\nas a solid tube."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 0
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op15",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": "Every frame"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 336
+    },
+    "hasArea": true,
+    "comment_title": "Every frame",
+    "title": "Every frame",
+    "area": {
+     "w": 480,
+     "h": 400,
+     "id": "area0"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op16",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "The level"
+    },
+    {
+     "name": "text",
+     "value": "Audio level as in lesson 06: loud = a faster flight."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 886
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op17",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": ""
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 836
+    },
+    "hasArea": true,
+    "comment_title": " ",
+    "title": "",
+    "area": {
+     "w": 780,
+     "h": 606,
+     "id": "area1"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op18",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "The shader"
+    },
+    {
+     "name": "text",
+     "value": "Open Fragment Code: z is the depth, u the position along the\ntunnel; id = which band, f = where in it.\nrings, twist, speed and the three band colours are SEL controls."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 1592
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op19",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": ""
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 1542
+    },
+    "hasArea": true,
+    "comment_title": " ",
+    "title": "",
+    "area": {
+     "w": 740,
+     "h": 548,
+     "id": "area2"
+    }
+   }
+  }
+ ],
+ "settings": {}
+}

@@ -1,0 +1,592 @@
+{
+ "ops": [
+  {
+   "objName": "Ops.Gl.MainLoop_v2",
+   "id": "op1",
+   "portsIn": [
+    {
+     "name": "Transparent",
+     "value": true
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 426
+    }
+   }
+  },
+  {
+   "objName": "Ops.Trigger.Sequence",
+   "id": "op2",
+   "portsIn": [
+    {
+     "name": "exe",
+     "links": [
+      {
+       "portIn": "exe",
+       "portOut": "trigger",
+       "objIn": "op2",
+       "objOut": "op1"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 536
+    }
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarSetNumber_v2",
+   "id": "op3",
+   "portsIn": [
+    {
+     "name": "Value",
+     "value": 0.5
+    },
+    {
+     "name": "Variable",
+     "value": "outSeconds"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 938
+    }
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarSetNumber_v2",
+   "id": "op4",
+   "portsIn": [
+    {
+     "name": "Value",
+     "value": 1
+    },
+    {
+     "name": "Variable",
+     "value": "onAir"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 390,
+     "y": 938
+    }
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarGetNumber_v2",
+   "id": "op5",
+   "portsIn": [
+    {
+     "name": "Variable",
+     "value": "onAir"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 390,
+     "y": 1048
+    }
+   }
+  },
+  {
+   "objName": "Ops.Anim.BoolAnim",
+   "id": "op6",
+   "portsIn": [
+    {
+     "name": "duration",
+     "value": 0.5
+    },
+    {
+     "name": "Direction",
+     "value": "Only False"
+    },
+    {
+     "name": "easing",
+     "value": "Cubic In"
+    },
+    {
+     "name": "exe",
+     "links": [
+      {
+       "portIn": "exe",
+       "portOut": "trigger 0",
+       "objIn": "op6",
+       "objOut": "op2"
+      }
+     ]
+    },
+    {
+     "name": "bool",
+     "links": [
+      {
+       "portIn": "bool",
+       "portOut": "Value",
+       "objIn": "op6",
+       "objOut": "op5"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 390,
+     "y": 1158
+    }
+   }
+  },
+  {
+   "objName": "Ops.Number.Number",
+   "id": "op7",
+   "portsIn": [
+    {
+     "name": "value",
+     "animated": true,
+     "anim": {
+      "keys": [
+       {
+        "t": 0,
+        "v": 0,
+        "e": 0
+       },
+       {
+        "t": 0.5,
+        "v": 1,
+        "e": 6
+       }
+      ],
+      "loop": 0
+     }
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 730,
+     "y": 938
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.Multiply",
+   "id": "op8",
+   "portsIn": [
+    {
+     "name": "number1",
+     "links": [
+      {
+       "portIn": "number1",
+       "portOut": "result",
+       "objIn": "op8",
+       "objOut": "op7"
+      }
+     ]
+    },
+    {
+     "name": "number2",
+     "links": [
+      {
+       "portIn": "number2",
+       "portOut": "value",
+       "objIn": "op8",
+       "objOut": "op6"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 560,
+     "y": 1268
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.Texture_v3",
+   "id": "op9",
+   "portsIn": [
+    {
+     "name": "File",
+     "value": "neoscon.png"
+    },
+    {
+     "name": "Filter",
+     "value": "mipmap"
+    },
+    {
+     "name": "Wrap",
+     "value": "clamp to edge"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 1696
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.Texture_v3",
+   "id": "op10",
+   "portsIn": [
+    {
+     "name": "File",
+     "value": "sandstorm.png"
+    },
+    {
+     "name": "Filter",
+     "value": "mipmap"
+    },
+    {
+     "name": "Wrap",
+     "value": "clamp to edge"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 390,
+     "y": 1696
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.CanvasInfo",
+   "id": "op11",
+   "portsIn": [],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 730,
+     "y": 1696
+    }
+   }
+  },
+  {
+   "objName": "Ops.Anim.Timer_v2",
+   "id": "op12",
+   "portsIn": [],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1070,
+     "y": 1696
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.Shader.CustomShader_v2",
+   "id": "op13",
+   "portsIn": [
+    {
+     "name": "Fragment Code",
+     "value": "IN vec2 texCoord;\nUNI sampler2D logoA;\nUNI sampler2D logoB;\nUNI float aspectA; // hidden\nUNI float aspectB; // hidden\nUNI float aspect; // hidden\nUNI float time; // hidden\nUNI float fade; // hidden\nUNI float size; // range 0.05 0.6\nUNI float posX; // range 0 1\nUNI float posY; // range 0 1\nUNI float hold; // range 2 30\nUNI float style; // range 0 2\nUNI vec3 col; // color\n\nfloat hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat vnoise(vec2 p)\n{\n    vec2 i = floor(p), f = fract(p);\n    f = f * f * (3.0 - 2.0 * f);\n    return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);\n}\n// where a frame position (0..1) lies on the logo (0..1 inside): the logo centred at pos, as wide as size x the frame\nvec2 logoUV(vec2 tc, vec2 pos, float size, float aspect, float logoAspect)\n{\n    float w = size * aspect;\n    return (tc - pos) * vec2(aspect, 1.0) / vec2(w, w / logoAspect) + 0.5;\n}\n// the logo's alpha = its shape (its colours are not used)\nfloat logoAlpha(sampler2D t, vec2 uv)\n{\n    if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return 0.0;\n    return texture(t, uv).a;\n}\n// how much of an area \"texels\" logo pixels wide the logo covers: a mipmap level holds exactly that (made at upload)\nfloat logoCover(sampler2D t, vec2 uv, float texels)\n{\n    if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return 0.0;\n    return textureLod(t, uv, max(0.0, log2(texels))).a;\n}\n\nvoid main()\n{\n    // A for \"hold\" seconds, 0.8 s change, B for \"hold\" seconds, change back\n    float t = mod(time, 2.0 * hold);\n    float which = smoothstep(hold - 0.8, hold, t) * (1.0 - smoothstep(2.0 * hold - 0.8, 2.0 * hold, t));\n    float changing = 1.0 - abs(which * 2.0 - 1.0);\n    vec2 tc = vec2(texCoord.x, 1.0 - texCoord.y); // y up\n    float a;\n    if (style < 0.5)\n    {\n        // 0 dissolve: each point swaps when \"which\" passes its noise value\n        float n = vnoise(tc * vec2(aspect, 1.0) * 60.0);\n        float aA = logoAlpha(logoA, logoUV(tc, vec2(posX, posY), size, aspect, aspectA));\n        float aB = logoAlpha(logoB, logoUV(tc, vec2(posX, posY), size, aspect, aspectB));\n        a = mix(aA, aB, smoothstep(n - 0.05, n + 0.05, which));\n    }\n    else\n    {\n        if (style < 1.5)\n        {\n            // 1 pixelate: big blocks in the middle of the change, the swap hidden in them\n            float block = max(0.0005, changing * 0.03);\n            vec2 b = vec2(block / aspect, block);\n            tc = (floor(tc / b) + 0.5) * b;\n        }\n        else\n        {\n            // 2 glitch: rows torn sideways during the change\n            float row = floor(tc.y * 60.0);\n            tc.x += (hash(vec2(row, floor(time * 24.0))) - 0.5) * 0.2 * changing * step(0.6, hash(vec2(row, 3.0)));\n        }\n        float aA = logoAlpha(logoA, logoUV(tc, vec2(posX, posY), size, aspect, aspectA));\n        float aB = logoAlpha(logoB, logoUV(tc, vec2(posX, posY), size, aspect, aspectB));\n        a = mix(aA, aB, step(0.5, which));\n    }\n    outColor = vec4(col, a * fade);\n}"
+    },
+    {
+     "name": "size",
+     "value": 0.2
+    },
+    {
+     "name": "posX",
+     "value": 0.85
+    },
+    {
+     "name": "posY",
+     "value": 0.88
+    },
+    {
+     "name": "hold",
+     "value": 8
+    },
+    {
+     "name": "style",
+     "value": 0
+    },
+    {
+     "name": "col X",
+     "value": 1
+    },
+    {
+     "name": "col Y",
+     "value": 1
+    },
+    {
+     "name": "col Z",
+     "value": 1
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op13",
+       "objOut": "op6"
+      }
+     ]
+    },
+    {
+     "name": "logoA",
+     "links": [
+      {
+       "portIn": "logoA",
+       "portOut": "Texture",
+       "objIn": "op13",
+       "objOut": "op9"
+      }
+     ]
+    },
+    {
+     "name": "logoB",
+     "links": [
+      {
+       "portIn": "logoB",
+       "portOut": "Texture",
+       "objIn": "op13",
+       "objOut": "op10"
+      }
+     ]
+    },
+    {
+     "name": "aspectA",
+     "links": [
+      {
+       "portIn": "aspectA",
+       "portOut": "Aspect Ratio",
+       "objIn": "op13",
+       "objOut": "op9"
+      }
+     ]
+    },
+    {
+     "name": "aspectB",
+     "links": [
+      {
+       "portIn": "aspectB",
+       "portOut": "Aspect Ratio",
+       "objIn": "op13",
+       "objOut": "op10"
+      }
+     ]
+    },
+    {
+     "name": "aspect",
+     "links": [
+      {
+       "portIn": "aspect",
+       "portOut": "Aspect Ratio",
+       "objIn": "op13",
+       "objOut": "op11"
+      }
+     ]
+    },
+    {
+     "name": "time",
+     "links": [
+      {
+       "portIn": "time",
+       "portOut": "Time",
+       "objIn": "op13",
+       "objOut": "op12"
+      }
+     ]
+    },
+    {
+     "name": "fade",
+     "links": [
+      {
+       "portIn": "fade",
+       "portOut": "result",
+       "objIn": "op13",
+       "objOut": "op8"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 560,
+     "y": 1806
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.Meshes.FullscreenRectangle_v2",
+   "id": "op14",
+   "portsIn": [
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op14",
+       "objOut": "op13"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 560,
+     "y": 1916
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op15",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "14d · Sponsor loop (a key)"
+    },
+    {
+     "name": "text",
+     "value": "Two logos take turns in the corner: \"hold\" seconds each, then a\n0.8 s change. style picks the change:\n0 dissolve (noise), 1 pixelate (the swap hides in big blocks), 2\nglitch (rows torn sideways).\nA key: fades in and out with onAir (0.5 s). pos is an XY pad,\nsize the logo's width in the frame."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 0
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op16",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": "Every frame (a key)"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 336
+    },
+    "hasArea": true,
+    "comment_title": "Every frame (a key)",
+    "title": "Every frame (a key)",
+    "area": {
+     "w": 480,
+     "h": 290,
+     "id": "area0"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op17",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "fade: in x out"
+    },
+    {
+     "name": "text",
+     "value": "Keyframes 0 -> 1 in 0.5 s times the out animation (outSeconds\n0.5). (Named fade: out is a reserved word in GLSL.)"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 776
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op18",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": ""
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 726
+    },
+    "hasArea": true,
+    "comment_title": " ",
+    "title": "",
+    "area": {
+     "w": 1080,
+     "h": 632,
+     "id": "area1"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op19",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "The shader"
+    },
+    {
+     "name": "text",
+     "value": "which = A or B by time; style 0 mixes per point through noise, 1\nand 2 bend the lookup (blocks, torn rows) and swap in the\nmiddle. Both logos are image controls in SEL."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 1508
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op20",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": ""
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 1458
+    },
+    "hasArea": true,
+    "comment_title": " ",
+    "title": "",
+    "area": {
+     "w": 1420,
+     "h": 548,
+     "id": "area2"
+    }
+   }
+  }
+ ],
+ "settings": {}
+}

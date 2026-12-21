@@ -1,0 +1,530 @@
+{
+ "ops": [
+  {
+   "objName": "Ops.Gl.MainLoop_v2",
+   "id": "op1",
+   "portsIn": [
+    {
+     "name": "Transparent",
+     "value": true
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 426
+    }
+   }
+  },
+  {
+   "objName": "Ops.Trigger.Sequence",
+   "id": "op2",
+   "portsIn": [
+    {
+     "name": "exe",
+     "links": [
+      {
+       "portIn": "exe",
+       "portOut": "trigger",
+       "objIn": "op2",
+       "objOut": "op1"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 536
+    }
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarSetNumber_v2",
+   "id": "op3",
+   "portsIn": [
+    {
+     "name": "Value",
+     "value": 1
+    },
+    {
+     "name": "Variable",
+     "value": "outSeconds"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 938
+    }
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarSetNumber_v2",
+   "id": "op4",
+   "portsIn": [
+    {
+     "name": "Value",
+     "value": 1
+    },
+    {
+     "name": "Variable",
+     "value": "onAir"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 390,
+     "y": 938
+    }
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarGetNumber_v2",
+   "id": "op5",
+   "portsIn": [
+    {
+     "name": "Variable",
+     "value": "onAir"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 390,
+     "y": 1048
+    }
+   }
+  },
+  {
+   "objName": "Ops.Anim.BoolAnim",
+   "id": "op6",
+   "portsIn": [
+    {
+     "name": "duration",
+     "value": 1
+    },
+    {
+     "name": "Direction",
+     "value": "Only False"
+    },
+    {
+     "name": "easing",
+     "value": "Cubic In"
+    },
+    {
+     "name": "exe",
+     "links": [
+      {
+       "portIn": "exe",
+       "portOut": "trigger 0",
+       "objIn": "op6",
+       "objOut": "op2"
+      }
+     ]
+    },
+    {
+     "name": "bool",
+     "links": [
+      {
+       "portIn": "bool",
+       "portOut": "Value",
+       "objIn": "op6",
+       "objOut": "op5"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 390,
+     "y": 1158
+    }
+   }
+  },
+  {
+   "objName": "Ops.Number.Number",
+   "id": "op7",
+   "portsIn": [
+    {
+     "name": "value",
+     "animated": true,
+     "anim": {
+      "keys": [
+       {
+        "t": 0,
+        "v": 0,
+        "e": 0
+       },
+       {
+        "t": 1.4,
+        "v": 1,
+        "e": 6
+       }
+      ],
+      "loop": 0
+     }
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 730,
+     "y": 938
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.Multiply",
+   "id": "op8",
+   "portsIn": [
+    {
+     "name": "number1",
+     "links": [
+      {
+       "portIn": "number1",
+       "portOut": "result",
+       "objIn": "op8",
+       "objOut": "op7"
+      }
+     ]
+    },
+    {
+     "name": "number2",
+     "links": [
+      {
+       "portIn": "number2",
+       "portOut": "value",
+       "objIn": "op8",
+       "objOut": "op6"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 560,
+     "y": 1268
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.Texture_v3",
+   "id": "op9",
+   "portsIn": [
+    {
+     "name": "File",
+     "value": "sandstorm.png"
+    },
+    {
+     "name": "Filter",
+     "value": "mipmap"
+    },
+    {
+     "name": "Wrap",
+     "value": "clamp to edge"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 1696
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.CanvasInfo",
+   "id": "op10",
+   "portsIn": [],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 390,
+     "y": 1696
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.Shader.CustomShader_v2",
+   "id": "op11",
+   "portsIn": [
+    {
+     "name": "Fragment Code",
+     "value": "IN vec2 texCoord;\nUNI sampler2D logo;\nUNI float logoAspect; // hidden\nUNI float aspect; // hidden\nUNI float progress; // hidden\nUNI float size; // range 0.1 0.9\nUNI float posX; // range 0 1\nUNI float posY; // range 0 1\nUNI float grain; // range 3 60\nUNI vec3 col; // color\nUNI vec3 edgeCol; // color\n\nfloat hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat vnoise(vec2 p)\n{\n    vec2 i = floor(p), f = fract(p);\n    f = f * f * (3.0 - 2.0 * f);\n    return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);\n}\n// where a frame position (0..1) lies on the logo (0..1 inside): the logo centred at pos, as wide as size x the frame\nvec2 logoUV(vec2 tc, vec2 pos, float size, float aspect, float logoAspect)\n{\n    float w = size * aspect;\n    return (tc - pos) * vec2(aspect, 1.0) / vec2(w, w / logoAspect) + 0.5;\n}\n// the logo's alpha = its shape (its colours are not used)\nfloat logoAlpha(sampler2D t, vec2 uv)\n{\n    if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return 0.0;\n    return texture(t, uv).a;\n}\n// how much of an area \"texels\" logo pixels wide the logo covers: a mipmap level holds exactly that (made at upload)\nfloat logoCover(sampler2D t, vec2 uv, float texels)\n{\n    if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return 0.0;\n    return textureLod(t, uv, max(0.0, log2(texels))).a;\n}\n\nvoid main()\n{\n    vec2 tc = vec2(texCoord.x, 1.0 - texCoord.y); // y up\n    vec2 uv = logoUV(tc, vec2(posX, posY), size, aspect, logoAspect);\n    float a = logoAlpha(logo, uv);\n    // every point of the logo has a noise value; it appears once the front (progress) has passed it\n    vec2 g = uv * vec2(grain, grain / logoAspect);\n    // two noises summed bunch up around 0.5: spread them over 0..1 again, so the dissolve runs evenly\n    float n = smoothstep(0.25, 0.75, vnoise(g) * 0.7 + vnoise(g * 3.1 + 5.0) * 0.3);\n    float front = progress * 1.3 - 0.15;\n    float shown = smoothstep(n - 0.015, n + 0.015, front);\n    // a glowing edge at the front, only while it moves\n    float edge = (1.0 - smoothstep(0.0, 0.1, abs(front - n))) * smoothstep(0.0, 0.05, progress) * (1.0 - smoothstep(0.92, 1.0, progress));\n    outColor = vec4(mix(col, edgeCol * 1.6, edge), a * max(shown, edge));\n}"
+    },
+    {
+     "name": "size",
+     "value": 0.5
+    },
+    {
+     "name": "posX",
+     "value": 0.5
+    },
+    {
+     "name": "posY",
+     "value": 0.5
+    },
+    {
+     "name": "grain",
+     "value": 14
+    },
+    {
+     "name": "col X",
+     "value": 1
+    },
+    {
+     "name": "col Y",
+     "value": 1
+    },
+    {
+     "name": "col Z",
+     "value": 1
+    },
+    {
+     "name": "edgeCol X",
+     "value": 1
+    },
+    {
+     "name": "edgeCol Y",
+     "value": 0.5
+    },
+    {
+     "name": "edgeCol Z",
+     "value": 0.36
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op11",
+       "objOut": "op6"
+      }
+     ]
+    },
+    {
+     "name": "logo",
+     "links": [
+      {
+       "portIn": "logo",
+       "portOut": "Texture",
+       "objIn": "op11",
+       "objOut": "op9"
+      }
+     ]
+    },
+    {
+     "name": "logoAspect",
+     "links": [
+      {
+       "portIn": "logoAspect",
+       "portOut": "Aspect Ratio",
+       "objIn": "op11",
+       "objOut": "op9"
+      }
+     ]
+    },
+    {
+     "name": "aspect",
+     "links": [
+      {
+       "portIn": "aspect",
+       "portOut": "Aspect Ratio",
+       "objIn": "op11",
+       "objOut": "op10"
+      }
+     ]
+    },
+    {
+     "name": "progress",
+     "links": [
+      {
+       "portIn": "progress",
+       "portOut": "result",
+       "objIn": "op11",
+       "objOut": "op8"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 220,
+     "y": 1806
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.Meshes.FullscreenRectangle_v2",
+   "id": "op12",
+   "portsIn": [
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op12",
+       "objOut": "op11"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 220,
+     "y": 1916
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op13",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "14c · Dissolve in and out (a key)"
+    },
+    {
+     "name": "text",
+     "value": "The logo appears through noise with a glowing edge and leaves\nthe same way. A key: transparent, restart on take.\nprogress (0 = nothing, 1 = all) = the keyframes in (0 -> 1 in\n1.4 s) x the out animation (onAir, 1 s).\nEvery point of the logo has a noise value and shows once\nprogress has passed it: the dissolve. grain = the noise's size."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 0
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op14",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": "Every frame (a key)"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 336
+    },
+    "hasArea": true,
+    "comment_title": "Every frame (a key)",
+    "title": "Every frame (a key)",
+    "area": {
+     "w": 480,
+     "h": 290,
+     "id": "area0"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op15",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "progress: in x out"
+    },
+    {
+     "name": "text",
+     "value": "Keyframes 0 -> 1 in 1.4 s (cubic out) times the out animation\n(outSeconds 1): one number drives both directions."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 776
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op16",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": ""
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 726
+    },
+    "hasArea": true,
+    "comment_title": " ",
+    "title": "",
+    "area": {
+     "w": 1080,
+     "h": 632,
+     "id": "area1"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op17",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "The shader"
+    },
+    {
+     "name": "text",
+     "value": "a = the logo's shape; n = noise; shown where progress has passed\nn; edge = close to the front. The logo is an image control in\nSEL."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 1508
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op18",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": ""
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 1458
+    },
+    "hasArea": true,
+    "comment_title": " ",
+    "title": "",
+    "area": {
+     "w": 740,
+     "h": 548,
+     "id": "area2"
+    }
+   }
+  }
+ ],
+ "settings": {}
+}

@@ -1,0 +1,740 @@
+{
+ "ops": [
+  {
+   "objName": "Ops.Gl.MainLoop_v2",
+   "id": "op1",
+   "portsIn": [],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 890,
+     "y": 478
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.ClearColor",
+   "id": "op2",
+   "portsIn": [
+    {
+     "name": "r",
+     "value": 0.012
+    },
+    {
+     "name": "g",
+     "value": 0.012
+    },
+    {
+     "name": "b",
+     "value": 0.024
+    },
+    {
+     "name": "a",
+     "value": 1
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op2",
+       "objOut": "op1"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 890,
+     "y": 588
+    }
+   }
+  },
+  {
+   "objName": "Ops.Trigger.Sequence",
+   "id": "op3",
+   "portsIn": [
+    {
+     "name": "exe",
+     "links": [
+      {
+       "portIn": "exe",
+       "portOut": "trigger",
+       "objIn": "op3",
+       "objOut": "op2"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 890,
+     "y": 698
+    }
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarSetNumber_v2",
+   "id": "op4",
+   "portsIn": [
+    {
+     "name": "Value",
+     "value": 0.03
+    },
+    {
+     "name": "Variable",
+     "value": "speed"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 1126
+    },
+    "title": "speed  range 0 0.2"
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarGetNumber_v2",
+   "id": "op5",
+   "portsIn": [
+    {
+     "name": "Variable",
+     "value": "speed"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 1236
+    }
+   }
+  },
+  {
+   "objName": "Ops.Anim.Timer_v2",
+   "id": "op6",
+   "portsIn": [],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 390,
+     "y": 1126
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.Multiply",
+   "id": "op7",
+   "portsIn": [
+    {
+     "name": "number1",
+     "links": [
+      {
+       "portIn": "number1",
+       "portOut": "Time",
+       "objIn": "op7",
+       "objOut": "op6"
+      }
+     ]
+    },
+    {
+     "name": "number2",
+     "links": [
+      {
+       "portIn": "number2",
+       "portOut": "Value",
+       "objIn": "op7",
+       "objOut": "op5"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 220,
+     "y": 1346
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.Multiply",
+   "id": "op8",
+   "portsIn": [
+    {
+     "name": "number2",
+     "value": 1.7
+    },
+    {
+     "name": "number1",
+     "links": [
+      {
+       "portIn": "number1",
+       "portOut": "result",
+       "objIn": "op8",
+       "objOut": "op7"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 220,
+     "y": 1456
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.ImageCompose.ImageCompose_v4",
+   "id": "op9",
+   "portsIn": [
+    {
+     "name": "Render",
+     "links": [
+      {
+       "portIn": "Render",
+       "portOut": "trigger 0",
+       "objIn": "op9",
+       "objOut": "op3"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 890,
+     "y": 1308
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.ImageCompose.Gradient_v2",
+   "id": "op10",
+   "portsIn": [
+    {
+     "name": "Type",
+     "value": "XY"
+    },
+    {
+     "name": "Pos",
+     "value": 0.5
+    },
+    {
+     "name": "r",
+     "value": 0.07450980392156863
+    },
+    {
+     "name": "g",
+     "value": 0.06666666666666667
+    },
+    {
+     "name": "b",
+     "value": 0.17647058823529413
+    },
+    {
+     "name": "r2",
+     "value": 0.14901960784313725
+    },
+    {
+     "name": "g2",
+     "value": 0.13333333333333333
+    },
+    {
+     "name": "b2",
+     "value": 0.29411764705882354
+    },
+    {
+     "name": "r3",
+     "value": 0.02
+    },
+    {
+     "name": "g3",
+     "value": 0.02
+    },
+    {
+     "name": "b3",
+     "value": 0.05
+    },
+    {
+     "name": "color space",
+     "value": "Oklab"
+    },
+    {
+     "name": "Render",
+     "links": [
+      {
+       "portIn": "Render",
+       "portOut": "Next",
+       "objIn": "op10",
+       "objOut": "op9"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 890,
+     "y": 1418
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.ImageCompose.Noise.SimplexNoise_v2",
+   "id": "op11",
+   "portsIn": [
+    {
+     "name": "scale",
+     "value": 1.6
+    },
+    {
+     "name": "Harmonics",
+     "value": "3"
+    },
+    {
+     "name": "Amount",
+     "value": 0.7
+    },
+    {
+     "name": "Blend Mode",
+     "value": "softlight"
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "Next",
+       "objIn": "op11",
+       "objOut": "op10"
+      }
+     ]
+    },
+    {
+     "name": "time",
+     "links": [
+      {
+       "portIn": "time",
+       "portOut": "result",
+       "objIn": "op11",
+       "objOut": "op7"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 890,
+     "y": 1528
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.ImageCompose.Noise.SimplexNoise_v2",
+   "id": "op12",
+   "portsIn": [
+    {
+     "name": "scale",
+     "value": 4
+    },
+    {
+     "name": "Harmonics",
+     "value": "2"
+    },
+    {
+     "name": "Amount",
+     "value": 0.12
+    },
+    {
+     "name": "Blend Mode",
+     "value": "screen"
+    },
+    {
+     "name": "x",
+     "value": 3.1
+    },
+    {
+     "name": "y",
+     "value": 7.3
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op12",
+       "objOut": "op11"
+      }
+     ]
+    },
+    {
+     "name": "time",
+     "links": [
+      {
+       "portIn": "time",
+       "portOut": "result",
+       "objIn": "op12",
+       "objOut": "op8"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 890,
+     "y": 1638
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.ImageCompose.Pixelate_v2",
+   "id": "op13",
+   "portsIn": [
+    {
+     "name": "Blend Mode",
+     "value": "normal"
+    },
+    {
+     "name": "Amount",
+     "value": 0.25
+    },
+    {
+     "name": "width",
+     "value": 24
+    },
+    {
+     "name": "height",
+     "value": 13.5
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op13",
+       "objOut": "op12"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 890,
+     "y": 1748
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.ImageCompose.Noise.Grain",
+   "id": "op14",
+   "portsIn": [
+    {
+     "name": "Amount",
+     "value": 0.05
+    },
+    {
+     "name": "Speed",
+     "value": 5
+    },
+    {
+     "name": "Blend Mode",
+     "value": "normal"
+    },
+    {
+     "name": "Render",
+     "links": [
+      {
+       "portIn": "Render",
+       "portOut": "trigger",
+       "objIn": "op14",
+       "objOut": "op13"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 890,
+     "y": 1858
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.ImageCompose.Vignette_v3",
+   "id": "op15",
+   "portsIn": [
+    {
+     "name": "Radius",
+     "value": 0.25
+    },
+    {
+     "name": "Sharp",
+     "value": 0.3
+    },
+    {
+     "name": "Strength",
+     "value": 0.85
+    },
+    {
+     "name": "Aspect",
+     "value": 0.5625
+    },
+    {
+     "name": "Blend Mode",
+     "value": "normal"
+    },
+    {
+     "name": "Render",
+     "links": [
+      {
+       "portIn": "Render",
+       "portOut": "Next",
+       "objIn": "op15",
+       "objOut": "op14"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 890,
+     "y": 1968
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.Meshes.FullscreenRectangle_v2",
+   "id": "op16",
+   "portsIn": [
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 1",
+       "objIn": "op16",
+       "objOut": "op3"
+      }
+     ]
+    },
+    {
+     "name": "Texture",
+     "links": [
+      {
+       "portIn": "Texture",
+       "portOut": "texture_out",
+       "objIn": "op16",
+       "objOut": "op9"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1634,
+     "y": 1100
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op17",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "SLOW: a background for a whole talk"
+    },
+    {
+     "name": "text",
+     "value": "Rules: nothing catches the eye; changes take 20 - 60 s; the\nbrightest part stays dark (the speaker is the light).\nTwo noise layers at different speeds and scales feel organic;\none alone looks mechanical.\nGrain hides banding: 8-bit gradients show steps on large dark\nscreens and projectors.\nThe vignette darkens the edges, where projector light spills\nonto the stage."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 0
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op18",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": "Every frame"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 840,
+     "y": 388
+    },
+    "hasArea": true,
+    "comment_title": "Every frame",
+    "title": "Every frame",
+    "area": {
+     "w": 480,
+     "h": 400,
+     "id": "area0"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op19",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "The layers"
+    },
+    {
+     "name": "text",
+     "value": "Gradient: NeosCon navy, diagonal, in Oklab (smoother colour\nsteps than RGB).\nBig noise, softlight: slow cloudy light and shadow.\nSmall noise, screen: a faint second layer, 1.7 x faster: depth.\nPixelate at 25 %: big soft tiles in the light (the neos.io\nmosaic), only just visible.\nGrain: 5 % animated grain against banding. You do not see it;\nyou see the missing steps.\nVignette: darker edges. Aspect 0.5625 = 9 / 16 keeps it round on\na 16:9 screen."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 890,
+     "y": 938
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op20",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": ""
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 840,
+     "y": 888
+    },
+    "hasArea": true,
+    "comment_title": " ",
+    "title": "",
+    "area": {
+     "w": 644,
+     "h": 1170,
+     "id": "area2"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op21",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "Final composition"
+    },
+    {
+     "name": "text",
+     "value": "Sequence trigger 0 renders the layers into the texture, trigger\n1 draws it over the frame."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1634,
+     "y": 938
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op22",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": ""
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1584,
+     "y": 888
+    },
+    "hasArea": true,
+    "comment_title": " ",
+    "title": "",
+    "area": {
+     "w": 635.5,
+     "h": 302,
+     "id": "area3"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op23",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "speed"
+    },
+    {
+     "name": "text",
+     "value": "The SEL control: 0.03 = the noise field drifts by its own size\nin about a minute.\nTimer x speed moves the big noise; x 1.7 more the small one."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 938
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op24",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": ""
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 888
+    },
+    "hasArea": true,
+    "comment_title": " ",
+    "title": "",
+    "area": {
+     "w": 740,
+     "h": 658,
+     "id": "area1"
+    }
+   }
+  }
+ ],
+ "settings": {}
+}

@@ -1,0 +1,484 @@
+{
+ "ops": [
+  {
+   "objName": "Ops.Gl.MainLoop_v2",
+   "id": "op1",
+   "portsIn": [],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 822,
+     "y": 342
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.ClearColor",
+   "id": "op2",
+   "portsIn": [
+    {
+     "name": "r",
+     "value": 0.012
+    },
+    {
+     "name": "g",
+     "value": 0.012
+    },
+    {
+     "name": "b",
+     "value": 0.024
+    },
+    {
+     "name": "a",
+     "value": 1
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op2",
+       "objOut": "op1"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 822,
+     "y": 452
+    }
+   }
+  },
+  {
+   "objName": "Ops.Trigger.Sequence",
+   "id": "op3",
+   "portsIn": [
+    {
+     "name": "exe",
+     "links": [
+      {
+       "portIn": "exe",
+       "portOut": "trigger",
+       "objIn": "op3",
+       "objOut": "op2"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 822,
+     "y": 562
+    }
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarSetNumber_v2",
+   "id": "op4",
+   "portsIn": [
+    {
+     "name": "Value",
+     "value": 1
+    },
+    {
+     "name": "Variable",
+     "value": "size"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 1016
+    },
+    "title": "size  range 0.2 3"
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarGetNumber_v2",
+   "id": "op5",
+   "portsIn": [
+    {
+     "name": "Variable",
+     "value": "size"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 1126
+    }
+   }
+  },
+  {
+   "objName": "Ops.Graphics.Transform",
+   "id": "op6",
+   "portsIn": [
+    {
+     "name": "posX",
+     "value": -0.8
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 0",
+       "objIn": "op6",
+       "objOut": "op3"
+      }
+     ]
+    },
+    {
+     "name": "scale",
+     "links": [
+      {
+       "portIn": "scale",
+       "portOut": "Value",
+       "objIn": "op6",
+       "objOut": "op5"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 822,
+     "y": 1146
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.Shader.BasicMaterial_v3",
+   "id": "op7",
+   "portsIn": [
+    {
+     "name": "r",
+     "value": 0.15
+    },
+    {
+     "name": "g",
+     "value": 0.55
+    },
+    {
+     "name": "b",
+     "value": 1
+    },
+    {
+     "name": "a",
+     "value": 1
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op7",
+       "objOut": "op6"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 822,
+     "y": 1256
+    }
+   }
+  },
+  {
+   "objName": "Ops.Graphics.Meshes.Circle_v4",
+   "id": "op8",
+   "portsIn": [
+    {
+     "name": "radius",
+     "value": 0.45
+    },
+    {
+     "name": "segments",
+     "value": 64
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op8",
+       "objOut": "op7"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 822,
+     "y": 1366
+    }
+   }
+  },
+  {
+   "objName": "Ops.Graphics.Transform",
+   "id": "op9",
+   "portsIn": [
+    {
+     "name": "posX",
+     "value": 0.8
+    },
+    {
+     "name": "rotZ",
+     "value": 45
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 1",
+       "objIn": "op9",
+       "objOut": "op3"
+      }
+     ]
+    },
+    {
+     "name": "scale",
+     "links": [
+      {
+       "portIn": "scale",
+       "portOut": "Value",
+       "objIn": "op9",
+       "objOut": "op5"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1162,
+     "y": 1146
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.Shader.BasicMaterial_v3",
+   "id": "op10",
+   "portsIn": [
+    {
+     "name": "r",
+     "value": 1
+    },
+    {
+     "name": "g",
+     "value": 0.35
+    },
+    {
+     "name": "b",
+     "value": 0.5
+    },
+    {
+     "name": "a",
+     "value": 1
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op10",
+       "objOut": "op9"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1162,
+     "y": 1256
+    }
+   }
+  },
+  {
+   "objName": "Ops.Graphics.Meshes.Rectangle_v4",
+   "id": "op11",
+   "portsIn": [
+    {
+     "name": "width",
+     "value": 0.7
+    },
+    {
+     "name": "height",
+     "value": 0.7
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op11",
+       "objOut": "op10"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1162,
+     "y": 1366
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op12",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "1 · The main loop"
+    },
+    {
+     "name": "text",
+     "value": "MainLoop fires its \"trigger\" every frame (50 times a second in\nthe switcher).\nEverything linked below it runs each frame, top to bottom.\nClearColor paints the frame first: a very dark blue, not pure\nblack (see lesson 09).\nSequence splits one trigger into several, run in order: trigger\n0 first, then 1 ..."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 822,
+     "y": 50
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op13",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": ""
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 772,
+     "y": 0
+    },
+    "hasArea": true,
+    "comment_title": " ",
+    "title": "",
+    "area": {
+     "w": 635.5,
+     "h": 652,
+     "id": "area0"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op14",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "3 · Draw something"
+    },
+    {
+     "name": "text",
+     "value": "Transform -> Material -> Mesh: where, in which colour, what.\nThe frame is 2.25 units high (y from -1.125 to 1.125); x goes as\nfar as the format is wide (±2 at 16:9, ±3.4 on a 3:1 LED wall).\nrotZ is in degrees. Set colours on the material explicitly:\nBasicMaterial picks random ones otherwise.\nTransforms NEST: whatever is triggered below a Transform (even\nbelow its mesh) moves with it. Shapes that are\nside by side therefore each hang off the Sequence, not off each\nother."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 822,
+     "y": 802
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op15",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": ""
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 772,
+     "y": 752
+    },
+    "hasArea": true,
+    "comment_title": " ",
+    "title": "",
+    "area": {
+     "w": 740,
+     "h": 704,
+     "id": "area2"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op16",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "2 · A variable = a control"
+    },
+    {
+     "name": "text",
+     "value": "VarSetNumber holds a value under a name, VarGetNumber reads it\nanywhere in the patch.\nThe switcher shows every patch variable in its SEL strip: change\n\"size\" there while the patch runs."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 802
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op17",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": ""
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 752
+    },
+    "hasArea": true,
+    "comment_title": " ",
+    "title": "",
+    "area": {
+     "w": 672,
+     "h": 464,
+     "id": "area1"
+    }
+   }
+  }
+ ],
+ "settings": {}
+}

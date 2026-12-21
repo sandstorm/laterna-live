@@ -1,0 +1,882 @@
+{
+ "ops": [
+  {
+   "objName": "Ops.Gl.MainLoop_v2",
+   "id": "op1",
+   "portsIn": [],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 794,
+     "y": 452
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.ClearColor",
+   "id": "op2",
+   "portsIn": [
+    {
+     "name": "r",
+     "value": 0.0784313725490196
+    },
+    {
+     "name": "g",
+     "value": 0.06666666666666667
+    },
+    {
+     "name": "b",
+     "value": 0.050980392156862744
+    },
+    {
+     "name": "a",
+     "value": 1
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op2",
+       "objOut": "op1"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 794,
+     "y": 562
+    }
+   }
+  },
+  {
+   "objName": "Ops.Trigger.Sequence",
+   "id": "op3",
+   "portsIn": [
+    {
+     "name": "exe",
+     "links": [
+      {
+       "portIn": "exe",
+       "portOut": "trigger",
+       "objIn": "op3",
+       "objOut": "op2"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 794,
+     "y": 672
+    }
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarSetNumber_v2",
+   "id": "op4",
+   "portsIn": [
+    {
+     "name": "Value",
+     "value": 120
+    },
+    {
+     "name": "Variable",
+     "value": "bpm"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 1100
+    },
+    "title": "bpm  range 60 180"
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarGetNumber_v2",
+   "id": "op5",
+   "portsIn": [
+    {
+     "name": "Variable",
+     "value": "bpm"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 1210
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.Divide",
+   "id": "op6",
+   "portsIn": [
+    {
+     "name": "number1",
+     "value": 60000
+    },
+    {
+     "name": "number2",
+     "links": [
+      {
+       "portIn": "number2",
+       "portOut": "Value",
+       "objIn": "op6",
+       "objOut": "op5"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 1320
+    }
+   }
+  },
+  {
+   "objName": "Ops.Trigger.Interval",
+   "id": "op7",
+   "portsIn": [
+    {
+     "name": "interval",
+     "links": [
+      {
+       "portIn": "interval",
+       "portOut": "result",
+       "objIn": "op7",
+       "objOut": "op6"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 1430
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.TriggerRandomNumber_v2",
+   "id": "op8",
+   "portsIn": [
+    {
+     "name": "min",
+     "value": -1.6
+    },
+    {
+     "name": "max",
+     "value": 1.6
+    },
+    {
+     "name": "Generate",
+     "links": [
+      {
+       "portIn": "Generate",
+       "portOut": "trigger",
+       "objIn": "op8",
+       "objOut": "op7"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 1540
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.TriggerRandomNumber_v2",
+   "id": "op9",
+   "portsIn": [
+    {
+     "name": "min",
+     "value": -0.8
+    },
+    {
+     "name": "max",
+     "value": 0.8
+    },
+    {
+     "name": "Generate",
+     "links": [
+      {
+       "portIn": "Generate",
+       "portOut": "next",
+       "objIn": "op9",
+       "objOut": "op8"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 1650
+    }
+   }
+  },
+  {
+   "objName": "Ops.Anim.SimpleAnim_v2",
+   "id": "op10",
+   "portsIn": [
+    {
+     "name": "start",
+     "value": 1
+    },
+    {
+     "name": "end",
+     "value": 0
+    },
+    {
+     "name": "duration",
+     "value": 0.35
+    },
+    {
+     "name": "Wait for Reset",
+     "value": false
+    },
+    {
+     "name": "exe",
+     "links": [
+      {
+       "portIn": "exe",
+       "portOut": "trigger 0",
+       "objIn": "op10",
+       "objOut": "op3"
+      }
+     ]
+    },
+    {
+     "name": "reset",
+     "links": [
+      {
+       "portIn": "reset",
+       "portOut": "next",
+       "objIn": "op10",
+       "objOut": "op9"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 794,
+     "y": 1204
+    }
+   }
+  },
+  {
+   "objName": "Ops.Graphics.Transform",
+   "id": "op11",
+   "portsIn": [
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "Next",
+       "objIn": "op11",
+       "objOut": "op10"
+      }
+     ]
+    },
+    {
+     "name": "posX",
+     "links": [
+      {
+       "portIn": "posX",
+       "portOut": "result",
+       "objIn": "op11",
+       "objOut": "op8"
+      }
+     ]
+    },
+    {
+     "name": "posY",
+     "links": [
+      {
+       "portIn": "posY",
+       "portOut": "result",
+       "objIn": "op11",
+       "objOut": "op9"
+      }
+     ]
+    },
+    {
+     "name": "scale",
+     "links": [
+      {
+       "portIn": "scale",
+       "portOut": "result",
+       "objIn": "op11",
+       "objOut": "op12"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 794,
+     "y": 1424
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.MapRange",
+   "id": "op12",
+   "portsIn": [
+    {
+     "name": "old min",
+     "value": 1
+    },
+    {
+     "name": "old max",
+     "value": 0
+    },
+    {
+     "name": "new min",
+     "value": 0.6
+    },
+    {
+     "name": "new max",
+     "value": 1.6
+    },
+    {
+     "name": "value",
+     "links": [
+      {
+       "portIn": "value",
+       "portOut": "result",
+       "objIn": "op12",
+       "objOut": "op10"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 794,
+     "y": 1314
+    }
+   }
+  },
+  {
+   "objName": "Ops.Trigger.Sequence",
+   "id": "op13",
+   "portsIn": [
+    {
+     "name": "exe",
+     "links": [
+      {
+       "portIn": "exe",
+       "portOut": "trigger",
+       "objIn": "op13",
+       "objOut": "op11"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 794,
+     "y": 1534
+    }
+   }
+  },
+  {
+   "objName": "Ops.Graphics.Transform",
+   "id": "op14",
+   "portsIn": [
+    {
+     "name": "posX",
+     "value": -0.025
+    },
+    {
+     "name": "posY",
+     "value": 0.025
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 0",
+       "objIn": "op14",
+       "objOut": "op13"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 794,
+     "y": 1644
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.Shader.BasicMaterial_v3",
+   "id": "op15",
+   "portsIn": [
+    {
+     "name": "r",
+     "value": 0.788235294117647
+    },
+    {
+     "name": "g",
+     "value": 0.3764705882352941
+    },
+    {
+     "name": "b",
+     "value": 0.3568627450980392
+    },
+    {
+     "name": "a",
+     "value": 1,
+     "links": [
+      {
+       "portIn": "a",
+       "portOut": "result",
+       "objIn": "op15",
+       "objOut": "op10"
+      }
+     ]
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op15",
+       "objOut": "op14"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 794,
+     "y": 1754
+    }
+   }
+  },
+  {
+   "objName": "Ops.Graphics.Meshes.Circle_v4",
+   "id": "op16",
+   "portsIn": [
+    {
+     "name": "radius",
+     "value": 0.3
+    },
+    {
+     "name": "innerRadius",
+     "value": 0.82
+    },
+    {
+     "name": "segments",
+     "value": 4
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op16",
+       "objOut": "op15"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 794,
+     "y": 1864
+    }
+   }
+  },
+  {
+   "objName": "Ops.Graphics.Transform",
+   "id": "op17",
+   "portsIn": [
+    {
+     "name": "posX",
+     "value": 0.025
+    },
+    {
+     "name": "posY",
+     "value": -0.025
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 1",
+       "objIn": "op17",
+       "objOut": "op13"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1134,
+     "y": 1644
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.Shader.BasicMaterial_v3",
+   "id": "op18",
+   "portsIn": [
+    {
+     "name": "r",
+     "value": 0.3623529411764706
+    },
+    {
+     "name": "g",
+     "value": 0.647843137254902
+    },
+    {
+     "name": "b",
+     "value": 0.7850980392156862
+    },
+    {
+     "name": "a",
+     "value": 1,
+     "links": [
+      {
+       "portIn": "a",
+       "portOut": "result",
+       "objIn": "op18",
+       "objOut": "op10"
+      }
+     ]
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op18",
+       "objOut": "op17"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1134,
+     "y": 1754
+    }
+   }
+  },
+  {
+   "objName": "Ops.Graphics.Meshes.Circle_v4",
+   "id": "op19",
+   "portsIn": [
+    {
+     "name": "radius",
+     "value": 0.3
+    },
+    {
+     "name": "innerRadius",
+     "value": 0.82
+    },
+    {
+     "name": "segments",
+     "value": 4
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op19",
+       "objOut": "op18"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1134,
+     "y": 1864
+    }
+   }
+  },
+  {
+   "objName": "Ops.Graphics.Transform",
+   "id": "op20",
+   "portsIn": [
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 2",
+       "objIn": "op20",
+       "objOut": "op13"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1474,
+     "y": 1644
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.Shader.BasicMaterial_v3",
+   "id": "op21",
+   "portsIn": [
+    {
+     "name": "r",
+     "value": 0.9372549019607843
+    },
+    {
+     "name": "g",
+     "value": 0.7764705882352941
+    },
+    {
+     "name": "b",
+     "value": 0.4549019607843137
+    },
+    {
+     "name": "a",
+     "value": 1,
+     "links": [
+      {
+       "portIn": "a",
+       "portOut": "result",
+       "objIn": "op21",
+       "objOut": "op10"
+      }
+     ]
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op21",
+       "objOut": "op20"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1474,
+     "y": 1754
+    }
+   }
+  },
+  {
+   "objName": "Ops.Graphics.Meshes.Circle_v4",
+   "id": "op22",
+   "portsIn": [
+    {
+     "name": "radius",
+     "value": 0.05
+    },
+    {
+     "name": "segments",
+     "value": 4
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op22",
+       "objOut": "op21"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1474,
+     "y": 1864
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op23",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "FAST: hits on the beat"
+    },
+    {
+     "name": "text",
+     "value": "A hit is an envelope: it jumps up (attack, instant) and decays\n(150 - 500 ms). Fast things read as music.\nHere an Interval fires on every beat of \"bpm\"; each beat picks a\nrandom place and restarts the decay.\nSAFETY: never more than 3 full-screen flashes a second\n(photosensitive epilepsy). Keep flashes small or partial, like\nthese."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 0
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op24",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": "Every frame"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 744,
+     "y": 362
+    },
+    "hasArea": true,
+    "comment_title": "Every frame",
+    "title": "Every frame",
+    "area": {
+     "w": 480,
+     "h": 400,
+     "id": "area0"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op25",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "The envelope and the badge"
+    },
+    {
+     "name": "text",
+     "value": "SimpleAnim_v2 runs 1 -> 0 in 0.35 s each time it is reset (on\nthe beat): size and opacity of the hit.\nOne Transform puts the hit in place and grows it while it fades:\nthe eye reads one hit, not a blink.\nUnder it a Sequence draws three shapes: a Circle with 4 segments\nis a diamond. Two outlines a little apart, coral and petrol, and\na sand dot: the sandstorm.de badges."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 794,
+     "y": 912
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op26",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": ""
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 744,
+     "y": 862
+    },
+    "hasArea": true,
+    "comment_title": " ",
+    "title": "",
+    "area": {
+     "w": 1080,
+     "h": 1092,
+     "id": "area2"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op27",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "The beat"
+    },
+    {
+     "name": "text",
+     "value": "bpm (SEL control) -> 60000 / bpm = milliseconds per beat (500 ms\nat 120 bpm): Interval's period.\nOn every beat two random numbers: where the hit lands."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 912
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op28",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": ""
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 862
+    },
+    "hasArea": true,
+    "comment_title": " ",
+    "title": "",
+    "area": {
+     "w": 644,
+     "h": 878,
+     "id": "area1"
+    }
+   }
+  }
+ ],
+ "settings": {}
+}

@@ -1,0 +1,670 @@
+{
+ "ops": [
+  {
+   "objName": "Ops.Gl.MainLoop_v2",
+   "id": "op1",
+   "portsIn": [],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 890,
+     "y": 530
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.ClearColor",
+   "id": "op2",
+   "portsIn": [
+    {
+     "name": "r",
+     "value": 0
+    },
+    {
+     "name": "g",
+     "value": 0
+    },
+    {
+     "name": "b",
+     "value": 0
+    },
+    {
+     "name": "a",
+     "value": 1
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op2",
+       "objOut": "op1"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 890,
+     "y": 640
+    }
+   }
+  },
+  {
+   "objName": "Ops.Trigger.Sequence",
+   "id": "op3",
+   "portsIn": [
+    {
+     "name": "exe",
+     "links": [
+      {
+       "portIn": "exe",
+       "portOut": "trigger",
+       "objIn": "op3",
+       "objOut": "op2"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 890,
+     "y": 750
+    }
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarSetNumber_v2",
+   "id": "op4",
+   "portsIn": [
+    {
+     "name": "Value",
+     "value": 2000
+    },
+    {
+     "name": "Variable",
+     "value": "count"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 1178
+    },
+    "title": "count  range 100 20000"
+   }
+  },
+  {
+   "objName": "Ops.Vars.VarGetNumber_v2",
+   "id": "op5",
+   "portsIn": [
+    {
+     "name": "Variable",
+     "value": "count"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 1288
+    }
+   }
+  },
+  {
+   "objName": "Ops.Anim.Timer_v2",
+   "id": "op6",
+   "portsIn": [],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 390,
+     "y": 1178
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.Multiply",
+   "id": "op7",
+   "portsIn": [
+    {
+     "name": "number2",
+     "value": 3
+    },
+    {
+     "name": "number1",
+     "links": [
+      {
+       "portIn": "number1",
+       "portOut": "Time",
+       "objIn": "op7",
+       "objOut": "op6"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 390,
+     "y": 1288
+    }
+   }
+  },
+  {
+   "objName": "Ops.Array.RandomNumbersArray_v4",
+   "id": "op8",
+   "portsIn": [
+    {
+     "name": "Num Values",
+     "value": 2000,
+     "links": [
+      {
+       "portIn": "Num Values",
+       "portOut": "Value",
+       "objIn": "op8",
+       "objOut": "op5"
+      }
+     ]
+    },
+    {
+     "name": "Mode",
+     "value": "ABC"
+    },
+    {
+     "name": "Random Seed ",
+     "value": 7
+    },
+    {
+     "name": "Min A",
+     "value": -2.2
+    },
+    {
+     "name": "Max A",
+     "value": 2.2
+    },
+    {
+     "name": "Min B",
+     "value": -1.2
+    },
+    {
+     "name": "Max B",
+     "value": 1.2
+    },
+    {
+     "name": "Min C",
+     "value": 0
+    },
+    {
+     "name": "Max C",
+     "value": 0
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 890,
+     "y": 1178
+    }
+   }
+  },
+  {
+   "objName": "Ops.Graphics.Transform",
+   "id": "op9",
+   "portsIn": [
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger 0",
+       "objIn": "op9",
+       "objOut": "op3"
+      }
+     ]
+    },
+    {
+     "name": "rotZ",
+     "links": [
+      {
+       "portIn": "rotZ",
+       "portOut": "result",
+       "objIn": "op9",
+       "objOut": "op7"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1230,
+     "y": 1178
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.Shader.BasicMaterial_v3",
+   "id": "op10",
+   "portsIn": [
+    {
+     "name": "r",
+     "value": 1
+    },
+    {
+     "name": "g",
+     "value": 0.85
+    },
+    {
+     "name": "b",
+     "value": 0.6
+    },
+    {
+     "name": "a",
+     "value": 1
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op10",
+       "objOut": "op9"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1230,
+     "y": 1288
+    }
+   }
+  },
+  {
+   "objName": "Ops.Trigger.Repeat_v2",
+   "id": "op11",
+   "portsIn": [
+    {
+     "name": "Repeats",
+     "value": 2000,
+     "links": [
+      {
+       "portIn": "Repeats",
+       "portOut": "Value",
+       "objIn": "op11",
+       "objOut": "op5"
+      }
+     ]
+    },
+    {
+     "name": "Execute",
+     "links": [
+      {
+       "portIn": "Execute",
+       "portOut": "trigger",
+       "objIn": "op11",
+       "objOut": "op10"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1230,
+     "y": 1398
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.Multiply",
+   "id": "op12",
+   "portsIn": [
+    {
+     "name": "number2",
+     "value": 3
+    },
+    {
+     "name": "number1",
+     "links": [
+      {
+       "portIn": "number1",
+       "portOut": "index",
+       "objIn": "op12",
+       "objOut": "op11"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1230,
+     "y": 1508
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.Sum",
+   "id": "op13",
+   "portsIn": [
+    {
+     "name": "number2",
+     "value": 1
+    },
+    {
+     "name": "number1",
+     "links": [
+      {
+       "portIn": "number1",
+       "portOut": "result",
+       "objIn": "op13",
+       "objOut": "op12"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1400,
+     "y": 1618
+    }
+   }
+  },
+  {
+   "objName": "Ops.Array.ArrayGetNumber",
+   "id": "op14",
+   "portsIn": [
+    {
+     "name": "array",
+     "links": [
+      {
+       "portIn": "array",
+       "portOut": "Array Out",
+       "objIn": "op14",
+       "objOut": "op8"
+      }
+     ]
+    },
+    {
+     "name": "index",
+     "links": [
+      {
+       "portIn": "index",
+       "portOut": "result",
+       "objIn": "op14",
+       "objOut": "op12"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1060,
+     "y": 1618
+    }
+   }
+  },
+  {
+   "objName": "Ops.Array.ArrayGetNumber",
+   "id": "op15",
+   "portsIn": [
+    {
+     "name": "array",
+     "links": [
+      {
+       "portIn": "array",
+       "portOut": "Array Out",
+       "objIn": "op15",
+       "objOut": "op8"
+      }
+     ]
+    },
+    {
+     "name": "index",
+     "links": [
+      {
+       "portIn": "index",
+       "portOut": "result",
+       "objIn": "op15",
+       "objOut": "op13"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1145,
+     "y": 1728
+    }
+   }
+  },
+  {
+   "objName": "Ops.Graphics.Transform",
+   "id": "op16",
+   "portsIn": [
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "Next",
+       "objIn": "op16",
+       "objOut": "op11"
+      }
+     ]
+    },
+    {
+     "name": "posX",
+     "links": [
+      {
+       "portIn": "posX",
+       "portOut": "value",
+       "objIn": "op16",
+       "objOut": "op14"
+      }
+     ]
+    },
+    {
+     "name": "posY",
+     "links": [
+      {
+       "portIn": "posY",
+       "portOut": "value",
+       "objIn": "op16",
+       "objOut": "op15"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1145,
+     "y": 1838
+    }
+   }
+  },
+  {
+   "objName": "Ops.Graphics.Meshes.Circle_v4",
+   "id": "op17",
+   "portsIn": [
+    {
+     "name": "radius",
+     "value": 0.012
+    },
+    {
+     "name": "segments",
+     "value": 12
+    },
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op17",
+       "objOut": "op16"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1145,
+     "y": 1948
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op18",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "13a · Many things, the CPU way"
+    },
+    {
+     "name": "text",
+     "value": "The same dot field three times (13a, 13b, 13c); compare their\ncost on the patch buttons.\nHere: Repeat_v2 runs its Next \"count\" times a frame. Each run\nreads the dot's x and y from the array, sets a Transform and\ndraws a circle:\nfor 2000 dots that is 2000 x 5 op evaluations on the CPU and\n2000 draw calls, every frame. The GPU is idle most of the time,\nwaiting.\nRepeat is fine for 5 or 50 things; for hundreds use instancing\n(13b) or a shader (13c)."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 0
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op19",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": "Every frame"
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 840,
+     "y": 440
+    },
+    "hasArea": true,
+    "comment_title": "Every frame",
+    "title": "Every frame",
+    "area": {
+     "w": 480,
+     "h": 400,
+     "id": "area0"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op20",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "Per dot, per frame"
+    },
+    {
+     "name": "text",
+     "value": "The positions: an array, computed once. Then index -> x =\narray[3 i], y = array[3 i + 1] -> Transform -> Circle.\nEverything below Repeat runs count times a frame."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 890,
+     "y": 990
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op21",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": ""
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 840,
+     "y": 940
+    },
+    "hasArea": true,
+    "comment_title": " ",
+    "title": "",
+    "area": {
+     "w": 910,
+     "h": 1098,
+     "id": "area2"
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Comment_v2",
+   "id": "op22",
+   "portsIn": [
+    {
+     "name": "title",
+     "value": "count, turning"
+    },
+    {
+     "name": "text",
+     "value": "count: SEL control, how many dots. Raise it in the switcher and\nwatch the cost on this patch's button (CPU ms, GPU ms per\nframe). Timer x 3 = degrees: the field turns 3° a second."
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 50,
+     "y": 990
+    }
+   }
+  },
+  {
+   "objName": "Ops.Ui.Area",
+   "id": "op23",
+   "portsIn": [
+    {
+     "name": "Title",
+     "value": ""
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 0,
+     "y": 940
+    },
+    "hasArea": true,
+    "comment_title": " ",
+    "title": "",
+    "area": {
+     "w": 740,
+     "h": 438,
+     "id": "area1"
+    }
+   }
+  }
+ ],
+ "settings": {}
+}
