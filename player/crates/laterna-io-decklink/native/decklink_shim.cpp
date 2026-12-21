@@ -63,7 +63,6 @@ static std::string lower(std::string s) {
     return s;
 }
 
-/// The devices in iterator order (each AddRef'd; caller releases).
 static bool supports(IDeckLinkOutput *o, BMDDisplayMode mode, BMDPixelFormat fmt) {
     bool ok = false;
     BMDDisplayMode actual = bmdModeUnknown;
@@ -71,16 +70,6 @@ static bool supports(IDeckLinkOutput *o, BMDDisplayMode mode, BMDPixelFormat fmt
                                 bmdSupportedVideoModeDefault, &actual, &ok) != S_OK)
         return false;
     return ok;
-}
-
-static std::vector<IDeckLink *> devices() {
-    std::vector<IDeckLink *> out;
-    IDeckLinkIterator *it = CreateDeckLinkIteratorInstance();
-    if (!it) return out;
-    IDeckLink *d = nullptr;
-    while (it->Next(&d) == S_OK && d) out.push_back(d);
-    it->Release();
-    return out;
 }
 
 static std::string device_name(IDeckLink *d) {
@@ -104,6 +93,119 @@ static bool attr_flag(IDeckLink *d, BMDDeckLinkAttributeID id) {
     return v;
 }
 
+// ---- the devices there are --------------------------------------------------------------------------------
+//
+// Opened once and kept. Every IDeckLink holds threads and ports of its own in the driver; Setup asks for the devices every two seconds,
+// and opening and closing them all that often beside an output that plays is the likely cause of the crash of 2026-12-21
+// (libdispatch: a port that it watched was gone, while cn_dl_list ran). The driver says when a device comes or goes; only then they
+// are looked for again.
+
+/// Names a device as long as it is plugged in.
+static std::string device_handle(IDeckLink *d) {
+    std::string handle;
+    IDeckLinkProfileAttributes *attr = nullptr;
+    if (d->QueryInterface(IID_IDeckLinkProfileAttributes, (void **)&attr) == S_OK) {
+        DLString s = nullptr;
+        if (attr->GetString(BMDDeckLinkDeviceHandle, &s) == S_OK) handle = to_std(s);
+        attr->Release();
+    }
+    return handle;
+}
+
+/// Hears from the driver which devices come and go. Lives as long as the process.
+struct DeviceWatch : IDeckLinkDeviceNotificationCallback {
+    /// something came or went since the devices were looked for
+    std::atomic<bool> stale{true};
+
+    void set_known(std::vector<std::string> handles) {
+        std::lock_guard<std::mutex> g(lock);
+        known = std::move(handles);
+    }
+
+    // (at the start the driver reports every device there is: those are known)
+    HRESULT DeckLinkDeviceArrived(IDeckLink *d) override {
+        std::string handle = device_handle(d);
+        std::lock_guard<std::mutex> g(lock);
+        bool is_known = false;
+        for (const std::string &k : known) is_known = is_known || k == handle;
+        if (!is_known) stale = true;
+        return S_OK;
+    }
+    HRESULT DeckLinkDeviceRemoved(IDeckLink *) override {
+        stale = true;
+        return S_OK;
+    }
+    HRESULT QueryInterface(REFIID iid, LPVOID *ppv) override {
+        if (same_iid(iid, iid_unknown()) || same_iid(iid, IID_IDeckLinkDeviceNotificationCallback)) {
+            *ppv = this;
+            return S_OK;
+        }
+        *ppv = nullptr;
+        return E_NOINTERFACE;
+    }
+    ULONG AddRef() override { return 2; }
+    ULONG Release() override { return 1; }
+
+private:
+    std::mutex lock;
+    std::vector<std::string> known;
+};
+
+struct Devices {
+    /// one looks for the devices at a time
+    std::mutex lock;
+    DeviceWatch watch;
+    IDeckLinkDiscovery *discovery = nullptr;
+    std::vector<IDeckLink *> found;
+    /// cn_dl_list's text of them: hundreds of questions to the driver
+    std::string listed;
+};
+
+/// (never destroyed: the driver's threads may still call the watch while the process ends)
+static Devices &all_devices() {
+    static Devices *all = new Devices();
+    return *all;
+}
+
+/// Looks for the devices when some came or went. The lock is held.
+static void look_for_devices(Devices &all) {
+    if (!all.watch.stale.exchange(false)) return;
+    all.listed.clear();
+    // (those from before are not released: closing devices is what is avoided here, and they rarely change)
+    all.found.clear();
+    IDeckLinkIterator *it = CreateDeckLinkIteratorInstance();
+    if (!it) {
+        all.watch.stale = true; // no driver yet
+        return;
+    }
+    IDeckLink *d = nullptr;
+    std::vector<std::string> handles;
+    while (it->Next(&d) == S_OK && d) {
+        all.found.push_back(d);
+        handles.push_back(device_handle(d));
+    }
+    it->Release();
+    all.watch.set_known(handles);
+    if (!all.discovery) {
+        all.discovery = CreateDeckLinkDiscoveryInstance();
+        if (all.discovery && all.discovery->InstallDeviceNotifications(&all.watch) != S_OK) {
+            all.discovery->Release();
+            all.discovery = nullptr;
+        }
+    }
+    // (without it nobody says when a device comes: look every time until there is one, then keep those)
+    if (!all.discovery && all.found.empty()) all.watch.stale = true;
+}
+
+/// The devices in iterator order (each AddRef'd; caller releases).
+static std::vector<IDeckLink *> devices() {
+    Devices &all = all_devices();
+    std::lock_guard<std::mutex> g(all.lock);
+    look_for_devices(all);
+    for (IDeckLink *d : all.found) d->AddRef();
+    return all.found;
+}
+
 extern "C" {
 
 void cn_dl_free(void *p) { free(p); }
@@ -121,8 +223,12 @@ char *cn_dl_driver_version(void) {
 
 /// Human-readable list of devices with their output modes (malloc'd; free with cn_dl_free).
 char *cn_dl_list(void) {
+    Devices &all = all_devices();
+    std::lock_guard<std::mutex> g(all.lock);
+    look_for_devices(all);
+    if (!all.listed.empty()) return strdup(all.listed.c_str());
     std::string out;
-    std::vector<IDeckLink *> devs = devices();
+    const std::vector<IDeckLink *> &devs = all.found;
     for (size_t i = 0; i < devs.size(); i++) {
         IDeckLink *d = devs[i];
         IDeckLinkOutput *o = nullptr;
@@ -155,8 +261,8 @@ char *cn_dl_list(void) {
             }
             o->Release();
         }
-        d->Release();
     }
+    all.listed = out;
     return strdup(out.c_str());
 }
 
@@ -673,6 +779,7 @@ int cn_dl_set_profile(int index, const char *id, char *err, int errlen) {
     } else {
         set_err(err, errlen, "the device has no profiles");
     }
+    all_devices().watch.stale = true; // another profile has other devices and modes
     for (IDeckLink *d : devs) d->Release();
     return rc;
 }

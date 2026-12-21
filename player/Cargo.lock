@@ -1280,6 +1280,7 @@ dependencies = [
 name = "laterna-control-apc"
 version = "0.1.0"
 dependencies = [
+ "core-foundation 0.10.1",
  "laterna-core",
  "log",
  "midir",

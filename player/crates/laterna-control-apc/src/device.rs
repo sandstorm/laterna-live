@@ -6,6 +6,7 @@
 
 use std::collections::HashMap;
 use std::sync::mpsc::{channel, Receiver};
+use std::time::{Duration, Instant};
 
 use midir::{MidiInput, MidiInputConnection, MidiOutput, MidiOutputConnection};
 
@@ -121,10 +122,31 @@ pub fn encode(led: &Led) -> [u8; 3] {
     }
 }
 
-/// Whether the device is plugged in now (a fresh MIDI client: one made earlier may not see a device plugged in later).
-pub fn present() -> bool {
-    let Ok(m) = MidiInput::new("laterna scan") else { return false };
-    m.ports().iter().filter_map(|p| m.port_name(p).ok()).any(|n| n.to_lowercase().contains(PORT))
+/// Sees whether the device is plugged in: one MIDI client, kept as long as the controller's thread runs. CoreMIDI tells the thread
+/// that made the process' first client what was plugged in, on its run loop: `wait` lets it.
+pub struct Finder(MidiInput);
+
+impl Finder {
+    pub fn new() -> Result<Finder, String> {
+        MidiInput::new("laterna scan").map(Finder).map_err(|e| e.to_string())
+    }
+
+    /// Whether the device is plugged in now.
+    pub fn is_present(&self) -> bool {
+        self.0.ports().iter().filter_map(|p| self.0.port_name(p).ok()).any(|n| n.to_lowercase().contains(PORT))
+    }
+
+    /// Sleeps for `time`, hearing meanwhile what is plugged in.
+    pub fn wait(&self, time: Duration) {
+        let end = Instant::now() + time;
+        #[cfg(target_os = "macos")]
+        {
+            use core_foundation::runloop::{kCFRunLoopDefaultMode, CFRunLoop};
+            CFRunLoop::run_in_mode(unsafe { kCFRunLoopDefaultMode }, time, false);
+        }
+        // (a run loop with nothing to hear returns at once)
+        std::thread::sleep(end.saturating_duration_since(Instant::now()));
+    }
 }
 
 /// The device, open: its inputs arrive on a MIDI thread and wait for `inputs`.

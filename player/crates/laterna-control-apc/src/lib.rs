@@ -16,7 +16,7 @@ use std::time::{Duration, Instant};
 use laterna_core::api::command::{InternalCommand, SurfaceView};
 use laterna_core::api::handle::SwitcherHandle;
 
-use device::Device;
+use device::{Device, Finder};
 use layout::ApcMemory;
 
 /// The running controller: stops (and darkens the device) when dropped.
@@ -53,15 +53,19 @@ fn run(show: &SwitcherHandle, stop: &AtomicBool) {
     let mut shown = Shown::default();
     let mut apc: Apc = None;
     let mut next_scan = Instant::now();
+    let finder = match Finder::new() {
+        Ok(finder) => finder,
+        Err(e) => return log::warn!("controller: no MIDI: {}", e),
+    };
     while !stop.load(Ordering::Relaxed) {
         if Instant::now() >= next_scan {
             next_scan = Instant::now() + Duration::from_secs(2);
-            scan(&mut apc, show, &mut shown);
+            scan(finder.is_present(), &mut apc, show, &mut shown);
         }
         if let Some((device, memory)) = apc.as_mut() {
             step(device, memory, show, &mut shown);
         }
-        std::thread::sleep(Duration::from_millis(15));
+        finder.wait(Duration::from_millis(15));
     }
     if let Some((mut device, _)) = apc {
         device.dark();
@@ -69,8 +73,8 @@ fn run(show: &SwitcherHandle, stop: &AtomicBool) {
 }
 
 /// Opens the device when it appeared; forgets it (and tells the show) when it is gone.
-fn scan(apc: &mut Apc, show: &SwitcherHandle, shown: &mut Shown) {
-    match (&apc, device::present()) {
+fn scan(is_present: bool, apc: &mut Apc, show: &SwitcherHandle, shown: &mut Shown) {
+    match (&apc, is_present) {
         (None, true) => match Device::open() {
             Ok(device) => {
                 log::info!("controller: {}", device.name());

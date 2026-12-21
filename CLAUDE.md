@@ -107,6 +107,9 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
   the multiview.
   An output with a section (`Route.section`: a turned rectangle of the ME's picture) gets one of its own size, cut in `outputs/sections.rs`
   (`Cutter`, laterna-base-gl `cut.rs`).
+- Devices are opened once and kept, never opened to look what is there: DeckLink cards (`look_for_devices` in the shim, the driver says what
+  comes and goes), the MIDI client (`Finder` in -control-apc). Opening every card every 2 s for the Routing page is the likely cause of
+  the crash of 2026-12-21.
 - What the show has to start again for is `Drastic` (laterna-core `show/restart.rs`; `one_changed`: only one ME starts again); the page collects the same until Apply
   (`web-ui/src/extensions/routing/model/plan/drastic.ts`): change both together.
 - Pixels come back to the CPU only through `Gl::read_pixels` and `pack::Readback` (laterna-base-gl `read.rs`): a plain glReadPixels into memory or

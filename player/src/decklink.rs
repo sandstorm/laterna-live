@@ -41,14 +41,12 @@ pub fn devices() -> Vec<(String, String, Vec<String>)> {
     #[allow(unused_mut)]
     let mut out: Vec<(String, String, Vec<String>)> = vec![];
     #[cfg(all(any(target_os = "macos", target_os = "linux"), feature = "decklink"))]
-    if laterna_io_decklink::driver_version().is_some() {
-        for line in laterna_io_decklink::list().lines() {
-            match line.split_once(": ").filter(|_| !line.starts_with(' ')) {
-                Some((i, name)) => out.push((i.to_string(), name.trim().to_string(), vec![])),
-                None => {
-                    if let (Some(d), Some(mode)) = (out.last_mut(), line.split_whitespace().next()) {
-                        d.2.push(mode.to_string());
-                    }
+    for line in laterna_io_decklink::list().lines() {
+        match line.split_once(": ").filter(|_| !line.starts_with(' ')) {
+            Some((i, name)) => out.push((i.to_string(), name.trim().to_string(), vec![])),
+            None => {
+                if let (Some(d), Some(mode)) = (out.last_mut(), line.split_whitespace().next()) {
+                    d.2.push(mode.to_string());
                 }
             }
         }
