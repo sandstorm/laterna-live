@@ -2,7 +2,7 @@
 name = "laterna-base-media"
 version = "0.1.0"
 edition = "2021"
-description = "Pictures and sound: image decoding (PNG, JPEG, WebP, ICC to sRGB), PNG encoding, live audio input (cpal), video decoding (FFmpeg, feature video)"
+description = "Pictures and sound: image decoding (PNG, JPEG, WebP, ICC to sRGB), PNG encoding, live audio input and output (cpal), sound files (symphonia), video decoding (FFmpeg, feature video)"
 
 [features]
 default = ["video"]
@@ -20,5 +20,8 @@ zune-jpeg = "0.5.15"
 zune-png = "0.5.2"
 image-webp = "0.2"   # WebP (exports ship WebP files named .jpg; the browser sniffs the content)
 moxcms = "0.8"        # ICC profiles: images with an embedded profile are converted to sRGB, as the browser does
-cpal = "0.18"         # audio input
-rtrb = "0.4"          # audio input: the stream's wait-free ring
+cpal = "0.18"         # audio input and output
+rtrb = "0.4"          # audio: the streams' wait-free rings
+# sound files: wav, aiff, mp3, flac, m4a (aac, alac), ogg
+symphonia = { version = "0.6.1", default-features = false, features = ["aac", "aiff", "alac", "flac", "id3v2", "isomp4", "mp3", "ogg", "opt-simd", "pcm", "vorbis", "wav"] }
+rubato = "3"          # sound files at the device's rate, a little faster or slower to stay with the show clock

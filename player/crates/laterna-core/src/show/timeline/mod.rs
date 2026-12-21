@@ -16,7 +16,7 @@ pub use beat_grid::{BeatGrid, Pin};
 pub use clip::{Clip, ClipId, ClipLook};
 pub use edit::TimelineEdit;
 pub use keyframes::{Ease, Keyframe, Keyframes};
-pub use song::{Song, SongId, SongPart};
+pub use song::{is_song, Song, SongId, SongPart};
 pub use timeline::Timeline;
 pub use track::{Shown, Track, TrackTarget};
 

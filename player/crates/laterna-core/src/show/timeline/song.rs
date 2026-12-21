@@ -1,7 +1,10 @@
 //! `Song`: a sound file on the timeline, with its beats and its parts.
 
+use std::path::Path;
+
 use serde::{Deserialize, Serialize};
 
+use crate::show::state::ChannelOutputs;
 use super::beat_grid::BeatGrid;
 use super::{is_length, is_moment};
 
@@ -25,6 +28,10 @@ pub struct Song {
     #[serde(default)]
     pub from: f64,
     pub length: f64,
+    /// the outputs each of the file's channels is heard on (None: as usual, `SoundOutputs::usual`)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub outputs: Option<ChannelOutputs>,
     pub grid: BeatGrid,
     /// intro, verse, drop, …, by time
     #[serde(default)]
@@ -41,6 +48,15 @@ pub struct SongPart {
     /// what is shown in it stays as it is: a control surface refuses edits that would change it
     #[serde(default)]
     pub locked: bool,
+}
+
+/// The sound files a song can be, by their extension.
+const SOUND_FILES: [&str; 10] = ["wav", "mp3", "flac", "m4a", "mp4", "aac", "aif", "aiff", "ogg", "oga"];
+
+/// Whether the file `path` can be a song, by its name.
+pub fn is_song(path: &Path) -> bool {
+    let extension = path.extension().map(|extension| extension.to_string_lossy().to_lowercase());
+    extension.is_some_and(|extension| SOUND_FILES.contains(&extension.as_str()))
 }
 
 impl Song {

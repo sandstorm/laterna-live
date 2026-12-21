@@ -15,7 +15,7 @@ use crate::show::automix::Automix;
 use crate::show::brightness::Brightness;
 use crate::show::color_wheel::Harmony;
 use crate::show::config::{DisplayId, MeName};
-use crate::show::state::{Animation, Arrangement, SceneLook, SoundSettings};
+use crate::show::state::{Animation, Arrangement, SceneLook, SoundOutputs, SoundSettings};
 use crate::show::timeline::TimelineEdit;
 
 /// A scene by its id: its folder below the show root (`Scene::id`). As JSON: the id as text.
@@ -384,6 +384,10 @@ pub enum ShowCommand {
     /// the tempo and the sound (its JSON is that of the `BeatCommand`: `{"do": "tap"}`)
     #[serde(skip)]
     Beat(BeatCommand),
+    /// where songs are heard from now on, kept in the show's state
+    SetSoundOutputs { outputs: SoundOutputs },
+    /// this computer's sound devices looked for again
+    FindSoundDevices,
     /// the SEL scene, whose controls a SEL strip and faders show
     Select { scene: Option<SceneId> },
     /// the ME control surfaces act on

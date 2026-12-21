@@ -1,9 +1,9 @@
 //! `FolderTimelines`: laterna-core's `TimelineStore` with a `timeline.json` in each timeline's folder.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use laterna_core::ports::TimelineStore;
-use laterna_core::show::timeline::Timeline;
+use laterna_core::show::timeline::{is_song, Timeline};
 use serde_json::Value;
 
 use crate::delayed_writer::DelayedWriter;
@@ -46,6 +46,14 @@ impl TimelineStore for FolderTimelines {
         self.writer.save(file.to_path_buf(), timeline.clone());
     }
 
+    fn songs(&self, file: &Path) -> Vec<PathBuf> {
+        let Some(files) = file.parent().and_then(|folder| std::fs::read_dir(folder).ok()) else { return vec![] };
+        let hidden = |path: &PathBuf| path.file_name().is_none_or(|name| name.to_string_lossy().starts_with('.'));
+        let mut songs: Vec<PathBuf> = files.flatten().map(|entry| entry.path()).filter(|path| is_song(path) && !hidden(path) && path.is_file()).collect();
+        songs.sort();
+        songs
+    }
+
     fn flush(&self) {
         self.writer.flush();
     }
@@ -86,6 +94,17 @@ mod tests {
         assert_eq!(store.load(&file), Ok(Timeline::default()));
         assert!(store.create(&file).is_err(), "the folder is there already");
         assert!(store.create(&root.path().join("none/x/timeline.json")).is_err(), "the group's folder is not made");
+    }
+
+    #[test]
+    fn the_songs_beside_it() {
+        let root = tempfile::tempdir().unwrap();
+        for name in ["timeline.json", "b.WAV", "a.mp3", "a.txt", ".c.wav"] {
+            std::fs::write(root.path().join(name), "").unwrap();
+        }
+        std::fs::create_dir(root.path().join("d.wav")).unwrap();
+        let songs = FolderTimelines::new().songs(&root.path().join("timeline.json"));
+        assert_eq!(songs, [root.path().join("a.mp3"), root.path().join("b.WAV")]);
     }
 
     #[test]

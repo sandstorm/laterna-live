@@ -1,6 +1,6 @@
 # laterna-base-media
 
-**Pictures and sound in and out: image files, PNG, a pixel font, live audio input, video files.**
+**Pictures and sound in and out: image files, PNG, a pixel font, live audio input, sound files, sound output, video files.**
 
 Base: for any audio / video program. Images decode the way Chrome decodes them, so a picture looks the same as in a
 browser.
@@ -90,6 +90,24 @@ if let Some(mic) = &mic {
 
 `audio::select(Some("USB:1,2"))` makes every reader hear that device (channels 1 and 2) from then on. The samples
 are as the device delivered them; a reader that wants them louder or softer scales them itself.
+
+### Sound files and sound out
+
+A song is decoded whole (`SoundFile`: wav, aiff, mp3, flac, m4a, ogg; as many channels as it has). A `Speaker` is an open
+output device with all its channels: whoever plays keeps a little queued and knows when a frame written now is heard.
+
+```rust
+use laterna_base_media::audio::{SoundFile, Speakers, SystemSpeakers};
+
+let song = SoundFile::read(Path::new("song.mp3"))?;             // rate(), channels(), samples(), peaks(50) for a waveform
+let mut speaker = SystemSpeakers.open("Fireface", 3)?;          // "": the system's output; at least 3 channels if it can
+while speaker.queued() < 0.06 {
+    speaker.write(&next_frames);                                // frame after frame, speaker.channels() samples each
+}
+let heard_in: f64 = speaker.ahead();                            // seconds until the next frame written is heard
+```
+
+`failed()` says that the device is gone; open it again then. Tests give a `Speakers` of their own.
 
 ## Video: `video` (feature `video`)
 
