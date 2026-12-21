@@ -78,11 +78,14 @@ fn new_name(renamings: &[Renaming], old: &str) -> Option<String> {
     renamings.iter().find(|r| r.was.as_deref() == Some(old)).map(|r| r.name.clone())
 }
 
-/// The outputs on the ME's new name; those of a removed ME go. One without an "me" was the only ME's.
+/// The outputs on the ME's new name; those of a removed ME go, the multiview's stay. One without an "me" was the only ME's.
 fn follow_outputs(show: &mut Value, old_mes: &[Value], renamings: &[Renaming]) {
     let Some(outputs) = show["outputs"].as_array_mut() else { return };
     let only_me = (old_mes.len() == 1).then(|| name_of(&old_mes[0]));
     outputs.retain_mut(|output| {
+        if output["multiview"] == json!(true) {
+            return true;
+        }
         let me = output["me"].as_str().map(String::from).or(only_me.clone());
         match me.and_then(|me| new_name(renamings, &me)) {
             Some(name) => {
@@ -108,26 +111,35 @@ fn follow_reference(show: &mut Value, renamings: &[Renaming]) {
 #[cfg(test)]
 pub(super) mod tests {
     use super::*;
-    use crate::show_json::startable::startable;
+    use crate::show_json::parse::parse;
     use std::path::Path;
 
     pub(in crate::show_json) fn me_show() -> Value {
         json!({"reference": "STAGE", "groups": [{"folder": "g"}], "mes": [
-            {"name": "STAGE", "width": 1920, "height": 1080, "dsks": 2, "window": {"display": 1, "fullscreen": true}}, {"name": "LED", "width": 768, "height": 256}],
-            "outputs": [{"window": true, "me": "STAGE"}, {"decklink": "2:1080p50:fill", "me": "STAGE"}, {"syphon": "wall", "me": "LED"}]})
+            {"name": "STAGE", "width": 1920, "height": 1080, "dsks": 2}, {"name": "LED", "width": 768, "height": 256}],
+            "outputs": [{"window": {"id": 1, "display": 1, "fullScreen": true}, "me": "STAGE"}, {"window": {"id": 2}, "multiview": true}, {"decklink": "2:1080p50:fill", "me": "STAGE"}, {"syphon": "wall", "me": "LED"}]})
     }
 
     #[test]
     fn mes_added_renamed_removed() {
         let stage = json!({"was": "STAGE", "name": " MAIN ", "width": 1920, "height": 1080, "dsks": 4, "frameRate": null});
         let (v, renamed) = edit_mes(&me_show(), &json!([stage, {"was": null, "name": "WALL", "width": 512, "height": 512, "dsks": 0, "frameRate": 25}])).unwrap();
-        assert_eq!(v["mes"][0], json!({"name": "MAIN", "width": 1920, "height": 1080, "dsks": 4, "window": {"display": 1, "fullscreen": true}}), "what else it has stays");
+        assert_eq!(v["mes"][0], json!({"name": "MAIN", "width": 1920, "height": 1080, "dsks": 4}));
         assert_eq!(v["mes"][1], json!({"name": "WALL", "width": 512, "height": 512, "dsks": 0, "frameRate": 25}));
-        assert_eq!(v["outputs"], json!([{"window": true, "me": "MAIN"}, {"decklink": "2:1080p50:fill", "me": "MAIN"}]), "LED's went with it");
+        assert_eq!(v["outputs"], json!([{"window": {"id": 1, "display": 1, "fullScreen": true}, "me": "MAIN"}, {"window": {"id": 2}, "multiview": true}, {"decklink": "2:1080p50:fill", "me": "MAIN"}]), "LED's went with it");
         assert_eq!((v["reference"].as_str(), renamed), (Some("MAIN"), vec![(MeName::from("STAGE"), MeName::from("MAIN"))]));
-        startable(Path::new("/x"), &v).unwrap();
+        parse(Path::new("/x"), v).unwrap();
         let (v, _) = edit_mes(&me_show(), &json!([{"was": "LED", "name": "LED", "width": 768, "height": 256}])).unwrap();
         assert!(v.get("reference").is_none(), "its ME is gone");
+    }
+
+    /// An ME may have another size than its DeckLink outputs send: they scale it.
+    #[test]
+    fn size_and_dsks_checked() {
+        let (v, _) = edit_mes(&me_show(), &json!([{"was": "STAGE", "name": "STAGE", "width": 1280, "height": 720}])).unwrap();
+        parse(Path::new("/x"), v).unwrap();
+        let (v, _) = edit_mes(&me_show(), &json!([{"was": "LED", "name": "LED", "width": 768, "height": 256, "dsks": 99}])).unwrap();
+        assert!(parse(Path::new("/x"), v).unwrap_err().contains("at most"));
     }
 
     #[test]

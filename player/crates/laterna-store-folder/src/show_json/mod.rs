@@ -1,19 +1,19 @@
 //! `<show>/show.json` as laterna-core's `ConfigStore`: read and checked into a `ShowConfig` (`parse`), and the few
 //! parts written back (`write`: the MEs as `edit_mes` changes them, the routing, the frame rate). Everything else in
-//! the file stays as it is.
+//! the file stays as it is. A file from before windows were outputs is read as well (`older`) and written in today's shape.
 
 mod edit_mes;
+mod older;
 mod parse;
-mod startable;
 mod write;
 
 use std::path::{Path, PathBuf};
 
 use laterna_core::ports::ConfigStore;
-use laterna_core::show::config::{MeName, MultiviewWindow, ShowConfig, ShowMes};
+use laterna_core::show::config::{MeName, ShowConfig, ShowMes};
 use laterna_core::show::route::Route;
 use laterna_core::FrameRate;
-use serde_json::{Map, Value};
+use serde_json::Value;
 
 /// `<dir>/show.json`.
 pub struct ShowJson {
@@ -37,11 +37,11 @@ impl ConfigStore for ShowJson {
     fn mes(&self) -> Option<ShowMes> {
         write::mes_summary(&self.file())
     }
-    fn save_routes(&self, routes: &[Route], windows: &Map<String, Value>, multiview: Option<&MultiviewWindow>) -> Result<(), String> {
-        write::save_routes(&self.file(), routes, windows, multiview)
+    fn save_routes(&self, routes: &[Route]) -> Result<(), String> {
+        write::save_routes(&self.file(), routes)
     }
-    fn save_frame_rate(&self, frame_rate: FrameRate) -> Result<(), String> {
-        write::save_frame_rate(&self.file(), frame_rate)
+    fn save_for_restart(&self, routes: &[Route], frame_rate: Option<FrameRate>) -> Result<(), String> {
+        write::save_for_restart(&self.file(), routes, frame_rate)
     }
     fn save_mes(&self, mes: &Value) -> Result<Vec<(MeName, MeName)>, String> {
         write::save_mes(&self.file(), mes)

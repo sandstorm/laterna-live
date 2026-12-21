@@ -22,7 +22,7 @@ An adapter: it implements laterna-core's `Store` and `ConfigStore` ports and dep
                                 at most 2 s after the first     old or new, never half
  flush() / drop: writes what is left
 
- MEs, routes, fps ──► ShowJson::save_mes / save_routes / save_fps ──► show.json   (the rest of the file stays;
+ MEs, routes, rate ──► ShowJson::save_mes / save_routes / save_for_restart ──► show.json   (the rest of the file stays;
                       ShowJson::take_back: the show.json from before again)
 ```
 
@@ -39,7 +39,9 @@ An adapter: it implements laterna-core's `Store` and `ConfigStore` ports and dep
 - **`Vec<Scene>`** from `scan`: id = the folder relative to `root`, '/'-separated.
 - **`ShowState`** from `load()`: state.json, else the defaults (every scene a background).
 - **Files**: `<show>/state.json` (pretty JSON, version 4; a file of another version is kept as `state.json.broken`); `show.json` when `save_mes` / `save_routes` /
-  `save_fps` write it, the one before kept as `show.json.before`. `write_json(file, &json)` writes any of the
+  `save_for_restart` write it, the one before kept as `show.json.before` where the show starts again with it. A file
+  from before windows were outputs (an ME's "window", the show's "multiview" window, "alwaysOnTop") is read as well
+  and written in today's shape. `write_json(file, &json)` writes any of the
   show's files the same atomic way; a symlink stays a link, the file keeps its permissions.
 
 ## Example: open a show and keep its state
@@ -50,7 +52,7 @@ use laterna_core::show::brightness::Brightness;
 use laterna_store_folder::{scan, FolderStore, ShowJson};
 
 let root = std::path::PathBuf::from("my-show");
-// show.json, checked: MEs, groups, outputs, the multiview's window, frame rate, clock.
+// show.json, checked: MEs, groups, outputs, (windows and the multiview's too), frame rate, clock.
 let config = ShowJson::new(&root).read()?;
 // The scenes: subfolders of the groups that hold a patch.json (any test of a folder will do).
 let scenes = scan(&root, &config.groups, |dir| Some(dir.join("patch.json")).filter(|f| f.is_file()))?;
