@@ -1849,10 +1849,10 @@ function rowsOf(me) {
 function rowLabel(row) {
   return isDskRow(row) ? "DSK " + row.slice(3) : row.toUpperCase();
 }
-function visible(shown2, me, row, scene) {
+function visible(shown3, me, row, scene) {
   const settingRow = row === "pgm" ? "pvw" : row;
-  const own = shown2.buttons[me.name]?.[settingRow]?.[scene.id];
-  const forAll = shown2.buttons["*"]?.[settingRow]?.[scene.id];
+  const own = shown3.buttons[me.name]?.[settingRow]?.[scene.id];
+  const forAll = shown3.buttons["*"]?.[settingRow]?.[scene.id];
   return own ?? forAll ?? isDskRow(settingRow) === (lookOf(scene).role === "key");
 }
 function restartOf(scene) {
@@ -1879,10 +1879,10 @@ function columnsOf(me) {
   return arrangement().banks[me.name]?.cols ?? 8;
 }
 function banksOf(me) {
-  const shown2 = arrangement();
+  const shown3 = arrangement();
   const scenes = currentState().scenes;
   const cols = columnsOf(me);
-  const own = shown2.banks[me.name]?.slots;
+  const own = shown3.banks[me.name]?.slots;
   let filled;
   if (own) {
     const indexOf = new Map(scenes.map((scene, i) => [scene.id, i]));
@@ -1890,7 +1890,7 @@ function banksOf(me) {
   } else {
     const rows = rowsOf(me);
     const groups = currentState().groups ?? [];
-    const placed3 = groups.flatMap((_, g) => columns(g)).filter((i) => rows.some((row) => visible(shown2, me, row, scenes[i])));
+    const placed3 = groups.flatMap((_, g) => columns(g)).filter((i) => rows.some((row) => visible(shown3, me, row, scenes[i])));
     filled = Array.from({ length: BANKS }, (_, k) => placed3.slice(k * cols, (k + 1) * cols));
   }
   return Array.from({ length: BANKS }, (_, k) => Array.from({ length: cols }, (_2, c) => filled[k]?.[c] ?? null));
@@ -1926,12 +1926,12 @@ function rowButtons(me, scene) {
   });
 }
 function setVisible(me, row, scene, on) {
-  const shown2 = arrangement();
-  const own = shown2.banks[me.name];
-  const banks = own?.slots ? shown2.banks : { ...shown2.banks, [me.name]: { ...own, cols: columnsOf(me), slots: slotIds(me) } };
-  const meButtons = { ...shown2.buttons[me.name] ?? {} };
+  const shown3 = arrangement();
+  const own = shown3.banks[me.name];
+  const banks = own?.slots ? shown3.banks : { ...shown3.banks, [me.name]: { ...own, cols: columnsOf(me), slots: slotIds(me) } };
+  const meButtons = { ...shown3.buttons[me.name] ?? {} };
   for (const r of isDskRow(row) ? [row] : ["pvw", "pgm"]) meButtons[r] = { ...meButtons[r] ?? {}, [scene.id]: on };
-  saveArrangement({ ...shown2, banks, buttons: { ...shown2.buttons, [me.name]: meButtons } });
+  saveArrangement({ ...shown3, banks, buttons: { ...shown3.buttons, [me.name]: meButtons } });
 }
 
 // src/ui/operate/selection.ts
@@ -1995,12 +1995,12 @@ function fader(min, max, value, onValue, onHold = () => {
   let position = 0;
   let dragFrom = null;
   const disabled = () => element.classList.contains("off");
-  const show = (v) => {
+  const show2 = (v) => {
     position = clamp01((v - min) / (max - min)) || 0;
     element.style.setProperty("--p", String(position));
   };
   const moveTo = (to) => {
-    show(min + clamp01(to) * (max - min));
+    show2(min + clamp01(to) * (max - min));
     onValue(min + position * (max - min));
   };
   const grab = (ev) => {
@@ -2026,8 +2026,8 @@ function fader(min, max, value, onValue, onHold = () => {
   const element = html2`<div class=${classes("vf", more)} tabindex="0" role="slider" onpointerdown=${grab} onpointermove=${drag2} onpointerup=${letGo} onpointercancel=${letGo} onkeydown=${nudge}>
     <i class="fill"></i><i class="hw" hidden></i><i class="cap"></i>
   </div>`;
-  show(value);
-  return Object.assign(element, { show });
+  show2(value);
+  return Object.assign(element, { show: show2 });
 }
 function nameField(cls, value, usual, save) {
   const typed = (ev) => {
@@ -2358,16 +2358,16 @@ function syncPages() {
     return;
   }
   const me = activeMe();
-  const shown2 = bankOf(me);
+  const shown3 = bankOf(me);
   const place = `${me.name} ${stride(pages)}`;
   if (place !== placed) {
     placed = place;
     swiped = false;
-    pages.scrollLeft = shown2 * stride(pages);
+    pages.scrollLeft = shown3 * stride(pages);
   }
-  highlight(swiped ? bankInView(pages) : shown2);
+  highlight(swiped ? bankInView(pages) : shown3);
   const slides = performance.now() - scrolled < REST_MS;
-  if (!touched && !swiped && !slides && bankInView(pages) !== shown2) pages.scrollTo({ left: shown2 * stride(pages), behavior: "smooth" });
+  if (!touched && !swiped && !slides && bankInView(pages) !== shown3) pages.scrollTo({ left: shown3 * stride(pages), behavior: "smooth" });
 }
 addEventListener("resize", redraw);
 
@@ -2449,7 +2449,7 @@ function orderOf(me, bank) {
   return bank.filter((i) => i !== null && visible(arrangement(), me, "pvw", scenes[i]));
 }
 function bankCells(me, bank) {
-  const shown2 = arrangement();
+  const shown3 = arrangement();
   const scenes = currentState().scenes;
   const rows = rowsOf(me);
   const order = orderOf(me, bank);
@@ -2457,7 +2457,7 @@ function bankCells(me, bank) {
   for (const row of rows) {
     if (row === "pgm" && rows[0] !== "pgm") for (let k = 0; k < bank.length; k++) cells.push(html2`<div class="rowgap"></div>`);
     for (const i of bank) {
-      if (i === null || !visible(shown2, me, row, scenes[i])) {
+      if (i === null || !visible(shown3, me, row, scenes[i])) {
         cells.push(html2`<div class="cell"><div class="empty"></div></div>`);
         continue;
       }
@@ -2729,8 +2729,8 @@ function tools(me) {
   </div>`;
 }
 function rowsBadge(me, scene) {
-  const shown2 = arrangement();
-  const on = ["pvw", ...rowsOf(me).filter(isDskRow)].filter((row) => visible(shown2, me, row, scene));
+  const shown3 = arrangement();
+  const on = ["pvw", ...rowsOf(me).filter(isDskRow)].filter((row) => visible(shown3, me, row, scene));
   if (on.length === 1 && on[0] === "pvw") return "";
   if (!on.length) return "off";
   return on.map((row) => row === "pvw" ? "PGM" : "K" + row.slice(3)).join(" ");
@@ -3094,13 +3094,13 @@ function build(scene, param, params, pick) {
     </div></div>
     ${connects(params) ? html2`<div class="harmony"><h4>colours together</h4><div class="mseg">${buttons}</div></div>` : null}
   </div>`;
-  const show = (scene2, state2) => {
+  const show2 = (scene2, state2) => {
     params.forEach((other, k) => {
       const color = colorNow(scene2, other);
       if (other !== param) return place(dots[k], hsvOf(color), color);
       if (held) return;
-      const shown2 = hsvOf(color);
-      now = { hue: shown2.strong ? shown2.hue : now.hue, strong: shown2.bright ? shown2.strong : now.strong, bright: shown2.bright };
+      const shown3 = hsvOf(color);
+      now = { hue: shown3.strong ? shown3.hue : now.hue, strong: shown3.bright ? shown3.strong : now.strong, bright: shown3.bright };
       alpha = color[3] ?? 1;
       showNow();
     });
@@ -3108,17 +3108,17 @@ function build(scene, param, params, pick) {
     const me = state2.mes[state2.activeMe];
     whose.textContent = me?.keepsColors === "on" && lookOf(scene2).role !== "key" ? `kept on ${me.name}` : "";
   };
-  return { parts, show };
+  return { parts, show: show2 };
 }
 function fill(scene, name) {
   const params = (scene.params ?? []).filter((param2) => param2.kind === "color");
   const param = params.find((param2) => param2.name === name);
   if (!param) return closeFlyout();
   held = false;
-  const { parts, show } = build(scene, param, params, (other) => fill(currentState().scenes.find((now) => now.id === scene.id) ?? scene, other.name));
-  open = { scene: scene.id, name, show };
+  const { parts, show: show2 } = build(scene, param, params, (other) => fill(currentState().scenes.find((now) => now.id === scene.id) ?? scene, other.name));
+  open = { scene: scene.id, name, show: show2 };
   byId("flycolor").replaceChildren(parts);
-  show(scene, currentState());
+  show2(scene, currentState());
 }
 function openPicker(scene, name, button) {
   const panel = byId("flycolor");
@@ -3137,9 +3137,9 @@ function faderControl(scene, param, send2) {
   const animated = !!scene.controls.animations?.[param.name];
   const isIntensity = param.name === AUDIO;
   const valueText = html2`<span class="v"></span>`;
-  const show = (value) => valueText.textContent = isIntensity ? percent(value) : formatValue(value);
+  const show2 = (value) => valueText.textContent = isIntensity ? percent(value) : formatValue(value);
   const moved = (value) => {
-    show(value);
+    show2(value);
     send2(value);
   };
   const held2 = (holding) => holding ? startEditing(param.name) : stopEditing();
@@ -3151,14 +3151,14 @@ function faderControl(scene, param, send2) {
   return asControl(box, (value) => {
     if (typeof value !== "number") return;
     slider.show(value);
-    show(value);
+    show2(value);
   });
 }
 function colorControl(scene, param) {
   const animated = !!scene.controls.animations?.[param.name];
   let dragging2 = false;
   const valueText = html2`<span class="v"></span>`;
-  const show = (color) => {
+  const show2 = (color) => {
     valueText.textContent = toHex(color);
     head.style.background = toHex(color);
     head.classList.toggle("light", isLight(color));
@@ -3171,7 +3171,7 @@ function colorControl(scene, param) {
   </div>`;
   return asControl(box, (value, huePos) => {
     if (!Array.isArray(value)) return;
-    show(value);
+    show2(value);
     if (!dragging2 && huePos != null) hue.show(huePos);
   });
 }
@@ -3192,20 +3192,20 @@ function pointControl(param, send2) {
   const size = meSize([16, 9]);
   let point = [0, 0];
   const fraction = (v, k) => (v - range.min[k]) / (range.max[k] - range.min[k]);
-  const clamp = (x) => Math.max(0, Math.min(1, x));
-  const show = () => {
-    const left = clamp(fraction(point[0], 0)) * 100 + "%";
-    const top = (1 - clamp(fraction(point[1], 1))) * 100 + "%";
+  const clamp2 = (x) => Math.max(0, Math.min(1, x));
+  const show2 = () => {
+    const left = clamp2(fraction(point[0], 0)) * 100 + "%";
+    const top = (1 - clamp2(fraction(point[1], 1))) * 100 + "%";
     dot.style.left = vertical.style.left = left;
     dot.style.top = horizontal.style.top = top;
     valueText.textContent = point.map(formatValue).join(", ");
   };
   const moveTo = (ev) => {
     const r = pad.getBoundingClientRect();
-    const fx = clamp((ev.clientX - r.left) / r.width);
-    const fy = clamp(1 - (ev.clientY - r.top) / r.height);
+    const fx = clamp2((ev.clientX - r.left) / r.width);
+    const fy = clamp2(1 - (ev.clientY - r.top) / r.height);
     point = [range.min[0] + fx * (range.max[0] - range.min[0]), range.min[1] + fy * (range.max[1] - range.min[1])];
-    show();
+    show2();
     send2(point);
   };
   const grab = (ev) => {
@@ -3219,7 +3219,7 @@ function pointControl(param, send2) {
   const letGo = () => doneEditing(param.name);
   const reset = () => {
     point = [...param.default];
-    show();
+    show2();
     send2(point);
   };
   const horizontal = html2`<div class="hx"></div>`;
@@ -3236,7 +3236,7 @@ function pointControl(param, send2) {
   return asControl(box, (value) => {
     if (!Array.isArray(value)) return;
     point = [Number(value[0]) || 0, Number(value[1]) || 0];
-    show();
+    show2();
   });
 }
 
@@ -3451,6 +3451,65 @@ function settings(scene, edit) {
   </div>`;
 }
 
+// src/ui/operate/divider.ts
+var LOWEST = 0.45;
+var HIGHEST = 2.5;
+var shown2 = 0;
+function clamp(scale) {
+  return Math.min(HIGHEST, Math.max(LOWEST, scale));
+}
+function show(rows) {
+  if (Math.abs(rows - shown2) < 2e-3) return;
+  shown2 = rows;
+  document.documentElement.style.setProperty("--rows", shown2.toFixed(3));
+}
+function setRows(scale) {
+  ui.rows = Math.min(clamp(scale), highest());
+  show(ui.rows);
+  keep("cn-rows", ui.rows.toFixed(3));
+}
+function stretchable() {
+  const heights = getComputedStyle(byId("labels")).gridTemplateRows.split(" ").map((h) => parseFloat(h) || 0);
+  const fixed = 34 + 5 + 42 + heights.filter((h) => h === 4).length * 4;
+  return Math.max(1, (heights.reduce((a, b) => a + b, 0) - fixed) / shown2);
+}
+var LOWEST_FADER = 64;
+function deskNeeds() {
+  const strip = byId("strip");
+  const box = strip.hidden ? byId("brightness") : strip.querySelector(".vert");
+  const fader2 = box?.querySelector(".vf");
+  if (!box || !fader2) return 0;
+  const head = strip.hidden ? 0 : strip.querySelector(".shead").offsetHeight;
+  return head + box.offsetHeight - fader2.offsetHeight + LOWEST_FADER + 24;
+}
+function highest() {
+  const desk = byId("desk");
+  if (desk.hidden || matchMedia("(max-height: 560px)").matches) return HIGHEST;
+  return clamp(shown2 + (desk.clientHeight - deskNeeds()) / stretchable());
+}
+function fitRows() {
+  if (!byId("desk").hidden) show(Math.min(ui.rows, highest()));
+}
+show(clamp(ui.rows));
+new ResizeObserver(fitRows).observe(byId("desk"));
+var bar = byId("divider");
+var from = null;
+bar.addEventListener("pointerdown", (ev) => {
+  bar.setPointerCapture(ev.pointerId);
+  from = { y: ev.clientY, rows: shown2, per: stretchable() };
+  bar.classList.add("on");
+});
+bar.addEventListener("pointermove", (ev) => {
+  if (from) setRows(from.rows + (ev.clientY - from.y) / from.per);
+});
+var end = () => {
+  from = null;
+  bar.classList.remove("on");
+};
+bar.addEventListener("pointerup", end);
+bar.addEventListener("pointercancel", end);
+bar.addEventListener("dblclick", () => setRows(1));
+
 // src/ui/operate/strip.ts
 var PRESET_SLOTS = 14;
 var HOLD_MS = 600;
@@ -3538,6 +3597,7 @@ function renderStrip(s) {
   if (from2 !== ui.stripFrom) {
     ui.stripFrom = from2;
     buildStrip(box, scene);
+    fitRows();
   }
   const cost = box.querySelector(".scost");
   cost.textContent = cost.title = costText(scene);
@@ -3583,14 +3643,14 @@ function timeSlider(name, title, max) {
   };
   const range = html2`<input type="range" min="0" max="1" step="0.005" title=${title} oninput=${slide}>`;
   const value = html2`<b></b>`;
-  const show = (s) => {
+  const show2 = (s) => {
     if (document.activeElement !== range) {
       range.value = String(Math.cbrt(s / max));
       fillTrack(range);
     }
     value.textContent = milliseconds(s);
   };
-  return { parts: fragment`${name}${range}${value}`, show };
+  return { parts: fragment`${name}${range}${value}`, show: show2 };
 }
 function levelSlider() {
   const decibels = (level) => `${level > 0 ? "+" : ""}${Math.round(level)} dB`;
@@ -3608,7 +3668,7 @@ function levelSlider() {
   };
   const bar2 = html2`<i></i>`;
   const heard = html2`<b></b>`;
-  const show = (b) => {
+  const show2 = (b) => {
     auto.classList.toggle("on", b.autoLevel);
     if (document.activeElement !== range) {
       [range.min, range.max] = b.autoLevel ? ["-12", "12"] : ["-20", "40"];
@@ -3623,7 +3683,7 @@ function levelSlider() {
     meter.title = "how loud the scenes hear the input" + (b.autoLevel && loud ? ` (evened out: ${decibels(loud.gain)})` : "");
   };
   const meter = html2`<span class="meter">${bar2}</span>`;
-  return { parts: fragment`level<span class="levelrow">${range}${auto}</span>${value}<span>heard</span>${meter}${heard}`, show };
+  return { parts: fragment`level<span class="levelrow">${range}${auto}</span>${value}<span>heard</span>${meter}${heard}`, show: show2 };
 }
 function tempoSays(b) {
   if (!b.auto) return "set by hand (TAP or typed): “auto” follows the sound again";
@@ -3741,10 +3801,10 @@ function dragBrightness(value) {
 var brightness = fader(0, 1, 1, dragBrightness, (held2) => dragging = held2);
 byId("brightness").append(brightness, html2`<span class="fn"></span>`);
 function renderBrightness(value) {
-  const shown2 = dragging ? draggedTo : value;
+  const shown3 = dragging ? draggedTo : value;
   if (!dragging) brightness.show(value);
-  byId("brightval").textContent = `${Math.round(shown2 * 100)}%`;
-  byId("brightness").classList.toggle("low", shown2 < 0.995);
+  byId("brightval").textContent = `${Math.round(shown3 * 100)}%`;
+  byId("brightness").classList.toggle("low", shown3 < 0.995);
 }
 function renderSurface(surface) {
   byId("apc").hidden = !surface?.device;
@@ -3905,38 +3965,6 @@ async function stayAwake() {
 }
 document.addEventListener("pointerup", stayAwake);
 document.addEventListener("visibilitychange", stayAwake);
-
-// src/ui/operate/divider.ts
-var LOWEST = 0.45;
-var HIGHEST = 2.5;
-function setRows(scale) {
-  ui.rows = Math.min(HIGHEST, Math.max(LOWEST, scale));
-  document.documentElement.style.setProperty("--rows", ui.rows.toFixed(3));
-  keep("cn-rows", ui.rows.toFixed(3));
-}
-function stretchable() {
-  const heights = getComputedStyle(byId("labels")).gridTemplateRows.split(" ").map((h) => parseFloat(h) || 0);
-  const fixed = 34 + 5 + 42 + heights.filter((h) => h === 4).length * 4;
-  return Math.max(1, (heights.reduce((a, b) => a + b, 0) - fixed) / ui.rows);
-}
-setRows(ui.rows);
-var bar = byId("divider");
-var from = null;
-bar.addEventListener("pointerdown", (ev) => {
-  bar.setPointerCapture(ev.pointerId);
-  from = { y: ev.clientY, rows: ui.rows, per: stretchable() };
-  bar.classList.add("on");
-});
-bar.addEventListener("pointermove", (ev) => {
-  if (from) setRows(from.rows + (ev.clientY - from.y) / from.per);
-});
-var end = () => {
-  from = null;
-  bar.classList.remove("on");
-};
-bar.addEventListener("pointerup", end);
-bar.addEventListener("pointercancel", end);
-bar.addEventListener("dblclick", () => setRows(1));
 
 // src/ui/operate/main.ts
 function gridBuiltFrom(state2, me) {

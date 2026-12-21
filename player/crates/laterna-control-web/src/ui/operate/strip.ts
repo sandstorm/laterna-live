@@ -14,6 +14,7 @@ import { ui } from "./ui.ts";
 import { animationText } from "./animation.ts";
 import { costText } from "./health.ts";
 import { closeFlyout } from "./flyout.ts";
+import { fitRows } from "./divider.ts";
 import { renderPicker } from "./picker.ts";
 
 const PRESET_SLOTS = 14;
@@ -123,6 +124,7 @@ export function renderStrip(s: UiState): void {
   if (from !== ui.stripFrom) {
     ui.stripFrom = from;
     buildStrip(box, scene);
+    fitRows();
   }
   const cost = box.querySelector<HTMLElement>(".scost")!;
   cost.textContent = cost.title = costText(scene);

@@ -19,9 +19,9 @@ button { font: inherit; color: inherit; border: 0; background: var(--btn); curso
 .topbar button { height: 44px; min-width: 44px; padding: 0 12px; font-weight: 700; }
 .topbar button.on { background: var(--yellow); color: #000; }
 .mebar { flex: 1; min-width: 0; display: flex; gap: 6px; }
-.me { flex: 1; min-width: 0; display: flex; background: var(--panel); border: 2px solid transparent; overflow: hidden; }
+.me { flex: 1; min-width: 0; display: flex; background: var(--btn); box-shadow: var(--raised); border: 2px solid transparent; overflow: hidden; }
 .me.active { border-color: var(--yellow); }
-.me button { height: 100%; background: none; }
+.me button { height: 100%; background: none; box-shadow: none; }
 /* (their content is redrawn all the time: the press must stay on the button) */
 .me button * { pointer-events: none; }
 .me .mename { flex: 1; min-width: 0; text-align: left; display: flex; align-items: center; gap: 8px; padding: 0 10px; font-weight: 400; font-size: 13px; white-space: nowrap; overflow: hidden; }
@@ -38,7 +38,7 @@ button { font: inherit; color: inherit; border: 0; background: var(--btn); curso
 .fly[hidden] { display: none; }
 .fly h4 { margin: 12px 0 6px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); } .fly h4:first-child { margin-top: 0; }
 .fly .links { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.fly .links a { display: flex; align-items: center; justify-content: center; height: 44px; background: var(--btn); color: var(--yellow); text-decoration: none; font-weight: 600; }
+.fly .links a { display: flex; align-items: center; justify-content: center; height: 44px; background: var(--btn); box-shadow: var(--raised); color: var(--yellow); text-decoration: none; font-weight: 600; }
 .fly .links a[hidden] { display: none; }
 #flymore { display: flex; flex-direction: column; gap: 10px; } #flymore[hidden] { display: none; }
 .tag { display: inline-block; padding: 1px 6px; font-weight: 700; font-size: 12px; }
@@ -92,7 +92,7 @@ button { font: inherit; color: inherit; border: 0; background: var(--btn); curso
 .fly .mseg button { height: 44px; } .fly .mseg button.on { background: var(--blue); color: #fff; }
 /* the beat: dots and tempo in the top line, one button that opens the rest in a flyout */
 .beat { flex: none; display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--dim); }
-.beat > button { display: flex; align-items: center; gap: 6px; padding: 0 8px; background: var(--panel); }
+.beat > button { display: flex; align-items: center; gap: 6px; padding: 0 8px; }
 .beat .dots { display: inline-flex; gap: 4px; } .beat .dots i { width: 11px; height: 22px; background: #333; }
 .beat .dots i.lit { background: var(--yellow); } .beat .dots i.lit:first-child { background: #ff6a60; }
 .beat .bpm { min-width: 62px; font-size: 17px; color: var(--fg); font-variant-numeric: tabular-nums; }

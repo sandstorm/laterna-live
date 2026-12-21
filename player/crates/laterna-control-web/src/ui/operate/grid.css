@@ -20,9 +20,9 @@
 /* one column per patch of the bank; they keep a width one can hit: a small screen scrolls sideways */
 .gridwrap { display: grid; row-gap: 6px; min-width: 0; }
 .grid.head { grid-template-rows: 34px 5px; }
-.bankb { height: 100%; width: 100%; padding: 2px 8px; background: none; box-shadow: inset 0 0 0 1px #4a4a4a; display: flex; align-items: center; justify-content: center; gap: 6px; font-weight: 800; font-size: 13px; min-width: 0; }
+.bankb { height: 100%; width: 100%; padding: 2px 8px; display: flex; align-items: center; justify-content: center; gap: 6px; font-weight: 800; font-size: 13px; min-width: 0; }
 .bankb small { font-size: 10px; font-weight: 600; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.bankb.none { opacity: .35; } .bankb.on { background: var(--yellow); box-shadow: none; color: #000; opacity: 1; } .bankb.on small { color: #333; }
+.bankb.none { opacity: .35; } .bankb.on { background: var(--yellow); color: #000; opacity: 1; } .bankb.on small { color: #333; }
 /* arrange: every bank of the ME at once, and all patches to put there */
 .arrange { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 6px; } .arrange > * { flex: none; } .arrange[hidden] { display: none; }
 .arrange .tools { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; font-size: 13px; color: var(--dim); } .arrange .tools b { color: var(--fg); }
@@ -39,7 +39,7 @@ body.dragging .lrow .tile { transition: transform .18s ease-out; }
 .hole { position: fixed; z-index: 15; pointer-events: none; border: 2px dashed var(--yellow); background: rgba(242,197,20,.15); }
 /* all patches, down to the bottom of the page; RESET floats over them at the right */
 .arrange .gallery { position: relative; flex: 1 0 200px; }
-.resetall { position: absolute; right: 18px; top: 10px; box-shadow: 0 4px 16px #000; width: 264px; min-height: 64px; padding: 10px 20px; font-size: 20px; font-weight: 800; background: #4a1715; color: #ff9b94; }
+.resetall { position: absolute; right: 18px; top: 10px; box-shadow: var(--raised), 0 4px 16px #000; width: 264px; min-height: 64px; padding: 10px 20px; font-size: 20px; font-weight: 800; background: #4a1715; color: #ff9b94; }
 .resetall small { display: block; font-size: 12px; font-weight: 600; opacity: .85; } .resetall.sure { background: var(--red); color: #fff; }
 @media (max-width: 700px) { .stock { padding-right: 8px; padding-bottom: 92px; } .resetall { top: auto; bottom: 10px; } }
 .stock h5 { flex-basis: 100%; margin: 0; font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
@@ -51,9 +51,10 @@ body.dragging .lrow .tile { transition: transform .18s ease-out; }
 .grid { display: grid; column-gap: 6px; align-items: stretch; }
 .rl { font-size: 10px; font-weight: 800; letter-spacing: .04em; color: var(--dim); display: flex; align-items: center; }
 .cell { min-width: 0; min-height: 0; }
-.src { position: relative; width: 100%; height: 100%; padding: 6px 8px; text-align: left; overflow: hidden; border: 3px solid transparent;
+.src { position: relative; width: 100%; height: 100%; padding: 8px 10px; text-align: left; overflow: hidden; border: 1px solid; border-color: #6e6e6e #444 #101010; box-shadow: 0 0 0 1px #0a0a0a;
   background-size: cover; background-position: center; display: flex; flex-direction: column; justify-content: flex-end; }
-.src.key { padding: 4px 8px; justify-content: center; }
+.src.on { border-width: 3px; padding: 6px 8px; }
+.src.key { padding: 6px 10px; justify-content: center; }
 .src .label { position: relative; font-weight: 600; font-size: 13px; text-shadow: 0 1px 2px #000, 0 0 6px #000; word-break: break-word; }
 .src.key .label { font-size: 12px; }
 .src .num { position: absolute; top: 4px; left: 7px; font-size: 11px; color: var(--dim); text-shadow: 0 1px 2px #000; }
@@ -65,6 +66,7 @@ body.dragging .lrow .tile { transition: transform .18s ease-out; }
 .src.key.on.air { border-color: var(--red); background-color: #5a1210; }
 .src.key.armed { border-style: dashed; animation: armed 1s steps(2, start) infinite; }
 @keyframes armed { 50% { border-color: #8a7a20; } }
+.src.key.on { padding: 4px 8px; }
 /* a key's current source: two halves, [secondary | primary] */
 .src .halves { position: absolute; inset: 0; display: none; }
 .src.key.on .halves { display: flex; }
@@ -84,11 +86,11 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
 /* narrow columns: short words, names on two lines */
 .cell { container-type: inline-size; }
 @container (max-width: 110px) {
-  .src { padding: 4px 5px; } .src .label, .src.key .label { font-size: 11px; line-height: 1.15; padding-right: 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; word-break: normal; overflow-wrap: anywhere; }
+  .src, .src.key { padding: 6px 7px; } .src.on, .src.key.on { padding: 4px 5px; } .src .label, .src.key .label { font-size: 11px; line-height: 1.15; padding-right: 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; word-break: normal; overflow-wrap: anywhere; }
   .halves > span { padding: 0; font-size: 0; } .halves > span::after { content: attr(data-short); font-size: 11px; letter-spacing: 0; }
 }
 /* SEL: one button per column (above the rows); the selected patch's controls in the strip under the grid */
-.selb { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 0 7px; width: 100%; height: 100%; font-size: 11px; font-weight: 800; letter-spacing: .1em; color: #7fb0ff; background: #1d2a3f; box-shadow: inset 0 3px 0 var(--blue); }
+.selb { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 0 7px; width: 100%; height: 100%; font-size: 11px; font-weight: 800; letter-spacing: .1em; color: #7fb0ff; background: #22334f; box-shadow: inset 0 3px 0 var(--blue), var(--raised); }
 .rule { align-self: center; height: 1px; background: #3a3a3a; } .rule.all { grid-column: 1 / -1; } .rl.sel { color: #7fb0ff; }
 .selb.on { background: var(--blue); color: #fff; }
 /* the banks side by side, snapping to one (pages.ts); a bank out of sight is not drawn, and says no height of its own: the one
