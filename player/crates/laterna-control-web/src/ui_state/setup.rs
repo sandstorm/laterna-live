@@ -1,9 +1,7 @@
-//! Setup's state: the MEs, the routing, the output windows and displays, the DeckLink devices there are; and the
+//! Setup's state: the MEs, the routing, the displays, the DeckLink devices there are; and the
 //! DeckLink setup's question.
 
-use std::collections::BTreeMap;
-
-use laterna_core::api::snapshot::{OutputWindowState, Snapshot};
+use laterna_core::api::snapshot::Snapshot;
 use laterna_core::api::wizard::{WizardEnd, WizardQuestion};
 use laterna_core::show::route::Route;
 use laterna_core::show::settings::WindowMode;
@@ -12,7 +10,7 @@ use laterna_core::show::config::{MeName, ShowMes};
 use serde::Serialize;
 use ts_rs::TS;
 
-use super::me::{down, DownOutput};
+use super::me::{down_outputs, DownOutput};
 
 #[derive(Serialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -20,8 +18,8 @@ pub struct Outputs {
     pub mes: Vec<SetupMe>,
     /// the routing in effect
     pub routes: Vec<Route>,
-    /// per ME: its output window, and under "" the multiview's; null: started without windows
-    pub windows: Option<BTreeMap<String, OutputWindowState>>,
+    /// with windows, or started without
+    pub window_mode: WindowMode,
     /// the displays connected now
     pub displays: Vec<String>,
     /// the show's frame rate
@@ -31,8 +29,10 @@ pub struct Outputs {
     pub show: Option<ShowMes>,
     /// this run of the process (another when the MEs start again)
     pub run: u64,
-    /// the outputs that failed, of every ME
+    /// the outputs that failed, of every ME and the multiview
     pub down: Vec<DownOutput>,
+    /// the multiview cannot be drawn: why
+    pub multiview_error: Option<String>,
     pub devices: Vec<Device>,
     /// the DeckLink setup is there (built with DeckLink)
     pub setup: Option<DeckLinkSetup>,
@@ -81,23 +81,18 @@ pub fn outputs(snapshot: &Snapshot, devices: Vec<Device>, syphon: bool, saves: b
     Outputs {
         mes: snapshot.mes.iter().map(|me| SetupMe { name: me.name.clone(), size: me.size, dsks: me.view.dsks.len() }).collect(),
         routes: snapshot.outputs.routes.clone(),
-        windows: (snapshot.window_mode == WindowMode::Windows).then(|| windows(snapshot)),
+        window_mode: snapshot.window_mode,
         displays: snapshot.outputs.displays.clone(),
         frame_rate: snapshot.outputs.frame_rate,
         show: snapshot.outputs.show_mes.clone(),
         run,
-        down: snapshot.mes.iter().flat_map(|me| down(&me.view)).collect(),
+        down: snapshot.mes.iter().map(|me| &me.view.down).chain([&snapshot.outputs.multiview.down]).flat_map(|down| down_outputs(down)).collect(),
+        multiview_error: snapshot.outputs.multiview.error.clone(),
         devices,
         setup: snapshot.outputs.setup.as_ref().map(|setup| DeckLinkSetup { running: setup.running }),
         syphon,
         saves,
     }
-}
-
-/// The windows by the name of the ME they belong to: the multiview's route names none.
-fn windows(snapshot: &Snapshot) -> BTreeMap<String, OutputWindowState> {
-    let mes = snapshot.mes.iter().filter_map(|me| Some((me.name.0.clone(), me.window?)));
-    mes.chain([(String::new(), snapshot.outputs.multiview)]).collect()
 }
 
 /// The DeckLink setup of the snapshot (`error`: what the request could not do).

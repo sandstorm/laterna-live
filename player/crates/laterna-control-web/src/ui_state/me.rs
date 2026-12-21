@@ -11,7 +11,7 @@ use laterna_core::show::automix::Automix;
 use laterna_core::show::brightness::Brightness;
 use laterna_core::show::palette::KeepsColors;
 use laterna_core::show::config::MeName;
-use laterna_core::show::route::Route;
+use laterna_core::show::route::{first_window, Route};
 use laterna_core::show::settings::TransitionRate;
 use serde::Serialize;
 use ts_rs::TS;
@@ -39,7 +39,7 @@ pub struct Me {
     pub keeps_colors: KeepsColors,
     /// the bank control surfaces show
     pub bank: BankId,
-    /// its output window is open (false: hidden, or it has none)
+    /// its first window is open (false: closed, or it has none)
     pub window_open: bool,
     /// frames a second, measured
     pub measured_fps: f64,
@@ -126,7 +126,7 @@ impl Me {
             automix: view.automix,
             keeps_colors: snapshot.per_frame.keeps_colors(me.name.as_str()),
             bank: me.bank,
-            window_open: me.window.is_some_and(|w| w.open),
+            window_open: first_window(&snapshot.outputs.routes, me.name.as_str()).is_some_and(|(route, _)| route.open),
             measured_fps: view.measured_fps,
             error: view.error.clone(),
             warnings: view.warnings.clone(),
@@ -144,8 +144,12 @@ impl Me {
 }
 
 /// The ME's failed outputs.
-pub fn down(view: &MeView) -> Vec<DownOutput> {
-    view.down.iter().map(|(route, error)| DownOutput { output: route.clone(), error: error.clone() }).collect()
+fn down(view: &MeView) -> Vec<DownOutput> {
+    down_outputs(&view.down)
+}
+
+pub fn down_outputs(down: &[(Route, String)]) -> Vec<DownOutput> {
+    down.iter().map(|(route, error)| DownOutput { output: route.clone(), error: error.clone() }).collect()
 }
 
 /// The GPU's time that everything running takes, per second: the scenes and the MEs' mixers.

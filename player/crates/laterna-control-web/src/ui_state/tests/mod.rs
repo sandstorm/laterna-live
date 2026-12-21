@@ -4,15 +4,15 @@ use std::time::{Duration, Instant};
 use laterna_algo_frametime::{Cost, FrameRate, STAGES, TimeWindowStats, Times};
 use laterna_core::api::command::{BankId, FaderView, MeId, PresetSlot, SurfaceView};
 use laterna_core::api::me_view::{DisplayFit, DskView, FadeToBlack, Fit, MeView, OnPreview, OnProgram, RetryIn};
-use laterna_core::api::snapshot::{BeatPage, MeSnapshot, OutputWindowState, OutputsView, Param, ParamKind, ParamValue, SceneInfo, Snapshot, SoundInput};
+use laterna_core::api::snapshot::{BeatPage, MeSnapshot, MultiviewView, OutputsView, Param, ParamKind, ParamValue, SceneInfo, Snapshot, SoundInput};
 use laterna_core::api::wizard::{CardPicture, WizardEnd, WizardItem, WizardQuestion, WizardScreen, WizardStep, WizardView};
 use laterna_core::ports::SourceKind;
 use laterna_core::show::automix::{Automix, Take};
 use laterna_core::show::brightness::Brightness;
 use laterna_core::show::catalog::Scene;
-use laterna_core::show::config::{DisplayId, Group};
+use laterna_core::show::config::Group;
 use laterna_core::show::route::Route;
-use laterna_core::show::settings::{AlwaysOnTop, AutoRestart, EditorReload, TransitionRate, WindowMode};
+use laterna_core::show::settings::{AutoRestart, EditorReload, TransitionRate, WindowMode};
 use laterna_core::show::state::{Animation, BeatSettings, Role, SceneControls, SceneLook, ShowState, Values};
 use serde_json::{Value, json};
 
@@ -101,8 +101,8 @@ fn busy_show() -> Snapshot {
     let beat = BeatPage { settings: BeatSettings::default(), bpm: Some(128.0), beat: Some(3.5), auto: true, confidence: 0.75, levels: [0.1, 0.2, 0.3, 0.4], devices: vec![SoundInput { name: "Mic".into(), channels: 2 }], error: None, silent: false, loudness: Some(laterna_core::api::snapshot::Loudness { peak: -12.0, clipping: false, gain: 6.0 }) };
     Snapshot {
         mes: vec![
-            MeSnapshot { name: "LED".into(), size: (768, 256), view: Arc::new(led), bank: BankId(2), window: Some(OutputWindowState { open: true, has: true, display: Some(DisplayId(1)) }) },
-            MeSnapshot { name: "STAGE".into(), size: (1920, 1080), view: Arc::new(stage), bank: BankId(0), window: None },
+            MeSnapshot { name: "LED".into(), size: (768, 256), view: Arc::new(led), bank: BankId(2) },
+            MeSnapshot { name: "STAGE".into(), size: (1920, 1080), view: Arc::new(stage), bank: BankId(0) },
         ],
         active_me: MeId(1),
         scenes: Arc::new(vec![scene("led/a b"), scene("lt/x"), scene("led/c")]),
@@ -112,11 +112,10 @@ fn busy_show() -> Snapshot {
         beat: laterna_core::api::snapshot::BeatView { page: beat, ..Default::default() },
         log: vec!["one".into(), "two".into()],
         editor_reload: EditorReload::AlsoProgram,
-        always_on_top: AlwaysOnTop(true),
         window_mode: WindowMode::Windows,
         outputs: OutputsView {
-            multiview: OutputWindowState { open: true, has: true, display: None },
-            routes: vec![route(json!({"window": true, "multiview": true, "name": "Desk"})), route(json!({"syphon": "wall", "me": "LED", "feed": "clean"})), route(json!({"window": true, "me": "LED", "on": false}))],
+            multiview: MultiviewView { down: vec![(route(json!({"syphon": "desk", "multiview": true})), "gone".into())], ..Default::default() },
+            routes: vec![route(json!({"window": {"id": 1, "keepAfloat": true}, "multiview": true, "name": "Desk"})), route(json!({"syphon": "wall", "me": "LED", "feed": "clean"})), route(json!({"window": {"id": 2, "display": 1, "fullScreen": true}, "me": "LED"}))],
             displays: vec!["Built-in".into(), "LG".into()],
             frame_rate: FrameRate::new(60000, 1001),
             show_mes: Some(serde_json::from_value(json!({"frameRate": 50, "mes": [{"name": "LED", "dsks": 2, "frameRate": null}, {"name": "STAGE", "dsks": null, "frameRate": "60000/1001"}]})).unwrap()),
@@ -147,12 +146,15 @@ fn state_lists_mes_and_tally() {
     assert_eq!((t.period_ms, t.work, t.stages[0].name.as_str()), (20.0, 6.0, "clock"), "waiting (clock, display, pace) left out");
 }
 
-/// The multiview's window among the outputs: its route without an ME, its window under the empty name.
+/// The multiview's outputs are among the others: their routes name no ME.
 #[test]
 fn setup_lists_the_multiview() {
     let v = serde_json::to_value(outputs(&busy_show(), vec![], false, true, 1)).unwrap();
-    assert_eq!(v["routes"][0], json!({"window": true, "multiview": true, "name": "Desk", "me": "", "feed": "program", "ftb": true}));
-    assert_eq!(v["windows"], json!({"": {"open": true, "has": true, "display": null}, "LED": {"open": true, "has": true, "display": 1}}));
+    assert_eq!(v["routes"][0], json!({"window": {"id": 1, "fullScreen": false, "keepAfloat": true}, "multiview": true, "name": "Desk", "me": "", "feed": "program", "ftb": true}));
+    assert_eq!(v["down"].as_array().unwrap().iter().map(|down| &down["error"]).collect::<Vec<_>>(), ["busy", "gone"]);
+    assert_eq!((&v["windowMode"], &v["multiviewError"]), (&json!("windows"), &Value::Null));
+    let state = state_json(&busy_show()).whole();
+    assert_eq!(serde_json::to_value(state).unwrap()["live"]["mes"][0]["windowOpen"], true);
 }
 
 #[test]

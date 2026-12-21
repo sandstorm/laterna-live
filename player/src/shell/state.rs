@@ -52,7 +52,7 @@ impl Shell {
         }
     }
 
-    /// One frame (headless; with windows the multiview's redraw is the frame).
+    /// One round (headless; with windows `between_frames` runs them).
     pub(super) fn frame(&mut self) {
         if let Phase::Running(live) = &mut self.phase {
             live.frame(&mut self.quit);
@@ -62,7 +62,7 @@ impl Shell {
     /// An event of window `id`, for the running show.
     pub(super) fn window_event(&mut self, id: winit::window::WindowId, event: winit::event::WindowEvent) {
         if let Phase::Running(live) = &mut self.phase {
-            live.window_event(id, event, &mut self.quit);
+            live.window_event(id, event);
         }
     }
 

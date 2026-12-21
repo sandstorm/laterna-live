@@ -31,7 +31,7 @@ pub fn run(opts: Options, start: Start) -> Result<(), String> {
 
 impl Shell {
     fn run_headless(&mut self) {
-        self.start(|start, options| Live::start(start, options, OffscreenGlContext::new(16, 16)?, None, None));
+        self.start(|start, options| Live::start(start, options, OffscreenGlContext::new(16, 16)?));
         let rate = self.options().frame_rate;
         let start = Instant::now();
         for k in 1.. {

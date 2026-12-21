@@ -18,7 +18,8 @@ impl Reply {
     }
 }
 
-/// POST /api/outputs: applied (and saved), or refused, or applied in part (the outputs that opened run).
+/// POST /api/outputs: applied (and saved), or refused, or applied in part (the outputs that opened run), or saved for the
+/// new start of the show that follows (`restarts`).
 #[derive(Serialize, TS)]
 pub struct RoutingReply {
     pub ok: bool,
@@ -31,6 +32,9 @@ pub struct RoutingReply {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub partly: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub restarts: Option<bool>,
 }
 
 /// POST /api/upload: the image's value for an image control ("show:images/x.png"), or why not.

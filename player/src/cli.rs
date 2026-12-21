@@ -48,7 +48,7 @@ pub struct SwitcherArgs {
     /// a scene saved in the editor reloads on preview only, or on program too
     #[arg(long, value_name = "preview|program", default_value = "program", value_parser = editor_reload)]
     pub editor_reload: EditorReload,
-    /// the multiview window as a normal window (default: above other windows; T switches)
+    /// the multiview's window is not kept afloat (a folder without show.json; else its "keepAfloat")
     #[arg(long)]
     pub no_always_on_top: bool,
     /// start black, with nothing selected (default: what was on air when the show last ran)
@@ -69,10 +69,10 @@ pub struct SwitcherArgs {
     /// Math.random seed (default: from the clock, as a browser)
     #[arg(long)]
     pub seed: Option<u32>,
-    /// open the output window at start (else O opens it)
+    /// open an output window at start (else O opens it)
     #[arg(long)]
     pub output_window: bool,
-    /// the output window fullscreen
+    /// the output window full screen
     #[arg(long)]
     pub fullscreen: bool,
     /// display index for the output window

@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use laterna_core::api::command::{MeId, SceneId, SurfaceView};
 use laterna_core::api::snapshot::{BeatPage, Param, ParamKind, SceneInfo, Snapshot};
 use laterna_core::ports::SourceKind;
-use laterna_core::show::settings::{AlwaysOnTop, AutoRestart, EditorReload, WindowMode};
+use laterna_core::show::settings::{AutoRestart, EditorReload, WindowMode};
 use laterna_core::show::state::{Arrangement, SceneControls, SceneLook, Values};
 use serde::Serialize;
 use ts_rs::TS;
@@ -56,9 +56,7 @@ pub struct ShowPart {
     pub setup_off_air: bool,
     /// a scene saved in the editor reloads on preview only, or on program too
     pub editor_reload: EditorReload,
-    /// the multiview window floats above other windows
-    pub always_on_top: AlwaysOnTop,
-    /// with windows (the multiview, output windows), or without
+    /// with windows, or without
     pub window_mode: WindowMode,
 }
 
@@ -172,7 +170,6 @@ fn show(snapshot: &Snapshot, extra: &Extra) -> ShowPart {
         editor: extra.editor,
         setup_off_air: snapshot.outputs.setup.as_ref().is_some_and(|setup| setup.off_air),
         editor_reload: snapshot.editor_reload,
-        always_on_top: snapshot.always_on_top,
         window_mode: snapshot.window_mode,
     }
 }

@@ -2,10 +2,10 @@
 import type { DeckLinkSetup } from "./DeckLinkSetup.ts";
 import type { Device } from "./Device.ts";
 import type { DownOutput } from "./DownOutput.ts";
-import type { OutputWindowState } from "./OutputWindowState.ts";
 import type { Route } from "./Route.ts";
 import type { SetupMe } from "./SetupMe.ts";
 import type { ShowMes } from "./ShowMes.ts";
+import type { WindowMode } from "./WindowMode.ts";
 
 export type Outputs = { mes: Array<SetupMe>, 
 /**
@@ -13,9 +13,9 @@ export type Outputs = { mes: Array<SetupMe>,
  */
 routes: Array<Route>, 
 /**
- * per ME: its output window, and under "" the multiview's; null: started without windows
+ * with windows, or started without
  */
-windows: { [key in string]: OutputWindowState } | null, 
+windowMode: WindowMode, 
 /**
  * the displays connected now
  */
@@ -33,9 +33,13 @@ show: ShowMes | null,
  */
 run: number, 
 /**
- * the outputs that failed, of every ME
+ * the outputs that failed, of every ME and the multiview
  */
-down: Array<DownOutput>, devices: Array<Device>, 
+down: Array<DownOutput>, 
+/**
+ * the multiview cannot be drawn: why
+ */
+multiviewError: string | null, devices: Array<Device>, 
 /**
  * the DeckLink setup is there (built with DeckLink)
  */

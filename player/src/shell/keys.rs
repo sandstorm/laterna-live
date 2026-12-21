@@ -1,11 +1,12 @@
 //! The keys in the windows and what each one means (`KeyAction`; `Keyboard` carries them out).
 //!   Tab: next ME   ↑/↓ select   Enter or 1-9: cue to PVW   Ctrl+1-9: straight to PGM (a hot cut; PVW stays)
 //!   Space: AUTO   C: CUT   B: FTB   +/-: rate   E: the selected patch in the editor   D: automix   S: rescan
-//!   O: output window   F: fullscreen   T: on top   P: screenshot   Q twice: quit
+//!   O: the ME's first window   F: full screen   P: screenshot   Q twice: quit
 
 use winit::keyboard::{Key, NamedKey};
 
 use laterna_core::api::command::MeCommand;
+use laterna_core::show::output_window::WindowId;
 
 /// What a key means.
 #[derive(Clone, Debug, PartialEq)]
@@ -21,15 +22,14 @@ pub(super) enum KeyAction {
     Down,
     NextMe,
     Rescan,
-    /// O / F: the output window of this ME (the one whose window the key was pressed in), else the active one's:
-    /// opened or hidden, fullscreen
-    OutputWindow(Option<usize>),
-    Fullscreen(Option<usize>),
+    /// O / F: the first window of the ME whose window this is (the one the key was pressed in), else of the active one:
+    /// opened or closed, full screen or not
+    OutputWindow(Option<WindowId>),
+    Fullscreen(Option<WindowId>),
     /// B: fade to black, or back
     FadeToBlack,
     /// D: automix on (every 16 beats, AUTO), or off
     Automix,
-    AlwaysOnTop,
     /// the scene under the cursor in the editor
     Edit,
     /// P: a screenshot of the multiview into --screenshots <dir>
@@ -70,7 +70,6 @@ fn char_key(c: char) -> Option<KeyAction> {
         'f' => Some(KeyAction::Fullscreen(None)),
         'o' => Some(KeyAction::OutputWindow(None)),
         'p' => Some(KeyAction::Screenshot),
-        't' => Some(KeyAction::AlwaysOnTop),
         'q' => Some(KeyAction::Quit),
         'e' => Some(KeyAction::Edit),
         'k' => Some(KeyAction::Up),

@@ -1,5 +1,4 @@
-//! winit's events: the show started on resume, the windows' events handed to it, the multiview redrawn at its own
-//! rate.
+//! winit's events: the show started on resume, the windows' events handed to it, its rounds between them.
 
 use winit::application::ApplicationHandler;
 use winit::event::WindowEvent;

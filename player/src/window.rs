@@ -4,7 +4,7 @@
 use std::ffi::c_void;
 
 use raw_window_handle::{HasDisplayHandle, HasWindowHandle, RawDisplayHandle, RawWindowHandle};
-use winit::event_loop::EventLoop;
+use winit::event_loop::{ActiveEventLoop, EventLoop};
 use winit::window::Window;
 
 use laterna_base_gl::NativeDisplay;
@@ -20,8 +20,8 @@ pub(crate) fn event_loop() -> Result<EventLoop<()>, String> {
     EventLoop::new().map_err(|e| e.to_string())
 }
 
-pub(crate) fn native_display(window: &Window) -> Result<Option<NativeDisplay>, String> {
-    let handle = window.display_handle().map_err(|e| e.to_string())?;
+pub(crate) fn native_display(el: &ActiveEventLoop) -> Result<Option<NativeDisplay>, String> {
+    let handle = el.display_handle().map_err(|e| e.to_string())?;
     Ok(match handle.as_raw() {
         RawDisplayHandle::Xlib(d) => Some(NativeDisplay {
             platform: laterna_base_gl::EGL_PLATFORM_X11_KHR,

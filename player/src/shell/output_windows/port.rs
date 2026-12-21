@@ -1,61 +1,48 @@
-//! The switcher's `Windows` port: its output window requests, carried to the main thread over a channel, and the
-//! refresh rates it reads back.
+//! The switcher's `Windows` port: what it asks of the windows, carried to the main thread over a channel, and the refresh
+//! rates it reads back.
 
+use std::collections::HashMap;
 use std::sync::mpsc::{Receiver, Sender};
 use std::sync::Arc;
 
-use laterna_core::api::command::{IdentifyRequest, WindowCommand, WindowPlace};
-use laterna_core::ports::Windows;
-use laterna_core::show::settings::AlwaysOnTop;
+use laterna_core::ports::{ShownWindow, Windows};
+use laterna_core::show::output_window::WindowId;
 use laterna_core::FrameRate;
 use parking_lot::Mutex;
 
-/// What the switcher requests of the windows. `usize` is the ME.
-pub(super) enum OutputWindowRequest {
-    /// open, hide or fullscreen an ME's output window
-    Window(usize, WindowCommand),
-    Multiview(MultiviewRequest),
-    /// set the refresh rate of the display an ME's output window is on
-    DisplayRate(usize, FrameRate),
-    /// the ME runs at this frame rate from now on: its fullscreen display is switched to fit
-    FrameRate(usize, FrameRate),
+/// What the switcher asks of the windows.
+pub(super) enum WindowRequest {
+    /// the open windows from now on, all of them
+    Show(Vec<ShownWindow>),
+    /// set the refresh rate of the display a window is on
+    DisplayRate(WindowId, FrameRate),
 }
 
-/// What the switcher requests of the multiview's window.
-pub(in crate::shell) enum MultiviewRequest {
-    /// open at this place, or hidden
-    Show { open: bool, place: WindowPlace },
-    /// the test image for the next moment (None: the multiview again)
-    Identify(Option<IdentifyRequest>),
-    /// above other windows while it floats, or not
-    AlwaysOnTop(AlwaysOnTop),
-}
-
-/// For each ME, the refresh rate in Hz of the display its output window is on (0: no window shown). The main thread
-/// writes it every frame (`OutputWindows::track`); the switcher reads it through the port.
+/// The refresh rate in Hz of the display each open window is on. The main thread writes it every round
+/// (`OutputWindows::track`); the switcher reads it through the port.
 #[derive(Clone, Default)]
-pub(super) struct RefreshRates(Arc<Mutex<Vec<f64>>>);
+pub(super) struct RefreshRates(Arc<Mutex<HashMap<WindowId, f64>>>);
 
 impl RefreshRates {
-    pub(super) fn set(&self, hz: Vec<f64>) {
+    pub(super) fn set(&self, hz: HashMap<WindowId, f64>) {
         *self.0.lock() = hz;
     }
-    fn get(&self, me: usize) -> f64 {
-        self.0.lock().get(me).copied().unwrap_or(0.0)
+    fn get(&self, window: WindowId) -> f64 {
+        self.0.lock().get(&window).copied().unwrap_or(0.0)
     }
 }
 
 /// The main thread's end of `OutputWindowsPort`.
 pub(in crate::shell) struct PortEnd {
-    /// the switcher's requests, in the order sent; `OutputWindows::follow` carries them out
-    pub(super) requests: Receiver<OutputWindowRequest>,
-    /// what the switcher reads back; `OutputWindows::track` writes them every frame
+    /// what the switcher asked, in order; `OutputWindows::follow` carries it out
+    pub(super) requests: Receiver<WindowRequest>,
+    /// what the switcher reads back
     pub(super) refresh_rates: RefreshRates,
 }
 
-/// The `Windows` port the switcher is started with: every request becomes an `OutputWindowRequest` on the channel.
+/// The `Windows` port the switcher is started with: every call becomes a `WindowRequest` on the channel.
 pub(in crate::shell) struct OutputWindowsPort {
-    requests: Mutex<Sender<OutputWindowRequest>>,
+    requests: Mutex<Sender<WindowRequest>>,
     refresh_rates: RefreshRates,
 }
 
@@ -67,31 +54,19 @@ impl OutputWindowsPort {
         (Arc::new(OutputWindowsPort { requests: Mutex::new(tx), refresh_rates: refresh_rates.clone() }), PortEnd { requests: rx, refresh_rates })
     }
 
-    fn request(&self, r: OutputWindowRequest) {
-        let _ = self.requests.lock().send(r);
+    fn request(&self, request: WindowRequest) {
+        let _ = self.requests.lock().send(request);
     }
 }
 
 impl Windows for OutputWindowsPort {
-    fn window(&self, me: usize, w: WindowCommand) {
-        self.request(OutputWindowRequest::Window(me, w));
+    fn show(&self, windows: Vec<ShownWindow>) {
+        self.request(WindowRequest::Show(windows));
     }
-    fn multiview(&self, open: bool, place: WindowPlace) {
-        self.request(OutputWindowRequest::Multiview(MultiviewRequest::Show { open, place }));
+    fn display_rate(&self, window: WindowId, fps: FrameRate) {
+        self.request(WindowRequest::DisplayRate(window, fps));
     }
-    fn identify_multiview(&self, asked: Option<IdentifyRequest>) {
-        self.request(OutputWindowRequest::Multiview(MultiviewRequest::Identify(asked)));
-    }
-    fn always_on_top(&self, on_top: AlwaysOnTop) {
-        self.request(OutputWindowRequest::Multiview(MultiviewRequest::AlwaysOnTop(on_top)));
-    }
-    fn display_rate(&self, me: usize, fps: FrameRate) {
-        self.request(OutputWindowRequest::DisplayRate(me, fps));
-    }
-    fn frame_rate(&self, me: usize, fps: FrameRate) {
-        self.request(OutputWindowRequest::FrameRate(me, fps));
-    }
-    fn refresh_hz(&self, me: usize) -> f64 {
-        self.refresh_rates.get(me)
+    fn refresh_hz(&self, window: WindowId) -> f64 {
+        self.refresh_rates.get(window)
     }
 }

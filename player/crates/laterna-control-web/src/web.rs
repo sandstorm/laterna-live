@@ -61,14 +61,14 @@ impl Web {
 
     /// POST /api/outputs: a routing.
     pub(crate) fn set_outputs(&self, routing: Result<RoutingRequest, String>) -> RoutingReply {
-        let failed = |e| RoutingReply { ok: false, error: Some(e), saved: None, partly: None };
-        let request = match routing.and_then(RoutingRequest::request) {
+        let failed = |e| RoutingReply { ok: false, error: Some(e), saved: None, partly: None, restarts: None };
+        let request = match routing.map(RoutingRequest::request) {
             Ok(request) => request,
             Err(e) => return failed(e),
         };
         match ask::ask(&self.show, |id| Command::Outputs(OutputCommand::Route { id, request }), |s| s.answers.route.as_ref()).map(|(answer, _)| answer) {
-            Ok(RouteAnswer { error: None, saved, .. }) => RoutingReply { ok: true, error: None, saved: Some(saved), partly: None },
-            Ok(RouteAnswer { error: Some(e), partly, .. }) => RoutingReply { ok: false, error: Some(e), saved: None, partly: Some(partly) },
+            Ok(RouteAnswer { error: None, saved, restarts, .. }) => RoutingReply { ok: true, error: None, saved: Some(saved), partly: None, restarts: restarts.then_some(true) },
+            Ok(RouteAnswer { error: Some(e), partly, .. }) => RoutingReply { ok: false, error: Some(e), saved: None, partly: Some(partly), restarts: None },
             Err(e) => failed(e),
         }
     }

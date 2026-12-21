@@ -11,7 +11,7 @@ use laterna_switcher::switcher::{self, Switcher, Wizard};
 
 use crate::surfaces::Surfaces;
 
-/// What the switcher is started with, once the multiview's GL context is there.
+/// What the switcher is started with, once the GL context is there.
 pub struct Start {
     pub switcher: switcher::Config,
     pub show: Show,
@@ -24,7 +24,7 @@ pub struct Options {
     /// where Setup saves (None with --folder: changes last until quit)
     pub config: Option<Arc<dyn ConfigStore>>,
     pub wizard: Option<Wizard>,
-    /// show.json "keepDisplayMode": an output's display is not switched to the show's mode
+    /// show.json "keepDisplayMode": the display a window fills is not switched to the show's mode
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub keep_display_mode: bool,
     pub vsync: bool,

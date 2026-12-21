@@ -1,212 +1,197 @@
-//! The ME output windows for HDMI: one per ME, opened, made fullscreen or hidden as the switcher requests (through
-//! its `Windows` port, port.rs), each on its display (me_output_window.rs, display_mode.rs); the displays plugged in
-//! told to the switcher (displays.rs). Only the main thread may create windows, so the requests wait in a channel
+//! The show's windows: opened, moved, made full screen or hidden as the switcher wants them (through its `Windows` port,
+//! port.rs), each an `OpenWindow` (open_window.rs, display_mode.rs) a presenting thread draws into; the displays plugged
+//! in told to the switcher (displays.rs). Only the main thread may create windows, so what is asked waits in a channel
 //! until `follow` runs with the event loop.
 
 mod display_mode;
 mod displays;
-mod me_output_window;
+mod open_window;
 mod port;
 
 use laterna_base_gl::OffscreenGlContext;
-use laterna_core::api::command::{InternalCommand, MeId, WindowCommand, WindowPlace};
-use laterna_core::show::config::OutputWindow;
-use laterna_switcher::switcher::{MeInfo, Switcher};
+use laterna_core::api::command::InternalCommand;
+use laterna_core::ports::ShownWindow;
+use laterna_core::show::output_window::WindowId;
+use laterna_switcher::switcher::Switcher;
 use winit::event_loop::ActiveEventLoop;
-use winit::window::WindowId;
 
+use display_mode::would_switch;
 use displays::Displays;
-use me_output_window::MeOutputWindow;
-pub(super) use me_output_window::OutputWindowSettings;
-use port::{OutputWindowRequest, PortEnd};
-pub(super) use port::{MultiviewRequest, OutputWindowsPort};
+use open_window::{monitor, OpenWindow};
+pub(super) use open_window::WindowSettings;
+pub(super) use port::OutputWindowsPort;
+use port::{PortEnd, WindowRequest};
 
-/// The ME output windows, the switcher's requests of them, the displays plugged in and their refresh rates.
+/// The windows, what the switcher asks of them, the displays plugged in and their refresh rates.
 pub(super) struct OutputWindows {
-    /// One per ME, in the switcher's order.
-    windows: Vec<MeOutputWindow>,
-    /// The main thread's end of the switcher's `Windows` port: its requests, the refresh rates it reads.
+    /// All made so far: those that are not open are hidden, for when they are again (the window system may still
+    /// animate one that just closed).
+    windows: Vec<OpenWindow>,
+    /// The main thread's end of the switcher's `Windows` port.
     port: PortEnd,
-    /// Windows to open or hide at the next `follow` (it has the event loop): the ones opened at the start, the
-    /// switcher's requests, a window closed by its close button.
-    pending: Vec<PendingShow>,
     /// The displays plugged in, as told to the switcher.
     displays: Displays,
-    settings: OutputWindowSettings,
-}
-
-/// An output window to open or hide at the next `follow`.
-struct PendingShow {
-    me: usize,
-    open: bool,
-    fullscreen: bool,
+    settings: WindowSettings,
 }
 
 impl OutputWindows {
-    /// The windows for the switcher's MEs `mes`; those configured to open at the start open at the first `follow`.
-    /// `port`: the end of the `OutputWindowsPort` the switcher was started with.
-    pub(super) fn new(port: PortEnd, mes: &[MeInfo], el: &ActiveEventLoop, settings: OutputWindowSettings) -> OutputWindows {
-        let mut windows = vec![];
-        let mut pending = vec![];
-        for (i, m) in mes.iter().enumerate() {
-            // a display that is not connected (the show's HDMI output on a laptop alone): a plain window on the main
-            // display instead, so the show still starts
-            let mut missing = false;
-            let display = match m.window {
-                Some(OutputWindow { display: Some(d), .. }) => match el.available_monitors().nth(d.0) {
-                    Some(mon) => Some(mon),
-                    None => {
-                        log::warn!("{}: display {} is not connected: output window on the main display, not fullscreen", m.name, d.0);
-                        missing = true;
-                        el.primary_monitor().or_else(|| el.available_monitors().next())
-                    }
-                },
-                _ => el.primary_monitor().or_else(|| el.available_monitors().next()),
-            };
-            let fullscreen = m.window.is_some_and(|w| w.fullscreen) && !missing;
-            if m.window_open {
-                pending.push(PendingShow { me: i, open: true, fullscreen });
-            }
-            windows.push(MeOutputWindow::new(m, display, fullscreen));
-        }
-        OutputWindows { windows, port, pending, displays: Displays::new(), settings }
+    /// No windows yet. `port`: the end of the `OutputWindowsPort` the switcher was started with.
+    pub(super) fn new(port: PortEnd, settings: WindowSettings) -> OutputWindows {
+        OutputWindows { windows: vec![], port, displays: Displays::new(), settings }
     }
 
-    /// Carries out what the switcher requested meanwhile and the windows waiting to open or hide; tells the switcher
-    /// the displays plugged in when they change. Returns what was requested of the multiview's window.
-    pub(super) fn follow(&mut self, switcher: &Switcher, gl: &OffscreenGlContext, el: &ActiveEventLoop) -> Vec<MultiviewRequest> {
-        let mut multiview = vec![];
-        let requests: Vec<OutputWindowRequest> = self.port.requests.try_iter().collect();
-        for r in requests {
-            match r {
-                OutputWindowRequest::Window(i, WindowCommand::Fullscreen) => self.pending.push(PendingShow { me: i, open: true, fullscreen: true }),
-                OutputWindowRequest::Window(i, WindowCommand::Show { open, place }) => {
-                    let Some(w) = self.windows.get_mut(i) else { continue };
-                    match place {
-                        Some(WindowPlace::Display(display)) => {
-                            if let Some(m) = el.available_monitors().nth(display.0) {
-                                // to another display: closed first (that one gets its mode back)
-                                if w.display.as_ref() != Some(&m) && w.visible().is_some() {
-                                    self.pending.push(PendingShow { me: i, open: false, fullscreen: false });
-                                }
-                                (w.display, w.fullscreen) = (Some(m), true);
-                            }
-                        }
-                        Some(WindowPlace::Floating) => w.fullscreen = false,
-                        // (perhaps made fullscreen by hand)
-                        None => w.fullscreen |= w.is_fullscreen(),
-                    }
-                    self.pending.push(PendingShow { me: i, open, fullscreen: w.fullscreen });
-                }
-                OutputWindowRequest::Multiview(request) => multiview.push(request),
-                OutputWindowRequest::DisplayRate(i, fps) => {
-                    if self.windows.get(i).is_some_and(|w| w.visible().is_some()) {
-                        self.while_released(switcher, |windows| windows[i].set_display_rate(fps));
-                    }
-                }
-                OutputWindowRequest::FrameRate(i, fps) => {
-                    let Some(w) = self.windows.get_mut(i) else { continue };
-                    w.frame_rate = fps;
-                    let settings = self.settings;
-                    if w.needs_switch(settings) {
-                        self.while_released(switcher, |windows| windows[i].switch_display(settings));
-                    }
-                }
+    /// Carries out what the switcher asked meanwhile; tells it the displays plugged in when they change.
+    pub(super) fn follow(&mut self, switcher: &Switcher, gl: &OffscreenGlContext, el: &ActiveEventLoop) {
+        let mut wanted = None;
+        let requests: Vec<WindowRequest> = self.port.requests.try_iter().collect();
+        for request in requests {
+            match request {
+                // (the newest counts)
+                WindowRequest::Show(windows) => wanted = Some(windows),
+                WindowRequest::DisplayRate(id, fps) => self.set_display_rate(id, fps, switcher),
             }
         }
-        for PendingShow { me, open, fullscreen } in std::mem::take(&mut self.pending) {
-            let Some(w) = self.windows.get(me) else { continue };
-            // a display that changes its mode: no ME presents meanwhile; else only a window that goes is let go
-            let switches = if open { w.switches_when_shown(fullscreen, self.settings) } else { w.switches_when_hidden() };
-            let release: Vec<usize> = if switches { self.shown() } else { self.shown().into_iter().filter(|i| !open && *i == me).collect() };
-            let released = self.release(switcher, &release);
-            let w = &mut self.windows[me];
-            let result = if open {
-                let settings = OutputWindowSettings { keep_display_mode: self.settings.keep_display_mode || !released, ..self.settings };
-                w.show(me, fullscreen, el, gl, switcher, settings)
-            } else {
-                w.hide(released);
-                Ok(())
-            };
-            match result {
-                Ok(()) => log::info!("{}: output window {}", w.name, if open { "open" } else { "hidden" }),
-                Err(e) => log::warn!("{}: output window: {}", w.name, e),
-            }
-            switcher.handle().send(InternalCommand::WindowShown(MeId(me), w.visible().is_some()));
-            self.present_again(switcher, &release);
+        if let Some(wanted) = wanted {
+            self.show(wanted, switcher, gl, el);
         }
         if let Some(displays) = self.displays.changed(el) {
             switcher.handle().send(InternalCommand::Displays(displays));
+            self.place_again(switcher, el);
         }
         #[cfg(target_os = "macos")]
         if self.displays.check_due() {
-            self.windows.iter().for_each(MeOutputWindow::check_display);
+            self.windows.iter().for_each(OpenWindow::check_display);
         }
-        multiview
     }
 
-    /// Runs `change`, which switches a display's mode, while no ME presents to a window; not at all when one does not
+    /// Exactly the windows `wanted` are open: the others are closed first (a display one of them filled may be wanted).
+    fn show(&mut self, wanted: Vec<ShownWindow>, switcher: &Switcher, gl: &OffscreenGlContext, el: &ActiveEventLoop) {
+        let is_wanted = |window: &OpenWindow| wanted.iter().any(|shown| is_for(window, shown));
+        let gone: Vec<usize> = (0..self.windows.len()).filter(|i| self.windows[*i].visible && !is_wanted(&self.windows[*i])).collect();
+        for i in gone {
+            self.close(i, switcher);
+        }
+        for shown in wanted {
+            let i = match self.windows.iter().position(|window| is_for(window, &shown)) {
+                Some(i) if self.windows[i].visible && self.windows[i].shown == shown => continue,
+                Some(i) => i,
+                None => match OpenWindow::create(shown.clone(), el, gl, self.settings) {
+                    Ok(window) => {
+                        self.windows.push(window);
+                        self.windows.len() - 1
+                    }
+                    Err(e) => {
+                        log::warn!("{}: {}", shown.title, e);
+                        continue;
+                    }
+                },
+            };
+            self.show_one(i, &shown, switcher, el);
+        }
+    }
+
+    /// Window `i` as `shown` says. While a display changes its mode for it, no thread presents to any window.
+    fn show_one(&mut self, i: usize, shown: &ShownWindow, switcher: &Switcher, el: &ActiveEventLoop) {
+        let window = &self.windows[i];
+        let fills = shown.window.fills().and_then(|display| monitor(el, display));
+        let leaves = window.has_switched() && window.filled != fills;
+        let enters = fills.as_ref().is_some_and(|display| would_switch(shown, display, self.settings));
+        let was_visible = window.visible;
+        let released = if leaves || enters { self.visible() } else { vec![] };
+        let all_let_go = self.release(switcher, &released);
+        if leaves && !all_let_go {
+            // its display would get its mode back while a thread may still present
+            return self.present_again(switcher, &released);
+        }
+        let settings = WindowSettings { keep_display_mode: self.settings.keep_display_mode || !all_let_go, ..self.settings };
+        let window = &mut self.windows[i];
+        window.show(shown, el, settings);
+        if enters && window.visible && was_visible {
+            // it filled the display before: only what it shows, or its frame rate, is another now
+            window.switch_display(settings);
+        }
+        if !was_visible {
+            log::info!("{}: open", shown.title);
+            switcher.present_window(window.id(), window.surface.clone());
+        }
+        self.present_again(switcher, &released);
+    }
+
+    /// Hides window `i`. If its display gets its mode back with that, no thread presents to any window meanwhile.
+    fn close(&mut self, i: usize, switcher: &Switcher) {
+        let released = if self.windows[i].has_switched() { self.visible() } else { vec![self.windows[i].id()] };
+        let let_go = self.release(switcher, &released);
+        let window = &mut self.windows[i];
+        window.hide(let_go);
+        log::info!("{}: closed", window.shown.title);
+        self.present_again(switcher, &released);
+    }
+
+    /// Windows whose display was not connected go there now, if it is.
+    fn place_again(&mut self, switcher: &Switcher, el: &ActiveEventLoop) {
+        for i in 0..self.windows.len() {
+            let window = &self.windows[i];
+            let connected = window.shown.window.display.is_some_and(|display| monitor(el, display).is_some());
+            if window.visible && window.misplaced && connected {
+                let shown = window.shown.clone();
+                self.show_one(i, &shown, switcher, el);
+            }
+        }
+    }
+
+    /// The display window `id` is on set to `fps`, while no thread presents to a window; not at all when one does not
     /// let go of its window.
-    fn while_released(&mut self, switcher: &Switcher, change: impl FnOnce(&mut [MeOutputWindow])) {
-        let shown = self.shown();
-        if self.release(switcher, &shown) {
-            change(&mut self.windows);
+    fn set_display_rate(&mut self, id: WindowId, fps: laterna_core::FrameRate, switcher: &Switcher) {
+        let Some(i) = self.windows.iter().position(|window| window.visible && window.id() == id) else { return };
+        let released = self.visible();
+        if self.release(switcher, &released) {
+            self.windows[i].set_display_rate(fps);
         }
-        self.present_again(switcher, &shown);
+        self.present_again(switcher, &released);
     }
 
-    /// The MEs whose window is shown.
-    fn shown(&self) -> Vec<usize> {
-        (0..self.windows.len()).filter(|i| self.windows[*i].visible().is_some()).collect()
+    /// The open windows.
+    fn visible(&self) -> Vec<WindowId> {
+        self.windows.iter().filter(|window| window.visible).map(OpenWindow::id).collect()
     }
 
-    /// The MEs `which` let go of their windows; false: not all did.
-    fn release(&self, switcher: &Switcher, which: &[usize]) -> bool {
-        let released = which.is_empty() || switcher.release_windows(which);
+    /// Nobody presents to `windows` any more; false: not all threads answered.
+    fn release(&self, switcher: &Switcher, windows: &[WindowId]) -> bool {
+        let released = windows.is_empty() || switcher.release_windows(windows);
         if !released {
-            log::warn!("an output window is still in use: its display keeps its mode");
+            log::warn!("a window is still in use: its display keeps its mode");
         }
         released
     }
 
-    /// The MEs `which` present to their windows again, those that are still shown.
-    fn present_again(&self, switcher: &Switcher, which: &[usize]) {
-        for &me in which {
-            if let Some(o) = self.windows[me].visible() {
-                switcher.present_window(me, Some(o.surface.clone()));
-            }
+    /// Those of `windows` that are still open are presented to again.
+    fn present_again(&self, switcher: &Switcher, windows: &[WindowId]) {
+        for window in self.windows.iter().filter(|window| window.visible && windows.contains(&window.id())) {
+            switcher.present_window(window.id(), window.surface.clone());
         }
     }
 
-    /// The ME whose output window `id` is, if it is one.
-    pub(super) fn me_of(&self, id: WindowId) -> Option<usize> {
-        self.windows.iter().position(|w| w.is(id))
+    /// The show's number of the window system's window `id`, if it is open.
+    pub(super) fn id_of(&self, id: winit::window::WindowId) -> Option<WindowId> {
+        self.windows.iter().find(|window| window.visible && window.window.id() == id).map(OpenWindow::id)
     }
 
-    /// The close button of ME `me`'s window: hidden at the next `follow`.
-    pub(super) fn close_requested(&mut self, me: usize) {
-        self.pending.push(PendingShow { me, open: false, fullscreen: false });
-    }
-
-    /// ME `me`'s window moved to a display with another scale: its plain look again.
-    pub(super) fn rescaled(&self, me: usize) {
-        if let Some(o) = self.windows.get(me).and_then(|w| w.native.as_ref()) {
-            crate::window::plain_output(&o.window);
+    /// The window system's window `id` moved to a display with another scale: its plain look again.
+    pub(super) fn rescaled(&self, id: winit::window::WindowId) {
+        if let Some(window) = self.windows.iter().find(|window| window.window.id() == id) {
+            crate::window::plain_output(&window.window);
         }
     }
 
-    /// Every frame: the shown windows' sizes and displays handed to their MEs, their refresh rates to the switcher.
+    /// Every round: the open windows' sizes and displays for the threads that present to them, their refresh rates for
+    /// the switcher.
     pub(super) fn track(&self) {
-        self.port.refresh_rates.set(self.windows.iter().map(MeOutputWindow::track).collect());
+        self.port.refresh_rates.set(self.windows.iter().filter(|window| window.visible).map(|window| (window.id(), window.track())).collect());
     }
+}
 
-    /// The switcher rebuilt MEs `which` (now `mes`): their names, sizes and frame rates, a shown window handed to the
-    /// new ME.
-    pub(super) fn rebuilt(&mut self, which: &[usize], mes: &[MeInfo], switcher: &Switcher) {
-        for &i in which {
-            if let (Some(m), Some(w)) = (mes.get(i), self.windows.get_mut(i)) {
-                w.rebuilt(i, m, switcher);
-            }
-        }
-    }
+/// `window` can be the one `shown` wants. (The multiview's look is another from the start, so a window that goes from an
+/// ME to the multiview is a new one.)
+fn is_for(window: &OpenWindow, shown: &ShownWindow) -> bool {
+    window.id() == shown.window.id && window.shown.shows == shown.shows
 }

@@ -6,7 +6,9 @@ use std::time::{Duration, Instant};
 use laterna_core::api::command::{Command, MeCommand, MeId, OutputCommand, SceneId, ShowCommand};
 use laterna_core::api::snapshot::Snapshot;
 use laterna_core::show::automix::Automix;
-use laterna_core::show::settings::AlwaysOnTop;
+use laterna_core::show::output_window::WindowId;
+use laterna_core::show::route::first_window;
+use laterna_core::show::settings::FullScreen;
 use winit::keyboard::Key;
 
 use super::keys::{window_key, KeyAction};
@@ -35,7 +37,7 @@ pub(super) struct KeysTaken {
     pub(super) commands: Vec<Command>,
     /// P: save the next multiview frame as a screenshot
     pub(super) screenshot: bool,
-    /// Q twice, or the multiview window closed: quit
+    /// Q twice: quit
     pub(super) quit: bool,
     /// E: open this scene in the editor
     pub(super) edit: Option<String>,
@@ -47,19 +49,14 @@ impl Keyboard {
         self.ctrl = held;
     }
 
-    /// Key `k` pressed in a window; `output_window`: the ME whose output window it was (O and F act on that one).
-    pub(super) fn key(&mut self, k: &Key, output_window: Option<usize>) {
+    /// Key `k` pressed in a window; `window`: which one (O and F act on its ME's first).
+    pub(super) fn key(&mut self, k: &Key, window: Option<WindowId>) {
         let Some(a) = window_key(k, self.ctrl) else { return };
         self.pressed.push(match a {
-            KeyAction::OutputWindow(None) => KeyAction::OutputWindow(output_window),
-            KeyAction::Fullscreen(None) => KeyAction::Fullscreen(output_window),
+            KeyAction::OutputWindow(None) => KeyAction::OutputWindow(window),
+            KeyAction::Fullscreen(None) => KeyAction::Fullscreen(window),
             a => a,
         });
-    }
-
-    /// A quit request like Q (the multiview window's close button).
-    pub(super) fn quit(&mut self) {
-        self.pressed.push(KeyAction::Quit);
     }
 
     /// The keys pressed since the last frame, carried out against the switcher's latest snapshot `s`.
@@ -102,14 +99,17 @@ impl Keyboard {
             KeyAction::NextMe => Some(Command::Show(ShowCommand::ActiveMe { me: MeId((me + 1) % n) })),
             KeyAction::Rescan => Some(Command::Show(ShowCommand::Rescan)),
             KeyAction::OutputWindow(at) => {
-                let i = at.unwrap_or(me);
-                let open = s.mes.get(i).and_then(|m| m.window).is_some_and(|w| w.open);
-                Some(Command::Outputs(OutputCommand::ShowWindow { me: MeId(i), open: !open, display: None }))
+                let i = me_of(s, at).unwrap_or(me);
+                let open = first_window(&s.outputs.routes, s.mes[i].name.as_str()).is_some_and(|(route, _)| route.open);
+                Some(Command::Outputs(OutputCommand::ShowWindow { me: MeId(i), open: !open }))
             }
-            KeyAction::Fullscreen(at) => Some(Command::Outputs(OutputCommand::Fullscreen { me: MeId(at.unwrap_or(me)) })),
+            KeyAction::Fullscreen(at) => {
+                let i = me_of(s, at).unwrap_or(me);
+                let full = first_window(&s.outputs.routes, s.mes[i].name.as_str()).is_some_and(|(route, window)| route.open && window.full_screen.0);
+                Some(Command::Outputs(OutputCommand::Fullscreen { me: MeId(i), on: FullScreen(!full) }))
+            }
             KeyAction::FadeToBlack => Some(Command::Me(MeId(me), MeCommand::FadeToBlack { on: !s.mes[me].view.fade_to_black.on })),
             KeyAction::Automix => Some(Command::Me(MeId(me), MeCommand::Automix { automix: s.mes[me].view.automix.is_none().then(Automix::default) })),
-            KeyAction::AlwaysOnTop => Some(Command::Outputs(OutputCommand::SetAlwaysOnTop { on: AlwaysOnTop(!s.always_on_top.0) })),
             KeyAction::Edit => {
                 if let Some(e) = s.scenes.get(at) {
                     taken.edit = Some(e.id.clone());
@@ -132,4 +132,11 @@ impl Keyboard {
         };
         taken.commands.extend(c);
     }
+}
+
+/// The ME whose picture `window` shows.
+fn me_of(s: &Snapshot, window: Option<WindowId>) -> Option<usize> {
+    let window = window?;
+    let route = s.outputs.routes.iter().find(|route| route.sink.window().is_some_and(|is| is.id == window))?;
+    s.mes.iter().position(|me| Some(&me.name) == route.me())
 }

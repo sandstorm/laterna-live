@@ -9,10 +9,10 @@ use laterna_switcher::switcher::Ending;
 
 /// When and how the run ends.
 pub(super) struct Quit {
-    /// Stop the main loop after this frame. Set by Q twice, the multiview window closed, `--seconds` over, Ctrl+C,
+    /// Stop the main loop after this frame. Set by Q twice, `--seconds` over, Ctrl+C,
     /// the measuring run done, a relaunch, or a headless test run whose ME stopped.
     requested: bool,
-    /// After quitting, start the process again: the switcher asked for it (another number of MEs).
+    /// After quitting, start the process again: the switcher asked for it (another number of MEs, a drastic change of the setup).
     relaunch: bool,
     /// Why the run failed; the process exits with it. Set when the windows could not open, when an ME stopped in a
     /// headless run, or (a `--seconds` run) when an output was down. `None`: it did not fail.
@@ -67,12 +67,13 @@ impl Quit {
         self.requested
     }
 
-    /// A test run's verdict on this frame: `s` the switcher's snapshot, `multiview` what kept the multiview from
-    /// being shown. Headless, an ME that stopped fails the run at once; with `--seconds` a failed output fails it at
+    /// A test run's verdict on this round: `s` the switcher's snapshot. Headless, an ME that stopped fails the run at once; with `--seconds` a failed output fails it at
     /// its end. With windows the operator sees it and goes on.
-    pub(super) fn judge(&mut self, s: &Snapshot, multiview: Option<String>) {
+    pub(super) fn judge(&mut self, s: &Snapshot) {
         let stopped = s.mes.iter().find_map(|m| m.view.error.as_ref().map(|e| format!("ME {}: {}", m.name, e)));
-        let down = s.mes.iter().find_map(|m| m.view.down.first().map(|(r, e)| format!("ME {}: {}: {}", m.name, route::describe(r), e))).or(multiview);
+        let multiview = &s.outputs.multiview;
+        let multiview_down = multiview.error.clone().or_else(|| multiview.down.first().map(|(r, e)| format!("{}: {}", route::describe(r), e)));
+        let down = s.mes.iter().find_map(|m| m.view.down.first().map(|(r, e)| format!("ME {}: {}: {}", m.name, route::describe(r), e))).or(multiview_down.map(|e| format!("multiview: {}", e)));
         if let (Some(e), WindowMode::Headless) = (stopped, self.window_mode) {
             self.fail(e);
         } else if self.seconds.is_some() && self.error.is_none() {

@@ -42,7 +42,7 @@ keepsColors: KeepsColors,
  */
 bank: BankId, 
 /**
- * its output window is open (false: hidden, or it has none)
+ * its first window is open (false: closed, or it has none)
  */
 windowOpen: boolean, 
 /**

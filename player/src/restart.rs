@@ -1,13 +1,13 @@
-//! MEs added or removed in Setup: they go into show.json (laterna-core's `ConfigStore`) and the switcher
-//! starts again with them (the windows, the multiview and the controller hang on the number of MEs). If it does not
-//! start with the new ones, it goes back to the old show.json. Other changes to an ME (name, size, keys, frame rate)
-//! the switcher makes in place.
+//! Changes in Setup that need a new start: MEs added or removed (the controller hangs on their number), and what
+//! laterna-core's `Drastic` names. They go into show.json (`ConfigStore`), everything is closed in order, and the switcher
+//! starts again with them. If it does not start, it goes back to the old show.json. Other changes the switcher makes in
+//! place.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
 /// Set when `run` ended to start again (read by `after`).
 static AGAIN: AtomicBool = AtomicBool::new(false);
-/// The MEs run: an error from here on is not one of their setup.
+/// The show runs: an error from here on is not one of the new setup.
 static STARTED: AtomicBool = AtomicBool::new(false);
 /// In the environment of a switcher that was started again: a failed start takes back show.json.
 const TRIAL: &str = "LATERNA_TRIAL_START";
@@ -19,7 +19,7 @@ pub fn again() {
     AGAIN.store(true, Ordering::Relaxed);
 }
 
-/// The MEs run.
+/// The show runs.
 pub fn started() {
     STARTED.store(true, Ordering::Relaxed);
 }
@@ -45,7 +45,7 @@ pub fn start_again_if_asked() {
     }
 }
 
-/// After `run`: starts again if it was asked to. If this start was with new MEs and they did not come up: the old
+/// After `run`: starts again if it was asked to. If this start was with a new setup and the show did not come up: the old
 /// show.json again, and a start with that.
 pub fn after(r: Result<(), String>, config: Option<&dyn laterna_core::ports::ConfigStore>) -> Result<(), String> {
     match r {
@@ -55,7 +55,7 @@ pub fn after(r: Result<(), String>, config: Option<&dyn laterna_core::ports::Con
             if !config.take_back().map_err(|x| format!("{} (and the old show.json did not come back: {})", e, x))? {
                 return Err(e);
             }
-            let note = format!("the new MEs did not start ({}); the MEs are as before", e);
+            let note = format!("the show did not start with the new setup ({}); it is as before", e);
             eprintln!("{}", note);
             Err(start((NOTE, &note), TRIAL))
         }

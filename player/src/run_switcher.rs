@@ -7,9 +7,10 @@ use std::sync::Arc;
 
 use laterna_base_media::audio;
 use laterna_core::ports::ConfigStore;
-use laterna_core::show::config::{DisplayId, Group, MeConfig, MeName, MeSpec, MultiviewWindow, OutputWindow, ShowConfig};
-use laterna_core::show::route;
-use laterna_core::show::settings::{AlwaysOnTop, AutoRestart, Startup, WindowMode};
+use laterna_core::show::config::{DisplayId, Group, MeConfig, MeName, MeSpec, ShowConfig};
+use laterna_core::show::output_window::{OutputWindow, WindowId};
+use laterna_core::show::route::{self, Route, Sink};
+use laterna_core::show::settings::{AutoRestart, FullScreen, KeepAfloat, Startup, WindowMode};
 use laterna_core::FrameRate;
 use laterna_core::show::automix::Automix;
 use laterna_source::Env;
@@ -64,7 +65,6 @@ pub fn run(dir: PathBuf, f: &SwitcherArgs, measure: Option<Measure>) -> Result<(
             startup: if f.fresh { Startup::Fresh } else { Startup::LastOnAir },
             editor_reload: f.editor_reload,
             multiview: show_config.multiview,
-            always_on_top: if f.no_always_on_top { AlwaysOnTop(false) } else { show_config.always_on_top.unwrap_or_default() },
             window_mode: window_mode(f),
             measure,
         },
@@ -72,7 +72,7 @@ pub fn run(dir: PathBuf, f: &SwitcherArgs, measure: Option<Measure>) -> Result<(
         surfaces: Box::new(move |switcher| surfaces::start(surfaces, &show, switcher)),
     };
     let options = shell::Options {
-        outputs: std::sync::Arc::new(outputs::me_outputs),
+        outputs: std::sync::Arc::new(outputs::open),
         config: config.clone(),
         #[cfg(all(any(target_os = "macos", target_os = "linux"), feature = "decklink"))]
         wizard: Some(decklink::wizard),
@@ -118,13 +118,20 @@ fn show_config(dir: PathBuf, f: &SwitcherArgs) -> Result<(PathBuf, Option<Arc<dy
 
 /// A folder of patches as a show of one ME, set up by the output flags.
 fn folder_show(folder: &Path, f: &SwitcherArgs) -> Result<ShowConfig, String> {
-    let window = (f.fullscreen || f.output_window).then_some(OutputWindow { display: f.display.map(DisplayId), fullscreen: f.fullscreen });
     let name = folder.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "ME".into());
     let flags = me_flags(f);
-    let routes = route::from_flags(&name, &flags);
+    let mut routes = route::from_flags(&name, &flags);
+    if f.fullscreen || f.output_window {
+        let window = OutputWindow { display: f.display.map(DisplayId), full_screen: FullScreen(f.fullscreen), ..OutputWindow::new(WindowId(1)) };
+        routes.push(Route::program(Sink::Window(window), &name));
+    }
+    let mut multiview = Route::floating_multiview(route::free_window(&routes));
+    if let Sink::Window(window) = &mut multiview.sink {
+        window.keep_afloat = KeepAfloat(!f.no_always_on_top);
+    }
     let group = Group { name: name.clone(), folder: folder.to_path_buf(), auto_restart: None };
-    let me = MeSpec { name: MeName(name), config: MeConfig::from_flags(&flags)?, routes, window };
-    Ok(ShowConfig { mes: vec![me], groups: vec![group], frame_rate: None, reference: None, multiview: Some(MultiviewWindow::default()), always_on_top: None, keep_display_mode: false })
+    let me = MeSpec { name: MeName(name), config: MeConfig::from_flags(&flags)?, routes };
+    Ok(ShowConfig { mes: vec![me], groups: vec![group], frame_rate: None, reference: None, multiview: vec![multiview], keep_display_mode: false })
 }
 
 /// A folder ME's settings and outputs as show.json writes them (read by MeConfig::from_flags and route::from_flags).
