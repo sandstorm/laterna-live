@@ -1,6 +1,6 @@
 # web-ui
 
-**The page that runs a show: Live, Timelines and Setup (Scenes, Routing, Surfaces, Show). TypeScript, no framework, one bundle, served by the switcher.**
+**The page that runs a show: Live, Timelines and Setup (Scenes, Routing with its surfaces, Show). TypeScript, no framework, one bundle, served by the switcher.**
 
 ```
   Rust (laterna-control-web) ──state in parts──► Connection ──► Show (core/) ──events──► extensions draw

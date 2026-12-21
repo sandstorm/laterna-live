@@ -140,7 +140,7 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
     shaders), `-source-isf`, `-source-shadertoy` (on -source-isf);
   - `core`: `laterna-core`, the centre, the show as data and its ports (no threads of its own, no GL calls, no
     files, sockets, devices or windows): `show/` (`config::ShowConfig`, `catalog::Catalog` of `Scene`s,
-    `state::ShowState` of parts (`Arrangement`, `SceneLook`, `SceneControls`, `MeOnAir`) with its JSON, state.json v4 (control values typed: `ParamValue`, `Animation`) and `state::State` that owns it while the show runs, `banks`, `route` (a `Route`: a `Sink` and what it shows, `Shown`: an ME's feed or the multiview), `output_window` (`OutputWindow`: a window is an output with an id), `restart` (`Drastic`), `hue`,
+    `state::ShowState` of parts (`Arrangement`, `SceneLook`, `SceneControls`, `MeOnAir`) with its JSON, state.json v4 (control values typed: `ParamValue`, `Animation`) and `state::State` that owns it while the show runs, `banks`, `route` (a `Route`: a `Sink` and what it shows, `Shown`: an ME's feed or the multiview), `surface` (`Surface`: one feed of an ME to several outputs, each a `Section` of it; `normalized`: a route on one shows its feed), `output_window` (`OutputWindow`: a window is an output with an id), `restart` (`Drastic`), `hue`,
     `costs`, `timeline::Timeline`: songs and tracks of clips, what they show at a moment), `api/` (`command::Command` in, scenes by `SceneId`, its JSON in `command_json` (`{"me": 0, "do": "cue", "scene": …}`); `InternalCommand`: what only the show's own parts send; `snapshot::Snapshot` out with its plain views
     (`me_view::MeView`, `BeatView`, …); `answer`: a command that has an answer carries a `RequestId`, its answer comes out in
     `Snapshot::answers`, the latest per kind; `wizard`: the DeckLink setup's question in the snapshot, `WizardView`;
@@ -170,7 +170,7 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
   - `io` (adapters, implement `Output`, depend only on laterna-core + base): `-io-decklink` (shim, vendored SDK headers, the
     wizard's logic), `-io-syphon` (`ffi.rs`: the shim; `server`, `client`, `bound_surface`; vendored Syphon core). The binary's features `decklink` / `syphon` turn them on.
   - `control` (adapters, send `Command`s and read the `Snapshot`, depend only on laterna-core + base / algo, never on
-    laterna-switcher or each other): `-control-web` (serves the Web UI, which is `web-ui/`: one page, Live, Timelines, Setup (Scenes, Routing, Surfaces, Show); `core/`, `hosts/`, `extensions/`, see its README; compiled in from `web-ui/dist/`; the UI's JSON as Rust types,
+    laterna-switcher or each other): `-control-web` (serves the Web UI, which is `web-ui/`: one page, Live, Timelines, Setup (Scenes, Routing with its surfaces, Show); `core/`, `hosts/`, `extensions/`, see its README; compiled in from `web-ui/dist/`; the UI's JSON as Rust types,
     the page sends laterna-core's `Command`s as JSON (`messages/`: only the routing request, the replies and `ServerMessage`), `Snapshot` to `ui_state/` (`parts`: only what changed is sent, controls per changed scene), their TypeScript generated into `web-ui/src/generated/` by ts-rs
     (`typescript.rs`); `server` (the HTTP threads), `routes`, `web` (`Web`: what every request works with), `ask`
     (requests that wait for their answer), `socket` (the page's WebSocket), `pin`, `address`, `http`, `ui_files` (the

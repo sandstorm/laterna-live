@@ -98,7 +98,7 @@ laterna --help                      # all flags (put the show folder first)
 - **KEEP COLOURS** (over CUT, per ME): every background shows in the colours of the one on air when it was switched on (if that
   has none, the button says "waits for colours": of the next one that has); what moves the colours goes along. A colour changed meanwhile changes the kept ones; the scenes'
   own colours and presets stay, and come back when it is switched off. Keys have their own colours always.
-- **Setup mode:** Routing, Surfaces and Show are locked for the show, on every device, until the switch at the top right is on **Unlock**; as long as
+- **Setup mode:** Routing and Show are locked for the show, on every device, until the switch at the top right is on **Unlock**; as long as
   it is, it shows on every screen. The bar under these screens is the same on each: test image, what waits for **Apply**, undo. Test images need it too. Scenes, and trying a failed output again, are never locked. A show
   starts locked.
 - **Setup › Scenes** shows every bank of the ME at once: drag patches into place, name banks, show or hide buttons. The selected patch's restart on take, frame rate and resolution
@@ -238,11 +238,16 @@ rows); a key shows on the DSK rows and restarts on take (unless the scene's or i
 otherwise). The page message `{"look": {"scene": "<group>/<scene>", "look": {"role": "key"}}}` sets a scene's look while
 the show runs.
 
-**Setup › Surfaces** is for one picture over several displays or projectors, spread in a room: the ME gets a size as large as all of them
-together, and each output shows a section of it, moved, pulled and turned by any angle on the page while the real displays follow. The output is chosen in the list on the right; the picture only moves that one. **side by
-side** begins with every output pixel for pixel beside the other, **fit to outputs** makes the surface as large as its sections need it. Another
-size waits for **Apply**, with the sections made for it; until then the displays show what they showed. **Test images** says on every output which one it is, **test grid** puts a numbered grid over the whole surface. In show.json an output has
-`"section": {"x": 960, "y": 540, "width": 1920, "height": 1080, "angle": 12.5}` (its centre in the ME's pixels, degrees clockwise).
+A **surface** (Setup › Routing, the middle column) is for one picture over several displays or projectors, spread in a room: one feed of an ME goes in,
+several outputs come out, each showing a section of the ME's picture. **+ Surface** adds one on the first ME's program; its **route** and then a feed
+gives it another input, and all its outputs go along. An output's **route** and then a surface puts the output on it; an output on a feed alone shows
+the whole picture. **arrange** opens the sections in a dialog: moved, pulled and turned by any angle while the real displays follow. The output is
+chosen in the list on the right; the picture only moves that one. **side by side** places them next to each other on the picture. The ME's size is
+set at the ME (**settings**), never by a surface; another size waits for **Apply**, with the sections made for it. **Test images** says on every
+output which one it is, **test grid** puts a numbered grid over the picture on the surface's outputs. **remove** puts a surface's outputs back on its
+feed, whole. In show.json: `"surfaces": [{"id": 1, "name": "Wall", "me": "STAGE", "feed": "program"}]`, and an output on one has `"surface": 1,
+"section": {"x": 960, "y": 540, "width": 1920, "height": 1080, "angle": 12.5}` (its centre in the ME's pixels, degrees clockwise). A section from an
+older show.json gets a surface per ME and feed.
 
 **Setup › Routing** changes all of this: what each output shows, on or off, windows added (**+ Window**) and removed, each with its
 display, **Full screen** or **Windowed**, and **Keep afloat**. A change is live at once and saved; **undo** takes it back; one that takes
