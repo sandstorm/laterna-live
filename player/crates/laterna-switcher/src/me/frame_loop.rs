@@ -147,7 +147,7 @@ impl Me {
         self.age.frames += 1;
         self.tick_due_sources(dt);
         self.wait_for_frames();
-        let auto = self.program.transition.running();
+        let auto = self.program.transition.busy();
         let pvw = self.program.pvw.as_ref().filter(|_| auto);
         let keys = self.dsks.iter().filter(|key| key.state.level() > 0.0).filter_map(|key| key.src.as_ref());
         self.health.count_missed(self.program.pgm.iter().chain(pvw).chain(keys));
@@ -161,7 +161,7 @@ impl Me {
     /// The program's source renders every frame (or as capped), and keys on air. When the ME falls behind, the
     /// preview and the keys off air render only every 4th frame (not during AUTO: then the preview goes on air).
     fn tick_due_sources(&self, dt: Duration) {
-        let auto = self.program.transition.running();
+        let auto = self.program.transition.busy();
         let pvw_due = auto || dt <= self.pacing.period().mul_f64(1.25) || self.age.frames % 4 == 0;
         let tick = |source: &Arc<SourceThread>| source.tick(self.pacing.tick(), self.show.per_frame.cap(&source.name));
         if let Some(source) = &self.program.pgm {
@@ -183,7 +183,7 @@ impl Me {
     /// What is on air renders the frame it was just asked for, if it can in half a frame's time: the rest is for the mix, and for the
     /// GPU to be done before an output reads the picture.
     fn wait_for_frames(&mut self) {
-        let pvw = self.program.pvw.as_ref().filter(|_| self.program.transition.running());
+        let pvw = self.program.pvw.as_ref().filter(|_| self.program.transition.busy());
         let keys = self.dsks.iter().filter(|key| key.state.shows()).filter_map(|key| key.src.as_ref());
         let on_air = self.program.pgm.iter().chain(pvw).chain(keys).chain(self.timeline_keys.iter().map(|key| &key.source));
         self.fresh_frames.wait(on_air.map(|source| &**source), self.pacing.period() / 2);

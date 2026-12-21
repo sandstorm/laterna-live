@@ -75,7 +75,7 @@ impl Me {
 
     /// The layers over the program; `mix`: how far the transition is.
     pub(super) fn key_layers(&self, mix: f64, textures: &Textures) -> Vec<KeyLayer> {
-        let mix = if self.program.transition.running() { mix } else { 0.0 };
+        let mix = if self.program.transition.busy() { mix } else { 0.0 };
         let operator = |dsk: usize| self.dsks[dsk].state.level();
         self.layers(textures, operator, |program, preview| shares(program, preview, mix))
     }

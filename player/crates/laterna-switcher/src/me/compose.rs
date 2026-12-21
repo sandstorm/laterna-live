@@ -13,7 +13,7 @@ impl Me {
         if let Some(pgm) = textures.pgm {
             layers.push((pgm, (1.0 - mix) as f32));
         }
-        if let (Some(pvw), true) = (textures.pvw, self.program.transition.running()) {
+        if let (Some(pvw), true) = (textures.pvw, self.program.transition.busy()) {
             layers.push((pvw, mix as f32));
         }
         let keys = self.key_layers(mix, textures);

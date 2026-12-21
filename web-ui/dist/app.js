@@ -3667,12 +3667,26 @@ var brightness = {
       value.textContent = `${Math.round(level * 100)}%`;
       element.classList.toggle("brightness--dimmed", level < 0.995);
     };
+    let apcWas = null;
+    function followApc(apc2) {
+      const at = apc2?.hardware ?? null;
+      if (apc2 && at !== null && apcWas !== null && at !== apcWas) {
+        const moves = apcJob(apc2);
+        if (moves !== job) {
+          job = moves;
+          keep(KEPT2, moves);
+        }
+      }
+      apcWas = at;
+    }
     function draw() {
       const me = show2.activeMe;
+      const { surface } = show2.state.live;
+      const apc2 = surface.device ? surface.faders[APC_FADER - 1] ?? null : null;
+      followApc(apc2);
       for (const button3 of jobs.children) button3.classList.toggle("master-fader__job--on", button3.classList.contains(`master-fader__job--${job}`));
       element.title = job === "bar" ? "" : "dims everything this ME sends out (not the multiview)";
-      const { surface } = show2.state.live;
-      fader.mark(surface.device ? surface.faders[APC_FADER - 1] ?? null : null, APC_FADER);
+      fader.mark(apc2, APC_FADER);
       if (fader.held) return;
       if (job === "bright") {
         fader.show(me.brightness);
@@ -3687,6 +3701,9 @@ var brightness = {
     draw();
   }
 };
+function apcJob(apc2) {
+  return apc2.label === "transition" ? "bar" : "bright";
+}
 function barNow({ barRest, transitionPosition }) {
   const mix = transitionPosition ?? 0;
   return barRest > 0.5 ? 1 - mix : mix;

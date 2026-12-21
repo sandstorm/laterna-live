@@ -70,7 +70,7 @@ impl Me {
             hits: now.hits[0].0,
             ready: other_on_preview && !program.cueing(),
             empty: program.pgm.is_none(),
-            busy: program.transition.running(),
+            busy: program.transition.busy(),
         };
         let command = match automixer.step(sees) {
             Some(Move::Cue) => self.another_background(automixer.takes()).map(|index| MeCommand::Cue { scene: SceneId(self.show.scenes[index].id.clone()) }),

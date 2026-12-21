@@ -1,4 +1,4 @@
-import type { Me } from "../../generated/index.ts";
+import type { FaderView, Me } from "../../generated/index.ts";
 import { keep, kept } from "../../hosts/device-storage/device-storage.ts";
 import { classes, html } from "../../hosts/dom/dom.ts";
 import type { Extension } from "../../hosts/extension-host/extension-host.ts";
@@ -46,12 +46,27 @@ export const brightness: Extension = {
       value.textContent = `${Math.round(level * 100)}%`;
       element.classList.toggle("brightness--dimmed", level < 0.995);
     };
+    // where the APC's fader was: when it moves, the switch follows what it moves (with Shift the brightness)
+    let apcWas: number | null = null;
+    function followApc(apc: FaderView | null): void {
+      const at = apc?.hardware ?? null;
+      if (apc && at !== null && apcWas !== null && at !== apcWas) {
+        const moves = apcJob(apc);
+        if (moves !== job) {
+          job = moves;
+          keep(KEPT, moves);
+        }
+      }
+      apcWas = at;
+    }
     function draw(): void {
       const me = show.activeMe;
+      const { surface } = show.state.live;
+      const apc = surface.device ? (surface.faders[APC_FADER - 1] ?? null) : null;
+      followApc(apc);
       for (const button of jobs.children) button.classList.toggle("master-fader__job--on", button.classList.contains(`master-fader__job--${job}`));
       element.title = job === "bar" ? "" : "dims everything this ME sends out (not the multiview)";
-      const { surface } = show.state.live;
-      fader.mark(surface.device ? (surface.faders[APC_FADER - 1] ?? null) : null, APC_FADER);
+      fader.mark(apc, APC_FADER);
       if (fader.held) return;
       if (job === "bright") {
         fader.show(me.brightness);
@@ -66,6 +81,11 @@ export const brightness: Extension = {
     draw();
   },
 };
+
+/** What the APC's fader moves now (its label says: "transition", or "brightness" with Shift). */
+export function apcJob(apc: Pick<FaderView, "label">): Job {
+  return apc.label === "transition" ? "bar" : "bright";
+}
 
 /** Where the transition bar stands: where it rests, or as far as a transition mixes from there. */
 export function barNow({ barRest, transitionPosition }: Pick<Me, "barRest" | "transitionPosition">): number {
