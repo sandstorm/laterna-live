@@ -36,6 +36,11 @@ pub struct Isf {
     /// how strongly the audio input is heard (1: as it is)
     pub(crate) level: f32,
     pub(crate) analyser: laterna_algo_audio_spectrum::Analyser,
+    /// live: each spectrum as the show's attack and release follow it, by its input's name
+    pub(crate) followers: std::collections::HashMap<String, laterna_algo_audio_spectrum::Follower>,
+    pub(crate) sound_follow: Option<laterna_source::SoundFollow>,
+    /// seconds of the frame being drawn
+    pub(crate) now: f64,
     pub(crate) log: Vec<String>,
     pub(crate) note: Option<String>,
 }

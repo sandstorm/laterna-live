@@ -1,6 +1,6 @@
 //! Ops.WebAudio.AudioAnalyzer_v2
 
-use laterna_algo_audio_spectrum::{Analyser, AnalyserSettings};
+use laterna_algo_audio_spectrum::{Analyser, AnalyserSettings, Follow, Follower};
 use crate::engine::{Builder, Engine, Op, PortId, Value};
 use std::rc::Rc;
 use super::audio_nodes::node_of;
@@ -24,6 +24,8 @@ struct AudioAnalyzerV2 {
     avg_amp: PortId,
     avg_rms: PortId,
     analyser: Analyser,
+    /// live: the spectrum as the show's attack and release follow it (`Engine::sound_follow`)
+    follower: Follower,
     settings: AnalyserSettings,
     updating: bool,
     /// fftBufferLength: the bin count the arrays were made for (frequencies are listed on changes only)
@@ -52,7 +54,7 @@ pub fn audio_analyzer_v2(b: &mut Builder) -> Box<dyn Op> {
     let settings = AnalyserSettings { fft_size: 256, smoothing: 0.3, ..Default::default() };
     Box::new(AudioAnalyzerV2 {
         trigger_in, audio_in, fft_size, smoothing, range_min, range_max, trigger_out, audio_out, fft_out, amp_out, freq_out, fft_length, avg_peak, avg_amp, avg_rms,
-        analyser: Analyser::default(), settings, updating: false, buffer_len: 128, had_input: false,
+        analyser: Analyser::default(), follower: Follower::default(), settings, updating: false, buffer_len: 128, had_input: false,
     })
 }
 
@@ -119,7 +121,10 @@ impl Op for AudioAnalyzerV2 {
             Some(n) => n.samples(self.settings.fft_size).into_iter().map(|s| s * e.audio_level).collect(),
             None => vec![0.0; self.settings.fft_size],
         };
-        let (fft, time) = self.analyser.analyse(self.settings, &samples);
+        let (mut fft, time) = self.analyser.analyse(self.settings, &samples);
+        if let Some(follow) = e.sound_follow {
+            self.follower.follow(&mut fft, e.now, Follow { attack: follow.attack, release: follow.release });
+        }
         let (mut values, mut peak, mut amp_peak) = (0.0, 0.0, 0.0);
         for i in 0..bins {
             let a = time[i] as f64;

@@ -89,6 +89,10 @@ impl Source for Patch {
         self.engine.audio_level = level;
     }
 
+    fn set_sound_follow(&mut self, follow: Option<laterna_source::SoundFollow>) {
+        self.engine.sound_follow = follow;
+    }
+
     fn frame(&mut self, time: f64, fbo: GLuint) {
         self.engine.cgl.target_fbo = fbo;
         self.engine.loading = false;

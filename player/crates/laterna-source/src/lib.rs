@@ -9,6 +9,13 @@ mod value;
 pub use param::{Param, ParamKind};
 pub use value::ParamValue;
 
+/// How fast a scene's spectrums follow the sound: seconds to come up (`attack`) and to go down (`release`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SoundFollow {
+    pub attack: f64,
+    pub release: f64,
+}
+
 /// How a source runs, handed to it when it is loaded.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Env {
@@ -42,6 +49,9 @@ pub trait Source {
     fn frame(&mut self, time: f64, fbo: u32);
     /// How strongly it hears the sound inputs from the next frame on (1: as they are, 0: silence).
     fn set_audio_level(&mut self, _level: f32) {}
+    /// How its spectrums follow the sound from the next frame on: up within `attack`, down within `release` seconds (the show's one
+    /// setting for all scenes). None (a render): as the analyser gives them.
+    fn set_sound_follow(&mut self, _follow: Option<SoundFollow>) {}
     /// Its controls.
     fn params(&self) -> Vec<Param> {
         vec![]

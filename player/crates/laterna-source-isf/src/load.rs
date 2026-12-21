@@ -76,6 +76,9 @@ impl Isf {
             audio,
             level: 1.0,
             analyser: Default::default(),
+            followers: Default::default(),
+            sound_follow: None,
+            now: 0.0,
             log,
             note,
         })

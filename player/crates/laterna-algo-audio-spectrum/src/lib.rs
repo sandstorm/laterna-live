@@ -2,6 +2,10 @@
 //! `fft_size` samples, FFT magnitudes / N, smoothing over time, decibels mapped to bytes
 //! (getByteFrequencyData), and the samples as bytes (getByteTimeDomainData). No device, no clock.
 
+mod follow;
+
+pub use follow::{Follow, Follower};
+
 /// The AnalyserNode's settings (the Web Audio names: fftSize, smoothingTimeConstant, minDecibels, maxDecibels). The
 /// defaults are the browser's.
 #[derive(Clone, Copy, Debug, PartialEq)]

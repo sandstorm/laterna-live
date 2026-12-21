@@ -61,6 +61,10 @@ fn run(show: &SwitcherHandle, stop: &AtomicBool) {
         if Instant::now() >= next_scan {
             next_scan = Instant::now() + Duration::from_secs(2);
             scan(finder.is_present(), &mut apc, show, &mut shown);
+            // (what it missed while it woke up, it gets now)
+            if let Some((device, _)) = apc.as_mut() {
+                device.send_all_again();
+            }
         }
         if let Some((device, memory)) = apc.as_mut() {
             step(device, memory, show, &mut shown);

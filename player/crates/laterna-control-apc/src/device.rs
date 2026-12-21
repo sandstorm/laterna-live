@@ -200,6 +200,11 @@ impl Device {
         }
     }
 
+    /// Every LED is sent again with the next `show`: one that was sent before the device was ready, it never took.
+    pub fn send_all_again(&mut self) {
+        self.lit.clear();
+    }
+
     /// Every LED off.
     pub fn dark(&mut self) {
         for note in (0..64).chain(TRACK..TRACK + 8).chain(SCENE..SCENE + 8) {

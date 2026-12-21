@@ -13,7 +13,7 @@ use laterna_base_gl::{OffscreenGlContext, RenderTarget, ShareGroup};
 use laterna_core::show::color_wheel::{ColorWheel, Harmony};
 use laterna_core::show::palette::Palette;
 use laterna_core::show::state::FrameRateCap;
-use laterna_source::{ParamValue, Source};
+use laterna_source::{ParamValue, SoundFollow, Source};
 
 use crate::clock::Tick;
 use crate::render::gpu_timer::GpuTimers;
@@ -263,6 +263,7 @@ impl Renderer {
             None => self.tick.at.seconds_since(self.start).max(0.0),
         };
         self.take_audio_level();
+        self.pass_sound_follow();
         for (name, value) in &self.vars {
             self.colors.set(name, value);
         }
@@ -293,6 +294,12 @@ impl Renderer {
         self.level = self.vars[at].1.as_f64().unwrap_or(1.0);
         self.vars.retain(|(name, _)| name != AUDIO);
         self.source.as_mut().expect("loaded").set_audio_level(self.level as f32);
+    }
+
+    /// How fast the scene's spectrums follow the sound: the show's attack and release.
+    fn pass_sound_follow(&mut self) {
+        let follow = self.beat.as_ref().map(|beat| beat.settings()).map(|settings| SoundFollow { attack: settings.attack, release: settings.release });
+        self.source.as_mut().expect("loaded").set_sound_follow(follow);
     }
 
     /// The beat and the sound at this frame (None: nothing follows them).

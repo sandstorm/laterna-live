@@ -29,7 +29,12 @@ impl Isf {
                     let set = AnalyserSettings { fft_size: (n * 2).next_power_of_two(), ..Default::default() };
                     let s = self.audio.as_ref().map_or(vec![0.0; set.fft_size], |a| self.heard(a.latest(set.fft_size)));
                     let (freq, _) = self.analyser.analyse(set, &s);
-                    freq.into_iter().take(n).collect()
+                    let mut freq: Vec<u8> = freq.into_iter().take(n).collect();
+                    if let Some(follow) = self.sound_follow {
+                        let follow = laterna_algo_audio_spectrum::Follow { attack: follow.attack, release: follow.release };
+                        self.followers.entry(name.clone()).or_default().follow(&mut freq, self.now, follow);
+                    }
+                    freq
                 }
             };
             let rgba: Vec<u8> = bytes.iter().flat_map(|b| [*b, *b, *b, 255]).collect();

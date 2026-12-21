@@ -12,6 +12,7 @@ use crate::Isf;
 impl Isf {
     /// GL state for drawing, TIME, TIMEDELTA, DATE, FRAMEINDEX and the inputs.
     fn begin_frame(&mut self, time: f64) {
+        self.now = time;
         let dt = self.last_time.map_or(0.0, |l| (time - l).max(0.0));
         self.last_time = Some(time);
         self.update_audio();
@@ -90,6 +91,10 @@ impl Isf {
 impl Source for Isf {
     fn set_audio_level(&mut self, level: f32) {
         self.level = level;
+    }
+
+    fn set_sound_follow(&mut self, follow: Option<laterna_source::SoundFollow>) {
+        self.sound_follow = follow;
     }
 
     fn frame(&mut self, time: f64, fbo: GLuint) {
