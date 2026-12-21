@@ -2,6 +2,7 @@
 import type { Feed } from "./Feed.ts";
 import type { MeName } from "./MeName.ts";
 import type { OutputWindow } from "./OutputWindow.ts";
+import type { Section } from "./Section.ts";
 
 /**
  * An output: what it shows, and where. As JSON: `RouteJson`.
@@ -10,4 +11,4 @@ export type Route = { decklink?: string, syphon?: string, window?: OutputWindow,
 /**
  * empty: left out, or the multiview
  */
-me: MeName, feed: Feed, ftb?: boolean, trim?: number, open?: boolean, };
+me: MeName, feed: Feed, ftb?: boolean, trim?: number, section?: Section, open?: boolean, };

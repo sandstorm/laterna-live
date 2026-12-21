@@ -31,6 +31,8 @@ pub struct Outputs {
     pub run: u64,
     /// the outputs that failed, of every ME and the multiview
     pub down: Vec<DownOutput>,
+    /// the pixels of the open outputs that have a size of their own (a card's mode, a window)
+    pub sizes: Vec<OutputSize>,
     /// the multiview cannot be drawn: why
     pub multiview_error: Option<String>,
     pub devices: Vec<Device>,
@@ -40,6 +42,12 @@ pub struct Outputs {
     pub syphon: bool,
     /// changes are saved (there is a show.json)
     pub saves: bool,
+}
+
+#[derive(Serialize, TS)]
+pub struct OutputSize {
+    pub output: Route,
+    pub size: (i32, i32),
 }
 
 #[derive(Serialize, TS)]
@@ -87,6 +95,7 @@ pub fn outputs(snapshot: &Snapshot, devices: Vec<Device>, syphon: bool, saves: b
         show: snapshot.outputs.show_mes.clone(),
         run,
         down: snapshot.mes.iter().map(|me| &me.view.down).chain([&snapshot.outputs.multiview.down]).flat_map(|down| down_outputs(down)).collect(),
+        sizes: snapshot.mes.iter().flat_map(|me| &me.view.sizes).map(|(output, size)| OutputSize { output: output.clone(), size: *size }).collect(),
         multiview_error: snapshot.outputs.multiview.error.clone(),
         devices,
         setup: snapshot.outputs.setup.as_ref().map(|setup| DeckLinkSetup { running: setup.running }),

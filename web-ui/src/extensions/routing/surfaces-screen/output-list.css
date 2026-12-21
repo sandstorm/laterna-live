@@ -1,0 +1,17 @@
+/* The outputs of the surface, over the numbers of the chosen one */
+.output-list {
+  display: grid;
+  gap: 4px;
+}
+
+.output-list__output {
+  min-height: 44px;
+  padding: 6px 10px;
+  border-left: 6px solid var(--color);
+  text-align: left;
+}
+
+.output-list__output--chosen {
+  background: var(--here);
+  color: #fff;
+}

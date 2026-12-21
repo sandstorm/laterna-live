@@ -2,6 +2,7 @@
 import type { DeckLinkSetup } from "./DeckLinkSetup.ts";
 import type { Device } from "./Device.ts";
 import type { DownOutput } from "./DownOutput.ts";
+import type { OutputSize } from "./OutputSize.ts";
 import type { Route } from "./Route.ts";
 import type { SetupMe } from "./SetupMe.ts";
 import type { ShowMes } from "./ShowMes.ts";
@@ -36,6 +37,10 @@ run: number,
  * the outputs that failed, of every ME and the multiview
  */
 down: Array<DownOutput>, 
+/**
+ * the pixels of the open outputs that have a size of their own (a card's mode, a window)
+ */
+sizes: Array<OutputSize>, 
 /**
  * the multiview cannot be drawn: why
  */

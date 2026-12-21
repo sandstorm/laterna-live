@@ -4,4 +4,8 @@ import type { Route } from "./Route.ts";
 /**
  * An output that shows the test image: its route, the words for it (name, connection), flashing or not.
  */
-export type IdentifyRequest = { route: Route, lines: [string, string], flash: boolean, };
+export type IdentifyRequest = { route: Route, lines: [string, string], flash: boolean, 
+/**
+ * a grid over the ME's whole picture instead, of which the output shows its section: for lining up displays
+ */
+grid: boolean, };

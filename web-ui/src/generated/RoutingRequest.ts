@@ -2,7 +2,7 @@
 import type { Route } from "./Route.ts";
 
 /**
- * A routing (every output of the show), the show's frame rate from now on; `trim`: only trims changed (sent while a
+ * A routing (every output of the show), the show's frame rate from now on; `adjust`: only trims and sections changed (sent while a
  * slider moves); `restart`: the show may start again for it (without: a change that needs that is refused).
  */
-export type RoutingRequest = { routes: Array<Route>, frameRate?: number, trim?: boolean, restart?: boolean, };
+export type RoutingRequest = { routes: Array<Route>, frameRate?: number, adjust?: boolean, restart?: boolean, };
