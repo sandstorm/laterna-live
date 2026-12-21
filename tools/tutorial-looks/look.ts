@@ -21,6 +21,10 @@ export type Look = {
   /** shows a logo or a text (MARK_HEAD): the logo is a Texture_v3 image control, the text a text control,
    *  `useText` switches between them */
   mark?: { logo: "neoscon" | "sandstorm"; text: string };
+  /** more images for the shader: uniform name -> a file in tools/tutorial-looks/assets/. Each becomes a Texture_v3
+   *  (an image control in SEL, mipmapped) linked to `UNI sampler2D <name>`, its width / height to `<name>Aspect`
+   *  if the code declares that */
+  images?: Record<string, string>;
   /** notes in the patch: what the sound does here, and a reading guide to the shader code */
   notes: { audio: string; shader: string };
   /** the frame (at 60 per second) of the guide's still; default 60 */
@@ -32,6 +36,7 @@ export type Look = {
 export const AUDIO_HEAD = "IN vec2 texCoord;\n" + `UNI float time;   // hidden: seconds since the patch started
 UNI float aspect; // hidden: width / height of the frame
 UNI float level;  // hidden: loudness, smoothed (fast up, slow down), x gain: 0 silence, ~1 loud, can exceed 1
+UNI float energy; // hidden: the level over a longer stretch: rises in ~3 s, falls back in ~8 s (builds up)
 UNI float bass;   // hidden: the kick / bass band (~100 Hz), 0..1, fast up, falls in ~0.3 s
 UNI float beat;   // hidden: 1 on each bass beat, falling to 0 in 0.5 s (an envelope); 0 between beats
 UNI sampler2D fft; // the spectrum: one row, x 0..1 = low..high frequencies (linear), values 0..255 (float texture)

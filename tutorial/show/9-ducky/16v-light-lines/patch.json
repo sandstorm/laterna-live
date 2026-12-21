@@ -8,7 +8,7 @@
    "uiAttribs": {
     "translate": {
      "x": 50,
-     "y": 478
+     "y": 582
     }
    }
   },
@@ -48,7 +48,7 @@
    "uiAttribs": {
     "translate": {
      "x": 50,
-     "y": 588
+     "y": 692
     }
    }
   },
@@ -72,7 +72,7 @@
    "uiAttribs": {
     "translate": {
      "x": 50,
-     "y": 698
+     "y": 802
     }
    }
   },
@@ -84,7 +84,7 @@
    "uiAttribs": {
     "translate": {
      "x": 50,
-     "y": 1334
+     "y": 1516
     }
    }
   },
@@ -127,7 +127,7 @@
    "uiAttribs": {
     "translate": {
      "x": 50,
-     "y": 1444
+     "y": 1626
     }
    }
   },
@@ -151,7 +151,7 @@
    "uiAttribs": {
     "translate": {
      "x": 50,
-     "y": 1554
+     "y": 1736
     }
    }
   },
@@ -172,7 +172,7 @@
    "uiAttribs": {
     "translate": {
      "x": 390,
-     "y": 1334
+     "y": 1516
     },
     "title": "gain  range 0 20"
    }
@@ -190,7 +190,7 @@
    "uiAttribs": {
     "translate": {
      "x": 430,
-     "y": 1444
+     "y": 1626
     }
    }
   },
@@ -225,7 +225,7 @@
    "uiAttribs": {
     "translate": {
      "x": 810,
-     "y": 1554
+     "y": 1736
     }
    }
   },
@@ -239,11 +239,11 @@
     },
     {
      "name": "Inc factor",
-     "value": 1.5
+     "value": 12
     },
     {
      "name": "Dec factor",
-     "value": 12
+     "value": 1.5
     },
     {
      "name": "Update",
@@ -272,7 +272,7 @@
    "uiAttribs": {
     "translate": {
      "x": 430,
-     "y": 1664
+     "y": 1846
     }
    }
   },
@@ -300,7 +300,7 @@
    "uiAttribs": {
     "translate": {
      "x": 470,
-     "y": 1554
+     "y": 1736
     }
    }
   },
@@ -328,7 +328,7 @@
    "uiAttribs": {
     "translate": {
      "x": 770,
-     "y": 1664
+     "y": 1846
     }
    }
   },
@@ -342,11 +342,11 @@
     },
     {
      "name": "Inc factor",
-     "value": 1
+     "value": 5
     },
     {
      "name": "Dec factor",
-     "value": 5
+     "value": 1
     },
     {
      "name": "Update",
@@ -375,13 +375,60 @@
    "uiAttribs": {
     "translate": {
      "x": 410,
-     "y": 1774
+     "y": 1956
     }
    }
   },
   {
    "objName": "Ops.Anim.Smooth",
    "id": "op14",
+   "portsIn": [
+    {
+     "name": "Separate inc/dec",
+     "value": true
+    },
+    {
+     "name": "Inc factor",
+     "value": 400
+    },
+    {
+     "name": "Dec factor",
+     "value": 150
+    },
+    {
+     "name": "Update",
+     "links": [
+      {
+       "portIn": "Update",
+       "portOut": "Next",
+       "objIn": "op14",
+       "objOut": "op10"
+      }
+     ]
+    },
+    {
+     "name": "Value",
+     "links": [
+      {
+       "portIn": "Value",
+       "portOut": "Result",
+       "objIn": "op14",
+       "objOut": "op10"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1090,
+     "y": 1956
+    }
+   }
+  },
+  {
+   "objName": "Ops.Anim.Smooth",
+   "id": "op15",
    "portsIn": [
     {
      "name": "Inc factor",
@@ -393,7 +440,7 @@
       {
        "portIn": "Update",
        "portOut": "trigger 2",
-       "objIn": "op14",
+       "objIn": "op15",
        "objOut": "op6"
       }
      ]
@@ -404,7 +451,7 @@
       {
        "portIn": "Value",
        "portOut": "result",
-       "objIn": "op14",
+       "objIn": "op15",
        "objOut": "op12"
       }
      ]
@@ -414,13 +461,13 @@
    "uiAttribs": {
     "translate": {
      "x": 750,
-     "y": 1774
+     "y": 1956
     }
    }
   },
   {
    "objName": "Ops.Vars.VarSetNumber_v2",
-   "id": "op15",
+   "id": "op16",
    "portsIn": [
     {
      "name": "Value",
@@ -435,14 +482,14 @@
    "uiAttribs": {
     "translate": {
      "x": 730,
-     "y": 1334
+     "y": 1516
     },
     "title": "threshold  range 0 0.5"
    }
   },
   {
    "objName": "Ops.Vars.VarGetNumber_v2",
-   "id": "op16",
+   "id": "op17",
    "portsIn": [
     {
      "name": "Variable",
@@ -453,13 +500,13 @@
    "uiAttribs": {
     "translate": {
      "x": 770,
-     "y": 1444
+     "y": 1626
     }
    }
   },
   {
    "objName": "Ops.Math.Sum",
-   "id": "op17",
+   "id": "op18",
    "portsIn": [
     {
      "name": "number1",
@@ -467,8 +514,8 @@
       {
        "portIn": "number1",
        "portOut": "Result",
-       "objIn": "op17",
-       "objOut": "op14"
+       "objIn": "op18",
+       "objOut": "op15"
       }
      ]
     },
@@ -478,41 +525,6 @@
       {
        "portIn": "number2",
        "portOut": "Value",
-       "objIn": "op17",
-       "objOut": "op16"
-      }
-     ]
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 760,
-     "y": 1884
-    }
-   }
-  },
-  {
-   "objName": "Ops.Math.Compare.GreaterThan",
-   "id": "op18",
-   "portsIn": [
-    {
-     "name": "number1",
-     "links": [
-      {
-       "portIn": "number1",
-       "portOut": "result",
-       "objIn": "op18",
-       "objOut": "op12"
-      }
-     ]
-    },
-    {
-     "name": "number2",
-     "links": [
-      {
-       "portIn": "number2",
-       "portOut": "result",
        "objIn": "op18",
        "objOut": "op17"
       }
@@ -522,20 +534,31 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 765,
-     "y": 1994
+     "x": 760,
+     "y": 2066
     }
    }
   },
   {
-   "objName": "Ops.Boolean.TriggerChangedTrue",
+   "objName": "Ops.Math.Compare.GreaterThan",
    "id": "op19",
    "portsIn": [
     {
-     "name": "Value",
+     "name": "number1",
      "links": [
       {
-       "portIn": "Value",
+       "portIn": "number1",
+       "portOut": "result",
+       "objIn": "op19",
+       "objOut": "op12"
+      }
+     ]
+    },
+    {
+     "name": "number2",
+     "links": [
+      {
+       "portIn": "number2",
        "portOut": "result",
        "objIn": "op19",
        "objOut": "op18"
@@ -547,13 +570,37 @@
    "uiAttribs": {
     "translate": {
      "x": 765,
-     "y": 2104
+     "y": 2176
+    }
+   }
+  },
+  {
+   "objName": "Ops.Boolean.TriggerChangedTrue",
+   "id": "op20",
+   "portsIn": [
+    {
+     "name": "Value",
+     "links": [
+      {
+       "portIn": "Value",
+       "portOut": "result",
+       "objIn": "op20",
+       "objOut": "op19"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 765,
+     "y": 2286
     }
    }
   },
   {
    "objName": "Ops.Anim.SimpleAnim_v2",
-   "id": "op20",
+   "id": "op21",
    "portsIn": [
     {
      "name": "duration",
@@ -569,7 +616,7 @@
       {
        "portIn": "exe",
        "portOut": "trigger 3",
-       "objIn": "op20",
+       "objIn": "op21",
        "objOut": "op6"
       }
      ]
@@ -580,30 +627,6 @@
       {
        "portIn": "reset",
        "portOut": "Next",
-       "objIn": "op20",
-       "objOut": "op19"
-      }
-     ]
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 407.5,
-     "y": 2214
-    }
-   }
-  },
-  {
-   "objName": "Ops.Math.OneMinus",
-   "id": "op21",
-   "portsIn": [
-    {
-     "name": "Value",
-     "links": [
-      {
-       "portIn": "Value",
-       "portOut": "result",
        "objIn": "op21",
        "objOut": "op20"
       }
@@ -614,13 +637,37 @@
    "uiAttribs": {
     "translate": {
      "x": 407.5,
-     "y": 2324
+     "y": 2396
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.OneMinus",
+   "id": "op22",
+   "portsIn": [
+    {
+     "name": "Value",
+     "links": [
+      {
+       "portIn": "Value",
+       "portOut": "result",
+       "objIn": "op22",
+       "objOut": "op21"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 407.5,
+     "y": 2506
     }
    }
   },
   {
    "objName": "Ops.Gl.ArrayToTexture_v2",
-   "id": "op22",
+   "id": "op23",
    "portsIn": [
     {
      "name": "Source Structure",
@@ -640,7 +687,7 @@
       {
        "portIn": "array",
        "portOut": "FFT Array",
-       "objIn": "op22",
+       "objIn": "op23",
        "objOut": "op5"
       }
      ]
@@ -651,7 +698,7 @@
       {
        "portIn": "Update",
        "portOut": "trigger 4",
-       "objIn": "op22",
+       "objIn": "op23",
        "objOut": "op6"
       }
      ]
@@ -661,41 +708,41 @@
    "uiAttribs": {
     "translate": {
      "x": 50,
-     "y": 1664
+     "y": 1846
     }
    }
   },
   {
    "objName": "Ops.Gl.CanvasInfo",
-   "id": "op23",
-   "portsIn": [],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 1310,
-     "y": 1308
-    }
-   }
-  },
-  {
-   "objName": "Ops.Anim.Timer_v2",
    "id": "op24",
    "portsIn": [],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 1650,
-     "y": 1308
+     "x": 1590,
+     "y": 1464
+    }
+   }
+  },
+  {
+   "objName": "Ops.Anim.Timer_v2",
+   "id": "op25",
+   "portsIn": [],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1930,
+     "y": 1464
     }
    }
   },
   {
    "objName": "Ops.Gl.Shader.CustomShader_v2",
-   "id": "op25",
+   "id": "op26",
    "portsIn": [
     {
      "name": "Fragment Code",
-     "value": "IN vec2 texCoord;\nUNI float time;   // hidden: seconds since the patch started\nUNI float aspect; // hidden: width / height of the frame\nUNI float level;  // hidden: loudness, smoothed (fast up, slow down), x gain: 0 silence, ~1 loud, can exceed 1\nUNI float bass;   // hidden: the kick / bass band (~100 Hz), 0..1, fast up, falls in ~0.3 s\nUNI float beat;   // hidden: 1 on each bass beat, falling to 0 in 0.5 s (an envelope); 0 between beats\nUNI sampler2D fft; // the spectrum: one row, x 0..1 = low..high frequencies (linear), values 0..255 (float texture)\nUNI float lines;  // range 20 140\nUNI float pinch;  // range 0.005 0.2\nUNI float spread; // range 0.3 1.5\nUNI float speed;  // range 0 2\nUNI float glow;   // range 0 2\nUNI vec3 colA;    // color\nUNI vec3 colB;    // color\nUNI vec3 colC;    // color\nUNI vec3 bg;      // color\n\nfloat hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat hash1(float n) { return fract(sin(n * 91.345) * 47453.5453); }\nfloat vnoise(vec2 p)\n{\n    vec2 i = floor(p), f = fract(p);\n    f = f * f * (3.0 - 2.0 * f);\n    return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);\n}\nfloat fbm(vec2 p)\n{\n    float s = 0.0, a = 0.5;\n    for (int i = 0; i < 4; i++) { s += a * vnoise(p); p = p * 2.03 + 17.0; a *= 0.5; }\n    return s;\n}\n// the spectrum at f (0 = lowest, 1 = highest), 0..1; f is bent (pow) so the bass and mids get most of the range\nfloat spectrum(float f)\n{\n    return clamp(texture(fft, vec2(pow(clamp(f, 0.0, 1.0), 1.8) * 0.6 + 0.002, 0.5)).r / 255.0, 0.0, 1.0);\n}\n// vignette and a little grain: depth, and no banding in dark gradients on big screens. p: centred, y -0.5..0.5\nvec3 finish(vec3 col, vec2 p, float strength)\n{\n    col *= 1.0 - strength * smoothstep(0.35, 0.95, length(p * vec2(0.75, 1.0)));\n    return col + (hash(p * 811.0 + fract(time) * 31.0) - 0.5) * 0.02;\n}\n\n// ---------------------------------------------------------------------------------------------------------------\n// The idea. Every line follows the same rule: y = (its number / lines) x halfWidth(x). halfWidth is small in the\n// middle (pinch) and large at the left and right edges (spread), so the lines fan out towards the edges and squeeze\n// together in the middle: the hourglass. To draw them we turn the rule round: for a pixel at (x, y),\n// o = y / halfWidth(x) x lines says which line number would pass through it. The nearest whole numbers are the\n// nearest lines; how far o is from them is how far the pixel is from those lines. No loop over hundreds of lines.\n// In the middle the lines are closer together than a pixel, so they melt into one bright band by themselves.\n// Several layers with different bends, counts and colours lie on top: the lines cross, and the pattern hides.\n// ---------------------------------------------------------------------------------------------------------------\n\nfloat pinchW;   // the band's half-width in the middle (pinch, squeezed by the bass, breathing slowly)\nfloat flow;     // how fast light runs along the lines (speed, faster when loud)\n\n// the colour of a line from its random value h: mostly green, some cyan and deep blue, a few yellow and orange-red\nvec3 lineColour(float h)\n{\n    if (h < 0.45) return colA;                                   // green\n    if (h < 0.62) return mix(colA, colB, 0.5) * 1.1;             // cyan between green and blue\n    if (h < 0.78) return colB;                                   // deep blue\n    if (h < 0.9) return colC;                                    // yellow\n    return mix(colC, vec3(1.0, 0.25, 0.12), 0.65);               // orange-red\n}\n\n// One layer of lines. xn: -1 (left edge) .. 1 (right edge); k: how the bundle opens (bigger = stays narrow longer,\n// then fans out fast); N: how many lines across the half-width; seed: the layer's own randomness; lv: the level.\nvec3 layer(vec2 p, float xn, float k, float N, float seed, float lv)\n{\n    float ax = abs(xn);\n    float w = mix(pinchW, spread, pow(ax, k));                   // the bundle's half-width here\n    // how fast w changes with x (for the line's slope below); 0.5 * aspect = frame units per xn unit\n    float dw = (spread - pinchW) * k * pow(max(ax, 1e-3), k - 1.0) / (0.5 * aspect);\n    // the bundle's middle bends a little, slowly, its own way per layer\n    float cy = 0.035 * sin(xn * 1.7 + seed * 3.0 + time * 0.13) * (0.4 + ax);\n    float o = (p.y - cy) / w * N;                                // the line number at this pixel (not whole: between lines)\n    float o0 = floor(o + 0.5);\n    vec3 acc = vec3(0.0);\n    // the line at o0 and its neighbours: each line is pushed a little off its place (randomly, by a slow wave and\n    // by its own band of the spectrum), so the nearest line may be one number away\n    for (int j = -1; j <= 1; j++) {\n        float id = o0 + float(j);\n        float h = hash(vec2(id, seed));\n        float h2 = hash(vec2(id, seed + 7.3));\n        float f = clamp(abs(id) / N, 0.0, 1.0);                 // the middle lines are the low frequencies, outer ones high\n        float sp = spectrum(f * 0.8);\n        float off = (h - 0.5) * 0.4\n                  + 0.25 * sin(xn * (2.0 + 3.0 * h2) + h * 20.0 + time * 0.35)   // the line waves slowly\n                  + 0.35 * sp * sign(id + 0.5);                                  // its band pushes it outwards\n        float slope = (id + off) / N * dw * sign(xn);\n        float d = abs(o - id - off) * w / N / sqrt(1.0 + slope * slope);         // distance to the line, frame heights\n        // a sharp core (about a pixel at 1080p) and a soft halo (glow)\n        float lightL = exp(-pow(d / 0.0011, 2.0)) + 0.18 * glow * exp(-d / 0.004);\n        // light running along the line: from both edges in towards the middle, each line at its own pace\n        float q = fract(ax * (0.6 + 0.6 * h2) + time * flow * (0.2 + 0.4 * h2) + h * 9.0);\n        float run = pow(q, 6.0) * 2.5;\n        float b = (0.2 + 0.8 * h2 * h2) * (0.7 + 1.5 * sp) * (0.5 + run);\n        b *= step(0.25, hash(vec2(id, seed + 3.1)));                 // some numbers have no line: gaps, less regular\n        b *= smoothstep(1.5, 0.7, abs(id) / N);                     // the outermost lines fade out\n        acc += lineColour(h) * lightL * b;\n    }\n    return acc;\n}\n\nvoid main()\n{\n    vec2 tc = vec2(texCoord.x, 1.0 - texCoord.y);\n    vec2 p = (tc - 0.5) * vec2(aspect, 1.0);\n    float xn = p.x / (0.5 * aspect);                             // -1 left edge .. 1 right edge\n    float lv = clamp(level, 0.0, 1.5);\n\n    // the audio: the bass squeezes the pinch, the level makes the light run faster and brighter\n    pinchW = pinch * (1.0 + 0.2 * sin(time * 0.4)) * (1.0 - 0.45 * clamp(bass, 0.0, 1.0));\n    flow = speed * (1.0 + 1.5 * lv);\n    float N = floor(lines);\n\n    // four layers: different bends (k), counts and seeds, so the lines cross and the pattern never repeats\n    vec3 col = layer(p, xn, 1.6, N, 1.0, lv)\n             + layer(p, xn, 2.3, floor(N * 0.8), 2.0, lv) * 0.9\n             + layer(p, xn, 1.2, floor(N * 0.6), 3.0, lv) * 0.7\n             + layer(p, xn, 3.0, floor(N * 0.5), 4.0, lv) * 0.8;\n    col *= 0.8 + 0.9 * lv;\n\n    // the bloom of the bunched band in the middle: bright where the bundle is narrow, soft in y.\n    // The beat flashes only this band (a partial flash, not the whole screen).\n    float w = mix(pinchW, spread, pow(abs(xn), 1.6));\n    float band = exp(-pow(p.y / (w * 0.9 + 0.02), 2.0)) * exp(-abs(xn) * 2.2);\n    col += mix(colA, vec3(0.9, 1.0, 0.85), 0.4) * band * (0.22 * glow + 0.5 * beat + 0.25 * lv);\n\n    col = 1.0 - exp(-col * 1.2);                                 // soft tone map: the band glows instead of clipping\n    col = bg + col;\n    col += (hash(tc * 1213.0 + fract(time * 7.0)) - 0.5) * 0.025; // a little extra fine grain\n    outColor = vec4(finish(col, p, 0.5), 1.0);\n}"
+     "value": "IN vec2 texCoord;\nUNI float time;   // hidden: seconds since the patch started\nUNI float aspect; // hidden: width / height of the frame\nUNI float level;  // hidden: loudness, smoothed (fast up, slow down), x gain: 0 silence, ~1 loud, can exceed 1\nUNI float energy; // hidden: the level over a longer stretch: rises in ~3 s, falls back in ~8 s (builds up)\nUNI float bass;   // hidden: the kick / bass band (~100 Hz), 0..1, fast up, falls in ~0.3 s\nUNI float beat;   // hidden: 1 on each bass beat, falling to 0 in 0.5 s (an envelope); 0 between beats\nUNI sampler2D fft; // the spectrum: one row, x 0..1 = low..high frequencies (linear), values 0..255 (float texture)\nUNI float lines;  // range 20 140\nUNI float pinch;  // range 0.005 0.2\nUNI float spread; // range 0.3 1.5\nUNI float speed;  // range 0 2\nUNI float angle;  // range 0 1.2\nUNI float build;  // range 0 1\nUNI float glow;   // range 0 2\nUNI vec3 colA;    // color\nUNI vec3 colB;    // color\nUNI vec3 colC;    // color\nUNI vec3 bg;      // color\n\nfloat hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat hash1(float n) { return fract(sin(n * 91.345) * 47453.5453); }\nfloat vnoise(vec2 p)\n{\n    vec2 i = floor(p), f = fract(p);\n    f = f * f * (3.0 - 2.0 * f);\n    return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);\n}\nfloat fbm(vec2 p)\n{\n    float s = 0.0, a = 0.5;\n    for (int i = 0; i < 4; i++) { s += a * vnoise(p); p = p * 2.03 + 17.0; a *= 0.5; }\n    return s;\n}\n// the spectrum at f (0 = lowest, 1 = highest), 0..1; f is bent (pow) so the bass and mids get most of the range\nfloat spectrum(float f)\n{\n    return clamp(texture(fft, vec2(pow(clamp(f, 0.0, 1.0), 1.8) * 0.6 + 0.002, 0.5)).r / 255.0, 0.0, 1.0);\n}\n// vignette and a little grain: depth, and no banding in dark gradients on big screens. p: centred, y -0.5..0.5\nvec3 finish(vec3 col, vec2 p, float strength)\n{\n    col *= 1.0 - strength * smoothstep(0.35, 0.95, length(p * vec2(0.75, 1.0)));\n    return col + (hash(p * 811.0 + fract(time) * 31.0) - 0.5) * 0.02;\n}\n\n// ---------------------------------------------------------------------------------------------------------------\n// The idea. Every line follows the same rule: y = (its number / lines) x halfWidth(x). halfWidth is small at a\n// waist (pinch) and large between two waists (spread), so the lines squeeze together and fan out again: hourglass\n// after hourglass along x, forever. To draw them we turn the rule round: for a point at (x, y),\n// o = y / halfWidth(x) x lines says which line number would pass through it. The nearest whole numbers are the\n// nearest lines; how far o is from them is how far the point is from those lines. No loop over hundreds of lines.\n//\n// The lines lie on flat planes (layers) at different depths in front of a camera. For each pixel we shoot a ray from\n// the camera and see where it hits each plane: that gives the (x, y) to test. The camera moves along x (fly along),\n// so near planes stream past faster than far ones (parallax). angle turns the camera to look down the bundle: the\n// waists then come towards you out of the distance.\n//\n// The build-up. A shader forgets everything between frames, so the build state is worked out from \"energy\",\n// the level over a longer stretch (the frame smooths it: up in ~3 s, back down in ~8 s): B = 0 calm .. 1 full. A loud\n// passage has to last a few seconds to build it all, and a short pause does not tear it down. Every line has a random threshold; when B passes it, the line\n// grows out of its waist along its length. Higher B also fades in more layers, widens the bundle and speeds the light.\n// ---------------------------------------------------------------------------------------------------------------\n\nfloat B;        // the build: 0 sparse and calm .. 1 everything (energy, at least the build control)\nfloat pinchW;   // the half-width at a waist (pinch, squeezed by the bass)\nfloat spreadW;  // the half-width between waists (spread, a little wider when built up)\nfloat flow;     // how fast light runs along the lines\nconst float L = 3.6;   // the distance between two waists, in plane units (one screen width at depth 1)\n\n// the colour of a line from its random value h: mostly green, some cyan and deep blue, a few yellow and orange-red\nvec3 lineColour(float h)\n{\n    if (h < 0.45) return colA;                                   // green\n    if (h < 0.62) return mix(colA, colB, 0.5) * 1.1;             // cyan between green and blue\n    if (h < 0.78) return colB;                                   // deep blue\n    if (h < 0.9) return colC;                                    // yellow\n    return mix(colC, vec3(1.0, 0.25, 0.12), 0.65);               // orange-red\n}\n\n// One layer of lines on its plane. x, y: where the ray hits the plane; t: how far away that is (a plane unit there is\n// 1/t of the screen's height); k: how the bundle opens (bigger = stays narrow longer); N: lines across the\n// half-width; seed: the layer's own randomness.\nvec3 layer(float x, float y, float t, float k, float N, float seed)\n{\n    // u: 0 at a waist .. 1 halfway to the next. sin^2 makes the widest point round, so two hourglasses join smoothly.\n    float s = sin(3.14159 * x / L);\n    float s2 = s * s;\n    float u = abs(fract(x / L + 0.5) - 0.5) * 2.0;\n    float g = pow(s2, 0.5 * k);\n    float w = mix(pinchW, spreadW, g);                           // the bundle's half-width here\n    // how fast w changes with x (for the line's slope below)\n    float dw = (spreadW - pinchW) * 0.5 * k * pow(max(s2, 1e-4), 0.5 * k - 0.5) * sign(s)\n             * cos(3.14159 * x / L) * 3.14159 / L;\n    // the bundle's middle bends a little, slowly, its own way per layer\n    float cy = 0.035 * sin(x * 0.9 + seed * 3.0 + time * 0.13) * (0.4 + g);\n    float o = (y - cy) / w * N;                                  // the line number at this point (between lines)\n    float o0 = floor(o + 0.5);\n    float spacing = w / N / t;                                   // the gap between two lines, on screen\n\n    float reachAll = 0.42 + 0.75 * B;                             // the more built up, the more lines and the longer\n    vec3 acc = vec3(0.0);\n    // the line at o0 and its neighbours: each line is pushed a little off its place (randomly, by a slow wave and\n    // by its own band of the spectrum), so the nearest line may be one number away\n    for (int j = -1; j <= 1; j++) {\n        float id = o0 + float(j);\n        float h = hash(vec2(id, seed));\n        float h2 = hash(vec2(id, seed + 7.3));\n        float h3 = hash(vec2(id, seed + 3.1));                   // the line's build threshold\n        float f = clamp(abs(id) / N, 0.0, 1.0);                 // the middle lines are the low frequencies, outer ones high\n        float sp = spectrum(f * 0.8);\n        float off = (h - 0.5) * 0.4\n                  + 0.25 * sin(x * (1.1 + 1.7 * h2) + h * 20.0 + time * 0.35)    // the line waves slowly\n                  + 0.35 * sp * sign(id + 0.5);                                  // its band pushes it outwards\n        float slope = (id + off) / N * dw;\n        float d = abs(o - id - off) * w / N / sqrt(1.0 + slope * slope) / t;   // distance to the line, on screen\n        // a sharp core (about a pixel at 1080p) and a soft halo (glow)\n        float lightL = exp(-pow(d / 0.0011, 2.0)) + 0.18 * glow * exp(-d / 0.004);\n\n        // the build: how far from its waist this line reaches (u 0..1). Past its threshold it grows outwards;\n        // its tip crawls a little so the ends are never frozen.\n        float reach = (reachAll - h3 * 0.9) * 3.0 + 0.06 * sin(time * 0.8 + h * 40.0);\n        // a line that is not built yet may shoot out of the waist on a beat: it races out and fades as the beat does\n        float shoot = step(reach, 0.0) * step(h2, 0.35) * beat;\n        reach = max(reach, shoot * (1.0 - beat) * 1.6);\n        float grown = smoothstep(reach, reach - 0.08, u);\n        float tip = exp(-pow((u - reach) / 0.025, 2.0)) * step(reach, 1.0) * step(0.0, reach) * 1.5; // the growing head\n\n        // light running along the line: from the edges in towards the waist, each line at its own pace\n        float q = fract(u * (0.6 + 0.6 * h2) + time * flow * (0.2 + 0.4 * h2) + h * 9.0);\n        float run = pow(q, 6.0) * 2.5;\n        // the beat: a bright pulse runs out from the waist along half of the lines (only lines, not the screen)\n        float pulse = exp(-pow((u - (1.0 - beat)) / 0.05, 2.0)) * beat * step(h, 0.5) * 3.0;\n        float b = (0.2 + 0.8 * h2 * h2) * (0.7 + 1.5 * sp) * (0.5 + run + pulse);\n        b = b * grown + tip * (0.4 + h2) + shoot * 2.0 * grown;\n        b *= step(0.25, hash(vec2(id, seed + 5.7)));                 // some numbers have no line: gaps, less regular\n        b *= smoothstep(1.5, 0.7, abs(id) / N);                     // the outermost lines fade out\n        acc += lineColour(h) * lightL * b;\n    }\n    // where the lines come closer than about two pixels they would flicker (moire): there they melt into their\n    // average, a soft sheen, which is also what makes the waist one bright band\n    float sharp = smoothstep(0.0012, 0.004, spacing);\n    vec3 sheen = mix(colA, vec3(1.0), 0.3) * 0.5 * (0.5 + 0.2 * glow) * exp(-pow(y / w, 2.0) * 2.5)\n               * smoothstep(1.05, 0.6, u / (reachAll * 1.2)) * min(0.0035 / max(spacing, 1e-4), 1.0);\n    return mix(sheen, acc, sharp);\n}\n\n// where the ray (from the camera at the origin, direction r) hits the plane at depth z: x along the bundle, y, and t\n// (the distance factor). Returns false when the ray never reaches the plane (looking past it, at the horizon).\nbool hitPlane(vec3 r, float z, float camX, out float x, out float y, out float t)\n{\n    if (r.z < 0.02) return false;\n    t = z / r.z;\n    x = camX + t * r.x;\n    y = t * r.y;\n    return true;\n}\n\nvoid main()\n{\n    vec2 tc = vec2(texCoord.x, 1.0 - texCoord.y);\n    vec2 p = (tc - 0.5) * vec2(aspect, 1.0);\n    float lv = clamp(level, 0.0, 1.5);\n\n    // the build: the energy in stages (smoothstep), never below the build control\n    B = max(clamp(build, 0.0, 1.0), smoothstep(0.1, 0.7, energy));\n\n    // the audio: the bass squeezes the waists, the build widens the bundle and speeds the light\n    pinchW = pinch * (1.0 + 0.2 * sin(time * 0.4)) * (1.0 - 0.5 * clamp(bass, 0.0, 1.0));\n    spreadW = spread * (0.8 + 0.3 * B);\n    flow = speed * (0.6 + 1.6 * B);\n    float N = floor(lines);\n\n    // the camera: it flies along x. Loud adds a surge forward (level goes up fast, down slowly, so the surge is\n    // a rush that never runs backwards much). angle turns it to look down the bundle, swaying slowly; a slight roll.\n    float camX = speed * (0.55 * time + 0.5 * lv) + 0.9;\n    float yaw = angle * (1.0 + 0.12 * sin(time * 0.11));\n    float roll = 0.04 * sin(time * 0.17);\n    vec2 q = mat2(cos(roll), -sin(roll), sin(roll), cos(roll)) * p;\n    vec3 fw = vec3(sin(yaw), 0.0, cos(yaw));\n    vec3 rt = vec3(cos(yaw), 0.0, -sin(yaw));\n    vec3 r = rt * q.x + vec3(0.0, q.y, 0.0) + fw * 1.0;           // the ray through this pixel (focal length 1)\n\n    // four planes far to near: depth z, bend k, count, seed, and how much the build lets them in.\n    // Far planes have smaller hourglasses on screen and stream past slower: parallax.\n    vec3 col = vec3(0.0);\n    float x, y, t;\n    float w4 = smoothstep(0.55, 0.9, B);\n    float w3 = smoothstep(0.3, 0.65, B);\n    float w2 = 0.35 + 0.65 * smoothstep(0.1, 0.4, B);\n    if (w4 > 0.0 && hitPlane(r, 2.6, camX + 1.1, x, y, t)) col += layer(x, y, t, 3.0, floor(N * 0.5), 4.0) * 0.8 * w4 * exp(-t * 0.12);\n    if (w3 > 0.0 && hitPlane(r, 1.8, camX + 2.3, x, y, t)) col += layer(x, y, t, 1.2, floor(N * 0.6), 3.0) * 0.7 * w3 * exp(-t * 0.12);\n    if (hitPlane(r, 1.35, camX + 0.5, x, y, t)) col += layer(x, y, t, 2.3, floor(N * 0.8), 2.0) * 0.9 * w2 * exp(-t * 0.12);\n    if (hitPlane(r, 1.0, camX, x, y, t)) col += layer(x, y, t, 1.6, N, 1.0) * exp(-t * 0.12);\n    col *= 1.0 + 0.6 * B;\n\n    // the bloom around the waists of the nearest plane: bright where the bundle is narrow, soft in y.\n    // The beat flashes only these bands (partial flashes), the waist snaps with the bass above.\n    if (hitPlane(r, 1.0, camX, x, y, t)) {\n        float u = abs(fract(x / L + 0.5) - 0.5) * 2.0;\n        float band = exp(-pow(y / (pinchW * 1.2 + 0.03 * t), 2.0)) * exp(-u * 3.5) / (0.6 + 0.4 * t);\n        col += mix(colA, vec3(0.9, 1.0, 0.85), 0.4) * band * (0.2 * glow + 0.45 * beat + 0.25 * B);\n    }\n\n    // the room: a faint coloured haze along the horizon, so the far end is never a hole\n    float hz = exp(-abs(q.y) * 7.0) * smoothstep(-0.3, 0.6, r.x / length(r)) * angle;\n    col += mix(bg * 6.0, colB, 0.25) * hz * 0.12;\n\n    col = 1.0 - exp(-col * 1.2);                                 // soft tone map: the bands glow instead of clipping\n    col = bg + col;\n    col += (hash(tc * 1213.0 + fract(time * 7.0)) - 0.5) * 0.025; // a little extra fine grain\n    outColor = vec4(finish(col, p, 0.5), 1.0);\n}"
     },
     {
      "name": "lines",
@@ -712,6 +759,14 @@
     {
      "name": "speed",
      "value": 0.6
+    },
+    {
+     "name": "angle",
+     "value": 0.75
+    },
+    {
+     "name": "build",
+     "value": 0
     },
     {
      "name": "glow",
@@ -771,7 +826,7 @@
       {
        "portIn": "render",
        "portOut": "trigger 2",
-       "objIn": "op25",
+       "objIn": "op26",
        "objOut": "op3"
       }
      ]
@@ -782,8 +837,19 @@
       {
        "portIn": "level",
        "portOut": "Result",
-       "objIn": "op25",
+       "objIn": "op26",
        "objOut": "op10"
+      }
+     ]
+    },
+    {
+     "name": "energy",
+     "links": [
+      {
+       "portIn": "energy",
+       "portOut": "Result",
+       "objIn": "op26",
+       "objOut": "op14"
       }
      ]
     },
@@ -793,7 +859,7 @@
       {
        "portIn": "bass",
        "portOut": "Result",
-       "objIn": "op25",
+       "objIn": "op26",
        "objOut": "op13"
       }
      ]
@@ -804,8 +870,8 @@
       {
        "portIn": "beat",
        "portOut": "Result",
-       "objIn": "op25",
-       "objOut": "op21"
+       "objIn": "op26",
+       "objOut": "op22"
       }
      ]
     },
@@ -815,8 +881,8 @@
       {
        "portIn": "fft",
        "portOut": "Texture out",
-       "objIn": "op25",
-       "objOut": "op22"
+       "objIn": "op26",
+       "objOut": "op23"
       }
      ]
     },
@@ -826,8 +892,8 @@
       {
        "portIn": "time",
        "portOut": "Time",
-       "objIn": "op25",
-       "objOut": "op24"
+       "objIn": "op26",
+       "objOut": "op25"
       }
      ]
     },
@@ -837,8 +903,8 @@
       {
        "portIn": "aspect",
        "portOut": "Aspect Ratio",
-       "objIn": "op25",
-       "objOut": "op23"
+       "objIn": "op26",
+       "objOut": "op24"
       }
      ]
     }
@@ -846,14 +912,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 1480,
-     "y": 1418
+     "x": 1760,
+     "y": 1574
     }
    }
   },
   {
    "objName": "Ops.Gl.Meshes.FullscreenRectangle_v2",
-   "id": "op26",
+   "id": "op27",
    "portsIn": [
     {
      "name": "render",
@@ -861,8 +927,8 @@
       {
        "portIn": "render",
        "portOut": "trigger",
-       "objIn": "op26",
-       "objOut": "op25"
+       "objIn": "op27",
+       "objOut": "op26"
       }
      ]
     }
@@ -870,14 +936,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 1480,
-     "y": 1528
+     "x": 1760,
+     "y": 1684
     }
    }
   },
   {
    "objName": "Ops.Ui.Comment_v2",
-   "id": "op27",
+   "id": "op28",
    "portsIn": [
     {
      "name": "title",
@@ -885,7 +951,7 @@
     },
     {
      "name": "text",
-     "value": "After the Blender 4.x splash: countless thin lines of light\nstream in from the left and right and pinch together into one\nbright band through the middle, an hourglass seen from the side.\nMostly green, with cyan, deep blue, yellow and orange-red lines\nmixed in. Light runs along the lines towards the middle; the\npinch breathes slowly.\nLoud = faster and brighter; the kick squeezes the pinch and the\nbeat flashes the middle band."
+     "value": "After the Blender 4.x splash: thin lines of light pinch together\ninto bright waists, hourglass after hourglass, and the camera\nflies along them, near lines streaming past faster than far\nones.\nMostly green, with cyan, deep blue, yellow and orange-red lines.\nThe music builds it up: in loud passages lines grow out of the\nwaists one after another, more layers fade in, the bundle widens\nand the light runs faster; in quiet passages it slowly falls\nback to a few calm lines.\nThe kick squeezes the waists, every beat sends a pulse out along\nthe lines and shoots a new line out, and loud passages push the\ncamera forward."
     }
    ],
    "portsOut": [],
@@ -898,7 +964,7 @@
   },
   {
    "objName": "Ops.Ui.Area",
-   "id": "op28",
+   "id": "op29",
    "portsIn": [
     {
      "name": "Title",
@@ -909,7 +975,7 @@
    "uiAttribs": {
     "translate": {
      "x": 0,
-     "y": 388
+     "y": 492
     },
     "hasArea": true,
     "comment_title": "Every frame",
@@ -923,7 +989,7 @@
   },
   {
    "objName": "Ops.Ui.Comment_v2",
-   "id": "op29",
+   "id": "op30",
    "portsIn": [
     {
      "name": "title",
@@ -931,20 +997,20 @@
     },
     {
      "name": "text",
-     "value": "The bass squeezes the pinch, the beat flashes the bright band in\nthe middle (only the band), the level speeds up and brightens\nthe light on the lines. Each line has its own band of the\nspectrum (middle lines low, outer lines high): it pushes the\nline outwards and brightens it.\nAudioAnalyzer_v2 measures the input every frame. level: loudness\nx gain, smoothed (lesson 06). bass: the band at ~100 Hz.\nbeat: 1 when the bass jumps above its own average + threshold\n(lesson 07), falling to 0 in half a second.\nThe spectrum goes to the GPU as a texture (lesson 08). gain and\nthreshold are SEL controls: set them at the sound check."
+     "value": "The energy (the level over a few seconds) builds the picture up\n(lines grow out of the waists, up to four layers, wider, faster,\nbrighter) and lets it fall back slowly when it gets quiet;\nrising level also pushes the camera forward. The bass squeezes\nthe waists, the beat sends a pulse out along half the lines,\nshoots a not yet built line out and flashes the waist bands.\nEach line has its own band of the spectrum (middle lines low,\nouter lines high): it pushes the line outwards and brightens it.\nAudioAnalyzer_v2 measures the input every frame. level: loudness\nx gain, smoothed (lesson 06). bass: the band at ~100 Hz.\nbeat: 1 when the bass jumps above its own average + threshold\n(lesson 07), falling to 0 in half a second.\nThe spectrum goes to the GPU as a texture (lesson 08). gain and\nthreshold are SEL controls: set them at the sound check."
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
      "x": 50,
-     "y": 938
+     "y": 1042
     }
    }
   },
   {
    "objName": "Ops.Ui.Area",
-   "id": "op30",
+   "id": "op31",
    "portsIn": [
     {
      "name": "Title",
@@ -955,21 +1021,21 @@
    "uiAttribs": {
     "translate": {
      "x": 0,
-     "y": 888
+     "y": 992
     },
     "hasArea": true,
     "comment_title": " ",
     "title": "",
     "area": {
-     "w": 1160,
-     "h": 1526,
+     "w": 1440,
+     "h": 1604,
      "id": "area1"
     }
    }
   },
   {
    "objName": "Ops.Ui.Comment_v2",
-   "id": "op31",
+   "id": "op32",
    "portsIn": [
     {
      "name": "title",
@@ -977,20 +1043,20 @@
     },
     {
      "name": "text",
-     "value": "Open Fragment Code. layer() draws one layer of lines: it turns\nthe pixel's height into a line number (o) and measures the\ndistance to the nearest lines; lineColour() gives each line its\ncolour.\nmain() adds four layers with different bends and counts and the\nbloom of the middle band. pinch = the band's width in the\nmiddle, spread = the width at the edges, lines = lines per\nlayer.\nCost: 4 layers x 3 lines per pixel, no loops over the lines\nthemselves: cheap."
+     "value": "Open Fragment Code. main() sets the build B (energy, at least\nbuild), makes the camera ray and hits four planes of lines\n(hitPlane); layer() draws the lines on one plane: it turns the\nhit point's height into a line number (o), measures the distance\nto the nearest lines and decides how far each line has grown\n(reach). lineColour() gives each line its colour.\nspeed = flight and light speed, angle = 0 side view .. 1.2\nlooking down the bundle, build = the least build-up (for quiet\nmusic), pinch = the waist's width, spread = the width between\nwaists, lines = lines per layer.\nCost: up to 4 planes x 3 lines per pixel, no loops over the\nlines themselves: cheap."
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 1310,
-     "y": 938
+     "x": 1590,
+     "y": 1042
     }
    }
   },
   {
    "objName": "Ops.Ui.Area",
-   "id": "op32",
+   "id": "op33",
    "portsIn": [
     {
      "name": "Title",
@@ -1000,15 +1066,15 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 1260,
-     "y": 888
+     "x": 1540,
+     "y": 992
     },
     "hasArea": true,
     "comment_title": " ",
     "title": "",
     "area": {
      "w": 740,
-     "h": 730,
+     "h": 782,
      "id": "area2"
     }
    }

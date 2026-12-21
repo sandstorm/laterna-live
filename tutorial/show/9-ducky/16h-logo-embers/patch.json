@@ -215,11 +215,11 @@
     },
     {
      "name": "Inc factor",
-     "value": 1.5
+     "value": 12
     },
     {
      "name": "Dec factor",
-     "value": 12
+     "value": 1.5
     },
     {
      "name": "Update",

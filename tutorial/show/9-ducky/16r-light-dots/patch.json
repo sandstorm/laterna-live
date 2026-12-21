@@ -239,11 +239,11 @@
     },
     {
      "name": "Inc factor",
-     "value": 1.5
+     "value": 12
     },
     {
      "name": "Dec factor",
-     "value": 12
+     "value": 1.5
     },
     {
      "name": "Update",
@@ -342,11 +342,11 @@
     },
     {
      "name": "Inc factor",
-     "value": 1
+     "value": 5
     },
     {
      "name": "Dec factor",
-     "value": 5
+     "value": 1
     },
     {
      "name": "Update",
@@ -384,6 +384,53 @@
    "id": "op14",
    "portsIn": [
     {
+     "name": "Separate inc/dec",
+     "value": true
+    },
+    {
+     "name": "Inc factor",
+     "value": 400
+    },
+    {
+     "name": "Dec factor",
+     "value": 150
+    },
+    {
+     "name": "Update",
+     "links": [
+      {
+       "portIn": "Update",
+       "portOut": "Next",
+       "objIn": "op14",
+       "objOut": "op10"
+      }
+     ]
+    },
+    {
+     "name": "Value",
+     "links": [
+      {
+       "portIn": "Value",
+       "portOut": "Result",
+       "objIn": "op14",
+       "objOut": "op10"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1090,
+     "y": 1748
+    }
+   }
+  },
+  {
+   "objName": "Ops.Anim.Smooth",
+   "id": "op15",
+   "portsIn": [
+    {
      "name": "Inc factor",
      "value": 30
     },
@@ -393,7 +440,7 @@
       {
        "portIn": "Update",
        "portOut": "trigger 2",
-       "objIn": "op14",
+       "objIn": "op15",
        "objOut": "op6"
       }
      ]
@@ -404,7 +451,7 @@
       {
        "portIn": "Value",
        "portOut": "result",
-       "objIn": "op14",
+       "objIn": "op15",
        "objOut": "op12"
       }
      ]
@@ -420,7 +467,7 @@
   },
   {
    "objName": "Ops.Vars.VarSetNumber_v2",
-   "id": "op15",
+   "id": "op16",
    "portsIn": [
     {
      "name": "Value",
@@ -442,7 +489,7 @@
   },
   {
    "objName": "Ops.Vars.VarGetNumber_v2",
-   "id": "op16",
+   "id": "op17",
    "portsIn": [
     {
      "name": "Variable",
@@ -459,7 +506,7 @@
   },
   {
    "objName": "Ops.Math.Sum",
-   "id": "op17",
+   "id": "op18",
    "portsIn": [
     {
      "name": "number1",
@@ -467,8 +514,8 @@
       {
        "portIn": "number1",
        "portOut": "Result",
-       "objIn": "op17",
-       "objOut": "op14"
+       "objIn": "op18",
+       "objOut": "op15"
       }
      ]
     },
@@ -478,8 +525,8 @@
       {
        "portIn": "number2",
        "portOut": "Value",
-       "objIn": "op17",
-       "objOut": "op16"
+       "objIn": "op18",
+       "objOut": "op17"
       }
      ]
     }
@@ -494,7 +541,7 @@
   },
   {
    "objName": "Ops.Math.Compare.GreaterThan",
-   "id": "op18",
+   "id": "op19",
    "portsIn": [
     {
      "name": "number1",
@@ -502,7 +549,7 @@
       {
        "portIn": "number1",
        "portOut": "result",
-       "objIn": "op18",
+       "objIn": "op19",
        "objOut": "op12"
       }
      ]
@@ -513,8 +560,8 @@
       {
        "portIn": "number2",
        "portOut": "result",
-       "objIn": "op18",
-       "objOut": "op17"
+       "objIn": "op19",
+       "objOut": "op18"
       }
      ]
     }
@@ -529,7 +576,7 @@
   },
   {
    "objName": "Ops.Boolean.TriggerChangedTrue",
-   "id": "op19",
+   "id": "op20",
    "portsIn": [
     {
      "name": "Value",
@@ -537,8 +584,8 @@
       {
        "portIn": "Value",
        "portOut": "result",
-       "objIn": "op19",
-       "objOut": "op18"
+       "objIn": "op20",
+       "objOut": "op19"
       }
      ]
     }
@@ -553,7 +600,7 @@
   },
   {
    "objName": "Ops.Anim.SimpleAnim_v2",
-   "id": "op20",
+   "id": "op21",
    "portsIn": [
     {
      "name": "duration",
@@ -569,7 +616,7 @@
       {
        "portIn": "exe",
        "portOut": "trigger 3",
-       "objIn": "op20",
+       "objIn": "op21",
        "objOut": "op6"
       }
      ]
@@ -580,8 +627,8 @@
       {
        "portIn": "reset",
        "portOut": "Next",
-       "objIn": "op20",
-       "objOut": "op19"
+       "objIn": "op21",
+       "objOut": "op20"
       }
      ]
     }
@@ -596,7 +643,7 @@
   },
   {
    "objName": "Ops.Math.OneMinus",
-   "id": "op21",
+   "id": "op22",
    "portsIn": [
     {
      "name": "Value",
@@ -604,8 +651,8 @@
       {
        "portIn": "Value",
        "portOut": "result",
-       "objIn": "op21",
-       "objOut": "op20"
+       "objIn": "op22",
+       "objOut": "op21"
       }
      ]
     }
@@ -620,7 +667,7 @@
   },
   {
    "objName": "Ops.Gl.ArrayToTexture_v2",
-   "id": "op22",
+   "id": "op23",
    "portsIn": [
     {
      "name": "Source Structure",
@@ -640,7 +687,7 @@
       {
        "portIn": "array",
        "portOut": "FFT Array",
-       "objIn": "op22",
+       "objIn": "op23",
        "objOut": "op5"
       }
      ]
@@ -651,7 +698,7 @@
       {
        "portIn": "Update",
        "portOut": "trigger 4",
-       "objIn": "op22",
+       "objIn": "op23",
        "objOut": "op6"
       }
      ]
@@ -667,7 +714,7 @@
   },
   {
    "objName": "Ops.Gl.Texture_v3",
-   "id": "op23",
+   "id": "op24",
    "portsIn": [
     {
      "name": "File",
@@ -692,7 +739,7 @@
   },
   {
    "objName": "Ops.Html.FontFile_v2",
-   "id": "op24",
+   "id": "op25",
    "portsIn": [
     {
      "name": "file",
@@ -713,7 +760,7 @@
   },
   {
    "objName": "Ops.Vars.VarSetString_v2",
-   "id": "op25",
+   "id": "op26",
    "portsIn": [
     {
      "name": "Value",
@@ -734,7 +781,7 @@
   },
   {
    "objName": "Ops.Vars.VarGetString",
-   "id": "op26",
+   "id": "op27",
    "portsIn": [
     {
      "name": "Variable",
@@ -751,7 +798,7 @@
   },
   {
    "objName": "Ops.Gl.Textures.TextTexture_v6",
-   "id": "op27",
+   "id": "op28",
    "portsIn": [
     {
      "name": "Draw Mesh",
@@ -787,8 +834,8 @@
       {
        "portIn": "text",
        "portOut": "Value",
-       "objIn": "op27",
-       "objOut": "op26"
+       "objIn": "op28",
+       "objOut": "op27"
       }
      ]
     },
@@ -798,7 +845,7 @@
       {
        "portIn": "Render",
        "portOut": "trigger 1",
-       "objIn": "op27",
+       "objIn": "op28",
        "objOut": "op3"
       }
      ]
@@ -814,7 +861,7 @@
   },
   {
    "objName": "Ops.Gl.CanvasInfo",
-   "id": "op28",
+   "id": "op29",
    "portsIn": [],
    "portsOut": [],
    "uiAttribs": {
@@ -826,7 +873,7 @@
   },
   {
    "objName": "Ops.Anim.Timer_v2",
-   "id": "op29",
+   "id": "op30",
    "portsIn": [],
    "portsOut": [],
    "uiAttribs": {
@@ -838,11 +885,11 @@
   },
   {
    "objName": "Ops.Gl.Shader.CustomShader_v2",
-   "id": "op30",
+   "id": "op31",
    "portsIn": [
     {
      "name": "Fragment Code",
-     "value": "IN vec2 texCoord;\nUNI float time;   // hidden: seconds since the patch started\nUNI float aspect; // hidden: width / height of the frame\nUNI float level;  // hidden: loudness, smoothed (fast up, slow down), x gain: 0 silence, ~1 loud, can exceed 1\nUNI float bass;   // hidden: the kick / bass band (~100 Hz), 0..1, fast up, falls in ~0.3 s\nUNI float beat;   // hidden: 1 on each bass beat, falling to 0 in 0.5 s (an envelope); 0 between beats\nUNI sampler2D fft; // the spectrum: one row, x 0..1 = low..high frequencies (linear), values 0..255 (float texture)\nUNI sampler2D logo;   // the logo (alpha = its shape), mipmapped\nUNI float logoAspect; // hidden\nUNI sampler2D textTex; // the text, white on transparent, mipmapped\nUNI float textAspect; // hidden\nUNI bool useText;     // off: the logo, on: the text\nUNI float rows;    // range 20 90    LED rows over the frame's height\nUNI float size;    // range 0.3 1    how wide the mark is (share of the frame's width)\nUNI float beams;   // range 0 2      how strong the beams out of the dots are\nUNI float blocks;  // range 0 1      how many moving pixel blocks light up beside the mark\nUNI float glow;    // range 0 1      the soft glow round every lit dot\nUNI vec3 colA;     // color          the LEDs\nUNI vec3 colB;     // color          the beams\nUNI vec3 bg;       // color          the dark between the dots\n\nfloat hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat hash1(float n) { return fract(sin(n * 91.345) * 47453.5453); }\nfloat vnoise(vec2 p)\n{\n    vec2 i = floor(p), f = fract(p);\n    f = f * f * (3.0 - 2.0 * f);\n    return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);\n}\nfloat fbm(vec2 p)\n{\n    float s = 0.0, a = 0.5;\n    for (int i = 0; i < 4; i++) { s += a * vnoise(p); p = p * 2.03 + 17.0; a *= 0.5; }\n    return s;\n}\n// the spectrum at f (0 = lowest, 1 = highest), 0..1; f is bent (pow) so the bass and mids get most of the range\nfloat spectrum(float f)\n{\n    return clamp(texture(fft, vec2(pow(clamp(f, 0.0, 1.0), 1.8) * 0.6 + 0.002, 0.5)).r / 255.0, 0.0, 1.0);\n}\n// vignette and a little grain: depth, and no banding in dark gradients on big screens. p: centred, y -0.5..0.5\nvec3 finish(vec3 col, vec2 p, float strength)\n{\n    col *= 1.0 - strength * smoothstep(0.35, 0.95, length(p * vec2(0.75, 1.0)));\n    return col + (hash(p * 811.0 + fract(time) * 31.0) - 0.5) * 0.02;\n}\n\nfloat markAspect() { return useText ? textAspect : logoAspect; }\n// where a frame position (0..1, y up) lies on the mark (0..1 inside): centred at pos, \"size\" of the frame's width wide\nvec2 markUV(vec2 tc, vec2 pos, float size)\n{\n    float w = size * aspect;\n    return (tc - pos) * vec2(aspect, 1.0) / vec2(w, w / markAspect()) + 0.5;\n}\n// the mark's alpha at uv (0 outside)\nfloat markAlpha(vec2 uv)\n{\n    if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return 0.0;\n    return useText ? texture(textTex, uv).a : texture(logo, uv).a;\n}\n// how much of an area \"texels\" mark pixels wide the mark covers (a mipmap level: blurred, cheap), 0 outside\nfloat markCover(vec2 uv, float texels)\n{\n    if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return 0.0;\n    float lod = max(0.0, log2(texels));\n    return useText ? textureLod(textTex, uv, lod).a : textureLod(logo, uv, lod).a;\n}\n// the mark's width in its own pixels (for markCover's \"texels\")\nfloat markTexels() { return useText ? float(textureSize(textTex, 0).x) : float(textureSize(logo, 0).x); }\n\n// A cluster of LEDs that fires a beam: where (frame position, on a dot's centre) and how strong (0 = not firing).\n// Up to five at once: three on the beat, two slow ones that come and go by themselves (silence keeps living).\n// They are worked out once per pixel in main() and stored here.\nvec2 srcAt[5];\nfloat srcOn[5];\n\n// a dot's centre (frame position 0..1) from a grid position\nvec2 dotCentre(vec2 cell) { return (cell + 0.5) / rows / vec2(aspect, 1.0); }\n\n// Pick a cluster: a random dot somewhere on the mark's area (r: two random numbers). The mark sits in the middle,\n// size wide; we pick inside its box so the beams mostly come out of the letters (and light the dots round them anyway).\nvec2 pickSource(vec2 r)\n{\n    vec2 box = vec2(size, size * aspect / markAspect());   // the mark's width and height in frame units\n    vec2 tc = vec2(0.5) + (r - 0.5) * box * vec2(0.9, 0.8);\n    return dotCentre(floor(tc * vec2(aspect, 1.0) * rows));\n}\n\n// ONE BEAM: a bundle of thin straight streaks fanning out of the cluster at s, like light from a dot coming towards\n// the camera. Streaks are noise read on the circle round s (the direction away from s), sharpened by a high pow:\n// only the peaks remain, thin bright lines. They fan out away from the frame's centre (a vanishing point at the camera\n// sees beams near the edge tilt outward) and fade with distance; a bright core sits on the cluster.\nvec3 beam(vec2 tc, vec2 s, float strength, float seed)\n{\n    vec2 d = (tc - s) * vec2(aspect, 1.0);\n    float r = length(d);\n    vec2 dir = d / max(r, 1e-4);\n    vec2 away = normalize((s - 0.5) * vec2(aspect, 1.0) + vec2(0.0, 0.001));\n    float fan = 0.25 + 0.75 * smoothstep(-0.3, 0.7, dot(dir, away));\n    float streaks = pow(vnoise(dir * 18.0 + seed), 6.0) * 2.5 + pow(vnoise(dir * 47.0 + seed * 3.1), 10.0) * 4.0\n                  + 0.15 * vnoise(dir * 6.0 + seed);\n    float len = 0.2 + 0.25 * strength;\n    float body = streaks * fan * exp(-r / len) * smoothstep(0.0, 0.02, r);\n    float core = exp(-r * r / 0.0012) * 1.5;\n    return colB * strength * (body + core);\n}\n\nvoid main()\n{\n    vec2 tc = vec2(texCoord.x, 1.0 - texCoord.y);       // y up: the mark stands upright\n    vec2 p = (tc - 0.5) * vec2(aspect, 1.0);\n    float lv = clamp(level, 0.0, 1.5);\n\n    // THE CLUSTERS THAT FIRE.\n    // Beat clusters: the frame knows no beat counter, but it can be worked out: beat falls from 1 to 0 in 0.5 s, so the\n    // last beat was at time - (1 - beat) * 0.5. That moment, rounded to a quarter second, is a number that stays the\n    // same for the whole beat and is new on the next one: hash it, and every beat fires from new places.\n    float lastBeat = floor((time - (1.0 - beat) * 0.5) * 4.0 + 0.5);\n    for (int k = 0; k < 3; k++)\n    {\n        float fk = float(k);\n        srcAt[k] = pickSource(vec2(hash1(lastBeat * 3.1 + fk), hash1(lastBeat * 7.7 + fk + 0.5)));\n        srcOn[k] = beams * beat * beat * (0.7 + 0.6 * lv) * step(fk, 0.5 + 2.0 * lv);   // quiet: one beam, loud: three\n    }\n    // Slow clusters: each lives 4 s (a slot), swells in and out (sin squared), new place each slot; the two are half a\n    // slot apart, so there is nearly always one gently beaming, even in silence.\n    for (int k = 3; k < 5; k++)\n    {\n        float fk = float(k);\n        float slot = time * 0.25 + fk * 0.5;\n        float id = floor(slot);\n        float s = sin(3.1416 * fract(slot));\n        srcAt[k] = pickSource(vec2(hash1(id * 5.3 + fk), hash1(id * 2.9 + fk + 0.3)));\n        srcOn[k] = beams * 0.7 * s * s;\n    }\n\n    // THE DOT GRID: rows dots high; each pixel looks only at its own dot.\n    vec2 g = tc * vec2(aspect, 1.0) * rows;\n    vec2 cell = floor(g);\n    vec2 f = g - cell - 0.5;                             // position inside the dot's cell, -0.5..0.5\n    vec2 home = dotCentre(cell);\n    float h = hash(cell);\n\n    // 1. the mark: each dot asks how much of its own area the mark covers (a mip level as big as one dot):\n    //    blocky pixel letters, thin strokes still light their dot\n    float m = smoothstep(0.06, 0.3, markCover(markUV(home, vec2(0.5), size), markTexels() / (size * aspect * rows)));\n    // 2. moving pixel blocks: a coarse grid (blocks of 4 x 3 dots), each block lit where a slowly drifting noise is\n    //    high: blocky shapes wander across the wall, like a matrix display running its own animation\n    vec2 bc = floor(cell / vec2(4.0, 3.0));\n    float blk = step(0.74, vnoise(bc * 0.45 + vec2(time * 0.35, sin(time * 0.1) * 2.0))) * blocks * (1.0 - m);\n    // 3. the equaliser: the spectrum (low on the left, high on the right) as columns rising from the bottom, in the dots\n    //    outside the mark; each column is 2 dots wide\n    float colX = floor(cell.x * 0.5) * 2.0 / (rows * aspect);\n    float eq = step(home.y, spectrum(colX) * 0.85) * (1.0 - m);\n    // 4. the dots round a firing cluster light up with it (so beams always come out of lit dots)\n    float cl = 0.0;\n    for (int k = 0; k < 5; k++)\n        cl += srcOn[k] * smoothstep(2.6, 0.8, length((home - srcAt[k]) * vec2(aspect, 1.0) * rows));\n\n    // how bright this dot is: off dots stay faintly visible (the wall is there), some lit dots flicker dim now and then\n    float flick = 0.55 + 0.45 * step(0.08, hash(cell + floor(time * 2.0 + h * 3.0)));\n    float on = m * flick * (0.75 + 0.35 * lv) + blk * 0.45 + eq * 0.4 + min(cl, 1.5);\n    float lum = 0.045 + 0.05 * h + on;\n\n    // the dot itself: a round LED, a hot centre, a dark gap between dots\n    float d = length(f);\n    float aa = fwidth(g.y);\n    float disc = 1.0 - smoothstep(0.34 - aa, 0.34 + aa, d);\n    float hot = exp(-d * d / 0.025);\n    vec3 led = mix(colA * 0.55, colA, smoothstep(0.0, 0.6, on));\n    led = mix(led, vec3(1.0, 0.93, 0.75), smoothstep(0.7, 1.4, on) * hot);   // very bright LEDs burn nearly white\n    vec3 col = bg + led * lum * disc * (0.75 + 0.5 * hot);\n    // glow: a soft halo round lit dots (stays inside the cell, so neighbours do not need to be asked)\n    col += colA * glow * on * 0.35 * exp(-d * d / 0.09);\n    // a big soft glow under the lit mark, so the wall looks lit from inside\n    col += colA * 0.08 * markCover(markUV(tc, vec2(0.5), size), 64.0) * (1.0 + lv);\n\n    // THE BEAMS on top of everything\n    for (int k = 0; k < 5; k++)\n        if (srcOn[k] > 0.001) col += beam(tc, srcAt[k], srcOn[k], dot(srcAt[k], vec2(91.7, 37.3)));\n\n    outColor = vec4(finish(col, p, 0.6), 1.0);\n}"
+     "value": "IN vec2 texCoord;\nUNI float time;   // hidden: seconds since the patch started\nUNI float aspect; // hidden: width / height of the frame\nUNI float level;  // hidden: loudness, smoothed (fast up, slow down), x gain: 0 silence, ~1 loud, can exceed 1\nUNI float energy; // hidden: the level over a longer stretch: rises in ~3 s, falls back in ~8 s (builds up)\nUNI float bass;   // hidden: the kick / bass band (~100 Hz), 0..1, fast up, falls in ~0.3 s\nUNI float beat;   // hidden: 1 on each bass beat, falling to 0 in 0.5 s (an envelope); 0 between beats\nUNI sampler2D fft; // the spectrum: one row, x 0..1 = low..high frequencies (linear), values 0..255 (float texture)\nUNI sampler2D logo;   // the logo (alpha = its shape), mipmapped\nUNI float logoAspect; // hidden\nUNI sampler2D textTex; // the text, white on transparent, mipmapped\nUNI float textAspect; // hidden\nUNI bool useText;     // off: the logo, on: the text\nUNI float rows;    // range 20 90    LED rows over the frame's height\nUNI float size;    // range 0.3 1    how wide the mark is (share of the frame's width)\nUNI float beams;   // range 0 2      how strong the beams out of the dots are\nUNI float blocks;  // range 0 1      how many moving pixel blocks light up beside the mark\nUNI float glow;    // range 0 1      the soft glow round every lit dot\nUNI vec3 colA;     // color          the LEDs\nUNI vec3 colB;     // color          the beams\nUNI vec3 bg;       // color          the dark between the dots\n\nfloat hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat hash1(float n) { return fract(sin(n * 91.345) * 47453.5453); }\nfloat vnoise(vec2 p)\n{\n    vec2 i = floor(p), f = fract(p);\n    f = f * f * (3.0 - 2.0 * f);\n    return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);\n}\nfloat fbm(vec2 p)\n{\n    float s = 0.0, a = 0.5;\n    for (int i = 0; i < 4; i++) { s += a * vnoise(p); p = p * 2.03 + 17.0; a *= 0.5; }\n    return s;\n}\n// the spectrum at f (0 = lowest, 1 = highest), 0..1; f is bent (pow) so the bass and mids get most of the range\nfloat spectrum(float f)\n{\n    return clamp(texture(fft, vec2(pow(clamp(f, 0.0, 1.0), 1.8) * 0.6 + 0.002, 0.5)).r / 255.0, 0.0, 1.0);\n}\n// vignette and a little grain: depth, and no banding in dark gradients on big screens. p: centred, y -0.5..0.5\nvec3 finish(vec3 col, vec2 p, float strength)\n{\n    col *= 1.0 - strength * smoothstep(0.35, 0.95, length(p * vec2(0.75, 1.0)));\n    return col + (hash(p * 811.0 + fract(time) * 31.0) - 0.5) * 0.02;\n}\n\nfloat markAspect() { return useText ? textAspect : logoAspect; }\n// where a frame position (0..1, y up) lies on the mark (0..1 inside): centred at pos, \"size\" of the frame's width wide\nvec2 markUV(vec2 tc, vec2 pos, float size)\n{\n    float w = size * aspect;\n    return (tc - pos) * vec2(aspect, 1.0) / vec2(w, w / markAspect()) + 0.5;\n}\n// the mark's alpha at uv (0 outside)\nfloat markAlpha(vec2 uv)\n{\n    if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return 0.0;\n    return useText ? texture(textTex, uv).a : texture(logo, uv).a;\n}\n// how much of an area \"texels\" mark pixels wide the mark covers (a mipmap level: blurred, cheap), 0 outside\nfloat markCover(vec2 uv, float texels)\n{\n    if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return 0.0;\n    float lod = max(0.0, log2(texels));\n    return useText ? textureLod(textTex, uv, lod).a : textureLod(logo, uv, lod).a;\n}\n// the mark's width in its own pixels (for markCover's \"texels\")\nfloat markTexels() { return useText ? float(textureSize(textTex, 0).x) : float(textureSize(logo, 0).x); }\n\n// A cluster of LEDs that fires a beam: where (frame position, on a dot's centre) and how strong (0 = not firing).\n// Up to five at once: three on the beat, two slow ones that come and go by themselves (silence keeps living).\n// They are worked out once per pixel in main() and stored here.\nvec2 srcAt[5];\nfloat srcOn[5];\n\n// a dot's centre (frame position 0..1) from a grid position\nvec2 dotCentre(vec2 cell) { return (cell + 0.5) / rows / vec2(aspect, 1.0); }\n\n// Pick a cluster: a random dot somewhere on the mark's area (r: two random numbers). The mark sits in the middle,\n// size wide; we pick inside its box so the beams mostly come out of the letters (and light the dots round them anyway).\nvec2 pickSource(vec2 r)\n{\n    vec2 box = vec2(size, size * aspect / markAspect());   // the mark's width and height in frame units\n    vec2 tc = vec2(0.5) + (r - 0.5) * box * vec2(0.9, 0.8);\n    return dotCentre(floor(tc * vec2(aspect, 1.0) * rows));\n}\n\n// ONE BEAM: a bundle of thin straight streaks fanning out of the cluster at s, like light from a dot coming towards\n// the camera. Streaks are noise read on the circle round s (the direction away from s), sharpened by a high pow:\n// only the peaks remain, thin bright lines. They fan out away from the frame's centre (a vanishing point at the camera\n// sees beams near the edge tilt outward) and fade with distance; a bright core sits on the cluster.\nvec3 beam(vec2 tc, vec2 s, float strength, float seed)\n{\n    vec2 d = (tc - s) * vec2(aspect, 1.0);\n    float r = length(d);\n    vec2 dir = d / max(r, 1e-4);\n    vec2 away = normalize((s - 0.5) * vec2(aspect, 1.0) + vec2(0.0, 0.001));\n    float fan = 0.25 + 0.75 * smoothstep(-0.3, 0.7, dot(dir, away));\n    float streaks = pow(vnoise(dir * 18.0 + seed), 6.0) * 2.5 + pow(vnoise(dir * 47.0 + seed * 3.1), 10.0) * 4.0\n                  + 0.15 * vnoise(dir * 6.0 + seed);\n    float len = 0.2 + 0.25 * strength;\n    float body = streaks * fan * exp(-r / len) * smoothstep(0.0, 0.02, r);\n    float core = exp(-r * r / 0.0012) * 1.5;\n    return colB * strength * (body + core);\n}\n\nvoid main()\n{\n    vec2 tc = vec2(texCoord.x, 1.0 - texCoord.y);       // y up: the mark stands upright\n    vec2 p = (tc - 0.5) * vec2(aspect, 1.0);\n    float lv = clamp(level, 0.0, 1.5);\n\n    // THE CLUSTERS THAT FIRE.\n    // Beat clusters: the frame knows no beat counter, but it can be worked out: beat falls from 1 to 0 in 0.5 s, so the\n    // last beat was at time - (1 - beat) * 0.5. That moment, rounded to a quarter second, is a number that stays the\n    // same for the whole beat and is new on the next one: hash it, and every beat fires from new places.\n    float lastBeat = floor((time - (1.0 - beat) * 0.5) * 4.0 + 0.5);\n    for (int k = 0; k < 3; k++)\n    {\n        float fk = float(k);\n        srcAt[k] = pickSource(vec2(hash1(lastBeat * 3.1 + fk), hash1(lastBeat * 7.7 + fk + 0.5)));\n        srcOn[k] = beams * beat * beat * (0.7 + 0.6 * lv) * step(fk, 0.5 + 2.0 * lv);   // quiet: one beam, loud: three\n    }\n    // Slow clusters: each lives 4 s (a slot), swells in and out (sin squared), new place each slot; the two are half a\n    // slot apart, so there is nearly always one gently beaming, even in silence.\n    for (int k = 3; k < 5; k++)\n    {\n        float fk = float(k);\n        float slot = time * 0.25 + fk * 0.5;\n        float id = floor(slot);\n        float s = sin(3.1416 * fract(slot));\n        srcAt[k] = pickSource(vec2(hash1(id * 5.3 + fk), hash1(id * 2.9 + fk + 0.3)));\n        srcOn[k] = beams * 0.7 * s * s;\n    }\n\n    // THE DOT GRID: rows dots high; each pixel looks only at its own dot.\n    vec2 g = tc * vec2(aspect, 1.0) * rows;\n    vec2 cell = floor(g);\n    vec2 f = g - cell - 0.5;                             // position inside the dot's cell, -0.5..0.5\n    vec2 home = dotCentre(cell);\n    float h = hash(cell);\n\n    // 1. the mark: each dot asks how much of its own area the mark covers (a mip level as big as one dot):\n    //    blocky pixel letters, thin strokes still light their dot\n    float m = smoothstep(0.06, 0.3, markCover(markUV(home, vec2(0.5), size), markTexels() / (size * aspect * rows)));\n    // 2. moving pixel blocks: a coarse grid (blocks of 4 x 3 dots), each block lit where a slowly drifting noise is\n    //    high: blocky shapes wander across the wall, like a matrix display running its own animation\n    vec2 bc = floor(cell / vec2(4.0, 3.0));\n    float blk = step(0.74, vnoise(bc * 0.45 + vec2(time * 0.35, sin(time * 0.1) * 2.0))) * blocks * (1.0 - m);\n    // 3. the equaliser: the spectrum (low on the left, high on the right) as columns rising from the bottom, in the dots\n    //    outside the mark; each column is 2 dots wide\n    float colX = floor(cell.x * 0.5) * 2.0 / (rows * aspect);\n    float eq = step(home.y, spectrum(colX) * 0.85) * (1.0 - m);\n    // 4. the dots round a firing cluster light up with it (so beams always come out of lit dots)\n    float cl = 0.0;\n    for (int k = 0; k < 5; k++)\n        cl += srcOn[k] * smoothstep(2.6, 0.8, length((home - srcAt[k]) * vec2(aspect, 1.0) * rows));\n\n    // how bright this dot is: off dots stay faintly visible (the wall is there), some lit dots flicker dim now and then\n    float flick = 0.55 + 0.45 * step(0.08, hash(cell + floor(time * 2.0 + h * 3.0)));\n    float on = m * flick * (0.75 + 0.35 * lv) + blk * 0.45 + eq * 0.4 + min(cl, 1.5);\n    float lum = 0.045 + 0.05 * h + on;\n\n    // the dot itself: a round LED, a hot centre, a dark gap between dots\n    float d = length(f);\n    float aa = fwidth(g.y);\n    float disc = 1.0 - smoothstep(0.34 - aa, 0.34 + aa, d);\n    float hot = exp(-d * d / 0.025);\n    vec3 led = mix(colA * 0.55, colA, smoothstep(0.0, 0.6, on));\n    led = mix(led, vec3(1.0, 0.93, 0.75), smoothstep(0.7, 1.4, on) * hot);   // very bright LEDs burn nearly white\n    vec3 col = bg + led * lum * disc * (0.75 + 0.5 * hot);\n    // glow: a soft halo round lit dots (stays inside the cell, so neighbours do not need to be asked)\n    col += colA * glow * on * 0.35 * exp(-d * d / 0.09);\n    // a big soft glow under the lit mark, so the wall looks lit from inside\n    col += colA * 0.08 * markCover(markUV(tc, vec2(0.5), size), 64.0) * (1.0 + lv);\n\n    // THE BEAMS on top of everything\n    for (int k = 0; k < 5; k++)\n        if (srcOn[k] > 0.001) col += beam(tc, srcAt[k], srcOn[k], dot(srcAt[k], vec2(91.7, 37.3)));\n\n    outColor = vec4(finish(col, p, 0.6), 1.0);\n}"
     },
     {
      "name": "rows",
@@ -910,7 +957,7 @@
       {
        "portIn": "render",
        "portOut": "trigger 2",
-       "objIn": "op30",
+       "objIn": "op31",
        "objOut": "op3"
       }
      ]
@@ -921,8 +968,19 @@
       {
        "portIn": "level",
        "portOut": "Result",
-       "objIn": "op30",
+       "objIn": "op31",
        "objOut": "op10"
+      }
+     ]
+    },
+    {
+     "name": "energy",
+     "links": [
+      {
+       "portIn": "energy",
+       "portOut": "Result",
+       "objIn": "op31",
+       "objOut": "op14"
       }
      ]
     },
@@ -932,7 +990,7 @@
       {
        "portIn": "bass",
        "portOut": "Result",
-       "objIn": "op30",
+       "objIn": "op31",
        "objOut": "op13"
       }
      ]
@@ -943,8 +1001,8 @@
       {
        "portIn": "beat",
        "portOut": "Result",
-       "objIn": "op30",
-       "objOut": "op21"
+       "objIn": "op31",
+       "objOut": "op22"
       }
      ]
     },
@@ -954,8 +1012,8 @@
       {
        "portIn": "fft",
        "portOut": "Texture out",
-       "objIn": "op30",
-       "objOut": "op22"
+       "objIn": "op31",
+       "objOut": "op23"
       }
      ]
     },
@@ -965,8 +1023,8 @@
       {
        "portIn": "logo",
        "portOut": "Texture",
-       "objIn": "op30",
-       "objOut": "op23"
+       "objIn": "op31",
+       "objOut": "op24"
       }
      ]
     },
@@ -976,8 +1034,8 @@
       {
        "portIn": "logoAspect",
        "portOut": "Aspect Ratio",
-       "objIn": "op30",
-       "objOut": "op23"
+       "objIn": "op31",
+       "objOut": "op24"
       }
      ]
     },
@@ -987,8 +1045,8 @@
       {
        "portIn": "textTex",
        "portOut": "texture",
-       "objIn": "op30",
-       "objOut": "op27"
+       "objIn": "op31",
+       "objOut": "op28"
       }
      ]
     },
@@ -998,8 +1056,8 @@
       {
        "portIn": "textAspect",
        "portOut": "Aspect",
-       "objIn": "op30",
-       "objOut": "op27"
+       "objIn": "op31",
+       "objOut": "op28"
       }
      ]
     },
@@ -1009,8 +1067,8 @@
       {
        "portIn": "time",
        "portOut": "Time",
-       "objIn": "op30",
-       "objOut": "op29"
+       "objIn": "op31",
+       "objOut": "op30"
       }
      ]
     },
@@ -1020,8 +1078,8 @@
       {
        "portIn": "aspect",
        "portOut": "Aspect Ratio",
-       "objIn": "op30",
-       "objOut": "op28"
+       "objIn": "op31",
+       "objOut": "op29"
       }
      ]
     }
@@ -1036,7 +1094,7 @@
   },
   {
    "objName": "Ops.Gl.Meshes.FullscreenRectangle_v2",
-   "id": "op31",
+   "id": "op32",
    "portsIn": [
     {
      "name": "render",
@@ -1044,8 +1102,8 @@
       {
        "portIn": "render",
        "portOut": "trigger",
-       "objIn": "op31",
-       "objOut": "op30"
+       "objIn": "op32",
+       "objOut": "op31"
       }
      ]
     }
@@ -1060,7 +1118,7 @@
   },
   {
    "objName": "Ops.Ui.Comment_v2",
-   "id": "op32",
+   "id": "op33",
    "portsIn": [
     {
      "name": "title",
@@ -1081,7 +1139,7 @@
   },
   {
    "objName": "Ops.Ui.Area",
-   "id": "op33",
+   "id": "op34",
    "portsIn": [
     {
      "name": "Title",
@@ -1106,7 +1164,7 @@
   },
   {
    "objName": "Ops.Ui.Comment_v2",
-   "id": "op34",
+   "id": "op35",
    "portsIn": [
     {
      "name": "title",
@@ -1127,7 +1185,7 @@
   },
   {
    "objName": "Ops.Ui.Area",
-   "id": "op35",
+   "id": "op36",
    "portsIn": [
     {
      "name": "Title",
@@ -1144,7 +1202,7 @@
     "comment_title": " ",
     "title": "",
     "area": {
-     "w": 1160,
+     "w": 1440,
      "h": 1500,
      "id": "area1"
     }
@@ -1152,7 +1210,7 @@
   },
   {
    "objName": "Ops.Ui.Comment_v2",
-   "id": "op36",
+   "id": "op37",
    "portsIn": [
     {
      "name": "title",
@@ -1173,7 +1231,7 @@
   },
   {
    "objName": "Ops.Ui.Area",
-   "id": "op37",
+   "id": "op38",
    "portsIn": [
     {
      "name": "Title",
@@ -1198,7 +1256,7 @@
   },
   {
    "objName": "Ops.Ui.Comment_v2",
-   "id": "op38",
+   "id": "op39",
    "portsIn": [
     {
      "name": "title",
@@ -1219,7 +1277,7 @@
   },
   {
    "objName": "Ops.Ui.Area",
-   "id": "op39",
+   "id": "op40",
    "portsIn": [
     {
      "name": "Title",

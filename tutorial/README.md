@@ -40,7 +40,7 @@ on the left and what they do on the right. Drag a box by its title to move it wi
 | 6 GPU, not CPU | [13 CPU vs GPU](guide/13-cpu-vs-gpu.md) | 2000 dots three ways, and what each costs |
 | 7 Logos | [14 Logos](guide/14-logos.md) | the NeosCon and Sandstorm logos: dots, light, dissolve |
 | 8 Brand looks | [15 Brand looks](guide/15-brand-looks.md) | neos.io and sandstorm.de backgrounds, 3D looks as 2D shaders |
-| 9 After Ducky 3D | [16 After Ducky 3D](guide/16-after-ducky.md) | iris, warp, contours, tunnel, logo halftone, light rays and embers, glass blobs, organic cells; built from ops in 3D: iris, landscape, tunnel, blob, cells, glass cubes, wormhole, logo streaks; audio looks: ripple text, halftone glow, light torus, light particles, LED dots, glass cables / spheres / fluted, light lines, tile shatter, sound ring |
+| 9 After Ducky 3D | [16 After Ducky 3D](guide/16-after-ducky.md) | iris, warp, contours, tunnel, logo halftone, light rays and embers, glass blobs, organic cells; built from ops in 3D: iris, landscape, tunnel, blob, cells, glass cubes, wormhole, logo streaks; audio looks: ripple text, halftone glow, light torus (with a fly-through), light particles, LED dots, glass cables / fluted, light lines, photo logo, sound ring |
 
 ## Rules of thumb
 

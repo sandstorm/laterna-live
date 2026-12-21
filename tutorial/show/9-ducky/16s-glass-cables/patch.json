@@ -8,7 +8,7 @@
    "uiAttribs": {
     "translate": {
      "x": 50,
-     "y": 504
+     "y": 530
     }
    }
   },
@@ -48,7 +48,7 @@
    "uiAttribs": {
     "translate": {
      "x": 50,
-     "y": 614
+     "y": 640
     }
    }
   },
@@ -72,7 +72,7 @@
    "uiAttribs": {
     "translate": {
      "x": 50,
-     "y": 724
+     "y": 750
     }
    }
   },
@@ -84,7 +84,7 @@
    "uiAttribs": {
     "translate": {
      "x": 50,
-     "y": 1282
+     "y": 1360
     }
    }
   },
@@ -127,7 +127,7 @@
    "uiAttribs": {
     "translate": {
      "x": 50,
-     "y": 1392
+     "y": 1470
     }
    }
   },
@@ -151,7 +151,7 @@
    "uiAttribs": {
     "translate": {
      "x": 50,
-     "y": 1502
+     "y": 1580
     }
    }
   },
@@ -172,7 +172,7 @@
    "uiAttribs": {
     "translate": {
      "x": 390,
-     "y": 1282
+     "y": 1360
     },
     "title": "gain  range 0 20"
    }
@@ -190,7 +190,7 @@
    "uiAttribs": {
     "translate": {
      "x": 430,
-     "y": 1392
+     "y": 1470
     }
    }
   },
@@ -225,7 +225,7 @@
    "uiAttribs": {
     "translate": {
      "x": 810,
-     "y": 1502
+     "y": 1580
     }
    }
   },
@@ -239,11 +239,11 @@
     },
     {
      "name": "Inc factor",
-     "value": 1.5
+     "value": 12
     },
     {
      "name": "Dec factor",
-     "value": 12
+     "value": 1.5
     },
     {
      "name": "Update",
@@ -272,7 +272,7 @@
    "uiAttribs": {
     "translate": {
      "x": 430,
-     "y": 1612
+     "y": 1690
     }
    }
   },
@@ -300,7 +300,7 @@
    "uiAttribs": {
     "translate": {
      "x": 470,
-     "y": 1502
+     "y": 1580
     }
    }
   },
@@ -328,7 +328,7 @@
    "uiAttribs": {
     "translate": {
      "x": 770,
-     "y": 1612
+     "y": 1690
     }
    }
   },
@@ -342,11 +342,11 @@
     },
     {
      "name": "Inc factor",
-     "value": 1
+     "value": 5
     },
     {
      "name": "Dec factor",
-     "value": 5
+     "value": 1
     },
     {
      "name": "Update",
@@ -375,13 +375,60 @@
    "uiAttribs": {
     "translate": {
      "x": 410,
-     "y": 1722
+     "y": 1800
     }
    }
   },
   {
    "objName": "Ops.Anim.Smooth",
    "id": "op14",
+   "portsIn": [
+    {
+     "name": "Separate inc/dec",
+     "value": true
+    },
+    {
+     "name": "Inc factor",
+     "value": 400
+    },
+    {
+     "name": "Dec factor",
+     "value": 150
+    },
+    {
+     "name": "Update",
+     "links": [
+      {
+       "portIn": "Update",
+       "portOut": "Next",
+       "objIn": "op14",
+       "objOut": "op10"
+      }
+     ]
+    },
+    {
+     "name": "Value",
+     "links": [
+      {
+       "portIn": "Value",
+       "portOut": "Result",
+       "objIn": "op14",
+       "objOut": "op10"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1090,
+     "y": 1800
+    }
+   }
+  },
+  {
+   "objName": "Ops.Anim.Smooth",
+   "id": "op15",
    "portsIn": [
     {
      "name": "Inc factor",
@@ -393,7 +440,7 @@
       {
        "portIn": "Update",
        "portOut": "trigger 2",
-       "objIn": "op14",
+       "objIn": "op15",
        "objOut": "op6"
       }
      ]
@@ -404,7 +451,7 @@
       {
        "portIn": "Value",
        "portOut": "result",
-       "objIn": "op14",
+       "objIn": "op15",
        "objOut": "op12"
       }
      ]
@@ -414,13 +461,13 @@
    "uiAttribs": {
     "translate": {
      "x": 750,
-     "y": 1722
+     "y": 1800
     }
    }
   },
   {
    "objName": "Ops.Vars.VarSetNumber_v2",
-   "id": "op15",
+   "id": "op16",
    "portsIn": [
     {
      "name": "Value",
@@ -435,14 +482,14 @@
    "uiAttribs": {
     "translate": {
      "x": 730,
-     "y": 1282
+     "y": 1360
     },
     "title": "threshold  range 0 0.5"
    }
   },
   {
    "objName": "Ops.Vars.VarGetNumber_v2",
-   "id": "op16",
+   "id": "op17",
    "portsIn": [
     {
      "name": "Variable",
@@ -453,13 +500,13 @@
    "uiAttribs": {
     "translate": {
      "x": 770,
-     "y": 1392
+     "y": 1470
     }
    }
   },
   {
    "objName": "Ops.Math.Sum",
-   "id": "op17",
+   "id": "op18",
    "portsIn": [
     {
      "name": "number1",
@@ -467,8 +514,8 @@
       {
        "portIn": "number1",
        "portOut": "Result",
-       "objIn": "op17",
-       "objOut": "op14"
+       "objIn": "op18",
+       "objOut": "op15"
       }
      ]
     },
@@ -478,41 +525,6 @@
       {
        "portIn": "number2",
        "portOut": "Value",
-       "objIn": "op17",
-       "objOut": "op16"
-      }
-     ]
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 760,
-     "y": 1832
-    }
-   }
-  },
-  {
-   "objName": "Ops.Math.Compare.GreaterThan",
-   "id": "op18",
-   "portsIn": [
-    {
-     "name": "number1",
-     "links": [
-      {
-       "portIn": "number1",
-       "portOut": "result",
-       "objIn": "op18",
-       "objOut": "op12"
-      }
-     ]
-    },
-    {
-     "name": "number2",
-     "links": [
-      {
-       "portIn": "number2",
-       "portOut": "result",
        "objIn": "op18",
        "objOut": "op17"
       }
@@ -522,20 +534,31 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 765,
-     "y": 1942
+     "x": 760,
+     "y": 1910
     }
    }
   },
   {
-   "objName": "Ops.Boolean.TriggerChangedTrue",
+   "objName": "Ops.Math.Compare.GreaterThan",
    "id": "op19",
    "portsIn": [
     {
-     "name": "Value",
+     "name": "number1",
      "links": [
       {
-       "portIn": "Value",
+       "portIn": "number1",
+       "portOut": "result",
+       "objIn": "op19",
+       "objOut": "op12"
+      }
+     ]
+    },
+    {
+     "name": "number2",
+     "links": [
+      {
+       "portIn": "number2",
        "portOut": "result",
        "objIn": "op19",
        "objOut": "op18"
@@ -547,13 +570,37 @@
    "uiAttribs": {
     "translate": {
      "x": 765,
-     "y": 2052
+     "y": 2020
+    }
+   }
+  },
+  {
+   "objName": "Ops.Boolean.TriggerChangedTrue",
+   "id": "op20",
+   "portsIn": [
+    {
+     "name": "Value",
+     "links": [
+      {
+       "portIn": "Value",
+       "portOut": "result",
+       "objIn": "op20",
+       "objOut": "op19"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 765,
+     "y": 2130
     }
    }
   },
   {
    "objName": "Ops.Anim.SimpleAnim_v2",
-   "id": "op20",
+   "id": "op21",
    "portsIn": [
     {
      "name": "duration",
@@ -569,7 +616,7 @@
       {
        "portIn": "exe",
        "portOut": "trigger 3",
-       "objIn": "op20",
+       "objIn": "op21",
        "objOut": "op6"
       }
      ]
@@ -580,30 +627,6 @@
       {
        "portIn": "reset",
        "portOut": "Next",
-       "objIn": "op20",
-       "objOut": "op19"
-      }
-     ]
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 407.5,
-     "y": 2162
-    }
-   }
-  },
-  {
-   "objName": "Ops.Math.OneMinus",
-   "id": "op21",
-   "portsIn": [
-    {
-     "name": "Value",
-     "links": [
-      {
-       "portIn": "Value",
-       "portOut": "result",
        "objIn": "op21",
        "objOut": "op20"
       }
@@ -614,13 +637,37 @@
    "uiAttribs": {
     "translate": {
      "x": 407.5,
-     "y": 2272
+     "y": 2240
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.OneMinus",
+   "id": "op22",
+   "portsIn": [
+    {
+     "name": "Value",
+     "links": [
+      {
+       "portIn": "Value",
+       "portOut": "result",
+       "objIn": "op22",
+       "objOut": "op21"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 407.5,
+     "y": 2350
     }
    }
   },
   {
    "objName": "Ops.Gl.ArrayToTexture_v2",
-   "id": "op22",
+   "id": "op23",
    "portsIn": [
     {
      "name": "Source Structure",
@@ -640,7 +687,7 @@
       {
        "portIn": "array",
        "portOut": "FFT Array",
-       "objIn": "op22",
+       "objIn": "op23",
        "objOut": "op5"
       }
      ]
@@ -651,7 +698,7 @@
       {
        "portIn": "Update",
        "portOut": "trigger 4",
-       "objIn": "op22",
+       "objIn": "op23",
        "objOut": "op6"
       }
      ]
@@ -661,52 +708,48 @@
    "uiAttribs": {
     "translate": {
      "x": 50,
-     "y": 1612
+     "y": 1690
     }
    }
   },
   {
    "objName": "Ops.Gl.CanvasInfo",
-   "id": "op23",
-   "portsIn": [],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 1310,
-     "y": 1308
-    }
-   }
-  },
-  {
-   "objName": "Ops.Anim.Timer_v2",
    "id": "op24",
    "portsIn": [],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 1650,
-     "y": 1308
+     "x": 1590,
+     "y": 1412
+    }
+   }
+  },
+  {
+   "objName": "Ops.Anim.Timer_v2",
+   "id": "op25",
+   "portsIn": [],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1930,
+     "y": 1412
     }
    }
   },
   {
    "objName": "Ops.Gl.Shader.CustomShader_v2",
-   "id": "op25",
+   "id": "op26",
    "portsIn": [
     {
      "name": "Fragment Code",
-     "value": "IN vec2 texCoord;\nUNI float time;   // hidden: seconds since the patch started\nUNI float aspect; // hidden: width / height of the frame\nUNI float level;  // hidden: loudness, smoothed (fast up, slow down), x gain: 0 silence, ~1 loud, can exceed 1\nUNI float bass;   // hidden: the kick / bass band (~100 Hz), 0..1, fast up, falls in ~0.3 s\nUNI float beat;   // hidden: 1 on each bass beat, falling to 0 in 0.5 s (an envelope); 0 between beats\nUNI sampler2D fft; // the spectrum: one row, x 0..1 = low..high frequencies (linear), values 0..255 (float texture)\nUNI float cables;  // range 4 24\nUNI float thick;   // range 0.3 2\nUNI float sway;    // range 0 2\nUNI float speed;   // range 0 2\nUNI float glow;    // range 0 3\nUNI vec3 light;    // color\nUNI vec3 glass;    // color\nUNI vec3 bg;       // color\n\nfloat hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat hash1(float n) { return fract(sin(n * 91.345) * 47453.5453); }\nfloat vnoise(vec2 p)\n{\n    vec2 i = floor(p), f = fract(p);\n    f = f * f * (3.0 - 2.0 * f);\n    return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);\n}\nfloat fbm(vec2 p)\n{\n    float s = 0.0, a = 0.5;\n    for (int i = 0; i < 4; i++) { s += a * vnoise(p); p = p * 2.03 + 17.0; a *= 0.5; }\n    return s;\n}\n// the spectrum at f (0 = lowest, 1 = highest), 0..1; f is bent (pow) so the bass and mids get most of the range\nfloat spectrum(float f)\n{\n    return clamp(texture(fft, vec2(pow(clamp(f, 0.0, 1.0), 1.8) * 0.6 + 0.002, 0.5)).r / 255.0, 0.0, 1.0);\n}\n// vignette and a little grain: depth, and no banding in dark gradients on big screens. p: centred, y -0.5..0.5\nvec3 finish(vec3 col, vec2 p, float strength)\n{\n    col *= 1.0 - strength * smoothstep(0.35, 0.95, length(p * vec2(0.75, 1.0)));\n    return col + (hash(p * 811.0 + fract(time) * 31.0) - 0.5) * 0.02;\n}\n\n// THE IDEA\n// Every cable is a wave across the frame: y = a sum of two sines of x, in its own turned coordinate system (so the\n// cables cross at different angles). For each pixel and each cable we measure how far the pixel is from the wave's\n// centre line. Inside the radius, that distance is a position across the tube's round cross-section: s = -1 at one\n// edge, 0 in the middle, +1 at the other edge. From s we know the surface's slope (a normal), and from the normal\n// everything glass needs: refraction (look at the background a little off), a sharp highlight, dark rims.\n// Cables are drawn from far to near, each over the ones before: depth without a depth buffer.\n\n// the deep background: navy, a few soft clouds of lighter blue drifting, darker towards the bottom\nvec3 backdrop(vec2 p)\n{\n    float n = fbm(p * 1.3 + vec2(time * 0.02 * speed, -time * 0.015 * speed));\n    vec3 col = bg * (0.65 + 0.7 * n);\n    col += glass * 0.10 * smoothstep(0.45, 0.9, n);\n    return col * (1.0 - 0.35 * smoothstep(0.1, -0.6, p.y));\n}\n\n// one cable's wave at x: its centre height (x) and its slope (y)\nvec2 wave(float x, float fi, float t, float amp)\n{\n    float k1 = 1.2 + 1.6 * hash1(fi * 3.1), k2 = 2.7 + 2.5 * hash1(fi * 5.7);\n    float p1 = 6.2832 * hash1(fi * 7.3), p2 = 6.2832 * hash1(fi * 9.1);\n    float s1 = 0.35 + 0.5 * hash1(fi * 2.3), s2 = 0.5 + 0.6 * hash1(fi * 4.9);\n    float a1 = amp * (0.12 + 0.14 * hash1(fi * 1.7)), a2 = amp * 0.05;\n    float y = a1 * sin(k1 * x + p1 + t * s1) + a2 * sin(k2 * x + p2 - t * s2);\n    float dy = a1 * k1 * cos(k1 * x + p1 + t * s1) + a2 * k2 * cos(k2 * x + p2 - t * s2);\n    return vec2(y, dy);\n}\n\nvoid main()\n{\n    vec2 tc = vec2(texCoord.x, 1.0 - texCoord.y);\n    vec2 p = (tc - 0.5) * vec2(aspect, 1.0);\n    float t = time * speed;\n    // bass sways the waves: bigger, and pushed a little further along their way\n    float amp = sway * (1.0 + 0.55 * bass);\n    t += 0.35 * bass;\n    float lv = clamp(level, 0.0, 1.5);\n\n    vec3 col = backdrop(p);\n    vec3 halo = vec3(0.0);                      // the light the lit cables throw into the dark around them\n    int n = int(cables);\n    for (int i = 0; i < 24; i++)\n    {\n        if (i >= n) break;\n        float fi = float(i);\n        // depth: i = 0 is far, the last one near. Far cables are thinner, darker, softer, slower.\n        float z = (fi + 0.5) / cables;\n        float depth = mix(0.35, 1.0, z);\n        // each cable runs at its own angle, mostly across the frame\n        float ang = (hash1(fi * 11.3) - 0.5) * 1.6;\n        float ca = cos(ang), sa = sin(ang);\n        vec2 q = vec2(ca * p.x + sa * p.y, -sa * p.x + ca * p.y);\n        float base = (hash1(fi * 13.7) - 0.5) * 0.9;\n        vec2 w = wave(q.x, fi, t * mix(0.5, 1.0, z), amp);\n        // distance to the centre line, measured across the cable (divide by the slope's length)\n        float d = (q.y - base - w.x) / sqrt(1.0 + w.y * w.y);\n        float r = thick * mix(0.005, 0.026, pow(hash1(fi * 17.9), 0.8)) * mix(0.3, 1.3, z * z);\n        float aa = fwidth(d) * (1.0 + 2.5 * (1.0 - z));            // far cables a little blurred\n        // a cable thinner than a pixel would break into dots: draw it a pixel wide, but fainter\n        float rr = max(r, aa);\n        float faint = r / rr;\n        // some cables carry light inside, the others are clear glass\n        float lit = step(0.45, hash1(fi * 19.3));\n        // pulses: bright pieces running along the cable; the beat makes them flare\n        float u = q.x * 1.3 - t * (0.6 + 0.6 * hash1(fi * 23.1)) * 1.4 + hash1(fi * 29.0) * 9.0;\n        float pulse = pow(0.5 + 0.5 * sin(u * 3.0), 12.0) * (0.25 + 1.8 * beat) + 0.15 * pow(0.5 + 0.5 * sin(u * 0.7 + 1.0), 4.0);\n        float inner = lit * (0.35 + 0.9 * lv + pulse * 1.5) * glow * depth;\n        // the glow round a lit cable (falls off with the distance, outside the glass)\n        halo += light * inner * 0.012 * r / (abs(d) + r * 0.6) * 1.8;\n        float cover = smoothstep(rr + aa, rr - aa, abs(d)) * faint;\n        if (cover <= 0.0) continue;\n        // across the tube: s -1..1, and the round surface's normal (in the turned frame, then back to the frame)\n        float s = clamp(d / rr, -1.0, 1.0);\n        float nz = sqrt(max(1.0 - s * s, 0.0));\n        vec2 nq = vec2(-w.y, 1.0) / sqrt(1.0 + w.y * w.y) * s;          // sideways part of the normal\n        vec2 nxy = vec2(ca * nq.x - sa * nq.y, sa * nq.x + ca * nq.y);\n        // refraction: the tube is a cylinder lens, it shows the background from a little off, flipped near the rims\n        vec3 seen = backdrop(p - nxy * r * 2.2) * 1.1;\n        vec3 tube = mix(seen * 1.3, seen * glass * 2.2, 0.4) + glass * 0.05 * nz;   // clear glass: a little lighter, tinted\n        // the light inside: brightest in the middle of the cross-section, a thin hot core\n        tube += light * inner * (0.55 * nz * nz + 1.6 * exp(-s * s * 18.0));\n        // dark rims (the glass is seen edge-on there, it reflects the dark room) and a faint coloured rim light\n        float fres = pow(1.0 - nz, 3.0);\n        tube = mix(tube, bg * 0.25, fres * 0.75) + glass * 0.25 * fres * (1.0 - fres);\n        // a glass rod gathers light on its far side: a soft bright line inside the lower edge (a caustic)\n        tube += glass * 0.3 * exp(-pow((s + 0.62) / 0.14, 2.0)) * depth;\n        // the sharp white highlight along the upper edge: a light above, mirrored on the round surface\n        vec3 N = normalize(vec3(nxy, nz));\n        float spec = pow(max(dot(N, normalize(vec3(-0.25, 0.75, 0.6))), 0.0), 30.0);\n        tube += vec3(1.0) * spec * 1.7 * depth + vec3(0.8, 0.9, 1.0) * pow(max(N.y, 0.0), 6.0) * 0.12;\n        col = mix(col, tube * depth + col * (1.0 - depth) * 0.3, cover);\n    }\n    col += halo;\n    // tone: keep the hot cores from clipping hard\n    col = col / (1.0 + 0.25 * max(col - 0.8, 0.0));\n    outColor = vec4(finish(col, p, 0.55), 1.0);\n}"
+     "value": "IN vec2 texCoord;\nUNI float time;   // hidden: seconds since the patch started\nUNI float aspect; // hidden: width / height of the frame\nUNI float level;  // hidden: loudness, smoothed (fast up, slow down), x gain: 0 silence, ~1 loud, can exceed 1\nUNI float energy; // hidden: the level over a longer stretch: rises in ~3 s, falls back in ~8 s (builds up)\nUNI float bass;   // hidden: the kick / bass band (~100 Hz), 0..1, fast up, falls in ~0.3 s\nUNI float beat;   // hidden: 1 on each bass beat, falling to 0 in 0.5 s (an envelope); 0 between beats\nUNI sampler2D fft; // the spectrum: one row, x 0..1 = low..high frequencies (linear), values 0..255 (float texture)\nUNI float cables;  // range 3 12\nUNI float thick;   // range 0.4 2\nUNI float speed;   // range 0 2\nUNI float bend;    // range 0 2\nUNI float glow;    // range 0.2 2\nUNI vec3 colA;     // color\nUNI vec3 colB;     // color\nUNI vec3 colC;     // color\nUNI vec3 bg;       // color\n\nfloat hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat hash1(float n) { return fract(sin(n * 91.345) * 47453.5453); }\nfloat vnoise(vec2 p)\n{\n    vec2 i = floor(p), f = fract(p);\n    f = f * f * (3.0 - 2.0 * f);\n    return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);\n}\nfloat fbm(vec2 p)\n{\n    float s = 0.0, a = 0.5;\n    for (int i = 0; i < 4; i++) { s += a * vnoise(p); p = p * 2.03 + 17.0; a *= 0.5; }\n    return s;\n}\n// the spectrum at f (0 = lowest, 1 = highest), 0..1; f is bent (pow) so the bass and mids get most of the range\nfloat spectrum(float f)\n{\n    return clamp(texture(fft, vec2(pow(clamp(f, 0.0, 1.0), 1.8) * 0.6 + 0.002, 0.5)).r / 255.0, 0.0, 1.0);\n}\n// vignette and a little grain: depth, and no banding in dark gradients on big screens. p: centred, y -0.5..0.5\nvec3 finish(vec3 col, vec2 p, float strength)\n{\n    col *= 1.0 - strength * smoothstep(0.35, 0.95, length(p * vec2(0.75, 1.0)));\n    return col + (hash(p * 811.0 + fract(time) * 31.0) - 0.5) * 0.02;\n}\n\n// THE IDEA\n// Glass is invisible by itself: you see it only by what it does to the things behind it. So first we need something\n// behind it worth bending: backdrop(), soft glowing colour blobs and small bokeh dots in a dark room.\n// In front, thick glass tubes. Each tube is a wave across the frame (two sines, in its own turned frame). For a pixel\n// we measure its distance d to the tube's centre line; s = d / radius says where it lies on the round cross-section\n// (-1 one edge, 0 the middle, +1 the other edge). A glass rod is a cylinder lens: it shows the world behind it\n// magnified and flipped across its axis. So inside the tube we look up backdrop() not at the pixel but on the other\n// side of the centre line, further out (bend). Red and blue bend a little differently: two lookups, green between,\n// colour fringes (dispersion). Then the surface: Fresnel (glass mirrors more where we see it edge-on, so its rims are\n// bright and its face is clear), a sharp white highlight from a light above, a thin back light on the lower rim, a\n// soft caustic inside. Tubes are drawn far to near; a tube also bends the tubes behind it (backTubes()).\n\n// cheap hashes without sin (after Dave Hoskins): they run for every tube in every pixel, so they must cost little\nfloat hc(float n) { n = fract(n * 0.1031 + 0.137); n *= n + 33.33; n *= n + n; return fract(n); }\nfloat hc2(vec2 q) { vec3 p3 = fract(vec3(q.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }\n\nfloat gT;          // time for the waves (speed, nudged on by the bass)\nfloat gBass;       // the bass, for the tube thickness\nfloat gLevel;      // the level, clamped\nfloat gBand[6];    // six spectrum bands, read once per pixel (backdrop() runs up to three times a pixel)\n\n// the room behind the glass: six soft colour blobs on slow loops, each one band of the spectrum, and a sprinkle of\n// small bokeh dots. The level makes all of it glow brighter.\nvec3 backdrop(vec2 q)\n{\n    float t = time * speed * 0.16;\n    vec3 col = bg * (1.0 + 0.6 * smoothstep(0.6, -0.4, q.y));            // a little lighter towards the bottom\n    float lv = gLevel;\n    for (int i = 0; i < 6; i++)\n    {\n        float fi = float(i);\n        vec2 c = vec2(sin(t * (0.7 + 0.21 * fi) + fi * 2.4) * 0.62 * aspect * 0.5,\n                      cos(t * (0.55 + 0.17 * fi) + fi * 1.7) * 0.36);\n        float b = gBand[i];\n        float r = (0.16 + 0.09 * hc(fi + 3.0)) * (1.0 + 0.4 * b);\n        vec3 bc = i == 0 || i == 3 ? colA : i == 1 || i == 4 ? colB : colC;\n        if (i == 5) bc = mix(colA, colB, 0.5) * 1.1;                       // a sixth colour between the first two (cyan-ish)\n        float k = exp(-dot(q - c, q - c) / (r * r));\n        col += bc * k * glow * (0.85 + 0.5 * b + 0.3 * lv);\n    }\n    // bokeh: one small soft dot per grid cell (most cells empty), drifting up slowly, twinkling, brighter when loud.\n    // Small bright details make refraction readable: you see them jump, stretch and split inside the glass.\n    vec2 g = q * 7.0 + vec2(0.0, -time * speed * 0.15);\n    vec2 id = floor(g);\n    float h = hc2(id + 0.5);\n    vec2 o = fract(g) - 0.5 - (vec2(fract(h * 13.7), fract(h * 71.3)) - 0.5) * 0.5;\n    float dot1 = smoothstep(0.17, 0.02, length(o)) * step(0.62, h);\n    col += mix(colA, vec3(1.0), 0.5) * dot1 * (0.12 + 0.25 * lv) * glow * (0.5 + 0.5 * sin(time * 1.3 + h * 40.0));\n    return col;\n}\n\n// tube fi at point q (z: 0 far .. 1 near). Returns x = d, the signed distance to its centre line; y = its radius;\n// zw = the unit direction across the tube, in frame coordinates. along: the position along the tube (for the glint).\nvec4 tube(float fi, vec2 q, float z, out float along)\n{\n    float ang = (hc(fi * 11.3) - 0.5) * 1.9;                          // each tube at its own angle\n    float ca = cos(ang), sa = sin(ang);\n    vec2 r = vec2(ca * q.x + sa * q.y, -sa * q.x + ca * q.y);\n    float base = (hc(fi * 13.7) - 0.5) * 0.8;\n    float k1 = 1.6 + 1.4 * hc(fi * 3.1), k2 = 3.2 + 2.0 * hc(fi * 5.7);\n    float p1 = 6.2832 * hc(fi * 7.3), p2 = 6.2832 * hc(fi * 9.1);\n    float s1 = 0.4 + 0.4 * hc(fi * 2.3), s2 = 0.5 + 0.5 * hc(fi * 4.9);\n    float a1 = 0.10 + 0.12 * hc(fi * 1.7), a2 = 0.035;\n    float t = gT * mix(0.6, 1.0, z);\n    float y = a1 * sin(k1 * r.x + p1 + t * s1) + a2 * sin(k2 * r.x + p2 - t * s2);\n    float dy = a1 * k1 * cos(k1 * r.x + p1 + t * s1) + a2 * k2 * cos(k2 * r.x + p2 - t * s2);\n    float len = sqrt(1.0 + dy * dy);\n    float d = (r.y - base - y) / len;                                    // divide by the slope: distance across\n    vec2 nq = vec2(-dy, 1.0) / len;                                      // across, in the turned frame\n    vec2 across = vec2(ca * nq.x - sa * nq.y, sa * nq.x + ca * nq.y);\n    float rad = thick * (0.03 + 0.03 * hc(fi * 17.9)) * mix(0.55, 1.15, z) * (1.0 + 0.18 * gBass);\n    along = r.x;\n    return vec4(d, rad, across);\n}\n\n// the tubes behind tube n, at point q, simplified: lightly tinted, bright rims, the highlight line; no refraction of\n// their own. seen: the backdrop there. Returns the colour and its cover.\nvec4 backTubes(vec2 q, int n, vec3 seen)\n{\n    vec4 acc = vec4(0.0);\n    for (int i = 0; i < 12; i++)\n    {\n        if (i >= n) break;\n        float fi = float(i);\n        float along;\n        vec4 tb = tube(fi, q, (fi + 0.5) / cables, along);\n        float s = tb.x / tb.y;\n        if (abs(s) >= 1.0) continue;\n        float nz = sqrt(1.0 - s * s);\n        vec3 c = seen * vec3(0.8, 0.9, 1.0) * 0.8\n               + vec3(0.9, 0.95, 1.0) * (0.5 * pow(1.0 - nz, 3.0) + 0.6 * exp(-pow((s * sign(tb.w) - 0.55) / 0.08, 2.0)));\n        float a = smoothstep(1.0, 0.9, abs(s));\n        acc = vec4(mix(acc.rgb, c, a), max(acc.a, a));\n    }\n    return acc;\n}\n\nvoid main()\n{\n    vec2 tc = vec2(texCoord.x, 1.0 - texCoord.y);\n    vec2 p = (tc - 0.5) * vec2(aspect, 1.0);\n    for (int i = 0; i < 6; i++) gBand[i] = spectrum(float(i) / 5.0);\n    gBass = bass;\n    gLevel = clamp(level, 0.0, 1.5);\n    gT = time * speed + 0.3 * bass;\n    float lv = gLevel;\n\n    vec3 col = backdrop(p);\n    int n = int(cables);\n    vec3 L = normalize(vec3(-0.35, 0.8, 0.5));                             // the key light: above, a little left\n    vec3 H = normalize(L + vec3(0.0, 0.0, 1.0));                           // half way between it and the eye\n    for (int i = 0; i < 12; i++)\n    {\n        if (i >= n) break;\n        float fi = float(i);\n        float z = (fi + 0.5) / cables;                                     // 0 far .. 1 near\n        float along;\n        vec4 tb = tube(fi, p, z, along);\n        float d = tb.x, r = tb.y;\n        vec2 across = tb.zw;\n        float aa = fwidth(d) * 1.2;\n        // outside, on the side away from the light: a soft shadow, and in it a thin caustic (light the glass focused)\n        float outside = abs(d) - r;\n        if (outside > 0.0)\n        {\n            float away = max(-sign(d) * sign(across.y), 0.0);\n            col *= 1.0 - 0.3 * exp(-outside / (r * 0.7)) * away;\n            col += col * 0.8 * exp(-pow((outside - r * 0.4) / (r * 0.15), 2.0)) * away;\n        }\n        float cover = smoothstep(r + aa, r - aa, abs(d));\n        if (cover <= 0.0) continue;\n        float s = clamp(d / r, -1.0, 1.0);\n        float nz = sqrt(max(1.0 - s * s, 0.0));\n        // the lens: look at the far side of the centre line (flipped), magnified, stretched hard near the rims\n        float bendAmt = s * r * (1.0 + 1.3 * bend) + pow(s, 7.0) * r * 2.5 * bend;\n        vec2 centre = p - across * d;                                      // the point on the centre line\n        float disp = 0.07 * bend;                                       // dispersion: red bends least, blue most\n        vec2 qG = centre - across * bendAmt;\n        vec3 bR = backdrop(centre - across * bendAmt * (1.0 - disp));\n        vec3 bB = backdrop(centre - across * bendAmt * (1.0 + disp));\n        vec3 seen = vec3(bR.r, 0.5 * (bR.g + bB.g), bB.b);                 // two lookups; green halfway between\n        // the tubes behind this one, seen through it (bent the same way)\n        vec4 bt = backTubes(qG, i, seen);\n        seen = mix(seen, bt.rgb, bt.a);\n        // absorption: the path through the glass is longest in the middle: a whisper of cool tint there\n        vec3 body = seen * mix(vec3(1.0), vec3(0.82, 0.95, 1.0), 0.5 * nz) * 1.08;\n        // caustic: the round glass gathers the light from above into a soft bright band in its lower half\n        body += seen * 0.7 * exp(-pow((s * -sign(across.y) - 0.55) / 0.18, 2.0));\n        // Fresnel (Schlick): 4 % mirror face-on, all mirror at the rim. It mirrors a dark room lit from above\n        vec3 N = normalize(vec3(across * s, nz));\n        float F = 0.04 + 0.96 * pow(1.0 - nz, 5.0);\n        vec3 env = mix(bg * 2.0, vec3(0.75, 0.82, 0.95), smoothstep(-0.2, 0.8, N.y)) + (colA + colB) * 0.15 * glow;\n        vec3 glassCol = mix(body, env, F);\n        // a dark line just inside the rim: there the glass bends the view so far it sees only the dark edge of the room\n        glassCol *= 1.0 - 0.55 * exp(-pow((abs(s) - 0.9) / 0.05, 2.0));\n        // the sharp white highlight (the key light mirrored on the round surface), a thin back light on the lower rim\n        float spec = pow(max(dot(N, H), 0.0), 90.0);\n        float rim = pow(max(dot(N, normalize(vec3(0.4, -0.7, 0.2))), 0.0), 12.0);\n        // the glint: on a beat a bright spot runs along every second tube, soft, gone after half a second\n        float gpos = mix(-1.1, 1.1, 1.0 - beat) * aspect * 0.5 + (hc(fi * 31.7) - 0.5) * 0.3;\n        float glint = beat * step(0.5, hc(fi * 41.3)) * exp(-pow((along - gpos) / 0.12, 2.0));\n        glassCol += vec3(1.0) * spec * (1.6 + 1.2 * glint) + vec3(0.85, 0.92, 1.0) * rim * (0.5 + 0.3 * lv);\n        glassCol += mix(colA, vec3(1.0), 0.6) * glint * (0.35 * nz + 0.8 * F);\n        // far tubes sit a little in the haze of the room\n        glassCol = mix(glassCol, col, 0.25 * (1.0 - z));\n        col = mix(col, glassCol, cover);\n    }\n    col = col / (1.0 + 0.7 * max(col - 0.6, 0.0));                         // a soft shoulder: loud light stays coloured\n    outColor = vec4(finish(col, p, 0.5), 1.0);\n}"
     },
     {
      "name": "cables",
-     "value": 14
+     "value": 7
     },
     {
      "name": "thick",
-     "value": 1.2
-    },
-    {
-     "name": "sway",
      "value": 1
     },
     {
@@ -714,32 +757,48 @@
      "value": 0.5
     },
     {
-     "name": "glow",
-     "value": 1.2
-    },
-    {
-     "name": "light X",
-     "value": 0.15
-    },
-    {
-     "name": "light Y",
-     "value": 0.45
-    },
-    {
-     "name": "light Z",
+     "name": "bend",
      "value": 1
     },
     {
-     "name": "glass X",
-     "value": 0.45
+     "name": "glow",
+     "value": 1
     },
     {
-     "name": "glass Y",
-     "value": 0.6
+     "name": "colA X",
+     "value": 0.3
     },
     {
-     "name": "glass Z",
+     "name": "colA Y",
      "value": 0.95
+    },
+    {
+     "name": "colA Z",
+     "value": 0.72
+    },
+    {
+     "name": "colB X",
+     "value": 0.5
+    },
+    {
+     "name": "colB Y",
+     "value": 0.3
+    },
+    {
+     "name": "colB Z",
+     "value": 0.95
+    },
+    {
+     "name": "colC X",
+     "value": 0.788235294117647
+    },
+    {
+     "name": "colC Y",
+     "value": 0.3764705882352941
+    },
+    {
+     "name": "colC Z",
+     "value": 0.3568627450980392
     },
     {
      "name": "bg X",
@@ -747,11 +806,11 @@
     },
     {
      "name": "bg Y",
-     "value": 0.02
+     "value": 0.014
     },
     {
      "name": "bg Z",
-     "value": 0.07
+     "value": 0.04
     },
     {
      "name": "render",
@@ -759,7 +818,7 @@
       {
        "portIn": "render",
        "portOut": "trigger 2",
-       "objIn": "op25",
+       "objIn": "op26",
        "objOut": "op3"
       }
      ]
@@ -770,8 +829,19 @@
       {
        "portIn": "level",
        "portOut": "Result",
-       "objIn": "op25",
+       "objIn": "op26",
        "objOut": "op10"
+      }
+     ]
+    },
+    {
+     "name": "energy",
+     "links": [
+      {
+       "portIn": "energy",
+       "portOut": "Result",
+       "objIn": "op26",
+       "objOut": "op14"
       }
      ]
     },
@@ -781,7 +851,7 @@
       {
        "portIn": "bass",
        "portOut": "Result",
-       "objIn": "op25",
+       "objIn": "op26",
        "objOut": "op13"
       }
      ]
@@ -792,8 +862,8 @@
       {
        "portIn": "beat",
        "portOut": "Result",
-       "objIn": "op25",
-       "objOut": "op21"
+       "objIn": "op26",
+       "objOut": "op22"
       }
      ]
     },
@@ -803,8 +873,8 @@
       {
        "portIn": "fft",
        "portOut": "Texture out",
-       "objIn": "op25",
-       "objOut": "op22"
+       "objIn": "op26",
+       "objOut": "op23"
       }
      ]
     },
@@ -814,8 +884,8 @@
       {
        "portIn": "time",
        "portOut": "Time",
-       "objIn": "op25",
-       "objOut": "op24"
+       "objIn": "op26",
+       "objOut": "op25"
       }
      ]
     },
@@ -825,8 +895,8 @@
       {
        "portIn": "aspect",
        "portOut": "Aspect Ratio",
-       "objIn": "op25",
-       "objOut": "op23"
+       "objIn": "op26",
+       "objOut": "op24"
       }
      ]
     }
@@ -834,14 +904,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 1480,
-     "y": 1418
+     "x": 1760,
+     "y": 1522
     }
    }
   },
   {
    "objName": "Ops.Gl.Meshes.FullscreenRectangle_v2",
-   "id": "op26",
+   "id": "op27",
    "portsIn": [
     {
      "name": "render",
@@ -849,8 +919,8 @@
       {
        "portIn": "render",
        "portOut": "trigger",
-       "objIn": "op26",
-       "objOut": "op25"
+       "objIn": "op27",
+       "objOut": "op26"
       }
      ]
     }
@@ -858,14 +928,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 1480,
-     "y": 1528
+     "x": 1760,
+     "y": 1632
     }
    }
   },
   {
    "objName": "Ops.Ui.Comment_v2",
-   "id": "op27",
+   "id": "op28",
    "portsIn": [
     {
      "name": "title",
@@ -873,7 +943,7 @@
     },
     {
      "name": "text",
-     "value": "After a Blender loop of glass cables: translucent tubes swirl\nand cross through a deep navy room in long waves; some carry\nelectric-blue light inside.\nEach tube is round glass: it bends the background a little, has\ndark rims and a sharp white highlight along its top. Far ones\nare thinner, darker and softer.\nBeats send bright pulses running along the lit tubes, the level\nbrightens their light, the bass sways the waves. In silence they\ndrift slowly."
+     "value": "After a Blender loop of glass tubes: thick, clear glass cables\nswirl through a dark room full of soft coloured light (mint,\nviolet, coral) and small bokeh dots.\nThe glass is clear: you see the room through every tube, but\nmagnified, flipped and split into colour fringes, with bright\nrims, a sharp white highlight and a soft caustic below. Tubes in\nfront bend the ones behind.\nThe light blobs follow the spectrum and glow with the level, the\nbass swells the tubes, a beat sends a soft glint along every\nsecond tube. In silence the tubes and the light drift slowly."
     }
    ],
    "portsOut": [],
@@ -886,7 +956,7 @@
   },
   {
    "objName": "Ops.Ui.Area",
-   "id": "op28",
+   "id": "op29",
    "portsIn": [
     {
      "name": "Title",
@@ -897,7 +967,7 @@
    "uiAttribs": {
     "translate": {
      "x": 0,
-     "y": 414
+     "y": 440
     },
     "hasArea": true,
     "comment_title": "Every frame",
@@ -911,7 +981,7 @@
   },
   {
    "objName": "Ops.Ui.Comment_v2",
-   "id": "op29",
+   "id": "op30",
    "portsIn": [
     {
      "name": "title",
@@ -919,20 +989,20 @@
     },
     {
      "name": "text",
-     "value": "beat: pulses of light flare along the lit cables. level: their\ninner light brightens. bass: the waves swing wider and move on.\nAudioAnalyzer_v2 measures the input every frame. level: loudness\nx gain, smoothed (lesson 06). bass: the band at ~100 Hz.\nbeat: 1 when the bass jumps above its own average + threshold\n(lesson 07), falling to 0 in half a second.\nThe spectrum goes to the GPU as a texture (lesson 08). gain and\nthreshold are SEL controls: set them at the sound check."
+     "value": "spectrum: each light blob behind the glass is one band, it grows\nand brightens with it. level: the whole room glows brighter.\nbass: the tubes swell and move on. beat: a soft glint runs along\nevery second tube.\nAudioAnalyzer_v2 measures the input every frame. level: loudness\nx gain, smoothed (lesson 06). bass: the band at ~100 Hz.\nbeat: 1 when the bass jumps above its own average + threshold\n(lesson 07), falling to 0 in half a second.\nThe spectrum goes to the GPU as a texture (lesson 08). gain and\nthreshold are SEL controls: set them at the sound check."
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
      "x": 50,
-     "y": 964
+     "y": 990
     }
    }
   },
   {
    "objName": "Ops.Ui.Area",
-   "id": "op30",
+   "id": "op31",
    "portsIn": [
     {
      "name": "Title",
@@ -943,21 +1013,21 @@
    "uiAttribs": {
     "translate": {
      "x": 0,
-     "y": 914
+     "y": 940
     },
     "hasArea": true,
     "comment_title": " ",
     "title": "",
     "area": {
-     "w": 1160,
-     "h": 1448,
+     "w": 1440,
+     "h": 1500,
      "id": "area1"
     }
    }
   },
   {
    "objName": "Ops.Ui.Comment_v2",
-   "id": "op31",
+   "id": "op32",
    "portsIn": [
     {
      "name": "title",
@@ -965,20 +1035,20 @@
     },
     {
      "name": "text",
-     "value": "Open Fragment Code: wave() is a cable's centre line (two sines)\nand its slope; main() loops over the cables from far to near.\nFor each: d = distance across the cable, s = d / radius = where\non the round cross-section; from s the normal N,\nthen refraction (backdrop() sampled off by N), the light inside\n(strongest at s = 0), dark rims (fresnel) and the highlight\n(spec).\ncables (how many), thick, sway (wave height), speed, glow and\nthe colours light, glass, bg are SEL controls."
+     "value": "Open Fragment Code: backdrop() is the room (six blobs, bokeh\ndots); tube() gives a tube's distance d, radius and the\ndirection across it;\nmain() draws the tubes far to near: s = d / radius, the lens\n(backdrop() looked up on the far side of the centre line, twice:\nred and blue bend differently),\nbackTubes() (the tubes behind, bent the same way), then Fresnel,\nthe dark inner rim line, the highlight (spec), the rim light and\nthe glint.\ncables (how many), thick, speed, bend (how strongly the glass\nbends), glow (how bright the room is) and the colours colA,\ncolB, colC, bg are SEL controls."
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 1310,
-     "y": 964
+     "x": 1590,
+     "y": 990
     }
    }
   },
   {
    "objName": "Ops.Ui.Area",
-   "id": "op32",
+   "id": "op33",
    "portsIn": [
     {
      "name": "Title",
@@ -988,15 +1058,15 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 1260,
-     "y": 914
+     "x": 1540,
+     "y": 940
     },
     "hasArea": true,
     "comment_title": " ",
     "title": "",
     "area": {
      "w": 740,
-     "h": 704,
+     "h": 782,
      "id": "area2"
     }
    }

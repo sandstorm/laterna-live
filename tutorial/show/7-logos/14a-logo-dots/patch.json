@@ -197,11 +197,11 @@
     },
     {
      "name": "Inc factor",
-     "value": 1
+     "value": 8
     },
     {
      "name": "Dec factor",
-     "value": 8
+     "value": 1
     },
     {
      "name": "Update",

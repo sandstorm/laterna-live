@@ -1,237 +1,188 @@
-// Glass, three looks after Blender glass renders: 16s glass cables (lit tubes swirling through the dark), 16t glass
-// spheres (glossy balls in a hexagonal pack), 16u fluted glass (a reeded panel in front of moving colour).
+// Glass, two looks after Blender glass renders: 16s glass cables (thick clear tubes bending a glowing room behind
+// them), 16u fluted glass (a reeded panel in front of moving colour).
 // Each is one CustomShader_v2 (see look.ts for the frame around it). None needs a logo.
-import { AUDIO_HEAD, LOOK_GLSL, NEOS, vec3, type Look } from "./look.ts";
+import { AUDIO_HEAD, LOOK_GLSL, NEOS, SAND, vec3, type Look } from "./look.ts";
 
 // ---- 16s glass cables -----------------------------------------------------------------------------------------
 
-const CABLES_FRAG = AUDIO_HEAD + `UNI float cables;  // range 4 24
-UNI float thick;   // range 0.3 2
-UNI float sway;    // range 0 2
+const CABLES_FRAG = AUDIO_HEAD + `UNI float cables;  // range 3 12
+UNI float thick;   // range 0.4 2
 UNI float speed;   // range 0 2
-UNI float glow;    // range 0 3
-UNI vec3 light;    // color
-UNI vec3 glass;    // color
-UNI vec3 bg;       // color
-` + LOOK_GLSL + `
-// THE IDEA
-// Every cable is a wave across the frame: y = a sum of two sines of x, in its own turned coordinate system (so the
-// cables cross at different angles). For each pixel and each cable we measure how far the pixel is from the wave's
-// centre line. Inside the radius, that distance is a position across the tube's round cross-section: s = -1 at one
-// edge, 0 in the middle, +1 at the other edge. From s we know the surface's slope (a normal), and from the normal
-// everything glass needs: refraction (look at the background a little off), a sharp highlight, dark rims.
-// Cables are drawn from far to near, each over the ones before: depth without a depth buffer.
-
-// the deep background: navy, a few soft clouds of lighter blue drifting, darker towards the bottom
-vec3 backdrop(vec2 p)
-{
-    float n = fbm(p * 1.3 + vec2(time * 0.02 * speed, -time * 0.015 * speed));
-    vec3 col = bg * (0.65 + 0.7 * n);
-    col += glass * 0.10 * smoothstep(0.45, 0.9, n);
-    return col * (1.0 - 0.35 * smoothstep(0.1, -0.6, p.y));
-}
-
-// one cable's wave at x: its centre height (x) and its slope (y)
-vec2 wave(float x, float fi, float t, float amp)
-{
-    float k1 = 1.2 + 1.6 * hash1(fi * 3.1), k2 = 2.7 + 2.5 * hash1(fi * 5.7);
-    float p1 = 6.2832 * hash1(fi * 7.3), p2 = 6.2832 * hash1(fi * 9.1);
-    float s1 = 0.35 + 0.5 * hash1(fi * 2.3), s2 = 0.5 + 0.6 * hash1(fi * 4.9);
-    float a1 = amp * (0.12 + 0.14 * hash1(fi * 1.7)), a2 = amp * 0.05;
-    float y = a1 * sin(k1 * x + p1 + t * s1) + a2 * sin(k2 * x + p2 - t * s2);
-    float dy = a1 * k1 * cos(k1 * x + p1 + t * s1) + a2 * k2 * cos(k2 * x + p2 - t * s2);
-    return vec2(y, dy);
-}
-
-void main()
-{
-    vec2 tc = vec2(texCoord.x, 1.0 - texCoord.y);
-    vec2 p = (tc - 0.5) * vec2(aspect, 1.0);
-    float t = time * speed;
-    // bass sways the waves: bigger, and pushed a little further along their way
-    float amp = sway * (1.0 + 0.55 * bass);
-    t += 0.35 * bass;
-    float lv = clamp(level, 0.0, 1.5);
-
-    vec3 col = backdrop(p);
-    vec3 halo = vec3(0.0);                      // the light the lit cables throw into the dark around them
-    int n = int(cables);
-    for (int i = 0; i < 24; i++)
-    {
-        if (i >= n) break;
-        float fi = float(i);
-        // depth: i = 0 is far, the last one near. Far cables are thinner, darker, softer, slower.
-        float z = (fi + 0.5) / cables;
-        float depth = mix(0.35, 1.0, z);
-        // each cable runs at its own angle, mostly across the frame
-        float ang = (hash1(fi * 11.3) - 0.5) * 1.6;
-        float ca = cos(ang), sa = sin(ang);
-        vec2 q = vec2(ca * p.x + sa * p.y, -sa * p.x + ca * p.y);
-        float base = (hash1(fi * 13.7) - 0.5) * 0.9;
-        vec2 w = wave(q.x, fi, t * mix(0.5, 1.0, z), amp);
-        // distance to the centre line, measured across the cable (divide by the slope's length)
-        float d = (q.y - base - w.x) / sqrt(1.0 + w.y * w.y);
-        float r = thick * mix(0.005, 0.026, pow(hash1(fi * 17.9), 0.8)) * mix(0.3, 1.3, z * z);
-        float aa = fwidth(d) * (1.0 + 2.5 * (1.0 - z));            // far cables a little blurred
-        // a cable thinner than a pixel would break into dots: draw it a pixel wide, but fainter
-        float rr = max(r, aa);
-        float faint = r / rr;
-        // some cables carry light inside, the others are clear glass
-        float lit = step(0.45, hash1(fi * 19.3));
-        // pulses: bright pieces running along the cable; the beat makes them flare
-        float u = q.x * 1.3 - t * (0.6 + 0.6 * hash1(fi * 23.1)) * 1.4 + hash1(fi * 29.0) * 9.0;
-        float pulse = pow(0.5 + 0.5 * sin(u * 3.0), 12.0) * (0.25 + 1.8 * beat) + 0.15 * pow(0.5 + 0.5 * sin(u * 0.7 + 1.0), 4.0);
-        float inner = lit * (0.35 + 0.9 * lv + pulse * 1.5) * glow * depth;
-        // the glow round a lit cable (falls off with the distance, outside the glass)
-        halo += light * inner * 0.012 * r / (abs(d) + r * 0.6) * 1.8;
-        float cover = smoothstep(rr + aa, rr - aa, abs(d)) * faint;
-        if (cover <= 0.0) continue;
-        // across the tube: s -1..1, and the round surface's normal (in the turned frame, then back to the frame)
-        float s = clamp(d / rr, -1.0, 1.0);
-        float nz = sqrt(max(1.0 - s * s, 0.0));
-        vec2 nq = vec2(-w.y, 1.0) / sqrt(1.0 + w.y * w.y) * s;          // sideways part of the normal
-        vec2 nxy = vec2(ca * nq.x - sa * nq.y, sa * nq.x + ca * nq.y);
-        // refraction: the tube is a cylinder lens, it shows the background from a little off, flipped near the rims
-        vec3 seen = backdrop(p - nxy * r * 2.2) * 1.1;
-        vec3 tube = mix(seen * 1.3, seen * glass * 2.2, 0.4) + glass * 0.05 * nz;   // clear glass: a little lighter, tinted
-        // the light inside: brightest in the middle of the cross-section, a thin hot core
-        tube += light * inner * (0.55 * nz * nz + 1.6 * exp(-s * s * 18.0));
-        // dark rims (the glass is seen edge-on there, it reflects the dark room) and a faint coloured rim light
-        float fres = pow(1.0 - nz, 3.0);
-        tube = mix(tube, bg * 0.25, fres * 0.75) + glass * 0.25 * fres * (1.0 - fres);
-        // a glass rod gathers light on its far side: a soft bright line inside the lower edge (a caustic)
-        tube += glass * 0.3 * exp(-pow((s + 0.62) / 0.14, 2.0)) * depth;
-        // the sharp white highlight along the upper edge: a light above, mirrored on the round surface
-        vec3 N = normalize(vec3(nxy, nz));
-        float spec = pow(max(dot(N, normalize(vec3(-0.25, 0.75, 0.6))), 0.0), 30.0);
-        tube += vec3(1.0) * spec * 1.7 * depth + vec3(0.8, 0.9, 1.0) * pow(max(N.y, 0.0), 6.0) * 0.12;
-        col = mix(col, tube * depth + col * (1.0 - depth) * 0.3, cover);
-    }
-    col += halo;
-    // tone: keep the hot cores from clipping hard
-    col = col / (1.0 + 0.25 * max(col - 0.8, 0.0));
-    outColor = vec4(finish(col, p, 0.55), 1.0);
-}`;
-
-// ---- 16t glass spheres ----------------------------------------------------------------------------------------
-
-const SPHERES_FRAG = AUDIO_HEAD + `UNI float size;    // range 0.15 0.6
-UNI float pulse;   // range 0 1
-UNI float speed;   // range 0 2
-UNI float shine;   // range 0.3 2.5
+UNI float bend;    // range 0 2
+UNI float glow;    // range 0.2 2
 UNI vec3 colA;     // color
 UNI vec3 colB;     // color
 UNI vec3 colC;     // color
-UNI vec3 colD;     // color
+UNI vec3 bg;       // color
 ` + LOOK_GLSL + `
 // THE IDEA
-// The frame is cut into a hexagonal grid (every second row shifted by half). The nearest grid point is a sphere's
-// centre. Inside a sphere, x and y across it give the third coordinate z = sqrt(1 - x*x - y*y): the round surface's
-// normal. Polished balls show mostly reflections: we mirror the view on that normal (reflect) and look up what the
-// mirror sees in a made-up studio, env(): a big soft window light, a dark room, the neighbouring balls at the horizon.
-// That reflection, tinted with the ball's colour (metal and coloured glass tint what they reflect), is the whole look.
+// Glass is invisible by itself: you see it only by what it does to the things behind it. So first we need something
+// behind it worth bending: backdrop(), soft glowing colour blobs and small bokeh dots in a dark room.
+// In front, thick glass tubes. Each tube is a wave across the frame (two sines, in its own turned frame). For a pixel
+// we measure its distance d to the tube's centre line; s = d / radius says where it lies on the round cross-section
+// (-1 one edge, 0 the middle, +1 the other edge). A glass rod is a cylinder lens: it shows the world behind it
+// magnified and flipped across its axis. So inside the tube we look up backdrop() not at the pixel but on the other
+// side of the centre line, further out (bend). Red and blue bend a little differently: two lookups, green between,
+// colour fringes (dispersion). Then the surface: Fresnel (glass mirrors more where we see it edge-on, so its rims are
+// bright and its face is clear), a sharp white highlight from a light above, a thin back light on the lower rim, a
+// soft caustic inside. Tubes are drawn far to near; a tube also bends the tubes behind it (backTubes()).
 
-const float SQ3 = 1.7320508;
+// cheap hashes without sin (after Dave Hoskins): they run for every tube in every pixel, so they must cost little
+float hc(float n) { n = fract(n * 0.1031 + 0.137); n *= n + 33.33; n *= n + n; return fract(n); }
+float hc2(vec2 q) { vec3 p3 = fract(vec3(q.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 
-// the ball colour of a grid cell: one of the four colours, by a hash of the cell
-vec3 ballColor(vec2 id)
+float gT;          // time for the waves (speed, nudged on by the bass)
+float gBass;       // the bass, for the tube thickness
+float gLevel;      // the level, clamped
+float gBand[6];    // six spectrum bands, read once per pixel (backdrop() runs up to three times a pixel)
+
+// the room behind the glass: six soft colour blobs on slow loops, each one band of the spectrum, and a sprinkle of
+// small bokeh dots. The level makes all of it glow brighter.
+vec3 backdrop(vec2 q)
 {
-    float h = hash(id + 3.7);
-    return h < 0.3 ? colA : h < 0.55 ? colB : h < 0.8 ? colC : colD;
-}
-
-// the nearest hexagonal grid point to g (in grid units: neighbours 1 apart): (centre, cell id)
-vec4 hexCell(vec2 g)
-{
-    vec2 r = vec2(1.0, SQ3);
-    vec2 a = mod(g, r) - r * 0.5, b = mod(g - r * 0.5, r) - r * 0.5;   // two shifted square grids make the hex grid
-    vec2 o = dot(a, a) < dot(b, b) ? a : b;
-    vec2 c = g - o;
-    return vec4(c, floor(c * vec2(2.0, 2.0 / SQ3) + 0.5));
-}
-
-// the main light's direction: upper left and towards the viewer, turned round the view axis by ang
-vec3 keyDir(float ang) { return normalize(vec3(-0.62 * cos(ang) - 0.55 * sin(ang), -0.62 * sin(ang) + 0.55 * cos(ang), 0.75)); }
-
-// the studio, seen in direction R (z towards the viewer): a soft gradient from the light side to the dark side, a big
-// softbox (the window), a small hard light opposite (the rim line), the neighbouring balls at the horizon
-vec3 env(vec3 R, float ang, vec2 centre)
-{
-    vec3 L = keyDir(ang);
-    float g = dot(R, L);
-    // the room: a broad soft gradient, warm white towards the light, almost black away from it
-    vec3 col = vec3(0.012) + vec3(0.30, 0.28, 0.26) * pow(smoothstep(-0.4, 1.0, g), 2.0);
-    // the softbox: a tall soft oval of light around L (in a frame made of L and two directions across it)
-    vec3 ax = normalize(cross(L, vec3(0.0, 0.0, 1.0)));
-    vec3 ay = cross(ax, L);
-    vec2 w = vec2(dot(R, ax), dot(R, ay));
-    float win = smoothstep(1.0, 0.3, length(w / vec2(0.42, 0.66))) * step(0.0, g);
-    col += vec3(1.0, 0.96, 0.9) * win * 1.25;
-    // a small hard light behind and opposite: a thin bright line on the far rim
-    float kick = pow(max(dot(R, normalize(vec3(-L.xy * 1.2, -0.25))), 0.0), 24.0);
-    col += vec3(1.0, 0.92, 0.85) * kick * 1.3;
-    // at the horizon (R almost in the frame's plane) the mirror sees the six neighbouring balls: their colours, dim,
-    // each by how well R points at it (smooth weights: no seams)
-    float side = pow(1.0 - abs(R.z), 2.5);
-    vec2 dir = normalize(R.xy + 1e-4);
-    for (int k = 0; k < 6; k++)
+    float t = time * speed * 0.16;
+    vec3 col = bg * (1.0 + 0.6 * smoothstep(0.6, -0.4, q.y));            // a little lighter towards the bottom
+    float lv = gLevel;
+    for (int i = 0; i < 6; i++)
     {
-        float a = float(k) * 1.0472;
-        vec2 nd = vec2(cos(a), sin(a));
-        vec4 nb = hexCell(centre + nd);
-        col += ballColor(nb.zw) * side * 0.4 * pow(max(dot(dir, nd), 0.0), 6.0);
+        float fi = float(i);
+        vec2 c = vec2(sin(t * (0.7 + 0.21 * fi) + fi * 2.4) * 0.62 * aspect * 0.5,
+                      cos(t * (0.55 + 0.17 * fi) + fi * 1.7) * 0.36);
+        float b = gBand[i];
+        float r = (0.16 + 0.09 * hc(fi + 3.0)) * (1.0 + 0.4 * b);
+        vec3 bc = i == 0 || i == 3 ? colA : i == 1 || i == 4 ? colB : colC;
+        if (i == 5) bc = mix(colA, colB, 0.5) * 1.1;                       // a sixth colour between the first two (cyan-ish)
+        float k = exp(-dot(q - c, q - c) / (r * r));
+        col += bc * k * glow * (0.85 + 0.5 * b + 0.3 * lv);
     }
+    // bokeh: one small soft dot per grid cell (most cells empty), drifting up slowly, twinkling, brighter when loud.
+    // Small bright details make refraction readable: you see them jump, stretch and split inside the glass.
+    vec2 g = q * 7.0 + vec2(0.0, -time * speed * 0.15);
+    vec2 id = floor(g);
+    float h = hc2(id + 0.5);
+    vec2 o = fract(g) - 0.5 - (vec2(fract(h * 13.7), fract(h * 71.3)) - 0.5) * 0.5;
+    float dot1 = smoothstep(0.17, 0.02, length(o)) * step(0.62, h);
+    col += mix(colA, vec3(1.0), 0.5) * dot1 * (0.12 + 0.25 * lv) * glow * (0.5 + 0.5 * sin(time * 1.3 + h * 40.0));
     return col;
+}
+
+// tube fi at point q (z: 0 far .. 1 near). Returns x = d, the signed distance to its centre line; y = its radius;
+// zw = the unit direction across the tube, in frame coordinates. along: the position along the tube (for the glint).
+vec4 tube(float fi, vec2 q, float z, out float along)
+{
+    float ang = (hc(fi * 11.3) - 0.5) * 1.9;                          // each tube at its own angle
+    float ca = cos(ang), sa = sin(ang);
+    vec2 r = vec2(ca * q.x + sa * q.y, -sa * q.x + ca * q.y);
+    float base = (hc(fi * 13.7) - 0.5) * 0.8;
+    float k1 = 1.6 + 1.4 * hc(fi * 3.1), k2 = 3.2 + 2.0 * hc(fi * 5.7);
+    float p1 = 6.2832 * hc(fi * 7.3), p2 = 6.2832 * hc(fi * 9.1);
+    float s1 = 0.4 + 0.4 * hc(fi * 2.3), s2 = 0.5 + 0.5 * hc(fi * 4.9);
+    float a1 = 0.10 + 0.12 * hc(fi * 1.7), a2 = 0.035;
+    float t = gT * mix(0.6, 1.0, z);
+    float y = a1 * sin(k1 * r.x + p1 + t * s1) + a2 * sin(k2 * r.x + p2 - t * s2);
+    float dy = a1 * k1 * cos(k1 * r.x + p1 + t * s1) + a2 * k2 * cos(k2 * r.x + p2 - t * s2);
+    float len = sqrt(1.0 + dy * dy);
+    float d = (r.y - base - y) / len;                                    // divide by the slope: distance across
+    vec2 nq = vec2(-dy, 1.0) / len;                                      // across, in the turned frame
+    vec2 across = vec2(ca * nq.x - sa * nq.y, sa * nq.x + ca * nq.y);
+    float rad = thick * (0.03 + 0.03 * hc(fi * 17.9)) * mix(0.55, 1.15, z) * (1.0 + 0.18 * gBass);
+    along = r.x;
+    return vec4(d, rad, across);
+}
+
+// the tubes behind tube n, at point q, simplified: lightly tinted, bright rims, the highlight line; no refraction of
+// their own. seen: the backdrop there. Returns the colour and its cover.
+vec4 backTubes(vec2 q, int n, vec3 seen)
+{
+    vec4 acc = vec4(0.0);
+    for (int i = 0; i < 12; i++)
+    {
+        if (i >= n) break;
+        float fi = float(i);
+        float along;
+        vec4 tb = tube(fi, q, (fi + 0.5) / cables, along);
+        float s = tb.x / tb.y;
+        if (abs(s) >= 1.0) continue;
+        float nz = sqrt(1.0 - s * s);
+        vec3 c = seen * vec3(0.8, 0.9, 1.0) * 0.8
+               + vec3(0.9, 0.95, 1.0) * (0.5 * pow(1.0 - nz, 3.0) + 0.6 * exp(-pow((s * sign(tb.w) - 0.55) / 0.08, 2.0)));
+        float a = smoothstep(1.0, 0.9, abs(s));
+        acc = vec4(mix(acc.rgb, c, a), max(acc.a, a));
+    }
+    return acc;
 }
 
 void main()
 {
     vec2 tc = vec2(texCoord.x, 1.0 - texCoord.y);
     vec2 p = (tc - 0.5) * vec2(aspect, 1.0);
-    float lv = clamp(level, 0.0, 1.5);
-    // the grid drifts slowly sideways; size is the distance between neighbours in frame heights
-    vec2 g = p / size + vec2(time * speed * 0.04, time * speed * 0.013);
-    vec4 cell = hexCell(g);
-    vec2 o = g - cell.xy;                                           // position in the cell, 1 = neighbour distance
-    // each ball breathes with the bass, by the spectrum band of its column: low bands left, high bands right
-    float band = spectrum(clamp(tc.x + (hash(cell.zw) - 0.5) * 0.15, 0.0, 1.0));
-    float rad = 0.44 + pulse * (0.055 * bass + 0.04 * band) + 0.006 * sin(time * 0.9 + hash(cell.zw) * 6.3);
-    rad = min(rad, 0.5);
-    float d = length(o) / rad;                                      // 0 at the centre, 1 at the rim
-    // the light: drifts slowly by itself, every ball's a little differently; the beat swings it
-    float ang = time * speed * 0.12 + 0.35 * beat + (hash(cell.zw + 9.0) - 0.5) * 0.5;
-    vec3 base = ballColor(cell.zw);
-    // warmer and brighter with the level: towards orange
-    base = mix(base, base * vec3(1.25, 0.95, 0.75) + vec3(0.06, 0.02, 0.0), 0.5 * min(lv, 1.0)) * (0.85 + 0.35 * lv);
+    for (int i = 0; i < 6; i++) gBand[i] = spectrum(float(i) / 5.0);
+    gBass = bass;
+    gLevel = clamp(level, 0.0, 1.5);
+    gT = time * speed + 0.3 * bass;
+    float lv = gLevel;
 
-    // between the balls: black, a faint warm glow from them (the gaps are not dead)
-    float gap = length(o) - rad;
-    vec3 col = vec3(0.012, 0.008, 0.007) + base * 0.06 * exp(-max(gap, 0.0) * 18.0);
-    float aa = fwidth(d) * 1.5;
-    float inside = smoothstep(1.0, 1.0 - aa, d);
-    if (inside > 0.0)
+    vec3 col = backdrop(p);
+    int n = int(cables);
+    vec3 L = normalize(vec3(-0.35, 0.8, 0.5));                             // the key light: above, a little left
+    vec3 H = normalize(L + vec3(0.0, 0.0, 1.0));                           // half way between it and the eye
+    for (int i = 0; i < 12; i++)
     {
-        vec2 xy = o / rad;
-        vec3 N = vec3(xy, sqrt(max(1.0 - dot(xy, xy), 0.0)));
-        vec3 R = reflect(vec3(0.0, 0.0, -1.0), N);
-        vec3 refl = env(R, ang, cell.xy);
-        vec3 L = keyDir(ang);
-        // the body: the ball's own colour, lit softly from the light side (wrapped: the shadow side is not black)
-        float wrap = pow(clamp(dot(N, L) * 0.5 + 0.5, 0.0, 1.0), 2.2);
-        vec3 body = base * (0.05 + 0.75 * wrap);
-        // glass: light enters on the lit side and comes out glowing on the far side (the ball works as a lens)
-        float lens = pow(clamp(dot(N.xy, -normalize(L.xy)), 0.0, 1.0), 1.5) * N.z;
-        body += base * base * lens * 0.55;
-        // fresnel: the rims mirror more and whiter, the face mirrors tinted by the ball's colour (polished, coloured)
-        float fres = 0.06 + 0.94 * pow(1.0 - N.z, 4.0);
-        vec3 ball = body + refl * mix(base * 1.1 + 0.15, vec3(1.0), fres) * shine * (0.55 + 0.6 * fres);
-        // the ball sits in its neighbours' shadow at its very rim: darker just inside the bright rim line
-        ball *= 0.7 + 0.3 * smoothstep(1.0, 0.9, d);
-        // the thin bright rim: the very edge mirrors the whole lit studio at a grazing angle
-        ball += vec3(1.0, 0.9, 0.8) * pow(1.0 - N.z, 7.0) * 0.45 * shine * (0.6 + 0.4 * wrap);
-        col = mix(col, ball, inside);
+        if (i >= n) break;
+        float fi = float(i);
+        float z = (fi + 0.5) / cables;                                     // 0 far .. 1 near
+        float along;
+        vec4 tb = tube(fi, p, z, along);
+        float d = tb.x, r = tb.y;
+        vec2 across = tb.zw;
+        float aa = fwidth(d) * 1.2;
+        // outside, on the side away from the light: a soft shadow, and in it a thin caustic (light the glass focused)
+        float outside = abs(d) - r;
+        if (outside > 0.0)
+        {
+            float away = max(-sign(d) * sign(across.y), 0.0);
+            col *= 1.0 - 0.3 * exp(-outside / (r * 0.7)) * away;
+            col += col * 0.8 * exp(-pow((outside - r * 0.4) / (r * 0.15), 2.0)) * away;
+        }
+        float cover = smoothstep(r + aa, r - aa, abs(d));
+        if (cover <= 0.0) continue;
+        float s = clamp(d / r, -1.0, 1.0);
+        float nz = sqrt(max(1.0 - s * s, 0.0));
+        // the lens: look at the far side of the centre line (flipped), magnified, stretched hard near the rims
+        float bendAmt = s * r * (1.0 + 1.3 * bend) + pow(s, 7.0) * r * 2.5 * bend;
+        vec2 centre = p - across * d;                                      // the point on the centre line
+        float disp = 0.07 * bend;                                       // dispersion: red bends least, blue most
+        vec2 qG = centre - across * bendAmt;
+        vec3 bR = backdrop(centre - across * bendAmt * (1.0 - disp));
+        vec3 bB = backdrop(centre - across * bendAmt * (1.0 + disp));
+        vec3 seen = vec3(bR.r, 0.5 * (bR.g + bB.g), bB.b);                 // two lookups; green halfway between
+        // the tubes behind this one, seen through it (bent the same way)
+        vec4 bt = backTubes(qG, i, seen);
+        seen = mix(seen, bt.rgb, bt.a);
+        // absorption: the path through the glass is longest in the middle: a whisper of cool tint there
+        vec3 body = seen * mix(vec3(1.0), vec3(0.82, 0.95, 1.0), 0.5 * nz) * 1.08;
+        // caustic: the round glass gathers the light from above into a soft bright band in its lower half
+        body += seen * 0.7 * exp(-pow((s * -sign(across.y) - 0.55) / 0.18, 2.0));
+        // Fresnel (Schlick): 4 % mirror face-on, all mirror at the rim. It mirrors a dark room lit from above
+        vec3 N = normalize(vec3(across * s, nz));
+        float F = 0.04 + 0.96 * pow(1.0 - nz, 5.0);
+        vec3 env = mix(bg * 2.0, vec3(0.75, 0.82, 0.95), smoothstep(-0.2, 0.8, N.y)) + (colA + colB) * 0.15 * glow;
+        vec3 glassCol = mix(body, env, F);
+        // a dark line just inside the rim: there the glass bends the view so far it sees only the dark edge of the room
+        glassCol *= 1.0 - 0.55 * exp(-pow((abs(s) - 0.9) / 0.05, 2.0));
+        // the sharp white highlight (the key light mirrored on the round surface), a thin back light on the lower rim
+        float spec = pow(max(dot(N, H), 0.0), 90.0);
+        float rim = pow(max(dot(N, normalize(vec3(0.4, -0.7, 0.2))), 0.0), 12.0);
+        // the glint: on a beat a bright spot runs along every second tube, soft, gone after half a second
+        float gpos = mix(-1.1, 1.1, 1.0 - beat) * aspect * 0.5 + (hc(fi * 31.7) - 0.5) * 0.3;
+        float glint = beat * step(0.5, hc(fi * 41.3)) * exp(-pow((along - gpos) / 0.12, 2.0));
+        glassCol += vec3(1.0) * spec * (1.6 + 1.2 * glint) + vec3(0.85, 0.92, 1.0) * rim * (0.5 + 0.3 * lv);
+        glassCol += mix(colA, vec3(1.0), 0.6) * glint * (0.35 * nz + 0.8 * F);
+        // far tubes sit a little in the haze of the room
+        glassCol = mix(glassCol, col, 0.25 * (1.0 - z));
+        col = mix(col, glassCol, cover);
     }
-    col = col / (1.0 + 0.2 * max(col - 0.9, 0.0));
+    col = col / (1.0 + 0.7 * max(col - 0.6, 0.0));                         // a soft shoulder: loud light stays coloured
     outColor = vec4(finish(col, p, 0.5), 1.0);
 }`;
 
@@ -320,33 +271,17 @@ export const LOOKS: Look[] = [
   {
     name: "16s-glass-cables",
     title: "16s · Glass cables",
-    intro: `After a Blender loop of glass cables: translucent tubes swirl and cross through a deep navy room in long waves; some carry electric-blue light inside.
-      Each tube is round glass: it bends the background a little, has dark rims and a sharp white highlight along its top. Far ones are thinner, darker and softer.
-      Beats send bright pulses running along the lit tubes, the level brightens their light, the bass sways the waves. In silence they drift slowly.`,
+    intro: `After a Blender loop of glass tubes: thick, clear glass cables swirl through a dark room full of soft coloured light (mint, violet, coral) and small bokeh dots.
+      The glass is clear: you see the room through every tube, but magnified, flipped and split into colour fringes, with bright rims, a sharp white highlight and a soft caustic below. Tubes in front bend the ones behind.
+      The light blobs follow the spectrum and glow with the level, the bass swells the tubes, a beat sends a soft glint along every second tube. In silence the tubes and the light drift slowly.`,
     frag: CABLES_FRAG,
-    values: { cables: 14, thick: 1.2, sway: 1.0, speed: 0.5, glow: 1.2, ...vec3("light", [0.15, 0.45, 1.0]), ...vec3("glass", [0.45, 0.6, 0.95]), ...vec3("bg", [0.012, 0.02, 0.07]) },
+    values: { cables: 7, thick: 1.0, speed: 0.5, bend: 1.0, glow: 1.0, ...vec3("colA", [0.3, 0.95, 0.72]), ...vec3("colB", [0.5, 0.3, 0.95]), ...vec3("colC", SAND.coral), ...vec3("bg", [0.012, 0.014, 0.04]) },
     notes: {
-      audio: "beat: pulses of light flare along the lit cables. level: their inner light brightens. bass: the waves swing wider and move on.",
-      shader: `Open Fragment Code: wave() is a cable's centre line (two sines) and its slope; main() loops over the cables from far to near.
-        For each: d = distance across the cable, s = d / radius = where on the round cross-section; from s the normal N,
-        then refraction (backdrop() sampled off by N), the light inside (strongest at s = 0), dark rims (fresnel) and the highlight (spec).
-        cables (how many), thick, sway (wave height), speed, glow and the colours light, glass, bg are SEL controls.`,
-    },
-    still: 60,
-  },
-  {
-    name: "16t-glass-spheres",
-    title: "16t · Glass spheres",
-    intro: `After a Blender render of polished balls: big glossy spheres in copper, rose, orange and red-brown, packed in a hexagonal grid and cut off by the frame.
-      Each one mirrors a soft studio window on one side, dark on the other, with a bright thin rim and the colours of its neighbours at its edge.
-      The bass makes them swell, each by the spectrum band of its column; a beat swings the reflected light; the level warms the colours. In silence the light drifts slowly.`,
-    frag: SPHERES_FRAG,
-    values: { size: 0.36, pulse: 0.6, speed: 0.5, shine: 1.0, ...vec3("colA", [0.85, 0.45, 0.25]), ...vec3("colB", [0.95, 0.5, 0.55]), ...vec3("colC", [1.0, 0.5, 0.15]), ...vec3("colD", [0.45, 0.12, 0.08]) },
-    notes: {
-      audio: "bass: the balls swell, each by the spectrum band of its column (low left, high right). beat: the reflected window swings. level: warmer, brighter colours.",
-      shader: `Open Fragment Code: hexCell() finds the nearest ball centre (two shifted square grids); main() turns the position on the ball into a normal N,
-        mirrors the view on it (reflect) and asks env() what the mirror sees: a soft window, a small hard light (the rim line), the neighbours' colours at the horizon.
-        The ball's colour tints the reflection; fresnel makes the rims whiter. size (ball distance in frame heights), pulse, speed, shine and four colours are SEL controls.`,
+      audio: "spectrum: each light blob behind the glass is one band, it grows and brightens with it. level: the whole room glows brighter. bass: the tubes swell and move on. beat: a soft glint runs along every second tube.",
+      shader: `Open Fragment Code: backdrop() is the room (six blobs, bokeh dots); tube() gives a tube's distance d, radius and the direction across it;
+        main() draws the tubes far to near: s = d / radius, the lens (backdrop() looked up on the far side of the centre line, twice: red and blue bend differently),
+        backTubes() (the tubes behind, bent the same way), then Fresnel, the dark inner rim line, the highlight (spec), the rim light and the glint.
+        cables (how many), thick, speed, bend (how strongly the glass bends), glow (how bright the room is) and the colours colA, colB, colC, bg are SEL controls.`,
     },
     still: 60,
   },

@@ -646,13 +646,13 @@ function audioLevel(): Lesson {
   const seq = start(L, { clear: [0.02, 0.02, 0.06] });
   L.part("The level: gain and Smooth", `
     gain: the SEL control: how much the level counts. Set it at the sound check, with the real PA, not in the office.
-    Smooth: Inc factor 1.5 = follows a rise almost at once; Dec factor 12 = falls back slowly. (Higher factor = slower.)
+    Smooth: it follows a rise almost at once (1.5) and falls back slowly (12). Higher factor = slower. Careful: in cables the two names are swapped: Dec factor sets the rise, Inc factor the fall.
     VizNumber shows the level in the editor; MapRange turns it into a size.`);
   const an = audio(L, [seq, "trigger 0"], { "FFT size": 1024, Smoothing: 0.5 });
   const gain = L.number("gain", 4, [0, 20]);
   const amp = L.op("Ops.Math.Multiply");
   L.link(an, "Average Volume", amp, "number1").link(gain, "Value", amp, "number2");
-  const smooth = L.op("Ops.Anim.Smooth", { "Separate inc/dec": true, "Inc factor": 1.5, "Dec factor": 12 });
+  const smooth = L.op("Ops.Anim.Smooth", { "Separate inc/dec": true, "Inc factor": 12, "Dec factor": 1.5 });
   L.link(an, "Trigger Out", smooth, "Update").link(amp, "result", smooth, "Value");
   L.at(1, 5);
   const size = L.op("Ops.Math.MapRange", { "old min": 0, "old max": 1, "new min": 0.35, "new max": 1.4 });
@@ -700,7 +700,7 @@ function bassAndBeat(): Lesson {
   const dim = L.op("Ops.Math.Multiply", { number2: 0.18 });
   L.link(env, "result", dim, "number1").link(dim, "result", wash.m, "a");
   L.part("Bass ring, hi-hat dot", "The ring breathes with the bass (fast rise, slower fall); the dot in the middle flickers with the highs.");
-  const bsm = L.op("Ops.Anim.Smooth", { "Separate inc/dec": true, "Inc factor": 1, "Dec factor": 6 });
+  const bsm = L.op("Ops.Anim.Smooth", { "Separate inc/dec": true, "Inc factor": 6, "Dec factor": 1 });
   L.link(layers, "trigger 1", bsm, "Update").link(bass, "result", bsm, "Value");
   const radius = L.op("Ops.Math.MapRange", { "new min": 0.5, "new max": 1.5 });
   L.link(bsm, "Result", radius, "value");
@@ -1166,7 +1166,7 @@ function logoDots(): Lesson {
   const an = audio(L, [seq, "trigger 0"], { "FFT size": 1024, Smoothing: 0.3 });
   const raw = L.op("Ops.Array.ArrayGetNumber", { index: 2 });
   const norm = L.op("Ops.Math.Multiply", { number2: 1 / 255 });
-  const bass = L.op("Ops.Anim.Smooth", { "Separate inc/dec": true, "Inc factor": 1, "Dec factor": 8 });
+  const bass = L.op("Ops.Anim.Smooth", { "Separate inc/dec": true, "Inc factor": 8, "Dec factor": 1 });
   L.link(an, "FFT Array", raw, "array").link(raw, "value", norm, "number1").link(an, "Trigger Out", bass, "Update").link(norm, "result", bass, "Value");
   L.part("Two logos", "Their alpha is all the shader uses: the shape. Colours come from colA / colB (SEL), so any logo works on the dark: pick other images in SEL.");
   const a = logoTexture(L, LOGO, "neoscon.png");
@@ -1377,7 +1377,7 @@ function loudness(L: Lesson, seq: string): string {
   const gain = L.number("gain", 4, [0, 20]);
   const amp = L.op("Ops.Math.Multiply");
   L.link(an, "Average Volume", amp, "number1").link(gain, "Value", amp, "number2");
-  const smooth = L.op("Ops.Anim.Smooth", { "Separate inc/dec": true, "Inc factor": 1.5, "Dec factor": 12 });
+  const smooth = L.op("Ops.Anim.Smooth", { "Separate inc/dec": true, "Inc factor": 12, "Dec factor": 1.5 });
   L.link(an, "Trigger Out", smooth, "Update").link(amp, "result", smooth, "Value");
   return smooth;
 }
@@ -3079,14 +3079,17 @@ function sound(L: Lesson, trigger: [string, string]) {
   const gain = L.number("gain", 4, [0, 20]);
   const amp = L.op("Ops.Math.Multiply");
   L.link(an, "Average Volume", amp, "number1").link(gain, "Value", amp, "number2");
-  const level = L.op("Ops.Anim.Smooth", { "Separate inc/dec": true, "Inc factor": 1.5, "Dec factor": 12 });
+  const level = L.op("Ops.Anim.Smooth", { "Separate inc/dec": true, "Inc factor": 12, "Dec factor": 1.5 });
   L.link(each, "trigger 0", level, "Update").link(amp, "result", level, "Value");
   // the bass (~100 Hz, 0..1): fast up, down in about 0.3 s
   const bassRaw = L.op("Ops.Array.ArrayGetNumber", { index: 2 });
   const bassNow = L.op("Ops.Math.Divide", { number2: 255 });
   L.link(an, "FFT Array", bassRaw, "array").link(bassRaw, "value", bassNow, "number1");
-  const bass = L.op("Ops.Anim.Smooth", { "Separate inc/dec": true, "Inc factor": 1, "Dec factor": 5 });
+  const bass = L.op("Ops.Anim.Smooth", { "Separate inc/dec": true, "Inc factor": 5, "Dec factor": 1 });
   L.link(each, "trigger 1", bass, "Update").link(bassNow, "result", bass, "Value");
+  // the energy: the level over a longer stretch, rising in ~3 s, falling back in ~8 s (for looks that build up)
+  const energy = L.op("Ops.Anim.Smooth", { "Separate inc/dec": true, "Inc factor": 400, "Dec factor": 150 });
+  L.link(level, "Next", energy, "Update").link(level, "Result", energy, "Value");
   // the beat: lesson 07 (the bass above its own average + threshold), as an envelope 1 -> 0 in 0.5 s
   const avg = L.op("Ops.Anim.Smooth", { "Inc factor": 30 });
   L.link(each, "trigger 2", avg, "Update").link(bassNow, "result", avg, "Value");
@@ -3106,7 +3109,7 @@ function sound(L: Lesson, trigger: [string, string]) {
   // the spectrum as a texture (lesson 08): 512 raw values, scaled in the shader
   const fft = L.op("Ops.Gl.ArrayToTexture_v2", { "Source Structure": "MONO", Size: "Row", Filter: "linear" });
   L.link(an, "FFT Array", fft, "array").link(each, "trigger 4", fft, "Update");
-  return { level: [level, "Result"], bass: [bass, "Result"], beat: [beat, "Result"], fft: [fft, "Texture out"] } as Record<string, [string, string]>;
+  return { level: [level, "Result"], energy: [energy, "Result"], bass: [bass, "Result"], beat: [beat, "Result"], fft: [fft, "Texture out"] } as Record<string, [string, string]>;
 }
 
 /** A look from tools/tutorial-looks as a patch: the sound, the logo and text (if it has a mark), the shader. */
@@ -3133,6 +3136,11 @@ function audioLook(look: Look): Lesson {
     inputs.logoAspect = [logo, "Aspect Ratio"];
     inputs.textTex = [tt, "texture"];
     inputs.textAspect = [tt, "Aspect"];
+  }
+  for (const [name, file] of Object.entries(look.images ?? {})) {
+    const tex = logoTexture(L, join(root, "tools/tutorial-looks/assets", file), file);
+    inputs[name] = [tex, "Texture"];
+    inputs[`${name}Aspect`] = [tex, "Aspect Ratio"];
   }
   L.part("The shader", look.notes.shader);
   const info = L.op("Ops.Gl.CanvasInfo");

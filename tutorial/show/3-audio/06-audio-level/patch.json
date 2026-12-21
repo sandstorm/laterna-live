@@ -84,7 +84,7 @@
    "uiAttribs": {
     "translate": {
      "x": 50,
-     "y": 1152
+     "y": 1204
     }
    }
   },
@@ -127,7 +127,7 @@
    "uiAttribs": {
     "translate": {
      "x": 50,
-     "y": 1262
+     "y": 1314
     }
    }
   },
@@ -148,7 +148,7 @@
    "uiAttribs": {
     "translate": {
      "x": 390,
-     "y": 1152
+     "y": 1204
     },
     "title": "gain  range 0 20"
    }
@@ -166,7 +166,7 @@
    "uiAttribs": {
     "translate": {
      "x": 430,
-     "y": 1262
+     "y": 1314
     }
    }
   },
@@ -201,7 +201,7 @@
    "uiAttribs": {
     "translate": {
      "x": 240,
-     "y": 1372
+     "y": 1424
     }
    }
   },
@@ -215,11 +215,11 @@
     },
     {
      "name": "Inc factor",
-     "value": 1.5
+     "value": 12
     },
     {
      "name": "Dec factor",
-     "value": 12
+     "value": 1.5
     },
     {
      "name": "Update",
@@ -248,7 +248,7 @@
    "uiAttribs": {
     "translate": {
      "x": 145,
-     "y": 1482
+     "y": 1534
     }
    }
   },
@@ -288,7 +288,7 @@
    "uiAttribs": {
     "translate": {
      "x": 145,
-     "y": 1592
+     "y": 1644
     }
    }
   },
@@ -312,7 +312,7 @@
    "uiAttribs": {
     "translate": {
      "x": 485,
-     "y": 1592
+     "y": 1644
     }
    }
   },
@@ -336,7 +336,7 @@
    "uiAttribs": {
     "translate": {
      "x": 50,
-     "y": 2020
+     "y": 2072
     }
    }
   },
@@ -371,7 +371,7 @@
    "uiAttribs": {
     "translate": {
      "x": 50,
-     "y": 2130
+     "y": 2182
     }
    }
   },
@@ -411,7 +411,7 @@
    "uiAttribs": {
     "translate": {
      "x": 50,
-     "y": 2240
+     "y": 2292
     }
    }
   },
@@ -443,7 +443,7 @@
    "uiAttribs": {
     "translate": {
      "x": 50,
-     "y": 2350
+     "y": 2402
     }
    }
   },
@@ -478,7 +478,7 @@
    "uiAttribs": {
     "translate": {
      "x": 390,
-     "y": 2130
+     "y": 2182
     }
    }
   },
@@ -518,7 +518,7 @@
    "uiAttribs": {
     "translate": {
      "x": 390,
-     "y": 2240
+     "y": 2292
     }
    }
   },
@@ -550,7 +550,7 @@
    "uiAttribs": {
     "translate": {
      "x": 390,
-     "y": 2350
+     "y": 2402
     }
    }
   },
@@ -585,7 +585,7 @@
    "uiAttribs": {
     "translate": {
      "x": 730,
-     "y": 2130
+     "y": 2182
     }
    }
   },
@@ -625,7 +625,7 @@
    "uiAttribs": {
     "translate": {
      "x": 730,
-     "y": 2240
+     "y": 2292
     }
    }
   },
@@ -661,7 +661,7 @@
    "uiAttribs": {
     "translate": {
      "x": 730,
-     "y": 2350
+     "y": 2402
     }
    }
   },
@@ -721,7 +721,7 @@
     },
     {
      "name": "text",
-     "value": "gain: the SEL control: how much the level counts. Set it at the\nsound check, with the real PA, not in the office.\nSmooth: Inc factor 1.5 = follows a rise almost at once; Dec\nfactor 12 = falls back slowly. (Higher factor = slower.)\nVizNumber shows the level in the editor; MapRange turns it into\na size."
+     "value": "gain: the SEL control: how much the level counts. Set it at the\nsound check, with the real PA, not in the office.\nSmooth: it follows a rise almost at once (1.5) and falls back\nslowly (12). Higher factor = slower. Careful: in cables the two\nnames are swapped: Dec factor sets the rise, Inc factor the\nfall.\nVizNumber shows the level in the editor; MapRange turns it into\na size."
     }
    ],
    "portsOut": [],
@@ -752,7 +752,7 @@
     "title": "",
     "area": {
      "w": 835,
-     "h": 846,
+     "h": 898,
      "id": "area1"
     }
    }
@@ -774,7 +774,7 @@
    "uiAttribs": {
     "translate": {
      "x": 50,
-     "y": 1832
+     "y": 1884
     }
    }
   },
@@ -791,7 +791,7 @@
    "uiAttribs": {
     "translate": {
      "x": 0,
-     "y": 1782
+     "y": 1834
     },
     "hasArea": true,
     "comment_title": " ",

@@ -12,7 +12,7 @@ A circle, its halo and a thin yellow diamond (the neos.io colours) that grow wit
 
 ```
 AudioInput_v3 ─Audio Out→ AudioAnalyzer_v2  (triggered every frame from the Sequence)
-AudioAnalyzer Average Volume × gain (VarSetNumber "gain" = 4) → Smooth (separate inc/dec: 1.5 up, 12 down)
+AudioAnalyzer Average Volume × gain (VarSetNumber "gain" = 4) → Smooth (separate inc/dec: Dec factor 1.5, Inc factor 12)
 Smooth result → MapRange (0…1 → 0.35…1.4) → scale of halo, core and diamond;  → VizNumber (to see the value)
 ```
 
@@ -22,6 +22,8 @@ Smooth result → MapRange (0…1 → 0.35…1.4) → scale of halo, core and di
   Array` the spectrum (lesson 07), `Waveform Array` the wave.
 - **Smooth** follows a value gradually. With `Separate inc/dec` it rises and falls at different speeds: the factor
   is how slow (higher = slower). Fast up, slow down is what our eyes expect from light. A lamp flares and glows out.
+  Careful: in cables the names are swapped: `Dec factor` sets how fast it rises, `Inc factor` how fast it falls (the code
+  divides a rise by the Dec factor). Here Dec factor 1.5 (up almost at once), Inc factor 12 (down slowly).
 - **VizNumber** shows a number on the op in the editor: indispensable when tuning audio.
 
 ## Gain
@@ -40,7 +42,7 @@ whole spectrum with array ops every frame does cost CPU: send the array to the G
 
 - Watch the VizNumber in the editor while you clap, talk and play music.
 - Set Inc factor and Dec factor both to 1: the circle jitters with every syllable, too nervous.
-- Set Dec factor to 40: it hangs on after every loud moment, like a VU meter with a long release.
+- Set Inc factor to 40: it hangs on after every loud moment, like a VU meter with a long release.
 
 ## Show notes
 
