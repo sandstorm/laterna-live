@@ -1965,6 +1965,9 @@ function fromHex(hex, alpha) {
   const channel = (at) => parseInt(hex.slice(at, at + 2), 16) / 255;
   return [channel(1), channel(3), channel(5), alpha ?? 1];
 }
+function isLight(color) {
+  return 0.299 * color[0] + 0.587 * color[1] + 0.114 * color[2] > 0.55;
+}
 function formatValue(v) {
   if (Math.abs(v) >= 100) return v.toFixed(0);
   if (Math.abs(v) >= 10) return v.toFixed(1);
@@ -3008,21 +3011,26 @@ function colorControl(scene, param, send2) {
   let alpha = 1;
   let dragging2 = false;
   const valueText = html2`<span class="v"></span>`;
+  const show = (color) => {
+    valueText.textContent = field.value = toHex(color);
+    head.style.background = field.value;
+    head.classList.toggle("light", isLight(color));
+  };
   const picked = () => {
-    valueText.textContent = field.value;
+    show(fromHex(field.value));
     send2(fromHex(field.value, alpha));
   };
   const turned = (pos) => sendSoon(scene.id + "\n" + param.name, onScene(scene.id, { do: "hue", name: param.name, pos }));
   const hue = fader(0, 1, 0, turned, (holding) => dragging2 = holding, classes("hue", animated && "off"));
   const field = html2`<input type="color" title="any colour" disabled=${animated} oninput=${picked} ${whileEditing(param.name)}>`;
+  const head = html2`<label class="chead"><b title=${param.label}>${param.label}</b>${valueText}${field}</label>`;
   const box = html2`<div class=${classes("ctrl vert", animated && "animated")} data-name=${param.name}>
-    <b title=${param.label}>${param.label}</b>${valueText}${beatButton(scene, param)}${hue}<span class="fn"></span>${field}
+    ${head}${beatButton(scene, param)}${hue}<span class="fn"></span>
   </div>`;
   return asControl(box, (value, huePos) => {
     if (!Array.isArray(value)) return;
     alpha = value[3] ?? 1;
-    field.value = toHex(value);
-    valueText.textContent = field.value;
+    show(value);
     if (!dragging2 && huePos != null) hue.show(huePos);
   });
 }

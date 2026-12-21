@@ -22,6 +22,11 @@ export function fromHex(hex: string, alpha?: number): Color {
   const channel = (at: number) => parseInt(hex.slice(at, at + 2), 16) / 255;
   return [channel(1), channel(3), channel(5), alpha ?? 1];
 }
+/** Dark text reads better on the colour than white. */
+export function isLight(color: number[]): boolean {
+  return 0.299 * color[0] + 0.587 * color[1] + 0.114 * color[2] > 0.55;
+}
+
 /** A value with as many decimals as it needs to show (2 below 10, 1 below 100). */
 export function formatValue(v: number): string {
   if (Math.abs(v) >= 100) return v.toFixed(0);
