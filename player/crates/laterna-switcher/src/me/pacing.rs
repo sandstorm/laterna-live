@@ -126,13 +126,13 @@ impl Pacing {
     }
 
     /// The time since the last frame, and the frames missed since: the display's refreshes without a new picture where
-    /// they are known, else a frame later than 1.5 periods.
+    /// they are known and count, else a frame later than 1.5 periods.
     pub fn since_last(&mut self, window: Option<&OutSurface>) -> (Duration, u32) {
         let dt = self.last.elapsed();
         self.last = Instant::now();
         let pace = self.pace(window);
         let refreshes_missed = std::mem::take(&mut self.refreshes_missed);
-        let missed = if self.waited_for_refresh {
+        let missed = if self.waited_for_refresh && self.refreshes_count(window.map_or(0.0, OutSurface::hz)) {
             refreshes_missed
         } else if dt > pace.mul_f64(1.5) {
             ((dt.as_secs_f64() / pace.as_secs_f64()).round() as u32).saturating_sub(1).max(1)
@@ -140,6 +140,12 @@ impl Pacing {
             0
         };
         (dt, missed)
+    }
+
+    /// Whether a refresh (of a display with `hz`) without a new picture is a missed frame. Not for a follower whose frames the
+    /// display does not fit: at 50 fps, 20 of 120 refreshes a second are always left over, and no frame is late.
+    fn refreshes_count(&self, hz: f64) -> bool {
+        self.clock_role == ClockRole::Leader || refreshes(hz, self.target_rate).is_some()
     }
 
     /// The output window's display sets this ME's pace (its swap waits for the refresh).
@@ -287,6 +293,15 @@ mod tests {
         assert_eq!(refreshes(59.94, r(60)), Some(1));
         assert_eq!(refreshes(120.0, r(60)), Some(2));
         assert_eq!(refreshes(60.0, r(50)), None);
+    }
+
+    #[test]
+    fn refreshes_left_over_are_no_missed_frames() {
+        let pacing = |role| Pacing::new(Default::default(), role, r(50), None, true);
+        assert!(!pacing(ClockRole::Follower).refreshes_count(120.0));
+        assert!(!pacing(ClockRole::Follower).refreshes_count(60.0));
+        assert!(pacing(ClockRole::Follower).refreshes_count(100.0));
+        assert!(pacing(ClockRole::Leader).refreshes_count(120.0), "the display sets its pace");
     }
 
     #[test]
