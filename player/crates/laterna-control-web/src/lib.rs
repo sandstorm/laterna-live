@@ -9,9 +9,11 @@ mod ask;
 mod http;
 mod images;
 pub mod messages;
+mod pairing;
 mod pin;
 mod routes;
 mod server;
+mod show_folder;
 mod socket;
 pub mod typescript;
 mod ui_files;
@@ -25,6 +27,7 @@ use tiny_http::Request;
 pub use address::port_free;
 pub use pin::{persistent_pin, random_pin};
 pub use server::start;
+pub use show_folder::{FoundShow, ShowFiles, ShowFolder};
 
 /// Answers a request it knows, else hands it back.
 pub type Fallback = Box<dyn Fn(Request) -> Option<Request> + Send + Sync>;
@@ -44,4 +47,6 @@ pub struct Config {
     pub syphon: bool,
     /// Setup's changes are saved (there is a show.json)
     pub saves: bool,
+    /// the show's folder and the others there are, for Setup
+    pub folder: Box<dyn ShowFolder>,
 }

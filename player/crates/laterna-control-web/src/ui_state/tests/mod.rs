@@ -16,6 +16,8 @@ use laterna_core::show::settings::{AlwaysOnTop, AutoRestart, EditorReload, Trans
 use laterna_core::show::state::{Animation, BeatSettings, Role, SceneControls, SceneLook, ShowState, Values};
 use serde_json::{Value, json};
 
+mod show_setup;
+
 use super::health::{health, timing};
 use super::*;
 use crate::images::ImageLibrary;

@@ -17,3 +17,4 @@ tiny_http = "0.12" # the pages
 tungstenite = { version = "0.24", default-features = false, features = ["handshake"] } # the control page's WebSocket
 percent-encoding = "2.3.2" # query values
 libc = "0.2" # the machine's name on the LAN
+qrcode = { version = "0.15.0", default-features = false, features = ["svg"] }

@@ -1,18 +1,37 @@
-//! MEs added or removed in Setup: they go into show.json (laterna-core's `ConfigStore`) and the switcher
-//! starts again with them (the windows, the multiview and the controller hang on the number of MEs). If it does not
-//! start with the new ones, it goes back to the old show.json. Other changes to an ME (name, size, keys, frame rate)
-//! the switcher makes in place.
+//! Starting again as another process: MEs added or removed in Setup (they are in show.json by then; the windows, the
+//! multiview and the controller hang on their number), or another show opened. What does not start is taken back: the old
+//! show.json, or the show before. Other changes to an ME (name, size, keys, frame rate) the switcher makes in place.
 
+use std::ffi::OsString;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
+
+use laterna_core::ports::ConfigStore;
+use parking_lot::Mutex;
 
 /// Set when `run` ended to start again (read by `after`).
 static AGAIN: AtomicBool = AtomicBool::new(false);
-/// The MEs run: an error from here on is not one of their setup.
+/// The MEs run: an error from here on is not one of the start.
 static STARTED: AtomicBool = AtomicBool::new(false);
-/// In the environment of a switcher that was started again: a failed start takes back show.json.
+/// Another show was asked for.
+static OPENING: Mutex<Option<Opening>> = Mutex::new(None);
+/// In the environment of a switcher that was started again: what does not start is taken back.
 const TRIAL: &str = "LATERNA_TRIAL_START";
-/// ... and what the one after that says.
+/// ... what the one after that says,
 const NOTE: &str = "LATERNA_START_NOTE";
+/// ... the show's folder, instead of the one in the arguments,
+const SHOW: &str = "LATERNA_SHOW";
+/// ... and the show to go back to when that one does not start.
+const SHOW_BEFORE: &str = "LATERNA_SHOW_BEFORE";
+
+/// Another show instead of the running one.
+struct Opening {
+    show: PathBuf,
+    before: PathBuf,
+}
+
+/// The environment of the next start: what is set, what is not there any more.
+type Changes = Vec<(&'static str, Option<OsString>)>;
 
 /// `run` ends now, to start again.
 pub fn again() {
@@ -29,37 +48,105 @@ pub fn note() -> Option<String> {
     std::env::var(NOTE).ok()
 }
 
+/// The show to run: the one opened in Setup, else `from_arguments`.
+pub fn show(from_arguments: PathBuf) -> PathBuf {
+    std::env::var_os(SHOW).map_or(from_arguments, PathBuf::from)
+}
+
+/// The show in `show` instead of the one in `before` (both absolute): the main loop ends (`wants_another_show`).
+pub fn open_show(show: &Path, before: &Path) {
+    *OPENING.lock() = Some(Opening { show: show.into(), before: before.into() });
+}
+
+pub fn wants_another_show() -> bool {
+    OPENING.lock().is_some()
+}
+
+/// The next start, as it was asked for: another show, or this one with other MEs.
+fn next_start(opening: Option<&Opening>) -> Changes {
+    let mut changes: Changes = vec![(TRIAL, Some("1".into())), (NOTE, None), (SHOW_BEFORE, opening.map(|o| o.before.clone().into()))];
+    changes.extend(opening.map(|o| (SHOW, Some(o.show.clone().into()))));
+    changes
+}
+
+/// Back to the show `before`, as the one opened instead did not start.
+fn back_to(before: OsString, error: &str) -> (String, Changes) {
+    let note = format!("the other show did not start ({}); this is the one from before", error);
+    let changes = vec![(SHOW, Some(before)), (SHOW_BEFORE, None), (TRIAL, None), (NOTE, Some(note.clone().into()))];
+    (note, changes)
+}
+
 /// This process becomes a new switcher with the same arguments (and the same terminal). Returns only if that fails.
-fn start(env: (&str, &str), without: &str) -> String {
+fn start(changes: Changes) -> String {
     use std::os::unix::process::CommandExt;
-    match std::env::current_exe() {
-        Ok(exe) => format!("could not start again: {}", std::process::Command::new(exe).args(std::env::args_os().skip(1)).env(env.0, env.1).env_remove(without).exec()),
-        Err(e) => format!("could not start again: {}", e),
+    let exe = match std::env::current_exe() {
+        Ok(exe) => exe,
+        Err(e) => return format!("could not start again: {}", e),
+    };
+    let mut command = std::process::Command::new(exe);
+    command.args(std::env::args_os().skip(1));
+    for (name, value) in changes {
+        match value {
+            Some(value) => command.env(name, value),
+            None => command.env_remove(name),
+        };
     }
+    format!("could not start again: {}", command.exec())
 }
 
 /// When quitting hangs: start again all the same, if that was the point of it.
 pub fn start_again_if_asked() {
     if AGAIN.load(Ordering::Relaxed) {
-        eprintln!("{}", start((TRIAL, "1"), NOTE));
+        eprintln!("{}", start(next_start(OPENING.lock().as_ref())));
     }
 }
 
-/// After `run`: starts again if it was asked to. If this start was with new MEs and they did not come up: the old
-/// show.json again, and a start with that.
-pub fn after(r: Result<(), String>, config: Option<&dyn laterna_core::ports::ConfigStore>) -> Result<(), String> {
+/// After `run`: starts again if it was asked to. If this start was with another show or new MEs and did not come up: the
+/// show before or the old show.json, and a start with that.
+pub fn after(r: Result<(), String>, config: Option<&dyn ConfigStore>) -> Result<(), String> {
     match r {
-        Ok(()) if AGAIN.load(Ordering::Relaxed) => Err(start((TRIAL, "1"), NOTE)),
+        Ok(()) if AGAIN.load(Ordering::Relaxed) => Err(start(next_start(OPENING.lock().as_ref()))),
         Err(e) if !STARTED.load(Ordering::Relaxed) && std::env::var_os(TRIAL).is_some() => {
+            if let Some(before) = std::env::var_os(SHOW_BEFORE) {
+                let (note, changes) = back_to(before, &e);
+                eprintln!("{}", note);
+                return Err(start(changes));
+            }
             let Some(config) = config else { return Err(e) };
             if !config.take_back().map_err(|x| format!("{} (and the old show.json did not come back: {})", e, x))? {
                 return Err(e);
             }
             let note = format!("the new MEs did not start ({}); the MEs are as before", e);
             eprintln!("{}", note);
-            Err(start((NOTE, &note), TRIAL))
+            Err(start(vec![(NOTE, Some(note.into())), (TRIAL, None)]))
         }
         r => r,
     }
 }
 
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn value(changes: &Changes, name: &str) -> Option<Option<String>> {
+        changes.iter().find(|(n, _)| *n == name).map(|(_, value)| value.as_ref().map(|v| v.to_string_lossy().into_owned()))
+    }
+
+    /// Another show is tried, with the way back; new MEs stay with the show there is, and forget an earlier way back.
+    #[test]
+    fn the_next_start() {
+        let other = next_start(Some(&Opening { show: "/shows/b".into(), before: "/shows/a".into() }));
+        assert_eq!((value(&other, SHOW), value(&other, SHOW_BEFORE)), (Some(Some("/shows/b".into())), Some(Some("/shows/a".into()))));
+        assert_eq!((value(&other, TRIAL), value(&other, NOTE)), (Some(Some("1".into())), Some(None)));
+        let mes = next_start(None);
+        assert_eq!((value(&mes, SHOW), value(&mes, SHOW_BEFORE)), (None, Some(None)), "the folder stays as it is");
+    }
+
+    /// The show before is no trial: if that does not start either, the program ends and says why.
+    #[test]
+    fn the_way_back() {
+        let (note, changes) = back_to("/shows/a".into(), "no MEs");
+        assert!(note.contains("no MEs"));
+        assert_eq!((value(&changes, SHOW), value(&changes, TRIAL), value(&changes, SHOW_BEFORE)), (Some(Some("/shows/a".into())), Some(None), Some(None)));
+    }
+}

@@ -26,14 +26,21 @@ pub fn measure_settings(each: u64, only: Vec<String>, out: Option<PathBuf>) -> M
     (measure::Settings { each, only }, out)
 }
 
-/// The switcher: the MEs of <dir>/show.json, or one ME over a folder; `measure`: `laterna measure`.
+/// The switcher: the show in `dir`, or the one opened in Setup since (restart.rs); `measure`: `laterna measure`.
 pub fn run(dir: PathBuf, f: &SwitcherArgs, measure: Option<Measure>) -> Result<(), String> {
+    let dir = restart::show(dir);
+    let config = config_store(&dir);
+    restart::after(run_show(dir, config.clone(), f, measure), config.as_deref())
+}
+
+/// The MEs of <root>/show.json (`config`), or one ME over a folder.
+fn run_show(root: PathBuf, config: Option<Arc<dyn ConfigStore>>, f: &SwitcherArgs, measure: Option<Measure>) -> Result<(), String> {
     let env = env(f.seed);
     if let Some(spec) = &f.audio_in {
         let _ = audio::SPEC.set(spec.clone());
     }
-    let (root, config, show_config) = show_config(dir, f)?;
-    let surfaces = surfaces::Settings {
+    let show_config = config.as_ref().map_or_else(|| folder_show(&root, f), |config| config.read())?;
+    let mut surfaces = surfaces::Settings {
         root: root.clone(),
         web: web_address(f, measure.is_some()),
         pin: f.pin.clone().filter(|p| !p.is_empty()),
@@ -42,12 +49,14 @@ pub fn run(dir: PathBuf, f: &SwitcherArgs, measure: Option<Measure>) -> Result<(
         thumbnails: measure.is_none() && !cfg!(test),
         saves: config.is_some(),
         devices: decklink::devices,
+        log: None,
     };
     surfaces::check(&surfaces)?;
     if measure.is_none() {
         crate::terminal::banner(&root);
     }
-    if let Some(file) = logger::install(!cfg!(test)) {
+    surfaces.log = logger::install(!cfg!(test));
+    if let Some(file) = &surfaces.log {
         log::info!("log: {}", file.display());
     }
     let show = show_folder::open(root, show_config.groups, AutoRestart(f.auto_restart), env)?;
@@ -86,7 +95,7 @@ pub fn run(dir: PathBuf, f: &SwitcherArgs, measure: Option<Measure>) -> Result<(
         frame_rate,
         measure_out: measure_out.flatten(),
     };
-    restart::after(shell::run(options, start), config.as_deref())
+    shell::run(options, start)
 }
 
 fn window_mode(f: &SwitcherArgs) -> WindowMode {
@@ -104,16 +113,10 @@ fn env(seed: Option<u32>) -> Env {
     Env::live(seed.unwrap_or_else(from_clock))
 }
 
-/// The show's folder, where its show.json is kept (none for a plain folder), and the show as configured.
-fn show_config(dir: PathBuf, f: &SwitcherArgs) -> Result<(PathBuf, Option<Arc<dyn ConfigStore>>, ShowConfig), String> {
-    if dir.join("show.json").exists() {
-        let store: Arc<dyn ConfigStore> = Arc::new(laterna_store_folder::ShowJson::new(&dir));
-        let show_config = store.read()?;
-        return Ok((dir, Some(store), show_config));
-    }
-    // a show folder without show.json (one subfolder per patch) is one ME
-    let show_config = folder_show(&dir, f)?;
-    Ok((dir, None, show_config))
+/// The show's configuration (None: a folder without show.json, one subfolder per patch, is one ME).
+fn config_store(dir: &Path) -> Option<Arc<dyn ConfigStore>> {
+    laterna_store_folder::config_file(dir)?;
+    Some(Arc::new(laterna_store_folder::ShowJson::new(dir)))
 }
 
 /// A folder of patches as a show of one ME, set up by the output flags.
