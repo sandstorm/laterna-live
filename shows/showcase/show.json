@@ -4,8 +4,7 @@
   "groups": [
     {
       "folder": "static",
-      "name": "Static colour",
-      "automix": false
+      "name": "Static colour"
     },
     {
       "folder": "brand",

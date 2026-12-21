@@ -6,7 +6,7 @@
 //!  "mes": [{"name": "LED", "width": 768, "height": 256, "window": {"display": 1, "fullscreen": true}}, {"name": "VIDEO", "dsks": 2}],
 //!  "outputs": [{"decklink": "0:1080p50:fillkey", "me": "VIDEO", "feed": "dsks"}, ...]}
 //! ```
-//! A group with `"automix": false`: automix never picks its scenes. Every ME takes any scene of any group. An ME's fields besides name and window are its settings (`ME_SETTINGS`);
+//! Every ME takes any scene of any group. An ME's fields besides name and window are its settings (`ME_SETTINGS`);
 //! an output is a `laterna_core::show::route::Route`.
 
 use std::collections::HashMap;
@@ -14,7 +14,7 @@ use std::path::Path;
 
 use laterna_core::show::config::{Group, MeConfig, MeName, MeSpec, OutputWindow, Reference, ShowConfig};
 use laterna_core::show::route::{self, Route, RouteJson};
-use laterna_core::show::settings::{AlwaysOnTop, AutoRestart, AutomixPicks};
+use laterna_core::show::settings::{AlwaysOnTop, AutoRestart};
 use laterna_core::FrameRate;
 use serde_json::{Map, Value};
 
@@ -94,7 +94,7 @@ fn parse_groups(dir: &Path, json: &Value) -> Result<Vec<Group>, String> {
             return Err(format!("group folder {}: a subfolder of the show", folder));
         }
         let name = group.get("name").and_then(|n| n.as_str()).unwrap_or(folder).to_string();
-        groups.push(Group { name, folder: dir.join(folder), auto_restart: group.get("autoRestart").and_then(|r| r.as_bool()).map(AutoRestart), automix: group.get("automix").and_then(|a| a.as_bool()).map(AutomixPicks).unwrap_or_default() });
+        groups.push(Group { name, folder: dir.join(folder), auto_restart: group.get("autoRestart").and_then(|r| r.as_bool()).map(AutoRestart) });
     }
     if groups.is_empty() {
         return Err("no \"groups\"".into());
@@ -151,14 +151,13 @@ mod tests {
     #[test]
     fn groups_mes_outputs() {
         let (dir, s) = show(r#"{"frameRate": 50, "reference": "VIDEO", "alwaysOnTop": false,
-            "groups": [{"name": "Backgrounds", "folder": "led", "automix": false}, {"folder": "video", "autoRestart": true}],
+            "groups": [{"name": "Backgrounds", "folder": "led"}, {"folder": "video", "autoRestart": true}],
             "mes": [{"name": "LED", "width": 768, "height": 256, "window": {"display": 1, "fullscreen": true}}, {"name": "VIDEO", "dsks": 3, "frameRate": "60000/1001"}],
             "outputs": [{"decklink": "0:1080p50:fillkey", "me": "VIDEO", "feed": "dsks"}, {"syphon": "led", "me": "LED"}]}"#);
         let s = s.unwrap();
         assert_eq!((s.frame_rate, s.reference.clone(), s.always_on_top), (Some(FrameRate::per_second(50)), Some(Reference::parse("VIDEO")), Some(AlwaysOnTop(false))));
         assert!(!s.keep_display_mode);
         assert_eq!(s.groups.iter().map(|g| (g.name.as_str(), g.auto_restart)).collect::<Vec<_>>(), [("Backgrounds", None), ("video", Some(AutoRestart(true)))]);
-        assert_eq!(s.groups.iter().map(|g| g.automix).collect::<Vec<_>>(), [AutomixPicks(false), AutomixPicks(true)], "unless it says not to");
         assert_eq!(s.groups[0].folder, dir.join("led"));
         let led = &s.mes[0];
         assert_eq!((led.config.width, led.config.height), (Some(768), Some(256)));

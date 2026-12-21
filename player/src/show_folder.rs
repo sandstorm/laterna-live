@@ -42,7 +42,7 @@ mod tests {
         }
         std::fs::write(root.join("g/a/a.fs"), "/*{}*/").unwrap();
         std::fs::write(root.join("g/b/patch.json"), "{}").unwrap();
-        let show = open(root.clone(), vec![Group { name: "g".into(), folder: root.join("g"), auto_restart: None, automix: Default::default() }], AutoRestart(false), RENDER).unwrap();
+        let show = open(root.clone(), vec![Group { name: "g".into(), folder: root.join("g"), auto_restart: None }], AutoRestart(false), RENDER).unwrap();
         assert!(show.changed_shaders().is_empty(), "the first look only takes note");
         let later = SystemTime::now() + std::time::Duration::from_secs(5);
         let touch = |p: &str| std::fs::File::options().write(true).create(true).open(root.join(p)).unwrap().set_modified(later).unwrap();
@@ -65,7 +65,7 @@ mod tests {
             std::fs::create_dir_all(root.join(p)).unwrap();
             std::fs::write(root.join(p).join("patch.json"), "{}").unwrap();
         }
-        let groups = || vec![Group { name: "bg".into(), folder: root.join("bg"), auto_restart: None, automix: Default::default() }, Group { name: "lt".into(), folder: root.join("lt"), auto_restart: Some(AutoRestart(true)), automix: Default::default() }];
+        let groups = || vec![Group { name: "bg".into(), folder: root.join("bg"), auto_restart: None }, Group { name: "lt".into(), folder: root.join("lt"), auto_restart: Some(AutoRestart(true)) }];
         let show = open(root.clone(), groups(), AutoRestart(false), RENDER).unwrap();
         let e = show.catalog.scenes();
         assert_eq!(e.iter().map(|e| e.id.as_str()).collect::<Vec<_>>(), ["bg/01-a", "lt/03-lt-x"]);
@@ -82,7 +82,7 @@ mod tests {
         let again = open(root.clone(), groups(), AutoRestart(false), RENDER).unwrap();
         assert_eq!((again.state.brightness("LED"), again.state.selected().as_deref()), (Brightness::new(0.42), Some("bg/01-a")));
         assert_eq!(again.state.read(|s| s.arrangement().order.clone()), [laterna_core::api::command::SceneId::from("lt/03-lt-x")]);
-        assert!(open(root.clone(), vec![Group { name: "x".into(), folder: root.join("lt/03-lt-x"), auto_restart: None, automix: Default::default() }], AutoRestart(false), RENDER).is_err(), "no scenes");
+        assert!(open(root.clone(), vec![Group { name: "x".into(), folder: root.join("lt/03-lt-x"), auto_restart: None }], AutoRestart(false), RENDER).is_err(), "no scenes");
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -96,7 +96,7 @@ mod tests {
         let bigscreen = show.groups.iter().position(|g| g.folder.ends_with("bigscreen")).unwrap();
         assert!((0..show.groups.len()).all(|g| entries.iter().any(|e| e.group == g)), "a group without scenes");
         assert!(entries.iter().any(|e| e.id == "lowerthirds/03-lt-neoscon-bar"));
-        assert_eq!((entries[0].id.as_str(), show.groups[0].automix.0), ("static/static-color", false), "the plain colour first, not for automix");
+        assert_eq!(entries[0].id, "static/static-color", "the plain colour first");
         for e in entries.iter().filter(|e| e.group == bigscreen) {
             let src = std::fs::read_to_string(&e.file).unwrap();
             laterna_source_isf::doc::parse(&src).unwrap_or_else(|err| panic!("{}: {}", e.id, err));

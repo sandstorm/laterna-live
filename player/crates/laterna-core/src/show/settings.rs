@@ -58,8 +58,10 @@ impl Default for AlwaysOnTop {
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct AutoRestart(pub bool);
 
-/// Automix may pick the scenes of a group (it does unless the show says not to: a plain colour is no show).
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+/// Automix may pick a scene (it does unless its settings say not to: a plain colour is no show).
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+#[serde(transparent)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct AutomixPicks(pub bool);
 
 impl Default for AutomixPicks {

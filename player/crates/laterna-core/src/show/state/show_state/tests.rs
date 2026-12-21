@@ -3,7 +3,7 @@ use crate::api::command::PresetSlot;
 use crate::show::brightness::Brightness;
 use crate::show::config::Group;
 use crate::show::catalog::Scene;
-use crate::show::settings::AutoRestart;
+use crate::show::settings::{AutoRestart, AutomixPicks};
 use crate::show::state::{Animations, FrameRateCap, OnAir, Row, Values};
 use laterna_source::ParamValue;
 use serde_json::json;
@@ -14,7 +14,7 @@ fn round_trip_keeps_everything() {
     let audio = json!({"mode": "audio", "band": "bass", "each": "level", "from": 1.0, "to": 0.0, "soft": true});
     let v = json!({"version": 4,
         "arrangement": {"order": ["g/a"], "buttons": {"*": {"pvw": {"g/a": false}}}, "banks": {"LED": {"cols": 8, "slots": [["g/a", null]]}}},
-        "scenes": {"g/a": {"role": "key", "name": "Opener", "autoRestart": true, "frameRateCap": {"fps": 2.0, "blend": false}, "renderScale": {"div": 2, "dither": true}}},
+        "scenes": {"g/a": {"role": "key", "name": "Opener", "autoRestart": true, "automix": false, "frameRateCap": {"fps": 2.0, "blend": false}, "renderScale": {"div": 2, "dither": true}}},
         "controls": {"g/a": {"values": {"level": 0.5, "tint": [1.0, 0.5, 0.0, 1.0]}, "animations": {"level": beat}, "lastAnimations": {"level": {"audio": audio}},
             "presets": {"3": {"values": {"level": 1.0}}}}},
         "onAir": {"LED": {"program": "g/a", "preview": null, "brightness": 0.5}},
@@ -48,6 +48,16 @@ fn what_makes_no_sense_is_left_out() {
     assert!(ShowState::from_json(&json!({"version": 4, "scenes": {"x": {"autoRestart": 1}}})).is_err(), "a wrong type is an error");
 }
 
+/// Automix may pick a scene unless its settings say not to.
+#[test]
+fn automix_leaves_out_what_is_set_so() {
+    let set = |state: ShowState, id: &str, picks| state.with_look(id, SceneLook { automix: Some(AutomixPicks(picks)), ..Default::default() }.cleaned());
+    let s = set(set(ShowState::default(), "g/off", false), "g/on", true);
+    let f = s.per_frame(AutoRestart(false));
+    assert_eq!((f.automix("g/a"), f.automix("g/off"), f.automix("g/on")), (AutomixPicks(true), AutomixPicks(false), AutomixPicks(true)));
+    assert_eq!(s.to_json()["scenes"], json!({"g/off": {"role": "background", "automix": false}}), "as usual: not kept");
+}
+
 #[test]
 fn parts_change_on_their_own() {
     let s = ShowState::default().with_controls("x", |c| c.with_value("level", ParamValue::Float(1.0))).with_on_air("LED", |m| m.with_brightness(Brightness::new(0.4217)));
@@ -73,7 +83,7 @@ fn mes_renamed_crosswise() {
 #[test]
 fn restart_and_visibility() {
     let scene = |id: &str, group| Scene { id: id.into(), name: id.rsplit('/').next().unwrap().into(), group, file: Default::default() };
-    let groups = [Group { name: "bg".into(), folder: "bg".into(), auto_restart: None, automix: Default::default() }, Group { name: "lt".into(), folder: "lt".into(), auto_restart: Some(AutoRestart(true)), automix: Default::default() }];
+    let groups = [Group { name: "bg".into(), folder: "bg".into(), auto_restart: None }, Group { name: "lt".into(), folder: "lt".into(), auto_restart: Some(AutoRestart(true)) }];
     let s = ShowState::default().with_look("bg/a", SceneLook { auto_restart: Some(AutoRestart(true)), ..Default::default() });
     let f = s.per_frame(AutoRestart(false));
     assert!(f.auto_restart(&scene("bg/a", 0), &groups).0, "set for it");

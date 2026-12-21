@@ -101,7 +101,7 @@ laterna --help                      # all flags (put the show folder first)
   with the level, or a step at each hit). Random and hits change *hard* or *soft*. The preset slots 1 to 14 keep it.
 - **edit** opens the patch in the cables editor. Saving reloads it.
 - **Outputs** (under ⋯) routes each ME's feeds to outputs. Each output has a brightness slider (a trim).
-- **automix** (under ⋯, key D) lets the active ME run itself: another random background (not a key) of those visible on
+- **automix** (under ⋯, key D) lets the active ME run itself: another random background (not a key, not one whose settings (⚙) say "automix: leaves it out") of those visible on
   it, taken on the beat after a gap of 1, 2 or a multiple of 4 beats (always the same, or drawn anew for each take
   from a range), with a CUT, an AUTO that starts on the beat, or either (picked for each take); and at once when the
   bass comes back after a break. Without a tempo it counts at 120 BPM. You can cue and take as usual meanwhile.
@@ -160,7 +160,7 @@ Plug it in; the switcher finds it (and finds it again after a replug). It follow
    {"decklink": "1:1080p50:fillkey", "me": "STAGE", "feed": "dsks", "ftb": false}]}
 ```
 
-A group with `"automix": false` is never picked by automix. The feeds are `program`, `clean` (without DSKs), `dsks` and `dsk1`, `dsk2`, …. An output is `decklink` (device,
+The feeds are `program`, `clean` (without DSKs), `dsks` and `dsk1`, `dsk2`, …. An output is `decklink` (device,
 mode, `fill` | `key` | `fillkey`), `syphon` or `window`. `"trim": 0.8` dims one output (after the ME's
 brightness). Use `laterna devices` to find devices.
 

@@ -3285,14 +3285,16 @@ function settings(scene, edit) {
   const rateOptions = rates.map((fps) => [fps, fps ? `${fps}/s` : "every frame"]);
   const resolutions = [[1, "full"], [2, "half"], [4, "quarter"]];
   const setRestart = (restart) => setField(scene, "autoRestart", restart);
+  const setAutomix2 = (picks) => setField(scene, "automix", picks ? void 0 : false);
   const setRate = (fps) => setField(scene, "frameRateCap", fps ? { fps, blend: cap?.blend ?? true } : void 0);
   const setResolution = (div) => setField(scene, "renderScale", div > 1 ? { div, dither: scale?.dither ?? false } : void 0);
   const ditherHint = "a fine noise, so soft gradients show no steps";
   return html2`<div class=${edit ? "sets panel" : "sets"}>
-    ${edit ? null : html2`<button class=${classes("gearb", ui.settingsOpen && "on")} title="change its name, the rows it is on, restart on take, frame rate, resolution" onclick=${toggle}>⚙</button>`}
+    ${edit ? null : html2`<button class=${classes("gearb", ui.settingsOpen && "on")} title="change its name, the rows it is on, restart on take, automix, frame rate, resolution" onclick=${toggle}>⚙</button>`}
     ${edit ? html2`<label>name${nameField("pname", look.name ?? "", scene.name, (name) => rename(scene, name))}</label>` : null}
     ${edit ? html2`<span>on ${me.name} as${rowButtons(me, scene)}</span>` : null}
     ${choice(edit, "on take", [[true, "restart"], [false, "keep running"]], restarts, setRestart, restartHint)}
+    ${look.role === "key" ? null : choice(edit, "automix", [[true, "may pick it"], [false, "leaves it out"]], look.automix ?? true, setAutomix2, "whether automix may put it on air by itself")}
     ${choice(edit, "frame rate", rateOptions, cap?.fps ?? 0, setRate)}
     ${cap ? choice(edit, "between renders", [[true, "crossfade"], [false, "hold"]], cap.blend, (blend) => setField(scene, "frameRateCap", { ...cap, blend })) : null}
     ${choice(edit, "resolution", resolutions, scale?.div ?? 1, setResolution, "a change reloads the patch")}

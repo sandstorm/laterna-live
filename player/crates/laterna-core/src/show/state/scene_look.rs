@@ -1,12 +1,12 @@
 //! `SceneLook`: how the operator set up one scene: its role (background or key), its name on the page, restart on
-//! take, how often it renders (`FrameRateCap`) and at what size (`RenderScale`).
+//! take, whether automix may pick it, how often it renders (`FrameRateCap`) and at what size (`RenderScale`).
 
 use serde::{Deserialize, Serialize};
 
 use crate::show::banks::clean_name;
-use crate::show::settings::AutoRestart;
+use crate::show::settings::{AutoRestart, AutomixPicks};
 
-/// How the operator set up one scene. Its JSON: `{"role": "key", "name": "Opener", "autoRestart": true,
+/// How the operator set up one scene. Its JSON: `{"role": "key", "name": "Opener", "autoRestart": true, "automix": false,
 /// "frameRateCap": {"fps": 10, "blend": true}, "renderScale": {"div": 2, "dither": false}}`, all but "role" left out
 /// when not set. A scene with the default look (a background, nothing else set) is not stored.
 #[derive(Clone, Default, PartialEq, Debug, Serialize, Deserialize)]
@@ -23,6 +23,10 @@ pub struct SceneLook {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub auto_restart: Option<AutoRestart>,
+    /// automix may pick it (None: it may)
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub automix: Option<AutomixPicks>,
     /// renders at most this often (None: every frame)
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
@@ -39,6 +43,7 @@ impl SceneLook {
     pub fn cleaned(self) -> SceneLook {
         SceneLook {
             name: self.name.as_deref().and_then(clean_name),
+            automix: self.automix.filter(|picks| *picks != AutomixPicks::default()),
             frame_rate_cap: self.frame_rate_cap.filter(|cap| cap.fps > 0.0).map(|cap| FrameRateCap { fps: cap.fps.min(240.0), ..cap }),
             render_scale: self.render_scale.filter(|scale| scale.div == 2 || scale.div == 4),
             ..self

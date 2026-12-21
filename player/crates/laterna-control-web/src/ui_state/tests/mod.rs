@@ -106,7 +106,7 @@ fn busy_show() -> Snapshot {
         ],
         active_me: MeId(1),
         scenes: Arc::new(vec![scene("led/a b"), scene("lt/x"), scene("led/c")]),
-        groups: vec![Group { name: "LED".into(), folder: "led".into(), auto_restart: None, automix: Default::default() }, Group { name: "LT".into(), folder: "lt".into(), auto_restart: Some(AutoRestart(true)), automix: Default::default() }],
+        groups: vec![Group { name: "LED".into(), folder: "led".into(), auto_restart: None }, Group { name: "LT".into(), folder: "lt".into(), auto_restart: Some(AutoRestart(true)) }],
         info,
         state: Arc::new(state),
         beat: laterna_core::api::snapshot::BeatView { page: beat, ..Default::default() },

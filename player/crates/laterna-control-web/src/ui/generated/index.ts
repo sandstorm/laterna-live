@@ -5,6 +5,7 @@ export type { AnimationEnd } from "./AnimationEnd.ts";
 export type { Arrangement } from "./Arrangement.ts";
 export type { AutoRestart } from "./AutoRestart.ts";
 export type { Automix } from "./Automix.ts";
+export type { AutomixPicks } from "./AutomixPicks.ts";
 export type { Band } from "./Band.ts";
 export type { BankId } from "./BankId.ts";
 export type { BeatCommand } from "./BeatCommand.ts";

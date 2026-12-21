@@ -6,7 +6,7 @@ use crate::api::command::SceneId;
 use crate::show::catalog::Scene;
 use crate::show::config::Group;
 use crate::show::brightness::Brightness;
-use crate::show::settings::AutoRestart;
+use crate::show::settings::{AutoRestart, AutomixPicks};
 use super::ShowState;
 use super::scene_look::{FrameRateCap, RenderScale, Role, SceneLook};
 
@@ -17,6 +17,7 @@ pub struct PerFrame {
     caps: HashMap<String, FrameRateCap>,
     scales: HashMap<String, RenderScale>,
     auto_restart: HashMap<String, AutoRestart>,
+    automix: HashMap<String, AutomixPicks>,
     brightness: HashMap<String, Brightness>,
     /// the scenes whose role is key
     keys: HashSet<String>,
@@ -32,6 +33,7 @@ impl ShowState {
             caps: by_scene(looks, |look| look.frame_rate_cap),
             scales: by_scene(looks, |look| look.render_scale),
             auto_restart: by_scene(looks, |look| look.auto_restart),
+            automix: by_scene(looks, |look| look.automix),
             brightness: self.on_air.iter().map(|(me, on_air)| (me.0.clone(), on_air.brightness)).collect(),
             keys: looks.iter().filter(|(_, look)| look.role == Role::Key).map(|(id, _)| id.0.clone()).collect(),
             auto_restart_all,
@@ -72,5 +74,10 @@ impl PerFrame {
             return restart;
         }
         AutoRestart(self.is_key(&scene.id) || self.auto_restart_all.0)
+    }
+
+    /// Automix may pick the scene.
+    pub fn automix(&self, id: &str) -> AutomixPicks {
+        self.automix.get(id).copied().unwrap_or_default()
     }
 }

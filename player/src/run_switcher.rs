@@ -121,7 +121,7 @@ fn folder_show(folder: &Path, f: &SwitcherArgs) -> Result<ShowConfig, String> {
     let name = folder.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "ME".into());
     let flags = me_flags(f);
     let routes = route::from_flags(&name, &flags);
-    let group = Group { name: name.clone(), folder: folder.to_path_buf(), auto_restart: None, automix: Default::default() };
+    let group = Group { name: name.clone(), folder: folder.to_path_buf(), auto_restart: None };
     let me = MeSpec { name: MeName(name), config: MeConfig::from_flags(&flags)?, routes, window };
     Ok(ShowConfig { mes: vec![me], groups: vec![group], frame_rate: None, reference: None, always_on_top: None, keep_display_mode: false })
 }

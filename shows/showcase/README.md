@@ -12,7 +12,7 @@ Two MEs: **STAGE** (1920 × 1080, two DSKs) and **LED** (768 × 256, a wall of t
 
 | Group | What is in it | Made by |
 |---|---|---|
-| `static` | one colour over the whole picture, black at first; automix leaves it out | by hand |
+| `static` | one colour over the whole picture, black at first | by hand |
 | `brand` | backgrounds in the look of neos.io and sandstorm.de: [guide](guide/brand.md) | `tools/tutorial-show.ts` |
 | `looks` | after Ducky 3D: shaders, 3D from ops, audio looks: [guide](guide/looks.md) | `tools/tutorial-show.ts`, `tools/tutorial-looks/` |
 | `led-tixy`, `led-scenes`, `led-audio` | scenes for the LED wall: tixy formulas, Shadertoy, sound | `tools/neoscon-show.ts` |
