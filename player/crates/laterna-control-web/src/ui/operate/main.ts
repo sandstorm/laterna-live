@@ -16,7 +16,8 @@ import { drag } from "./arrange-drag.ts";
 import { renderStrip } from "./strip.ts";
 import { renderBeat } from "./beat.ts";
 import { renderBrightness, renderSurface, renderFaders } from "./brightness.ts";
-import { fullscreen, renderKeys, renderMore, toggleAutomix, toggleOutputWindow } from "./more.ts";
+import { renderAutomix, toggleAutomix } from "./automix.ts";
+import { fullscreen, renderKeys, renderMore, toggleOutputWindow } from "./more.ts";
 import { closeFlyout } from "./flyout.ts";
 import "./awake.ts";
 import "./divider.ts";
@@ -66,6 +67,7 @@ function render(state: UiState): void {
   renderSurface(state.surface);
   renderFaders(state.surface);
   renderMore(state, me);
+  renderAutomix(state, me);
   // last: it measures the page, which shows what is on air again by now (a build draws the buttons without it)
   syncPages();
 }

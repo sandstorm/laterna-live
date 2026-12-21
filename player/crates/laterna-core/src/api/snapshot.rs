@@ -154,6 +154,20 @@ pub struct BeatPage {
     pub error: Option<String>,
     /// the input is open and delivers nothing but silence
     pub silent: bool,
+    /// how loud the scenes hear the input (None: no input)
+    pub loudness: Option<Loudness>,
+}
+
+/// How loud the scenes hear the sound input.
+#[derive(Clone, Copy, PartialEq, Debug, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct Loudness {
+    /// dB, 0: full scale, -60: nothing
+    pub peak: f64,
+    /// over full scale within the last second
+    pub clipping: bool,
+    /// what evening it out adds, dB (0: off)
+    pub gain: f64,
 }
 
 #[derive(Clone, PartialEq, Debug, Serialize)]

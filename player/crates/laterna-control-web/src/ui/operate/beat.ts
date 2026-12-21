@@ -62,8 +62,9 @@ function timeSlider(name: "attack" | "release", title: string, max: number): { p
   return { parts: fragment`${name}${range}${value}`, show };
 }
 
-/** A slider for the input's level in dB, 0: as it comes in; `show(dB)` puts the show's value on it. */
-function levelSlider(): { parts: DocumentFragment; show: (level: number) => void } {
+/** A slider for the input's level in dB, 0: as it comes in, with the button that evens it out, and the meter of what the scenes
+ *  hear; `show(beat)` puts the show's values on them. */
+function levelSlider(): { parts: DocumentFragment; show: (b: BeatPage) => void } {
   const decibels = (level: number) => `${level > 0 ? "+" : ""}${Math.round(level)} dB`;
   /** Sends the level while the slider is dragged. */
   const slide = () => {
@@ -73,14 +74,30 @@ function levelSlider(): { parts: DocumentFragment; show: (level: number) => void
   const hint = "how loud every scene hears the input: set it once at the sound check (a scene's own “audio” is how strongly that scene reacts)";
   const range = html<HTMLInputElement>`<input type="range" min="-20" max="40" step="1" title=${hint} oninput=${slide}>`;
   const value = html`<b></b>`;
-  const show = (level: number) => {
+  const auto = html<HTMLButtonElement>`<button title="evens out the loudness of the input: a quiet microphone and a loud desk look alike; the slider then corrects it">auto</button>`;
+  /** Evened out or not, the other way than now; the slider lets go, its range is another. */
+  auto.onclick = () => {
+    range.blur();
+    send({ do: "sound", autoLevel: !auto.classList.contains("on") });
+  };
+  const bar = html`<i></i>`;
+  const heard = html`<b></b>`;
+  const show = (b: BeatPage) => {
+    auto.classList.toggle("on", b.autoLevel);
     if (document.activeElement !== range) {
-      range.value = String(level);
+      [range.min, range.max] = b.autoLevel ? ["-12", "12"] : ["-20", "40"];
+      range.value = String(b.level);
       fillTrack(range);
     }
-    value.textContent = decibels(level);
+    value.textContent = decibels(b.level);
+    const loud = b.loudness;
+    bar.style.width = `${loud ? (100 * (loud.peak + 60)) / 60 : 0}%`;
+    bar.className = loud?.clipping ? "clip" : loud && loud.peak > -3 ? "hot" : "";
+    heard.textContent = !loud ? "–" : loud.clipping ? "too loud" : `${Math.round(loud.peak)} dB`;
+    meter.title = "how loud the scenes hear the input" + (b.autoLevel && loud ? ` (evened out: ${decibels(loud.gain)})` : "");
   };
-  return { parts: fragment`level${range}${value}`, show };
+  const meter = html`<span class="meter">${bar}</span>`;
+  return { parts: fragment`level<span class="levelrow">${range}${auto}</span>${value}<span>heard</span>${meter}${heard}`, show };
 }
 
 /** What the tempo follows, in words. */
@@ -169,7 +186,7 @@ function buildBeat(): (b: BeatPage) => void {
     [...levels.children].forEach((level, k) => {
       (level.children[0] as HTMLElement).style.height = `${Math.round(b.levels[k] * 100)}%`;
     });
-    level.show(b.level);
+    level.show(b);
     attack.show(b.attack);
     release.show(b.release);
     const silentText = `“${b.input}” is silent: is something playing into it? macOS must also allow the terminal the microphone (System Settings › Privacy & Security › Microphone).`;

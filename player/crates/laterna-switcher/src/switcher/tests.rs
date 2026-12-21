@@ -11,6 +11,7 @@ use laterna_core::api::snapshot::Snapshot;
 use laterna_core::ports::{ConfigStore, NoWindows};
 use laterna_core::show::brightness::Brightness;
 use laterna_core::show::config::{MeConfig, MeName, MeSpec, ShowConfig};
+use laterna_core::show::palette::KeepsColors;
 use laterna_core::show::route::Route;
 use laterna_core::show::settings::{AlwaysOnTop, EditorReload, Startup, TransitionRate, WindowMode};
 use laterna_core::testing::MemoryConfig;
@@ -218,7 +219,7 @@ fn an_me_keeps_its_colours() {
     let _gl = gl::TEST_LOCK.lock();
     let gl = OffscreenGlContext::new(16, 16).unwrap();
     let show = pair_show();
-    let (sw, _) = start_show(&gl, show.clone(), vec![me("A"), me("B")]);
+    let (sw, _) = start_show(&gl, show.clone(), vec![me("A"), me("B"), me("C")]);
     let h = sw.handle();
     let (first, second) = (id("01-pair"), id("02-pair"));
     let color = |c: [f64; 4]| SceneCommand::SetValue { name: "colB".into(), value: ParamValue::Color(c) };
@@ -226,7 +227,7 @@ fn an_me_keeps_its_colours() {
     h.send(Command::Scene(first.clone(), color([0.0, 0.0, 1.0, 1.0])));
     h.send(Command::Me(MeId(0), MeCommand::Program { scene: first.clone() }));
     h.send(Command::Me(MeId(1), MeCommand::Program { scene: second.clone() }));
-    until(&h, "on air", |s| s.mes.iter().all(|me| me.view.program.is_some()));
+    until(&h, "on air", |s| s.mes[..2].iter().all(|me| me.view.program.is_some()));
     h.send(Command::Me(MeId(0), MeCommand::Cue { scene: second.clone() }));
     until(&h, "cued", |s| rows(s).1 == Some(second.0.clone()));
     // which colours the running copies of the second scene show (0 or 1: the part is lit)
@@ -251,8 +252,21 @@ fn an_me_keeps_its_colours() {
     shows("the kept colour changed, on this ME", &[green, red]);
     until(&h, "seen", |s| s.info[1].animation_values.get("colB").and_then(|value| value.as_color()).is_some_and(|c| c[0] > 0.4 && c[1] < 0.1));
     assert!(show.state.values(second.as_str()).is_empty(), "the scene's own colours stay");
-    // the first scene, in the kept colour as bright as its own
-    until(&h, "the first too", |s| s.info[0].animation_values.get("colB").and_then(|value| value.as_color()).is_some_and(|c| c[0] > 0.9 && c[2] < 0.1));
+    until(&h, "the first too", |s| s.info[0].animation_values.get("colB") == Some(&ParamValue::Color([0.5, 0.0, 0.0, 1.0])));
+    // taken, the first one changed on preview, taken, and back: always the colour set last
+    h.send(Command::Me(MeId(0), MeCommand::Cut));
+    until(&h, "taken", |s| rows(s) == (Some(second.0.clone()), Some(first.0.clone())));
+    h.send(Command::Scene(first.clone(), color([0.0, 0.0, 1.0, 1.0])));
+    shows("changed on preview: on program too", &[blue, green]);
+    h.send(Command::Me(MeId(0), MeCommand::Cut));
+    until(&h, "back", |s| rows(s) == (Some(first.0.clone()), Some(second.0.clone())));
+    h.send(Command::Scene(first.clone(), SceneCommand::Hue { name: "colB".into(), pos: 0.1 }));
+    shows("changed on program: on preview too", &[green, red]);
     keep(false);
     shows("each in its own again", &[green, green]);
+    // with nothing on air: the colours of the next scene that has some
+    h.send(Command::Me(MeId(2), MeCommand::KeepColors { on: true }));
+    until(&h, "waits", |s| s.per_frame.keeps_colors("C") == KeepsColors::Waiting);
+    h.send(Command::Me(MeId(2), MeCommand::Program { scene: first.clone() }));
+    until(&h, "has them", |s| s.per_frame.keeps_colors("C") == KeepsColors::On);
 }

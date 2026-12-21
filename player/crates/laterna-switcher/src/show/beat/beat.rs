@@ -4,7 +4,7 @@ use std::time::Instant;
 
 use laterna_algo_audio_beat::{Estimate, Tempo};
 use laterna_core::api::command::BeatCommand;
-use laterna_core::api::snapshot::{BeatPage, BeatView, SoundInput};
+use laterna_core::api::snapshot::{BeatPage, BeatView, Loudness, SoundInput};
 use parking_lot::Mutex;
 
 /// Chosen by command, kept in the show's state ("beat").
@@ -22,6 +22,8 @@ struct State {
     error: Option<String>,
     /// the input is open and delivers nothing but silence
     silent: bool,
+    /// how loud the scenes hear the input (None: no input)
+    loudness: Option<Loudness>,
 }
 
 /// The show's beat and sound: one input for the whole show (device and channels, chosen by command; patches that
@@ -51,7 +53,7 @@ pub struct Now {
 
 impl Beat {
     pub fn new(settings: Settings) -> Beat {
-        Beat { epoch: Instant::now(), state: Mutex::new(State { settings, tempo: Tempo::default(), levels: [0.0; 4], hits: [(0, 0.0); 4], devices: vec![], look: true, error: None, silent: false }) }
+        Beat { epoch: Instant::now(), state: Mutex::new(State { settings, tempo: Tempo::default(), levels: [0.0; 4], hits: [(0, 0.0); 4], devices: vec![], look: true, error: None, silent: false, loudness: None }) }
     }
 
     /// Seconds, as `now` takes them.
@@ -119,6 +121,7 @@ impl Beat {
             devices: state.devices.iter().map(|(name, channels)| SoundInput { name: name.clone(), channels: *channels }).collect(),
             error: state.error.clone(),
             silent: state.silent,
+            loudness: state.loudness,
         }
     }
 
@@ -141,6 +144,12 @@ impl Beat {
         state.error = error;
         state.levels = [0.0; 4];
         state.silent = false;
+        state.loudness = None;
+    }
+
+    /// How loud the scenes hear the input now.
+    pub fn loud(&self, loudness: Loudness) {
+        self.state.lock().loudness = Some(loudness);
     }
 
     /// What the tempo finder could not do.

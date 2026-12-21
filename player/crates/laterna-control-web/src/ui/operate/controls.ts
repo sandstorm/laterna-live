@@ -145,7 +145,7 @@ export function control(scene: Scene, param: Param): Control {
     case "choice":
       return choiceControl(param, send);
     case "color":
-      return colorControl(scene, param, send);
+      return colorControl(scene, param);
     case "point":
       return pointControl(param, send);
     case "image":

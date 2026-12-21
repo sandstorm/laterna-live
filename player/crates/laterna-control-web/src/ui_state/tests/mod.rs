@@ -98,7 +98,7 @@ fn busy_show() -> Snapshot {
         arrows: true,
     });
     let setup = WizardView { running: true, off_air: true, step: Some(WizardStep { n: 7, question }), ended: Some(WizardEnd { ok: false, text: "cancelled".into() }) };
-    let beat = BeatPage { settings: BeatSettings::default(), bpm: Some(128.0), beat: Some(3.5), auto: true, confidence: 0.75, levels: [0.1, 0.2, 0.3, 0.4], devices: vec![SoundInput { name: "Mic".into(), channels: 2 }], error: None, silent: false };
+    let beat = BeatPage { settings: BeatSettings::default(), bpm: Some(128.0), beat: Some(3.5), auto: true, confidence: 0.75, levels: [0.1, 0.2, 0.3, 0.4], devices: vec![SoundInput { name: "Mic".into(), channels: 2 }], error: None, silent: false, loudness: Some(laterna_core::api::snapshot::Loudness { peak: -12.0, clipping: false, gain: 6.0 }) };
     Snapshot {
         mes: vec![
             MeSnapshot { name: "LED".into(), size: (768, 256), view: Arc::new(led), bank: BankId(2), window: Some(OutputWindowState { open: true, has: true, display: Some(DisplayId(1)) }) },

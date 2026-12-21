@@ -70,4 +70,15 @@ if levels.hits()[0] > hits_before[0] {
 }
 ```
 
+Beside the bands, for the sound as a whole:
+
+```rust
+use laterna_algo_audio_levels::{AutoGain, Meter};
+
+let (mut gain, mut meter) = (AutoGain::default(), Meter::default());
+gain.push(&block, 48000.0);                    // how much louder the block should be to be as loud as any other sound
+meter.push(&block, 48000.0, gain.decibels());  // what a level meter shows of it
+println!("{:+.0} dB, now at {:.0} dB{}", gain.decibels(), meter.decibels(), if meter.clipping() { ", too loud" } else { "" });
+```
+
 Bands: bass 30–150 Hz, mid 150–2000 Hz, high 2–12 kHz, all 30 Hz–12 kHz. The FFT is `rustfft`.

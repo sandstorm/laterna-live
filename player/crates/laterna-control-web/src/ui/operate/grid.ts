@@ -72,8 +72,6 @@ function sceneButton(scene: Scene, row: Row, number: number | undefined): HTMLEl
       title=${nameOf(scene.id)} data-id=${scene.id} data-row=${row} onclick=${press}>
     ${buttonTop(scene, row, number)}
     ${row !== "pgm" ? html`<span class="label">${nameOf(scene.id)}</span>` : null}
-    <span class="ms"></span>
-    <div class="cost"><span></span></div>
     ${isDskRow(row) ? dskHalves(scene, row) : null}
   </button>`;
 }
@@ -89,13 +87,16 @@ function bankButtons(me: Me, banks: Bank[], cols: number): HTMLElement[] {
   });
 }
 
-/** The SEL buttons of the bank's columns. */
+/** The SEL buttons of the bank's columns, each with its scene's cost. */
 function selButtons(bank: Bank): HTMLElement[] {
   const scenes = currentState().scenes;
   return bank.map((i) => {
     if (i === null) return html`<div></div>`;
     const id = scenes[i].id;
-    return html`<button class="selb" title=${nameOf(id)} data-sel=${id} onclick=${() => select(selected() === id ? null : id)}>SEL</button>`;
+    return html`<button class="selb" title=${nameOf(id)} data-sel=${id} onclick=${() => select(selected() === id ? null : id)}>
+      SEL<span class="ms"></span>
+      <div class="cost"><span></span></div>
+    </button>`;
   });
 }
 
@@ -187,10 +188,13 @@ export function tally(state: UiState, me: Me): void {
   const sceneOf = new Map(state.scenes.map((scene) => [scene.id, scene]));
   const periodMs = me.timing?.periodMs ?? 1000 / 50;
 
+  for (const button of byId("grid").querySelectorAll<HTMLElement>(".selb")) {
+    const id = button.dataset.sel!;
+    showCost(button, sceneOf.get(id), periodMs, lookById(id).frameRateCap);
+  }
   for (const button of byId("grid").querySelectorAll<HTMLElement>(".src")) {
     const row = button.dataset.row!;
     const id = button.dataset.id!;
-    showCost(button, sceneOf.get(id), periodMs, lookById(id).frameRateCap);
     if (row === "pgm") button.classList.toggle("on", id === me.program?.scene);
     else if (row === "pvw") {
       button.classList.toggle("on", id === me.preview?.scene);

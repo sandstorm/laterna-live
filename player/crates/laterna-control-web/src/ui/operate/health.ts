@@ -1,4 +1,4 @@
-// Does it play well? Per ME the dropped frames and the load over the last minute (sparklines), a scene's cost on its button.
+// Does it play well? Per ME the dropped frames and the load over the last minute (sparklines), a scene's cost on its SEL button.
 import { byId, html, svg } from "../common.ts";
 import type { Cost, FrameRateCap, Health, Me, Scene, UiState } from "../generated/index.ts";
 import { nameOf } from "./arrangement.ts";
@@ -161,7 +161,7 @@ export function renderHealth(state: UiState): void {
 const frameMs = (cost: Cost) => Math.max(cost.ms, cost.gpuMs ?? 0);
 const gpuText = (cost: Cost) => (cost.gpuMs != null ? cost.gpuMs.toFixed(2) + " ms" : "not measured");
 
-/** A scene's cost on its button: the bar against the active ME's frame period, only while it runs. */
+/** A scene's cost on its SEL button: the bar against the active ME's frame period, only while it runs. */
 export function showCost(button: HTMLElement, scene: Scene | undefined, periodMs: number, cap: FrameRateCap | undefined): void {
   const cost = scene?.cost?.live ? scene.cost : null;
   const bar = button.querySelector<HTMLElement>(".cost > span");

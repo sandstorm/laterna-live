@@ -31,8 +31,8 @@
   <div class="side">
     <div id="mes"></div>
     <button id="tap" class="lesser" title="tap along: sets the tempo (from 4 taps on it turns auto off)">TAP</button>
-    <button id="automixon" class="lesser" title="another scene by itself, on the beat: on or off (how often, and with CUT or AUTO: behind ⋯)">AUTOMIX<small id="automixgap"></small></button>
-    <button id="keepcolors" class="lesser" title="every background takes the colours of the one on air, also after the next CUT or AUTO; a colour changed meanwhile changes all of them">KEEP COLOURS</button>
+    <button id="automixon" class="lesser" title="another scene by itself, on the beat: how often, and with CUT or AUTO (key D: on or off)">AUTOMIX<small id="automixgap"></small></button>
+    <button id="keepcolors" class="lesser" title="every background takes the colours of the one on air, also after the next CUT or AUTO; a colour changed meanwhile changes all of them">KEEP COLOURS<small id="keepcolorswait"></small></button>
     <button id="cut">CUT</button>
     <button id="auto">AUTO<small id="autorate"></small><span class="prog" id="autobar"></span></button>
   </div>
@@ -46,13 +46,16 @@
 </div>
 <div class="fly" id="flybeat" hidden></div>
 <div class="fly" id="flyanimation" hidden></div>
+<div class="fly" id="flyautomix" hidden>
+  <h4>automix: another scene by itself, every … beats</h4><div class="mseg" id="automix"></div>
+  <h4>taken with</h4><div class="mseg" id="automixtake"></div>
+</div>
+<div class="fly" id="flycolor" hidden></div>
 <div class="fly" id="flymore" hidden>
   <div class="links"><a href="/setup">setup</a><a id="editall" href="/edit" target="_blank" hidden>editor ↗</a></div>
   <div class="rate"><button id="ratedn">−</button><div class="val">AUTO <span id="rate">1.00 s</span></div><button id="rateup">+</button></div>
   <div id="keylayers"></div>
   <div class="apc" id="apc" hidden><div>APC <span id="apcinfo"></span></div></div>
-  <div><h4>automix: another scene by itself, on the beat: beats between takes</h4><div class="mseg" id="automix"></div>
-    <h4>taken with</h4><div class="mseg" id="automixtake"></div></div>
   <button class="toggle" id="editorreload">reload on air after save</button>
   <button class="toggle" id="alwaysontop">multiview on top</button>
   <div class="small">

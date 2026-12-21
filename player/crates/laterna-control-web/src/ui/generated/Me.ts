@@ -8,6 +8,7 @@ import type { Dsk } from "./Dsk.ts";
 import type { FadeToBlack } from "./FadeToBlack.ts";
 import type { GpuParts } from "./GpuParts.ts";
 import type { Health } from "./Health.ts";
+import type { KeepsColors } from "./KeepsColors.ts";
 import type { MeName } from "./MeName.ts";
 import type { OnPreview } from "./OnPreview.ts";
 import type { OnProgram } from "./OnProgram.ts";
@@ -35,7 +36,7 @@ automix: Automix | null,
 /**
  * every background shows in the colours the ME keeps
  */
-keepsColors: boolean, 
+keepsColors: KeepsColors, 
 /**
  * the bank control surfaces show
  */

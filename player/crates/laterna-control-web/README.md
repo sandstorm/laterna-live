@@ -155,7 +155,7 @@ src/ui/operate.html            Operate: the page, its build and socket port
   operate/strip.ts     the SEL strip: the selected scene, presets, its controls kept up to date
   operate/controls.ts  one control per kind (fader, hue fader, switch, choice, pad, images, text, event)
   operate/faders.ts    the ranged number's fader and the colour's hue fader
-  operate/wheel.ts     the colour wheel: a scene's colours connected
+  operate/picker.ts    the colour picker, a flyout: hue disc, brightness, hex, a scene's colours connected
   operate/editing.ts   the control in hand (state updates leave it alone), values sent once a frame
   operate/pad.ts, images.ts   the point and image controls
   operate/settings.ts  a scene's restart on take, frame rate, resolution, name, rows
@@ -164,7 +164,8 @@ src/ui/operate.html            Operate: the page, its build and socket port
   operate/mes.ts       the ME bar and the red alarm bar
   operate/health.ts    dropped frames and load (sparklines), a scene's cost
   operate/brightness.ts the ME's brightness, the APC's fader marks
-  operate/more.ts      behind ⋯: AUTO rate, DSKs, automix, switches, the log
+  operate/more.ts      behind ⋯: AUTO rate, DSKs, switches, the log
+  operate/automix.ts   the AUTOMIX button's flyout: gap and take
   operate/flyout.ts, widgets.ts, awake.ts   flyouts; slider, fader, name field; the iPad's display stays on
   operate/base.css, grid.css, strip.css     in this order
 src/ui/setup.html              Setup

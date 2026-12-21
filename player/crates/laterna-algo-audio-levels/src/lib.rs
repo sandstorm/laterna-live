@@ -1,5 +1,9 @@
 //! Band levels (bass, mid, high, all; 0..1 of the loudest of the last seconds, smoothed by attack and release) and hits
-//! (a band getting louder fast: the kicks) from samples as they come. No device, no thread of its own, no clock.
+//! (a band getting louder fast: the kicks) from samples as they come; an automatic gain and a level meter (`loudness`). No device, no thread of its own, no clock.
+
+mod loudness;
+
+pub use loudness::{AutoGain, Meter};
 
 use std::collections::VecDeque;
 use std::sync::Arc;

@@ -14,7 +14,7 @@ import { ui } from "./ui.ts";
 import { animationText } from "./animation.ts";
 import { costText } from "./health.ts";
 import { closeFlyout } from "./flyout.ts";
-import { colorWheel, type Wheel } from "./wheel.ts";
+import { renderPicker } from "./picker.ts";
 
 const PRESET_SLOTS = 14;
 /** how long a preset slot is held to store */
@@ -86,14 +86,14 @@ function noControls(scene: Scene): string {
 }
 
 /** Builds the strip of `scene`: the head, then all controls side by side: the faders in the scene's order, as on
- *  the APC, then the colour wheel and the others. */
+ *  the APC, then the others. */
 function buildStrip(box: HTMLElement, scene: Scene): void {
   stopEditing();
   const params = scene.params ?? [];
   const faders = params.filter(hasFader).map((param) => control(scene, param));
   const others = params.filter((param) => !hasFader(param)).map((param) => control(scene, param));
   const empty = !params.some((param) => param.name !== AUDIO);
-  box.replaceChildren(stripHead(scene), html`<div class="faders">${faders}${colorWheel(scene)}${others}</div>`);
+  box.replaceChildren(stripHead(scene), html`<div class="faders">${faders}${others}</div>`);
   if (empty) box.append(html`<p class="dim">${noControls(scene)}</p>`);
 }
 
@@ -110,6 +110,7 @@ function builtFromOf(s: UiState, scene: Scene): string {
 export function renderStrip(s: UiState): void {
   const box = byId("strip");
   const scene = s.scenes.find((x) => x.id === selected());
+  renderPicker(scene, s);
   for (const b of byId("grid").querySelectorAll<HTMLElement>(".selb")) b.classList.toggle("on", b.dataset.sel === scene?.id);
   if (!scene) {
     box.hidden = true;
@@ -127,9 +128,6 @@ export function renderStrip(s: UiState): void {
   cost.textContent = cost.title = costText(scene);
   // the values as the show has them; the control in hand stays as it is
   const valueOf = (param: Param) => scene.animationValues?.[param.name] ?? scene.controls.values?.[param.name] ?? param.default;
-  const me = s.mes[s.activeMe];
-  const keptBy = me?.keepsColors && lookOf(scene).role !== "key" ? me.name : null;
-  box.querySelector<Wheel>(".wheel")?.show(valueOf, scene.controls.harmony ?? null, keptBy);
   for (const c of box.querySelectorAll<Control>(".ctrl")) {
     const param = (scene.params ?? []).find((q) => q.name === c.dataset.name);
     if (!param || c.dataset.name === editing) continue;

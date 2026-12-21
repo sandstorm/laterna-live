@@ -2,9 +2,10 @@
 import { html, classes } from "../common.ts";
 import type { Scene } from "../generated/index.ts";
 import { beatButton } from "./animation.ts";
-import { fader, toHex, fromHex, isLight, formatValue, percent } from "./widgets.ts";
-import { sendSoon, startEditing, stopEditing, whileEditing } from "./editing.ts";
+import { fader, toHex, isLight, formatValue, percent } from "./widgets.ts";
+import { sendSoon, startEditing, stopEditing } from "./editing.ts";
 import { onScene } from "./link.ts";
+import { openPicker } from "./picker.ts";
 import { AUDIO, asControl, type Control, type ParamOf, type Send } from "./controls.ts";
 
 /** A ranged number: a vertical fader with the name and the value over it, as on the APC. The intensity (@audio)
@@ -33,35 +34,27 @@ export function faderControl(scene: Scene, param: ParamOf<"float"> & { min: numb
   });
 }
 
-/** A colour: the fader turns the hue, white at the top, black at the bottom; any other colour: a tap on the
- *  name, which lies on the colour. */
-export function colorControl(scene: Scene, param: ParamOf<"color">, send: Send): Control {
+/** A colour: the fader turns the hue, white at the top, black at the bottom; a tap on the name, which lies on the
+ *  colour, opens the picker. */
+export function colorControl(scene: Scene, param: ParamOf<"color">): Control {
   const animated = !!scene.controls.animations?.[param.name];
-  let alpha = 1;
   let dragging = false;
   const valueText = html`<span class="v"></span>`;
   /** the colour behind the name and its value, both in what reads best on it */
   const show = (color: number[]) => {
-    valueText.textContent = field.value = toHex(color);
-    head.style.background = field.value;
+    valueText.textContent = toHex(color);
+    head.style.background = toHex(color);
     head.classList.toggle("light", isLight(color));
-  };
-  /** a colour picked in the field: shown and sent */
-  const picked = () => {
-    show(fromHex(field.value));
-    send(fromHex(field.value, alpha));
   };
   /** the hue fader dragged: sent as where it is */
   const turned = (pos: number) => sendSoon(scene.id + "\n" + param.name, onScene(scene.id, { do: "hue", name: param.name, pos }));
   const hue = fader(0, 1, 0, turned, (holding) => (dragging = holding), classes("hue", animated && "off"));
-  const field = html<HTMLInputElement>`<input type="color" title="any colour" disabled=${animated} oninput=${picked} ${whileEditing(param.name)}>`;
-  const head = html`<label class="chead"><b title=${param.label}>${param.label}</b>${valueText}${field}</label>`;
+  const head: HTMLElement = html`<div class="chead" role="button" title="any colour, and the scene's colours together" onclick=${() => openPicker(scene, param.name, head)}><b>${param.label}</b>${valueText}</div>`;
   const box = html`<div class=${classes("ctrl vert", animated && "animated")} data-name=${param.name}>
     ${head}${beatButton(scene, param)}${hue}<span class="fn"></span>
   </div>`;
   return asControl(box, (value, huePos) => {
     if (!Array.isArray(value)) return;
-    alpha = value[3] ?? 1;
     show(value);
     if (!dragging && huePos != null) hue.show(huePos);
   });

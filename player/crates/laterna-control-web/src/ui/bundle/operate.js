@@ -2418,8 +2418,6 @@ function sceneButton(scene, row, number) {
       title=${nameOf(scene.id)} data-id=${scene.id} data-row=${row} onclick=${press}>
     ${buttonTop(scene, row, number)}
     ${row !== "pgm" ? html2`<span class="label">${nameOf(scene.id)}</span>` : null}
-    <span class="ms"></span>
-    <div class="cost"><span></span></div>
     ${isDskRow(row) ? dskHalves(scene, row) : null}
   </button>`;
 }
@@ -2437,7 +2435,10 @@ function selButtons(bank) {
   return bank.map((i) => {
     if (i === null) return html2`<div></div>`;
     const id = scenes[i].id;
-    return html2`<button class="selb" title=${nameOf(id)} data-sel=${id} onclick=${() => select(selected() === id ? null : id)}>SEL</button>`;
+    return html2`<button class="selb" title=${nameOf(id)} data-sel=${id} onclick=${() => select(selected() === id ? null : id)}>
+      SEL<span class="ms"></span>
+      <div class="cost"><span></span></div>
+    </button>`;
   });
 }
 function sceneOrder(me) {
@@ -2511,10 +2512,13 @@ function tally(state2, me) {
   const mixing = me.transitionPosition != null;
   const sceneOf = new Map(state2.scenes.map((scene) => [scene.id, scene]));
   const periodMs = me.timing?.periodMs ?? 1e3 / 50;
+  for (const button of byId("grid").querySelectorAll(".selb")) {
+    const id = button.dataset.sel;
+    showCost(button, sceneOf.get(id), periodMs, lookById(id).frameRateCap);
+  }
   for (const button of byId("grid").querySelectorAll(".src")) {
     const row = button.dataset.row;
     const id = button.dataset.id;
-    showCost(button, sceneOf.get(id), periodMs, lookById(id).frameRateCap);
     if (row === "pgm") button.classList.toggle("on", id === me.program?.scene);
     else if (row === "pvw") {
       button.classList.toggle("on", id === me.preview?.scene);
@@ -2891,13 +2895,13 @@ function openAnimation(scene, param, button) {
   if (openFlyout(byId("flyanimation"), button)) animationEditor(scene.id, param, button.getBoundingClientRect());
 }
 function animationButton(scene, param) {
-  const open = (ev) => openAnimation(scene, param, ev.currentTarget);
-  return html2`<button class="fb" title=${ANIMATION_TITLE} onclick=${open}>${animationText(scene.controls.animations?.[param.name])}</button>`;
+  const open2 = (ev) => openAnimation(scene, param, ev.currentTarget);
+  return html2`<button class="fb" title=${ANIMATION_TITLE} onclick=${open2}>${animationText(scene.controls.animations?.[param.name])}</button>`;
 }
 function beatButton(scene, param) {
   const animation = scene.controls.animations?.[param.name];
-  const open = (ev) => openAnimation(scene, param, ev.currentTarget);
-  return html2`<button class=${classes("fb beatb", animation && "on")} title=${ANIMATION_TITLE} onclick=${open}>${animation ? animationText(animation) : "♩ beat"}</button>`;
+  const open2 = (ev) => openAnimation(scene, param, ev.currentTarget);
+  return html2`<button class=${classes("fb beatb", animation && "on")} title=${ANIMATION_TITLE} onclick=${open2}>${animation ? animationText(animation) : "♩ beat"}</button>`;
 }
 function startingEnds(id, param) {
   const scene = currentState().scenes.find((x) => x.id === id);
@@ -2984,6 +2988,150 @@ function animationEditor(id, param, at) {
   draw2();
 }
 
+// src/ui/operate/picker.ts
+var HARMONIES = [
+  [null, "free", "each colour on its own"],
+  ["similar", "similar", "neighbours on the wheel"],
+  ["monochrome", "one hue", "all in the hue of colA"],
+  ["complementary", "opposite", "colB opposite colA"],
+  ["splitComplementary", "split", "colB and colC beside the opposite of colA"],
+  ["triad", "triad", "a third of the wheel apart"]
+];
+function hsvOf([r, g, b]) {
+  const max = Math.max(r, g, b);
+  const range = max - Math.min(r, g, b);
+  if (range < 1e-6) return { hue: 0, strong: 0, bright: max };
+  const sixth = max === r ? ((g - b) / range % 6 + 6) % 6 : max === g ? (b - r) / range + 2 : (r - g) / range + 4;
+  return { hue: sixth / 6, strong: range / max, bright: max };
+}
+function colorOf({ hue, strong, bright }, alpha) {
+  const channel = (n) => {
+    const k = (n + hue * 6) % 6;
+    return bright - bright * strong * Math.min(1, Math.max(0, Math.min(k, 4 - k)));
+  };
+  return [channel(5), channel(3), channel(1), alpha];
+}
+var open = null;
+var held = false;
+function colorNow(scene, param) {
+  const value = scene.animationValues?.[param.name] ?? scene.controls.values?.[param.name] ?? param.default;
+  return Array.isArray(value) ? value : [0, 0, 0, 1];
+}
+function connects(params) {
+  const roles = params.filter((param) => /^(colA|colB|colC|colBg)$/.test(param.label));
+  return roles.length > 1 && roles.some((param) => param.label === "colA");
+}
+function build(scene, param, params, pick) {
+  const follows = !!scene.controls.animations?.[param.name];
+  let now = { hue: 0, strong: 0, bright: 1 };
+  let alpha = 1;
+  const dots = params.map((other) => {
+    const dot = html2`<button class=${classes("hue-dot", other === param && "main")} title=${other.label}>${other.label.replace(/^col(?=.)/, "")}</button>`;
+    if (other !== param) dot.onpointerdown = (ev) => (ev.stopPropagation(), pick(other));
+    return dot;
+  });
+  const disc = html2`<div class=${classes("disc", follows && "off")}>${dots}</div>`;
+  const bright = html2`<input type="range" min="0" max="1" step="0.005" disabled=${follows}>`;
+  const hex = html2`<input class="hex" type="text" maxlength="7" spellcheck="false" autocomplete="off" disabled=${follows}>`;
+  const whose = html2`<span class="whose"></span>`;
+  const place = (dot, { hue, strong }, color) => {
+    dot.style.left = `${50 + 45 * strong * Math.sin(hue * 2 * Math.PI)}%`;
+    dot.style.top = `${50 - 45 * strong * Math.cos(hue * 2 * Math.PI)}%`;
+    dot.style.background = toHex(color);
+  };
+  const showNow = () => {
+    const color = colorOf(now, alpha);
+    place(dots[params.indexOf(param)], now, color);
+    if (document.activeElement !== hex) hex.value = toHex(color);
+    if (document.activeElement !== bright || !held) bright.value = String(now.bright);
+    fillTrack(bright);
+  };
+  const changed = () => {
+    showNow();
+    setParam(scene.id, param.name, colorOf(now, alpha));
+  };
+  const turn = (ev) => {
+    const at = disc.getBoundingClientRect();
+    const x = (ev.clientX - at.left) / at.width - 0.5;
+    const y = 0.5 - (ev.clientY - at.top) / at.height;
+    now = { hue: (Math.atan2(x, y) / (2 * Math.PI) + 1) % 1, strong: Math.min(1, Math.hypot(x, y) / 0.45), bright: now.bright < 0.02 ? 1 : now.bright };
+    changed();
+  };
+  const letGo = () => held = false;
+  disc.onpointerdown = (ev) => {
+    if (follows) return;
+    disc.setPointerCapture(ev.pointerId);
+    held = true;
+    turn(ev);
+  };
+  disc.onpointermove = (ev) => {
+    if (held && disc.hasPointerCapture(ev.pointerId)) turn(ev);
+  };
+  disc.onpointerup = disc.onpointercancel = letGo;
+  bright.onpointerdown = () => held = true;
+  bright.onpointerup = bright.onpointercancel = letGo;
+  bright.oninput = () => {
+    now = { ...now, bright: Number(bright.value) };
+    changed();
+  };
+  hex.onchange = () => {
+    const typed = hex.value.trim().replace(/^#?/, "#");
+    if (/^#[0-9a-f]{6}$/i.test(typed)) {
+      now = hsvOf(fromHex(typed));
+      changed();
+    }
+    hex.blur();
+  };
+  const buttons = HARMONIES.map(([harmony, label, hint]) => {
+    const choose = () => send(onScene(scene.id, { do: "setHarmony", harmony }));
+    return html2`<button title=${hint} onclick=${choose}>${label}</button>`;
+  });
+  const parts = html2`<div class="picker">
+    <h4>${param.label}${whose}</h4>
+    <div class="pickrow">${disc}<div class="pickside">
+      <span>brightness</span>${bright}<span>colour</span>${hex}
+      ${follows ? html2`<p class="dim">Follows the beat or the sound: its colours are set with the button over its fader.</p>` : null}
+    </div></div>
+    ${connects(params) ? html2`<div class="harmony"><h4>colours together</h4><div class="mseg">${buttons}</div></div>` : null}
+  </div>`;
+  const show = (scene2, state2) => {
+    params.forEach((other, k) => {
+      const color = colorNow(scene2, other);
+      if (other !== param) return place(dots[k], hsvOf(color), color);
+      if (held) return;
+      const shown2 = hsvOf(color);
+      now = { hue: shown2.strong ? shown2.hue : now.hue, strong: shown2.bright ? shown2.strong : now.strong, bright: shown2.bright };
+      alpha = color[3] ?? 1;
+      showNow();
+    });
+    buttons.forEach((button, k) => button.classList.toggle("on", HARMONIES[k][0] === (scene2.controls.harmony ?? null)));
+    const me = state2.mes[state2.activeMe];
+    whose.textContent = me?.keepsColors === "on" && lookOf(scene2).role !== "key" ? `kept on ${me.name}` : "";
+  };
+  return { parts, show };
+}
+function fill(scene, name) {
+  const params = (scene.params ?? []).filter((param2) => param2.kind === "color");
+  const param = params.find((param2) => param2.name === name);
+  if (!param) return closeFlyout();
+  held = false;
+  const { parts, show } = build(scene, param, params, (other) => fill(currentState().scenes.find((now) => now.id === scene.id) ?? scene, other.name));
+  open = { scene: scene.id, name, show };
+  byId("flycolor").replaceChildren(parts);
+  show(scene, currentState());
+}
+function openPicker(scene, name, button) {
+  const panel = byId("flycolor");
+  if (!openFlyout(panel, button)) return;
+  fill(currentState().scenes.find((now) => now.id === scene.id) ?? scene, name);
+  placeFlyout(panel, button.getBoundingClientRect());
+}
+function renderPicker(scene, state2) {
+  if (byId("flycolor").hidden || !open) return;
+  if (scene?.id !== open.scene) return closeFlyout();
+  open.show(scene, state2);
+}
+
 // src/ui/operate/faders.ts
 function faderControl(scene, param, send2) {
   const animated = !!scene.controls.animations?.[param.name];
@@ -2994,8 +3142,8 @@ function faderControl(scene, param, send2) {
     show(value);
     send2(value);
   };
-  const held = (holding) => holding ? startEditing(param.name) : stopEditing();
-  const slider = fader(param.min, param.max, param.default, moved, held, animated && "off");
+  const held2 = (holding) => holding ? startEditing(param.name) : stopEditing();
+  const slider = fader(param.min, param.max, param.default, moved, held2, animated && "off");
   const over = isIntensity ? html2`<span class="nobeat">intensity</span>` : beatButton(scene, param);
   const box = html2`<div class=${classes("ctrl vert", animated && "animated")} data-name=${param.name}>
     <b title=${param.label}>${param.label}</b>${valueText}${over}${slider}<span class="fn"></span>
@@ -3006,30 +3154,23 @@ function faderControl(scene, param, send2) {
     show(value);
   });
 }
-function colorControl(scene, param, send2) {
+function colorControl(scene, param) {
   const animated = !!scene.controls.animations?.[param.name];
-  let alpha = 1;
   let dragging2 = false;
   const valueText = html2`<span class="v"></span>`;
   const show = (color) => {
-    valueText.textContent = field.value = toHex(color);
-    head.style.background = field.value;
+    valueText.textContent = toHex(color);
+    head.style.background = toHex(color);
     head.classList.toggle("light", isLight(color));
-  };
-  const picked = () => {
-    show(fromHex(field.value));
-    send2(fromHex(field.value, alpha));
   };
   const turned = (pos) => sendSoon(scene.id + "\n" + param.name, onScene(scene.id, { do: "hue", name: param.name, pos }));
   const hue = fader(0, 1, 0, turned, (holding) => dragging2 = holding, classes("hue", animated && "off"));
-  const field = html2`<input type="color" title="any colour" disabled=${animated} oninput=${picked} ${whileEditing(param.name)}>`;
-  const head = html2`<label class="chead"><b title=${param.label}>${param.label}</b>${valueText}${field}</label>`;
+  const head = html2`<div class="chead" role="button" title="any colour, and the scene's colours together" onclick=${() => openPicker(scene, param.name, head)}><b>${param.label}</b>${valueText}</div>`;
   const box = html2`<div class=${classes("ctrl vert", animated && "animated")} data-name=${param.name}>
     ${head}${beatButton(scene, param)}${hue}<span class="fn"></span>
   </div>`;
   return asControl(box, (value, huePos) => {
     if (!Array.isArray(value)) return;
-    alpha = value[3] ?? 1;
     show(value);
     if (!dragging2 && huePos != null) hue.show(huePos);
   });
@@ -3055,8 +3196,8 @@ function pointControl(param, send2) {
   const show = () => {
     const left = clamp(fraction(point[0], 0)) * 100 + "%";
     const top = (1 - clamp(fraction(point[1], 1))) * 100 + "%";
-    dot2.style.left = vertical.style.left = left;
-    dot2.style.top = horizontal.style.top = top;
+    dot.style.left = vertical.style.left = left;
+    dot.style.top = horizontal.style.top = top;
     valueText.textContent = point.map(formatValue).join(", ");
   };
   const moveTo = (ev) => {
@@ -3083,9 +3224,9 @@ function pointControl(param, send2) {
   };
   const horizontal = html2`<div class="hx"></div>`;
   const vertical = html2`<div class="hy"></div>`;
-  const dot2 = html2`<div class="dot"></div>`;
+  const dot = html2`<div class="dot"></div>`;
   const pad = html2`<div class="pad" style=${{ aspectRatio: `${size[0]} / ${size[1]}` }} onpointerdown=${grab} onpointermove=${drag2} onpointerup=${letGo} onpointercancel=${letGo} ondblclick=${reset}>
-    ${horizontal}${vertical}${dot2}
+    ${horizontal}${vertical}${dot}
   </div>`;
   const valueText = html2`<span></span>`;
   const box = html2`<div class="ctrl other point" data-name=${param.name}>
@@ -3246,7 +3387,7 @@ function control(scene, param) {
     case "choice":
       return choiceControl(param, send2);
     case "color":
-      return colorControl(scene, param, send2);
+      return colorControl(scene, param);
     case "point":
       return pointControl(param, send2);
     case "image":
@@ -3308,68 +3449,6 @@ function settings(scene, edit) {
     ${choice(edit, "resolution", resolutions, scale?.div ?? 1, setResolution, "a change reloads the patch")}
     ${scale ? choice(edit, "dither", [[false, "off"], [true, "noise"]], scale.dither, (dither) => setField(scene, "renderScale", { ...scale, dither }), ditherHint) : null}
   </div>`;
-}
-
-// src/ui/operate/wheel.ts
-var HARMONIES = [
-  [null, "free", "each colour on its own"],
-  ["similar", "similar", "neighbours on the wheel"],
-  ["monochrome", "one hue", "all in the hue of colA"],
-  ["complementary", "opposite", "colB opposite colA"],
-  ["splitComplementary", "split", "colB and colC beside the opposite of colA"],
-  ["triad", "triad", "a third of the wheel apart"]
-];
-function hueOf([r, g, b]) {
-  const max = Math.max(r, g, b);
-  const range = max - Math.min(r, g, b);
-  if (range < 1e-6) return { hue: 0, strong: 0 };
-  const sixth = max === r ? ((g - b) / range % 6 + 6) % 6 : max === g ? (b - r) / range + 2 : (r - g) / range + 4;
-  return { hue: sixth / 6, strong: range / max };
-}
-function connects(param) {
-  return param.kind === "color" && /^(colA|colB|colC|colBg)$/.test(param.label);
-}
-function dot(scene, param, disc) {
-  const turn = (ev) => {
-    const at = disc().getBoundingClientRect();
-    const angle = Math.atan2(ev.clientX - at.left - at.width / 2, at.top + at.height / 2 - ev.clientY);
-    const hue = (angle / (2 * Math.PI) + 1) % 1;
-    sendSoon(scene.id + "\n" + param.name, onScene(scene.id, { do: "hue", name: param.name, pos: 0.1 + 0.8 * hue }));
-  };
-  const grab = (ev) => element.setPointerCapture(ev.pointerId);
-  const drag2 = (ev) => {
-    if (element.hasPointerCapture(ev.pointerId)) turn(ev);
-  };
-  const name = param.label.replace("col", "");
-  const element = html2`<i class=${classes("hue-dot", name === "A" && "main")} data-name=${param.name} title=${param.label} onpointerdown=${grab} onpointermove=${drag2}>${name}</i>`;
-  return element;
-}
-function colorWheel(scene) {
-  const params = (scene.params ?? []).filter(connects);
-  if (params.length < 2 || !params.some((param) => param.label === "colA")) return null;
-  const dots = params.map((param) => dot(scene, param, () => disc));
-  const disc = html2`<div class="disc">${dots}</div>`;
-  const buttons = HARMONIES.map(([harmony, label, hint]) => {
-    const choose = () => send(onScene(scene.id, { do: "setHarmony", harmony }));
-    return html2`<button title=${hint} onclick=${choose}>${label}</button>`;
-  });
-  const box = html2`<div class="ctrl other wheel">
-    <div class="cl"><b>colours</b><span class="whose">connected</span></div>
-    <div class="wheelrow">${disc}<div class="mseg">${buttons}</div></div>
-  </div>`;
-  const show = (valueOf, harmony, keptBy) => {
-    box.querySelector(".whose").textContent = keptBy ? `kept on ${keptBy}` : "connected";
-    params.forEach((param, k) => {
-      const color = valueOf(param);
-      if (!Array.isArray(color)) return;
-      const { hue, strong } = hueOf(color);
-      dots[k].style.left = `${50 + 40 * strong * Math.sin(hue * 2 * Math.PI)}%`;
-      dots[k].style.top = `${50 - 40 * strong * Math.cos(hue * 2 * Math.PI)}%`;
-      dots[k].style.background = toHex(color);
-    });
-    buttons.forEach((button, k) => button.classList.toggle("on", HARMONIES[k][0] === harmony));
-  };
-  return Object.assign(box, { show });
 }
 
 // src/ui/operate/strip.ts
@@ -3434,7 +3513,7 @@ function buildStrip(box, scene) {
   const faders = params.filter(hasFader).map((param) => control(scene, param));
   const others = params.filter((param) => !hasFader(param)).map((param) => control(scene, param));
   const empty = !params.some((param) => param.name !== AUDIO);
-  box.replaceChildren(stripHead(scene), html2`<div class="faders">${faders}${colorWheel(scene)}${others}</div>`);
+  box.replaceChildren(stripHead(scene), html2`<div class="faders">${faders}${others}</div>`);
   if (empty) box.append(html2`<p class="dim">${noControls(scene)}</p>`);
 }
 function builtFromOf(s, scene) {
@@ -3446,6 +3525,7 @@ function builtFromOf(s, scene) {
 function renderStrip(s) {
   const box = byId("strip");
   const scene = s.scenes.find((x) => x.id === selected());
+  renderPicker(scene, s);
   for (const b of byId("grid").querySelectorAll(".selb")) b.classList.toggle("on", b.dataset.sel === scene?.id);
   if (!scene) {
     box.hidden = true;
@@ -3462,9 +3542,6 @@ function renderStrip(s) {
   const cost = box.querySelector(".scost");
   cost.textContent = cost.title = costText(scene);
   const valueOf = (param) => scene.animationValues?.[param.name] ?? scene.controls.values?.[param.name] ?? param.default;
-  const me = s.mes[s.activeMe];
-  const keptBy = me?.keepsColors && lookOf(scene).role !== "key" ? me.name : null;
-  box.querySelector(".wheel")?.show(valueOf, scene.controls.harmony ?? null, keptBy);
   for (const c of box.querySelectorAll(".ctrl")) {
     const param = (scene.params ?? []).find((q) => q.name === c.dataset.name);
     if (!param || c.dataset.name === editing) continue;
@@ -3485,9 +3562,9 @@ function beatDots() {
   const dots = html2`<span class="dots"><i></i><i></i><i></i><i></i></span>`;
   const tick = () => {
     const now = beatAt && beatAt.beat != null && beatAt.bpm != null ? beatAt.beat + (performance.now() - beatAt.t) / 6e4 * beatAt.bpm : null;
-    [...dots.children].forEach((dot2, k) => {
+    [...dots.children].forEach((dot, k) => {
       const lit = now != null && Math.floor((now % 4 + 4) % 4) === k && now - Math.floor(now) < 0.6;
-      dot2.classList.toggle("lit", lit);
+      dot.classList.toggle("lit", lit);
     });
     requestAnimationFrame(tick);
   };
@@ -3524,14 +3601,29 @@ function levelSlider() {
   const hint = "how loud every scene hears the input: set it once at the sound check (a scene's own “audio” is how strongly that scene reacts)";
   const range = html2`<input type="range" min="-20" max="40" step="1" title=${hint} oninput=${slide}>`;
   const value = html2`<b></b>`;
-  const show = (level) => {
+  const auto = html2`<button title="evens out the loudness of the input: a quiet microphone and a loud desk look alike; the slider then corrects it">auto</button>`;
+  auto.onclick = () => {
+    range.blur();
+    send({ do: "sound", autoLevel: !auto.classList.contains("on") });
+  };
+  const bar2 = html2`<i></i>`;
+  const heard = html2`<b></b>`;
+  const show = (b) => {
+    auto.classList.toggle("on", b.autoLevel);
     if (document.activeElement !== range) {
-      range.value = String(level);
+      [range.min, range.max] = b.autoLevel ? ["-12", "12"] : ["-20", "40"];
+      range.value = String(b.level);
       fillTrack(range);
     }
-    value.textContent = decibels(level);
+    value.textContent = decibels(b.level);
+    const loud = b.loudness;
+    bar2.style.width = `${loud ? 100 * (loud.peak + 60) / 60 : 0}%`;
+    bar2.className = loud?.clipping ? "clip" : loud && loud.peak > -3 ? "hot" : "";
+    heard.textContent = !loud ? "–" : loud.clipping ? "too loud" : `${Math.round(loud.peak)} dB`;
+    meter.title = "how loud the scenes hear the input" + (b.autoLevel && loud ? ` (evened out: ${decibels(loud.gain)})` : "");
   };
-  return { parts: fragment`level${range}${value}`, show };
+  const meter = html2`<span class="meter">${bar2}</span>`;
+  return { parts: fragment`level<span class="levelrow">${range}${auto}</span>${value}<span>heard</span>${meter}${heard}`, show };
 }
 function tempoSays(b) {
   if (!b.auto) return "set by hand (TAP or typed): “auto” follows the sound again";
@@ -3604,7 +3696,7 @@ function buildBeat() {
     [...levels.children].forEach((level2, k) => {
       level2.children[0].style.height = `${Math.round(b.levels[k] * 100)}%`;
     });
-    level.show(b.level);
+    level.show(b);
     attack.show(b.attack);
     release.show(b.release);
     const silentText = `“${b.input}” is silent: is something playing into it? macOS must also allow the terminal the microphone (System Settings › Privacy & Security › Microphone).`;
@@ -3646,7 +3738,7 @@ function dragBrightness(value) {
   if (wait <= 0) sendBrightness();
   else sendTimer = setTimeout(sendBrightness, wait);
 }
-var brightness = fader(0, 1, 1, dragBrightness, (held) => dragging = held);
+var brightness = fader(0, 1, 1, dragBrightness, (held2) => dragging = held2);
 byId("brightness").append(brightness, html2`<span class="fn"></span>`);
 function renderBrightness(value) {
   const shown2 = dragging ? draggedTo : value;
@@ -3672,7 +3764,7 @@ function renderFaders(surface) {
   markFader(byId("brightness"), surface?.device ? surface.faders[8] : null, 9);
 }
 
-// src/ui/operate/more.ts
+// src/ui/operate/automix.ts
 var GAPS = [
   ["off", null],
   ["4", { every: 4 }],
@@ -3693,13 +3785,6 @@ function automixNow() {
   const state2 = currentState();
   return state2.mes[state2.activeMe]?.automix ?? null;
 }
-function toggleOutputWindow() {
-  const state2 = currentState();
-  return { do: "showWindow", me: state2.activeMe, open: !state2.mes[state2.activeMe]?.windowOpen, display: null };
-}
-function fullscreen() {
-  return { do: "fullscreen", me: currentState().activeMe };
-}
 var lastAutomix = /* @__PURE__ */ new Map();
 function toggleAutomix() {
   const last = lastAutomix.get(currentState().activeMe);
@@ -3710,6 +3795,41 @@ function renderAutomixButton(automix) {
   const label = GAPS.find(([, choice2]) => JSON.stringify(choice2) === gap)?.[0] ?? "";
   byId("automixon").classList.toggle("on", !!automix);
   byId("automixgap").textContent = automix ? `${label.replace(" random", "")} beats` : "off";
+}
+function renderAutomix(state2, me) {
+  if (me.automix) lastAutomix.set(state2.activeMe, me.automix);
+  renderAutomixButton(me.automix ?? null);
+  const gap = JSON.stringify(me.automix?.gap ?? null);
+  for (const button of byId("automix").querySelectorAll("button")) button.classList.toggle("on", button.dataset.gap === gap);
+  for (const button of byId("automixtake").querySelectorAll("button")) {
+    button.classList.toggle("on", button.dataset.take === me.automix?.take);
+    button.disabled = !me.automix;
+  }
+}
+byId("automixon").onclick = () => openFlyout(byId("flyautomix"), byId("automixon"));
+byId("automix").append(
+  ...GAPS.map(([label, gap]) => {
+    const choose = () => setAutomix(gap && { gap, take: (automixNow() ?? lastAutomix.get(currentState().activeMe))?.take ?? "auto" });
+    return html2`<button data-gap=${JSON.stringify(gap)} onclick=${choose}>${label}</button>`;
+  })
+);
+byId("automixtake").append(
+  ...TAKES.map(([take2, label]) => {
+    const choose = () => {
+      const now = automixNow();
+      if (now) setAutomix({ ...now, take: take2 });
+    };
+    return html2`<button data-take=${take2} onclick=${choose}>${label}</button>`;
+  })
+);
+
+// src/ui/operate/more.ts
+function toggleOutputWindow() {
+  const state2 = currentState();
+  return { do: "showWindow", me: state2.activeMe, open: !state2.mes[state2.activeMe]?.windowOpen, display: null };
+}
+function fullscreen() {
+  return { do: "fullscreen", me: currentState().activeMe };
 }
 function dskLayer(dsk, index) {
   const status = dsk.level > 0 ? html2`<span class="state air">ON AIR</span>` : dsk.tie ? html2`<span class="state armed">ARMED</span>` : null;
@@ -3723,26 +3843,16 @@ function dskLayer(dsk, index) {
     </div>
   </div>`;
 }
-function renderKeepColors(state2, me) {
-  const button = byId("keepcolors");
-  const onAir2 = state2.scenes.find((scene) => scene.id === me.program?.scene);
-  button.classList.toggle("on", me.keepsColors);
-  button.disabled = !me.keepsColors && !onAir2?.params.some((param) => param.kind === "color" && param.label === "colA");
+function renderKeepColors(me) {
+  byId("keepcolors").classList.toggle("on", me.keepsColors !== "off");
+  byId("keepcolorswait").textContent = me.keepsColors === "waiting" ? "waits for colours" : "";
 }
 function renderKeys(me) {
   morphChildren(byId("keylayers"), (me.dsks ?? []).map(dskLayer));
 }
 function renderMore(state2, me) {
   byId("rate").textContent = byId("autorate").textContent = `${me.transitionRate.toFixed(2)} s`;
-  if (me.automix) lastAutomix.set(state2.activeMe, me.automix);
-  renderAutomixButton(me.automix ?? null);
-  renderKeepColors(state2, me);
-  const gap = JSON.stringify(me.automix?.gap ?? null);
-  for (const button of byId("automix").querySelectorAll("button")) button.classList.toggle("on", button.dataset.gap === gap);
-  for (const button of byId("automixtake").querySelectorAll("button")) {
-    button.classList.toggle("on", button.dataset.take === me.automix?.take);
-    button.disabled = !me.automix;
-  }
+  renderKeepColors(me);
   byId("editorreload").classList.toggle("on", state2.editorReload === "program");
   byId("editorreload").hidden = !state2.editor && !state2.scenes.some((scene) => scene.kind !== "cables");
   byId("alwaysontop").classList.toggle("on", state2.alwaysOnTop);
@@ -3754,27 +3864,11 @@ function renderMore(state2, me) {
   log.textContent = text;
   if (atEnd) log.scrollTop = log.scrollHeight;
 }
-byId("automixon").onclick = toggleAutomix;
-byId("keepcolors").onclick = () => send(onActiveMe({ do: "keepColors", on: !currentState().mes[currentState().activeMe].keepsColors }));
+byId("keepcolors").onclick = () => send(onActiveMe({ do: "keepColors", on: currentState().mes[currentState().activeMe].keepsColors === "off" }));
 byId("ratedn").onclick = () => send(onActiveMe({ do: "rateDown" }));
 byId("rateup").onclick = () => send(onActiveMe({ do: "rateUp" }));
 byId("editorreload").onclick = () => send({ do: "setEditorReload", reload: currentState().editorReload === "program" ? "preview" : "program" });
 byId("alwaysontop").onclick = () => send({ do: "setAlwaysOnTop", on: !currentState().alwaysOnTop });
-byId("automix").append(
-  ...GAPS.map(([label, gap]) => {
-    const choose = () => setAutomix(gap && { gap, take: automixNow()?.take ?? "auto" });
-    return html2`<button data-gap=${JSON.stringify(gap)} onclick=${choose}>${label}</button>`;
-  })
-);
-byId("automixtake").append(
-  ...TAKES.map(([take2, label]) => {
-    const choose = () => {
-      const now = automixNow();
-      if (now) setAutomix({ ...now, take: take2 });
-    };
-    return html2`<button data-take=${take2} onclick=${choose}>${label}</button>`;
-  })
-);
 byId("output").onclick = () => send(toggleOutputWindow());
 byId("fullscreen").onclick = () => send(fullscreen());
 byId("rescan").onclick = () => send({ do: "rescan" });
@@ -3883,6 +3977,7 @@ function render(state2) {
   renderSurface(state2.surface);
   renderFaders(state2.surface);
   renderMore(state2, me);
+  renderAutomix(state2, me);
   syncPages();
 }
 byId("cut").onclick = () => send(onActiveMe({ do: "cut" }));

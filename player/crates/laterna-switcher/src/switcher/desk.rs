@@ -86,6 +86,7 @@ impl Desk {
                 self.set_show_frame_rate(fps);
             }
             self.measure_step();
+            self.wait_for_colors();
             self.keep_on_air();
             // shader folders reload like a save in the editor
             for id in self.show.changed_shaders() {

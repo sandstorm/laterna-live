@@ -9,8 +9,9 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use laterna_algo_audio_beat::{Net, MEMORY};
-use laterna_algo_audio_levels::Levels;
+use laterna_algo_audio_levels::{AutoGain, Levels, Meter};
 use laterna_base_media::audio;
+use laterna_core::api::snapshot::Loudness;
 use laterna_switcher::show::beat::{Beat, Settings};
 
 /// Seconds between two looks for the tempo.
@@ -77,6 +78,7 @@ fn run(beat: &Beat, stop: &AtomicBool, sounds: SyncSender<Heard>) {
     let mut input: Option<Arc<audio::AudioIn>> = None;
     let mut again = Instant::now();
     let mut levels = Levels::new(48000.0);
+    let (mut auto_gain, mut meter) = (AutoGain::default(), Meter::default());
     let (mut heard, mut asked) = (0, Instant::now());
     // when there was something to hear
     let mut sound = Instant::now();
@@ -86,7 +88,6 @@ fn run(beat: &Beat, stop: &AtomicBool, sounds: SyncSender<Heard>) {
         if look {
             beat.set_devices(audio::devices());
         }
-        audio::set_level(settings.level);
         let want = spec(&settings);
         if want != open || (want.is_some() && input.is_none() && Instant::now() >= again) {
             let r = audio::select(want.as_deref());
@@ -98,14 +99,23 @@ fn run(beat: &Beat, stop: &AtomicBool, sounds: SyncSender<Heard>) {
             levels = Levels::new(input.as_ref().map_or(48000.0, |i| i.sample_rate()));
             heard = input.as_ref().map_or(0, |i| i.delivered());
             memory.clear();
+            (auto_gain, meter) = (AutoGain::default(), Meter::default());
         }
-        let Some(i) = &input else { continue };
+        let Some(i) = &input else {
+            audio::set_level(settings.level);
+            continue;
+        };
         if i.sample_rate() != levels.rate() {
             levels = Levels::new(i.sample_rate());
             memory.clear();
         }
         let (samples, now) = i.since(heard);
         heard = now;
+        auto_gain.push(&samples, levels.rate());
+        let gain = if settings.auto_level { auto_gain.decibels() } else { 0.0 };
+        audio::set_level(gain + settings.level);
+        meter.push(&samples, levels.rate(), gain + settings.level);
+        beat.loud(Loudness { peak: meter.decibels(), clipping: meter.clipping(), gain });
         let before = levels.hits();
         levels.push(&samples, settings.attack, settings.release);
         if samples.iter().any(|s| s.abs() > 0.001) {
@@ -115,7 +125,9 @@ fn run(beat: &Beat, stop: &AtomicBool, sounds: SyncSender<Heard>) {
         let most = (MEMORY * levels.rate()) as usize;
         memory.drain(..memory.len().saturating_sub(most));
         let now = beat.time();
-        beat.heard(levels.bands(), sound.elapsed() > Duration::from_secs(2), std::array::from_fn(|k| levels.hits()[k] - before[k]));
+        // (the bands are evened out always; the level corrects them when it corrects the scenes' sound too)
+        let correction = if settings.auto_level { 10f64.powf(settings.level / 20.0) as f32 } else { 1.0 };
+        beat.heard(levels.bands().map(|band| (band * correction).min(1.0)), sound.elapsed() > Duration::from_secs(2), std::array::from_fn(|k| levels.hits()[k] - before[k]));
         if asked.elapsed().as_secs_f64() >= LOOK {
             asked = Instant::now();
             // (still at the last one: the next second)

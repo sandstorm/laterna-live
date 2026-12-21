@@ -86,10 +86,10 @@ laterna --help                      # all flags (put the show folder first)
 - **DSK rows** put a patch over the program, keyed by its alpha. Patches whose role is key show up there; a new patch is a
   background (state.json `"scenes"`, below).
 - **SEL** shows a patch's controls: its variables and shader uniforms, with 14 presets.
-- **Colour wheel** (in SEL): connects a scene's colours (similar, one hue, opposite, split, triad); turning one, by hand, beat or sound, turns
+- **Colour picker** (a tap on a colour in SEL): hue and strength on a disc, brightness, the hex value. **colours together** there connects a scene's colours (similar, one hue, opposite, split, triad); turning one, by hand, beat or sound, turns
   all, each as strong and bright as it was. For scenes that call their colours `colA` (main), `colB`, `colC` (accent), `colBg` (background).
-- **KEEP COLOURS** (over CUT, per ME): every background takes hue and strength of its colours from the one on air when it was switched
-  on, and keeps its own brightness; what moves the colours goes along. A colour changed meanwhile changes the kept ones; the scenes'
+- **KEEP COLOURS** (over CUT, per ME): every background shows in the colours of the one on air when it was switched on (if that
+  has none, the button says "waits for colours": of the next one that has); what moves the colours goes along. A colour changed meanwhile changes the kept ones; the scenes'
   own colours and presets stay, and come back when it is switched off. Keys have their own colours always.
 - **arrange** shows or hides buttons and reorders them. The selected patch's restart on take, frame rate and resolution
   show under the grid; its **⚙** changes them.
@@ -98,7 +98,7 @@ laterna --help                      # all flags (put the show folder first)
 - **⋯** also shows each ME's last minute as two sparklines (a small red dot on ⋯: frames are dropping now): **dropped frames** (smooth: none in the last 10 seconds; and why the
   last one was) and **load** (how much of a frame's time is used; at 100 % frames drop).
 - **Beat and sound:** a tap on the tempo at the top chooses the sound input and its channels (one for the whole show; patches
-  that listen themselves get it too), its level (dB, for every scene: set once at the sound check), attack and release. The tempo follows the sound (**auto**), or **TAP** sets it (four taps; yellow: by hand, red: the input is silent);
+  that listen themselves get it too), its level (dB, for every scene that hears the sound itself; **auto** evens it out, the meter **heard** shows what they get), attack and release. The tempo follows the sound (**auto**), or **TAP** sets it (four taps; yellow: by hand, red: the input is silent);
   **1 = now** sets the one, ÷2 / ×2 correct it. The multiview shows tempo, beat and levels under its pictures. macOS asks
   once whether the terminal may use the microphone.
 - **A value or colour can move by itself:** **♩** at a slider or colour opens the choice: *fixed*, *beat* (sine, triangle,
@@ -106,7 +106,7 @@ laterna --help                      # all flags (put the show folder first)
   with the level, or a step at each hit). Random and hits change *hard* or *soft*. The preset slots 1 to 14 keep it.
 - **edit** opens the patch in the cables editor. Saving reloads it.
 - **Outputs** (under ⋯) routes each ME's feeds to outputs. Each output has a brightness slider (a trim).
-- **automix** (under ⋯, key D) lets the active ME run itself: another random background (not a key, not one whose settings (⚙) say "automix: leaves it out") of those visible on
+- **AUTOMIX** (over CUT; key D switches it on and off) opens its settings: the gap and how it takes. It lets the active ME run itself: another random background (not a key, not one whose settings (⚙) say "automix: leaves it out") of those visible on
   it, taken on the beat after a gap of 1, 2 or a multiple of 4 beats (always the same, or drawn anew for each take
   from a range), with a CUT, an AUTO that starts on the beat, or either (picked for each take); and at once when the
   bass comes back after a break. Without a tempo it counts at 120 BPM. You can cue and take as usual meanwhile.
@@ -114,7 +114,7 @@ laterna --help                      # all flags (put the show folder first)
   undimmed and shows the value as a bar to the right of the program. It is
   kept across restarts.
 
-Each patch button shows what the patch costs per frame (CPU and GPU ms).
+Each SEL button shows what its patch costs per frame while it runs (ms, the larger of CPU and GPU; in the strip under the grid both).
 
 What the page arranges and sets (columns, buttons, banks, values, presets, brightness, what was on air) is kept in
 `<show>/state.json`, written half a second after the last change. The shows in this repository track theirs: their

@@ -4,10 +4,10 @@ use std::sync::Arc;
 
 use laterna_core::api::command::{InternalCommand, MeCommand, MeId, SceneId, ShowCommand, SceneCommand};
 use laterna_core::show::config::MeName;
-use laterna_core::show::palette::Palette;
+use laterna_core::show::palette::{KeepsColors, Palette};
 use laterna_core::show::settings::EditorReload;
 
-use crate::me::Cmd;
+use crate::me::{Cmd, MeHandle};
 use super::desk::{record, Desk};
 
 impl Desk {
@@ -22,17 +22,37 @@ impl Desk {
         handle.send(Cmd::Me(command));
     }
 
-    /// ME `me` keeps the colours of the scene on program from now on, or shows each scene in its own again.
+    /// ME `me` keeps the colours of the scene on program from now on (if that has none, of the next one that has:
+    /// `wait_for_colors`), or shows each scene in its own again.
     fn keep_colors(&self, me: usize, on: bool) {
         let Some(handle) = self.me(me) else { return };
-        let program = handle.view().program.as_ref().map(|program| program.scene.clone());
-        let palette = program.as_ref().filter(|_| on).and_then(|scene| self.show.controls.palette_of(scene.as_str()));
-        match (&palette, &program) {
-            (Some(_), Some(scene)) => log::info!("{}: keeps the colours of {}", handle.name, scene.as_str()),
-            _ if on => return log::warn!("{}: what is on air has no colours to keep (no colA)", handle.name),
-            _ => log::info!("{}: each scene in its own colours", handle.name),
-        }
+        let palette = on.then(|| self.program_colors(handle).unwrap_or_else(Palette::waiting));
+        let says = match &palette {
+            Some(palette) if palette.is_waiting() => "keeps the colours of the next scene that has some (colA)",
+            Some(_) => "keeps the colours of its program",
+            None => "each scene in its own colours",
+        };
+        log::info!("{}: {}", handle.name, says);
         self.show.state.set_palette(&handle.name, palette);
+    }
+
+    /// The colours of the background on program (None: it has none, or black).
+    fn program_colors(&self, me: &MeHandle) -> Option<Palette> {
+        let view = me.view();
+        let scene = &view.program.as_ref()?.scene;
+        let background = !self.show.state.per_frame().is_key(scene.as_str());
+        background.then(|| self.show.controls.palette_of(scene.as_str())).flatten()
+    }
+
+    /// The MEs that wait for colours to keep: from the scene on program, once that has some.
+    pub(super) fn wait_for_colors(&self) {
+        let per_frame = self.show.state.per_frame();
+        for me in self.running_mes().filter(|me| per_frame.keeps_colors(me.name.as_str()) == KeepsColors::Waiting) {
+            if let Some(palette) = self.program_colors(me) {
+                log::info!("{}: keeps the colours of its program", me.name);
+                self.show.state.set_palette(&me.name, Some(palette));
+            }
+        }
     }
 
     /// The colours the active ME keeps, and its name, when it shows the scene `id` in them (not a key).

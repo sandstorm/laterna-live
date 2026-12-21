@@ -9,6 +9,7 @@ use laterna_core::api::me_view::{DisplayFit, FadeToBlack, MeView, RetryIn};
 use laterna_core::api::snapshot::{MeSnapshot, Snapshot};
 use laterna_core::show::automix::Automix;
 use laterna_core::show::brightness::Brightness;
+use laterna_core::show::palette::KeepsColors;
 use laterna_core::show::config::MeName;
 use laterna_core::show::route::Route;
 use laterna_core::show::settings::TransitionRate;
@@ -35,7 +36,7 @@ pub struct Me {
     /// the ME runs itself (null: automix off)
     pub automix: Option<Automix>,
     /// every background shows in the colours the ME keeps
-    pub keeps_colors: bool,
+    pub keeps_colors: KeepsColors,
     /// the bank control surfaces show
     pub bank: BankId,
     /// its output window is open (false: hidden, or it has none)
@@ -123,7 +124,7 @@ impl Me {
             fade_to_black: view.fade_to_black,
             brightness: view.brightness,
             automix: view.automix,
-            keeps_colors: snapshot.per_frame.palette(me.name.as_str()).is_some(),
+            keeps_colors: snapshot.per_frame.keeps_colors(me.name.as_str()),
             bank: me.bank,
             window_open: me.window.is_some_and(|w| w.open),
             measured_fps: view.measured_fps,

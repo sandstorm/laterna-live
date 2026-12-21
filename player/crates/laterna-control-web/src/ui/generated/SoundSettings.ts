@@ -4,4 +4,8 @@
  * Some of the settings changed (None: as it is): the input by name, its channels ("1", "1,2", "3-4"; "": all),
  * its level in dB, attack and release in seconds.
  */
-export type SoundSettings = { input?: string, channels?: string, level?: number, attack?: number, release?: number, };
+export type SoundSettings = { input?: string, channels?: string, level?: number, 
+/**
+ * switched on, the level starts at 0 again
+ */
+autoLevel?: boolean, attack?: number, release?: number, };
