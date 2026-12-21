@@ -62,7 +62,7 @@ mod tests {
     #[test]
     fn the_first_editor_holds_until_it_closes_or_is_gone() {
         let said = Instant::now();
-        let mut operator = OperatorSettings { active_me: MeId(0), mode: Default::default(), editor_reload: Default::default(), edited_timeline: None, surface: Default::default(), displays: vec![] };
+        let mut operator = OperatorSettings { active_me: MeId(0), render_job: Default::default(), mode: Default::default(), editor_reload: Default::default(), edited_timeline: None, surface: Default::default(), displays: vec![] };
         let (evening, morning) = (SceneId::from("g/evening"), SceneId::from("g/morning"));
         operator.edit_timeline(evening.clone(), said);
         operator.edit_timeline(morning.clone(), said);
