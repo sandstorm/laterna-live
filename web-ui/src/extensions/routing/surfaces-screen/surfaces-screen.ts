@@ -27,7 +27,6 @@ export class SurfacesScreen {
   readonly #changes: CrucialChanges;
   readonly #tools = html`<div class="surfaces__tools"></div>`;
   readonly #view = new SurfaceView({
-    onChoose: (key) => this.#choose(key),
     onChange: (key, section) => this.#model.adjust(key, { section }),
     onDone: () => this.#model.endAdjust(),
   });
@@ -127,6 +126,7 @@ export class SurfacesScreen {
       arrange("fit to outputs…", "the surface as large as its sections need it", fitted),
       html`<span class="surfaces__space"></span>`,
       tool("snap", () => this.#toggleSnaps(), { isOn: this.#snaps, title: "to edges, middles and eighths of a turn" }),
+      tool("test images", () => this.#testImage.toggleAll(), { isOn: this.#testImage.isOnAll, title: "on all outputs" }),
       tool("test grid", () => this.#testImage.toggleGrid(me), { isOn: this.#testImage.gridOf === me, title: "over the whole surface, on the real displays" }),
     ].filter((each) => each !== null));
   }

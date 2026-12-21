@@ -6,7 +6,6 @@ import { SectionBox, type Grip } from "./section-box.ts";
 import "./surface-view.css";
 
 export interface SurfaceViewOptions {
-  onChoose(key: string): void;
   /** While it is dragged, and with every key. */
   onChange(key: string, section: Section): void;
   /** Let go: what came since is one step to undo. */
@@ -37,8 +36,8 @@ const SLOP = 3;
 const NO_LINES: Lines = { x: [], y: [] };
 const ARROWS: Readonly<Record<string, Point>> = { ArrowLeft: { x: -1, y: 0 }, ArrowRight: { x: 1, y: 0 }, ArrowUp: { x: 0, y: -1 }, ArrowDown: { x: 0, y: 1 } };
 
-/** The surface with the sections of its outputs: they are moved, pulled at their corners and turned. What no output shows is
- *  dark. */
+/** The surface with the sections of its outputs. The chosen one is moved, pulled at its corners and turned; a press here never
+ *  chooses another: they overlap, and it would move the wrong display's picture. What no output shows is dark. */
 export class SurfaceView {
   readonly #options: SurfaceViewOptions;
   readonly #picture = html<HTMLImageElement>`<img class="surface-view__picture" alt="" hidden>`;
@@ -90,12 +89,11 @@ export class SurfaceView {
 
   #grab(event: PointerEvent, key: string, grip: Grip): void {
     const shown = this.#sectionOf(key);
-    if (!shown || this.#drag) return;
+    if (!shown || this.#drag || key !== this.#surface.chosen) return;
     // (a handle is inside its section)
     event.stopPropagation();
     this.element.setPointerCapture(event.pointerId);
     this.#drag = { key, grip, from: this.#at(event), section: shown.section, hasMoved: false };
-    this.#options.onChoose(key);
   }
 
   #pull(event: PointerEvent): void {
@@ -139,7 +137,6 @@ export class SurfaceView {
     event.preventDefault();
     const { section } = shown;
     const step = event.shiftKey ? 10 : 1;
-    this.#options.onChoose(key);
     this.#options.onChange(key, movedTo(section, { x: section.x + way.x * step, y: section.y + way.y * step }, this.#surface.size));
   }
 

@@ -24,7 +24,7 @@ export class SectionBox {
       const place = `${corner.bottom ? "bottom" : "top"}-${corner.right ? "right" : "left"}`;
       return html`<i class=${classes("section-box__corner", `section-box__corner--${place}`)} onpointerdown=${(event: PointerEvent) => onGrab(event, corner)}></i>`;
     });
-    this.element = html`<div class="section-box" data-output=${key} tabindex="0" role="button" onpointerdown=${(event: PointerEvent) => onGrab(event, "all")} onkeydown=${onKey} onkeyup=${onKeyUp}>
+    this.element = html`<div class="section-box" data-output=${key} role="group" onpointerdown=${(event: PointerEvent) => onGrab(event, "all")} onkeydown=${onKey} onkeyup=${onKeyUp}>
       ${this.#name}<i class="section-box__turn" title="turn it" onpointerdown=${(event: PointerEvent) => onGrab(event, "turn")}></i>${corners}
     </div>`;
   }
@@ -40,7 +40,7 @@ export class SectionBox {
     style.setProperty("--color", color);
     this.#name.textContent = name;
     this.element.setAttribute("aria-label", `section of ${name}`);
-    this.element.setAttribute("aria-pressed", String(isChosen));
+    this.element.tabIndex = isChosen ? 0 : -1;
     this.element.classList.toggle("section-box--chosen", isChosen);
   }
 }

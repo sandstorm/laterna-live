@@ -2,12 +2,14 @@
 .section-box {
   position: absolute;
   border: 2px solid var(--color);
-  cursor: move;
-  touch-action: none;
+  pointer-events: none;
 }
 
 .section-box--chosen {
   z-index: 1;
+  cursor: move;
+  touch-action: none;
+  pointer-events: auto;
   border-color: #fff;
   box-shadow: 0 0 0 2px var(--color);
 }

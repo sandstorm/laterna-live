@@ -6362,7 +6362,7 @@ var SectionBox = class {
       const place2 = `${corner.bottom ? "bottom" : "top"}-${corner.right ? "right" : "left"}`;
       return html2`<i class=${classes("section-box__corner", `section-box__corner--${place2}`)} onpointerdown=${(event) => onGrab(event, corner)}></i>`;
     });
-    this.element = html2`<div class="section-box" data-output=${key} tabindex="0" role="button" onpointerdown=${(event) => onGrab(event, "all")} onkeydown=${onKey} onkeyup=${onKeyUp}>
+    this.element = html2`<div class="section-box" data-output=${key} role="group" onpointerdown=${(event) => onGrab(event, "all")} onkeydown=${onKey} onkeyup=${onKeyUp}>
       ${this.#name}<i class="section-box__turn" title="turn it" onpointerdown=${(event) => onGrab(event, "turn")}></i>${corners}
     </div>`;
   }
@@ -6377,7 +6377,7 @@ var SectionBox = class {
     style.setProperty("--color", color);
     this.#name.textContent = name;
     this.element.setAttribute("aria-label", `section of ${name}`);
-    this.element.setAttribute("aria-pressed", String(isChosen));
+    this.element.tabIndex = isChosen ? 0 : -1;
     this.element.classList.toggle("section-box--chosen", isChosen);
   }
 };
@@ -6435,11 +6435,10 @@ var SurfaceView = class {
   }
   #grab(event, key, grip) {
     const shown3 = this.#sectionOf(key);
-    if (!shown3 || this.#drag) return;
+    if (!shown3 || this.#drag || key !== this.#surface.chosen) return;
     event.stopPropagation();
     this.element.setPointerCapture(event.pointerId);
     this.#drag = { key, grip, from: this.#at(event), section: shown3.section, hasMoved: false };
-    this.#options.onChoose(key);
   }
   #pull(event) {
     const drag = this.#drag;
@@ -6479,7 +6478,6 @@ var SurfaceView = class {
     event.preventDefault();
     const { section } = shown3;
     const step = event.shiftKey ? 10 : 1;
-    this.#options.onChoose(key);
     this.#options.onChange(key, movedTo(section, { x: section.x + way.x * step, y: section.y + way.y * step }, this.#surface.size));
   }
   #sectionOf(key) {
@@ -6515,7 +6513,6 @@ var SurfacesScreen = class {
   #changes;
   #tools = html2`<div class="surfaces__tools"></div>`;
   #view = new SurfaceView({
-    onChoose: (key) => this.#choose(key),
     onChange: (key, section) => this.#model.adjust(key, { section }),
     onDone: () => this.#model.endAdjust()
   });
@@ -6605,6 +6602,7 @@ var SurfacesScreen = class {
       arrange2("fit to outputs…", "the surface as large as its sections need it", fitted),
       html2`<span class="surfaces__space"></span>`,
       tool("snap", () => this.#toggleSnaps(), { isOn: this.#snaps, title: "to edges, middles and eighths of a turn" }),
+      tool("test images", () => this.#testImage.toggleAll(), { isOn: this.#testImage.isOnAll, title: "on all outputs" }),
       tool("test grid", () => this.#testImage.toggleGrid(me), { isOn: this.#testImage.gridOf === me, title: "over the whole surface, on the real displays" })
     ].filter((each) => each !== null));
   }
@@ -6986,7 +6984,7 @@ var setupMode = {
     const set = (mode) => show2.change(MODE, mode, { do: "setMode", mode });
     const sign = html2`<button class="setup-sign" title="outputs and settings can be changed: tap to lock them for the show" onclick=${() => set("show")}>SETUP MODE <b class="setup-sign__end">end</b></button>`;
     const lock = lockSwitch((open2) => set(open2 ? "setup" : "show"));
-    window3.setLockNote(html2`<div class="setup-note">${lock.element}<span>This changes what the outputs show.</span></div>`);
+    window3.setLockNote(html2`<div class="setup-note">${lock.element}</div>`);
     let drawn = null;
     const draw = () => {
       const { mode } = show2.state.show;

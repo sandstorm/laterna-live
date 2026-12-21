@@ -15,7 +15,7 @@ export const setupMode: Extension = {
     const set = (mode: ShowMode) => show.change(MODE, mode, { do: "setMode", mode });
     const sign = html`<button class="setup-sign" title="outputs and settings can be changed: tap to lock them for the show" onclick=${() => set("show")}>SETUP MODE <b class="setup-sign__end">end</b></button>`;
     const lock = lockSwitch((open) => set(open ? "setup" : "show"));
-    window.setLockNote(html`<div class="setup-note">${lock.element}<span>This changes what the outputs show.</span></div>`);
+    window.setLockNote(html`<div class="setup-note">${lock.element}</div>`);
     let drawn: ShowMode | null = null;
     const draw = () => {
       const { mode } = show.state.show;

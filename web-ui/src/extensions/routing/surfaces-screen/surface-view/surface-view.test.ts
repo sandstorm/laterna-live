@@ -20,7 +20,7 @@ beforeEach(() => {
 function testView() {
   const changes: Section[] = [];
   const onDone = vi.fn();
-  const view = new SurfaceView({ onChoose: vi.fn(), onChange: (_, next) => changes.push(next), onDone });
+  const view = new SurfaceView({ onChange: (_, next) => changes.push(next), onDone });
   view.draw(surface);
   const pull = (from: string, to: { clientX: number; clientY: number }) => {
     view.element.querySelector(from)!.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, clientX: 100, clientY: 50 }));
@@ -35,6 +35,13 @@ test("a section is moved, and let go it is one step", () => {
   const { pull, onDone } = testView();
   expect(pull(".section-box", { clientX: 130, clientY: 40 })).toEqual({ ...section, x: 1300, y: 400 });
   expect(onDone).toHaveBeenCalledOnce();
+});
+
+test("only the chosen section is moved", () => {
+  const { view, pull, changes } = testView();
+  view.draw({ ...surface, chosen: "b" });
+  pull(".section-box", { clientX: 130, clientY: 40 });
+  expect(changes).toEqual([]);
 });
 
 test("a tap alone changes nothing", () => {

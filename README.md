@@ -229,9 +229,9 @@ otherwise). The page message `{"look": {"scene": "<group>/<scene>", "look": {"ro
 the show runs.
 
 **Setup › Surfaces** is for one picture over several displays or projectors, spread in a room: the ME gets a size as large as all of them
-together, and each output shows a section of it, moved, pulled and turned by any angle on the page while the real displays follow. **side by
+together, and each output shows a section of it, moved, pulled and turned by any angle on the page while the real displays follow. The output is chosen in the list on the right; the picture only moves that one. **side by
 side** begins with every output pixel for pixel beside the other, **fit to outputs** makes the surface as large as its sections need it (both
-start the ME again, and ask first), **test grid** puts a numbered grid over the whole surface. In show.json an output has
+start the ME again, and ask first), **test images** says on every output which one it is, **test grid** puts a numbered grid over the whole surface. In show.json an output has
 `"section": {"x": 960, "y": 540, "width": 1920, "height": 1080, "angle": 12.5}` (its centre in the ME's pixels, degrees clockwise).
 
 **Setup › Routing** changes all of this: what each output shows, on or off, windows added (**+ Window**) and removed, each with its
