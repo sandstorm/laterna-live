@@ -1,6 +1,7 @@
-//! Reads the songs, one after the other, on a thread of its own: the ones that may be played soon first. Only those stay in
-//! memory (a song takes about 100 MB): of every timeline the song at its position and the one after it, of the music player
-//! what it plays and the next one.
+//! Reads the songs, one after the other, on a thread of its own: the ones that may be played soon first, those of a timeline that
+//! plays before all. Only those stay in memory (a song takes about 100 MB): of every timeline the song at its position and the
+//! one after it, of the music player what it plays and the next one. A song is read in one step and heard and measured in two
+//! more: between them, a song wanted now goes first.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -24,11 +25,22 @@ pub(crate) struct Loader {
     show: Show,
     /// finds a song's beat; made for the first one
     net: Option<Net>,
+    /// the song read last, while it is heard and measured
+    measuring: Option<Measuring>,
+}
+
+/// A song read, and what is still to be known of it.
+struct Measuring {
+    key: SongKey,
+    file: SongFile,
+    sound: Arc<SoundFile>,
+    /// its levels are known, its tempo is next
+    heard: bool,
 }
 
 impl Loader {
     pub(crate) fn new(show: Show) -> Loader {
-        Loader { show, net: None }
+        Loader { show, net: None, measuring: None }
     }
 
     pub(crate) fn run(&mut self, stop: &AtomicBool) {
@@ -52,19 +64,33 @@ impl Loader {
         self.read_next(true)
     }
 
-    /// ... `ahead`: also songs that are not needed soon.
+    /// ... `ahead`: also songs that are not needed soon. The most urgent first: a wanted song not in memory, then the song being
+    /// measured, then a wanted song not measured yet, then (`ahead`) any.
     fn read_next(&mut self, ahead: bool) -> bool {
         self.smooth();
         let wanted = self.wanted();
         self.let_go(&wanted);
         let files = self.show.songs.files();
-        let missing = wanted.iter().filter_map(|key| files.get_key_value(key)).find(|(_, file)| file.sound.is_none() && !file.failed());
-        let Some((key, file)) = missing.or_else(|| files.iter().find(|(_, file)| ahead && file.state == SongFileState::Waiting)) else { return false };
-        self.read(key, file, wanted.contains(key));
+        let in_wanted = || wanted.iter().filter_map(|key| files.get_key_value(key));
+        if let Some((key, file)) = in_wanted().find(|(_, file)| file.sound.is_none() && !file.failed()) {
+            self.read(key, file, true);
+            return true;
+        }
+        if let Some(measuring) = self.measuring.take() {
+            self.measure(measuring);
+            return true;
+        }
+        let unmeasured = |file: &SongFile| file.state == SongFileState::Waiting;
+        if let Some((key, file)) = in_wanted().find(|(_, file)| unmeasured(file) && file.sound.is_some()) {
+            self.measuring = file.sound.clone().map(|sound| Measuring { key: key.clone(), file: file.clone(), sound, heard: false });
+            return true;
+        }
+        let Some((key, file)) = files.iter().find(|(_, file)| ahead && unmeasured(file)) else { return false };
+        self.read(key, file, false);
         true
     }
 
-    /// Reads one; `keep`: its samples stay in memory. Heard and measured only the first time.
+    /// Reads one; `keep`: its samples stay in memory. One not measured yet is measured next.
     fn read(&mut self, key: &SongKey, file: &SongFile, keep: bool) {
         let songs = self.show.songs.clone();
         let sound = match SoundFile::read(&file.path) {
@@ -76,16 +102,30 @@ impl Loader {
         };
         // (it can play before the rest is known)
         songs.change(key, file, |file| file.sound = keep.then(|| sound.clone()));
-        if file.state != SongFileState::Waiting {
+        if file.state == SongFileState::Waiting {
+            self.measuring = Some(Measuring { key: key.clone(), file: file.clone(), sound, heard: false });
+        }
+    }
+
+    /// The next part of what is to be known of a song read: its levels, loudness and peaks, then its tempo.
+    fn measure(&mut self, measuring: Measuring) {
+        let Measuring { key, file, sound, heard } = measuring;
+        let songs = self.show.songs.clone();
+        let facts = || {
+            let loudness = Loudness::of(&sound).map(|Loudness { integrated, peak }| SongLoudness { integrated, peak });
+            SongFacts { seconds: sound.seconds(), channels: sound.channels(), tempo: SongTempo::Looking, loudness, peaks: Arc::new(sound.peaks(PEAKS_PER_SECOND)) }
+        };
+        if !heard {
+            let (attack, release) = self.smoothing();
+            let levels = Arc::new(SongLevels::of(&sound, attack, release));
+            let facts = facts();
+            songs.change(&key, &file, |file| (file.levels, file.state) = (Some(levels), SongFileState::Ready(facts)));
+            self.measuring = Some(Measuring { key, file, sound, heard: true });
             return;
         }
-        let loudness = Loudness::of(&sound).map(|Loudness { integrated, peak }| SongLoudness { integrated, peak });
-        let facts = SongFacts { seconds: sound.seconds(), channels: sound.channels(), tempo: SongTempo::Looking, loudness, peaks: Arc::new(sound.peaks(PEAKS_PER_SECOND)) };
-        let (attack, release) = self.smoothing();
-        let levels = Arc::new(SongLevels::of(&sound, attack, release));
-        songs.change(key, file, |file| (file.levels, file.state) = (Some(levels), SongFileState::Ready(facts.clone())));
         let tempo = self.tempo(&sound);
-        songs.change(key, file, |file| file.state = SongFileState::Ready(SongFacts { tempo, ..facts }));
+        let Some(SongFileState::Ready(facts)) = songs.files().get(&key).map(|now| now.state.clone()) else { return };
+        songs.change(&key, &file, |file| file.state = SongFileState::Ready(SongFacts { tempo, ..facts }));
     }
 
     fn tempo(&mut self, sound: &SoundFile) -> SongTempo {
@@ -96,15 +136,20 @@ impl Loader {
         found.map_or(SongTempo::None, |beat| SongTempo::Found { bpm: beat.bpm, first: beat.first })
     }
 
-    /// The songs that may be played soon, the most urgent first.
+    /// The songs that may be played soon, the most urgent first: those of the timelines that play, the music player's, the
+    /// others.
     fn wanted(&self) -> Vec<SongKey> {
         let now = self.show.timelines.tick().seconds();
         let timelines = self.show.timelines.all();
-        let soon = timelines.iter().flat_map(|(scene, live)| {
-            let position = live.transport.position(now);
-            live.timeline.songs.iter().filter(move |song| song.end() > position).take(2).map(|song| (SongOwner::Timeline(scene.clone()), song.file.clone()))
-        });
-        self.show.music.now().soon.iter().map(|file| (SongOwner::Music, file.clone())).chain(soon).collect()
+        let soon = |playing: bool| {
+            let those = timelines.iter().filter(move |(_, live)| live.transport.playing() == playing);
+            those.flat_map(move |(scene, live)| {
+                let position = live.transport.position(now);
+                live.timeline.songs.iter().filter(move |song| song.end() > position).take(2).map(|song| (SongOwner::Timeline(scene.clone()), song.file.clone()))
+            })
+        };
+        let music = self.show.music.now().soon.iter().map(|file| (SongOwner::Music, file.clone())).collect::<Vec<_>>();
+        soon(true).chain(music).chain(soon(false)).collect()
     }
 
     fn let_go(&self, wanted: &[SongKey]) {
@@ -174,5 +219,29 @@ mod tests {
                 (file, state) => panic!("{file}: {state:?}"),
             }
         }
+    }
+
+    /// Reading a song nobody wants yet, it is heard and measured in parts: a song wanted meanwhile is read in between.
+    #[test]
+    fn a_song_wanted_now_goes_first() {
+        let testdata = Path::new(env!("CARGO_MANIFEST_DIR")).join("../laterna-base-media/src/audio/testdata");
+        let show = timeline_show();
+        let scene = SceneId::from("video/02-timeline");
+        let files = ["tone.flac", "tone.mp3"].iter().filter_map(|name| SongPlace::beside(testdata.join(name))).collect();
+        show.songs.set_files([(SongOwner::Timeline(scene.clone()), files)]);
+        let timeline = Arc::new(Timeline::from_json(&json!({"version": 1, "songs": [{"id": 1, "file": "tone.mp3", "start": 0, "length": 0.5, "grid": {"bpm": 120.0, "first": 0.0}}]})).unwrap());
+        let at = |position: f64| show.timelines.set([(scene.clone(), LiveTimeline { timeline: timeline.clone(), transport: Transport::Stopped(position) })].into());
+        let state = |name: &str| show.songs.files()[&(SongOwner::Timeline(scene.clone()), name.to_string())].clone();
+        let mut loader = Loader::new(show.clone());
+        at(1.0);
+        assert!(loader.step(), "the first song read, ahead");
+        assert_eq!(state("tone.flac").state, SongFileState::Waiting, "not measured yet");
+        at(0.0);
+        assert!(loader.step());
+        assert!(state("tone.mp3").sound.is_some(), "the wanted one is read before the other is measured");
+        assert_eq!(state("tone.flac").state, SongFileState::Waiting);
+        while loader.step() {}
+        assert!(matches!(state("tone.flac").state, SongFileState::Ready(SongFacts { tempo: SongTempo::None, .. })));
+        assert!(matches!(state("tone.mp3").state, SongFileState::Ready(_)));
     }
 }
