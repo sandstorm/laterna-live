@@ -7,6 +7,11 @@
   gap: 10px 6px;
 }
 
+/* (a scene without values: what else there is on it comes at the top) */
+.controls:empty {
+  display: none;
+}
+
 @media (max-width: 759px) {
   .controls {
     grid-template-columns: repeat(4, minmax(0, 1fr));

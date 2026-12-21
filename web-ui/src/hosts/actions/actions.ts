@@ -12,6 +12,10 @@ export interface KeyBinding {
   readonly args?: readonly unknown[];
   /** Whether the key means this now (another screen is shown, nothing is open); left out: always. */
   readonly when?: () => boolean;
+  /** Only with Shift (true) or without it (false); left out: either way. */
+  readonly shift?: boolean;
+  /** False: a key held down runs it once. Left out: again and again. */
+  readonly repeats?: boolean;
 }
 
 /**
@@ -48,9 +52,10 @@ export class Actions {
   #onKey(event: KeyboardEvent): void {
     if (isField(event.target)) return;
     const key = (event.ctrlKey || event.metaKey ? "mod+" : "") + event.key.toLowerCase();
-    const binding = [...this.#keys].find((each) => each.key === key && (each.when?.() ?? true));
+    const binding = [...this.#keys].find((each) => each.key === key && (each.shift ?? event.shiftKey) === event.shiftKey && (each.when?.() ?? true));
     if (!binding) return;
     event.preventDefault();
+    if (event.repeat && binding.repeats === false) return;
     this.run(binding.action, ...(binding.args ?? []));
   }
 }

@@ -14,6 +14,7 @@ import { mes } from "./extensions/mes/mes.ts";
 import { routing } from "./extensions/routing/routing.ts";
 import { sceneStrip } from "./extensions/scene-strip/scene-strip.ts";
 import { showMenu } from "./extensions/show-menu/show-menu.ts";
+import { timeline } from "./extensions/timeline/timeline.ts";
 import { transition } from "./extensions/transition/transition.ts";
 import type { Extension } from "./hosts/extension-host/extension-host.ts";
 
@@ -35,5 +36,6 @@ export const extensions: readonly Extension[] = [
   health,
   awake,
   arrange,
+  timeline,
   routing,
 ];

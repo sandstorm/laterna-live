@@ -1,0 +1,48 @@
+/* The row of buttons over the scenes */
+
+.timeline-bar {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.timeline-bar__button {
+  min-width: 42px;
+  height: 42px;
+  padding: 0 12px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.timeline-bar__button:disabled {
+  opacity: .4;
+}
+
+.timeline-bar__button--on {
+  background: var(--here);
+  box-shadow: var(--tab);
+}
+
+.timeline-bar__button--cued {
+  background: var(--green);
+  color: #fff;
+}
+
+.timeline-bar__buses {
+  display: flex;
+  gap: 4px;
+  margin-left: 12px;
+}
+
+.timeline-bar__gap {
+  flex: 1;
+}
+
+/* the way from the selected keyframe to the next */
+.timeline-bar__eases {
+  display: flex;
+  gap: 4px;
+  margin-right: 12px;
+}

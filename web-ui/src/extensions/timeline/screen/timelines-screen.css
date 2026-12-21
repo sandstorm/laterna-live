@@ -1,0 +1,24 @@
+/* The screen: everything below each other, the clip's values take what is left */
+
+.timelines {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 8px;
+}
+
+.timelines[hidden],
+.timelines > [hidden] {
+  display: none;
+}
+
+.timelines__error {
+  flex: none;
+  color: #ff6a60;
+}
+
+.timelines__error:empty {
+  display: none;
+}

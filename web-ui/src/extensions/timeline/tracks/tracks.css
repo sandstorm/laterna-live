@@ -1,0 +1,134 @@
+/* The tracks: their names on the left, the clips on the right */
+
+.tracks {
+  flex: none;
+  max-height: 48vh;
+  display: grid;
+  grid-template-columns: 152px minmax(0, 1fr);
+  overflow-y: auto;
+  background: var(--panel);
+}
+
+.tracks__scroller {
+  overflow-x: auto;
+  overflow-y: clip;
+  overscroll-behavior-x: contain;
+}
+
+.tracks__content {
+  position: relative;
+  min-width: 100%;
+}
+
+.tracks__ruler {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  height: 28px;
+  background: #242424;
+}
+
+.tracks__content .tracks__ruler {
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.tracks__time {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  padding-left: 4px;
+  border-left: 1px solid #666;
+  color: #bbb;
+  font-size: 12px;
+  line-height: 28px;
+  pointer-events: none;
+}
+
+.tracks__head,
+.tracks__lane {
+  height: 56px;
+  border-bottom: 1px solid #000;
+}
+
+.tracks__head--key,
+.tracks__lane--key {
+  height: 34px;
+}
+
+.tracks__head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 4px 0 10px;
+  background: #1d1d1d;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.tracks__name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tracks__add {
+  flex: none;
+  width: 34px;
+  height: 28px;
+  padding: 0;
+  font-size: 17px;
+}
+
+.tracks__add:disabled {
+  opacity: .3;
+}
+
+.tracks__lane {
+  position: relative;
+  background: #111;
+  touch-action: pan-x pan-y;
+}
+
+.tracks__playhead,
+.tracks__snap {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 7;
+  pointer-events: none;
+}
+
+.tracks__playhead {
+  width: 2px;
+  margin-left: -1px;
+  background: var(--light);
+}
+
+.tracks__playhead::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -6px;
+  border: 7px solid transparent;
+  border-top-color: var(--light);
+}
+
+/* where a dragged edge is attracted to */
+.tracks__snap {
+  width: 1px;
+  background: #fff;
+  box-shadow: 0 0 6px #fff;
+}
+
+.tracks__snap[hidden] {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .tracks {
+    grid-template-columns: 96px minmax(0, 1fr);
+  }
+}

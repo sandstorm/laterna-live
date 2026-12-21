@@ -1,0 +1,94 @@
+/* The selected clip's values */
+
+.clip-strip {
+  flex: 1 1 0;
+  min-height: 150px;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 8px 12px 10px;
+  background: var(--panel);
+  border-top: 3px solid var(--blue);
+}
+
+.clip-strip__head {
+  flex: none;
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--panel);
+  padding: 8px 12px 2px 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.clip-strip__title {
+  flex: 1 1 280px;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  height: 40px;
+  font-size: 15px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.clip-strip__kind {
+  color: var(--dim);
+  font-size: 11px;
+  font-weight: 600;
+  margin-left: 6px;
+  text-transform: uppercase;
+  letter-spacing: .08em;
+}
+
+.clip-strip__note {
+  margin: 15px 0;
+}
+
+.clip-strip__values {
+  margin-top: 4px;
+}
+
+.clip-strip__presets {
+  display: grid;
+  gap: 4px;
+  grid-template-columns: repeat(14, 38px);
+}
+
+.hold-button.clip-strip__preset--followed {
+  background: var(--blue);
+  color: #fff;
+}
+
+.clip-strip--locked .clip-strip__presets,
+.clip-strip--locked .clip-strip__values {
+  opacity: .5;
+  pointer-events: none;
+}
+
+.clip-strip__values .fader {
+  flex: 1 1 80px;
+  min-height: 80px;
+}
+
+/* set in the clip, not by its preset */
+.clip-strip__value--own .control__name,
+.clip-strip__value--own .control__value {
+  color: #fff;
+  font-weight: 800;
+}
+
+@media (max-width: 900px) {
+  .clip-strip__presets {
+    grid-template-columns: repeat(7, 38px);
+  }
+}
+
+/* (no fader of the APC plays a clip) */
+.clip-strip__values .fader-number {
+  display: none;
+}

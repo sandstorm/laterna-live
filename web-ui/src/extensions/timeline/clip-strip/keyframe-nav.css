@@ -1,0 +1,38 @@
+/* ‹ ◆ › ↺ under a value */
+
+.keyframe-nav {
+  display: flex;
+  justify-content: center;
+}
+
+.keyframe-nav__button {
+  flex: 1;
+  max-width: 36px;
+  height: 36px;
+  padding: 0;
+  font-size: 18px;
+  background: none;
+  box-shadow: none;
+}
+
+.keyframe-nav__button:disabled {
+  opacity: .3;
+}
+
+.keyframe-nav__diamond {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  border: 1.5px solid #9a9a9a;
+  transform: rotate(45deg);
+}
+
+/* the value has keyframes: half full; one at the playhead: full */
+.keyframe-nav__button--keyed .keyframe-nav__diamond {
+  border-color: #fff;
+  background: linear-gradient(45deg, #fff 50%, transparent 50%);
+}
+
+.keyframe-nav__button--here .keyframe-nav__diamond {
+  background: #fff;
+}

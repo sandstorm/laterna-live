@@ -1,0 +1,75 @@
+import type { TimelineContent } from "../../generated/index.ts";
+import { Disposable } from "../../core/disposable/disposable.ts";
+import { getJson } from "../../hosts/connection/connection.ts";
+import type { Extension, ExtensionContext } from "../../hosts/extension-host/extension-host.ts";
+import { Editor } from "./editor/editor.ts";
+import { TimelinesScreen } from "./screen/timelines-screen.ts";
+import { StripTransport } from "./transport/strip-transport.ts";
+
+const SCREEN = "timelines";
+
+/**
+ * The screen "Timelines": scenes at set times, as in a video editor. A timeline is a scene itself: it goes to PVW from here, and
+ * on air on the live screen, whose strip has its transport.
+ */
+export const timeline: Extension = {
+  id: "timeline",
+  activate(context) {
+    const { show, window, controls, subscriptions } = context;
+    const editor = new Editor(show, {
+      fetchContent: (scene) => getJson<TimelineContent>(`/api/timeline?scene=${encodeURIComponent(scene)}`),
+      nextFrame: (run) => requestAnimationFrame(run),
+      say: (message) => window.showMessage(message),
+    });
+    const screen = new TimelinesScreen(editor, window, controls);
+    const strip = new StripTransport(editor);
+    const draw = () => {
+      if (window.screen === SCREEN) screen.draw();
+    };
+    subscriptions.push(
+      window.registerScreen({ id: SCREEN, title: "Timelines", hint: "scenes at set times: made and played here", order: 20, element: screen.element }),
+      controls.registerSceneExtra((scene) => strip.of(scene)),
+      show.onDidChange(["show", "controls", "live", "timelines"], draw),
+      editor.onDidChange(draw),
+      window.onDidChangeScreen(draw),
+      everyFrame(() => (window.screen === SCREEN ? screen.tick() : strip.tick())),
+      ...keys(context, editor),
+    );
+    addEventListener("resize", draw);
+    subscriptions.push(new Disposable(() => removeEventListener("resize", draw)));
+    draw();
+  },
+};
+
+/** The keys on this screen: Space plays, S splits, N snaps, V opens the values, the arrows go by seconds, … */
+function keys({ window, actions }: ExtensionContext, editor: Editor): Disposable[] {
+  const when = () => window.screen === SCREEN && editor.view.now.scene !== null;
+  const all: [name: string, keys: { key: string; shift?: boolean; repeats?: boolean }[], act: () => void][] = [
+    ["play", [{ key: " " }], () => editor.playOrStop()],
+    ["snap", [{ key: "n" }], () => editor.toggleSnaps()],
+    ["values", [{ key: "v" }], () => editor.toggleLanes()],
+    ["split", [{ key: "s" }], () => editor.split()],
+    ["delete", [{ key: "delete" }, { key: "backspace" }], () => editor.remove()],
+    ["start", [{ key: "home" }], () => editor.seek(0)],
+    ["secondBefore", [{ key: "arrowleft", repeats: true }], () => editor.step(-1)],
+    ["nextSecond", [{ key: "arrowright", repeats: true }], () => editor.step(1)],
+    ["deselect", [{ key: "escape" }], () => editor.deselect()],
+    ["undo", [{ key: "mod+z", shift: false, repeats: true }], () => editor.session.undo()],
+    ["redo", [{ key: "mod+z", shift: true, repeats: true }], () => editor.session.redo()],
+  ];
+  return all.flatMap(([name, bindings, act]) => {
+    const action = `timeline.${name}`;
+    return [actions.register(action, act), ...bindings.map((binding) => actions.registerKey({ repeats: false, ...binding, action, when }))];
+  });
+}
+
+/** Calls `run` with every frame. */
+function everyFrame(run: () => void): Disposable {
+  let frame = 0;
+  const tick = () => {
+    run();
+    frame = requestAnimationFrame(tick);
+  };
+  tick();
+  return new Disposable(() => cancelAnimationFrame(frame));
+}

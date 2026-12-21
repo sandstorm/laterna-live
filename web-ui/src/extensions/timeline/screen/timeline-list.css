@@ -1,0 +1,69 @@
+/* Which timeline is open */
+
+.timeline-list {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.timeline-list__tab,
+.timeline-list__new {
+  height: 38px;
+  padding: 0 14px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.timeline-list__tab--open {
+  background: var(--here);
+  color: #fff;
+  box-shadow: var(--tab);
+}
+
+/* on air: a red square before the name */
+.timeline-list__tab--live::before {
+  content: "";
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 7px;
+  background: var(--red);
+}
+
+.timeline-list__explanation {
+  flex-basis: 100%;
+  color: var(--dim);
+}
+
+/* a new timeline: its name and its group */
+
+.new-timeline {
+  display: grid;
+  gap: 8px;
+}
+
+.new-timeline__name,
+.new-timeline__create {
+  height: 44px;
+}
+
+.new-timeline__group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--dim);
+  font-size: 13px;
+}
+
+.new-timeline__groups {
+  flex: 1;
+  height: 44px;
+  padding: 0 8px;
+  border: 0;
+  background: var(--field);
+  color: var(--fg);
+  font: inherit;
+  font-size: 16px;
+}

@@ -1,0 +1,111 @@
+/* A clip */
+
+.clip {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  overflow: hidden;
+  background: #333 left center / auto 100% repeat-x;
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .35);
+  cursor: grab;
+  touch-action: pan-x pan-y;
+}
+
+/* its scene is not in the show */
+.clip--missing {
+  background: #4a1613;
+}
+
+.clip--selected {
+  z-index: 2;
+  box-shadow: inset 0 0 0 3px var(--blue);
+  touch-action: none;
+}
+
+.clip--locked {
+  cursor: default;
+}
+
+.clip__name {
+  position: absolute;
+  top: 3px;
+  left: 15px;
+  font-size: 12px;
+  text-shadow: 0 0 3px #000, 0 0 5px #000, 0 1px 2px #000;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.clip__edge {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 12px;
+  cursor: ew-resize;
+}
+
+.clip__edge--start {
+  left: 0;
+}
+
+.clip__edge--end {
+  right: 0;
+}
+
+.clip--selected .clip__edge {
+  background: var(--blue);
+}
+
+/* the dot that is dragged for the fade: only on the selected clip */
+.clip__fade-handle {
+  display: none;
+  position: absolute;
+  top: 0;
+  width: 22px;
+  height: 22px;
+  margin-left: 4px;
+  cursor: ew-resize;
+}
+
+.clip--selected .clip__fade-handle {
+  display: block;
+}
+
+.clip__fade-handle::after {
+  content: "";
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 1.5px #000;
+}
+
+.clip--locked .clip__edge,
+.clip--locked .clip__fade-handle {
+  display: none;
+}
+
+.clip__fade {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  background: linear-gradient(to bottom right, rgba(0, 0, 0, .75) 49.5%, rgba(255, 255, 255, .7) 50%, transparent 51%);
+  pointer-events: none;
+}
+
+.clip__keyframe {
+  position: absolute;
+  bottom: 4px;
+  width: 7px;
+  height: 7px;
+  margin-left: -3.5px;
+  background: #fff;
+  box-shadow: 0 0 0 1.5px #000;
+  transform: rotate(45deg);
+  pointer-events: none;
+}
