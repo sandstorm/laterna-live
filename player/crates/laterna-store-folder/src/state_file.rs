@@ -111,7 +111,7 @@ mod tests {
             }
         }
         let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
-        for show in ["shows/bauchbinde", "shows/neoscon", "shows/neoscon-live", "tutorial/show"] {
+        for show in ["shows/showcase", "tutorial/show"] {
             let v = read(&repo.join(show).join(STATE));
             let back = ShowState::from_json(&v).unwrap_or_else(|e| panic!("{}: {}", show, e)).to_json();
             for k in v.as_object().unwrap().keys() {

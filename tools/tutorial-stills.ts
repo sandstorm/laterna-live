@@ -1,7 +1,7 @@
-// Renders a still of every tutorial lesson with the native player into tutorial/img/<lesson>.png (the guide's
-// pictures). Needs laterna-render (mise r laterna:build).
+// Renders a still of every tutorial lesson and of the showcase's brand and looks with the native player into the img/ folder
+// beside its guide: tutorial/img/<lesson>.png, shows/showcase/img/<look>.png. Needs laterna-render (mise r laterna:build).
 //
-//   node tools/tutorial-stills.ts [<show dir>] [<img dir>] [<lesson name filters, comma separated>]      (mise r tutorial:stills)
+//   node tools/tutorial-stills.ts [<name filters, comma separated>]      (mise r tutorial:stills)
 //
 // Each lesson renders at half its ME's size (the LED lesson at the wall's own 768 x 256) at the frame given below,
 // with no audio input (silence: the audio lessons show their resting state). Keys (transparent patches: chapter 5,
@@ -14,9 +14,12 @@ import { crc32, deflateSync, inflateSync } from "node:zlib";
 import { LOOKS } from "./tutorial-looks/index.ts";
 
 const root = new URL("..", import.meta.url).pathname;
-const show = process.argv[2] || join(root, "tutorial/show");
-const img = process.argv[3] || join(root, "tutorial/img");
-const only = process.argv[4] ?? "";
+/** the shows with a guide: their folder and where its pictures go */
+const SHOWS = [
+  [join(root, "tutorial/show"), join(root, "tutorial/img")],
+  [join(root, "shows/showcase"), join(root, "shows/showcase/img")],
+];
+const only = process.argv[2] ?? "";
 const renderer = process.env.LATERNA_RENDER || join(root, "player/target/release/laterna-render");
 
 /** lesson -> [width, height, frame (at 60 per second)] */
@@ -146,13 +149,13 @@ function recompress(png: Buffer): Buffer {
   return Buffer.concat(chunks);
 }
 
-mkdirSync(img, { recursive: true });
 const tmp = mkdtempSync(join(tmpdir(), "cn-stills-"));
-for (const chapter of readdirSync(show, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort()) {
+for (const [show, img] of SHOWS) for (const chapter of readdirSync(show, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort()) {
+  mkdirSync(img, { recursive: true });
   for (const lesson of readdirSync(join(show, chapter)).sort()) {
     const patch = join(show, chapter, lesson, "patch.json");
-    if (!existsSync(patch) || !only.split(",").some((f) => lesson.includes(f))) continue;
-    const [w, h, frame] = STILLS[lesson] ?? [960, 540, 30];
+    if (!existsSync(patch) || !STILLS[lesson] || !only.split(",").some((f) => lesson.includes(f))) continue;
+    const [w, h, frame] = STILLS[lesson];
     const out = join(tmp, lesson);
     execFileSync(renderer, ["render", "--patch", patch, "--out", out, "--width", String(w), "--height", String(h), "--frames", String(frame), "--seed", "7"], { stdio: ["ignore", "ignore", "inherit"] });
     const png = readFileSync(join(out, `frame_${String(frame).padStart(4, "0")}.png`));

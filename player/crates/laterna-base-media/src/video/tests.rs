@@ -35,7 +35,7 @@ fn software_frames_are_planes_and_loop_on() {
 #[test]
 #[cfg(target_os = "macos")]
 fn hardware_frames_or_software_after_all() {
-    let clip = asset("shows/neoscon/30-key-video-drop/DROP.mov");
+    let clip = asset("shows/showcase/keys-logos/30-key-video-drop/DROP.mov");
     let mut v = Video::open(&clip, false, Decode::Hardware { keep_on_gpu: false }).unwrap();
     let f = v.frame_at(0.5).unwrap();
     let Picture::Memory(m) = &f.picture else { panic!("kept on the GPU") };

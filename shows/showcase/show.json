@@ -1,0 +1,91 @@
+{
+  "reference": "STAGE",
+  "frameRate": 50,
+  "groups": [
+    {
+      "folder": "brand",
+      "name": "Brand"
+    },
+    {
+      "folder": "looks",
+      "name": "Looks"
+    },
+    {
+      "folder": "led-tixy",
+      "name": "LED tixy"
+    },
+    {
+      "folder": "led-scenes",
+      "name": "LED scenes"
+    },
+    {
+      "folder": "led-audio",
+      "name": "LED audio"
+    },
+    {
+      "folder": "keys-logos",
+      "name": "Keys & logos"
+    },
+    {
+      "folder": "bigscreen",
+      "name": "Big screen"
+    },
+    {
+      "folder": "lowerthirds",
+      "name": "Lower thirds",
+      "autoRestart": true
+    },
+    {
+      "folder": "shaders",
+      "name": "Shaders"
+    }
+  ],
+  "mes": [
+    {
+      "height": 1080,
+      "dsks": 2,
+      "name": "STAGE",
+      "width": 1920,
+      "window": {
+        "display": 1,
+        "fullscreen": true
+      }
+    },
+    {
+      "height": 256,
+      "name": "LED",
+      "width": 768,
+      "window": {
+        "display": 2,
+        "fullscreen": true
+      }
+    }
+  ],
+  "outputs": [
+    {
+      "feed": "program",
+      "ftb": true,
+      "me": "STAGE",
+      "window": true
+    },
+    {
+      "decklink": "3:1080p50:fill",
+      "feed": "program",
+      "ftb": true,
+      "me": "STAGE"
+    },
+    {
+      "feed": "clean",
+      "ftb": true,
+      "me": "LED",
+      "trim": 0.06,
+      "window": true
+    },
+    {
+      "decklink": "0:1080p50:fill",
+      "feed": "dsks",
+      "ftb": true,
+      "me": "STAGE"
+    }
+  ]
+}

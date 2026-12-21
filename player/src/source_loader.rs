@@ -62,12 +62,12 @@ mod tests {
         SourceThread::spawn(spec, gl.share_group()).unwrap()
     }
 
-    /// The example shaders in shows/shaders load and render.
+    /// The example shaders in shows/showcase/shaders load and render.
     #[test]
     fn example_shaders_compile() {
         let _gl = gl::TEST_LOCK.lock();
         let ctx = OffscreenGlContext::new(32, 18).unwrap();
-        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../shows/shaders");
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../shows/showcase/shaders");
         let mut n = 0;
         for d in std::fs::read_dir(&root).unwrap().flatten() {
             let Some(file) = KINDS.find(&d.path()) else { continue };

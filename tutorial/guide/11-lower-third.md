@@ -71,5 +71,5 @@ CPU.
 
 - Safe area: keep text inside the inner 90 % of the frame (here 0.2 units from the left edge); some screens crop.
 - Contrast: white text on a dark bar is readable over any background, also over camera pictures in a hardware mixer
-  (the key output carries the alpha, see `shows/neoscon-live/show.json`).
-- `shows/bauchbinde` has six production lower thirds built the other way: one shader per style.
+  (the key output carries the alpha, see `shows/showcase/show.json`).
+- `shows/showcase/lowerthirds` has six production lower thirds built the other way: one shader per style.

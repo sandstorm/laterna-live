@@ -56,5 +56,5 @@ and its performance at once.
 ## Show notes
 
 - In a real show the wall gets an ME of its own at 768 × 256, sent to the wall's HDMI input (see
-  `shows/neoscon-live/show.json`).
+  `shows/showcase/show.json`).
 - Test fast movement on the real wall: LED panels with low refresh rates show flicker on camera.

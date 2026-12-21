@@ -1,4 +1,4 @@
-// The audio looks of chapter 9 (16n and on), in the order they appear in the show. One file per idea; a file may
+// The audio looks of the showcase (16n and on), in the order they appear in the show. One file per idea; a file may
 // hold several looks (variants of one idea). tools/tutorial-show.ts makes a patch of each (audioLook).
 import type { Look } from "./look.ts";
 import { LOOKS as ripple } from "./ripple.ts";

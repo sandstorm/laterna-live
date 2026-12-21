@@ -86,18 +86,17 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
     }
 
-    /// neoscon-live takes its LED and lower-third groups from the other shows (symlinked folders) and has shaders
-    /// of its own; every shader there compiles.
+    /// The showcase: every group of its show.json has its scenes, and every ISF shader of the big screen compiles.
     #[test]
-    fn neoscon_live() {
-        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../shows/neoscon-live");
+    fn showcase() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../shows/showcase");
         let show = laterna_core::ports::ConfigStore::read(&laterna_store_folder::ShowJson::new(&dir)).unwrap();
-        assert_eq!(show.mes.iter().map(|m| (m.name.as_str(), m.config.width, m.config.height)).collect::<Vec<_>>(), [("LED", Some(768), Some(256)), ("STAGE", Some(1920), Some(1080))]);
+        assert_eq!(show.mes.iter().map(|m| (m.name.as_str(), m.config.width, m.config.height)).collect::<Vec<_>>(), [("STAGE", Some(1920), Some(1080)), ("LED", Some(768), Some(256))]);
         let entries = laterna_store_folder::scan(&dir, &show.groups, source_file).unwrap();
-        let count = |g: usize| entries.iter().filter(|e| e.group == g).count();
-        assert_eq!((count(0), count(1), count(2)), (30, 6, 8), "led, bigscreen, lower thirds");
+        let bigscreen = show.groups.iter().position(|g| g.folder.ends_with("bigscreen")).unwrap();
+        assert!((0..show.groups.len()).all(|g| entries.iter().any(|e| e.group == g)), "a group without scenes");
         assert!(entries.iter().any(|e| e.id == "lowerthirds/03-lt-neoscon-bar"));
-        for e in entries.iter().filter(|e| e.group == 1) {
+        for e in entries.iter().filter(|e| e.group == bigscreen) {
             let src = std::fs::read_to_string(&e.file).unwrap();
             laterna_source_isf::doc::parse(&src).unwrap_or_else(|err| panic!("{}: {}", e.id, err));
         }

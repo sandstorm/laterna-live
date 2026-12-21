@@ -1,5 +1,5 @@
-// Writes shows/neoscon/: the NeosCon LED wall scenes of the openrndr show (openrndr-neosconviz), one cables patch
-// per scene, for `laterna shows/neoscon` (and the editor). Run once to (re)generate; after that
+// Writes the groups led-* and keys-logos of shows/showcase/: the NeosCon LED wall scenes of the openrndr show (openrndr-neosconviz), one cables patch
+// per scene, for `laterna shows/showcase` (and the editor). Run once to (re)generate; after that
 // the patches are edited in the cables editor, not here.
 //   node tools/neoscon-show.ts [<openrndr-neosconviz dir>] [<out dir>]
 //
@@ -30,14 +30,14 @@
 //   The passes use gl_FragCoord as fragCoord, so what they write and read lines up with the textures.
 // - post: openrndr's MirrorShader (the middle of 3 panels on all three) and KaleidoscopeShader (segments around the
 //   centre of a square panel; on the wall every panel shows the middle panel's kaleidoscope).
-import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { PatchBuilder } from "../conformance/lib/patch.ts";
 
 const root = new URL("..", import.meta.url).pathname;
 const src = process.argv[2] || join(homedir(), "src/konzepte/openrndr-neosconviz");
-const out = process.argv[3] || join(root, "shows/neoscon");
+const out = process.argv[3] || join(root, "shows/showcase");
 const projects = join(src, "src/main/kotlin/flow/shadertoy/projects");
 
 /** openrndr's default (FlowProgram initialBpm) */
@@ -437,23 +437,21 @@ const scenes: Scene[] = [
   ...SHADERTOY_AUDIO.map(([name, dir, fixes]): Scene => [name, shadertoyFrag(dir, fixes, true), { bpm: BPM }, "audio"]),
 ];
 
-// state.json (the control page's columns, roles, values, presets) is the operator's: kept
-const state = existsSync(join(out, "state.json")) ? readFileSync(join(out, "state.json")) : null;
-rmSync(out, { recursive: true, force: true });
+/** the showcase's group of scene `n` (1..) */
+const groupOf = (n: number) => (n <= 11 ? "led-tixy" : n <= 16 ? "led-scenes" : n <= 24 ? "led-audio" : "keys-logos");
+// (written over what is there: the pictures on the buttons, the show's other groups, show.json and state.json stay)
+/** The folder of scene `n` called `name`, made. */
+function sceneDir(n: number, name: string): string {
+  const dir = join(out, groupOf(n), `${String(n).padStart(2, "0")}-${name}`);
+  mkdirSync(dir, { recursive: true });
+  return dir;
+}
 scenes.forEach(([name, frag, values, kind], i) => {
-  const dir = join(out, `${String(i + 1).padStart(2, "0")}-${name}`);
-  mkdirSync(dir, { recursive: true });
-  writeFileSync(join(dir, "patch.json"), JSON.stringify(patch(frag, values, kind), null, 1) + "\n");
+  writeFileSync(join(sceneDir(i + 1, name), "patch.json"), JSON.stringify(patch(frag, values, kind), null, 1) + "\n");
 });
-const keys: string[] = [];
 KEYS.forEach(([name, files, make], i) => {
-  const id = `${String(scenes.length + i + 1).padStart(2, "0")}-${name}`;
-  keys.push(id);
-  const dir = join(out, id);
-  mkdirSync(dir, { recursive: true });
+  const dir = sceneDir(scenes.length + i + 1, name);
   for (const [from, to] of files) copyFileSync(join(src, from), join(dir, to));
   writeFileSync(join(dir, "patch.json"), JSON.stringify(make(), null, 1) + "\n");
 });
-// a new show: the KEYS have the role key, the rest are backgrounds
-writeFileSync(join(out, "state.json"), state ?? JSON.stringify({ version: 3, roles: Object.fromEntries(keys.map((k) => [k, "key"])) }, null, 2) + "\n");
 console.log(`wrote ${scenes.length} scenes and ${KEYS.length} keys to ${out}`);

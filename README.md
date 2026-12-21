@@ -7,7 +7,7 @@ A native live video and shader tool. It plays [cables.gl](https://cables.gl) pat
 Shadertoy shaders without a browser, for live shows: a video switcher
 (like a Blackmagic ATEM) controlled from an iPad, with LED wall, HDMI, DeckLink and Syphon outputs.
 
-**New here? Start with the tutorial: [tutorial/README.md](tutorial/README.md).** Sixteen lessons on show visuals
+**New here? Start with the tutorial: [tutorial/README.md](tutorial/README.md).** Fourteen lessons on show visuals
 (audio, LED walls, lower thirds, logos), each a patch you can run in the switcher.
 
 ## Quick start
@@ -67,16 +67,13 @@ A show is a folder: one subfolder per patch (`patch.json` plus its assets), grou
 
 | Show | What it is |
 |---|---|
-| `tutorial/show` | **everything in one show**: the tutorial lessons (groups 1 to 9) and the patches of the shows below (10 to 16) |
-| `shows/neoscon-live` | the NeosCon show: LED wall + stage with lower thirds |
-| `shows/neoscon` | LED wall scenes (tixy, Shadertoy) |
-| `shows/bauchbinde` | lower thirds |
-| `shows/shaders` | ISF and Shadertoy shaders as sources |
+| `tutorial/show` | the tutorial's lessons |
+| `shows/showcase` | finished looks: backgrounds, audio looks, LED wall scenes, logos, lower thirds, ISF and Shadertoy ([README](shows/showcase/README.md)) |
 
 ```sh
-laterna shows/neoscon-live          # all MEs and outputs from show.json
+laterna shows/showcase             # all MEs and outputs from show.json
 laterna shows/x                     # a folder without show.json: one ME, a window
-laterna shows/neoscon --automix 8  # runs itself (automix: a take every 8 beats; 2-16: random; --automix-take cut|auto|random)
+laterna shows/showcase --automix 8  # runs itself (automix: a take every 8 beats; 2-16: random; --automix-take cut|auto|random)
 laterna --help                      # all flags (put the show folder first)
 ```
 

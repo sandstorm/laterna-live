@@ -1,4 +1,4 @@
-// The audio looks of chapter 9 (16n and on): each is one CustomShader_v2 that gets the room's sound, the time and,
+// The audio looks of the showcase (16n and on): each is one CustomShader_v2 that gets the room's sound, the time and,
 // if it wants, a logo or a text. This file is what they share: the shape of a look (`Look`), the uniforms the frame
 // feeds them (`AUDIO_HEAD`, `MARK_HEAD`), GLSL helpers and the brand colours. tools/tutorial-show.ts builds the patch
 // around a look (`audioLook` there): audio analysis, logo and text textures, the shader, a fullscreen rectangle.
@@ -8,7 +8,7 @@
 import type { PortValue } from "../../conformance/lib/patch.ts";
 
 export type Look = {
-  /** the patch's folder in tutorial/show/9-ducky, "16n-ripple-mark" */
+  /** the patch's folder in shows/showcase/looks, "16n-ripple-mark" */
   name: string;
   /** "16n · Ripple text": the patch's first comment and the guide's heading */
   title: string;

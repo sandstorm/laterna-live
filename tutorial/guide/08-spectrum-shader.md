@@ -73,4 +73,4 @@ than the twenty ops that would build the same picture from meshes.
 ## Show notes
 
 - Keep shaders in the patch (CustomShader) or as ISF files (`*.fs`, the switcher plays them directly, with their
-  inputs as controls). See `shows/neoscon-live/bigscreen` for full-screen ISF examples.
+  inputs as controls). See `shows/showcase/bigscreen` for full-screen ISF examples.

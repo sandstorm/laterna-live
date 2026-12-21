@@ -1,4 +1,4 @@
-// Generates shows/bauchbinde: lower thirds (Bauchbinden) as key patches for the switcher's downstream keys, on a
+// Generates the group lowerthirds of shows/showcase: lower thirds (Bauchbinden) as key patches for the switcher's downstream keys, on a
 // 1920x1080 ME (show.json; the lower thirds have the role key in state.json), plus two background scenes to key them over.
 //
 //   node tools/bauchbinde-show.ts [<out dir>]      (mise r show:bauchbinde)
@@ -11,14 +11,14 @@
 // 1080-line frame and scale with the output height. Colours are ports of the shader op ("accent X/Y/Z" ...).
 //
 // NeosCon styles use the NeosCon colours (navy #26224B, lilac grey #B8B7C4) and Source Code Pro Bold (copied from
-// shows/neoscon); the neutral ones Arial (Liberation Sans on Linux) in broadcast colours.
-import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+// shows/showcase); the neutral ones Arial (Liberation Sans on Linux) in broadcast colours.
+import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { PatchBuilder } from "../conformance/lib/patch.ts";
 
 const root = new URL("..", import.meta.url).pathname;
-const out = process.argv[2] || join(root, "shows/bauchbinde");
-const FONT = join(root, "shows/neoscon/29-key-text/SourceCodePro-Bold.otf");
+const out = process.argv[2] || join(root, "shows/showcase");
+const FONT = join(root, "shows/showcase/keys-logos/29-key-text/SourceCodePro-Bold.otf");
 
 type Uniforms = Record<string, number | string | boolean>;
 
@@ -284,30 +284,18 @@ ${body}
 
 // ---- write -----------------------------------------------------------------------------------------------------
 
-const bus = join(out, "video");
-// the show's state (state.json: columns, buttons, roles, values) and the routing in show.json ("outputs", set on the
-// Outputs page) are the operator's: kept
-const showState = existsSync(join(out, "state.json")) ? readFileSync(join(out, "state.json")) : null;
-let outputs: unknown[] = [];
-try { outputs = JSON.parse(readFileSync(join(out, "show.json"), "utf8")).outputs ?? []; } catch {}
-rmSync(out, { recursive: true, force: true });
-mkdirSync(bus, { recursive: true });
-writeFileSync(join(out, "show.json"), JSON.stringify({ groups: [{ name: "video", folder: "video" }], mes: [{ name: "VIDEO", width: 1920, height: 1080 }], outputs }, null, 2) + "\n");
+const group = join(out, "lowerthirds");
+// (written over what is there: the pictures on the buttons, the show's other groups, show.json and state.json stay)
 let n = 0;
-// the lower thirds' scene ids: their role is key
-const keys: string[] = [];
 const dir = (name: string) => {
-  const d = join(bus, `${String(++n).padStart(2, "0")}-${name}`);
+  const d = join(group, `${String(++n).padStart(2, "0")}-${name}`);
   mkdirSync(d, { recursive: true });
   return d;
 };
 for (const [name, body] of BACKGROUNDS) writeFileSync(join(dir(name), "patch.json"), JSON.stringify(background(body), null, 1) + "\n");
 for (const s of STYLES) {
   const d = dir(`lt-${s.name}`);
-  keys.push(`video/${d.split("/").pop()}`);
   if (s.neoscon) copyFileSync(FONT, join(d, "SourceCodePro-Bold.otf"));
   writeFileSync(join(d, "patch.json"), JSON.stringify(lowerThird(s), null, 1) + "\n");
 }
-// a new show: the lower thirds are keys, the rest backgrounds
-writeFileSync(join(out, "state.json"), showState ?? JSON.stringify({ version: 3, roles: Object.fromEntries(keys.map((k) => [k, "key"])) }, null, 2) + "\n");
-console.log(`wrote ${BACKGROUNDS.length} backgrounds and ${STYLES.length} lower thirds to ${bus}`);
+console.log(`wrote ${BACKGROUNDS.length} backgrounds and ${STYLES.length} lower thirds to ${group}`);

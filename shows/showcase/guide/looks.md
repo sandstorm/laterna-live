@@ -1,7 +1,7 @@
-# 16 · After Ducky 3D
+# Looks after Ducky 3D
 
-*Chapter 9 After Ducky 3D · patches `tutorial/show/9-ducky/16a-iris` … `16x-sound-ring` · ME STAGE* —
-[all lessons](../README.md)
+*Showcase, group Looks · patches `shows/showcase/looks/16a-iris` … `16x-sound-ring` · ME STAGE* —
+[the showcase](../README.md) · lessons named here are the [tutorial](../../../tutorial/README.md)'s
 
 | 16a Iris | 16b Warp | 16c Contour lines |
 |---|---|---|
@@ -42,7 +42,7 @@ idea of each, at a fraction of the work. 3D renders take seconds a frame; these 
 
 ## The shader patches
 
-All shader versions but 16f have the frame of chapter 8:
+All shader versions but 16f have the frame of the [brand looks](brand.md):
 
 ```
 Sequence ─trigger 0→ AudioAnalyzer (level: Average Volume × gain → Smooth, lesson 06)

@@ -1,7 +1,10 @@
-// Generates tutorial/show: the lesson patches of the show-visuals tutorial (tutorial/README.md), one cables patch per
-// lesson, in chapter folders, as a switcher show (show.json: a 1080p ME with keys and one for an LED wall, each with an HDMI output window).
+// Generates tutorial/show, the lesson patches of the show-visuals tutorial (tutorial/README.md), and the groups brand and
+// looks of shows/showcase (its README.md): one cables patch per lesson or look, in group folders. A show without a
+// show.json gets one (a 1080p ME with keys and one for an LED wall, each with an HDMI output window).
 //
-//   node tools/tutorial-show.ts [<out dir>] [<lessons, comma separated>]      (mise r tutorial:show)
+//   node tools/tutorial-show.ts [<names, comma separated> | all] [<out dir>]      (mise r tutorial:show)
+//
+// With names only those are written; with an out dir both shows go there (to try one look).
 //
 // Each lesson is built from cables core ops only (what you would drag into the editor), laid out top to bottom with
 // Ops.Ui.Comment_v2 notes beside the parts they explain, so the patch reads like a page of the guide when opened in
@@ -15,12 +18,13 @@ import { NEOS, SAND, vec3, type Look } from "./tutorial-looks/look.ts";
 import { LOOKS } from "./tutorial-looks/index.ts";
 
 const root = new URL("..", import.meta.url).pathname;
-const out = process.argv[2] || join(root, "tutorial/show");
-/** only these lessons (comma separated names), e.g. to try one look in a scratch folder: node tools/tutorial-show.ts <dir> 16n-ripple-mark */
-const only = process.argv[3] ? process.argv[3].split(",") : null;
-const FONT = join(root, "shows/neoscon/29-key-text/SourceCodePro-Bold.otf");
-const LOGO = join(root, "shows/neoscon/26-key-logo-neoscon/neoscon.png");
-const SANDSTORM = join(root, "shows/neoscon/27-key-logo-sandstorm/sandstorm.png");
+/** only these (their names), null: all */
+const only = process.argv[2] && process.argv[2] !== "all" ? process.argv[2].split(",") : null;
+/** where the two shows are written */
+const out = process.argv[3] || root;
+const FONT = join(root, "shows/showcase/keys-logos/29-key-text/SourceCodePro-Bold.otf");
+const LOGO = join(root, "shows/showcase/keys-logos/26-key-logo-neoscon/neoscon.png");
+const SANDSTORM = join(root, "shows/showcase/keys-logos/27-key-logo-sandstorm/sandstorm.png");
 
 /** a line broken at spaces into lines of at most `n` characters */
 function wrap(line: string, n: number): string[] {
@@ -3156,7 +3160,8 @@ function audioLook(look: Look): Lesson {
 
 // ---- the show --------------------------------------------------------------------------------------------------
 
-const CHAPTERS: [string, string, [string, () => Lesson][], boolean?][] = [
+type Chapter = [string, string, [string, () => Lesson][], boolean?];
+const LESSONS: Chapter[] = [
   ["1 Basics", "1-basics", [["01-first-shape", firstShape], ["02-time", time], ["03-texture-layers", textureStack]]],
   ["2 Slow & fast", "2-dynamics", [["04-slow-background", slowBackground], ["05-fast-hits", fastHits]]],
   ["3 Audio", "3-audio", [["06-audio-level", audioLevel], ["07-bass-and-beat", bassAndBeat], ["08-spectrum-shader", spectrumShader]]],
@@ -3164,22 +3169,22 @@ const CHAPTERS: [string, string, [string, () => Lesson][], boolean?][] = [
   ["5 Keys", "5-keys", [["11-lt-lower-third", lowerThird], ["12-key-logo-bug", logoBug]], true],
   ["6 GPU, not CPU", "6-gpu", [["13a-many-cpu", manyCpu], ["13b-many-instanced", manyInstanced], ["13c-many-shader", manyShader]]],
   ["7 Playing with logos", "7-logos", [["14a-logo-dots", logoDots], ["14b-logo-light", logoLight], ["key-14c-logo-dissolve", logoDissolve], ["key-14d-logo-morph", logoMorph]], true],
-  ["8 Brand looks", "8-brand", [["15a-neos-mosaic", neosMosaic], ["15b-sandstorm-hits", sandstormHits], ["15c-sandstorm-dunes", sandstormDunes], ["15d-glow-columns", glowColumns], ["15e-tile-floor", tileFloor]]],
-  ["9 After Ducky 3D", "9-ducky", [["16a-iris", iris], ["16a2-iris-ops", irisOps], ["16b-warp", warp], ["16c-contours", contours], ["16c2-contours-ops", contoursOps], ["16d-ring-tunnel", tunnel], ["16d2-ring-tunnel-ops", tunnelOps], ["16e-halftone-logo", halftone], ["16f-burst", burst], ["16g-logo-rays", logoRays], ["16g2-logo-rays-ops", logoRaysOps], ["16h-logo-embers", logoEmbers], ["16i-blobs", blobs], ["16i2-blobs-ops", blobsOps], ["16j-cells", cells], ["16j2-cells-ops", cellsOps], ["16k-glass-cubes", glassCubesOps], ["16l-wormhole", wormholeOps], ["16m-logo-streaks", logoStreaksOps],
+];
+
+// the groups of shows/showcase made here (the others are patches of their own: tools/neoscon-show.ts, bauchbinde-show.ts)
+const SHOWCASE: Chapter[] = [
+  ["Brand", "brand", [["15a-neos-mosaic", neosMosaic], ["15b-sandstorm-hits", sandstormHits], ["15c-sandstorm-dunes", sandstormDunes], ["15d-glow-columns", glowColumns], ["15e-tile-floor", tileFloor]]],
+  ["Looks", "looks", [["16a-iris", iris], ["16a2-iris-ops", irisOps], ["16b-warp", warp], ["16c-contours", contours], ["16c2-contours-ops", contoursOps], ["16d-ring-tunnel", tunnel], ["16d2-ring-tunnel-ops", tunnelOps], ["16e-halftone-logo", halftone], ["16f-burst", burst], ["16g-logo-rays", logoRays], ["16g2-logo-rays-ops", logoRaysOps], ["16h-logo-embers", logoEmbers], ["16i-blobs", blobs], ["16i2-blobs-ops", blobsOps], ["16j-cells", cells], ["16j2-cells-ops", cellsOps], ["16k-glass-cubes", glassCubesOps], ["16l-wormhole", wormholeOps], ["16m-logo-streaks", logoStreaksOps],
     ...LOOKS.map((look) => [look.name, () => audioLook(look)] as [string, () => Lesson])]],
 ];
 
 // the lessons whose role is key (the rest are backgrounds), in a new state.json
 const KEYS = ["11-lt-lower-third", "12-key-logo-bug", "key-14c-logo-dissolve", "key-14d-logo-morph"];
 
-// the groups that are not lessons (patches of other shows) stay
-const others = existsSync(join(out, "show.json")) ? JSON.parse(readFileSync(join(out, "show.json"), "utf8")).groups.filter((g: { folder: string }) => !CHAPTERS.some((c) => c[1] === g.folder)) : [];
-
-const show = {
+const SHOW = {
   frameRate: 50,
   reference: "STAGE",
   alwaysOnTop: false,
-  groups: [...CHAPTERS.map(([name, folder, , restart]) => (restart ? { name, folder, autoRestart: true } : { name, folder })), ...others],
   mes: [
     { name: "STAGE", width: 1920, height: 1080, dsks: 2, window: { display: 1, fullscreen: true } },
     // an LED wall of three panels of 256 x 256; without a third display it opens as a normal window
@@ -3187,28 +3192,37 @@ const show = {
   ],
 };
 
-// kept: the pictures on the control page's buttons (tutorial/img/<lesson>.png, 320 wide)
-const shots = CHAPTERS.flatMap(([, folder, lessons]) => lessons.map(([name]) => join(out, folder, name, "thumbnail.jpg")))
-  .filter((f) => existsSync(f)).map((f) => [f, readFileSync(f)] as const);
-// (only some lessons: the others and show.json stay as they are)
-if (!only) for (const [, folder] of CHAPTERS) rmSync(join(out, folder), { recursive: true, force: true });
-mkdirSync(out, { recursive: true });
-if (!only) writeFileSync(join(out, "show.json"), JSON.stringify(show, null, 2) + "\n");
-let n = 0;
-for (const [, folder, lessons] of CHAPTERS) {
-  for (const [name, make] of lessons) {
-    if (only && !only.includes(name)) continue;
-    const L = make();
-    const dir = join(out, folder, name);
-    mkdirSync(dir, { recursive: true });
-    for (const [from, to] of L.files) copyFileSync(from, join(dir, to));
-    writeFileSync(join(dir, "patch.json"), JSON.stringify(L.json(), null, 1) + "\n");
-    n++;
+/** Writes the chapters into the show folder `show`. Its other folders, its show.json (the operator's outputs) and
+ *  state.json stay. */
+function writeShow(show: string, chapters: Chapter[]): void {
+  // kept: the pictures on the control page's buttons
+  const shots = chapters.flatMap(([, folder, lessons]) => lessons.flatMap(([name]) => ["thumbnail.jpg", "thumbnail.png"].map((f) => join(show, folder, name, f))))
+    .filter((f) => existsSync(f)).map((f) => [f, readFileSync(f)] as const);
+  if (!only) for (const [, folder] of chapters) rmSync(join(show, folder), { recursive: true, force: true });
+  let n = 0;
+  for (const [, folder, lessons] of chapters) {
+    for (const [name, make] of lessons) {
+      if (only && !only.includes(name)) continue;
+      const L = make();
+      const dir = join(show, folder, name);
+      mkdirSync(dir, { recursive: true });
+      for (const [from, to] of L.files) copyFileSync(from, join(dir, to));
+      writeFileSync(join(dir, "patch.json"), JSON.stringify(L.json(), null, 1) + "\n");
+      n++;
+    }
   }
+  if (!n) return;
+  if (!only) for (const [f, data] of shots) writeFileSync(f, data);
+  if (!existsSync(join(show, "show.json"))) {
+    const groups = chapters.map(([name, folder, , restart]) => (restart ? { name, folder, autoRestart: true } : { name, folder }));
+    writeFileSync(join(show, "show.json"), JSON.stringify({ ...SHOW, groups }, null, 2) + "\n");
+  }
+  if (!existsSync(join(show, "state.json"))) {
+    const roles = chapters.flatMap(([, folder, lessons]) => lessons.filter(([name]) => KEYS.includes(name)).map(([name]) => [`${folder}/${name}`, "key"]));
+    writeFileSync(join(show, "state.json"), JSON.stringify({ version: 3, roles: Object.fromEntries(roles) }, null, 2) + "\n");
+  }
+  console.log(`wrote ${n} patches to ${show}`);
 }
-if (!only) for (const [f, data] of shots) writeFileSync(f, data);
-if (!existsSync(join(out, "state.json"))) {
-  const roles = CHAPTERS.flatMap(([, folder, lessons]) => lessons.filter(([name]) => KEYS.includes(name)).map(([name]) => [`${folder}/${name}`, "key"]));
-  writeFileSync(join(out, "state.json"), JSON.stringify({ version: 3, roles: Object.fromEntries(roles) }, null, 2) + "\n");
-}
-console.log(`wrote ${n} lessons in ${CHAPTERS.length} chapters to ${out}`);
+
+writeShow(join(out, "tutorial/show"), LESSONS);
+writeShow(join(out, "shows/showcase"), SHOWCASE);

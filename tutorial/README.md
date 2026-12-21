@@ -1,6 +1,6 @@
 # Show visuals with cables.gl
 
-Sixteen short lessons on visuals for talks, conferences and concerts. Each is a cables patch you can run, plus one
+Fourteen short lessons on visuals for talks, conferences and concerts. Each is a cables patch you can run, plus one
 page explaining it. You should already know ops, ports and links
 ([cables beginner docs](https://cables.gl/docs/1_beginner/beginner)).
 
@@ -17,7 +17,7 @@ normal one. Choose the ME at the right of the grid; every lesson can go on both.
 `"display"` in `tutorial/show/show.json` (0 is the main one).
 Open the control page the switcher prints. Tap a lesson's **PVW** to see it, **AUTO** to take it on air, **SEL** for
 its controls, **edit** to open it in the cables editor.
-Groups 10 to 16 are not lessons: they are the patches of the other shows (LED wall, big screen, lower thirds, shaders).
+Finished looks to use are in a show of their own: the [showcase](../shows/showcase/README.md).
 In the editor every lesson reads top to bottom: what it is about, then one box (an Area) per part, with its ops
 on the left and what they do on the right. Drag a box by its title to move it with everything in it.
 
@@ -39,8 +39,6 @@ on the left and what they do on the right. Drag a box by its title to move it wi
 | | [12 Logo bug](guide/12-logo-bug.md) | a corner logo, swappable from the iPad |
 | 6 GPU, not CPU | [13 CPU vs GPU](guide/13-cpu-vs-gpu.md) | 2000 dots three ways, and what each costs |
 | 7 Logos | [14 Logos](guide/14-logos.md) | the NeosCon and Sandstorm logos: dots, light, dissolve |
-| 8 Brand looks | [15 Brand looks](guide/15-brand-looks.md) | neos.io and sandstorm.de backgrounds, 3D looks as 2D shaders |
-| 9 After Ducky 3D | [16 After Ducky 3D](guide/16-after-ducky.md) | iris, warp, contours, tunnel, logo halftone, light rays and embers, glass blobs, organic cells; built from ops in 3D: iris, landscape, tunnel, blob, cells, glass cubes, wormhole, logo streaks; audio looks: ripple text, halftone glow, light torus (with a fly-through), light particles, LED dots, glass cables / fluted, light lines, photo logo, sound ring |
 
 ## Rules of thumb
 

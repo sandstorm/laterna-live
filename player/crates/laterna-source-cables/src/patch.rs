@@ -265,12 +265,12 @@ mod tests {
         assert_eq!((p.number("tint R"), p.number("tint G"), p.number("tint B")), (Some(0.1), Some(0.2), Some(0.3)));
     }
 
-    /// Tutorial 16d2 (the ring tunnel from ops) has the controls of its shader twin 16d: sliders and colour pickers.
+    /// The look 16d2 (the ring tunnel from ops) has the controls of its shader twin 16d: sliders and colour pickers.
     #[test]
     fn tutorial_op_version_controls() {
         let _gl = laterna_base_gl::TEST_LOCK.lock();
         let ctx = OffscreenGlContext::new(32, 18).unwrap();
-        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../tutorial/show/9-ducky/16d2-ring-tunnel-ops/patch.json");
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../shows/showcase/looks/16d2-ring-tunnel-ops/patch.json");
         let (p, _) = Patch::load(&ctx, &path.to_string_lossy(), None, 10.0, RENDER).unwrap();
         let got: Vec<(String, Json)> = p.params().iter().map(|q| (q.label.clone(), q.to_json()["kind"].clone())).collect();
         for want in [("rings", "float"), ("twist", "float"), ("speed", "float"), ("colA", "color"), ("colB", "color"), ("colC", "color"), ("bg", "color"), ("gain", "float")] {
@@ -286,7 +286,7 @@ mod tests {
     fn lower_third_texts_are_params() {
         let _gl = laterna_base_gl::TEST_LOCK.lock();
         let ctx = OffscreenGlContext::new(64, 36).unwrap();
-        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../shows/bauchbinde/video/03-lt-neoscon-bar/patch.json");
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../shows/showcase/lowerthirds/03-lt-neoscon-bar/patch.json");
         let (mut p, _) = Patch::load(&ctx, &path.to_string_lossy(), None, 10.0, RENDER).unwrap();
         let params = p.params();
         let text: Vec<(&str, Json)> = params.iter().filter(|q| q.to_json()["kind"] == "text").map(|q| (q.name.as_str(), q.default.to_json())).collect();
@@ -307,7 +307,7 @@ mod tests {
     fn xy_pairs_texts_and_images() {
         let _gl = laterna_base_gl::TEST_LOCK.lock();
         let ctx = OffscreenGlContext::new(64, 36).unwrap();
-        let show = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../shows/neoscon");
+        let show = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../shows/showcase/keys-logos");
         let (mut p, _) = Patch::load(&ctx, &show.join("29-key-text/patch.json").to_string_lossy(), None, 10.0, RENDER).unwrap();
         let params = p.params();
         let names: Vec<(&str, &str, Json)> = params.iter().map(|q| (q.name.as_str(), q.label.as_str(), q.to_json()["kind"].clone())).collect();

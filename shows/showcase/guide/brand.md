@@ -1,7 +1,7 @@
-# 15 · Brand looks
+# Brand looks
 
-*Chapter 8 Brand looks · patches `tutorial/show/8-brand/15a-neos-mosaic` … `15e-tile-floor` · ME STAGE* —
-[all lessons](../README.md)
+*Showcase, group Brand · patches `shows/showcase/brand/15a-neos-mosaic` … `15e-tile-floor` · ME STAGE* —
+[the showcase](../README.md) · lessons named here are the [tutorial](../../../tutorial/README.md)'s
 
 | 15a neos.io mosaic | 15b sandstorm.de hits | 15c sandstorm.de dunes |
 |---|---|---|
