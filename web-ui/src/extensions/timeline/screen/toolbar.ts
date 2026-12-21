@@ -84,7 +84,7 @@ export class Toolbar {
 
 function buttons(editor: Editor) {
   return {
-    cue: button("PVW", "on the preview of its MEs: it fills the multiview", () => editor.cue()),
+    cue: button("PVW", "on the preview of its MEs", () => editor.cue()),
     values: button("Values", "the selected clip's keyframes, as lanes under its track (V)", () => editor.toggleLanes()),
     snap: button("Snap", "edges attract (N)", () => editor.toggleSnaps()),
     split: button("Split", "the clip or song in two at the playhead (S)", () => editor.split()),

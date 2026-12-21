@@ -1,5 +1,7 @@
 //! Commands for an ME, a scene's values and the show; the show's own parts' internal ones.
 
+use std::time::Instant;
+
 use std::sync::Arc;
 
 use laterna_core::api::command::{InternalCommand, MeCommand, MeId, SceneId, ShowCommand, SceneCommand, TimelineCommand};
@@ -162,6 +164,7 @@ impl Desk {
                 }
             }
             ShowCommand::SetEditorReload { reload } => self.set_editor_reload(reload),
+            ShowCommand::EditTimeline { scene } => self.operator.edited_timeline = scene.map(|scene| (scene, Instant::now())),
             ShowCommand::SetMode { mode } => self.set_mode(mode),
             ShowCommand::Mes { id, mes } => {
                 let answer = self.set_mes(&mes);

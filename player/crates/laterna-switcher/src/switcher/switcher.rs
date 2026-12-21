@@ -88,7 +88,7 @@ impl Switcher {
         }
         let routing = Arc::new(Routing { presenters, routes: Mutex::new(routes), applying: Default::default(), config: ports.config.clone(), wizard: ports.wizard, setup: Default::default() });
         let main_thread_frames = Arc::new(AtomicU64::new(0));
-        let operator = OperatorSettings { active_me: MeId(0), mode: Default::default(), editor_reload: config.editor_reload, surface: Default::default(), displays: vec![] };
+        let operator = OperatorSettings { active_me: MeId(0), mode: Default::default(), editor_reload: config.editor_reload, edited_timeline: None, surface: Default::default(), displays: vec![] };
         let timelines = Timelines::new(ports.timelines.clone(), show.timelines.clone());
         let mut desk = Desk {
             show_mes: ports.config.as_ref().and_then(|config| config.mes()),

@@ -1,6 +1,6 @@
 //! The multiview: per ME a row of its preview (a green tally, red while AUTO takes it on air) and its program (red),
 //! its brightness right of them, the active ME marked light on the left; under the rows the controller's faders,
-//! the tempo, the beat and the levels. While a timeline is on a preview, nothing but that preview, as large as it gets
+//! the tempo, the beat and the levels. While a timeline is open in an editor, nothing but its previews, as large as it gets
 //! (of several MEs: below each other); a transition brings the rows back. Drawn into a framebuffer of its own from the MEs' frame rings and a
 //! `Snapshot`; whoever shows it presents that framebuffer.
 
@@ -29,7 +29,7 @@ pub struct Multiview {
     target: RenderTarget,
     size: (i32, i32),
     mes: Vec<Row>,
-    /// what is shown instead of the rows while a timeline is on preview
+    /// what is shown instead of the rows while a timeline is edited
     full: Option<FullScreen>,
 }
 
@@ -249,11 +249,12 @@ pub fn rows_size(mes: impl Iterator<Item = (i32, i32)>) -> (i32, i32) {
     (STRIPE + 2 * TILE_W + BRIGHT_W, height.max(1) + BEAT_H)
 }
 
-/// The MEs with a timeline on preview, unless a transition takes it on air.
+/// The MEs with the edited timeline on preview, unless a transition takes it on air. (On the live screen the rows stay: there the
+/// program has to be seen.)
 fn timeline_previews(snapshot: &Snapshot) -> Vec<usize> {
     let previews_one = |view: &MeView| {
         let preview = view.preview.as_ref().filter(|_| view.transition_position.is_none());
-        preview.is_some_and(|preview| snapshot.timelines.iter().any(|timeline| timeline.scene == preview.scene))
+        preview.is_some_and(|preview| snapshot.edited_timeline.as_ref() == Some(&preview.scene))
     };
     (0..snapshot.mes.len()).filter(|me| previews_one(&snapshot.mes[*me].view)).collect()
 }
@@ -315,7 +316,6 @@ fn wrap_texture(g: &gl::Gl, tex: GLuint) -> Result<GLuint, String> {
 mod tests {
     use laterna_core::api::me_view::OnPreview;
     use laterna_core::api::snapshot::MeSnapshot;
-    use laterna_core::api::timeline_view::TimelineView;
 
     use super::*;
 
@@ -341,7 +341,7 @@ mod tests {
         MeSnapshot { view: Arc::new(MeView { preview, transition_position, ..Default::default() }), ..Default::default() }
     }
 
-    /// Only the previews that show a timeline fill it, without tallies and panels; an AUTO brings the rows back.
+    /// Only the previews that show the edited timeline fill it, without tallies and panels; an AUTO brings the rows back.
     #[test]
     fn a_timelines_preview_fills_it() {
         let _gl = gl::TEST_LOCK.lock();
@@ -350,9 +350,10 @@ mod tests {
         let (led, _led) = frames(&ctx, (96, 32));
         let mut multiview = Multiview::new(&ctx, vec![stage, led]).unwrap();
         let rows = multiview.size();
-        let timeline = TimelineView { scene: "g/evening".into(), timeline: Default::default(), revision: 0, refused: 0, playing: false, fading_out: false, position: 0.0, on_air: false, locked: false, error: None };
+        let edited = std::cell::Cell::new(true);
         let mut drawn = |mes: Vec<MeSnapshot>| {
-            multiview.draw(&ctx, &Snapshot { mes, timelines: vec![timeline.clone()], ..Default::default() });
+            let edited_timeline = edited.get().then(|| "g/evening".into());
+            multiview.draw(&ctx, &Snapshot { mes, edited_timeline, ..Default::default() });
             multiview.done(&ctx.gl);
             let green = multiview.read_rgba(&ctx).chunks(4).all(|pixel| pixel == [0, 255, 0, 255]);
             (multiview.size(), green)
@@ -361,6 +362,8 @@ mod tests {
         assert_eq!(drawn(vec![me("g/evening", None), me("g/other", None)]), ((1280, 720), true));
         assert_eq!(drawn(vec![me("g/evening", None), me("g/evening", None)]), ((1280, 720 + 426), true));
         assert_eq!(drawn(vec![me("g/evening", Some(0.5)), me("g/other", None)]), (rows, false));
+        edited.set(false);
+        assert_eq!(drawn(vec![me("g/evening", None), me("g/other", None)]), (rows, false), "nobody edits it");
         multiview.delete(&ctx.gl);
     }
 }

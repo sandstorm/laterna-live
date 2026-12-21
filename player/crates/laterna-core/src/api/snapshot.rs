@@ -12,7 +12,7 @@ use serde::Serialize;
 pub use laterna_source::{Param, ParamKind, ParamValue};
 
 use crate::api::answer::Answers;
-use crate::api::command::{BankId, MeId, SurfaceView};
+use crate::api::command::{BankId, MeId, SceneId, SurfaceView};
 use crate::api::me_view::{MeView, RetryIn};
 use crate::api::song_view::{SongFileView, SoundView};
 use crate::api::timeline_view::TimelineView;
@@ -40,6 +40,8 @@ pub struct Snapshot {
     pub beat: BeatView,
     /// the scenes that are timelines
     pub timelines: Vec<TimelineView>,
+    /// the one open in an editor now
+    pub edited_timeline: Option<SceneId>,
     /// the sound files beside the timelines
     pub songs: Arc<Vec<SongFileView>>,
     /// where the songs are heard

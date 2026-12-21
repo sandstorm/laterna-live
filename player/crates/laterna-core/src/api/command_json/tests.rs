@@ -119,6 +119,7 @@ fn the_show() {
     same(r#"{"do": "activeMe", "me": 1}"#, show(ShowCommand::ActiveMe { me: MeId(1) }));
     same(r#"{"do": "bank", "me": 1, "bank": 2}"#, show(ShowCommand::Bank { me: MeId(1), bank: BankId(2) }));
     same(r#"{"do": "setEditorReload", "reload": "preview"}"#, show(ShowCommand::SetEditorReload { reload: EditorReload::PreviewOnly }));
+    same(r#"{"do": "editTimeline", "scene": "g/evening"}"#, show(ShowCommand::EditTimeline { scene: Some("g/evening".into()) }));
     same(r#"{"do": "setMode", "mode": "setup"}"#, show(ShowCommand::SetMode { mode: ShowMode::Setup }));
     same(r#"{"do": "setLook", "scene": "led/x", "look": {"role": "key"}}"#, show(ShowCommand::SetLook { scene: "led/x".into(), look: serde_json::from_str::<SceneLook>(r#"{"role": "key"}"#).unwrap() }));
     let arranged: Command = serde_json::from_str(r#"{"do": "setArrangement", "arrangement": {"order": ["sh/a"]}}"#).unwrap();

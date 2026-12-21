@@ -4,6 +4,7 @@
 //! rescan changes. What only a window shell does (quit, capture the multiview, a keyboard cursor) is not a command.
 
 use std::path::PathBuf;
+use std::time::Duration;
 
 use laterna_algo_frametime::FrameRate;
 use laterna_source::ParamValue;
@@ -168,7 +169,7 @@ impl Command {
                 ShowCommand::Mes { .. } | ShowCommand::Groups { .. } | ShowCommand::SetSoundOutputs { .. } | ShowCommand::TestSound { .. } => true,
                 ShowCommand::Rescan | ShowCommand::NewTimeline { .. } | ShowCommand::UnlinkSongFolder { .. } | ShowCommand::SetArrangement { .. } | ShowCommand::SetLook { .. } => false,
                 ShowCommand::Beat(_) | ShowCommand::Select { .. } | ShowCommand::ActiveMe { .. } | ShowCommand::Bank { .. } => false,
-                ShowCommand::SetEditorReload { .. } | ShowCommand::SetMode { .. } | ShowCommand::FindSoundDevices => false,
+                ShowCommand::SetEditorReload { .. } | ShowCommand::SetMode { .. } | ShowCommand::FindSoundDevices | ShowCommand::EditTimeline { .. } => false,
             },
         }
     }
@@ -368,6 +369,9 @@ pub enum TimelineCommand {
     Edit { edits: Vec<TimelineEdit> },
 }
 
+/// How long a timeline counts as edited after an editor said so (`ShowCommand::EditTimeline`): one that is gone says nothing more.
+pub const EDITED_FOR: Duration = Duration::from_secs(3);
+
 /// The show as a whole.
 #[derive(PartialEq, Debug, Serialize, Deserialize)]
 #[serde(tag = "do", rename_all = "camelCase")]
@@ -398,6 +402,9 @@ pub enum ShowCommand {
     ActiveMe { me: MeId },
     /// the bank (`banks`) an ME shows on control surfaces
     Bank { me: MeId, bank: BankId },
+    /// this timeline is open in an editor: its previews fill the multiview. Said again and again while it is (it holds for
+    /// `EDITED_FOR`); None: closed
+    EditTimeline { scene: Option<SceneId> },
     /// a scene saved in the editor reloads on preview only, or on program too
     SetEditorReload { reload: EditorReload },
     /// the installation can be changed from now on, or no longer (on every surface)

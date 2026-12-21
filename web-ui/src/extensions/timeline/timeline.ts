@@ -3,6 +3,7 @@ import { Disposable } from "../../core/disposable/disposable.ts";
 import { getJson, postJson } from "../../hosts/connection/connection.ts";
 import type { Extension, ExtensionContext } from "../../hosts/extension-host/extension-host.ts";
 import { Editor } from "./editor/editor.ts";
+import { EditedTimeline } from "./screen/edited-timeline.ts";
 import { TimelinesScreen } from "./screen/timelines-screen.ts";
 import { StripTransport } from "./transport/strip-transport.ts";
 
@@ -31,10 +32,14 @@ export const timeline: Extension = {
       server: { folders: () => getJson<SongFolder[]>("/api/song-folders"), link: (folder) => postJson<Reply>("/api/song-folders", folder) },
     });
     const strip = new StripTransport(editor);
+    const edited = new EditedTimeline(editor);
     const draw = () => {
-      if (window.screen === SCREEN) screen.draw();
+      const isShown = window.screen === SCREEN;
+      if (isShown) screen.draw();
+      edited.follow(isShown ? editor.view.now.scene : null);
     };
     subscriptions.push(
+      edited,
       window.registerScreen({ id: SCREEN, title: "Timelines", hint: "scenes at set times: made and played here", order: 20, element: screen.element }),
       controls.registerSceneExtra((scene) => strip.of(scene)),
       show.onDidChange(["show", "controls", "live", "timelines", "sound"], draw),

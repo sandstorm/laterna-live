@@ -8278,6 +8278,42 @@ var Editor = class {
   }
 };
 
+// src/extensions/timeline/screen/edited-timeline.ts
+var SAY_AGAIN_MS = 1e3;
+var EditedTimeline = class {
+  #editor;
+  #said = null;
+  #cued = null;
+  #sayAgain;
+  constructor(editor) {
+    this.#editor = editor;
+  }
+  /** `scene`: the one open on this screen now; null: another screen is shown, or none is open. */
+  follow(scene) {
+    if (scene !== this.#said) this.#say(scene);
+    if (scene !== null) this.#cueOnce(scene);
+  }
+  dispose() {
+    this.follow(null);
+  }
+  #say(scene) {
+    this.#said = scene;
+    this.#cued = null;
+    clearInterval(this.#sayAgain);
+    const say = () => this.#editor.show.send({ do: "editTimeline", scene });
+    say();
+    if (scene !== null) this.#sayAgain = setInterval(say, SAY_AGAIN_MS);
+  }
+  /** (Its MEs are known once its tracks are here.) */
+  #cueOnce(scene) {
+    const { session, show: show2 } = this.#editor;
+    if (this.#cued === scene || !session.timeline || !session.state) return;
+    this.#cued = scene;
+    const isCued = show2.state.live.mes.some(({ preview }) => preview?.scene === scene);
+    if (!isCued && !session.state.onAir) this.#editor.cue();
+  }
+};
+
 // src/extensions/timeline/model/values/clip-values.ts
 function presetOf(timeline2, clip) {
   return clip.preset === void 0 ? void 0 : timeline2.presets[clip.scene]?.[clip.preset];
@@ -9963,7 +9999,7 @@ var Toolbar = class {
 };
 function buttons(editor) {
   return {
-    cue: button2("PVW", "on the preview of its MEs: it fills the multiview", () => editor.cue()),
+    cue: button2("PVW", "on the preview of its MEs", () => editor.cue()),
     values: button2("Values", "the selected clip's keyframes, as lanes under its track (V)", () => editor.toggleLanes()),
     snap: button2("Snap", "edges attract (N)", () => editor.toggleSnaps()),
     split: button2("Split", "the clip or song in two at the playhead (S)", () => editor.split()),
@@ -10096,10 +10132,14 @@ var timeline = {
       server: { folders: () => getJson("/api/song-folders"), link: (folder) => postJson("/api/song-folders", folder) }
     });
     const strip = new StripTransport(editor);
+    const edited = new EditedTimeline(editor);
     const draw = () => {
-      if (window3.screen === SCREEN2) screen.draw();
+      const isShown = window3.screen === SCREEN2;
+      if (isShown) screen.draw();
+      edited.follow(isShown ? editor.view.now.scene : null);
     };
     subscriptions.push(
+      edited,
       window3.registerScreen({ id: SCREEN2, title: "Timelines", hint: "scenes at set times: made and played here", order: 20, element: screen.element }),
       controls.registerSceneExtra((scene) => strip.of(scene)),
       show2.onDidChange(["show", "controls", "live", "timelines", "sound"], draw),
