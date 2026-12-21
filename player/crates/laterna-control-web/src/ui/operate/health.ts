@@ -183,6 +183,6 @@ export function showCost(button: HTMLElement, scene: Scene | undefined, periodMs
 /** A scene's cost in words. */
 export function costText(scene: Scene): string {
   const cost = scene.cost?.live ? scene.cost : null;
-  if (!cost) return "Not running: the cost shows while it runs.";
+  if (!cost) return "";
   return `${cost.ms.toFixed(2)} ms per frame (max ${cost.maxMs.toFixed(1)}; ${cost.cpuMs.toFixed(2)} computing, the rest waiting), GPU ${gpuText(cost)}, ${cost.fps.toFixed(1)} frames a second`;
 }

@@ -2,6 +2,6 @@
 
 /**
  * Some of the settings changed (None: as it is): the input by name, its channels ("1", "1,2", "3-4"; "": all),
- * attack and release in seconds.
+ * its level in dB, attack and release in seconds.
  */
-export type SoundSettings = { input?: string, channels?: string, attack?: number, release?: number, };
+export type SoundSettings = { input?: string, channels?: string, level?: number, attack?: number, release?: number, };

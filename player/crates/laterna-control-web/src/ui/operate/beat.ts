@@ -1,4 +1,4 @@
-// The beat: tempo and TAP in the top line, the rest (tempo by hand, the sound input, attack and release) in a flyout.
+// The beat: the tempo in the top line, TAP over CUT, the rest (tempo by hand, the sound input, attack and release) in a flyout.
 // Built once, with the first beat the show sends; every state then updates it.
 import { byId, html, fragment, classes } from "../common.ts";
 import type { BeatCommand, BeatPage } from "../generated/index.ts";
@@ -62,6 +62,27 @@ function timeSlider(name: "attack" | "release", title: string, max: number): { p
   return { parts: fragment`${name}${range}${value}`, show };
 }
 
+/** A slider for the input's level in dB, 0: as it comes in; `show(dB)` puts the show's value on it. */
+function levelSlider(): { parts: DocumentFragment; show: (level: number) => void } {
+  const decibels = (level: number) => `${level > 0 ? "+" : ""}${Math.round(level)} dB`;
+  /** Sends the level while the slider is dragged. */
+  const slide = () => {
+    value.textContent = decibels(Number(range.value));
+    send({ do: "sound", level: Number(range.value) });
+  };
+  const hint = "how loud every scene hears the input: set it once at the sound check (a scene's own “audio” is how strongly that scene reacts)";
+  const range = html<HTMLInputElement>`<input type="range" min="-20" max="40" step="1" title=${hint} oninput=${slide}>`;
+  const value = html`<b></b>`;
+  const show = (level: number) => {
+    if (document.activeElement !== range) {
+      range.value = String(level);
+      fillTrack(range);
+    }
+    value.textContent = decibels(level);
+  };
+  return { parts: fragment`level${range}${value}`, show };
+}
+
 /** What the tempo follows, in words. */
 function tempoSays(b: BeatPage): string {
   if (!b.auto) return "set by hand (TAP or typed): “auto” follows the sound again";
@@ -81,25 +102,23 @@ function channelOptions(n: number, current: string): [string, string][] {
   return options;
 }
 
-/** Builds the top line's beat (dots, tempo, TAP) and its flyout; returns how to update them. */
+/** Builds the top line's beat (dots and tempo, one button), TAP and the flyout; returns how to update them. */
 function buildBeat(): (b: BeatPage) => void {
   const panel = byId("flybeat");
 
   /** Opens the flyout (the show then sends the sound inputs). */
   const openPanel = () => {
-    if (openFlyout(panel, tempo)) send({ do: "findInputs" });
+    if (openFlyout(panel, opener)) send({ do: "findInputs" });
   };
   /** A tap along with the music. */
   const tapAlong = (ev: PointerEvent) => {
     ev.preventDefault();
     send({ do: "tap" });
   };
-  const tempo = html<HTMLButtonElement>`<button class="bpm" title="tempo, sound input, attack and release" onclick=${openPanel}>–</button>`;
-  byId("beat").replaceChildren(
-    beatDots(),
-    tempo,
-    html`<button title="tap along: sets the tempo (from 4 taps on it turns auto off)" onpointerdown=${tapAlong}>TAP</button>`,
-  );
+  const tempo = html`<span class="bpm">–</span>`;
+  const opener = html`<button title="tempo, sound input, level, attack and release" onclick=${openPanel}>${beatDots()}${tempo}</button>`;
+  byId("beat").replaceChildren(opener);
+  byId("tap").onpointerdown = tapAlong;
 
   /** A typed tempo, from 20 bpm on. */
   const typeTempo = () => {
@@ -116,6 +135,7 @@ function buildBeat(): (b: BeatPage) => void {
   const levels = html`<div class="levels">${BANDS.map((band) => html`<span><i></i><b>${band}</b></span>`)}</div>`;
   const input = html<HTMLSelectElement>`<select onchange=${chooseInput}></select>`;
   const channels = html<HTMLSelectElement>`<select onchange=${chooseChannels}></select>`;
+  const level = levelSlider();
   const attack = timeSlider("attack", "how fast animated values go up", 1);
   const release = timeSlider("release", "how fast they go down again", 3);
   const error = html`<div class="err"></div>`;
@@ -132,7 +152,7 @@ function buildBeat(): (b: BeatPage) => void {
     ${says}
     <h4>Sound</h4>
     ${levels}
-    <div class="listen">input${input}channels${channels}${attack.parts}${release.parts}</div>
+    <div class="listen">input${input}channels${channels}${level.parts}${attack.parts}${release.parts}</div>
     ${error}
   `);
 
@@ -149,6 +169,7 @@ function buildBeat(): (b: BeatPage) => void {
     [...levels.children].forEach((level, k) => {
       (level.children[0] as HTMLElement).style.height = `${Math.round(b.levels[k] * 100)}%`;
     });
+    level.show(b.level);
     attack.show(b.attack);
     release.show(b.release);
     const silentText = `“${b.input}” is silent: is something playing into it? macOS must also allow the terminal the microphone (System Settings › Privacy & Security › Microphone).`;

@@ -5,13 +5,14 @@
 .src .cost.hot > span { background: var(--red); }
 .src .ms { position: absolute; bottom: 7px; right: 7px; font-size: 9px; color: rgba(255,255,255,.4); font-variant-numeric: tabular-nums; pointer-events: none; }
 .src .capb { display: inline-block; margin-left: 5px; padding: 0 4px; border-radius: 3px; background: rgba(0,0,0,.6); color: var(--yellow); font-size: 10px; }
-/* the grid with its labels at the left; at the right, as on the APC, the MEs at the top, CUT beside PGM and AUTO beside PVW */
+/* the grid with its labels at the left; at the right, as on the APC, the MEs at the top, CUT beside PGM and AUTO beside PVW; over them the lesser TAP and AUTOMIX */
 .deck { flex: none; display: grid; grid-template-columns: 34px minmax(0, 1fr) 84px; gap: 8px; } .deck[hidden] { display: none; }
 /* (as high as the grid, never higher: its buttons get lower with the rows) */
 .side { display: flex; flex-direction: column; gap: 6px; height: 0; min-height: 100%; }
 .side button { position: relative; overflow: hidden; font-weight: 800; font-size: 19px; letter-spacing: .04em; height: clamp(48px, calc(76px * var(--rows, 1)), 76px); padding: 0; flex: none; }
 .side button small { display: block; font-size: 11px; font-weight: 600; letter-spacing: 0; color: var(--dim); }
 .side button.lit { background: var(--red); color: #fff; } .side button.lit small { color: #fff; }
+.side button.lesser { flex: 0 1 44px; height: auto; min-height: 28px; font-size: 13px; letter-spacing: 0; touch-action: none; } .side button.lesser small { font-size: 10px; } .side button.lesser.on, .side button.lesser.on small { background: var(--yellow); color: #000; }
 .side .prog { position: absolute; left: 0; bottom: 0; height: 5px; width: 0; background: #fff; }
 #mes { display: flex; flex-direction: column; gap: 6px; margin-bottom: auto; min-height: 0; }
 #mes button { flex: 0 1 42px; height: auto; min-height: 20px; font-size: 13px; letter-spacing: 0; white-space: nowrap; text-overflow: ellipsis; padding: 0 6px; } #mes button.on { background: var(--yellow); color: #000; }

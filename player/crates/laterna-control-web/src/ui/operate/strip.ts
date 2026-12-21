@@ -55,7 +55,7 @@ function presetSlot(scene: Scene, slot: number): HTMLButtonElement {
   return button;
 }
 
-/** The strip's head: the name with the kind and cost, the settings; the presets, 🎲 and reset; edit ↗. */
+/** The strip's head: the name with the kind, the settings; what it costs while it runs; the presets, 🎲 and reset; edit ↗. */
 function stripHead(scene: Scene): HTMLElement {
   /** new values for the floats, colours and points */
   const randomize = () => send(onScene(scene.id, { do: "randomize" }));
@@ -68,8 +68,8 @@ function stripHead(scene: Scene): HTMLElement {
   }
   return html`<div class="shead">
     <div class="sname">
-      <div class="sline"><b>${nameOf(scene.id)}</b><span class="skind">${scene.kind}</span><span class="scost"></span></div>
-      ${settings(scene, false)}
+      <div class="sline"><b>${nameOf(scene.id)}</b><span class="skind">${scene.kind}</span>${settings(scene, false)}</div>
+      <div class="scost"></div>
     </div>
     <div class="slots">${slots}<button class="reset" title="the patch's own values, nothing follows the beat" onclick=${reset}>reset</button></div>
     ${scene.edit ? html`<a class="sbtn" href=${scene.edit} target="_blank">edit ↗</a>` : null}

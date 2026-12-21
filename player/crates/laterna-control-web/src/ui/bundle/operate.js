@@ -2192,7 +2192,7 @@ function showCost(button, scene, periodMs, cap) {
 }
 function costText(scene) {
   const cost = scene.cost?.live ? scene.cost : null;
-  if (!cost) return "Not running: the cost shows while it runs.";
+  if (!cost) return "";
   return `${cost.ms.toFixed(2)} ms per frame (max ${cost.maxMs.toFixed(1)}; ${cost.cpuMs.toFixed(2)} computing, the rest waiting), GPU ${gpuText(cost)}, ${cost.fps.toFixed(1)} frames a second`;
 }
 
@@ -3353,8 +3353,8 @@ function stripHead(scene) {
   }
   return html2`<div class="shead">
     <div class="sname">
-      <div class="sline"><b>${nameOf(scene.id)}</b><span class="skind">${scene.kind}</span><span class="scost"></span></div>
-      ${settings(scene, false)}
+      <div class="sline"><b>${nameOf(scene.id)}</b><span class="skind">${scene.kind}</span>${settings(scene, false)}</div>
+      <div class="scost"></div>
     </div>
     <div class="slots">${slots}<button class="reset" title="the patch's own values, nothing follows the beat" onclick=${reset}>reset</button></div>
     ${scene.edit ? html2`<a class="sbtn" href=${scene.edit} target="_blank">edit ↗</a>` : null}
@@ -3449,6 +3449,24 @@ function timeSlider(name, title, max) {
   };
   return { parts: fragment`${name}${range}${value}`, show };
 }
+function levelSlider() {
+  const decibels = (level) => `${level > 0 ? "+" : ""}${Math.round(level)} dB`;
+  const slide = () => {
+    value.textContent = decibels(Number(range.value));
+    send({ do: "sound", level: Number(range.value) });
+  };
+  const hint = "how loud every scene hears the input: set it once at the sound check (a scene's own “audio” is how strongly that scene reacts)";
+  const range = html2`<input type="range" min="-20" max="40" step="1" title=${hint} oninput=${slide}>`;
+  const value = html2`<b></b>`;
+  const show = (level) => {
+    if (document.activeElement !== range) {
+      range.value = String(level);
+      fillTrack(range);
+    }
+    value.textContent = decibels(level);
+  };
+  return { parts: fragment`level${range}${value}`, show };
+}
 function tempoSays(b) {
   if (!b.auto) return "set by hand (TAP or typed): “auto” follows the sound again";
   if (!b.input) return "choose a sound input below, or TAP";
@@ -3467,18 +3485,16 @@ function channelOptions(n, current) {
 function buildBeat() {
   const panel = byId("flybeat");
   const openPanel = () => {
-    if (openFlyout(panel, tempo)) send({ do: "findInputs" });
+    if (openFlyout(panel, opener)) send({ do: "findInputs" });
   };
   const tapAlong = (ev) => {
     ev.preventDefault();
     send({ do: "tap" });
   };
-  const tempo = html2`<button class="bpm" title="tempo, sound input, attack and release" onclick=${openPanel}>–</button>`;
-  byId("beat").replaceChildren(
-    beatDots(),
-    tempo,
-    html2`<button title="tap along: sets the tempo (from 4 taps on it turns auto off)" onpointerdown=${tapAlong}>TAP</button>`
-  );
+  const tempo = html2`<span class="bpm">–</span>`;
+  const opener = html2`<button title="tempo, sound input, level, attack and release" onclick=${openPanel}>${beatDots()}${tempo}</button>`;
+  byId("beat").replaceChildren(opener);
+  byId("tap").onpointerdown = tapAlong;
   const typeTempo = () => {
     if (Number(bpm.value) >= 20) send({ do: "bpm", bpm: Number(bpm.value) });
     bpm.blur();
@@ -3491,6 +3507,7 @@ function buildBeat() {
   const levels = html2`<div class="levels">${BANDS2.map((band) => html2`<span><i></i><b>${band}</b></span>`)}</div>`;
   const input = html2`<select onchange=${chooseInput}></select>`;
   const channels = html2`<select onchange=${chooseChannels}></select>`;
+  const level = levelSlider();
   const attack = timeSlider("attack", "how fast animated values go up", 1);
   const release = timeSlider("release", "how fast they go down again", 3);
   const error = html2`<div class="err"></div>`;
@@ -3507,7 +3524,7 @@ function buildBeat() {
     ${says}
     <h4>Sound</h4>
     ${levels}
-    <div class="listen">input${input}channels${channels}${attack.parts}${release.parts}</div>
+    <div class="listen">input${input}channels${channels}${level.parts}${attack.parts}${release.parts}</div>
     ${error}
   `);
   let offered = "";
@@ -3518,9 +3535,10 @@ function buildBeat() {
     if (panel.hidden) return;
     if (document.activeElement !== bpm) bpm.value = b.bpm == null ? "" : b.bpm.toFixed(1);
     auto.classList.toggle("on", b.auto);
-    [...levels.children].forEach((level, k) => {
-      level.children[0].style.height = `${Math.round(b.levels[k] * 100)}%`;
+    [...levels.children].forEach((level2, k) => {
+      level2.children[0].style.height = `${Math.round(b.levels[k] * 100)}%`;
     });
+    level.show(b.level);
     attack.show(b.attack);
     release.show(b.release);
     const silentText = `“${b.input}” is silent: is something playing into it? macOS must also allow the terminal the microphone (System Settings › Privacy & Security › Microphone).`;
@@ -3616,8 +3634,16 @@ function toggleOutputWindow() {
 function fullscreen() {
   return { do: "fullscreen", me: currentState().activeMe };
 }
+var lastAutomix = /* @__PURE__ */ new Map();
 function toggleAutomix() {
-  setAutomix(automixNow() ? null : { gap: { every: 16 }, take: "auto" });
+  const last = lastAutomix.get(currentState().activeMe);
+  setAutomix(automixNow() ? null : last ?? { gap: { every: 16 }, take: "auto" });
+}
+function renderAutomixButton(automix) {
+  const gap = JSON.stringify(automix?.gap ?? null);
+  const label = GAPS.find(([, choice2]) => JSON.stringify(choice2) === gap)?.[0] ?? "";
+  byId("automixon").classList.toggle("on", !!automix);
+  byId("automixgap").textContent = automix ? `${label.replace(" random", "")} beats` : "off";
 }
 function dskLayer(dsk, index) {
   const status = dsk.level > 0 ? html2`<span class="state air">ON AIR</span>` : dsk.tie ? html2`<span class="state armed">ARMED</span>` : null;
@@ -3636,6 +3662,8 @@ function renderKeys(me) {
 }
 function renderMore(state2, me) {
   byId("rate").textContent = byId("autorate").textContent = `${me.transitionRate.toFixed(2)} s`;
+  if (me.automix) lastAutomix.set(state2.activeMe, me.automix);
+  renderAutomixButton(me.automix ?? null);
   const gap = JSON.stringify(me.automix?.gap ?? null);
   for (const button of byId("automix").querySelectorAll("button")) button.classList.toggle("on", button.dataset.gap === gap);
   for (const button of byId("automixtake").querySelectorAll("button")) {
@@ -3653,6 +3681,7 @@ function renderMore(state2, me) {
   log.textContent = text;
   if (atEnd) log.scrollTop = log.scrollHeight;
 }
+byId("automixon").onclick = toggleAutomix;
 byId("ratedn").onclick = () => send(onActiveMe({ do: "rateDown" }));
 byId("rateup").onclick = () => send(onActiveMe({ do: "rateUp" }));
 byId("editorreload").onclick = () => send({ do: "setEditorReload", reload: currentState().editorReload === "program" ? "preview" : "program" });

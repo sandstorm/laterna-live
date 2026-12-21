@@ -2,6 +2,7 @@
 //! for the process (`SPEC`), one selected from now on (`select`), else the label a reader asks for (`input`).
 
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, OnceLock};
 
 use parking_lot::Mutex;
@@ -18,6 +19,19 @@ static OPENED: Mutex<Option<HashMap<String, Arc<AudioIn>>>> = Mutex::new(None);
 
 /// The input every reader listens to, whatever label it asks for (`select`).
 static SELECTED: Mutex<Option<String>> = Mutex::new(None);
+
+/// What every reader's samples are multiplied by (`set_level`), as an f32's bits.
+static LEVEL: AtomicU32 = AtomicU32::new(1.0f32.to_bits());
+
+/// How loud every reader hears its input from now on: dB, 0 as it comes in.
+pub fn set_level(decibels: f64) {
+    LEVEL.store((10f64.powf(decibels / 20.0) as f32).to_bits(), Ordering::Relaxed);
+}
+
+/// The factor of `set_level`.
+pub(super) fn level() -> f32 {
+    f32::from_bits(LEVEL.load(Ordering::Relaxed))
+}
 
 /// The input for `spec`, opened now when it is not yet.
 fn opened<'a>(all: &'a mut HashMap<String, Arc<AudioIn>>, spec: &str) -> Result<&'a Arc<AudioIn>, String> {

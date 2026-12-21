@@ -91,11 +91,12 @@ button { font: inherit; color: inherit; border: 0; border-radius: 8px; backgroun
 .ends input[type=number] { font: inherit; font-size: 16px; height: 44px; width: 100%; background: var(--btn); color: var(--fg); border: 0; border-radius: 6px; padding: 0 8px; }
 .ends input[type=color] { width: 100%; height: 44px; border: 0; padding: 0; background: none; }
 .fly .mseg button { height: 44px; } .fly .mseg button.on { background: var(--blue); color: #fff; }
-/* the beat: tempo and TAP in the top line, the rest in a flyout */
+/* the beat: dots and tempo in the top line, one button that opens the rest in a flyout */
 .beat { flex: none; display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--dim); }
+.beat > button { display: flex; align-items: center; gap: 6px; padding: 0 8px; background: var(--panel); }
 .beat .dots { display: inline-flex; gap: 4px; } .beat .dots i { width: 11px; height: 22px; border-radius: 3px; background: #333; }
 .beat .dots i.lit { background: var(--yellow); } .beat .dots i.lit:first-child { background: #ff6a60; }
-.beat .bpm { min-width: 62px; padding: 0 6px; font-size: 17px; color: var(--fg); font-variant-numeric: tabular-nums; background: var(--panel); } .beat .bpm.on { background: var(--blue); color: #fff; }
+.beat .bpm { min-width: 62px; font-size: 17px; color: var(--fg); font-variant-numeric: tabular-nums; }
 .fly .levels { display: flex; gap: 8px; height: 44px; } .fly .levels span { flex: 1; background: #333; border-radius: 4px; display: flex; align-items: flex-end; overflow: hidden; position: relative; }
 .fly .levels i { display: block; width: 100%; background: var(--green); } .fly .levels b { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 11px; text-shadow: 0 1px 2px #000; }
 .tempo { display: grid; grid-template-columns: 1.3fr repeat(4, 1fr); gap: 6px; } .tempo button, .tempo input { height: 44px; padding: 0 6px; font-weight: 700; min-width: 0; }

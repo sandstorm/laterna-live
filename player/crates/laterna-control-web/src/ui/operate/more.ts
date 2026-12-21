@@ -44,9 +44,21 @@ export function fullscreen(): Command {
   return { do: "fullscreen", me: currentState().activeMe };
 }
 
-/** Key D: automix on the active ME (every 16 beats, AUTO), or off. */
+/** how each ME's automix ran last: on again, it goes on that way */
+const lastAutomix = new Map<number, Automix>();
+
+/** AUTOMIX and key D: automix on the active ME as it ran last (else every 16 beats, AUTO), or off. */
 export function toggleAutomix(): void {
-  setAutomix(automixNow() ? null : { gap: { every: 16 }, take: "auto" });
+  const last = lastAutomix.get(currentState().activeMe);
+  setAutomix(automixNow() ? null : (last ?? { gap: { every: 16 }, take: "auto" }));
+}
+
+/** AUTOMIX over CUT: lit while it is on, with its beats. */
+function renderAutomixButton(automix: Automix | null): void {
+  const gap = JSON.stringify(automix?.gap ?? null);
+  const label = GAPS.find(([, choice]) => JSON.stringify(choice) === gap)?.[0] ?? "";
+  byId("automixon").classList.toggle("on", !!automix);
+  byId("automixgap").textContent = automix ? `${label.replace(" random", "")} beats` : "off";
 }
 
 /** A DSK: its source, armed / on air, the level, the rate (switching happens in the grid's DSK rows). */
@@ -71,6 +83,8 @@ export function renderKeys(me: Me): void {
 /** AUTO's rate, automix, the switches, the log (kept at its end when it was there). */
 export function renderMore(state: UiState, me: Me): void {
   byId("rate").textContent = byId("autorate").textContent = `${me.transitionRate.toFixed(2)} s`;
+  if (me.automix) lastAutomix.set(state.activeMe, me.automix);
+  renderAutomixButton(me.automix ?? null);
   const gap = JSON.stringify(me.automix?.gap ?? null);
   for (const button of byId("automix").querySelectorAll<HTMLElement>("button")) button.classList.toggle("on", button.dataset.gap === gap);
   for (const button of byId("automixtake").querySelectorAll<HTMLButtonElement>("button")) {
@@ -89,6 +103,7 @@ export function renderMore(state: UiState, me: Me): void {
   if (atEnd) log.scrollTop = log.scrollHeight;
 }
 
+byId("automixon").onclick = toggleAutomix;
 byId("ratedn").onclick = () => send(onActiveMe({ do: "rateDown" }));
 byId("rateup").onclick = () => send(onActiveMe({ do: "rateUp" }));
 /** Reload on air after a save: on or off, the other way than the state says now. */

@@ -38,6 +38,10 @@ input: string,
  */
 channels: string, 
 /**
+ * how loud the scenes hear the input: dB, 0 as it comes in
+ */
+level: number, 
+/**
  * seconds
  */
 attack: number, release: number, };

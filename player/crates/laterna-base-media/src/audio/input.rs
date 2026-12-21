@@ -8,6 +8,7 @@ use std::time::{Duration, Instant};
 
 use parking_lot::Mutex;
 
+use super::registry::level;
 use super::sink::{newest_into, Sink, Writer};
 
 /// One device's input.
@@ -78,7 +79,7 @@ impl AudioIn {
         self.sink().read(|history| history.samples)
     }
 
-    /// The mono samples after the `seen`-th, oldest first (of those still held), and the position after them (for
+    /// The mono samples after the `seen`-th as they came in, oldest first (of those still held), and the position after them (for
     /// the next call).
     pub fn since(&self, seen: u64) -> (Vec<f32>, u64) {
         self.sink().read(|history| {
@@ -91,13 +92,18 @@ impl AudioIn {
         f64::from_bits(self.sink().sample_rate.load(Ordering::Relaxed))
     }
 
-    /// the last `n` mono samples, oldest first (zeros before the stream delivered enough).
+    /// the last `n` mono samples, oldest first (zeros before the stream delivered enough), at the level set for every
+    /// reader (`set_level`).
     pub fn latest(&self, n: usize) -> Vec<f32> {
         let mut out = vec![0.0; n];
         self.sink().read(|history| {
             let (front, back) = history.ring.as_slices();
             newest_into(front, back, &mut out);
         });
+        let level = level();
+        if level != 1.0 {
+            out.iter_mut().for_each(|sample| *sample *= level);
+        }
         out
     }
 }

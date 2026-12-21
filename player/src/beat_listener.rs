@@ -86,6 +86,7 @@ fn run(beat: &Beat, stop: &AtomicBool, sounds: SyncSender<Heard>) {
         if look {
             beat.set_devices(audio::devices());
         }
+        audio::set_level(settings.level);
         let want = spec(&settings);
         if want != open || (want.is_some() && input.is_none() && Instant::now() >= again) {
             let r = audio::select(want.as_deref());

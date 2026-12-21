@@ -15,4 +15,4 @@ mod spec;
 pub use device::{devices, list};
 pub use input::AudioIn;
 pub use node::AudioNode;
-pub use registry::{input, select, SPEC};
+pub use registry::{input, select, set_level, SPEC};
