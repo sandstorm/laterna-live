@@ -10282,10 +10282,13 @@ var UploadSong = class {
 };
 
 // src/extensions/timeline/songs/waiting-songs.ts
+var LONGEST_UNKNOWN_MS = 3e4;
 var WaitingSongs = class {
   #editor;
   #say;
   #all = [];
+  /** when each batch's first file was chosen, or its turn came */
+  #since = /* @__PURE__ */ new WeakMap();
   constructor(editor, say) {
     this.#editor = editor;
     this.#say = say;
@@ -10296,6 +10299,7 @@ var WaitingSongs = class {
   }
   add(batch) {
     this.#all.push(batch);
+    this.#since.set(batch, Date.now());
   }
   /** Files the show has read meanwhile become songs. */
   placeReady() {
@@ -10303,7 +10307,11 @@ var WaitingSongs = class {
     for (const batch of this.here) {
       const [name, ...files2] = batch.files;
       const file = this.#editor.songFiles.find((each) => each.file === name);
-      if (file?.error) {
+      const givenUp = this.#whyGivenUp(batch, !!file);
+      if (givenUp) {
+        this.#say(`not placed: ${batch.files.join(", ")}: ${givenUp}`);
+        this.#replace(batch, { ...batch, files: [] });
+      } else if (file?.error) {
         this.#say(`${name}: ${file.error}`);
         this.#replace(batch, { ...batch, files: files2 });
       } else if (file && isReady(file) && session.timeline && session.isEditable) {
@@ -10314,7 +10322,14 @@ var WaitingSongs = class {
       }
     }
   }
+  /** Why `batch` is not placed any more; null: it waits on. `isKnown`: the show knows its first file. */
+  #whyGivenUp(batch, isKnown) {
+    if (this.#editor.session.state?.locked) return "the timeline is on air";
+    const isLong = Date.now() - (this.#since.get(batch) ?? 0) > LONGEST_UNKNOWN_MS;
+    return !isKnown && isLong ? "the show did not take it" : null;
+  }
   #replace(batch, by) {
+    this.#since.set(by, Date.now());
     this.#all = this.#all.map((each) => each === batch ? by : each).filter(({ files: files2 }) => files2.length);
   }
 };

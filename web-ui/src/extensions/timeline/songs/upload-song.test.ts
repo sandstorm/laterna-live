@@ -56,6 +56,22 @@ test("one that cannot be read is said, the next one takes its place", async () =
   expect([songs(), said]).toEqual([[["b.mp3", 10, 30]], ["a.mp3: no sound"]]);
 });
 
+test("given up, and said, when the timeline goes on air meanwhile or the show does not take a file", async () => {
+  const { editor, upload, waiting, files, songs, said } = await open();
+  await upload.bringIn([file("a.mp3")], 10);
+  vi.advanceTimersByTime(20_000);
+  files();
+  expect(waiting.here).toHaveLength(1);
+  vi.advanceTimersByTime(20_000);
+  files();
+  expect([waiting.here, said]).toEqual([[], ["not placed: a.mp3: the show did not take it"]]);
+  await upload.bringIn([file("b.mp3")], 10);
+  const { show } = editor;
+  show.receive({ timelines: [{ ...show.state.timelines[0], onAir: true, locked: true }] });
+  files(read("b.mp3", 30));
+  expect([waiting.here, songs(), said.at(-1)]).toEqual([[], [], "not placed: b.mp3: the timeline is on air"]);
+});
+
 test("dropped files go into the folder, on the songs' track into the timeline too", async () => {
   const { upload, said } = await open();
   const bringIn = vi.spyOn(upload, "bringIn");
