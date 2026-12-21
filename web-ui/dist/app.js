@@ -6767,37 +6767,54 @@ var MULTIVIEW_PICTURE = () => html2`<div class="feed__picture feed__picture--til
 var notOnTheCard2 = (event) => event.stopPropagation();
 function surfaceCard(context, surface) {
   const { model } = context;
-  const key = surfaceKey(surface.id);
-  const isChosen = model.selected === key;
+  const isChosen = model.selected === surfaceKey(surface.id);
   const isTarget = !!findOutput(model.draft, model.selected);
-  const was = findSurface(model.applied, surface.id);
+  const isOpen = context.isOpen(surface.id) || isChosen;
   const look = classes(
     "surface-card",
+    !isOpen && "surface-card--small",
     isChosen && "surface-card--chosen",
     isTarget && "surface-card--target",
-    (!was || was.name !== surface.name || was.me !== surface.me || was.feed !== surface.feed) && "surface-card--changed"
+    isChanged2(context, surface) && "surface-card--changed"
   );
+  const count2 = outputsOn(model.draft, surface.id).length;
+  const outputs = count2 === 1 ? "1 output" : `${count2} outputs`;
+  const style = { "--source-color": sourceColor(model.draft, surface) };
+  const tapped = () => isTarget ? model.routeToSurface(surface.id) : context.toggleOpen(surface.id);
+  if (!isOpen) {
+    return html2`<div class=${look} style=${style} data-surface=${surface.id} title="Open" onclick=${tapped}>
+      <b class="surface-card__label">${surface.name || "Surface"}</b>
+      <span class="surface-card__small-facts"><span class="surface-card__dot"></span>${sourceName(surface, " · ")} · ${outputs}</span>
+    </div>`;
+  }
+  return html2`<div class=${look} style=${style} data-surface=${surface.id} onclick=${tapped}>${openCard(context, surface, { isChosen, outputs })}</div>`;
+}
+function isChanged2({ model }, surface) {
+  const was = findSurface(model.applied, surface.id);
+  return !was || was.name !== surface.name || was.me !== surface.me || was.feed !== surface.feed;
+}
+function openCard(context, surface, { isChosen, outputs }) {
+  const { model } = context;
   const act = (does) => (event) => {
     event.stopPropagation();
     does();
   };
   const name = nameField(surface.name, "Surface", (text) => model.renameSurface(surface.id, text));
   name.classList.add("surface-card__name");
-  const count2 = outputsOn(model.draft, surface.id).length;
   const { width, height } = pictureOf(model.draft, surface.id);
-  return html2`<div class=${look} style=${{ "--source-color": sourceColor(model.draft, surface) }} data-surface=${surface.id} onclick=${() => model.routeToSurface(surface.id)}>
-    <div class="surface-card__row">
+  return [
+    html2`<div class="surface-card__row">
       <span class="surface-card__title" onclick=${notOnTheCard2}>${name}</span>
       <span class="surface-card__source"><span class="surface-card__dot"></span>${sourceName(surface, " · ")}</span>
-    </div>
-    ${picture(context, surface)}
-    <div class="surface-card__facts">ME ${width}×${height} · ${count2 === 1 ? "1 output" : `${count2} outputs`}</div>
-    <div class="surface-card__row">
+    </div>`,
+    picture(context, surface),
+    html2`<div class="surface-card__facts">ME ${width}×${height} · ${outputs}</div>`,
+    html2`<div class="surface-card__row">
       <button class="surface-card__button" onclick=${act(() => context.arrange(surface.id))}>arrange</button>
-      <button class=${classes("surface-card__button", isChosen && "surface-card__button--on")} onclick=${act(() => model.toggleSelected(key))}>${isChosen ? "tap a feed…" : "route"}</button>
+      <button class=${classes("surface-card__button", isChosen && "surface-card__button--on")} onclick=${act(() => model.toggleSelected(surfaceKey(surface.id)))}>${isChosen ? "tap a feed…" : "route"}</button>
       <button class="surface-card__button surface-card__button--remove" onclick=${act(() => model.removeSurface(surface.id))}>✕ remove</button>
-    </div>
-  </div>`;
+    </div>`
+  ];
 }
 function picture({ model, programPicture: programPicture2 }, surface) {
   const { width, height } = pictureOf(model.draft, surface.id);
@@ -6965,6 +6982,8 @@ var OLD = { color: "#777", width: 2, dashes: "3 5", opacity: 0.6 };
 // src/extensions/routing/board/board.ts
 var Board = class {
   #context;
+  /** the surface whose card is open */
+  #open = null;
   #sources = html2`<div class="board__column"></div>`;
   #surfaces = html2`<div class="board__column"></div>`;
   #outputs = html2`<div class="board__outputs"></div>`;
@@ -6973,7 +6992,14 @@ var Board = class {
   #wires;
   element;
   constructor(context) {
-    this.#context = context;
+    this.#context = {
+      ...context,
+      isOpen: (surface) => this.#open === surface,
+      toggleOpen: (surface) => {
+        this.#open = this.#open === surface ? null : surface;
+        this.draw();
+      }
+    };
     this.#order = new OutputOrder(context.model, this.#outputs, () => this.draw());
     const board = html2`<div class="board">
       ${this.#sources}

@@ -23,9 +23,18 @@ export interface BoardContext {
   programPicture(me: string): string | null;
 }
 
+/** What the cards on the board work with: a surface's card is small, open it shows its picture and buttons. */
+export interface CardContext extends BoardContext {
+  isOpen(surface: number): boolean;
+  /** Opens the surface's card (others close), or closes it. */
+  toggleOpen(surface: number): void;
+}
+
 /** What can be shown at the left, the surfaces in the middle, the outputs at the right, wires between. */
 export class Board {
-  readonly #context: BoardContext;
+  readonly #context: CardContext;
+  /** the surface whose card is open */
+  #open: number | null = null;
   readonly #sources = html`<div class="board__column"></div>`;
   readonly #surfaces = html`<div class="board__column"></div>`;
   readonly #outputs = html`<div class="board__outputs"></div>`;
@@ -35,7 +44,14 @@ export class Board {
   readonly element: HTMLElement;
 
   constructor(context: BoardContext) {
-    this.#context = context;
+    this.#context = {
+      ...context,
+      isOpen: (surface) => this.#open === surface,
+      toggleOpen: (surface) => {
+        this.#open = this.#open === surface ? null : surface;
+        this.draw();
+      },
+    };
     this.#order = new OutputOrder(context.model, this.#outputs, () => this.draw());
     const board = html`<div class="board">
       ${this.#sources}

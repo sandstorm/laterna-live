@@ -9,6 +9,29 @@
   border-left: 5px solid var(--source-color);
 }
 
+/* closed: one line, the wires pass beside it */
+.surface-card--small {
+  gap: 2px;
+  padding: 6px 10px;
+  cursor: pointer;
+}
+
+.surface-card__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.surface-card__small-facts {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow: hidden;
+  color: var(--dim);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
 .surface-card--chosen {
   border-color: var(--light);
   border-left-color: var(--source-color);

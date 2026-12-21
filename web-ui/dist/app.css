@@ -2688,6 +2688,25 @@ input.trim__slider::-moz-range-thumb {
   border: 2px solid transparent;
   border-left: 5px solid var(--source-color);
 }
+.surface-card--small {
+  gap: 2px;
+  padding: 6px 10px;
+  cursor: pointer;
+}
+.surface-card__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.surface-card__small-facts {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow: hidden;
+  color: var(--dim);
+  font-size: 12px;
+  white-space: nowrap;
+}
 .surface-card--chosen {
   border-color: var(--light);
   border-left-color: var(--source-color);
@@ -2769,7 +2788,7 @@ input.trim__slider::-moz-range-thumb {
 .board {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(220px, 300px) minmax(220px, 280px) minmax(0, 1fr);
+  grid-template-columns: minmax(220px, 300px) minmax(170px, 240px) minmax(0, 1fr);
   gap: 16px 56px;
   align-items: start;
 }
