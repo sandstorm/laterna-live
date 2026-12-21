@@ -3190,9 +3190,10 @@ const show = {
 // kept: the pictures on the control page's buttons (tutorial/img/<lesson>.png, 320 wide)
 const shots = CHAPTERS.flatMap(([, folder, lessons]) => lessons.map(([name]) => join(out, folder, name, "thumbnail.jpg")))
   .filter((f) => existsSync(f)).map((f) => [f, readFileSync(f)] as const);
-for (const [, folder] of CHAPTERS) rmSync(join(out, folder), { recursive: true, force: true });
+// (only some lessons: the others and show.json stay as they are)
+if (!only) for (const [, folder] of CHAPTERS) rmSync(join(out, folder), { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
-writeFileSync(join(out, "show.json"), JSON.stringify(show, null, 2) + "\n");
+if (!only) writeFileSync(join(out, "show.json"), JSON.stringify(show, null, 2) + "\n");
 let n = 0;
 for (const [, folder, lessons] of CHAPTERS) {
   for (const [name, make] of lessons) {
@@ -3205,7 +3206,7 @@ for (const [, folder, lessons] of CHAPTERS) {
     n++;
   }
 }
-for (const [f, data] of shots) writeFileSync(f, data);
+if (!only) for (const [f, data] of shots) writeFileSync(f, data);
 if (!existsSync(join(out, "state.json"))) {
   const roles = CHAPTERS.flatMap(([, folder, lessons]) => lessons.filter(([name]) => KEYS.includes(name)).map(([name]) => [`${folder}/${name}`, "key"]));
   writeFileSync(join(out, "state.json"), JSON.stringify({ version: 3, roles: Object.fromEntries(roles) }, null, 2) + "\n");
