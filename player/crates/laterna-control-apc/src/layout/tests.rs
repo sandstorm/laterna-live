@@ -233,7 +233,7 @@ fn leds_show_the_me() {
     assert!(leds.contains(&Led::Button(Button::Scene(0), ButtonLight::On)), "ME 1 is active");
 }
 
-/// Another bank than the one shown: red with a scene of it on program, green on preview; the one shown stays white.
+/// A bank: red with a scene of it on program, green on preview, white else; the one shown bright, the others dimmed, empty ones off.
 #[test]
 fn leds_of_the_banks() {
     let arrangement = laterna_core::show::state::Arrangement::parse(&json!({"order": [], "buttons": {}, "banks": {"LED": {"cols": 8, "slots": [["sh/a"], ["sh/b"]]}}})).unwrap();
@@ -249,10 +249,11 @@ fn leds_of_the_banks() {
         });
         (pad(0).unwrap(), pad(1).unwrap(), pad(2).unwrap())
     };
-    assert_eq!(bank_pads(None, None), (Light::On(Colour::White), Light::On(Colour::Grey), Light::Off));
-    assert_eq!(bank_pads(Some("sh/b"), None).1, Light::On(Colour::Red));
-    assert_eq!(bank_pads(None, Some("sh/b")).1, Light::On(Colour::Green));
-    assert_eq!(bank_pads(Some("sh/a"), None).0, Light::On(Colour::White), "the bank shown");
+    assert_eq!(bank_pads(None, None), (Light::On(Colour::White), Light::Dim(Colour::White), Light::Off));
+    assert_eq!(bank_pads(Some("sh/b"), None).1, Light::Dim(Colour::Red));
+    assert_eq!(bank_pads(None, Some("sh/b")).1, Light::Dim(Colour::Green));
+    assert_eq!(bank_pads(Some("sh/a"), Some("sh/a")).0, Light::On(Colour::Red), "the bank shown: on air wins");
+    assert_eq!(bank_pads(None, Some("sh/a")).0, Light::On(Colour::Green));
 }
 
 /// A key: green comes with the next take, red is on air, blinking red goes with the next take; only loaded it is grey.
@@ -270,7 +271,7 @@ fn leds_of_the_keys_and_the_bank() {
         });
         (light(ROW_DSK).unwrap(), light(ROW_BANK).unwrap())
     };
-    assert_eq!(pads(false, true), (Light::On(Colour::Green), Light::On(Colour::White)));
+    assert_eq!(pads(false, true), (Light::On(Colour::Green), Light::On(Colour::Green)), "the key is armed: its bank green");
     assert_eq!(pads(true, false).0, Light::On(Colour::Red));
     assert_eq!(pads(true, true).0, Light::Blink(Colour::Red));
     assert_eq!(pads(false, false).0, Light::On(Colour::Grey));

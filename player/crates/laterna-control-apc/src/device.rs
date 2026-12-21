@@ -19,6 +19,7 @@ const SHIFT: u8 = 0x7A;
 const FADER: u8 = 0x30;
 /// pad LEDs: the channel says how bright
 const FULL: u8 = 6; // 100 %
+const DIM: u8 = 1; // 25 %
 const BLINK: u8 = 14; // 1/4
 
 pub const FADERS: usize = 9;
@@ -54,12 +55,13 @@ pub enum Colour {
     Purple = 53,
 }
 
-/// A pad's light, always at full brightness (readable in daylight and in the dark).
+/// A pad's light: at full brightness (readable in daylight and in the dark), or dimmed beside one at full (the banks not shown).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Light {
     Off,
     On(Colour),
     Blink(Colour),
+    Dim(Colour),
 }
 
 /// A round button's light: one colour, set by the device.
@@ -115,6 +117,7 @@ pub fn encode(led: &Led) -> [u8; 3] {
                 Light::Off => (0, 0),
                 Light::On(c) => (FULL, c as u8),
                 Light::Blink(c) => (BLINK, c as u8),
+                Light::Dim(c) => (DIM, c as u8),
             };
             [0x90 | ch, pad_note(row, col), vel]
         }
@@ -238,6 +241,7 @@ mod tests {
         assert_eq!(encode(&Led::Pad { row: 7, col: 0, light: Light::On(Colour::Red) }), [0x96, 0x00, 5]);
         assert_eq!(encode(&Led::Pad { row: 0, col: 7, light: Light::Blink(Colour::Red) }), [0x9E, 63, 5]);
         assert_eq!(encode(&Led::Pad { row: 3, col: 3, light: Light::Off }), [0x90, 35, 0]);
+        assert_eq!(encode(&Led::Pad { row: 7, col: 1, light: Light::Dim(Colour::Green) }), [0x91, 0x01, 21]);
         assert_eq!(encode(&Led::Button(Button::Scene(4), ButtonLight::On)), [0x90, 0x74, 1]);
         assert_eq!(encode(&Led::Button(Button::Track(7), ButtonLight::Blink)), [0x90, 0x6B, 2]);
         assert_eq!(encode(&Led::Button(Button::Track(7), ButtonLight::Off)), [0x90, 0x6B, 0]);
