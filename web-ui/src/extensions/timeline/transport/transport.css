@@ -41,6 +41,18 @@
   background: #fff;
 }
 
+/* until the music is gone */
+.transport__button--fading {
+  background: var(--here);
+  animation: transport-fades .5s ease-in-out infinite alternate;
+}
+
+@keyframes transport-fades {
+  to {
+    opacity: .5;
+  }
+}
+
 .transport__position {
   min-width: 5.5em;
   padding: 0 8px;

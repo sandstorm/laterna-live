@@ -10,6 +10,7 @@ use serde_json::json;
 
 use super::*;
 use crate::show::songs::Songs;
+use crate::show::timelines::FADE_OUT;
 use crate::testing::timeline_show;
 
 const RATE: f64 = 48000.0;
@@ -232,6 +233,22 @@ fn stop_and_an_unplugged_device() {
     stage.transport(Transport::Stopped(18.0));
     stage.go_on(0.2);
     assert_eq!(sound(&stage, 0), 0.0, "stopped");
+}
+
+/// It gets quieter without a step, and is silent when the timeline stands.
+#[test]
+fn songs_fade_out() {
+    let mut stage = Stage::new(1, 0.0, &[1]);
+    stage.song(SoundFile::new(RATE, 1, vec![0.5; 48000 * 60]), Transport::play(12.0, 0.0, 0.0));
+    stage.go_on(1.0);
+    let from = stage.channel(0).len();
+    stage.transport(Transport::play(12.0, 0.0, 0.0).fade_out(stage.now));
+    stage.go_on(FADE_OUT + 0.2);
+    let heard = &stage.channel(0)[from..];
+    assert!((heard[0] - 0.5).abs() < 0.02 && *heard.last().unwrap() == 0.0);
+    assert!(heard.windows(2).all(|pair| pair[1] - pair[0] < 1e-3 && pair[0] - pair[1] < 1e-3), "no step");
+    let half = heard[(FADE_OUT / 2.0 * RATE) as usize];
+    assert!((half - 0.125).abs() < 0.02, "half way: {half}");
 }
 
 #[test]

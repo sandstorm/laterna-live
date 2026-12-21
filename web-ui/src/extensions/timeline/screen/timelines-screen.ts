@@ -6,6 +6,7 @@ import type { Editor } from "../editor/editor.ts";
 import { SceneLibrary } from "../library/scene-library.ts";
 import { SongLibrary } from "../songs/song-library.ts";
 import { SongStrip } from "../songs/song-strip.ts";
+import { takeDroppedFiles } from "../songs/drop-files.ts";
 import { UploadSong } from "../songs/upload-song.ts";
 import { TracksView } from "../tracks/tracks-view.ts";
 import { TimelineList } from "./timeline-list.ts";
@@ -24,6 +25,7 @@ export class TimelinesScreen {
   readonly #songStrip: SongStrip;
   readonly #strip: ClipStrip;
   readonly #tracks: TracksView;
+  readonly #upload: UploadSong;
   readonly element: HTMLElement;
   /** Drawn right now; asked for again meanwhile (drawing opens a timeline, or ends what is in hand). */
   #isDrawing = false;
@@ -31,19 +33,25 @@ export class TimelinesScreen {
 
   constructor(editor: Editor, window: AppWindow, controls: Controls) {
     this.#editor = editor;
-    this.#tracks = new TracksView(editor, window);
+    this.#upload = new UploadSong(editor, { say: (message) => window.showMessage(message), changed: () => this.draw() });
+    this.#tracks = new TracksView({ editor, window, upload: this.#upload });
     this.#list = new TimelineList(editor, window);
     this.#toolbar = new Toolbar(editor, (factor) => this.#tracks.zoom(factor));
     this.#scenes = new SceneLibrary(editor, this.#tracks.dragScene);
-    const upload = new UploadSong(editor, { say: (message) => window.showMessage(message), changed: () => this.draw() });
-    this.#songs = new SongLibrary(editor, upload, this.#tracks.dragFile);
+    this.#songs = new SongLibrary(editor, this.#upload, this.#tracks.dragFile);
     this.#library = html`<div class="timelines__library">${this.#songs.element}${this.#scenes.element}</div>`;
     this.#songStrip = new SongStrip(editor);
     this.#strip = new ClipStrip(editor, controls);
     controls.onDidRegister(() => this.#strip.forget());
     this.element = html`<div class="timelines">
-      ${this.#list.element}${this.#toolbar.element}${this.#error}${this.#library}${this.#strip.element}${this.#songStrip.element}${this.#tracks.element}
+      ${this.#list.element}${this.#toolbar.element}${this.#error}${this.#library}${this.#strip.element}${this.#songStrip.element}${this.#tracks.element}${this.#upload.element}
     </div>`;
+    takeDroppedFiles(this.element, {
+      upload: this.#upload,
+      timeAt: (event) => this.#tracks.songTimeAt(event),
+      isOpen: () => editor.view.now.scene !== null,
+      say: (message) => window.showMessage(message),
+    });
   }
 
   draw(): void {
@@ -62,6 +70,7 @@ export class TimelinesScreen {
     const { session, view } = this.#editor;
     this.#list.choose();
     session.follow(view.now.scene);
+    this.#upload.placeReady();
     const isOpen = view.now.scene !== null;
     for (const element of [this.#library, this.#strip.element, this.#songStrip.element, this.#tracks.element]) element.hidden = !isOpen;
     this.#list.draw();

@@ -2879,9 +2879,48 @@ input.trim__slider::-moz-range-thumb {
   padding: 8px 12px;
   background: var(--panel);
 }
-.setup-note__button {
-  min-height: 44px;
-  padding: 0 16px;
+.lock-switch {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  width: 220px;
+  height: 44px;
+  padding: 0;
+  background: #000;
+  color: var(--dim);
+  font-weight: 700;
+}
+.lock-switch::before {
+  content: "";
+  position: absolute;
+  inset: 3px 50% 3px 3px;
+  background: var(--here);
+  transition: transform .15s ease-out;
+}
+.lock-switch__side {
+  position: relative;
+  align-self: center;
+}
+.lock-switch:not(.lock-switch--open) .lock-switch__side:first-child {
+  color: #fff;
+}
+.lock-switch--open::before {
+  background: var(--yellow);
+  transform: translateX(100%);
+}
+.lock-switch--open .lock-switch__side--unlock {
+  color: #000;
+}
+.lock-switch--wanted .lock-switch__side--unlock {
+  color: var(--yellow);
+}
+.lock-switch--wanted {
+  animation: lock-switch-wanted .3s ease-in-out 6 alternate;
+}
+@keyframes lock-switch-wanted {
+  to {
+    box-shadow: 0 0 0 3px var(--yellow);
+  }
 }
 
 /* src/extensions/show-menu/dsk-panel.css */
@@ -3357,6 +3396,15 @@ input.trim__slider::-moz-range-thumb {
   border: 0;
   background: #fff;
 }
+.transport__button--fading {
+  background: var(--here);
+  animation: transport-fades .5s ease-in-out infinite alternate;
+}
+@keyframes transport-fades {
+  to {
+    opacity: .5;
+  }
+}
 .transport__position {
   min-width: 5.5em;
   padding: 0 8px;
@@ -3437,6 +3485,22 @@ input.trim__slider::-moz-range-thumb {
   background: var(--btn);
   font-size: 13px;
   cursor: pointer;
+}
+.song-tile--another {
+  align-items: center;
+  background: var(--btn);
+}
+.song-waiting {
+  position: absolute;
+  inset-block: 4px;
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  border: 1px dashed #b9cfc6;
+  color: #b9cfc6;
+  font-size: 12px;
+  white-space: nowrap;
+  pointer-events: none;
 }
 .song-tile--ghost {
   position: fixed;
@@ -4065,6 +4129,10 @@ input.trim__slider::-moz-range-thumb {
 .timelines[hidden],
 .timelines > [hidden] {
   display: none;
+}
+.timelines--takes-files {
+  outline: 3px dashed var(--blue);
+  outline-offset: -3px;
 }
 .timelines__library {
   flex: none;

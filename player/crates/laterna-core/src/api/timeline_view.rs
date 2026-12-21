@@ -15,6 +15,8 @@ pub struct TimelineView {
     /// counts the lists of edits that were refused since the show started: who sent one sees that it is not in there
     pub refused: u64,
     pub playing: bool,
+    /// its songs fade out, then it stands
+    pub fading_out: bool,
     /// seconds from its start, at the moment of the snapshot
     pub position: f64,
     /// an ME has it on program, or is taking it there

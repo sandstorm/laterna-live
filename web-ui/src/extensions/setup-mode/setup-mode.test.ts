@@ -35,11 +35,29 @@ test("for the show the installation is only looked at; scenes are set up at any 
   expect(isLocked(routing)).toBe(false);
 });
 
+test("a press on what is locked lights up the switch", () => {
+  const { root, window, routing, scenes } = testPage("show");
+  const isLit = () => !!root.querySelector(".lock-switch--wanted");
+  window.showScreen("scenes");
+  scenes.click();
+  expect(isLit()).toBe(false);
+  window.showScreen("routing");
+  routing.click();
+  expect(isLit()).toBe(true);
+  root.querySelector<HTMLElement>(".lock-switch")!.click();
+  expect(isLit()).toBe(false);
+  routing.click();
+  expect(isLit()).toBe(false);
+});
+
 test("in setup mode every screen says so, and a tap ends it", () => {
   const { root, routing, sent } = testPage("setup");
   const sign = root.querySelector<HTMLElement>(".setup-sign")!;
   expect([sign.hidden, isLocked(routing)]).toEqual([false, false]);
+  const lock = root.querySelector(".lock-switch")!;
+  expect(lock.getAttribute("aria-checked")).toBe("true");
   sign.click();
+  expect(lock.getAttribute("aria-checked")).toBe("false");
   expect(sent).toEqual([{ do: "setMode", mode: "show" }]);
   expect([sign.hidden, isLocked(routing)]).toEqual([true, true]);
 });

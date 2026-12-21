@@ -7,7 +7,8 @@ import type { Editor } from "../editor/editor.ts";
 import { addScene } from "../library/add-scene.ts";
 import type { DragScene } from "../library/scene-library.ts";
 import { clipsOn, endOfAll, sameTarget, targetName } from "../model/tracks/tracks.ts";
-import { addSong } from "../songs/add-song.ts";
+import { addSong, type SongAdding } from "../songs/add-song.ts";
+import { fileName } from "../songs/file-name.ts";
 import { songBox } from "../songs/song-box.ts";
 import type { DragFile } from "../songs/song-library.ts";
 import { Waves } from "../songs/wave.ts";
@@ -25,6 +26,7 @@ const LARGEST_SCALE = 400;
 export class TracksView {
   readonly #editor: Editor;
   readonly #window: AppWindow;
+  readonly #adding: SongAdding;
   readonly #pane: TrackPane;
   readonly #lanes: ValueLanes;
   readonly #gestures: TrackGestures;
@@ -33,12 +35,14 @@ export class TracksView {
   /** The track with the lanes under it (it stays while a clip is dragged to another one). */
   #laneTarget: TrackTarget | null = null;
 
-  constructor(editor: Editor, window: AppWindow) {
+  constructor(adding: SongAdding) {
+    const { editor, window } = adding;
+    this.#adding = adding;
     this.#editor = editor;
     this.#window = window;
     this.#pane = new TrackPane(editor);
     this.#lanes = new ValueLanes(editor, this.#pane);
-    this.#gestures = new TrackGestures({ editor, window, pane: this.#pane, lanes: this.#lanes });
+    this.#gestures = new TrackGestures({ adding, pane: this.#pane, lanes: this.#lanes });
     followZoomGestures(this.#pane.scroller, {
       scale: () => this.#pane.pixelsPerSecond,
       zoomTo: (scale, x) => this.#zoomTo(scale, x),
@@ -47,6 +51,12 @@ export class TracksView {
 
   get element(): HTMLElement {
     return this.#pane.element;
+  }
+
+  /** The second under the pointer, if it is on the songs' track. */
+  songTimeAt(event: MouseEvent): number | null {
+    const isOnSongs = !!(event.target as HTMLElement).closest("[data-songs]");
+    return isOnSongs && this.#editor.session.isEditable ? this.#pane.pointAt(event).time : null;
   }
 
   readonly dragScene: DragScene = (down, scene, ghost) => this.#gestures.dragScene(down, scene, ghost);
@@ -58,7 +68,7 @@ export class TracksView {
     if (!this.#pane.isDragging) this.#laneTarget = view.now.showsLanes && selected ? selected.target : null;
     const seconds = this.#seconds();
     const scenes = JSON.stringify(show.state.show.scenes.map(({ id, thumbnail, params }) => [id, thumbnail, nameOf(show.state, id), params.length]));
-    if (this.#from.isOutdated(session.timeline, view.now, this.#laneTarget, JSON.stringify(targets), session.isEditable, scenes, JSON.stringify(songFiles), this.#peaks().join(), seconds)) this.#build(targets, seconds);
+    if (this.#from.isOutdated(session.timeline, view.now, this.#laneTarget, JSON.stringify(targets), session.isEditable, scenes, JSON.stringify(songFiles), JSON.stringify(this.#adding.upload.waiting), this.#peaks().join(), seconds)) this.#build(targets, seconds);
     this.movePlayhead();
   }
 
@@ -99,7 +109,7 @@ export class TracksView {
 
   #songsHead(): HTMLElement {
     const add = html<HTMLButtonElement>`<button class="tracks__add" title="a song at the playhead" aria-label="add a song" disabled=${!this.#editor.session.isEditable}
-      onclick=${() => addSong(this.#editor, this.#window, { anchor: add, time: this.#editor.playhead })}>+</button>`;
+      onclick=${() => addSong(this.#adding, { anchor: add, time: this.#editor.playhead })}>+</button>`;
     return html`<div class="tracks__head tracks__head--songs"><span class="tracks__name">Songs</span>${add}</div>`;
   }
 
@@ -113,7 +123,8 @@ export class TracksView {
       const wave = this.#waves.of({ song, peaks: file ? peaks.of(view.now.scene!, file) : null, pixelsPerSecond });
       return songBox(song, { isLocked: !session.isEditable, isSelected: song.id === view.now.song, file, wave, px: (seconds) => this.#pane.px(seconds) });
     });
-    return html`<div class="tracks__lane tracks__lane--songs" data-songs>${boxes}</div>`;
+    const waiting = this.#adding.upload.waiting.map(({ files, time }) => html`<div class="song-waiting" style=${`left: ${this.#pane.px(time)}`}>${fileName(files[0])} is read…</div>`);
+    return html`<div class="tracks__lane tracks__lane--songs" data-songs>${boxes}${waiting}</div>`;
   }
 
   /** Of which sound files the waveforms are here. */

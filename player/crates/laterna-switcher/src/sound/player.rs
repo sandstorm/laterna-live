@@ -130,14 +130,15 @@ impl Player {
 fn wanted(show: &Show, timelines: &BTreeMap<SceneId, LiveTimeline>, outputs: &SoundOutputs, open: &Open, heard_at: f64) -> Vec<Wanted> {
     let block = open.playback.block();
     let song = |(scene, live): (&SceneId, &LiveTimeline)| {
-        let Transport::Playing { start, from } = live.transport else { return None };
+        let Transport::Playing { start, from, .. } = live.transport else { return None };
         let position = heard_at - start;
         // (one that begins within the block begins there: silence is before its first sample)
         let sounds = |song: &&Song| song.start.max(from) < position + block && position < song.end();
         let song = live.timeline.songs.iter().rfind(sounds)?;
         let sound = show.songs.sound(scene, song)?;
         let run = SongRun { timeline: scene.clone(), song: song.id, file: song.file.clone(), origin: start + song.start - song.from };
-        let gains = gains(song, sound.channels(), outputs, open);
+        let level = live.transport.level(heard_at + block);
+        let gains = gains(song, sound.channels(), outputs, open).into_iter().map(|gain| gain * level).collect();
         Some(Wanted { run, at: position - song.start + song.from, sound, gains })
     };
     timelines.iter().filter_map(song).collect()

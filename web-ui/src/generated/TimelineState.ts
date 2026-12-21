@@ -18,6 +18,10 @@ revision: number,
  */
 refused: number, playing: boolean, 
 /**
+ * its songs fade out, then it stands
+ */
+fadingOut: boolean, 
+/**
  * seconds from its start
  */
 position: number, 

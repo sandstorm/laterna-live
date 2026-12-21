@@ -348,10 +348,12 @@ pub enum WizardRequest {
 #[serde(tag = "do", rename_all = "camelCase")]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub enum TimelineCommand {
-    /// from where it stands
+    /// from where it stands; another one that plays songs fades out, so that two are never heard for long
     Play,
     /// stands where it is
     Stop,
+    /// its songs fade out while it plays on for some seconds, then it stands
+    FadeOut,
     /// to `at` seconds from its start, playing or standing as before
     Seek { at: f64 },
     /// unlocked (false): edits go on air at once, until it leaves program or is locked again

@@ -100,6 +100,7 @@ impl Desk {
             self.follow_windows();
             self.measure_step();
             self.lock_timelines();
+            self.timelines.settle(self.clock.clock().seconds());
             self.wait_for_colors();
             self.keep_on_air();
             if self.positions_kept.elapsed() >= KEEP_POSITIONS {

@@ -61,8 +61,9 @@ export class AppWindow {
   readonly #ofShow = html`<section class="window__show"></section>`;
   readonly #topbar: HTMLElement;
   readonly #body = html`<main class="window__screens"></main>`;
-  /** Over a locked screen: that it is locked, and how to unlock it. */
+  /** Over the screens that need setup: whether they are locked, and the switch for it. */
   readonly #lock = html`<div class="window__lock" hidden></div>`;
+  readonly #lockedPressed = new EventEmitter<void>();
   #isLocked = false;
   readonly #message = html`<div class="window__message" role="status"></div>`;
   readonly #offline = html`<div class="window__offline" hidden>switcher not reachable</div>`;
@@ -74,6 +75,8 @@ export class AppWindow {
     this.#screen = screen;
     this.#sign = html`<button class="topbar__sign opens" aria-label="menu" title="editor, times, windows, log" onclick=${() => this.openMenu()}>${LOGO()}</button>`;
     this.#topbar = html`<header class="topbar">${this.#sign}${this.#tabs.top}</header>`;
+    // (a press on an inert part arrives at the screen around it)
+    this.#body.addEventListener("click", ({ target }) => this.#pressed(target));
     root.replaceChildren(this.#topbar, this.#tabs.ofGroup, this.#lock, this.#body, this.#message, this.#offline);
     this.registerScreen({ id: LIVE, title: "Live", order: 0, element: this.#live.element, takesShowKeys: true });
     this.registerScreen({ id: SHOW, title: "Show", group: SETUP, needsSetup: true, hint: "frame rate, folders of scenes, another show, a tablet", order: 30, element: this.#ofShow });
@@ -96,6 +99,9 @@ export class AppWindow {
   /** After the menu was opened: what is drawn only while it is seen draws itself then. */
   readonly onDidOpenMenu = this.#menuOpened.event;
 
+  /** After a press on a locked screen, which does nothing. */
+  readonly onDidPressLocked = this.#lockedPressed.event;
+
   registerScreen(screen: Screen): Disposable {
     this.#screens.set(screen.id, screen);
     const tab = this.#tabs.add(screen);
@@ -116,10 +122,14 @@ export class AppWindow {
     this.#screenChanged.fire(id);
   }
 
-  /** The screens that need setup can be looked at only, under `note`; null: they are open. */
-  lockScreens(note: HTMLElement | null): void {
-    this.#isLocked = note !== null;
-    this.#lock.replaceChildren(...(note ? [note] : []));
+  /** Over every screen that needs setup, locked or not. */
+  setLockNote(note: HTMLElement): void {
+    this.#lock.replaceChildren(note);
+  }
+
+  /** The screens that need setup can be looked at only, or are open. */
+  lockScreens(locked: boolean): void {
+    this.#isLocked = locked;
     this.#drawScreens();
   }
 
@@ -177,13 +187,18 @@ export class AppWindow {
     return area === "menu" ? this.#menu : this.#live[area];
   }
 
+  #pressed(target: EventTarget | null): void {
+    const screen = this.#screens.get(this.#screen);
+    if (this.#isLocked && screen?.needsSetup && target === screen.element) this.#lockedPressed.fire();
+  }
+
   #drawScreens(): void {
     for (const [id, screen] of this.#screens) {
       screen.element.hidden = id !== this.#screen;
       // (its parts, not itself: it still scrolls)
       if (screen.needsSetup) for (const part of screen.element.children) (part as HTMLElement).inert = this.#isLocked && !part.hasAttribute("data-always-open");
     }
-    this.#lock.hidden = !this.#isLocked || !this.#screens.get(this.#screen)?.needsSetup;
+    this.#lock.hidden = !this.#screens.get(this.#screen)?.needsSetup;
     this.#tabs.show(this.#screen);
   }
 }

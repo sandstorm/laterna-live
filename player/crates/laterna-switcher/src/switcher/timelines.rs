@@ -72,6 +72,10 @@ impl Running {
         if song { SOUND_LEAD } else { 0.0 }
     }
 
+    fn has_songs(&self) -> bool {
+        !self.timeline.songs.is_empty()
+    }
+
     fn locked(&self) -> bool {
         self.on_air && !self.unlocked
     }
@@ -151,8 +155,16 @@ impl Timelines {
         let running = self.timelines.get_mut(scene).ok_or("there is no such timeline")?;
         let position = running.transport.position(now);
         match command {
-            TimelineCommand::Play if running.transport.playing() => {}
-            TimelineCommand::Play => running.transport = Transport::play(position, now, running.lead_in(position)),
+            TimelineCommand::Play if running.transport.playing() && !running.transport.fading_out() => {}
+            TimelineCommand::Play => {
+                running.transport = Transport::play(position, now, running.lead_in(position));
+                if running.has_songs() {
+                    self.fade_out_others(scene, now);
+                }
+            }
+            // (nothing to fade)
+            TimelineCommand::FadeOut if !running.has_songs() => running.transport = Transport::Stopped(position),
+            TimelineCommand::FadeOut => running.transport = running.transport.fade_out(now),
             TimelineCommand::Stop => running.transport = Transport::Stopped(position),
             TimelineCommand::Seek { at } if at.is_finite() => running.transport = running.transport.moved(at.max(0.0), now),
             TimelineCommand::Seek { .. } => return Err("no such position".into()),
@@ -161,6 +173,26 @@ impl Timelines {
         }
         self.show();
         Ok(())
+    }
+
+    /// Two songs at once are never meant: the other timelines with songs fade out.
+    fn fade_out_others(&mut self, scene: &SceneId, now: f64) {
+        for (_, other) in self.timelines.iter_mut().filter(|(other, running)| *other != scene && running.has_songs()) {
+            other.transport = other.transport.fade_out(now);
+        }
+    }
+
+    /// Those that faded out before `now` stand.
+    pub(super) fn settle(&mut self, now: f64) {
+        let mut changed = false;
+        for running in self.timelines.values_mut() {
+            let settled = running.transport.settled(now);
+            changed |= settled != running.transport;
+            running.transport = settled;
+        }
+        if changed {
+            self.show();
+        }
     }
 
     /// All of `edits` or, with an error, none.
@@ -194,6 +226,7 @@ impl Timelines {
             revision: running.revision,
             refused: running.refusals.count,
             playing: running.transport.playing(),
+            fading_out: running.transport.fading_out(),
             position: running.transport.position(now),
             on_air: running.on_air,
             locked: running.locked(),
@@ -278,6 +311,52 @@ mod tests {
         again.command(&id, TimelineCommand::Seek { at: 5.0 }, 4.0).unwrap();
         again.set_scenes(scenes(), &left);
         assert_eq!(view(&again, 4.0).position, 5.0, "a rescan does not move it");
+    }
+
+    /// One with a song from its start on.
+    fn with_song(timelines: &mut Timelines, scene: &str) -> SceneId {
+        let id = SceneId::from(scene);
+        let song = json!({"do": "edit", "edits": [{"do": "putSong", "song": {"id": 1, "file": "a.wav", "start": 0.0, "length": 600.0, "grid": {"bpm": 120.0, "first": 0.0}}}]});
+        timelines.command(&id, serde_json::from_value(song).unwrap(), 0.0).unwrap();
+        id
+    }
+
+    #[test]
+    fn fades_out_then_stands() {
+        let (mut t, _, silent) = timelines();
+        let id = with_song(&mut t, "g/other");
+        let now = |t: &Timelines, id: &SceneId, now| {
+            let view = t.views(now).into_iter().find(|view| view.scene == *id).unwrap();
+            (view.playing, view.fading_out, (view.position * 1000.0).round() / 1000.0)
+        };
+        t.command(&id, TimelineCommand::Play, 0.0).unwrap();
+        t.command(&id, TimelineCommand::FadeOut, 10.1).unwrap();
+        t.command(&id, TimelineCommand::FadeOut, 12.1).unwrap();
+        t.settle(13.0);
+        assert_eq!(now(&t, &id, 13.0), (true, true, 12.9), "plays on; asked again, it takes no longer");
+        t.settle(20.0);
+        assert_eq!(now(&t, &id, 20.0), (false, false, 14.0), "stands where it was silent");
+        t.command(&id, TimelineCommand::Play, 20.0).unwrap();
+        t.command(&id, TimelineCommand::FadeOut, 22.0).unwrap();
+        t.command(&id, TimelineCommand::Play, 23.0).unwrap();
+        t.settle(40.0);
+        assert!(now(&t, &id, 40.0).0 && !now(&t, &id, 40.0).1, "Play while it fades: it plays");
+        t.command(&silent, TimelineCommand::Play, 40.0).unwrap();
+        assert!(!now(&t, &id, 40.0).1, "one without songs disturbs nobody");
+        t.command(&silent, TimelineCommand::FadeOut, 41.0).unwrap();
+        assert_eq!(now(&t, &silent, 41.0), (false, false, 1.0), "no songs: stands at once");
+    }
+
+    #[test]
+    fn one_timeline_is_heard() {
+        let (mut t, _, _) = timelines();
+        let (first, second) = (with_song(&mut t, "g/show"), with_song(&mut t, "g/other"));
+        t.command(&first, TimelineCommand::Play, 0.0).unwrap();
+        t.command(&second, TimelineCommand::Play, 5.0).unwrap();
+        let fading = |t: &Timelines| t.views(5.0).iter().map(|view| (view.scene.clone(), view.playing, view.fading_out)).collect::<Vec<_>>();
+        assert_eq!(fading(&t), [(second.clone(), true, false), (first.clone(), true, true)]);
+        t.settle(9.5);
+        assert_eq!(fading(&t), [(second, true, false), (first, false, false)]);
     }
 
     #[test]

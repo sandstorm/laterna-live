@@ -19,6 +19,8 @@ pub struct TimelineState {
     /// another number: a list of edits was refused, the timeline is as it was
     pub refused: u64,
     pub playing: bool,
+    /// its songs fade out, then it stands
+    pub fading_out: bool,
     /// seconds from its start
     pub position: f64,
     /// an ME has it on program, or is taking it there
@@ -36,6 +38,7 @@ impl TimelineState {
             revision: view.revision,
             refused: view.refused,
             playing: view.playing,
+            fading_out: view.fading_out,
             position: view.position,
             on_air: view.on_air,
             locked: view.locked,

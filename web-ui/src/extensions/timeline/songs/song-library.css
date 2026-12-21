@@ -59,6 +59,25 @@
   cursor: pointer;
 }
 
+.song-tile--another {
+  align-items: center;
+  background: var(--btn);
+}
+
+/* where a file becomes a song once it is read */
+.song-waiting {
+  position: absolute;
+  inset-block: 4px;
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  border: 1px dashed #b9cfc6;
+  color: #b9cfc6;
+  font-size: 12px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
 /* the sound file under the pointer, until it is over the tracks */
 .song-tile--ghost {
   position: fixed;

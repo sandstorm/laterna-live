@@ -15,6 +15,12 @@
 }
 
 /* the sound files, then the scenes */
+/* files from the computer are over it */
+.timelines--takes-files {
+  outline: 3px dashed var(--blue);
+  outline-offset: -3px;
+}
+
 .timelines__library {
   flex: none;
   display: flex;

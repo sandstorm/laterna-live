@@ -14,7 +14,7 @@
   text-decoration: underline;
 }
 
-/* Over a locked screen */
+/* Over the screens that need setup */
 .setup-note {
   display: flex;
   flex-wrap: wrap;
@@ -24,7 +24,56 @@
   background: var(--panel);
 }
 
-.setup-note__button {
-  min-height: 44px;
-  padding: 0 16px;
+/* Two sides, the thumb on the one that holds */
+.lock-switch {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  width: 220px;
+  height: 44px;
+  padding: 0;
+  background: #000;
+  color: var(--dim);
+  font-weight: 700;
+}
+
+.lock-switch::before {
+  content: "";
+  position: absolute;
+  inset: 3px 50% 3px 3px;
+  background: var(--here);
+  transition: transform .15s ease-out;
+}
+
+.lock-switch__side {
+  position: relative;
+  align-self: center;
+}
+
+.lock-switch:not(.lock-switch--open) .lock-switch__side:first-child {
+  color: #fff;
+}
+
+.lock-switch--open::before {
+  background: var(--yellow);
+  transform: translateX(100%);
+}
+
+.lock-switch--open .lock-switch__side--unlock {
+  color: #000;
+}
+
+/* somebody pressed what is locked */
+.lock-switch--wanted .lock-switch__side--unlock {
+  color: var(--yellow);
+}
+
+.lock-switch--wanted {
+  animation: lock-switch-wanted .3s ease-in-out 6 alternate;
+}
+
+@keyframes lock-switch-wanted {
+  to {
+    box-shadow: 0 0 0 3px var(--yellow);
+  }
 }

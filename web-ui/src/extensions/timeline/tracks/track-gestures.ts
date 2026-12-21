@@ -13,15 +13,14 @@ import { freshId } from "../model/tracks/placing.ts";
 import { findClip } from "../model/tracks/tracks.ts";
 import { keyframeAt, withKeyframe } from "../model/values/keyframes.ts";
 import { valueOf } from "../model/values/clip-values.ts";
-import { addSong } from "../songs/add-song.ts";
+import { addSong, type SongAdding } from "../songs/add-song.ts";
 import type { ValueLanes } from "../value-lanes/value-lanes.ts";
 import { followPointer } from "./pointer-drag.ts";
 import type { TrackPane } from "./track-pane.ts";
 
 /** What the tracks are made of, for the gestures on them. */
 export interface TrackParts {
-  readonly editor: Editor;
-  readonly window: AppWindow;
+  readonly adding: SongAdding;
   readonly pane: TrackPane;
   readonly lanes: ValueLanes;
 }
@@ -31,12 +30,14 @@ export interface TrackParts {
 export class TrackGestures {
   readonly #editor: Editor;
   readonly #window: AppWindow;
+  readonly #adding: SongAdding;
   readonly #pane: TrackPane;
   readonly #lanes: ValueLanes;
 
-  constructor({ editor, window, pane, lanes }: TrackParts) {
-    this.#editor = editor;
-    this.#window = window;
+  constructor({ adding, pane, lanes }: TrackParts) {
+    this.#adding = adding;
+    this.#editor = adding.editor;
+    this.#window = adding.window;
     this.#pane = pane;
     this.#lanes = lanes;
     pane.content.addEventListener("pointerdown", (event) => event.button === 0 && this.#press(event, event.target as HTMLElement));
@@ -127,7 +128,7 @@ export class TrackGestures {
     const lane = pressed.closest<HTMLElement>("[data-songs], [data-lane]");
     if (!lane) return;
     const { time, target } = this.#pane.pointAt(event);
-    if (lane.dataset.songs !== undefined) addSong(this.#editor, this.#window, { anchor: lane, time, x: event.clientX });
+    if (lane.dataset.songs !== undefined) addSong(this.#adding, { anchor: lane, time, x: event.clientX });
     else if (target) addScene(this.#editor, this.#window, { anchor: lane, target, time, x: event.clientX });
   }
 

@@ -30,6 +30,11 @@ export class Player {
     if (state) this.#tell(scene, { do: state.playing ? "stop" : "play" });
   }
 
+  /** Its songs fade out, then it stands. */
+  fadeOut(scene: string): void {
+    this.#tell(scene, { do: "fadeOut" });
+  }
+
   seek(scene: string, at: number): void {
     this.#tell(scene, { do: "seek", at: Math.max(0, at) });
   }
