@@ -3,6 +3,11 @@
   "frameRate": 50,
   "groups": [
     {
+      "folder": "static",
+      "name": "Static colour",
+      "automix": false
+    },
+    {
       "folder": "brand",
       "name": "Brand"
     },

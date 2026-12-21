@@ -18,7 +18,7 @@ use super::sources::{TestLoader, GLOW, RED};
 /// a key: it restarts on take) and `video/04-red` (RED); its state in memory.
 pub fn test_show() -> (Show, Arc<MemoryStore>) {
     let root = PathBuf::from("/test");
-    let groups = vec![Group { name: "video".into(), folder: root.join("video"), auto_restart: None }];
+    let groups = vec![Group { name: "video".into(), folder: root.join("video"), auto_restart: None, automix: Default::default() }];
     let scene = |name: &str, file: &str| Scene { id: format!("video/{}", name), name: name.into(), group: 0, file: root.join("video").join(name).join(file) };
     let scenes = vec![scene("01-red", RED), scene("02-glow", GLOW), scene("03-lt-key", RED), scene("04-red", RED)];
     let state = ShowState::default().with_look("video/03-lt-key", SceneLook::default().with_role(Role::Key));

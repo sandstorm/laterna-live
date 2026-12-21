@@ -46,7 +46,7 @@ mod tests {
     }
 
     fn group(name: &str, folder: PathBuf) -> Group {
-        Group { name: name.into(), folder, auto_restart: None }
+        Group { name: name.into(), folder, auto_restart: None, automix: Default::default() }
     }
 
     #[test]

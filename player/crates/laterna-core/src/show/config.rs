@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use laterna_algo_frametime::FrameRate;
 
 use crate::show::route::Route;
-use crate::show::settings::{AlwaysOnTop, AutoRestart};
+use crate::show::settings::{AlwaysOnTop, AutoRestart, AutomixPicks};
 
 /// DSKs an ME can have.
 pub const MAX_DSKS: usize = 8;
@@ -152,6 +152,7 @@ pub struct Group {
     pub folder: PathBuf,
     /// its scenes restart on take, or not (None: by role)
     pub auto_restart: Option<AutoRestart>,
+    pub automix: AutomixPicks,
 }
 
 /// An ME's settings; unset: from the outputs / the show.

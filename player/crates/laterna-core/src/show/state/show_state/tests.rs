@@ -73,7 +73,7 @@ fn mes_renamed_crosswise() {
 #[test]
 fn restart_and_visibility() {
     let scene = |id: &str, group| Scene { id: id.into(), name: id.rsplit('/').next().unwrap().into(), group, file: Default::default() };
-    let groups = [Group { name: "bg".into(), folder: "bg".into(), auto_restart: None }, Group { name: "lt".into(), folder: "lt".into(), auto_restart: Some(AutoRestart(true)) }];
+    let groups = [Group { name: "bg".into(), folder: "bg".into(), auto_restart: None, automix: Default::default() }, Group { name: "lt".into(), folder: "lt".into(), auto_restart: Some(AutoRestart(true)), automix: Default::default() }];
     let s = ShowState::default().with_look("bg/a", SceneLook { auto_restart: Some(AutoRestart(true)), ..Default::default() });
     let f = s.per_frame(AutoRestart(false));
     assert!(f.auto_restart(&scene("bg/a", 0), &groups).0, "set for it");

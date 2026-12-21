@@ -160,7 +160,7 @@ Plug it in; the switcher finds it (and finds it again after a replug). It follow
    {"decklink": "1:1080p50:fillkey", "me": "STAGE", "feed": "dsks", "ftb": false}]}
 ```
 
-The feeds are `program`, `clean` (without DSKs), `dsks` and `dsk1`, `dsk2`, …. An output is `decklink` (device,
+A group with `"automix": false` is never picked by automix. The feeds are `program`, `clean` (without DSKs), `dsks` and `dsk1`, `dsk2`, …. An output is `decklink` (device,
 mode, `fill` | `key` | `fillkey`), `syphon` or `window`. `"trim": 0.8` dims one output (after the ME's
 brightness). Use `laterna devices` to find devices.
 

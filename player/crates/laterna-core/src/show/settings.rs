@@ -1,5 +1,6 @@
 //! How a show runs, one value type each (the same name on the command line, in show.json and the Web UI):
-//! `WindowMode`, `Startup`, `EditorReload`, `AlwaysOnTop`, `AutoRestart`, `TransitionRate`.
+//! `WindowMode`, `Startup`, `EditorReload`, `AlwaysOnTop`, `AutoRestart`, `AutomixPicks`,
+//! `TransitionRate`.
 
 use std::time::Duration;
 
@@ -56,6 +57,16 @@ impl Default for AlwaysOnTop {
 #[serde(transparent)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct AutoRestart(pub bool);
+
+/// Automix may pick the scenes of a group (it does unless the show says not to: a plain colour is no show).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct AutomixPicks(pub bool);
+
+impl Default for AutomixPicks {
+    fn default() -> AutomixPicks {
+        AutomixPicks(true)
+    }
+}
 
 /// How long an AUTO, an FTB or a DSK's fade takes (an ATEM's "rate"). As JSON: seconds.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Debug, Serialize, Deserialize)]
