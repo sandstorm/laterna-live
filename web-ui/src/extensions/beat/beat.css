@@ -52,3 +52,11 @@
   font-size: 11px;
   font-weight: 600;
 }
+
+/* over CUT and as large, where there is room */
+.tap-button {
+  flex: 0 1 clamp(48px, calc(76px * var(--rows, 1)), 76px);
+  min-height: 44px;
+  font-size: 19px;
+  letter-spacing: .04em;
+}

@@ -9,7 +9,7 @@ use laterna_core::show::catalog::Scene;
 use laterna_core::show::state::{Role, SceneLook, ShowState};
 use serde_json::json;
 
-use super::grid::{CUT, HOLD, ROW_BANK, ROW_DSK, ROW_PGM, ROW_PRESETS, ROW_PVW, ROW_SEL, TAP};
+use super::grid::{AUTO, CUT, HOLD, ROW_BANK, ROW_DSK, ROW_PGM, ROW_PRESETS, ROW_PVW, ROW_SEL, TAP};
 use super::ApcMemory;
 use crate::device::{Button, ButtonLight, Colour, Input, Led, Light};
 
@@ -81,6 +81,8 @@ fn pads_and_buttons_act() {
     assert!(a.press(ROW_DSK, 0).is_empty(), "a background has no button on the DSK rows");
     assert_eq!(a.button(CUT, true), [me(MeCommand::Cut)]);
     assert_eq!(a.button(TAP, true), [Command::Show(ShowCommand::Beat(BeatCommand::Tap))]);
+    assert_eq!([TAP, CUT, AUTO], [5, 6, 7].map(Button::Scene), "at the bottom, over Shift");
+    assert!(a.button(Button::Scene(4), true).is_empty(), "the gap over them");
     assert_eq!(a.button(Button::Scene(0), true), [Command::Show(ShowCommand::ActiveMe { me: MeId(0) })]);
     assert!(a.button(Button::Scene(1), true).is_empty(), "there is one ME");
     // the buttons over the faders: what the value follows; beside the DSK rows: their AUTO

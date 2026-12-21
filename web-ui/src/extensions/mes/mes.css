@@ -6,12 +6,11 @@
   color: var(--dim);
 }
 
-/* the MEs over the buttons that take; what is under them stays at the column's end */
+/* the MEs, first in the column at the right */
 .me-buttons {
   display: flex;
   gap: 6px;
   min-height: 0;
-  margin-bottom: auto;
 }
 
 .me-buttons__label {

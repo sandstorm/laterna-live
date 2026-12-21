@@ -26,13 +26,13 @@ export const beat: Extension = {
       flyout.place();
     };
     button.element.onclick = open;
-    const tap = html`<button class="side-button" title="tap along: sets the tempo (from 4 taps on it turns auto off)">TAP</button>`;
+    const tap = html`<button class="side-button tap-button" title="tap along: sets the tempo (from 4 taps on it turns auto off)">TAP</button>`;
     onPress(tap, () => show.send({ do: "tap" }));
     const draw = () => {
       button.show(show.state.live.beat);
       drawPanel();
     };
-    subscriptions.push(window.addTo("topbar", button.element, 20), window.addTo("side", tap, 20), show.onDidChange(["live"], draw), button);
+    subscriptions.push(window.addTo("topbar", button.element, 20), window.addTo("side", tap, 60), show.onDidChange(["live"], draw), button);
     draw();
   },
 };

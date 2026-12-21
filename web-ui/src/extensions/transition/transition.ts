@@ -21,8 +21,8 @@ export const transition: Extension = {
     };
     subscriptions.push(
       window.addTo("side", keepColors.element, 40),
-      window.addTo("side", cut, 50),
-      window.addTo("side", auto.element, 60),
+      window.addTo("side", cut, 70),
+      window.addTo("side", auto.element, 80),
       window.addTo("menu", rate, 20),
       show.onDidChange(["show", "live"], draw),
       actions.register("transition.cut", () => show.sendToMe({ do: "cut" })),

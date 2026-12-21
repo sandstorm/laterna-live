@@ -2458,7 +2458,7 @@ var DESK_FRAME = 24;
 var KEPT = "cn-rows";
 var LiveScreen = class {
   grid = html2`<div class="live__grid"></div>`;
-  side = html2`<div class="live__side"></div>`;
+  side = html2`<div class="live__side"><span class="live__side-space" data-order="50"></span></div>`;
   desk = html2`<div class="live__desk"></div>`;
   #divider = html2`<div class="live__divider" title="drag: the grid higher or lower (double click: as it was)"><span class="live__divider-grip"></span></div>`;
   element = html2`<div class="live"><div class="live__deck">${this.grid}${this.side}</div>${this.#divider}${this.desk}</div>`;
@@ -3499,13 +3499,13 @@ var beat = {
       flyout.place();
     };
     button3.element.onclick = open2;
-    const tap = html2`<button class="side-button" title="tap along: sets the tempo (from 4 taps on it turns auto off)">TAP</button>`;
+    const tap = html2`<button class="side-button tap-button" title="tap along: sets the tempo (from 4 taps on it turns auto off)">TAP</button>`;
     onPress(tap, () => show2.send({ do: "tap" }));
     const draw = () => {
       button3.show(show2.state.live.beat);
       drawPanel();
     };
-    subscriptions.push(window3.addTo("topbar", button3.element, 20), window3.addTo("side", tap, 20), show2.onDidChange(["live"], draw), button3);
+    subscriptions.push(window3.addTo("topbar", button3.element, 20), window3.addTo("side", tap, 60), show2.onDidChange(["live"], draw), button3);
     draw();
   }
 };
@@ -10160,8 +10160,8 @@ var transition = {
     };
     subscriptions.push(
       window3.addTo("side", keepColors.element, 40),
-      window3.addTo("side", cut, 50),
-      window3.addTo("side", auto.element, 60),
+      window3.addTo("side", cut, 70),
+      window3.addTo("side", auto.element, 80),
       window3.addTo("menu", rate, 20),
       show2.onDidChange(["show", "live"], draw),
       actions.register("transition.cut", () => show2.sendToMe({ do: "cut" })),

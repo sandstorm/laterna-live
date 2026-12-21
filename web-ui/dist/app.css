@@ -135,11 +135,12 @@
 .side-button {
   position: relative;
   flex: 0 1 44px;
-  min-height: 28px;
+  min-height: 36px;
   overflow: hidden;
   padding: 0;
   font-weight: 800;
   font-size: 13px;
+  line-height: 1.1;
   touch-action: none;
 }
 .side-button__note {
@@ -248,6 +249,9 @@
   display: flex;
   justify-content: flex-end;
   gap: 8px;
+}
+.live__side-space {
+  flex: 1 0 10px;
 }
 .live__divider {
   flex: none;
@@ -948,6 +952,12 @@ input[type=range]::-moz-range-thumb {
   margin-left: -4px;
   font-size: 11px;
   font-weight: 600;
+}
+.tap-button {
+  flex: 0 1 clamp(48px, calc(76px * var(--rows, 1)), 76px);
+  min-height: 44px;
+  font-size: 19px;
+  letter-spacing: .04em;
 }
 
 /* src/hosts/fader/fader.css */
@@ -1721,7 +1731,6 @@ input[type=range]::-moz-range-thumb {
   display: flex;
   gap: 6px;
   min-height: 0;
-  margin-bottom: auto;
 }
 .me-buttons__label {
   display: flex;

@@ -9,8 +9,8 @@
 //!   row 5   PVW: cue
 //!   row 6-7 the SEL patch's presets 1..7 and 8..14: a press recalls (on letting go), held 0.6 s or with Shift it
 //!           stores; the last pads of these rows: the randomizer, and below it reset (the patch's defaults)
-//! Round buttons, right from the top: ME 1, ME 2, DSK 1 AUTO and DSK 2 AUTO beside their rows, CUT beside the PGM row,
-//! AUTO beside PVW, (free), tap tempo (away from AUTO). Bottom, over the faders: that fader's value is fixed (dark), follows the beat (red) or the
+//! Round buttons, right from the top: ME 1, ME 2, DSK 1 AUTO and DSK 2 AUTO beside their rows, (free: a gap over what is played
+//! all the time), tap tempo, CUT, AUTO (then Shift). Bottom, over the faders: that fader's value is fixed (dark), follows the beat (red) or the
 //! sound (blinks; the bass, unless set otherwise), one after the other. No FTB here: a stray press must not black out the show.
 //! Faders 1..8: the SEL patch's first eight sliders (numbers with a range, and colours: their hue), while Shift is
 //! held its sliders 9 to 16; the ninth: the ME's brightness. A fader takes over only once it reaches the current value (pickup); `SurfaceView` carries
@@ -54,9 +54,10 @@ pub(super) const PRESET_COLS: usize = 7;
 pub(super) const MES: u8 = 2;
 /// beside their rows
 pub(super) const DSK_AUTO: [Button; DSK_ROWS] = [Button::Scene(ROW_DSK as u8), Button::Scene(ROW_DSK as u8 + 1)];
-pub(super) const CUT: Button = Button::Scene(ROW_PGM as u8);
-pub(super) const AUTO: Button = Button::Scene(ROW_PVW as u8);
-pub(super) const TAP: Button = Button::Scene(7);
+/// the lowest three, in the order of the Web UI's column
+pub(super) const TAP: Button = Button::Scene(5);
+pub(super) const CUT: Button = Button::Scene(6);
+pub(super) const AUTO: Button = Button::Scene(7);
 
 /// a preset pad held this long stores
 pub(super) const HOLD: Duration = Duration::from_millis(600);

@@ -35,6 +35,11 @@
   gap: 8px;
 }
 
+/* between what is set now and then and what is played */
+.live__side-space {
+  flex: 1 0 10px;
+}
+
 /* the bar between them */
 .live__divider {
   flex: none;

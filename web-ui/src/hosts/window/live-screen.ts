@@ -19,7 +19,7 @@ const KEPT = "cn-rows";
  */
 export class LiveScreen {
   readonly grid = html`<div class="live__grid"></div>`;
-  readonly side = html`<div class="live__side"></div>`;
+  readonly side = html`<div class="live__side"><span class="live__side-space" data-order="50"></span></div>`;
   readonly desk = html`<div class="live__desk"></div>`;
   readonly #divider = html`<div class="live__divider" title="drag: the grid higher or lower (double click: as it was)"><span class="live__divider-grip"></span></div>`;
   readonly element = html`<div class="live"><div class="live__deck">${this.grid}${this.side}</div>${this.#divider}${this.desk}</div>`;
