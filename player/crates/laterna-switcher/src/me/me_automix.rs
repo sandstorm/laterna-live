@@ -61,7 +61,7 @@ impl Me {
             return None;
         }
         let mut automixer = self.automix.automixer.take()?;
-        let now = self.show.parts.beat.now(self.show.parts.beat.time());
+        let now = self.show.parts.beat.now();
         let program = &self.program;
         let other_on_preview = program.pvw.as_ref().is_some_and(|pvw| program.pgm.as_ref().is_none_or(|pgm| pgm.name != pvw.name));
         let sees = Sees {

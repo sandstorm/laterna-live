@@ -13,6 +13,7 @@ use ts_rs::TS;
 
 use super::me::Me;
 use super::ms;
+use super::music::{music, MusicPart};
 use super::sound::{sound, SoundPart};
 use super::timeline::TimelineState;
 use crate::images::ImageLibrary;
@@ -35,6 +36,7 @@ pub struct UiState {
     pub live: LivePart,
     pub timelines: TimelinesPart,
     pub sound: SoundPart,
+    pub music: MusicPart,
     pub log: LogPart,
 }
 
@@ -160,6 +162,7 @@ pub fn state(snapshot: &Snapshot, extra: &Extra) -> UiState {
         live: live(snapshot),
         timelines: TimelinesPart(snapshot.timelines.iter().map(TimelineState::of).collect()),
         sound: sound(snapshot),
+        music: music(snapshot),
         log: LogPart(snapshot.log.clone()),
     }
 }

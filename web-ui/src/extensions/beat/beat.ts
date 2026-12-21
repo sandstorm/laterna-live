@@ -50,7 +50,7 @@ function beatButton() {
     clock.tell(now, performance.now());
     tempo.textContent = now.bpm == null ? "–" : now.bpm.toFixed(1);
     // (no sound where the tempo should come from it: to be seen without opening the flyout)
-    tempo.classList.toggle("beat-button__tempo--deaf", now.auto && hearsNothing(now));
+    tempo.classList.toggle("beat-button__tempo--deaf", now.auto && !now.fromSong && hearsNothing(now));
     [...levels.children].forEach((bar, k) => ((bar as HTMLElement).style.height = `${Math.round(now.levels[k] * 100)}%`));
   };
   let frame = 0;

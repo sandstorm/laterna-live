@@ -8,7 +8,7 @@ import { findSong, songAt, splitSong, withoutSong } from "../model/songs/songs.t
 import { split, withoutClip } from "../model/tracks/placing.ts";
 import { clipAt, findClip, trackTargets } from "../model/tracks/tracks.ts";
 import { keyframeAt, withEase, withoutKeyframe } from "../model/values/keyframes.ts";
-import { Peaks, type FetchPeaks } from "../songs/peaks.ts";
+import { Peaks, type FetchPeaks } from "../../../core/peaks/peaks.ts";
 import { EditingSession, type SessionPorts } from "./editing-session.ts";
 import { Player } from "./player.ts";
 import { ViewState } from "./view-state.ts";

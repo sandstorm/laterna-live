@@ -7,7 +7,7 @@ import type { Editor } from "../editor/editor.ts";
 import { addScene } from "../library/add-scene.ts";
 import { clipsOn, endOfAll, sameTarget, targetName } from "../model/tracks/tracks.ts";
 import { addSong, type SongAdding } from "../songs/add-song.ts";
-import { fileName } from "../songs/file-name.ts";
+import { fileName } from "../../../core/sound-files/sound-files.ts";
 import { songBox } from "../songs/song-box.ts";
 import { Waves } from "../songs/wave.ts";
 import { ValueLanes } from "../value-lanes/value-lanes.ts";

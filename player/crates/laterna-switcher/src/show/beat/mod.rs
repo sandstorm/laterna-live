@@ -5,4 +5,4 @@ mod animation;
 mod beat;
 
 pub use animation::{animation_value, chance};
-pub use beat::{Beat, Now, Settings};
+pub use beat::{Beat, MusicBeat, Now, Settings};

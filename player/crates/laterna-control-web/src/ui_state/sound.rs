@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use laterna_core::api::command::SceneId;
 use laterna_core::api::snapshot::Snapshot;
-use laterna_core::api::song_view::{SongFacts, SongFileState, SongFileView, SongTempo, SoundView};
+use laterna_core::api::song_view::{SongFacts, SongFileState, SongFileView, SongOwner, SongTempo, SoundView};
 use laterna_core::show::state::SoundOutputs;
 use serde::Serialize;
 use ts_rs::TS;
@@ -51,7 +51,9 @@ pub struct FoundBeat {
 pub(super) fn sound(snapshot: &Snapshot) -> SoundPart {
     let mut songs: BTreeMap<SceneId, Vec<SongFile>> = BTreeMap::new();
     for view in snapshot.songs.iter() {
-        songs.entry(view.scene.clone()).or_default().push(song_file(view));
+        if let SongOwner::Timeline(scene) = &view.owner {
+            songs.entry(scene.clone()).or_default().push(song_file(view));
+        }
     }
     SoundPart { settings: snapshot.state.sound(), now: snapshot.sound.clone(), folders: snapshot.state.song_folders().iter().map(|(name, _)| name.to_string()).collect(), songs }
 }
@@ -68,8 +70,13 @@ fn song_file(view: &SongFileView) -> SongFile {
     }
 }
 
-/// The waveform of the sound file `file` beside the timeline `scene` (None: there is none, or it is not read yet).
-pub fn song_facts<'a>(snapshot: &'a Snapshot, scene: &str, file: &str) -> Option<&'a SongFacts> {
-    let view = snapshot.songs.iter().find(|view| view.scene.as_str() == scene && view.file == file)?;
+/// Whose sound files an address names: the timeline's `scene`, or (None) the music player's.
+pub fn song_owner(scene: Option<String>) -> SongOwner {
+    scene.map_or(SongOwner::Music, |scene| SongOwner::Timeline(SceneId(scene)))
+}
+
+/// What is known of the sound file `file` of `owner` (None: there is none, or it is not read yet).
+pub fn song_facts<'a>(snapshot: &'a Snapshot, owner: &SongOwner, file: &str) -> Option<&'a SongFacts> {
+    let view = snapshot.songs.iter().find(|view| view.owner == *owner && view.file == file)?;
     if let SongFileState::Ready(facts) = &view.state { Some(facts) } else { None }
 }

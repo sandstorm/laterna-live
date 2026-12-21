@@ -9,6 +9,7 @@ use serde::Serialize;
 use serde_json::value::{to_raw_value, RawValue};
 use ts_rs::TS;
 
+use super::music::MusicPart;
 use super::operate::{ControlsPart, LivePart, LogPart, ShowPart, TimelinesPart, UiState};
 use super::sound::SoundPart;
 
@@ -22,6 +23,9 @@ pub struct StateJson {
     live: Box<RawValue>,
     timelines: Box<RawValue>,
     sound: Box<RawValue>,
+    music: Box<RawValue>,
+    /// the music as `since` compares it
+    music_without_time: Box<RawValue>,
     log: Box<RawValue>,
 }
 
@@ -45,6 +49,10 @@ pub struct StateParts {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional, as = "Option<SoundPart>")]
     sound: Option<Box<RawValue>>,
+    /// not because a song plays on: the page counts
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional, as = "Option<MusicPart>")]
+    music: Option<Box<RawValue>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional, as = "Option<LogPart>")]
     log: Option<Box<RawValue>>,
@@ -58,6 +66,8 @@ impl StateJson {
             live: json(&state.live),
             timelines: json(&state.timelines),
             sound: json(&state.sound),
+            music: json(&state.music),
+            music_without_time: json(&state.music.without_time()),
             log: json(&state.log),
         }
     }
@@ -70,6 +80,7 @@ impl StateJson {
             live: Some(self.live.clone()),
             timelines: Some(self.timelines.clone()),
             sound: Some(self.sound.clone()),
+            music: Some(self.music.clone()),
             log: Some(self.log.clone()),
         }
     }
@@ -82,9 +93,10 @@ impl StateJson {
             live: changed(&self.live, &last.live),
             timelines: changed(&self.timelines, &last.timelines),
             sound: changed(&self.sound, &last.sound),
+            music: changed(&self.music_without_time, &last.music_without_time).map(|_| self.music.clone()),
             log: changed(&self.log, &last.log),
         };
-        let any = parts.controls.is_some() || [&parts.show, &parts.live, &parts.timelines, &parts.sound, &parts.log].into_iter().any(Option::is_some);
+        let any = parts.controls.is_some() || [&parts.show, &parts.live, &parts.timelines, &parts.sound, &parts.music, &parts.log].into_iter().any(Option::is_some);
         any.then_some(parts)
     }
 }

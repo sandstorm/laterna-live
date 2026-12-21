@@ -98,7 +98,7 @@ impl Web {
         Reply::of(group.and_then(ask_added).and_then(|(answer, _)| answer))
     }
 
-    /// POST /api/song-folders: the timelines may use the sound files in `folder`, a path as a person types it.
+    /// POST /api/song-folders: the timelines and the music player may use the sound files in `folder`, a path as a person types it.
     pub(crate) fn link_song_folder(&self, folder: &str) -> Result<(), String> {
         let found = self.config.folder.find_song_folder(folder).ok_or("there is no folder with sound files")?;
         self.show.snapshot().state.song_folders().with(found.clone())?;

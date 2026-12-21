@@ -5,9 +5,11 @@
 //!   ws://<host>:<socket port>/?pin=…   the page's connection (`socket`, its port given in the page)
 //!   GET  /api/state   the whole state, as the socket's first message (the page polls it while the socket is down)
 //!   GET  /api/timeline?scene=<scene>   what is in a timeline (asked for when the state has another revision of it)
-//!   GET  /api/song/peaks?scene=<timeline>&file=<file>   a sound file's waveform: a byte for each 1/50 s
+//!   GET  /api/song/peaks?scene=<timeline>&file=<file>   a sound file's waveform: a byte for each 1/50 s (without a scene: the
+//!                     music player's)
 //!   GET  /api/song-folders   the linked folders with sound files, and what is in them; POST a path: links one
-//!   POST /api/song?scene=<timeline>&name=<file>   a sound file into the timeline's folder
+//!   POST /api/song?scene=<timeline>&name=<file>   a sound file into the timeline's folder (without a scene: into the
+//!                     show's folder of music)
 //!   POST /api/command a `Command` or a list of them, as on the socket (while that is down, and Setup)
 //!   GET|POST /api/outputs (a `RoutingRequest`), POST /api/retry, GET|POST /api/setup (a `WizardRequest`:
 //!                     the DeckLink setup): Setup's; each POST waits for its answer in the snapshot (ask.rs)
@@ -130,7 +132,8 @@ fn upload(mut request: Request, url: &str, web: &Web) {
 /// GET /api/song/peaks: how loud a sound file is, 0..255, `PEAKS_PER_SECOND`.
 fn song_peaks(request: Request, url: &str, web: &Web) {
     let snapshot = web.show.snapshot();
-    let facts = query(url, "scene").zip(query(url, "file")).and_then(|(scene, file)| ui_state::song_facts(&snapshot, &scene, &file));
+    let owner = ui_state::song_owner(query(url, "scene"));
+    let facts = query(url, "file").and_then(|file| ui_state::song_facts(&snapshot, &owner, &file));
     match facts {
         Some(facts) => {
             let _ = request.respond(Response::from_data(facts.peaks.to_vec()).with_header(header("Content-Type", "application/octet-stream")).with_header(header("Cache-Control", "no-cache")));
@@ -139,10 +142,11 @@ fn song_peaks(request: Request, url: &str, web: &Web) {
     }
 }
 
-/// POST /api/song: a sound file (the file itself as the body) into the timeline's folder; answered with its name there.
+/// POST /api/song: a sound file (the file itself as the body) into the timeline's folder, or that of the show's
+/// music; answered with its name there.
 fn add_song(mut request: Request, url: &str, web: &Web) {
-    let (scene, name) = (query(url, "scene").unwrap_or_default(), query(url, "name").unwrap_or_default());
-    let folder = songs::folder(&web.show.snapshot(), &scene).ok_or_else(|| format!("there is no timeline {}", scene));
+    let (owner, name) = (ui_state::song_owner(query(url, "scene")), query(url, "name").unwrap_or_default());
+    let folder = songs::folder(&web.config.root, &web.show.snapshot(), &owner);
     let added = folder.and_then(|folder| songs::add(&folder, &name, request.as_reader()));
     if added.is_ok() {
         web.show.send(InternalCommand::SongAdded);

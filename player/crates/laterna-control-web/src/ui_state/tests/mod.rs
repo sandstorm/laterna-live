@@ -100,7 +100,7 @@ fn busy_show() -> Snapshot {
         arrows: true,
     });
     let setup = WizardView { running: true, off_air: true, step: Some(WizardStep { n: 7, question }), ended: Some(WizardEnd { ok: false, text: "cancelled".into() }) };
-    let beat = BeatPage { settings: BeatSettings::default(), bpm: Some(128.0), beat: Some(3.5), auto: true, confidence: 0.75, levels: [0.1, 0.2, 0.3, 0.4], devices: vec![SoundInput { name: "Mic".into(), channels: 2 }], error: None, silent: false, loudness: Some(laterna_core::api::snapshot::Loudness { peak: -12.0, clipping: false, gain: 6.0 }) };
+    let beat = BeatPage { settings: BeatSettings::default(), bpm: Some(128.0), beat: Some(3.5), from_song: false, auto: true, confidence: 0.75, levels: [0.1, 0.2, 0.3, 0.4], devices: vec![SoundInput { name: "Mic".into(), channels: 2 }], error: None, silent: false, loudness: Some(laterna_core::api::snapshot::Loudness { peak: -12.0, clipping: false, gain: 6.0 }) };
     Snapshot {
         mes: vec![
             MeSnapshot { name: "LED".into(), size: (768, 256), view: Arc::new(led), bank: BankId(2) },
@@ -177,9 +177,9 @@ fn a_timeline_and_what_is_in_it() {
 
 #[test]
 fn songs_and_sound_outputs() {
-    use laterna_core::api::song_view::{SongFacts, SongFileState, SongFileView, SongTempo, SoundDevice, SoundView};
-    let song = |file: &str, state| SongFileView { scene: "led/show".into(), file: file.into(), state };
-    let facts = |tempo| SongFacts { seconds: 200.5, channels: 3, tempo, peaks: Arc::new(vec![0, 128, 255]) };
+    use laterna_core::api::song_view::{SongFacts, SongFileState, SongFileView, SongOwner, SongTempo, SoundDevice, SoundView};
+    let song = |file: &str, state| SongFileView { owner: SongOwner::Timeline("led/show".into()), file: file.into(), state };
+    let facts = |tempo| SongFacts { seconds: 200.5, channels: 3, tempo, loudness: None, peaks: Arc::new(vec![0, 128, 255]) };
     let songs = vec![
         song("a.mp3", SongFileState::Ready(facts(SongTempo::Found { bpm: 128.0, first: 0.25 }))),
         song("b.wav", SongFileState::Ready(facts(SongTempo::Looking))),
@@ -196,8 +196,34 @@ fn songs_and_sound_outputs() {
         {"file": "d.wav", "error": null, "seconds": null, "channels": 0, "looking": true, "beat": null},
     ]));
     assert_eq!((&v["sound"]["now"]["devices"][0]["channels"], &v["sound"]["settings"]["outputs"][1]["name"]), (&json!(8), &json!("Right")));
-    assert_eq!(*song_facts(&show, "led/show", "a.mp3").unwrap().peaks, [0, 128, 255]);
-    assert!(song_facts(&show, "led/show", "d.wav").is_none() && song_facts(&show, "led/c", "a.mp3").is_none());
+    let facts_of = |scene: Option<&str>, file: &str| song_facts(&show, &song_owner(scene.map(String::from)), file).map(|facts| facts.peaks.to_vec());
+    assert_eq!(facts_of(Some("led/show"), "a.mp3"), Some(vec![0, 128, 255]));
+    assert_eq!([facts_of(Some("led/show"), "d.wav"), facts_of(Some("led/c"), "a.mp3"), facts_of(None, "a.mp3")], [None, None, None]);
+}
+
+/// The playlist with what is known of its files; that a song plays on is not sent, that it was moved is.
+#[test]
+fn the_music_player() {
+    use laterna_core::api::music_view::{MusicTransport, MusicView};
+    use laterna_core::api::song_view::{SongFacts, SongFileState, SongFileView, SongLoudness, SongOwner, SongTempo};
+    use laterna_core::show::state::MusicSongId;
+    let facts = SongFacts { seconds: 200.5, channels: 2, tempo: SongTempo::None, loudness: Some(SongLoudness { integrated: -9.96, peak: 0.0 }), peaks: Arc::new(vec![7]) };
+    let song = |file: &str, state| SongFileView { owner: SongOwner::Music, file: file.into(), state };
+    let songs = Arc::new(vec![song("a.mp3", SongFileState::Ready(facts)), song("set/b.mp3", SongFileState::Failed("not found".into()))]);
+    let quiet = quiet_show();
+    let state = Arc::new((*quiet.state).clone().with_music(quiet.state.music().clone().with_files(["a.mp3", "set/b.mp3"].map(String::from))));
+    let at = |origin: f64, position: f64| {
+        let music = MusicView { transport: MusicTransport::Playing { origin }, position, next: Some(MusicSongId(1)), held_by: None };
+        Snapshot { state: state.clone(), songs: songs.clone(), music, ..quiet_show() }
+    };
+    let sent_first = sent(&quiet_show(), &at(10.0, 4.0));
+    assert_eq!(sent_first["music"], json!({"songs": [
+        {"id": 1, "file": "a.mp3", "error": null, "seconds": 200.5, "gain": -4.0},
+        {"id": 2, "file": "set/b.mp3", "error": "not found", "seconds": null, "gain": null}],
+        "current": 1, "next": 1, "state": "playing", "position": 4.0, "volume": 0.8, "afterSong": "keepGoing", "matchLoudness": true, "outputs": [1, 2], "heldBy": null}));
+    assert!(sent_first["sound"].is_null(), "no timeline's files");
+    assert_eq!(sent(&at(10.0, 4.0), &at(10.0, 5.0)), Value::Null);
+    assert_eq!(sent(&at(10.0, 4.0), &at(-50.0, 65.0))["music"]["position"], 65.0);
 }
 
 #[test]
@@ -246,7 +272,7 @@ fn with_speed(scenes: &[&str]) -> Snapshot {
 fn the_first_message_has_everything() {
     let text = serde_json::to_string(&crate::messages::ServerMessage::State { parts: state_json(&busy_show()).whole() }).unwrap();
     let message: Value = serde_json::from_str(&text).unwrap();
-    assert_eq!((&message["type"], keys(&message["parts"])), (&json!("state"), vec!["controls", "live", "log", "show", "sound", "timelines"]));
+    assert_eq!((&message["type"], keys(&message["parts"])), (&json!("state"), vec!["controls", "live", "log", "music", "show", "sound", "timelines"]));
     assert_eq!(keys(&message["parts"]["controls"]), ["led/a b", "led/c", "lt/x"], "every scene");
     assert_eq!(keys(&message["parts"]["live"]["scenes"]), ["led/a b", "lt/x"], "only those that ran or move");
     assert!(text.contains("\"brightness\":0.8,"), "numbers keep their digits");

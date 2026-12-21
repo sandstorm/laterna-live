@@ -11,6 +11,7 @@ import { grid } from "./extensions/grid/grid.ts";
 import { health } from "./extensions/health/health.ts";
 import { images } from "./extensions/images/images.ts";
 import { mes } from "./extensions/mes/mes.ts";
+import { musicPlayer } from "./extensions/music-player/music-player.ts";
 import { routing } from "./extensions/routing/routing.ts";
 import { sceneStrip } from "./extensions/scene-strip/scene-strip.ts";
 import { setupMode } from "./extensions/setup-mode/setup-mode.ts";
@@ -29,6 +30,7 @@ export const extensions: readonly Extension[] = [
   colors,
   images,
   mes,
+  musicPlayer,
   beat,
   transition,
   automix,

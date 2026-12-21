@@ -17,6 +17,7 @@ export function testState(): UiState {
       folders: [],
       songs: {},
     },
+    music: { songs: [], current: null, next: null, state: "stopped", position: 0, volume: 0.8, afterSong: "keepGoing", matchLoudness: true, outputs: [1, 2], heldBy: null },
     log: [],
   } as unknown as UiState;
 }

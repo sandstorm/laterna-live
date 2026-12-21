@@ -2,6 +2,7 @@
 import type { ControlsPart } from "./ControlsPart.ts";
 import type { LivePart } from "./LivePart.ts";
 import type { LogPart } from "./LogPart.ts";
+import type { MusicPart } from "./MusicPart.ts";
 import type { ShowPart } from "./ShowPart.ts";
 import type { SoundPart } from "./SoundPart.ts";
 import type { TimelinesPart } from "./TimelinesPart.ts";
@@ -13,4 +14,8 @@ export type StateParts = { show?: ShowPart,
 /**
  * only the scenes whose controls changed, each one's whole; which scenes there are says `show`
  */
-controls?: ControlsPart, live?: LivePart, timelines?: TimelinesPart, sound?: SoundPart, log?: LogPart, };
+controls?: ControlsPart, live?: LivePart, timelines?: TimelinesPart, sound?: SoundPart, 
+/**
+ * not because a song plays on: the page counts
+ */
+music?: MusicPart, log?: LogPart, };

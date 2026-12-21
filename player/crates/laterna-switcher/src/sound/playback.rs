@@ -4,17 +4,18 @@
 use std::sync::Arc;
 
 use laterna_base_media::audio::SoundFile;
-use laterna_core::api::command::SceneId;
-use laterna_core::show::timeline::SongId;
+use laterna_core::api::song_view::SongOwner;
 
 use super::drift::{Correction, Drift};
 use super::voice::{Gains, Voice, BLOCK};
 
-/// A song of a timeline as it goes on: moved, sought or played anew it is another one.
+/// A song as it goes on: moved, sought or played anew it is another one.
 #[derive(Clone, PartialEq, Debug)]
 pub(super) struct SongRun {
-    pub(super) timeline: SceneId,
-    pub(super) song: SongId,
+    /// None: the test sound
+    pub(super) owner: Option<SongOwner>,
+    /// its number in the timeline or the playlist
+    pub(super) song: u32,
     pub(super) file: String,
     /// when its file's start would be, in seconds of the show clock
     pub(super) origin: f64,
@@ -22,7 +23,7 @@ pub(super) struct SongRun {
 
 impl SongRun {
     fn is(&self, other: &SongRun) -> bool {
-        (self.origin - other.origin).abs() < 1e-6 && (&self.timeline, self.song, &self.file) == (&other.timeline, other.song, &other.file)
+        (self.origin - other.origin).abs() < 1e-6 && (&self.owner, self.song, &self.file) == (&other.owner, other.song, &other.file)
     }
 }
 
@@ -100,7 +101,7 @@ mod tests {
     use super::*;
 
     fn run(song: u32, origin: f64) -> SongRun {
-        SongRun { timeline: "g/show".into(), song: SongId(song), file: "a.wav".into(), origin }
+        SongRun { owner: Some(SongOwner::Timeline("g/show".into())), song, file: "a.wav".into(), origin }
     }
 
     /// Ten seconds of a tone of 100 Hz on three channels, each half as loud as the one before.

@@ -5,7 +5,7 @@ import type { Editor } from "../editor/editor.ts";
 import { freshSongId, isReady, newSong, withSong } from "../model/songs/songs.ts";
 import { placeAt, type AddPlace } from "../library/add-scene.ts";
 import { songTileContent } from "./song-tile.ts";
-import type { LinkedSongs } from "./linked/linked-songs.ts";
+import type { LinkedSongs } from "./linked-songs.ts";
 import type { UploadSong } from "./upload-song.ts";
 import type { WaitingSongs } from "./waiting-songs.ts";
 

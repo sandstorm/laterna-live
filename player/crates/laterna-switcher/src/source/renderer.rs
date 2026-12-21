@@ -303,7 +303,7 @@ impl Renderer {
         }
         let ahead = smoothed_ahead(self.ahead, beat.time() - self.tick.seconds());
         self.ahead = Some(ahead);
-        Some(beat.now(self.tick.seconds() + ahead))
+        Some(beat.at(self.tick.seconds(), self.tick.seconds() + ahead))
     }
 
     /// The values that follow the beat or the sound, `now`.

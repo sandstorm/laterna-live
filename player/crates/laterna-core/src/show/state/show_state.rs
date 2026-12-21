@@ -10,6 +10,7 @@ use crate::show::config::MeName;
 use super::arrangement::Arrangement;
 use super::beat::BeatSettings;
 use super::lenient;
+use super::music::Music;
 use super::on_air::MeOnAir;
 use super::scene_controls::SceneControls;
 use super::scene_look::{Role, SceneLook};
@@ -24,7 +25,7 @@ pub const VERSION: u32 = 4;
 /// ```json
 /// {"version": 4, "arrangement": {"order", "buttons", "banks"}, "scenes": {id: look}, "controls": {id: controls},
 ///  "onAir": {ME: {"program", "preview", "brightness", "palette"}}, "selected": id | null, "beat": {…} | null, "sound": {…} | null,
-///  "timelinePositions": {id: seconds}, "songFolders": ["/music/set"]}
+///  "timelinePositions": {id: seconds}, "songFolders": ["/music/set"], "music": {…}}
 /// ```
 /// A scene not in "scenes" is a background with nothing set. A value or animation that does not parse is left out
 /// with a warning (`lenient`); so is a key this version does not know.
@@ -48,8 +49,10 @@ pub struct ShowState {
     pub(super) sound: Option<SoundOutputs>,
     /// where each timeline was, in seconds (one not named: at its start)
     pub(super) timeline_positions: BTreeMap<SceneId, f64>,
-    /// folders whose sound files the timelines may use
+    /// folders whose sound files the timelines and the music player may use
     pub(super) song_folders: SongFolders,
+    /// the music player: its playlist, where it stands, how it plays
+    pub(super) music: Music,
 }
 
 impl Default for ShowState {
@@ -65,6 +68,7 @@ impl Default for ShowState {
             sound: None,
             timeline_positions: BTreeMap::new(),
             song_folders: SongFolders::default(),
+            music: Music::default(),
         }
     }
 }
@@ -96,7 +100,8 @@ impl ShowState {
         let sound = self.sound.map(SoundOutputs::cleaned);
         let timeline_positions = cleaned_positions(self.timeline_positions);
         let song_folders = self.song_folders.cleaned();
-        ShowState { version: VERSION, arrangement: self.arrangement.cleaned(), scenes, controls, on_air, beat, sound, timeline_positions, song_folders, ..self }
+        let music = self.music.cleaned();
+        ShowState { version: VERSION, arrangement: self.arrangement.cleaned(), scenes, controls, on_air, beat, sound, timeline_positions, song_folders, music, ..self }
     }
 
     /// The grid's layout.
@@ -197,6 +202,15 @@ impl ShowState {
 
     pub fn with_song_folders(self, song_folders: SongFolders) -> ShowState {
         ShowState { song_folders, ..self }
+    }
+
+    /// The music player.
+    pub fn music(&self) -> &Music {
+        &self.music
+    }
+
+    pub fn with_music(self, music: Music) -> ShowState {
+        ShowState { music, ..self }
     }
 
     /// Where each timeline was, in seconds (one not named: at its start).

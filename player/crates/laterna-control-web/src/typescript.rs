@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 use ts_rs::{Config, TS};
 
-use laterna_core::api::command::{DskCommand, MeCommand, SceneCommand, TimelineCommand, WizardRequest};
+use laterna_core::api::command::{DskCommand, MeCommand, MusicCommand, SceneCommand, TimelineCommand, WizardRequest};
 use laterna_core::api::command_json::CommandJson;
 use laterna_core::show::config::NewGroup;
 
@@ -40,6 +40,7 @@ pub fn write(dir: &Path) -> Result<(), String> {
     DskCommand::export_all(&cfg).map_err(wrong)?;
     SceneCommand::export_all(&cfg).map_err(wrong)?;
     TimelineCommand::export_all(&cfg).map_err(wrong)?;
+    MusicCommand::export_all(&cfg).map_err(wrong)?;
     RoutingRequest::export_all(&cfg).map_err(wrong)?;
     NewGroup::export_all(&cfg).map_err(wrong)?;
     WizardRequest::export_all(&cfg).map_err(wrong)?;

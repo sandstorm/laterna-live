@@ -1,13 +1,13 @@
-/* The sound files in linked folders, in a flyout */
+/* The sound files in linked folders */
 
-.linked-songs {
+.linked-folders {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  max-height: calc(100dvh - 60px);
+  min-height: 0;
 }
 
-.linked-songs__field {
+.linked-folders__field {
   box-sizing: border-box;
   flex: 1;
   width: 100%;
@@ -15,32 +15,32 @@
   min-height: 44px;
 }
 
-.linked-songs__field[hidden] {
+.linked-folders__field[hidden] {
   display: none;
 }
 
-.linked-songs__list {
+.linked-folders__list {
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
 
-.linked-songs__head,
-.linked-songs__link {
+.linked-folders__head,
+.linked-folders__link {
   display: flex;
   align-items: center;
   gap: 8px;
 }
 
-.linked-songs__head {
+.linked-folders__head {
   min-height: 44px;
 }
 
-.linked-songs__head--missing .linked-songs__path {
+.linked-folders__head--missing .linked-folders__path {
   color: var(--yellow);
 }
 
-.linked-songs__folder {
+.linked-folders__folder {
   flex: 1;
   min-width: 0;
   overflow: hidden;
@@ -48,18 +48,18 @@
   white-space: nowrap;
 }
 
-.linked-songs__path {
+.linked-folders__path {
   color: var(--dim);
   font-size: 12px;
 }
 
-.linked-songs__button {
+.linked-folders__button {
   flex: none;
   min-height: 44px;
   padding: 0 12px;
 }
 
-.linked-songs__row {
+.linked-folders__row {
   display: flex;
   align-items: baseline;
   gap: 10px;
@@ -72,13 +72,13 @@
   white-space: nowrap;
 }
 
-.linked-songs__name {
+.linked-folders__name {
   flex: 0 1 auto;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.linked-songs__row .linked-songs__path {
+.linked-folders__row .linked-folders__path {
   flex: 0 1 auto;
   min-width: 0;
   margin-left: auto;
@@ -86,7 +86,7 @@
   text-overflow: ellipsis;
 }
 
-.linked-songs__more {
+.linked-folders__more {
   padding: 8px 10px;
   color: var(--dim);
 }

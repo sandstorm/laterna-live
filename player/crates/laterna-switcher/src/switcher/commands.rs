@@ -4,7 +4,8 @@ use std::time::Instant;
 
 use std::sync::Arc;
 
-use laterna_core::api::command::{InternalCommand, MeCommand, MeId, SceneId, ShowCommand, SceneCommand, TimelineCommand};
+use laterna_core::api::command::{InternalCommand, MeCommand, MeId, MusicCommand, SceneId, ShowCommand, SceneCommand, TimelineCommand};
+use laterna_core::api::song_view::SongOwner;
 use laterna_core::show::config::MeName;
 use laterna_core::show::palette::{KeepsColors, Palette};
 use laterna_core::show::settings::{EditorReload, ShowMode};
@@ -12,6 +13,7 @@ use laterna_core::show::state::SongFolders;
 
 use crate::me::{Cmd, MeHandle};
 use super::desk::{record, Desk};
+use super::music::Did;
 
 impl Desk {
     pub(super) fn me_command(&mut self, me: usize, command: MeCommand) {
@@ -99,6 +101,27 @@ impl Desk {
         }
     }
 
+    pub(super) fn music_command(&mut self, command: MusicCommand) {
+        // (what a command before this one brought on air counts)
+        self.lock_timelines();
+        let now = self.clock.clock().seconds();
+        match self.music.command(command, now, self.timelines.songs_on_air()) {
+            Ok(Did::Start) => self.timelines.fade_out_songs(now),
+            Ok(Did::Files) => self.find_songs(),
+            Ok(Did::Nothing) => {}
+            Err(e) => log::warn!("music: {}", e),
+        }
+    }
+
+    /// One music at a time: a timeline that plays its songs ends that of the player.
+    pub(super) fn play_music(&mut self) {
+        let now = self.clock.clock().seconds();
+        if self.timelines.play_songs() {
+            self.music.fade_out(now);
+        }
+        self.music.settle(now);
+    }
+
     fn new_timeline(&self, group: &str, name: &str) -> Result<(), String> {
         let groups = self.show.catalog.groups();
         let group = groups.iter().find(|other| other.name == group).ok_or_else(|| format!("no group {}", group))?;
@@ -125,9 +148,11 @@ impl Desk {
         self.find_songs();
     }
 
-    /// Their sound files as they are now.
+    /// The sound files as they are now: the timelines' and the music player's.
     fn find_songs(&self) {
-        self.show.songs.set_files(self.timelines.songs(self.show.state.shared().song_folders()));
+        let state = self.show.state.shared();
+        let music = self.music.places(self.show.catalog.root(), state.song_folders(), &*self.ports.timelines);
+        self.show.songs.set_files(self.timelines.songs(state.song_folders()).into_iter().chain([(SongOwner::Music, music)]));
     }
 
     fn set_song_folders(&self, folders: SongFolders) {

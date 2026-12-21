@@ -11,6 +11,10 @@ export type BeatPage = {
  */
 bpm: number | null, beat: number | null, 
 /**
+ * all of it is that of the music player's song
+ */
+fromSong: boolean, 
+/**
  * the tempo follows the sound (else only taps)
  */
 auto: boolean, 

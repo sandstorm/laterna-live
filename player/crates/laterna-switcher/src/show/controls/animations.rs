@@ -28,7 +28,7 @@ impl Controls {
     /// The values of `id` that are not as they are set, as they are now: those that follow something, the colours connected
     /// to its main one, or all its colours in the `palette` its ME keeps.
     pub fn animation_values(&self, id: &str, palette: Option<&Palette>) -> Values {
-        let now = self.beat.now(self.beat.time());
+        let now = self.beat.now();
         let level = self.state.values(id).get(AUDIO).and_then(|value| value.as_f64()).unwrap_or(1.0);
         let moving: Vec<_> = self.animations_of(id).iter().map(|(name, animation)| (name.clone(), animation_value(animation, name, &now, level))).collect();
         let colors = match (palette, self.harmony(id)) {

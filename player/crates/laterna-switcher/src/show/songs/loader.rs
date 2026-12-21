@@ -1,14 +1,14 @@
 //! Reads the songs, one after the other, on a thread of its own: the ones that may be played soon first. Only those stay in
-//! memory (a song takes about 100 MB): of every timeline the song at its position and the one after it.
+//! memory (a song takes about 100 MB): of every timeline the song at its position and the one after it, of the music player
+//! what it plays and the next one.
 
-use std::collections::BTreeSet;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
 use laterna_algo_audio_beat::Net;
-use laterna_base_media::audio::SoundFile;
-use laterna_core::api::song_view::{SongFacts, SongFileState, SongTempo, PEAKS_PER_SECOND};
+use laterna_base_media::audio::{Loudness, SoundFile};
+use laterna_core::api::song_view::{SongFacts, SongFileState, SongLoudness, SongOwner, SongTempo, PEAKS_PER_SECOND};
 
 use crate::show::Show;
 use super::levels::SongLevels;
@@ -42,8 +42,7 @@ impl Loader {
         let wanted = self.wanted();
         self.let_go(&wanted);
         let files = self.show.songs.files();
-        let failed = |file: &SongFile| matches!(file.state, SongFileState::Failed(_));
-        let missing = wanted.iter().filter_map(|key| files.get_key_value(key)).find(|(_, file)| file.sound.is_none() && !failed(file));
+        let missing = wanted.iter().filter_map(|key| files.get_key_value(key)).find(|(_, file)| file.sound.is_none() && !file.failed());
         let Some((key, file)) = missing.or_else(|| files.iter().find(|(_, file)| file.state == SongFileState::Waiting)) else { return false };
         self.read(key, file, wanted.contains(key));
         true
@@ -64,7 +63,8 @@ impl Loader {
         if file.state != SongFileState::Waiting {
             return;
         }
-        let facts = SongFacts { seconds: sound.seconds(), channels: sound.channels(), tempo: SongTempo::Looking, peaks: Arc::new(sound.peaks(PEAKS_PER_SECOND)) };
+        let loudness = Loudness::of(&sound).map(|Loudness { integrated, peak }| SongLoudness { integrated, peak });
+        let facts = SongFacts { seconds: sound.seconds(), channels: sound.channels(), tempo: SongTempo::Looking, loudness, peaks: Arc::new(sound.peaks(PEAKS_PER_SECOND)) };
         let (attack, release) = self.smoothing();
         let levels = Arc::new(SongLevels::of(&sound, attack, release));
         songs.change(key, file, |file| (file.levels, file.state) = (Some(levels), SongFileState::Ready(facts.clone())));
@@ -80,18 +80,18 @@ impl Loader {
         found.map_or(SongTempo::None, |beat| SongTempo::Found { bpm: beat.bpm, first: beat.first })
     }
 
-    /// The songs that may be played soon.
-    fn wanted(&self) -> BTreeSet<SongKey> {
+    /// The songs that may be played soon, the most urgent first.
+    fn wanted(&self) -> Vec<SongKey> {
         let now = self.show.timelines.tick().seconds();
         let timelines = self.show.timelines.all();
         let soon = timelines.iter().flat_map(|(scene, live)| {
             let position = live.transport.position(now);
-            live.timeline.songs.iter().filter(move |song| song.end() > position).take(2).map(|song| (scene.clone(), song.file.clone()))
+            live.timeline.songs.iter().filter(move |song| song.end() > position).take(2).map(|song| (SongOwner::Timeline(scene.clone()), song.file.clone()))
         });
-        soon.collect()
+        self.show.music.now().soon.iter().map(|file| (SongOwner::Music, file.clone())).chain(soon).collect()
     }
 
-    fn let_go(&self, wanted: &BTreeSet<SongKey>) {
+    fn let_go(&self, wanted: &[SongKey]) {
         for (key, file) in self.show.songs.files().iter().filter(|(key, file)| file.sound.is_some() && !wanted.contains(*key)) {
             self.show.songs.change(key, file, |file| file.sound = None);
         }
@@ -134,7 +134,7 @@ mod tests {
         let files: Vec<PathBuf> = ["tone.flac", "tone.m4a", "tone.mp3", "none.wav"].iter().map(|name| testdata.join(name)).collect();
         let show = timeline_show();
         let scene = SceneId::from("video/02-timeline");
-        show.songs.set_files([(scene.clone(), files.into_iter().filter_map(SongPlace::beside).collect())]);
+        show.songs.set_files([(SongOwner::Timeline(scene.clone()), files.into_iter().filter_map(SongPlace::beside).collect())]);
         let song = |id: u32, file: &str| json!({"id": id, "file": file, "start": 10 * id, "length": 0.5, "grid": {"bpm": 120.0, "first": 0.0}});
         let timeline = Arc::new(Timeline::from_json(&json!({"version": 1, "songs": [song(1, "tone.mp3"), song(2, "tone.m4a"), song(3, "tone.flac")]})).unwrap());
         let at = |position: f64| show.timelines.set([(scene.clone(), LiveTimeline { timeline: timeline.clone(), transport: Transport::Stopped(position) })].into());
@@ -152,6 +152,7 @@ mod tests {
                 ("none.wav", state) => assert!(matches!(state, SongFileState::Failed(_))),
                 (file, SongFileState::Ready(facts)) => {
                     assert!((facts.seconds - 0.5).abs() < 0.1 && facts.channels == 2 && facts.tempo == SongTempo::None, "{file}: {facts:?}");
+                    assert!(facts.loudness.is_some_and(|loudness| loudness.peak > -4.0), "{file}: {:?}", facts.loudness);
                     assert!(facts.peaks[2] < 20 && facts.peaks[18] > 180, "{file}: silent, then the tone");
                 }
                 (file, state) => panic!("{file}: {state:?}"),

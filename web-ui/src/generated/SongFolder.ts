@@ -13,6 +13,6 @@ name: string, path: string,
  */
 files: Array<string> | null, 
 /**
- * the timelines with songs from it, by name
+ * the timelines with songs from it, by name; `MUSIC` for the music player
  */
 used: Array<string>, };

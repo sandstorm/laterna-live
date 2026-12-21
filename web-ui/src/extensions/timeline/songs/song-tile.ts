@@ -1,7 +1,7 @@
 import type { SongFile } from "../../../generated/index.ts";
 import { html } from "../../../hosts/dom/dom.ts";
 import { timeText } from "../transport/transport.ts";
-import { fileName } from "./file-name.ts";
+import { fileName } from "../../../core/sound-files/sound-files.ts";
 import "./song-tile.css";
 
 /** A sound file's name, and how long and fast it is, or what it waits for. */

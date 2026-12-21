@@ -11,6 +11,7 @@ mod linked;
 pub mod measure;
 mod me_slot;
 mod mes;
+mod music;
 mod operator;
 mod outputs;
 mod publish;

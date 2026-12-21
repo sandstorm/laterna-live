@@ -107,6 +107,8 @@ while speaker.queued() < 0.06 {
 let heard_in: f64 = speaker.ahead();                            // seconds until the next frame written is heard
 ```
 
+`Loudness::of(&song)` measures a whole song: its integrated loudness (EBU R128, crate `ebur128`) and its peak.
+
 `failed()` says that the device is gone; open it again then. Tests give a `Speakers` of their own.
 
 ## Video: `video` (feature `video`)

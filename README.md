@@ -128,6 +128,13 @@ laterna --help                      # all flags (put the show folder first)
   `--fresh` starts black.
 - **The menu** also shows each ME's last minute as two sparklines: **dropped frames** (smooth: none in the last 10 seconds; and why the
   last one was) and **load** (how much of a frame's time is used; at 100 % frames drop).
+- **Music:** ▶ in the top bar plays the show's playlist, whatever the MEs show; a tap on the song opens the player. While music plays
+  (red) a tap on a song makes it the **next** one (green); **next** changes to it in 2 seconds, else it follows when the song ends, and after the last
+  song comes the first (**after song**: stop, if you prefer). Drag a song by ≡ to move it. **＋ song**: from linked folders, or uploaded, also by
+  dropping files on the player (they go into the show's folder `music/`). **match songs** plays all of them equally loud (EBU R128, -14 LUFS, never
+  so loud that peaks clip). Scenes follow the song's beat and levels. One music at a time: Play on a timeline with songs fades the player out, and the
+  other way round; only a timeline that is on air with its songs is not stopped: the player says so and does not start. After a restart
+  it stands where it was.
 - **Beat and sound:** a tap on the tempo at the top chooses the sound input and its channels (one for the whole show; patches
   that listen themselves get it too), its level (dB, for every scene that hears the sound itself; **auto** evens it out, the meter **heard** shows what they get), attack and release. The tempo follows the sound (**auto**), or **TAP** sets it (four taps; the number turns red when the input is silent);
   **1 = now** sets the one, ÷2 / ×2 correct it. The multiview shows tempo, beat and levels under its pictures. macOS asks

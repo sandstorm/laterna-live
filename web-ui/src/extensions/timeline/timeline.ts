@@ -1,7 +1,9 @@
-import type { Reply, SongFolder, TimelineContent } from "../../generated/index.ts";
+import type { TimelineContent } from "../../generated/index.ts";
 import { Disposable } from "../../core/disposable/disposable.ts";
-import { getJson, postJson } from "../../hosts/connection/connection.ts";
+import { getJson } from "../../hosts/connection/connection.ts";
 import type { Extension, ExtensionContext } from "../../hosts/extension-host/extension-host.ts";
+import { folderServer } from "../../hosts/linked-folders/linked-folders.ts";
+import { fetchPeaks } from "../../hosts/sound-files/sound-files.ts";
 import { Editor } from "./editor/editor.ts";
 import { EditedTimeline } from "./screen/edited-timeline.ts";
 import { TimelinesScreen } from "./screen/timelines-screen.ts";
@@ -19,17 +21,13 @@ export const timeline: Extension = {
     const { show, window, controls, subscriptions } = context;
     const editor = new Editor(show, {
       fetchContent: (scene) => getJson<TimelineContent>(`/api/timeline?scene=${encodeURIComponent(scene)}`),
-      fetchPeaks: async (scene, file) => {
-        const response = await fetch(`/api/song/peaks?scene=${encodeURIComponent(scene)}&file=${encodeURIComponent(file)}`);
-        if (!response.ok) throw new Error(`${file}: no waveform`);
-        return new Uint8Array(await response.arrayBuffer());
-      },
+      fetchPeaks,
       nextFrame: (run) => requestAnimationFrame(run),
       say: (message) => window.showMessage(message),
     });
     const screen = new TimelinesScreen(editor, window, {
       controls,
-      server: { folders: () => getJson<SongFolder[]>("/api/song-folders"), link: (folder) => postJson<Reply>("/api/song-folders", folder) },
+      server: folderServer,
     });
     const strip = new StripTransport(editor);
     const edited = new EditedTimeline(editor);

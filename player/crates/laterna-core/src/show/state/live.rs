@@ -17,7 +17,7 @@ use crate::show::brightness::Brightness;
 use crate::show::palette::Palette;
 use crate::show::config::MeName;
 use crate::api::command::SceneId;
-use crate::show::state::{Animations, Arrangement, OnAir, PRESETS, PerFrame, SceneLook, ShowState, Values};
+use crate::show::state::{Animations, Arrangement, Music, MusicSongId, OnAir, PRESETS, PerFrame, SceneLook, ShowState, Values};
 
 pub struct State {
     /// the state as last changed, handed out whole (`shared`)
@@ -152,13 +152,34 @@ impl State {
         }
     }
 
+    /// The music player as `change` makes it of what it is.
+    pub fn change_music(&self, change: impl FnOnce(Music) -> Music) {
+        let before = self.shared();
+        let changed = change(before.music().clone());
+        if changed != *before.music() {
+            self.change(|s| s.clone().with_music(changed));
+        }
+    }
+
+    /// Keeps where the music player is, for the next start.
+    pub fn set_music_position(&self, song: MusicSongId, position: f64) {
+        if !self.measuring.load(Ordering::Relaxed) {
+            self.change_music(|music| music.at(Some(song), position));
+        }
+    }
+
     /// These MEs (old name, new name) keep their banks, buttons, brightness and what was on them.
     pub fn rename_mes(&self, renamed: &[(MeName, MeName)]) {
         self.change(|s| s.clone().with_mes_renamed(renamed));
     }
 
-    /// --fresh: starts with black programs, nothing selected and the timelines at their start, as if the show never ran.
+    /// --fresh: starts with black programs, nothing selected, the timelines and the playlist at their start, as if the show
+    /// never ran.
     pub fn forget_last(&self) {
+        self.change_music(|music| {
+            let first = music.songs().first().map(|song| song.id);
+            music.at(first, 0.0)
+        });
         self.change(|s| s.clone().without_on_air().with_selected(None).with_timeline_positions(BTreeMap::new()));
     }
 

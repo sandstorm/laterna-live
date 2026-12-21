@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use laterna_core::api::command::{SceneId, TimelineCommand};
+use laterna_core::api::song_view::SongOwner;
 use laterna_core::api::timeline_view::TimelineView;
 use laterna_core::ports::TimelineStore;
 use laterna_core::show::state::{linked_file, SongFolders};
@@ -27,7 +28,7 @@ pub(super) struct Timelines {
 const SAME_REFUSAL: f64 = 10.0;
 
 /// Seconds from Play to a song's first sample: the sound that waits in the device's queue is over then.
-const SOUND_LEAD: f64 = 0.1;
+pub(super) const SOUND_LEAD: f64 = 0.1;
 
 /// The lists of edits a timeline did not take.
 #[derive(Default)]
@@ -95,6 +96,10 @@ impl Running {
         !self.timeline.songs.is_empty()
     }
 
+    fn plays_songs(&self) -> bool {
+        self.has_songs() && self.transport.playing() && !self.transport.fading_out()
+    }
+
     fn locked(&self) -> bool {
         self.on_air && !self.unlocked
     }
@@ -136,8 +141,8 @@ impl Timelines {
     }
 
     /// The sound files each of them can use, with those of the linked `folders`.
-    pub(super) fn songs(&self, folders: &SongFolders) -> Vec<(SceneId, Vec<SongPlace>)> {
-        self.timelines.iter().map(|(scene, running)| (scene.clone(), running.songs(folders, &*self.store))).collect()
+    pub(super) fn songs(&self, folders: &SongFolders) -> Vec<(SongOwner, Vec<SongPlace>)> {
+        self.timelines.iter().map(|(scene, running)| (SongOwner::Timeline(scene.clone()), running.songs(folders, &*self.store))).collect()
     }
 
     /// Whether one uses a sound file since the last call that it did not use before.
@@ -188,7 +193,7 @@ impl Timelines {
             TimelineCommand::Play => {
                 running.transport = Transport::play(position, now, running.lead_in(position));
                 if running.has_songs() {
-                    self.fade_out_others(scene, now);
+                    self.fade_out_but(Some(scene), now);
                 }
             }
             // (nothing to fade)
@@ -210,11 +215,27 @@ impl Timelines {
         Ok(())
     }
 
-    /// Two songs at once are never meant: the other timelines with songs fade out.
-    fn fade_out_others(&mut self, scene: &SceneId, now: f64) {
-        for (_, other) in self.timelines.iter_mut().filter(|(other, running)| *other != scene && running.has_songs()) {
+    /// Two songs at once are never meant: the timelines with songs fade out, but for `scene`.
+    fn fade_out_but(&mut self, scene: Option<&SceneId>, now: f64) {
+        for (_, other) in self.timelines.iter_mut().filter(|(other, running)| Some(*other) != scene && running.has_songs()) {
             other.transport = other.transport.fade_out(now);
         }
+    }
+
+    /// The timelines with songs fade out: the music player plays.
+    pub(super) fn fade_out_songs(&mut self, now: f64) {
+        self.fade_out_but(None, now);
+        self.show();
+    }
+
+    /// Whether one plays its songs.
+    pub(super) fn play_songs(&self) -> bool {
+        self.timelines.values().any(Running::plays_songs)
+    }
+
+    /// The one on air that plays its songs.
+    pub(super) fn songs_on_air(&self) -> Option<&SceneId> {
+        self.timelines.iter().find(|(_, running)| running.on_air && running.plays_songs()).map(|(scene, _)| scene)
     }
 
     /// Those that faded out before `now` stand.
@@ -394,7 +415,14 @@ mod tests {
         let fading = |t: &Timelines| t.views(5.0).iter().map(|view| (view.scene.clone(), view.playing, view.fading_out)).collect::<Vec<_>>();
         assert_eq!(fading(&t), [(second.clone(), true, false), (first.clone(), true, true)]);
         t.settle(9.5);
-        assert_eq!(fading(&t), [(second, true, false), (first, false, false)]);
+        assert_eq!(fading(&t), [(second.clone(), true, false), (first.clone(), false, false)]);
+        // the music player
+        assert!(t.play_songs() && t.songs_on_air().is_none());
+        t.set_on_air(|scene| *scene == second);
+        assert_eq!(t.songs_on_air(), Some(&second));
+        t.fade_out_songs(10.0);
+        assert_eq!(fading(&t), [(second, true, true), (first, false, false)]);
+        assert!(!t.play_songs() && t.songs_on_air().is_none());
     }
 
     #[test]
@@ -404,7 +432,7 @@ mod tests {
         let edit = |edit: serde_json::Value| serde_json::from_value::<TimelineCommand>(json!({"do": "edit", "edits": [edit]})).unwrap();
         let folders = SongFolders::default().with("/music/set".into()).unwrap();
         let songs = |t: &Timelines, folders: &SongFolders| {
-            let (_, songs) = t.songs(folders).into_iter().find(|(scene, _)| scene.as_str() == "g/show").unwrap();
+            let (_, songs) = t.songs(folders).into_iter().find(|(owner, _)| *owner == SongOwner::Timeline("g/show".into())).unwrap();
             songs.into_iter().map(|song| (song.name, song.path)).collect::<Vec<_>>()
         };
         let found = |name: &str| (name.to_string(), Some(PathBuf::from("/music").join(name)));

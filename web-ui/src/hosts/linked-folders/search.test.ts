@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import type { SongFolder } from "../../../../generated/index.ts";
+import type { SongFolder } from "../../generated/index.ts";
 import { found } from "./search.ts";
 
 const folder = (name: string, files: string[] | null): SongFolder => ({ name, path: `/music/${name}`, files, used: [] });

@@ -1,0 +1,73 @@
+/* The music in the top bar */
+.music-button {
+  display: flex;
+}
+
+.topbar .music-button__play {
+  width: 44px;
+  padding: 0;
+  border-radius: var(--corner) 0 0 var(--corner);
+}
+
+.music-button--playing .music-button__play {
+  background: var(--red);
+  color: #fff;
+}
+
+.music-button__play:disabled {
+  opacity: .4;
+}
+
+.topbar .music-button__song {
+  position: relative;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  border-radius: 0 var(--corner) var(--corner) 0;
+}
+
+.music-button__title {
+  max-width: 130px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.music-button__left {
+  margin-left: 8px;
+  color: var(--dim);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.music-button__left:empty {
+  display: none;
+}
+
+/* how far the song is */
+.music-button__progress {
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  background: var(--light);
+  transform: scaleX(0);
+  transform-origin: left;
+}
+
+.music-button--playing .music-button__progress {
+  background: var(--red);
+}
+
+.music-button--takes-files {
+  outline: 2px solid var(--light);
+}
+
+/* (an alarm needs the room) */
+@media (min-width: 761px) and (max-width: 900px) {
+  .music-button__title:has(+ .music-button__left:not(:empty)) {
+    display: none;
+  }
+
+  .music-button__left {
+    margin-left: 0;
+  }
+}

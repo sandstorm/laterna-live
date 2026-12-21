@@ -7,7 +7,7 @@ use crate::show::automix::{Automix, Take};
 use crate::show::brightness::Brightness;
 use crate::show::color_wheel::Harmony;
 use crate::show::settings::{EditorReload, FullScreen, ShowMode};
-use crate::show::state::{Arrangement, SceneLook, SoundSettings};
+use crate::show::state::{AfterSong, Arrangement, MusicSongId, SceneLook, SoundOutputId, SoundSettings};
 use crate::show::timeline::{ClipId, TimelineEdit};
 use laterna_source::ParamValue;
 
@@ -70,6 +70,27 @@ fn a_scene() {
     same(r#"{"scene": "led/x", "do": "randomize"}"#, scene(SceneCommand::Randomize));
     assert!(refused(r#"{"scene": "led/x", "do": "setValue", "name": "speed", "value": {"x": 1}}"#).starts_with("setValue:"));
     assert!(refused(r#"{"scene": "led/x", "do": "setAnimation", "name": "speed", "animation": {"mode": "beat"}}"#).contains("missing field `curve`"));
+}
+
+#[test]
+fn the_music() {
+    let music = Command::Music;
+    let (one, two) = (MusicSongId(1), MusicSongId(2));
+    same(r#"{"do": "playMusic"}"#, music(MusicCommand::PlayMusic));
+    same(r#"{"do": "pauseMusic"}"#, music(MusicCommand::PauseMusic));
+    same(r#"{"do": "fadeOutMusic"}"#, music(MusicCommand::FadeOutMusic));
+    same(r#"{"do": "nextSong"}"#, music(MusicCommand::NextSong));
+    same(r#"{"do": "chooseSong", "song": 1}"#, music(MusicCommand::ChooseSong { song: one }));
+    same(r#"{"do": "seekMusic", "at": 60.5}"#, music(MusicCommand::SeekMusic { at: 60.5 }));
+    same(r#"{"do": "addSongs", "files": ["set/a.mp3"]}"#, music(MusicCommand::AddSongs { files: vec!["set/a.mp3".into()] }));
+    same(r#"{"do": "dropSong", "song": 1}"#, music(MusicCommand::DropSong { song: one }));
+    same(r#"{"do": "moveSong", "song": 1, "before": 2}"#, music(MusicCommand::MoveSong { song: one, before: Some(two) }));
+    same(r#"{"do": "moveSong", "song": 1, "before": null}"#, music(MusicCommand::MoveSong { song: one, before: None }));
+    same(r#"{"do": "setMusicVolume", "volume": 0.5}"#, music(MusicCommand::SetMusicVolume { volume: 0.5 }));
+    same(r#"{"do": "setAfterSong", "after": "keepGoing"}"#, music(MusicCommand::SetAfterSong { after: AfterSong::KeepGoing }));
+    same(r#"{"do": "matchLoudness", "on": false}"#, music(MusicCommand::MatchLoudness { on: false }));
+    same(r#"{"do": "setMusicOutputs", "outputs": [1]}"#, music(MusicCommand::SetMusicOutputs { outputs: vec![SoundOutputId(1)] }));
+    assert!(!music(MusicCommand::PlayMusic).needs_setup());
 }
 
 #[test]

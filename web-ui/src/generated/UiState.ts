@@ -2,6 +2,7 @@
 import type { ControlsPart } from "./ControlsPart.ts";
 import type { LivePart } from "./LivePart.ts";
 import type { LogPart } from "./LogPart.ts";
+import type { MusicPart } from "./MusicPart.ts";
 import type { ShowPart } from "./ShowPart.ts";
 import type { SoundPart } from "./SoundPart.ts";
 import type { TimelinesPart } from "./TimelinesPart.ts";
@@ -9,4 +10,4 @@ import type { TimelinesPart } from "./TimelinesPart.ts";
 /**
  * The whole show.
  */
-export type UiState = { show: ShowPart, controls: ControlsPart, live: LivePart, timelines: TimelinesPart, sound: SoundPart, log: LogPart, };
+export type UiState = { show: ShowPart, controls: ControlsPart, live: LivePart, timelines: TimelinesPart, sound: SoundPart, music: MusicPart, log: LogPart, };

@@ -5,6 +5,7 @@ export type Option = readonly [value: string, label: string];
 
 /** What the tempo follows, in words. */
 export function tempoInWords(beat: BeatPage): string {
+  if (beat.fromSong) return "from the song";
   if (!beat.auto) return "set by hand (TAP or typed): “auto” follows the sound again";
   if (!beat.input) return "choose a sound input below, or TAP";
   if (hearsNothing(beat)) return "no sound to follow";

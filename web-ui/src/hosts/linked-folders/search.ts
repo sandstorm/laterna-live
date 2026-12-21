@@ -1,4 +1,4 @@
-import type { SongFolder } from "../../../../generated/index.ts";
+import type { SongFolder } from "../../generated/index.ts";
 
 /** The most files that are drawn: more are found by typing. */
 const MOST = 200;

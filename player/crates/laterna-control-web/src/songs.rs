@@ -1,20 +1,28 @@
-//! Sound files from the page into a timeline's folder.
+//! Sound files from the page into a timeline's folder, or into the show's folder of music.
 
 use std::fs::File;
 use std::io::{copy, Read};
 use std::path::{Path, PathBuf};
 
 use laterna_core::api::snapshot::Snapshot;
+use laterna_core::api::song_view::SongOwner;
+use laterna_core::show::state::MUSIC_FOLDER;
 use laterna_core::show::timeline::is_song;
 
 /// The largest sound file the page may send: an hour of WAV.
 const MAX_SONG: u64 = 1 << 30;
 
-/// The folder of the timeline `scene`.
-pub(crate) fn folder(snapshot: &Snapshot, scene: &str) -> Option<PathBuf> {
+/// The folder for `owner`'s sound files in the show at `root`: a timeline's own, or the music player's (made for the first).
+pub(crate) fn folder(root: &Path, snapshot: &Snapshot, owner: &SongOwner) -> Result<PathBuf, String> {
+    let SongOwner::Timeline(scene) = owner else {
+        let folder = root.join(MUSIC_FOLDER);
+        std::fs::create_dir_all(&folder).map_err(|e| format!("{}: {}", folder.display(), e))?;
+        return Ok(folder);
+    };
     // (only a timeline's: nothing is written elsewhere)
-    snapshot.timelines.iter().find(|view| view.scene.as_str() == scene)?;
-    snapshot.scenes.iter().find(|other| other.id == scene)?.file.parent().map(Path::to_path_buf)
+    let is_timeline = snapshot.timelines.iter().any(|view| view.scene == *scene);
+    let file = snapshot.scenes.iter().find(|other| is_timeline && other.id == scene.as_str()).map(|scene| &scene.file);
+    file.and_then(|file| file.parent()).map(Path::to_path_buf).ok_or_else(|| format!("there is no timeline {}", scene.as_str()))
 }
 
 /// Writes the `sound` called `name` into `folder` (the name made safe; another file of that name stays, this one gets a
@@ -56,6 +64,15 @@ fn same(a: &Path, b: &Path) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn music_has_a_folder_of_its_own() {
+        let show = tempfile::tempdir().unwrap();
+        let folder = |owner| folder(show.path(), &Snapshot::default(), &owner);
+        assert_eq!(folder(SongOwner::Music), Ok(show.path().join("music")));
+        assert!(show.path().join("music").is_dir());
+        assert!(folder(SongOwner::Timeline("g/none".into())).unwrap_err().contains("no timeline"));
+    }
 
     #[test]
     fn files_of_the_page() {

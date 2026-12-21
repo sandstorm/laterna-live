@@ -3,13 +3,15 @@
 use std::path::PathBuf;
 
 use laterna_base_media::audio::SoundFile;
-use laterna_core::show::state::SoundOutputId;
+use laterna_core::api::song_view::{SongFileState, SongLoudness, SongTempo};
+use laterna_core::show::state::{MusicSongId, SoundOutputId};
 use laterna_core::show::timeline::Timeline;
 use laterna_core::testing::capture_log;
 use parking_lot::Mutex;
 use serde_json::json;
 
 use super::*;
+use crate::show::music::{Leaves, MusicNow, CROSSFADE};
 use crate::show::songs::{SongPlace, Songs};
 use crate::show::timelines::FADE_OUT;
 use crate::testing::timeline_show;
@@ -140,9 +142,9 @@ impl Stage {
 
 /// The loader read a.wav: it is `sound`.
 fn read(songs: &Songs, sound: SoundFile) {
-    let scene = SceneId::from(SCENE);
-    songs.set_files([(scene.clone(), SongPlace::beside(PathBuf::from("/none/a.wav")).into_iter().collect())]);
-    let key = (scene, "a.wav".to_string());
+    let owner = SongOwner::Timeline(SceneId::from(SCENE));
+    songs.set_files([(owner.clone(), SongPlace::beside(PathBuf::from("/none/a.wav")).into_iter().collect())]);
+    let key = (owner, "a.wav".to_string());
     let file = songs.files()[&key].clone();
     songs.change(&key, &file, |file| file.sound = Some(Arc::new(sound)));
 }
@@ -250,6 +252,64 @@ fn songs_fade_out() {
     assert!(heard.windows(2).all(|pair| pair[1] - pair[0] < 1e-3 && pair[0] - pair[1] < 1e-3), "no step");
     let half = heard[(FADE_OUT / 2.0 * RATE) as usize];
     assert!((half - 0.125).abs() < 0.02, "half way: {half}");
+}
+
+/// Two songs of the player, constant and equally loud; the second comes in over the first at 1 s.
+fn crossing(stage: &Stage) -> MusicNow {
+    let loudness = Some(SongLoudness { integrated: -8.0, peak: -6.0 });
+    let files = ["a.wav", "b.wav"];
+    stage.show.songs.set_files([(SongOwner::Music, files.iter().filter_map(|file| SongPlace::beside(PathBuf::from("/none").join(file))).collect())]);
+    for file in files {
+        let key = (SongOwner::Music, file.to_string());
+        let was = stage.show.songs.files()[&key].clone();
+        let facts = SongFacts { seconds: 60.0, channels: 1, tempo: SongTempo::None, loudness, peaks: Default::default() };
+        stage.show.songs.change(&key, &was, |song| (song.state, song.sound) = (SongFileState::Ready(facts), Some(Arc::new(SoundFile::new(RATE, 1, vec![0.5; 48000 * 60])))));
+    }
+    stage.show.state.change_music(|music| music.with_files(files.map(String::from)).with_volume(1.0).with_match_loudness(false));
+    let run = |song: u32, origin: f64| MusicRun { song: MusicSongId(song), file: files[song as usize - 1].into(), origin, from: 0.0, seconds: 60.0, fades_in: false, leaves: None };
+    let first = MusicRun { leaves: Some(Leaves::Crossfade(1.0 + CROSSFADE)), ..run(1, 0.0) };
+    MusicNow { runs: vec![first, MusicRun { fades_in: true, ..run(2, 1.0) }], soon: vec![] }
+}
+
+#[test]
+fn music_crosses_over() {
+    let mut stage = Stage::new(2, 0.0, &[1, 2]);
+    stage.show.music.set(crossing(&stage));
+    stage.go_on(4.0);
+    let heard = stage.channel(1);
+    let at = |seconds: f64| heard[(seconds * RATE) as usize];
+    assert!((at(0.9) - 0.5).abs() < 0.01 && (at(3.5) - 0.5).abs() < 0.01, "{} {}", at(0.9), at(3.5));
+    assert!((at(2.0) - 0.5 * std::f32::consts::SQRT_2).abs() < 0.02, "both: {}", at(2.0));
+    assert!(heard[4800..].windows(2).all(|pair| (pair[1] - pair[0]).abs() < 1e-3), "no step");
+    // quieter by its loudness and the volume
+    stage.show.state.change_music(|music| music.with_match_loudness(true).with_volume(0.5));
+    stage.go_on(0.5);
+    let expected = 0.5 * 10f32.powf(-6.0 / 20.0) * 0.25;
+    assert!((stage.channel(0).last().unwrap() - expected).abs() < 0.002, "-8 LUFS: 6 dB down");
+}
+
+/// Louder only as far as no sample clips; one that clips already is left as it is.
+#[test]
+fn quiet_songs_do_not_clip() {
+    let gain = |integrated, peak| SongLoudness { integrated, peak }.match_gain();
+    assert_eq!([gain(-20.0, -10.0), gain(-20.0, -2.0), gain(-20.0, 0.5), gain(-6.0, 0.0)], [6.0, 2.0, 0.0, -8.0]);
+}
+
+/// Left and right on every pair; both on an output that is alone; never the click.
+#[test]
+fn music_on_the_chosen_outputs() {
+    let mut stage = Stage::new(4, 0.0, &[1, 2, 3, 4]);
+    stage.show.music.set(crossing(&stage));
+    stage.go_on(0.1);
+    let outputs = stage.show.state.shared().sound();
+    let on = |channels: usize, ids: &[u32]| {
+        let to: Vec<_> = ids.iter().filter_map(|id| outputs.find(SoundOutputId(*id))).collect();
+        music_gains(channels, &to, stage.player.open.as_ref().unwrap()).chunks(4).map(<[f32]>::to_vec).collect::<Vec<_>>()
+    };
+    assert_eq!(on(2, &[1, 2, 3, 4]), [[1.0, 0.0, 1.0, 0.0], [0.0, 1.0, 0.0, 1.0]]);
+    assert_eq!(on(3, &[1, 2]), [[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0; 4]]);
+    assert_eq!(on(2, &[3]), [[0.0, 0.0, 0.5, 0.0], [0.0, 0.0, 0.5, 0.0]]);
+    assert_eq!(on(1, &[1, 2]), [[1.0, 1.0, 0.0, 0.0]]);
 }
 
 #[test]

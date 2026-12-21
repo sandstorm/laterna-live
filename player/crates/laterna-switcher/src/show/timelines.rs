@@ -109,6 +109,11 @@ impl LiveTimelines {
         self.clock.load().as_ref().map(|clock| clock.last())
     }
 
+    /// The show clock now, in seconds.
+    pub fn seconds(&self) -> f64 {
+        self.clock.load().as_ref().map_or(0.0, |clock| clock.seconds())
+    }
+
     /// All of them as they are now.
     pub fn all(&self) -> Arc<BTreeMap<SceneId, LiveTimeline>> {
         self.timelines.load_full()

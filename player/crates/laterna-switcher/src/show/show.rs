@@ -14,8 +14,9 @@ use laterna_core::show::settings::AutoRestart;
 use laterna_core::show::state::State;
 use parking_lot::Mutex;
 
-use crate::show::beat::Beat;
+use crate::show::beat::{Beat, MusicBeat};
 use crate::show::controls::Controls;
+use crate::show::music::LiveMusic;
 use crate::show::songs::Songs;
 use crate::show::timelines::LiveTimelines;
 use crate::sound::SoundStatus;
@@ -32,7 +33,9 @@ pub struct Show {
     pub beat: Arc<Beat>,
     /// the timelines as they play (the command loop sets them)
     pub timelines: Arc<LiveTimelines>,
-    /// the sound files beside them
+    /// the music player as it plays (the command loop sets it)
+    pub music: Arc<LiveMusic>,
+    /// the sound files of both
     pub songs: Arc<Songs>,
     /// where the songs are heard
     pub sound: Arc<SoundStatus>,
@@ -44,12 +47,13 @@ impl Show {
     pub fn with(catalog: Catalog, store: Box<dyn Store>, loader: Arc<dyn SourceLoader>, auto_restart_all: AutoRestart) -> Result<Show, String> {
         let catalog = Arc::new(catalog);
         let state = Arc::new(State::load(store, &catalog.scenes(), auto_restart_all)?);
-        let beat = Arc::new(Beat::new(state.read(|state| state.beat().cloned()).unwrap_or_default()));
+        let (timelines, music, songs) = (Arc::new(LiveTimelines::default()), Arc::new(LiveMusic::default()), Arc::new(Songs::default()));
+        let settings = state.read(|state| state.beat().cloned()).unwrap_or_default();
+        let beat = Arc::new(Beat::with_music(settings, MusicBeat { clock: timelines.clone(), music: music.clone(), songs: songs.clone() }));
         let sources = Arc::new(SourceRegistry::new(loader));
         let controls = Controls::new(catalog.clone(), state.clone(), sources.clone(), beat.clone());
-        let (timelines, songs) = (Arc::new(LiveTimelines::default()), Arc::new(Songs::default()));
         sources.play_timelines(TrackParts { catalog: catalog.clone(), state: state.clone(), beat: beat.clone(), timelines: timelines.clone(), songs: songs.clone(), loader: sources.loader().clone() });
-        Ok(Show { catalog, state, sources, costs: Default::default(), controls, beat, timelines, songs, sound: Default::default(), shaders: Default::default() })
+        Ok(Show { catalog, state, sources, costs: Default::default(), controls, beat, timelines, music, songs, sound: Default::default(), shaders: Default::default() })
     }
 
     /// What an ME gets of the show.

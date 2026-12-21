@@ -14,6 +14,7 @@ pub use laterna_source::{Param, ParamKind, ParamValue};
 use crate::api::answer::Answers;
 use crate::api::command::{BankId, MeId, SceneId, SurfaceView};
 use crate::api::me_view::{MeView, RetryIn};
+use crate::api::music_view::MusicView;
 use crate::api::song_view::{SongFileView, SoundView};
 use crate::api::timeline_view::TimelineView;
 use crate::api::wizard::WizardView;
@@ -42,8 +43,10 @@ pub struct Snapshot {
     pub timelines: Vec<TimelineView>,
     /// the one open in an editor now
     pub edited_timeline: Option<SceneId>,
-    /// the sound files beside the timelines
+    /// the sound files of the timelines and the music player
     pub songs: Arc<Vec<SongFileView>>,
+    /// what the music player does (its playlist and settings: `state`)
+    pub music: MusicView,
     /// where the songs are heard
     pub sound: SoundView,
     /// the last lines of the log
@@ -140,6 +143,9 @@ pub struct BeatPage {
     /// None: no tempo yet
     pub bpm: Option<f64>,
     pub beat: Option<f64>,
+    /// all of it is that of the music player's song
+    #[serde(rename = "fromSong")]
+    pub from_song: bool,
     /// the tempo follows the sound (else only taps)
     pub auto: bool,
     /// how sure the tempo finder is, 0..1

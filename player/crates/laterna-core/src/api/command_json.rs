@@ -5,6 +5,7 @@
 //!   {"me": 0, "dsk": 1, "do": "arm", "scene": "lt/a", "armed": true}  one of its DSKs DskCommand
 //!   {"scene": "led/x", "do": "setValue", "name": "speed", "value": 0.5}  a scene     SceneCommand
 //!   {"timeline": "shows/a", "do": "seek", "at": 60.0}                a timeline  TimelineCommand
+//!   {"do": "chooseSong", "song": 3}                                    the music     MusicCommand
 //!   {"do": "showWindow", "me": 0, "open": true}                        the outputs   OutputCommand
 //!   {"do": "tap"}                                                      the tempo     BeatCommand
 //!   {"do": "select", "scene": "led/x"}                                 the show      ShowCommand
@@ -18,7 +19,7 @@ use serde::ser::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::{json, Map, Value};
 
-use crate::api::command::{BeatCommand, Command, MeCommand, OutputCommand, ShowCommand};
+use crate::api::command::{BeatCommand, Command, MeCommand, MusicCommand, OutputCommand, ShowCommand};
 
 impl Serialize for Command {
     fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
@@ -27,6 +28,7 @@ impl Serialize for Command {
             Command::Me(me, command) => with_target(&[("me", json!(me))], command),
             Command::Scene(scene, command) => with_target(&[("scene", json!(scene))], command),
             Command::Timeline(scene, command) => with_target(&[("timeline", json!(scene))], command),
+            Command::Music(command) => with_target(&[], command),
             Command::Outputs(command) => with_target(&[], command),
             Command::Show(ShowCommand::Beat(command)) => with_target(&[], command),
             Command::Show(command) => with_target(&[], command),
@@ -59,6 +61,9 @@ impl<'de> Deserialize<'de> for Command {
         }
         if let Some(command) = family(&v) {
             return Ok(Command::Scene(target(&v, "scene")?, command.map_err(wrong)?));
+        }
+        if let Some(command) = family::<MusicCommand>(&v) {
+            return Ok(Command::Music(command.map_err(wrong)?));
         }
         if let Some(command) = family::<OutputCommand>(&v) {
             return Ok(Command::Outputs(command.map_err(wrong)?));
@@ -119,6 +124,7 @@ pub enum CommandJson {
         #[ts(flatten)]
         command: TimelineCommand,
     },
+    Music(MusicCommand),
     Outputs(OutputCommand),
     Beat(BeatCommand),
     Show(ShowCommand),

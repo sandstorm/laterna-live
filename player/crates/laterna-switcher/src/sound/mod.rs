@@ -1,5 +1,5 @@
-//! The songs' sound: a thread (`player`) keeps a device's queue filled with what the playing timelines have at the moment
-//! it is heard. The show clock leads: `drift` says how much faster or slower a `voice` plays to stay with it, `playback`
+//! The songs' sound: a thread (`player`) keeps a device's queue filled with what the playing timelines and the music player
+//! have at the moment it is heard. The show clock leads: `drift` says how much faster or slower a `voice` plays to stay with it, `playback`
 //! mixes the voices onto the device's channels and fades where the sound does not go on. A timeline is heard once, on
 //! however many MEs it is, and whether it is on air or not. A device that is not there stops nothing.
 

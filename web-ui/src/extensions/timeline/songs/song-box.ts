@@ -1,7 +1,7 @@
 import type { Song, SongFile } from "../../../generated/index.ts";
 import { classes, html } from "../../../hosts/dom/dom.ts";
 import { barNumber, barsOf } from "../model/songs/beats.ts";
-import { fileName } from "./file-name.ts";
+import { fileName } from "../../../core/sound-files/sound-files.ts";
 import "./song.css";
 
 /** Between two numbers of bars at least (px). */

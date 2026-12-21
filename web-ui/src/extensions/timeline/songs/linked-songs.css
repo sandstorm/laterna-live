@@ -1,0 +1,6 @@
+/* The linked folders in a flyout of the timelines */
+.linked-songs {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 60px);
+}

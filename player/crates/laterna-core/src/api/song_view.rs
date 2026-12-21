@@ -1,4 +1,4 @@
-//! The sound files beside a timeline and the sound outputs, as control surfaces see them.
+//! The sound files of the timelines and the music player, and the sound outputs, as control surfaces see them.
 
 use std::sync::Arc;
 
@@ -9,11 +9,19 @@ use crate::api::command::SceneId;
 /// Waveform peaks a second (`SongFacts::peaks`).
 pub const PEAKS_PER_SECOND: u32 = 50;
 
-/// A sound file in a timeline's folder, or one of a linked folder that the timeline uses.
+/// Who plays a sound file: each knows its files by names of its own.
+#[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Debug)]
+pub enum SongOwner {
+    /// the music player's playlist
+    Music,
+    /// the timeline that is this scene
+    Timeline(SceneId),
+}
+
+/// A sound file in its owner's folder, or one of a linked folder that the owner uses.
 #[derive(Clone, PartialEq, Debug)]
 pub struct SongFileView {
-    /// the timeline
-    pub scene: SceneId,
+    pub owner: SongOwner,
     /// its name as songs have it (`Song::file`)
     pub file: String,
     pub state: SongFileState,
@@ -34,8 +42,30 @@ pub struct SongFacts {
     pub seconds: f64,
     pub channels: usize,
     pub tempo: SongTempo,
+    /// None: it is silent
+    pub loudness: Option<SongLoudness>,
     /// how loud it is, 0..255, `PEAKS_PER_SECOND`
     pub peaks: Arc<Vec<u8>>,
+}
+
+/// How loud a song is as a whole.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct SongLoudness {
+    /// integrated loudness (EBU R 128), LUFS
+    pub integrated: f64,
+    /// its loudest sample, dB (0: as loud as a sample can be)
+    pub peak: f64,
+}
+
+/// What songs are matched to, LUFS (what the streaming services play at).
+pub const TARGET_LOUDNESS: f64 = -14.0;
+
+impl SongLoudness {
+    /// The dB that bring it to `TARGET_LOUDNESS`, or as near as it gets without clipping.
+    pub fn match_gain(&self) -> f64 {
+        let wanted = TARGET_LOUDNESS - self.integrated;
+        wanted.min((-self.peak).max(0.0))
+    }
 }
 
 /// The tempo as found in the file.

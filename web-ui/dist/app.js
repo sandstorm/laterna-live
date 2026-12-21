@@ -84,7 +84,7 @@ function withoutMissing(parts) {
 
 // src/core/show/show.ts
 function isWhole(parts) {
-  return !!(parts.show && parts.controls && parts.live && parts.timelines && parts.sound && parts.log);
+  return !!(parts.show && parts.controls && parts.live && parts.timelines && parts.sound && parts.music && parts.log);
 }
 var Show = class {
   #delivery;
@@ -2334,17 +2334,17 @@ var apc = {
 function rowsOf(me) {
   return [...me.dsks.map((_, k) => `dsk${k + 1}`), "pgm", "pvw"];
 }
-function isDskRow(row3) {
-  return row3.startsWith("dsk");
+function isDskRow(row4) {
+  return row4.startsWith("dsk");
 }
-function dskIndex(row3) {
-  return Number(row3.slice(3)) - 1;
+function dskIndex(row4) {
+  return Number(row4.slice(3)) - 1;
 }
-function rowLabel(row3) {
-  return isDskRow(row3) ? `DSK ${row3.slice(3)}` : row3.toUpperCase();
+function rowLabel(row4) {
+  return isDskRow(row4) ? `DSK ${row4.slice(3)}` : row4.toUpperCase();
 }
-function isVisible(arrangement, me, row3, scene) {
-  const settingRow = row3 === "pgm" ? "pvw" : row3;
+function isVisible(arrangement, me, row4, scene) {
+  const settingRow = row4 === "pgm" ? "pvw" : row4;
   const own = arrangement.buttons[me.name]?.[settingRow]?.[scene.id];
   const forAll = arrangement.buttons["*"]?.[settingRow]?.[scene.id];
   return own ?? forAll ?? isDskRow(settingRow) === (scene.look.role === "key");
@@ -2765,13 +2765,13 @@ function groupsIn(state, bank) {
 function bankName(state, me, n, bank) {
   return state.show.arrangement.banks[me.name]?.names?.[n] || groupsIn(state, bank);
 }
-function setVisible(show2, me, { row: row3, scene, visible }) {
+function setVisible(show2, me, { row: row4, scene, visible }) {
   const { arrangement } = show2.state.show;
   const own = arrangement.banks[me.name];
   const kept2 = { ...own, cols: columnCount(show2.state, me), slots: sceneIdsInBanks(show2.state, me) };
   const banks = own?.slots ? arrangement.banks : { ...arrangement.banks, [me.name]: kept2 };
   const buttons2 = { ...arrangement.buttons[me.name] };
-  for (const each of isDskRow(row3) ? [row3] : ["pvw", "pgm"]) buttons2[each] = { ...buttons2[each], [scene.id]: visible };
+  for (const each of isDskRow(row4) ? [row4] : ["pvw", "pgm"]) buttons2[each] = { ...buttons2[each], [scene.id]: visible };
   saveArrangement(show2, { ...arrangement, banks, buttons: { ...arrangement.buttons, [me.name]: buttons2 } });
 }
 function ownBanks(state, me) {
@@ -2781,7 +2781,7 @@ function ownBanks(state, me) {
 }
 function banksByGroup(state, me, cols) {
   const { arrangement, scenes, groups } = state.show;
-  const hasButton = (i) => rowsOf(me).some((row3) => isVisible(arrangement, me, row3, scenes[i]));
+  const hasButton = (i) => rowsOf(me).some((row4) => isVisible(arrangement, me, row4, scenes[i]));
   const placed3 = groups.flatMap((_, group) => columnsInOrder(state, group)).filter(hasButton);
   return Array.from({ length: BANKS }, (_, k) => placed3.slice(k * cols, (k + 1) * cols));
 }
@@ -2816,10 +2816,10 @@ function withBankName(state, me, n, name) {
 }
 function withReset(state, me) {
   const { arrangement, scenes } = state.show;
-  const shown3 = Object.entries(arrangement.buttons[me.name] ?? {}).map(([row3, ids]) => [row3, Object.fromEntries(Object.entries(ids).filter(([, visible]) => visible))]);
+  const shown3 = Object.entries(arrangement.buttons[me.name] ?? {}).map(([row4, ids]) => [row4, Object.fromEntries(Object.entries(ids).filter(([, visible]) => visible))]);
   const own = Object.fromEntries(shown3);
   const kept2 = { ...arrangement, buttons: { ...arrangement.buttons, [me.name]: own } };
-  const hidden = scenes.filter((scene) => !rowsOf(me).some((row3) => isVisible(kept2, me, row3, scene)));
+  const hidden = scenes.filter((scene) => !rowsOf(me).some((row4) => isVisible(kept2, me, row4, scene)));
   const again = Object.fromEntries(hidden.map((scene) => [scene.id, true]));
   const buttons2 = hidden.length ? { ...own, pvw: { ...own.pvw, ...again }, pgm: { ...own.pgm, ...again } } : own;
   const cols = COLUMN_COUNTS.find((count2) => count2 >= columnCount(state, me) && count2 * BANKS >= scenes.length) ?? COLUMN_COUNTS.at(-1);
@@ -2827,10 +2827,10 @@ function withReset(state, me) {
   return { ...withBanks(state, me, { ...rest, cols }), buttons: { ...arrangement.buttons, [me.name]: buttons2 } };
 }
 function rowsBadge(state, me, scene) {
-  const on = ["pvw", ...rowsOf(me).filter(isDskRow)].filter((row3) => isVisible(state.show.arrangement, me, row3, scene));
+  const on = ["pvw", ...rowsOf(me).filter(isDskRow)].filter((row4) => isVisible(state.show.arrangement, me, row4, scene));
   if (!on.length) return "off";
   if (on.length === 1 && on[0] === "pvw") return "";
-  return on.map((row3) => row3 === "pvw" ? "PGM" : `K${row3.slice(3)}`).join(" ");
+  return on.map((row4) => row4 === "pvw" ? "PGM" : `K${row4.slice(3)}`).join(" ");
 }
 function withBanks({ show: { arrangement } }, me, banks) {
   return { ...arrangement, banks: { ...arrangement.banks, [me.name]: banks } };
@@ -3040,10 +3040,10 @@ var ArrangeView = class {
   }
   /** The rows of the ME a scene can have a button on, to switch them. */
   #rowButtons(me, scene) {
-    return ["pvw", ...rowsOf(me).filter(isDskRow)].map((row3) => {
-      const isOn2 = isVisible(this.#show.state.show.arrangement, me, row3, scene);
-      const toggle = () => setVisible(this.#show, me, { row: row3, scene, visible: !isOn2 });
-      return html2`<button class=${classes("arrange__row-button", isOn2 && "arrange__row-button--on")} onclick=${toggle}>${row3 === "pvw" ? "PGM / PVW" : rowLabel(row3)}</button>`;
+    return ["pvw", ...rowsOf(me).filter(isDskRow)].map((row4) => {
+      const isOn2 = isVisible(this.#show.state.show.arrangement, me, row4, scene);
+      const toggle2 = () => setVisible(this.#show, me, { row: row4, scene, visible: !isOn2 });
+      return html2`<button class=${classes("arrange__row-button", isOn2 && "arrange__row-button--on")} onclick=${toggle2}>${row4 === "pvw" ? "PGM / PVW" : rowLabel(row4)}</button>`;
     });
   }
   /** A bank: a button that shows it, its name, its places. */
@@ -3296,6 +3296,7 @@ function silentVideo() {
 
 // src/extensions/beat/model/beat-words.ts
 function tempoInWords(beat2) {
+  if (beat2.fromSong) return "from the song";
   if (!beat2.auto) return "set by hand (TAP or typed): “auto” follows the sound again";
   if (!beat2.input) return "choose a sound input below, or TAP";
   if (hearsNothing(beat2)) return "no sound to follow";
@@ -3449,9 +3450,9 @@ function textLine(name, text) {
   return { element, show: (beat2) => void (element.textContent = text(beat2)) };
 }
 function levelBars() {
-  const bars = BANDS2.map(() => html2`<i class="beat-panel__band-level"></i>`);
-  const element = html2`<div class="beat-panel__bands">${BANDS2.map((band, k) => html2`<span class="beat-panel__band">${bars[k]}<b class="beat-panel__band-name">${band}</b></span>`)}</div>`;
-  const show2 = (beat2) => bars.forEach((bar, k) => bar.style.height = `${Math.round(beat2.levels[k] * 100)}%`);
+  const bars2 = BANDS2.map(() => html2`<i class="beat-panel__band-level"></i>`);
+  const element = html2`<div class="beat-panel__bands">${BANDS2.map((band, k) => html2`<span class="beat-panel__band">${bars2[k]}<b class="beat-panel__band-name">${band}</b></span>`)}</div>`;
+  const show2 = (beat2) => bars2.forEach((bar, k) => bar.style.height = `${Math.round(beat2.levels[k] * 100)}%`);
   return { element, show: show2 };
 }
 function inputMenus(send) {
@@ -3528,7 +3529,7 @@ function beatButton() {
   const show2 = (now) => {
     clock.tell(now, performance.now());
     tempo.textContent = now.bpm == null ? "–" : now.bpm.toFixed(1);
-    tempo.classList.toggle("beat-button__tempo--deaf", now.auto && hearsNothing(now));
+    tempo.classList.toggle("beat-button__tempo--deaf", now.auto && !now.fromSong && hearsNothing(now));
     [...levels.children].forEach((bar, k) => bar.style.height = `${Math.round(now.levels[k] * 100)}%`);
   };
   let frame = 0;
@@ -3995,21 +3996,21 @@ var BankScroller = class {
 };
 
 // src/extensions/grid/scene-button.ts
-function sceneButton(show2, { scene, row: row3 }) {
+function sceneButton(show2, { scene, row: row4 }) {
   const name = nameOf(show2.state, scene.id);
-  const picture = row3 === "pvw" ? scene.thumbnail : null;
+  const picture = row4 === "pvw" ? scene.thumbnail : null;
   const press = () => {
-    if (isDskRow(row3)) show2.send(armed(show2, dskIndex(row3), scene.id));
-    else show2.sendToMe({ do: row3 === "pgm" ? "program" : "cue", scene: scene.id });
+    if (isDskRow(row4)) show2.send(armed(show2, dskIndex(row4), scene.id));
+    else show2.sendToMe({ do: row4 === "pgm" ? "program" : "cue", scene: scene.id });
     selectPressed(show2, scene.id);
   };
-  const look = isDskRow(row3) ? "key" : row3;
+  const look = isDskRow(row4) ? "key" : row4;
   return html2`<button class=${classes("scene-button", `scene-button--${look}`, picture && "scene-button--picture")} style=${picture ? `background-image: url("${picture}");` : null}
-      title=${name} data-id=${scene.id} data-row=${row3} onclick=${press}>
+      title=${name} data-id=${scene.id} data-row=${row4} onclick=${press}>
     ${topLine(scene)}
     ${scene.kind === "timeline" ? timelineSign() : null}
-    ${row3 !== "pgm" ? html2`<span class="scene-button__name">${name}</span>` : null}
-    ${isDskRow(row3) ? halves(show2, scene, dskIndex(row3)) : null}
+    ${row4 !== "pgm" ? html2`<span class="scene-button__name">${name}</span>` : null}
+    ${isDskRow(row4) ? halves(show2, scene, dskIndex(row4)) : null}
   </button>`;
 }
 function selButton(show2, scene) {
@@ -4096,21 +4097,21 @@ var GridView = class {
   #cells(me, bank) {
     const { arrangement, scenes } = this.#show.state.show;
     const cells = bank.map((i) => i === null ? html2`<div></div>` : selButton(this.#show, scenes[i]));
-    for (const row3 of lines(me)) {
+    for (const row4 of lines(me)) {
       for (const i of bank) {
-        if (row3 === null) cells.push(html2`<div></div>`);
-        else if (i === null || !isVisible(arrangement, me, row3, scenes[i])) cells.push(html2`<div class="grid__cell"><div class="grid__empty"></div></div>`);
-        else cells.push(html2`<div class="grid__cell">${sceneButton(this.#show, { scene: scenes[i], row: row3 })}</div>`);
+        if (row4 === null) cells.push(html2`<div></div>`);
+        else if (i === null || !isVisible(arrangement, me, row4, scenes[i])) cells.push(html2`<div class="grid__cell"><div class="grid__empty"></div></div>`);
+        else cells.push(html2`<div class="grid__cell">${sceneButton(this.#show, { scene: scenes[i], row: row4 })}</div>`);
       }
     }
     return cells;
   }
 };
 function lines(me) {
-  return rowsOf(me).flatMap((row3) => row3 === "pgm" && me.dsks.length ? [null, row3] : [row3]);
+  return rowsOf(me).flatMap((row4) => row4 === "pgm" && me.dsks.length ? [null, row4] : [row4]);
 }
 function labels(me) {
-  const rows = lines(me).map((row3) => row3 === null ? html2`<div></div>` : html2`<div class="grid__label" data-stretches>${rowLabel(row3)}</div>`);
+  const rows = lines(me).map((row4) => row4 === null ? html2`<div></div>` : html2`<div class="grid__label" data-stretches>${rowLabel(row4)}</div>`);
   return [html2`<div class="grid__label">BANK</div>`, html2`<div class="grid__rule"></div>`, html2`<div class="grid__label grid__label--sel">SEL</div>`, ...rows];
 }
 
@@ -4140,12 +4141,12 @@ function showTally(grid2, show2) {
   const me = show2.activeMe;
   for (const button3 of grid2.querySelectorAll(".sel-button")) showSel(button3, show2, me);
   for (const button3 of grid2.querySelectorAll(".scene-button")) {
-    const { id, row: row3 } = button3.dataset;
-    if (row3 === "pgm") button3.classList.toggle("scene-button--on", id === me.program?.scene);
-    else if (row3 === "pvw") {
+    const { id, row: row4 } = button3.dataset;
+    if (row4 === "pgm") button3.classList.toggle("scene-button--on", id === me.program?.scene);
+    else if (row4 === "pvw") {
       button3.classList.toggle("scene-button--on", id === me.preview?.scene);
       button3.classList.toggle("scene-button--mixing", me.transitionPosition != null);
-    } else showDsk(button3, me, dskIndex(row3));
+    } else showDsk(button3, me, dskIndex(row4));
   }
 }
 function showSel(button3, { state }, me) {
@@ -4243,7 +4244,7 @@ var HINT = "a dropped frame: the display had no new picture, the one before it s
 function droppedFrames(me) {
   const { recent, dropped, paceMs } = me.health;
   const full = Math.max(1, 200 / (paceMs || 20));
-  const bars = recent.flatMap((drops, i) => {
+  const bars2 = recent.flatMap((drops, i) => {
     if (!drops) return [];
     const height = Math.max(6, Math.min(1, drops / full) * 28);
     const bar = svg2`<rect x=${i * 4} width="3" y=${30 - height} height=${height} rx="1" fill=${drops < full / 2 ? FEW : MANY} />`;
@@ -4252,7 +4253,7 @@ function droppedFrames(me) {
   return sparkline({
     title: "Dropped frames · last minute",
     hint: HINT,
-    marks: [svg2`<line x1="0" x2="240" y1="29" y2="29" stroke="#3a3a3a" />`, ...bars],
+    marks: [svg2`<line x1="0" x2="240" y1="29" y2="29" stroke="#3a3a3a" />`, ...bars2],
     value: verdict(me),
     note: dropped ? `${dropped} dropped` : "none dropped"
   });
@@ -4287,7 +4288,7 @@ var LoadHistory = class {
 function recentMean(past) {
   const last = past.slice(-5);
   if (!last.length) return null;
-  const mean = (of) => last.reduce((sum, second) => sum + of(second), 0) / last.length;
+  const mean = (of2) => last.reduce((sum, second) => sum + of2(second), 0) / last.length;
   return { used: mean((second) => second.used), gpu: [mean(({ gpu }) => gpu[0]), mean(({ gpu }) => gpu[1]), mean(({ gpu }) => gpu[2])] };
 }
 function beyondGpu(past) {
@@ -4537,6 +4538,44 @@ var mes = {
   }
 };
 
+// src/core/peaks/peaks.ts
+var RETRY_MS = 2e3;
+var Peaks = class {
+  #fetch;
+  #changed = new EventEmitter();
+  #known = /* @__PURE__ */ new Map();
+  constructor(fetch2) {
+    this.#fetch = fetch2;
+  }
+  /** After a waveform came in. */
+  onDidChange = this.#changed.event;
+  /** The waveform of a `file` of the timeline `scene`, or of the music player (null: not here yet; it is asked for). */
+  of(scene, { file, seconds }) {
+    if (seconds === null) return null;
+    const key = JSON.stringify([scene, file, seconds]);
+    if (!this.#known.has(key)) void this.#load(key, scene, file);
+    return this.#known.get(key) ?? null;
+  }
+  async #load(key, scene, file) {
+    this.#known.set(key, null);
+    try {
+      this.#known.set(key, await this.#fetch(scene, file));
+      this.#changed.fire();
+    } catch {
+      setTimeout(() => this.#known.delete(key), RETRY_MS);
+    }
+  }
+};
+
+// src/core/sound-files/sound-files.ts
+var SOUND = /\.(wav|aiff?|mp3|flac|m4a|aac|ogg)$/i;
+function isSoundFile(name) {
+  return SOUND.test(name);
+}
+function fileName(file) {
+  return file.replace(/^.*\//, "").replace(/\.[^.]+$/, "");
+}
+
 // src/hosts/dialog/dialog.ts
 function openDialog(host, content, name = "") {
   const dialog = html2`<dialog class=${`dialog ${name}`.trim()}>${content}</dialog>`;
@@ -4562,6 +4601,608 @@ function confirmInterruption(host, { question, effects, onAir, confirm }) {
     </div>`);
     dialog.addEventListener("close", () => answer(false));
   });
+}
+
+// src/hosts/linked-folders/search.ts
+var MOST = 200;
+function found(folders, typed) {
+  const words = plain(typed).split(/\s+/).filter(Boolean);
+  const all = folders.map((folder) => ({ folder, files: (folder.files ?? []).filter((file) => words.every((word) => plain(file).includes(word))) }));
+  let room = MOST;
+  const shown3 = all.map(({ folder, files: files2 }) => {
+    const some = files2.slice(0, room);
+    room -= some.length;
+    return { folder, files: some };
+  });
+  const count2 = all.reduce((sum, { files: files2 }) => sum + files2.length, 0);
+  return { shown: shown3, more: Math.max(0, count2 - MOST) };
+}
+function plain(text) {
+  return text.normalize("NFD").replace(new RegExp("\\p{M}", "gu"), "").toLowerCase();
+}
+
+// src/hosts/linked-folders/linked-folders.ts
+var folderServer = {
+  folders: () => getJson("/api/song-folders"),
+  link: (folder) => postJson("/api/song-folders", folder)
+};
+var LinkedFolders = class {
+  #ports;
+  #list = html2`<div class="linked-folders__list"></div>`;
+  #search;
+  element;
+  #folders = [];
+  /** The folders' names as they were asked about last. */
+  #asked = "";
+  constructor(ports) {
+    this.#ports = ports;
+    this.#search = html2`<input class="field linked-folders__field" type="search" placeholder="search" aria-label="search the linked folders" autocapitalize="off" autocorrect="off" spellcheck="false" oninput=${() => this.#draw()}>`;
+    const typed = html2`<input class="field linked-folders__field" placeholder="~/Music/set" aria-label="folder to link" autocapitalize="off" autocorrect="off" spellcheck="false">`;
+    const link = () => void this.#link(typed);
+    typed.addEventListener("keydown", (event) => event.key === "Enter" && link());
+    this.element = html2`<div class="linked-folders">
+      ${this.#search}${this.#list}
+      <div class="linked-folders__link">${typed}<button class="linked-folders__button" onclick=${link}>link folder</button></div>
+    </div>`;
+  }
+  /** Whether any folder is linked. */
+  get isAny() {
+    return this.#names.length > 0;
+  }
+  /** It is seen from now on: reads the folders again, without a search. */
+  async open() {
+    this.#search.value = "";
+    this.#draw();
+    await this.#load();
+  }
+  focusSearch() {
+    if (this.isAny && this.element.isConnected) this.#search.focus({ preventScroll: true });
+  }
+  /** After the show's state changed: a folder may have been linked or unlinked. */
+  follow() {
+    if (this.element.isConnected && this.#asked !== JSON.stringify(this.#names)) void this.#load();
+  }
+  get #names() {
+    return this.#ports.show.state.sound.folders;
+  }
+  async #load() {
+    const asked = JSON.stringify(this.#names);
+    this.#asked = asked;
+    try {
+      const folders = await this.#ports.server.folders();
+      if (this.#asked !== asked) return;
+      this.#folders = folders;
+      this.#draw();
+    } catch (error) {
+      this.#say(error);
+    }
+  }
+  async #link(field) {
+    if (!field.value.trim()) return;
+    try {
+      const { ok, error } = await this.#ports.server.link(field.value);
+      if (ok) field.value = "";
+      else this.#say(error);
+    } catch (error) {
+      this.#say(error);
+    }
+  }
+  #say(error) {
+    this.#ports.say(`linked folders: ${error instanceof Error ? error.message : error}`);
+  }
+  #draw() {
+    const { shown: shown3, more } = found(this.#folders, this.#search.value);
+    this.#search.hidden = !this.#folders.some(({ files: files2 }) => files2?.length);
+    morphChildren(this.#list, [
+      ...shown3.flatMap(({ folder, files: files2 }) => [this.#head(folder), ...files2.map((file) => this.#row(folder, file))]),
+      ...more ? [html2`<div class="linked-folders__more">+ ${more}</div>`] : []
+    ]);
+  }
+  #head(folder) {
+    const look = classes("linked-folders__head", !folder.files && "linked-folders__head--missing");
+    return html2`<div class=${look}>
+      <div class="linked-folders__folder"><b>${folder.name}</b> <span class="linked-folders__path">${folder.files ? folder.path : `not found: ${folder.path}`}</span></div>
+      <button class="linked-folders__button" aria-label=${`unlink ${folder.name}`} onclick=${() => void this.#unlink(folder)}>unlink</button>
+    </div>`;
+  }
+  #row(folder, file) {
+    const below = file.includes("/") ? file.slice(0, file.lastIndexOf("/")) : "";
+    return html2`<button class="linked-folders__row" onclick=${() => this.#ports.choose(`${folder.name}/${file}`)}>
+      <span class="linked-folders__name">${fileName(file)}</span><span class="linked-folders__path">${below}</span>
+    </button>`;
+  }
+  async #unlink(folder) {
+    if (folder.used.length && !await confirmInterruption(this.element, this.#unlinking(folder))) return;
+    this.#ports.show.send({ do: "unlinkSongFolder", name: folder.name });
+  }
+  #unlinking({ name, used }) {
+    const { show: show2, timelines } = this.#ports.show.state;
+    const onAir = timelines.filter((timeline2) => timeline2.onAir).map(({ scene }) => show2.scenes.find(({ id }) => id === scene)?.name ?? scene);
+    return { question: `Unlink ${name}?`, effects: [`Its songs are no longer heard in ${used.join(", ")}.`], onAir: used.filter((timeline2) => onAir.includes(timeline2)), confirm: "unlink" };
+  }
+};
+
+// src/hosts/sound-files/sound-files.ts
+function soundFilePicker(picked) {
+  const changed = () => {
+    const files2 = [...picker.files ?? []];
+    picker.value = "";
+    picked(files2);
+  };
+  const picker = html2`<input type="file" accept="audio/*,.wav,.aif,.aiff,.mp3,.flac,.m4a,.aac,.ogg" multiple hidden onchange=${changed}>`;
+  return picker;
+}
+async function sendSoundFile(scene, file) {
+  const response = await fetch(`/api/song?${of(scene)}name=${encodeURIComponent(file.name)}`, { method: "POST", body: file });
+  const reply = await response.json();
+  if (!reply.ok || !reply.value) throw new Error(reply.error ?? "the show did not take it");
+  return reply.value;
+}
+async function fetchPeaks(scene, file) {
+  const response = await fetch(`/api/song/peaks?${of(scene)}file=${encodeURIComponent(file)}`);
+  if (!response.ok) throw new Error(`${file}: no waveform`);
+  return new Uint8Array(await response.arrayBuffer());
+}
+function of(scene) {
+  return scene === null ? "" : `scene=${encodeURIComponent(scene)}&`;
+}
+function onSoundFilesDropped(element, { light, take, say }) {
+  const hasFiles = ({ dataTransfer }) => !!dataTransfer?.types.includes("Files");
+  element.addEventListener("dragover", (event) => {
+    if (!hasFiles(event)) return;
+    event.preventDefault();
+    light(true);
+  });
+  element.addEventListener("dragleave", ({ relatedTarget }) => {
+    if (!element.contains(relatedTarget)) light(false);
+  });
+  element.addEventListener("drop", (event) => {
+    if (!hasFiles(event)) return;
+    event.preventDefault();
+    light(false);
+    const files2 = [...event.dataTransfer.files];
+    const others2 = files2.filter(({ name }) => !isSoundFile(name));
+    if (others2.length) say(`not a sound file: ${others2.map(({ name }) => name).join(", ")}`);
+    take(files2.filter(({ name }) => isSoundFile(name)), event);
+  });
+}
+
+// src/extensions/music-player/add-songs.ts
+var AddSongs = class {
+  #ports;
+  #folders;
+  #button;
+  element;
+  constructor(ports) {
+    this.#ports = ports;
+    this.#folders = new LinkedFolders({ ...ports, choose: (file) => this.#add([file]) });
+    const picker = soundFilePicker((files2) => void this.upload(files2));
+    this.#button = html2`<button class="add-songs__upload" onclick=${() => picker.click()}>upload</button>`;
+    this.element = html2`<div class="add-songs" hidden>${this.#button}${picker}${this.#folders.element}</div>`;
+  }
+  say(message) {
+    this.#ports.say(message);
+  }
+  /** Opens it, or closes it. */
+  toggle() {
+    this.element.hidden = !this.element.hidden;
+    if (!this.element.hidden) void this.#folders.open().then(() => this.#folders.focusSearch());
+  }
+  /** After the show's state changed. */
+  follow() {
+    if (!this.element.hidden) this.#folders.follow();
+  }
+  /** `files` into the show's folder of music and to the end of the playlist, each as soon as it is there. */
+  async upload(files2) {
+    this.#button.disabled = true;
+    this.#button.textContent = "uploading…";
+    try {
+      for (const file of files2) this.#add([await (this.#ports.send ?? sendSoundFile)(null, file)]);
+    } catch (error) {
+      this.#ports.say(`upload: ${error instanceof Error ? error.message : error}`);
+    }
+    this.#button.disabled = false;
+    this.#button.textContent = "upload";
+  }
+  #add(files2) {
+    this.#ports.show.send({ do: "addSongs", files: files2 });
+  }
+};
+
+// src/extensions/music-player/model/music-clock.ts
+function isRunning({ state }) {
+  return state !== "stopped";
+}
+var MusicClock = class {
+  #last = null;
+  #at = 0;
+  /** `music`: as the show sent it, at `now` (ms). */
+  tell(music, now) {
+    if (music === this.#last) return;
+    this.#last = music;
+    this.#at = now;
+  }
+  /** Seconds in the current song. */
+  position(now) {
+    if (!this.#last) return 0;
+    const { state, position } = this.#last;
+    const goesOn = state === "playing" || state === "fadingOut";
+    const at = position + (goesOn ? (now - this.#at) / 1e3 : 0);
+    return Math.min(Math.max(0, at), currentSong(this.#last)?.seconds ?? Infinity);
+  }
+};
+function currentSong({ songs, current }) {
+  return songs.find(({ id }) => id === current);
+}
+
+// src/extensions/music-player/model/playlist.ts
+function clockText(seconds) {
+  const whole = Math.floor(seconds);
+  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
+}
+function gainText(gain) {
+  const whole = Math.round(gain);
+  return `${whole > 0 ? "+" : whole < 0 ? "−" : "±"}${Math.abs(whole)} dB`;
+}
+function movedTo(songs, song, to) {
+  const others2 = songs.filter(({ id }) => id !== song);
+  const moved2 = songs.filter(({ id }) => id === song);
+  return [...others2.slice(0, to), ...moved2, ...others2.slice(to)];
+}
+function songAfter(songs, song) {
+  return songs[songs.findIndex(({ id }) => id === song) + 1]?.id ?? null;
+}
+
+// src/extensions/music-player/music-button.ts
+var MusicButton = class {
+  #title = html2`<span class="music-button__title"></span>`;
+  #left = html2`<span class="music-button__left"></span>`;
+  #progress = html2`<i class="music-button__progress"></i>`;
+  #play;
+  opener;
+  element;
+  #isRunning = false;
+  constructor(send, open2) {
+    this.#play = html2`<button class="music-button__play" onclick=${() => send({ do: this.#isRunning ? "pauseMusic" : "playMusic" })}></button>`;
+    this.opener = html2`<button class="music-button__song opens" aria-label="music" onclick=${open2}>${this.#title}${this.#left}${this.#progress}</button>`;
+    this.element = html2`<div class="music-button">${this.#play}${this.opener}</div>`;
+  }
+  draw(music) {
+    const song = currentSong(music);
+    this.#isRunning = isRunning(music);
+    showPlaying(this.#play, this.#isRunning);
+    this.#play.disabled = !song;
+    this.#title.textContent = song ? fileName(song.file) : "music";
+    this.element.classList.toggle("music-button--playing", this.#isRunning);
+  }
+  showPosition(music, position) {
+    const seconds = currentSong(music)?.seconds;
+    this.#left.textContent = seconds ? `-${clockText(seconds - position)}` : "";
+    this.#progress.style.transform = `scaleX(${seconds ? position / seconds : 0})`;
+  }
+};
+function showPlaying(button3, running) {
+  button3.textContent = running ? "❚❚" : "▶";
+  button3.ariaLabel = running ? "Pause" : "Play";
+}
+
+// src/hosts/pointer-drag/pointer-drag.ts
+var CLICK_PX = 4;
+function followPointer(down, holder, drag) {
+  let isDrag = false;
+  const listening = new AbortController();
+  const onMove = (event) => {
+    if (event.pointerId !== down.pointerId) return;
+    if (!isDrag) {
+      if (Math.hypot(event.clientX - down.clientX, event.clientY - down.clientY) < CLICK_PX) return;
+      isDrag = true;
+      if (event.isTrusted) holder.setPointerCapture(event.pointerId);
+    }
+    drag.move(event);
+  };
+  const onEnd = (event) => {
+    if (event.pointerId !== down.pointerId) return;
+    listening.abort();
+    drag.done({ isDrag, isKept: event.type === "pointerup" });
+  };
+  const onSecondFinger = (event) => {
+    if (event.pointerType !== "touch" || event.pointerId === down.pointerId) return;
+    listening.abort();
+    drag.done({ isDrag: true, isKept: false });
+  };
+  const { signal } = listening;
+  addEventListener("pointerdown", onSecondFinger, { signal, capture: true });
+  addEventListener("pointermove", onMove, { signal });
+  addEventListener("pointerup", onEnd, { signal });
+  addEventListener("pointercancel", onEnd, { signal });
+}
+
+// src/extensions/music-player/playlist-view.ts
+var EDGE = 30;
+var SCROLL = 10;
+var PlaylistView = class {
+  element = html2`<div class="playlist"></div>`;
+  #send;
+  #music = null;
+  /** The order while a song is dragged, and until the show has it. */
+  #order = null;
+  #dragged = null;
+  constructor(send) {
+    this.#send = send;
+  }
+  draw(music) {
+    if (this.#dragged === null && music !== this.#music) this.#order = null;
+    this.#music = music;
+    morphChildren(this.element, (this.#order ?? music.songs).map((song) => this.#row(song, music)));
+  }
+  #row(song, music) {
+    const { id, file, error } = song;
+    const plays = id === music.current && isRunning(music);
+    const look = classes(
+      "playlist__song",
+      id === music.current && (plays ? "playlist__song--playing" : "playlist__song--current"),
+      id === music.next && !plays && "playlist__song--next",
+      error && "playlist__song--failed",
+      id === this.#dragged && "playlist__song--dragged"
+    );
+    const name = fileName(file);
+    return html2`<div class=${look}>
+      <span class="playlist__grip" onpointerdown=${(event) => this.#drag(event, id)}>≡</span>
+      <button class="playlist__name" title=${error} onclick=${() => this.#send({ do: "chooseSong", song: id })}>${name}</button>
+      <span class="playlist__facts">${facts(song, music)}</span>
+      <button class="playlist__remove" aria-label=${`remove ${name}`} disabled=${plays} onclick=${() => this.#send({ do: "dropSong", song: id })}>✕</button>
+    </div>`;
+  }
+  #drag(down, song) {
+    down.preventDefault();
+    const songs = this.#music?.songs ?? [];
+    this.#dragged = song;
+    followPointer(down, this.element, {
+      move: ({ clientY }) => {
+        this.#scroll(clientY);
+        const to = this.#placeAt(clientY);
+        if (to < 0) return;
+        this.#order = movedTo(songs, song, to);
+        this.draw(this.#music);
+      },
+      done: ({ isDrag, isKept }) => {
+        this.#dragged = null;
+        const isMoved = isDrag && isKept && this.#order !== null;
+        if (isMoved) this.#send({ do: "moveSong", song, before: songAfter(this.#order, song) });
+        else this.#order = null;
+        this.draw(this.#music);
+      }
+    });
+  }
+  /** The place in the list at the height `y` of the page; -1: beside it. */
+  #placeAt(y) {
+    return [...this.element.children].findIndex((row4) => {
+      const { top, bottom } = row4.getBoundingClientRect();
+      return y >= top && y < bottom;
+    });
+  }
+  #scroll(y) {
+    const { top, bottom } = this.element.getBoundingClientRect();
+    if (y < top + EDGE) this.element.scrollTop -= SCROLL;
+    if (y > bottom - EDGE) this.element.scrollTop += SCROLL;
+  }
+};
+function facts({ error, seconds, gain }, { matchLoudness }) {
+  if (error) return "cannot be read";
+  if (seconds === null) return "…";
+  const matched = matchLoudness && gain !== null ? html2`<span class="playlist__gain">${gainText(gain)}</span>` : null;
+  return [matched, html2`<span class="playlist__length">${clockText(seconds)}</span>`];
+}
+
+// src/extensions/music-player/model/overview.ts
+function overview(peaks, count2) {
+  const parts = Array.from({ length: count2 }, (_, k) => {
+    const from2 = Math.floor(k * peaks.length / count2);
+    const part = peaks.subarray(from2, Math.max(from2 + 1, Math.floor((k + 1) * peaks.length / count2)));
+    return part.reduce((sum, peak) => sum + peak, 0) / (part.length || 1);
+  });
+  const loudest = Math.max(1, ...parts);
+  return parts.map((part) => part / loudest);
+}
+
+// src/extensions/music-player/song-wave.ts
+var BARS = 160;
+var SongWave = class {
+  #all = html2`<div class="song-wave__all"></div>`;
+  #played = html2`<div class="song-wave__played"></div>`;
+  element;
+  #peaks;
+  #shown = null;
+  #seconds = null;
+  constructor(send, peaks) {
+    this.#peaks = peaks;
+    const seek = ({ clientX }) => {
+      const { left, width } = this.element.getBoundingClientRect();
+      if (this.#seconds !== null) send({ do: "seekMusic", at: clamp01((clientX - left) / width) * this.#seconds });
+    };
+    this.element = html2`<div class="song-wave" onclick=${seek}>${this.#all}${this.#played}<i class="song-wave__here"></i></div>`;
+  }
+  draw(music) {
+    const song = currentSong(music);
+    this.#seconds = song?.seconds ?? null;
+    const peaks = song ? this.#peaks.of(null, song) : null;
+    if (peaks === this.#shown) return;
+    this.#shown = peaks;
+    for (const part of [this.#all, this.#played]) part.replaceChildren(...peaks ? [bars(peaks)] : []);
+  }
+  showPosition(position) {
+    this.element.style.setProperty("--at", String(this.#seconds ? position / this.#seconds : 0));
+  }
+};
+function bars(peaks) {
+  const lines2 = overview(peaks, BARS).map((loud, k) => {
+    const half = Math.max(0.01, loud * 0.48);
+    return `M${k + 0.5} ${(0.5 - half).toFixed(3)}V${(0.5 + half).toFixed(3)}`;
+  });
+  return svg2`<svg class="song-wave__bars" preserveAspectRatio="none" viewBox=${`0 0 ${BARS} 1`}><path d=${lines2.join("")}></path></svg>`;
+}
+
+// src/extensions/music-player/music-panel.ts
+var MusicPanel = class {
+  #show;
+  #send;
+  #adding;
+  #title = html2`<h3 class="music-panel__title"></h3>`;
+  #time = html2`<span class="music-panel__time"></span>`;
+  #wave;
+  #transport = html2`<div class="music-panel__transport"></div>`;
+  #held = html2`<div class="music-panel__held"></div>`;
+  #volume;
+  #settings = html2`<div class="music-panel__settings"></div>`;
+  #add;
+  #playlist;
+  element;
+  constructor({ show: show2, send, adding, peaks }) {
+    this.#show = show2;
+    this.#send = send;
+    this.#adding = adding;
+    this.#wave = new SongWave(send, peaks);
+    this.#volume = volumeRow((volume) => show2.sendSoon("music volume", { do: "setMusicVolume", volume }));
+    this.#playlist = new PlaylistView(send);
+    const toggle2 = () => {
+      adding.toggle();
+      this.#add.classList.toggle("opens--open", !adding.element.hidden);
+    };
+    this.#add = html2`<button class="music-panel__add opens" onclick=${toggle2}>＋ song</button>`;
+    this.element = html2`<div class="music-panel">
+      <section class="music-panel__player">
+        <div class="music-panel__song">${this.#title}${this.#time}</div>
+        ${this.#wave.element}${this.#transport}${this.#held}${this.#volume.element}${this.#settings}
+      </section>
+      <section class="music-panel__list">
+        <div class="music-panel__head"><h4>Playlist</h4>${this.#add}</div>
+        ${adding.element}${this.#playlist.element}
+      </section>
+    </div>`;
+    onSoundFilesDropped(this.element, {
+      light: (on) => this.element.classList.toggle("music-panel--takes-files", on),
+      take: (files2) => void adding.upload(files2),
+      say: (message) => adding.say(message)
+    });
+  }
+  draw() {
+    const { state } = this.#show;
+    const { music } = state;
+    const song = currentSong(music);
+    this.#title.textContent = song ? fileName(song.file) : "no song";
+    this.#held.textContent = music.heldBy ? `${nameOf(state, music.heldBy)} is on air with its songs` : "";
+    this.#wave.draw(music);
+    morphChildren(this.#transport, this.#buttons(music));
+    this.#volume.show(music.volume);
+    morphChildren(this.#settings, this.#rows(state));
+    this.#adding.follow();
+    this.#playlist.draw(music);
+  }
+  showPosition(music, position) {
+    const seconds = currentSong(music)?.seconds;
+    this.#time.textContent = seconds ? `${clockText(position)} / ${clockText(seconds)}` : "";
+    this.#wave.showPosition(position);
+  }
+  #buttons(music) {
+    const running = isRunning(music);
+    const isFading = music.state === "fadingOut";
+    const play = html2`<button class=${classes("music-panel__button", running && "music-panel__button--playing")} disabled=${!currentSong(music)} onclick=${() => this.#send({ do: running ? "pauseMusic" : "playMusic" })}></button>`;
+    showPlaying(play, running);
+    return [
+      play,
+      html2`<button class="music-panel__button" disabled=${music.next === null} onclick=${() => this.#send({ do: "nextSong" })}>next ⏭</button>`,
+      html2`<button class=${classes("music-panel__button", isFading && "music-panel__button--fading")} disabled=${!running || isFading} onclick=${() => this.#send({ do: "fadeOutMusic" })}>fade out</button>`
+    ];
+  }
+  #rows({ music, sound }) {
+    const send = this.#send;
+    const heard = new Set(music.outputs);
+    const outputs = sound.settings.outputs.map(({ id, name }) => {
+      const others2 = music.outputs.filter((other) => other !== id);
+      return toggle(name, heard.has(id), (on) => send({ do: "setMusicOutputs", outputs: on ? [...others2, id] : others2 }));
+    });
+    return [
+      row("after song", segmented([["keepGoing", "keep going"], ["stop", "stop"]], music.afterSong, (after) => send({ do: "setAfterSong", after }))),
+      row("loudness", toggle("match songs", music.matchLoudness, (on) => send({ do: "matchLoudness", on }))),
+      row("outputs", outputs.length ? html2`<div class="music-panel__outputs">${outputs}</div>` : html2`<span>none</span>`)
+    ];
+  }
+};
+function row(name, content) {
+  return html2`<div class="music-panel__row"><span class="music-panel__label">${name}</span>${content}</div>`;
+}
+function toggle(name, isOn2, set) {
+  return html2`<button class=${classes("segmented__button", isOn2 && "segmented__button--chosen")} aria-pressed=${String(isOn2)} onclick=${() => set(!isOn2)}>${name}</button>`;
+}
+function volumeRow(set) {
+  const label = html2`<b class="music-panel__percent"></b>`;
+  const draw = () => {
+    label.textContent = `${range.value} %`;
+    fillTrack(range);
+  };
+  let isHeld = false;
+  const slide = () => {
+    draw();
+    set(Number(range.value) / 100);
+  };
+  const range = html2`<input class="music-panel__volume" type="range" min="0" max="100" aria-label="volume" oninput=${slide} onpointerdown=${() => isHeld = true}>`;
+  for (const end of ["pointerup", "pointercancel"]) addEventListener(end, () => isHeld = false);
+  const show2 = (volume) => {
+    if (isHeld) return;
+    range.value = String(Math.round(volume * 100));
+    draw();
+  };
+  return { element: row("volume", html2`<div class="music-panel__slider">${range}${label}</div>`), show: show2 };
+}
+
+// src/extensions/music-player/music-player.ts
+var TICK_MS = 200;
+var musicPlayer = {
+  id: "music-player",
+  activate(context) {
+    const { show: show2, window: window3, subscriptions } = context;
+    const clock = new MusicClock();
+    const peaks = new Peaks(fetchPeaks);
+    const send = playing(context);
+    const say = (message) => window3.showMessage(message);
+    const adding = new AddSongs({ show: show2, server: folderServer, say });
+    const panel = new MusicPanel({ show: show2, send, adding, peaks });
+    const button3 = new MusicButton(send, () => {
+      const flyout = window3.openFlyout(button3.opener, panel.element);
+      if (!flyout) return;
+      draw();
+      flyout.place();
+    });
+    const tick = () => {
+      const { music } = show2.state;
+      const position = clock.position(performance.now());
+      button3.showPosition(music, position);
+      if (panel.element.isConnected) panel.showPosition(music, position);
+    };
+    const draw = () => {
+      const { music } = show2.state;
+      clock.tell(music, performance.now());
+      button3.draw(music);
+      if (panel.element.isConnected) panel.draw();
+      tick();
+    };
+    onSoundFilesDropped(button3.element, { light: (on) => button3.element.classList.toggle("music-button--takes-files", on), take: (files2) => void adding.upload(files2), say });
+    const ticking = setInterval(() => isRunning(show2.state.music) && tick(), TICK_MS);
+    subscriptions.push(
+      window3.addTo("topbar", button3.element, 15),
+      show2.onDidChange(["music", "sound", "show"], draw),
+      peaks.onDidChange(draw),
+      new Disposable(() => clearInterval(ticking))
+    );
+    draw();
+  }
+};
+function playing({ show: show2, window: window3 }) {
+  return (command) => {
+    const { heldBy } = show2.state.music;
+    if (command.do === "playMusic" && heldBy) window3.showMessage(`${nameOf(show2.state, heldBy)} is on air with its songs`);
+    else show2.send(command);
+  };
 }
 
 // src/extensions/routing/model/outputs/decklink.ts
@@ -4851,7 +5492,7 @@ function outputChanges(was, route, info) {
   if (was.open !== route.open) return [`${name}: ${route.open ? `on, shows ${shows(route, info)}` : "off"}`];
   const renamed = was.name === route.name ? [] : [`${ownTitle(route, info).name}: ${route.name ? `called “${route.name}”` : "without a name"}`];
   if (sameRoute({ ...was, name: void 0 }, { ...route, name: void 0 })) return renamed;
-  const sides = [fedWith, (of) => of.window ? placeOf2(of.window, info) : "", signalOf, sectionOf].map((words) => [words(was), words(route)]);
+  const sides = [fedWith, (of2) => of2.window ? placeOf2(of2.window, info) : "", signalOf, sectionOf].map((words) => [words(was), words(route)]);
   const changes = sides.filter(([before, after]) => before !== after).map(([before, after]) => `${before} → ${after}`);
   return [...renamed, `${name}: ${changes.join(", ") || "other settings"}`];
 }
@@ -5192,7 +5833,7 @@ var AdjustmentSender = class {
 // src/extensions/routing/model/routing-model.ts
 var NOTHING = { mes: [], routes: [], frameRate: 0 };
 var MOST_STEPS = 50;
-var RETRY_MS = 1500;
+var RETRY_MS2 = 1500;
 var NOT_REACHABLE = "switcher not reachable";
 var RoutingModel = class {
   #server;
@@ -5307,7 +5948,7 @@ var RoutingModel = class {
     this.#retrying = true;
     this.say("trying…");
     const answer = await this.#server.retry().catch(() => ({ ok: false, error: NOT_REACHABLE }));
-    if (answer.ok) await new Promise((done) => setTimeout(done, RETRY_MS));
+    if (answer.ok) await new Promise((done) => setTimeout(done, RETRY_MS2));
     this.#retrying = false;
     this.#said = answer.ok ? "" : `not tried: ${answer.error}`;
     this.#changed.fire();
@@ -5634,8 +6275,8 @@ function head({ model, changes, testImage }, info, route) {
   </div>`;
 }
 var IDENTIFY_HINT = "hold: this output shows a test image with its name, connection, size and frame rate; while all outputs show theirs, it flashes";
-function switchButton(isOn2, toggle) {
-  return html2`<button class=${classes("output-card__switch", isOn2 && "output-card__switch--on")} title=${isOn2 ? "switch it off; its settings stay" : "switch it on"} onclick=${toggle}>${isOn2 ? "ON" : "OFF"}</button>`;
+function switchButton(isOn2, toggle2) {
+  return html2`<button class=${classes("output-card__switch", isOn2 && "output-card__switch--on")} title=${isOn2 ? "switch it off; its settings stay" : "switch it on"} onclick=${toggle2}>${isOn2 ? "ON" : "OFF"}</button>`;
 }
 function downBox(model, error) {
   const retry = (event) => {
@@ -6177,7 +6818,7 @@ function wholeFor(surface, display) {
   const scale = Math.max(surface.width / display.width, surface.height / display.height);
   return { x: surface.width / 2, y: surface.height / 2, width: display.width * scale, height: display.height * scale, angle: 0 };
 }
-function movedTo(section, { x, y }, surface) {
+function movedTo2(section, { x, y }, surface) {
   return { ...section, x: Math.min(Math.max(x, 0), surface.width), y: Math.min(Math.max(y, 0), surface.height) };
 }
 function resizedTo(section, corner, point) {
@@ -6331,7 +6972,7 @@ function snapMoved(section, lines2, { surface, near }) {
   const { left, right, top, bottom } = boxAround(section);
   const x = nearest([left, section.x, right], lines2.x, near);
   const y = nearest([top, section.y, bottom], lines2.y, near);
-  const to = movedTo(section, { x: section.x + (x?.by ?? 0), y: section.y + (y?.by ?? 0) }, surface);
+  const to = movedTo2(section, { x: section.x + (x?.by ?? 0), y: section.y + (y?.by ?? 0) }, surface);
   return { to, on: { x: x ? [x.line] : [], y: y ? [y.line] : [] } };
 }
 function snapPoint(point, lines2, near) {
@@ -6371,7 +7012,7 @@ var SectionBox = class {
   }
   draw({ name, color, section }, surface, isChosen) {
     const { style } = this.element;
-    const share = (pixels, of) => `${pixels / of * 100}%`;
+    const share = (pixels, of2) => `${pixels / of2 * 100}%`;
     style.left = share(section.x - section.width / 2, surface.width);
     style.top = share(section.y - section.height / 2, surface.height);
     style.width = share(section.width, surface.width);
@@ -6462,7 +7103,7 @@ var SurfaceView = class {
       const degrees = angleTowards(section, at);
       return { to: turnedTo(section, snaps ? snapAngle(degrees) : degrees), on: NO_LINES };
     }
-    if (grip === "all") return snapMoved(movedTo(section, { x: section.x + way.x, y: section.y + way.y }, size), lines2, { surface: size, near });
+    if (grip === "all") return snapMoved(movedTo2(section, { x: section.x + way.x, y: section.y + way.y }, size), lines2, { surface: size, near });
     const corner = cornerAt(section, grip);
     const { to, on } = snapPoint({ x: corner.x + way.x, y: corner.y + way.y }, lines2, near);
     return { to: resizedTo(section, grip, to), on };
@@ -6481,7 +7122,7 @@ var SurfaceView = class {
     event.preventDefault();
     const { section } = shown3;
     const step = event.shiftKey ? 10 : 1;
-    this.#options.onChange(key, movedTo(section, { x: section.x + way.x * step, y: section.y + way.y * step }, this.#surface.size));
+    this.#options.onChange(key, movedTo2(section, { x: section.x + way.x * step, y: section.y + way.y * step }, this.#surface.size));
   }
   #sectionOf(key) {
     return this.#surface.sections.find((shown3) => shown3.key === key);
@@ -6840,10 +7481,10 @@ function withField(look, field, value) {
 }
 
 // src/extensions/scene-strip/head/scene-settings.ts
-function settingsLine({ scene, group }, isOpen, toggle) {
+function settingsLine({ scene, group }, isOpen, toggle2) {
   const texts = changedSettings(scene, group).map(({ title, hint, choices, chosen }) => html2`<span class="scene-settings__item scene-settings__item--changed" title=${hint ?? null}>${title}<b>${choices[chosen]?.label ?? ""}</b></span>`);
   return html2`<div class="scene-settings">
-    <button class=${classes("scene-settings__gear", isOpen && "scene-settings__gear--on")} title="change its name, the rows it is on, restart on take, automix, frame rate, resolution" onclick=${toggle}>⚙</button>
+    <button class=${classes("scene-settings__gear", isOpen && "scene-settings__gear--on")} title="change its name, the rows it is on, restart on take, automix, frame rate, resolution" onclick=${toggle2}>⚙</button>
     ${texts}
   </div>`;
 }
@@ -6863,10 +7504,10 @@ function menu2(show2, scene, { title, hint, choices, chosen }) {
   return html2`<label class="scene-settings__item" title=${hint ?? null}>${title}<select class="scene-settings__menu" onchange=${choose}>${options}</select></label>`;
 }
 function rowButtons(show2, me, scene) {
-  return ["pvw", ...rowsOf(me).filter(isDskRow)].map((row3) => {
-    const visible = isVisible(show2.state.show.arrangement, me, row3, scene);
-    const flip = () => setVisible(show2, me, { row: row3, scene, visible: !visible });
-    return html2`<button class=${classes("scene-settings__row", visible && "scene-settings__row--on")} onclick=${flip}>${row3 === "pvw" ? "PGM / PVW" : rowLabel(row3)}</button>`;
+  return ["pvw", ...rowsOf(me).filter(isDskRow)].map((row4) => {
+    const visible = isVisible(show2.state.show.arrangement, me, row4, scene);
+    const flip = () => setVisible(show2, me, { row: row4, scene, visible: !visible });
+    return html2`<button class=${classes("scene-settings__row", visible && "scene-settings__row--on")} onclick=${flip}>${row4 === "pvw" ? "PGM / PVW" : rowLabel(row4)}</button>`;
   });
 }
 
@@ -6902,12 +7543,12 @@ var StripHead = class {
     this.#slots.forEach((slot, k) => slot.classList.toggle("hold-button--full", !!presets?.[k + 1]));
   }
   #build(scene) {
-    const toggle = () => {
+    const toggle2 = () => {
       this.#settingsOpen = !this.#settingsOpen;
       this.draw(scene);
     };
     const edit = scene.edit ? [html2`<a class="strip-head__edit" href=${scene.edit} target="_blank">edit ↗</a>`] : [];
-    morphChildren(this.#line, [settingsLine({ scene, group: this.#show.state.show.groups[scene.group] }, this.#settingsOpen, toggle), ...edit]);
+    morphChildren(this.#line, [settingsLine({ scene, group: this.#show.state.show.groups[scene.group] }, this.#settingsOpen, toggle2), ...edit]);
     morphChildren(this.#panel, this.#settingsOpen ? [settingsPanel(this.#show, scene)] : []);
   }
   /** As the APC's two lowest rows: 7 presets and 🎲, 7 presets and reset. */
@@ -7342,12 +7983,12 @@ var ShowSetupView = class {
     if (!setup) return morphChildren(this.#rows, said);
     morphChildren(this.#rows, [
       ...setup.note ? [html2`<p class="show-setup__note">${setup.note}</p>`] : [],
-      ...setup.configFile && setup.unused.length ? [row("New scenes", this.#unused(setup))] : [],
-      row("Files", files(setup)),
-      row("Another show", this.#shows(setup)),
+      ...setup.configFile && setup.unused.length ? [row2("New scenes", this.#unused(setup))] : [],
+      row2("Files", files(setup)),
+      row2("Another show", this.#shows(setup)),
       said
     ]);
-    morphChildren(this.tablet, row("Pair a tablet", [tablet(setup)]));
+    morphChildren(this.tablet, row2("Pair a tablet", [tablet(setup)]));
   }
   /** The folders with scenes that lie beside the show's own but are not in it. */
   #unused({ unused }) {
@@ -7381,7 +8022,7 @@ var ShowSetupView = class {
     if (await this.#model.open(found2)) this.#leaving();
   }
 };
-function row(label, content) {
+function row2(label, content) {
   return html2`<section class="show-setup__row"><h3 class="show-setup__label">${label}</h3><div>${content}</div></section>`;
 }
 function files({ folder, configFile, stateFile, logFile }) {
@@ -7836,35 +8477,6 @@ function songEdits(before, after) {
   const put = after.songs.filter((song) => !sameJson(findSong(before, song.id) ?? null, song)).map((song) => ({ do: "putSong", song }));
   return [...removed, ...put];
 }
-
-// src/extensions/timeline/songs/peaks.ts
-var RETRY_MS2 = 2e3;
-var Peaks = class {
-  #fetch;
-  #changed = new EventEmitter();
-  #known = /* @__PURE__ */ new Map();
-  constructor(fetch2) {
-    this.#fetch = fetch2;
-  }
-  /** After a waveform came in. */
-  onDidChange = this.#changed.event;
-  /** The waveform of `file` beside the timeline `scene` (null: not here yet; it is asked for). */
-  of(scene, { file, seconds }) {
-    if (seconds === null) return null;
-    const key = JSON.stringify([scene, file, seconds]);
-    if (!this.#known.has(key)) void this.#load(key, scene, file);
-    return this.#known.get(key) ?? null;
-  }
-  async #load(key, scene, file) {
-    this.#known.set(key, null);
-    try {
-      this.#known.set(key, await this.#fetch(scene, file));
-      this.#changed.fire();
-    } catch {
-      setTimeout(() => this.#known.delete(key), RETRY_MS2);
-    }
-  }
-};
 
 // src/extensions/timeline/model/tracks/edits.ts
 function edits(before, after) {
@@ -8758,7 +9370,7 @@ function addScene(editor, window3, { anchor, target, time, x }) {
     session.change((before) => withNewClip(before, id, wanted, { time, target }));
     view.select(id);
   };
-  const row3 = (scene) => {
+  const row4 = (scene) => {
     const { name, picture } = tileContent(show2.state, scene);
     const slots = Object.keys(timeline2.presets[scene.id] ?? sceneToAdd(show2.state, scene.id).presets).map(Number);
     return html2`<div class="add-scene">
@@ -8766,7 +9378,7 @@ function addScene(editor, window3, { anchor, target, time, x }) {
       ${slots.map((slot) => html2`<button class="add-scene__preset" onclick=${() => choose(scene.id, slot)} aria-label=${`${name.textContent} preset ${slot}`}>${slot}</button>`)}
     </div>`;
   };
-  placeAt(window3.openFlyout(anchor, html2`<div><h4>Scene, and its presets</h4>${fittingFirst(clipScenes(show2.state), target).map(row3)}</div>`), x);
+  placeAt(window3.openFlyout(anchor, html2`<div><h4>Scene, and its presets</h4>${fittingFirst(clipScenes(show2.state), target).map(row4)}</div>`), x);
 }
 function placeAt(flyout, x) {
   if (!flyout || x === void 0) return;
@@ -8777,117 +9389,33 @@ function fittingFirst(scenes, target) {
   return [...scenes.filter(fits), ...scenes.filter((scene) => !fits(scene))];
 }
 
-// src/extensions/timeline/songs/file-name.ts
-function fileName(file) {
-  return file.replace(/^.*\//, "").replace(/\.[^.]+$/, "");
-}
-
-// src/extensions/timeline/songs/linked/search.ts
-var MOST = 200;
-function found(folders, typed) {
-  const words = plain(typed).split(/\s+/).filter(Boolean);
-  const all = folders.map((folder) => ({ folder, files: (folder.files ?? []).filter((file) => words.every((word) => plain(file).includes(word))) }));
-  let room = MOST;
-  const shown3 = all.map(({ folder, files: files2 }) => {
-    const some = files2.slice(0, room);
-    room -= some.length;
-    return { folder, files: some };
-  });
-  const count2 = all.reduce((sum, { files: files2 }) => sum + files2.length, 0);
-  return { shown: shown3, more: Math.max(0, count2 - MOST) };
-}
-function plain(text) {
-  return text.normalize("NFD").replace(new RegExp("\\p{M}", "gu"), "").toLowerCase();
-}
-
-// src/extensions/timeline/songs/linked/linked-songs.ts
+// src/extensions/timeline/songs/linked-songs.ts
 var LinkedSongs = class {
   #parts;
-  #list = html2`<div class="linked-songs__list"></div>`;
-  #search;
+  #folders;
   #content;
-  #folders = [];
-  /** The folders' names as they were asked about last. */
-  #asked = "";
   #place = null;
   constructor(parts) {
     this.#parts = parts;
-    this.#search = html2`<input class="field linked-songs__field" type="search" placeholder="search" aria-label="search the linked folders" autocapitalize="off" autocorrect="off" spellcheck="false" oninput=${() => this.#draw()}>`;
-    const typed = html2`<input class="field linked-songs__field" placeholder="~/Music/set" aria-label="folder to link" autocapitalize="off" autocorrect="off" spellcheck="false">`;
-    const link = () => void this.#link(typed);
-    typed.addEventListener("keydown", (event) => event.key === "Enter" && link());
-    this.#content = html2`<div class="linked-songs">
-      ${this.#search}${this.#list}
-      <div class="linked-songs__link">${typed}<button class="linked-songs__button" onclick=${link}>link folder</button></div>
-    </div>`;
+    const { editor, window: window3, server } = parts;
+    this.#folders = new LinkedFolders({ show: editor.show, server, choose: (file) => this.#choose(file), say: (message) => window3.showMessage(message) });
+    this.#content = html2`<div class="linked-songs">${this.#folders.element}</div>`;
   }
   open(place2) {
     const flyout = this.#parts.window.openFlyout(place2.anchor, this.#content);
     if (!flyout) return;
     this.#place = place2;
-    this.#search.value = "";
-    this.#draw();
     placeAt(flyout, place2.x);
-    const isAny = this.#names.length > 0;
-    void this.#load().then(() => {
+    void this.#folders.open().then(() => {
       flyout.place();
       placeAt(flyout, place2.x);
-      if (isAny && this.#content.isConnected) this.#search.focus({ preventScroll: true });
+      this.#folders.focusSearch();
     });
     flyout.onDidClose(() => this.#place = null);
   }
   /** After the show's state changed: a folder may have been linked or unlinked. */
   follow() {
-    if (this.#place && this.#asked !== JSON.stringify(this.#names)) void this.#load();
-  }
-  get #names() {
-    return this.#parts.editor.show.state.sound.folders;
-  }
-  async #load() {
-    const asked = JSON.stringify(this.#names);
-    this.#asked = asked;
-    try {
-      const folders = await this.#parts.server.folders();
-      if (this.#asked !== asked) return;
-      this.#folders = folders;
-      this.#draw();
-    } catch (error) {
-      this.#say(error);
-    }
-  }
-  async #link(field) {
-    if (!field.value.trim()) return;
-    try {
-      const { ok, error } = await this.#parts.server.link(field.value);
-      if (ok) field.value = "";
-      else this.#say(error);
-    } catch (error) {
-      this.#say(error);
-    }
-  }
-  #say(error) {
-    this.#parts.window.showMessage(`linked folders: ${error instanceof Error ? error.message : error}`);
-  }
-  #draw() {
-    const { shown: shown3, more } = found(this.#folders, this.#search.value);
-    this.#search.hidden = !this.#folders.some(({ files: files2 }) => files2?.length);
-    morphChildren(this.#list, [
-      ...shown3.flatMap(({ folder, files: files2 }) => [this.#head(folder), ...files2.map((file) => this.#row(folder, file))]),
-      ...more ? [html2`<div class="linked-songs__more">+ ${more}</div>`] : []
-    ]);
-  }
-  #head(folder) {
-    const look = classes("linked-songs__head", !folder.files && "linked-songs__head--missing");
-    return html2`<div class=${look}>
-      <div class="linked-songs__folder"><b>${folder.name}</b> <span class="linked-songs__path">${folder.files ? folder.path : `not found: ${folder.path}`}</span></div>
-      <button class="linked-songs__button" aria-label=${`unlink ${folder.name}`} onclick=${() => void this.#unlink(folder)}>unlink</button>
-    </div>`;
-  }
-  #row(folder, file) {
-    const below = file.includes("/") ? file.slice(0, file.lastIndexOf("/")) : "";
-    return html2`<button class="linked-songs__row" onclick=${() => this.#choose(`${folder.name}/${file}`)}>
-      <span class="linked-songs__name">${fileName(file)}</span><span class="linked-songs__path">${below}</span>
-    </button>`;
+    this.#folders.follow();
   }
   #choose(file) {
     const { editor, window: window3, waiting } = this.#parts;
@@ -8898,15 +9426,6 @@ var LinkedSongs = class {
     editor.show.send({ timeline: scene, do: "addSongFile", file });
     waiting.add({ scene, files: [file], time: place2.time });
     waiting.placeReady();
-  }
-  async #unlink(folder) {
-    if (folder.used.length && !await confirmInterruption(this.#content, this.#unlinking(folder))) return;
-    this.#parts.editor.show.send({ do: "unlinkSongFolder", name: folder.name });
-  }
-  #unlinking({ name, used }) {
-    const { show: show2, timelines } = this.#parts.editor.show.state;
-    const onAir = timelines.filter((timeline2) => timeline2.onAir).map(({ scene }) => show2.scenes.find(({ id }) => id === scene)?.name ?? scene);
-    return { question: `Unlink ${name}?`, effects: [`Its songs are no longer heard in ${used.join(", ")}.`], onAir: used.filter((timeline2) => onAir.includes(timeline2)), confirm: "unlink" };
   }
 };
 
@@ -8923,7 +9442,7 @@ var BuiltFrom = class {
 // src/extensions/timeline/model/songs/channel-outputs.ts
 function outputsOf({ outputs }, channels, chosen) {
   const ids = outputs.map(({ id }) => id);
-  const each = (of) => Array.from({ length: channels }, (_, channel) => of(channel));
+  const each = (of2) => Array.from({ length: channels }, (_, channel) => of2(channel));
   if (chosen) return each((channel) => (chosen[channel] ?? []).filter((id) => ids.includes(id)));
   return channels === 1 ? [ids.slice(0, 2)] : each((channel) => ids.slice(channel, channel + 1));
 }
@@ -9019,9 +9538,9 @@ var SongStrip = class {
     morphChildren(this.element, [
       html2`<div class="song-strip__title">${fileName(song.file)}<span class="song-strip__kind">song · ${timeText(song.length)}${song.from > 0 ? ` from ${timeText(song.from)} of the file` : ""}</span></div>`,
       ...problem ? [html2`<p class="song-strip__problem">It is not heard: ${problem}.</p>`] : [],
-      row2("Tempo", this.#tempo(song, file)),
-      row2("First beat", this.#firstBeat(song)),
-      ...file?.channels ? [row2("Heard on", this.#outputs(song, file.channels))] : []
+      row3("Tempo", this.#tempo(song, file)),
+      row3("First beat", this.#firstBeat(song)),
+      ...file?.channels ? [row3("Heard on", this.#outputs(song, file.channels))] : []
     ]);
   }
   #tempo(song, file) {
@@ -9090,7 +9609,7 @@ var SongStrip = class {
     return html2`<input class="field song-strip__number" inputmode="decimal" aria-label=${label} value=${value.toFixed(digits)} onchange=${changed} onkeydown=${leaveOnEnter}>`;
   }
 };
-function row2(label, content) {
+function row3(label, content) {
   return html2`<div class="song-strip__row"><span class="song-strip__label">${label}</span><div class="song-strip__content">${content}</div></div>`;
 }
 function button(label, hint, act) {
@@ -9098,27 +9617,14 @@ function button(label, hint, act) {
 }
 
 // src/extensions/timeline/songs/drop-files.ts
-var SOUND = /\.(wav|aiff?|mp3|flac|m4a|aac|ogg)$/i;
-function takeDroppedFiles(element, { upload: upload3, timeAt, isOpen, say }) {
-  const hasFiles = ({ dataTransfer }) => !!dataTransfer?.types.includes("Files");
-  const light = (on) => element.classList.toggle("timelines--takes-files", on);
-  element.addEventListener("dragover", (event) => {
-    if (!hasFiles(event)) return;
-    event.preventDefault();
-    light(isOpen());
-  });
-  element.addEventListener("dragleave", ({ relatedTarget }) => {
-    if (!element.contains(relatedTarget)) light(false);
-  });
-  element.addEventListener("drop", (event) => {
-    if (!hasFiles(event)) return;
-    event.preventDefault();
-    light(false);
-    if (!isOpen()) return say("open a timeline first: the files go into its folder");
-    const files2 = [...event.dataTransfer.files];
-    const sounds = files2.filter(({ name }) => SOUND.test(name));
-    if (sounds.length < files2.length) say(`not a sound file: ${files2.filter((file) => !sounds.includes(file)).map(({ name }) => name).join(", ")}`);
-    void upload3.bringIn(sounds, timeAt(event));
+function takeDroppedFiles(element, { upload: upload2, timeAt, isOpen, say }) {
+  onSoundFilesDropped(element, {
+    light: (on) => element.classList.toggle("timelines--takes-files", on && isOpen()),
+    take: (sounds, event) => {
+      if (!isOpen()) return say("open a timeline first: the files go into its folder");
+      void upload2.bringIn(sounds, timeAt(event));
+    },
+    say
   });
 }
 
@@ -9134,17 +9640,12 @@ var UploadSong = class {
   constructor(editor, ports) {
     this.#editor = editor;
     this.#ports = ports;
-    this.element = html2`<input type="file" accept="audio/*,.wav,.aif,.aiff,.mp3,.flac,.m4a,.aac,.ogg" multiple hidden onchange=${() => this.#picked()}>`;
+    this.element = soundFilePicker((files2) => void this.bringIn(files2, this.#time));
   }
   /** Opens the file picker; the files become songs from `time` on (null: they only go into the folder). */
   pick(time) {
     this.#time = time;
     this.element.click();
-  }
-  #picked() {
-    const files2 = [...this.element.files ?? []];
-    this.element.value = "";
-    void this.bringIn(files2, this.#time);
   }
   /** `files` into the open timeline's folder, and from `time` on into the timeline. */
   async bringIn(files2, time) {
@@ -9153,24 +9654,18 @@ var UploadSong = class {
     this.#set(true);
     const names = [];
     try {
-      for (const file of files2) names.push(await (this.#ports.send ?? upload2)(scene, file));
+      for (const file of files2) names.push(await (this.#ports.send ?? sendSoundFile)(scene, file));
     } catch (error) {
       this.#ports.say(`upload: ${error instanceof Error ? error.message : error}`);
     }
     if (time !== null && names.length) this.#ports.waiting.add({ scene, files: names, time });
     this.#set(false);
   }
-  #set(isRunning) {
-    this.isRunning = isRunning;
+  #set(isRunning2) {
+    this.isRunning = isRunning2;
     this.#ports.changed();
   }
 };
-async function upload2(scene, file) {
-  const response = await fetch(`/api/song?scene=${encodeURIComponent(scene)}&name=${encodeURIComponent(file.name)}`, { method: "POST", body: file });
-  const reply = await response.json();
-  if (!reply.ok || !reply.value) throw new Error(reply.error ?? "the show did not take it");
-  return reply.value;
-}
 
 // src/extensions/timeline/songs/waiting-songs.ts
 var WaitingSongs = class {
@@ -9212,9 +9707,9 @@ var WaitingSongs = class {
 
 // src/extensions/timeline/songs/song-tile.ts
 function songTileContent(file) {
-  return [html2`<b class="song-tile__name">${fileName(file.file)}</b>`, html2`<span class="song-tile__facts">${facts(file)}</span>`];
+  return [html2`<b class="song-tile__name">${fileName(file.file)}</b>`, html2`<span class="song-tile__facts">${facts2(file)}</span>`];
 }
-function facts({ error, seconds, looking, beat: beat2 }) {
+function facts2({ error, seconds, looking, beat: beat2 }) {
   if (error) return "cannot be read";
   if (seconds === null) return "is read…";
   const length = timeText(seconds).replace(/\..*$/, "");
@@ -9223,7 +9718,7 @@ function facts({ error, seconds, looking, beat: beat2 }) {
 }
 
 // src/extensions/timeline/songs/add-song.ts
-function addSong({ editor, window: window3, upload: upload3, linked }, { anchor, time, x }) {
+function addSong({ editor, window: window3, upload: upload2, linked }, { anchor, time, x }) {
   const { session, view, songFiles } = editor;
   const files2 = songFiles.filter(isReady);
   const choose = (file) => {
@@ -9235,16 +9730,16 @@ function addSong({ editor, window: window3, upload: upload3, linked }, { anchor,
   };
   const pick = () => {
     window3.closeFlyout();
-    upload3.pick(time);
+    upload2.pick(time);
   };
   const browse = () => {
     window3.closeFlyout();
     linked.open({ anchor, time, x });
   };
-  const row3 = (file) => html2`<button class="song-tile" onclick=${() => choose(file)}>${songTileContent(file)}</button>`;
+  const row4 = (file) => html2`<button class="song-tile" onclick=${() => choose(file)}>${songTileContent(file)}</button>`;
   const another = html2`<button class="song-tile song-tile--another" onclick=${pick}>＋ sound file…</button>`;
   const folders = html2`<button class="song-tile song-tile--another" onclick=${browse}>linked folders…</button>`;
-  placeAt(window3.openFlyout(anchor, html2`<div><h4>Song</h4>${another}${folders}${files2.map(row3)}</div>`), x);
+  placeAt(window3.openFlyout(anchor, html2`<div><h4>Song</h4>${another}${folders}${files2.map(row4)}</div>`), x);
 }
 
 // src/extensions/timeline/songs/wave.ts
@@ -9321,9 +9816,9 @@ function textOf(param, value) {
 
 // src/extensions/timeline/value-lanes/value-drawing.ts
 var HEIGHT = 42;
-var EDGE = 5;
+var EDGE2 = 5;
 function heightOf(value, { min, max }) {
-  return HEIGHT - EDGE - (value - min) / (max - min) * (HEIGHT - 2 * EDGE);
+  return HEIGHT - EDGE2 - (value - min) / (max - min) * (HEIGHT - 2 * EDGE2);
 }
 function curve({ keyframes, length, width, range }) {
   const points = waypoints(keyframes, length).map(({ at, value }) => `${(at / length * width).toFixed(1)},${heightOf(Number(value), range).toFixed(1)}`);
@@ -9379,7 +9874,7 @@ var ValueLanes = class {
     const range = this.#ranges.get(name);
     const from2 = keyframe?.value;
     if (!range || typeof from2 !== "number") return () => void 0;
-    const perPixel = (range.max - range.min) / (HEIGHT - 2 * EDGE);
+    const perPixel = (range.max - range.min) / (HEIGHT - 2 * EDGE2);
     return (y) => {
       const value = from2 + (fromY - y) * perPixel;
       return range.isFixed ? Math.min(range.max, Math.max(range.min, value)) : value;
@@ -9465,37 +9960,6 @@ function dragged(song, { part, fileSeconds }, { time, edges, magnet }) {
   const [earliest, latest] = part === "end" ? [song.start + SHORTEST2, song.start + (fileSeconds ?? Infinity) - song.from] : [Math.max(0, song.start - song.from), endOf(song) - SHORTEST2];
   const at = Math.max(earliest, Math.min(latest, to.time));
   return { song: part === "end" ? songEndingAt(song, at) : songStartingAt(song, at), line: at === to.time ? to.line : null };
-}
-
-// src/extensions/timeline/tracks/pointer-drag.ts
-var CLICK_PX = 4;
-function followPointer(down, holder, drag) {
-  let isDrag = false;
-  const listening = new AbortController();
-  const onMove = (event) => {
-    if (event.pointerId !== down.pointerId) return;
-    if (!isDrag) {
-      if (Math.hypot(event.clientX - down.clientX, event.clientY - down.clientY) < CLICK_PX) return;
-      isDrag = true;
-      if (event.isTrusted) holder.setPointerCapture(event.pointerId);
-    }
-    drag.move(event);
-  };
-  const onEnd = (event) => {
-    if (event.pointerId !== down.pointerId) return;
-    listening.abort();
-    drag.done({ isDrag, isKept: event.type === "pointerup" });
-  };
-  const onSecondFinger = (event) => {
-    if (event.pointerType !== "touch" || event.pointerId === down.pointerId) return;
-    listening.abort();
-    drag.done({ isDrag: true, isKept: false });
-  };
-  const { signal } = listening;
-  addEventListener("pointerdown", onSecondFinger, { signal, capture: true });
-  addEventListener("pointermove", onMove, { signal });
-  addEventListener("pointerup", onEnd, { signal });
-  addEventListener("pointercancel", onEnd, { signal });
 }
 
 // src/extensions/timeline/tracks/track-gestures.ts
@@ -9656,7 +10120,7 @@ var TrackGestures = class {
 };
 
 // src/extensions/timeline/tracks/track-pane.ts
-var EDGE2 = 28;
+var EDGE3 = 28;
 var EDGE_STEP = 14;
 var TrackPane = class {
   heads = html2`<div class="tracks__heads"></div>`;
@@ -9701,8 +10165,8 @@ var TrackPane = class {
   /** With the pointer at an edge the tracks scroll along. */
   scrollAtEdge({ clientX }) {
     const { left, right } = this.scroller.getBoundingClientRect();
-    if (clientX > right - EDGE2) this.scroller.scrollLeft += EDGE_STEP;
-    else if (clientX > left && clientX < left + EDGE2) this.scroller.scrollLeft -= EDGE_STEP;
+    if (clientX > right - EDGE3) this.scroller.scrollLeft += EDGE_STEP;
+    else if (clientX > left && clientX < left + EDGE3) this.scroller.scrollLeft -= EDGE_STEP;
   }
   #targetAt(y) {
     const lanes = [...this.content.querySelectorAll("[data-lane]")];
@@ -9849,9 +10313,9 @@ var TracksView = class {
     content.replaceChildren(ruler(seconds, this.#pane.pixelsPerSecond), this.#songsLane(), ...rows, ...this.#pane.overlays);
   }
   #songsHead() {
-    const { isRunning } = this.#adding.upload;
-    const add = html2`<button class="tracks__add" title="a song at the playhead" aria-label="add a song" disabled=${!this.#editor.canEditSongs || isRunning}
-      onclick=${() => addSong(this.#adding, { anchor: add, time: this.#editor.playhead })}>${isRunning ? "…" : "+"}</button>`;
+    const { isRunning: isRunning2 } = this.#adding.upload;
+    const add = html2`<button class="tracks__add" title="a song at the playhead" aria-label="add a song" disabled=${!this.#editor.canEditSongs || isRunning2}
+      onclick=${() => addSong(this.#adding, { anchor: add, time: this.#editor.playhead })}>${isRunning2 ? "…" : "+"}</button>`;
     const { view } = this.#editor;
     const { locksSongs } = view.now;
     const label = locksSongs ? "Unlock songs" : "Lock songs";
@@ -10196,17 +10660,13 @@ var timeline = {
     const { show: show2, window: window3, controls, subscriptions } = context;
     const editor = new Editor(show2, {
       fetchContent: (scene) => getJson(`/api/timeline?scene=${encodeURIComponent(scene)}`),
-      fetchPeaks: async (scene, file) => {
-        const response = await fetch(`/api/song/peaks?scene=${encodeURIComponent(scene)}&file=${encodeURIComponent(file)}`);
-        if (!response.ok) throw new Error(`${file}: no waveform`);
-        return new Uint8Array(await response.arrayBuffer());
-      },
+      fetchPeaks,
       nextFrame: (run) => requestAnimationFrame(run),
       say: (message) => window3.showMessage(message)
     });
     const screen = new TimelinesScreen(editor, window3, {
       controls,
-      server: { folders: () => getJson("/api/song-folders"), link: (folder) => postJson("/api/song-folders", folder) }
+      server: folderServer
     });
     const strip = new StripTransport(editor);
     const edited = new EditedTimeline(editor);
@@ -10310,9 +10770,9 @@ function autoButton(show2, act) {
 }
 function keepColorsButton(show2) {
   const waits = html2`<small class="side-button__note"></small>`;
-  const toggle = () => show2.sendToMe({ do: "keepColors", on: show2.activeMe.keepsColors === "off" });
+  const toggle2 = () => show2.sendToMe({ do: "keepColors", on: show2.activeMe.keepsColors === "off" });
   const hint = "every background takes the colours of the one on air, also after the next CUT or AUTO; a colour changed meanwhile changes all of them";
-  const element = html2`<button class="side-button" title=${hint} onclick=${toggle}>KEEP COLOURS${waits}</button>`;
+  const element = html2`<button class="side-button" title=${hint} onclick=${toggle2}>KEEP COLOURS${waits}</button>`;
   const draw = () => {
     const { keepsColors } = show2.activeMe;
     element.classList.toggle("side-button--on", keepsColors !== "off");
@@ -10332,6 +10792,7 @@ var extensions = [
   colors,
   images,
   mes,
+  musicPlayer,
   beat,
   transition,
   automix,

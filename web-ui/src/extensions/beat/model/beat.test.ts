@@ -4,7 +4,7 @@ import { BeatClock } from "./beat-clock.ts";
 import { channelOptions, inputOptions, soundProblem, tempoInWords } from "./beat-words.ts";
 
 const beat = (more: Partial<BeatPage> = {}): BeatPage => ({
-  bpm: 120, beat: 0, auto: true, confidence: 0.8, levels: [0, 0, 0, 0], devices: [{ name: "Mic", channels: 3 }], error: null, silent: false, loudness: null, input: "Mic",
+  bpm: 120, fromSong: false, beat: 0, auto: true, confidence: 0.8, levels: [0, 0, 0, 0], devices: [{ name: "Mic", channels: 3 }], error: null, silent: false, loudness: null, input: "Mic",
   channels: "", autoLevel: false, level: 0, attack: 0.01, release: 0.25, ...more,
 });
 

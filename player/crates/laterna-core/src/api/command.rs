@@ -19,7 +19,7 @@ use crate::show::automix::Automix;
 use crate::show::brightness::Brightness;
 use crate::show::color_wheel::Harmony;
 use crate::show::config::{MeName, NewGroup};
-use crate::show::state::{Animation, Arrangement, SceneLook, SoundOutputId, SoundOutputs, SoundSettings};
+use crate::show::state::{AfterSong, Animation, Arrangement, MusicSongId, SceneLook, SoundOutputId, SoundOutputs, SoundSettings};
 use crate::show::timeline::TimelineEdit;
 
 /// A scene by its id: its folder below the show root (`Scene::id`). As JSON: the id as text.
@@ -129,6 +129,7 @@ pub enum Command {
     Scene(SceneId, SceneCommand),
     /// the timeline that is this scene
     Timeline(SceneId, TimelineCommand),
+    Music(MusicCommand),
     Outputs(OutputCommand),
     Show(ShowCommand),
 }
@@ -143,9 +144,9 @@ pub enum InternalCommand {
     Displays(Vec<String>),
     /// what a hardware control surface shows (the multiview shows it too)
     Surface(SurfaceView),
-    /// a sound file came into a timeline's folder
+    /// a sound file came into a timeline's folder or the music player's
     SongAdded,
-    /// the timelines may use the sound files in this folder (a whole path that was looked at)
+    /// the timelines and the music player may use the sound files in this folder (a whole path that was looked at)
     LinkSongFolder(PathBuf),
     /// a scene was saved (the editor): reloaded where it runs
     SceneSaved(SceneId),
@@ -158,7 +159,7 @@ impl Command {
     /// What plays the show, sets up scenes and helps when an output fails is always there.
     pub fn needs_setup(&self) -> bool {
         match self {
-            Command::Me(..) | Command::Scene(..) | Command::Timeline(..) => false,
+            Command::Me(..) | Command::Scene(..) | Command::Timeline(..) | Command::Music(..) => false,
             Command::Outputs(command) => match command {
                 OutputCommand::Route { .. } | OutputCommand::Identify { .. } | OutputCommand::Setup { request: WizardRequest::Start { .. } | WizardRequest::Answer { .. }, .. } => true,
                 OutputCommand::Setup { request: WizardRequest::Look | WizardRequest::Cancel, .. } | OutputCommand::Retry(_) => false,
@@ -373,6 +374,39 @@ pub enum TimelineCommand {
 
 /// How long a timeline counts as edited after an editor said so (`ShowCommand::EditTimeline`): one that is gone says nothing more.
 pub const EDITED_FOR: Duration = Duration::from_secs(3);
+
+/// The show's one music player, independent of what the MEs show. One music at a time: it and the timelines with songs fade
+/// each other out.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+#[serde(tag = "do", rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub enum MusicCommand {
+    /// from where it stands; not while a timeline that is on air plays its songs
+    PlayMusic,
+    /// stands where it is
+    PauseMusic,
+    /// it gets quieter for some seconds, then it stands
+    FadeOutMusic,
+    /// the next song crossfades over the one that plays; if none does, it starts
+    NextSong,
+    /// while music plays, the song comes next; else it starts
+    ChooseSong { song: MusicSongId },
+    /// to `at` seconds of the song, playing or standing as before
+    SeekMusic { at: f64 },
+    /// sound files (`MusicSong::file`) at the end of the playlist
+    AddSongs { files: Vec<String> },
+    /// out of the playlist (its file stays); not the one that plays
+    DropSong { song: MusicSongId },
+    /// before the song `before` (None: to the end)
+    MoveSong { song: MusicSongId, before: Option<MusicSongId> },
+    /// 0..1
+    SetMusicVolume { volume: f64 },
+    SetAfterSong { after: AfterSong },
+    /// songs are played louder or quieter, so that all are about as loud; the files stay as they are
+    MatchLoudness { on: bool },
+    /// the show's sound outputs it is heard on
+    SetMusicOutputs { outputs: Vec<SoundOutputId> },
+}
 
 /// The show as a whole.
 #[derive(PartialEq, Debug, Serialize, Deserialize)]

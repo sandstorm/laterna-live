@@ -29,7 +29,7 @@ let tap = json!({"do": "tap"}); // the tempo
 
 and it shows what comes back, up to 30 times a second: the parts of the show's state that changed (`show`: scenes and
 arrangement; `controls`: only the scenes whose controls changed; `live`: the MEs with tally, timing and health, the beat;
-`timelines`; `sound`: the sound files beside each timeline, the sound outputs; `log`), the first time all of them. The screen Routing (`/setup`) says which
+`timelines`; `sound`: the sound files beside each timeline, the sound outputs; `music`: the music player, not sent again while a song just plays on; `log`), the first time all of them. The screen Routing (`/setup`) says which
 outputs (windows, DeckLink cards, Syphon servers) show which ME, or the multiview.
 
 ## Core Idea
@@ -50,7 +50,7 @@ outputs (windows, DeckLink cards, Syphon servers) show which ME, or the multivie
 
 The crate keeps no show state of its own. What it keeps is the UI's business: the PIN, the JSON last built,
 and which images an image control can choose (`images.rs`: the scene's folder and the show's `images/`, where uploads
-go). A sound file goes into its timeline's folder (`songs.rs`: a name of its own, complete or not at all); its waveform is asked
+go). A sound file goes into its timeline's folder, or the show's `music/` (`songs.rs`: a name of its own, complete or not at all); its waveform is asked
 for by itself (GET /api/song/peaks). What is in the linked folders is listed when somebody chooses from them (/api/song-folders).
 
 ## Input

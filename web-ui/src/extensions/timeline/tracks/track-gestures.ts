@@ -13,7 +13,7 @@ import { keyframeAt, withKeyframe } from "../model/values/keyframes.ts";
 import { valueOf } from "../model/values/clip-values.ts";
 import { addSong, type SongAdding } from "../songs/add-song.ts";
 import type { ValueLanes } from "../value-lanes/value-lanes.ts";
-import { followPointer } from "./pointer-drag.ts";
+import { followPointer } from "../../../hosts/pointer-drag/pointer-drag.ts";
 import type { TrackPane } from "./track-pane.ts";
 
 /** What the tracks are made of, for the gestures on them. */

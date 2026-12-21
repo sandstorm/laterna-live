@@ -64,6 +64,10 @@ it is, from Play to Stop: a cut stops nothing. Clips under a song follow its bea
 they look the same every time, also while the position is dragged. All sound goes to one device, with as many channels as its
 outputs name (`SoundOutputs` in the show's state); a missing device or channel is a warning in the snapshot.
 
+**The music player** (`switcher::music`, one per show; its playlist is `Music` in the show's state) uses the same loader and the same
+`sound::player`: `show::music` says which songs are heard when and how loud (a crossfade: two of them), the current and the next song are
+kept decoded. While it plays, `Beat` takes tempo and levels from the song. The desk keeps it to one music at a time.
+
 ## Input
 
 A `Show` (the catalog, the state through a `Store`, a `SourceLoader`), a `Config` (the MEs, the clock, the frame rate)

@@ -4,10 +4,12 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use laterna_base_gl::{self as gl, OffscreenGlContext};
-use laterna_core::api::command::{BankId, Command, DskCommand, DskId, MeCommand, MeEdit, MeId, OutputCommand, PresetSlot, RouteAnswer, RouteRequest, SceneId, WizardRequest, ShowCommand, SceneCommand, TimelineCommand};
+use laterna_core::api::command::{BankId, Command, DskCommand, DskId, MeCommand, MeEdit, MeId, MusicCommand, OutputCommand, PresetSlot, RouteAnswer, RouteRequest, SceneId, WizardRequest, ShowCommand, SceneCommand, TimelineCommand};
 use laterna_core::api::answer::{Answered, RequestId};
 use laterna_core::api::handle::SwitcherHandle;
+use laterna_core::api::music_view::MusicTransport;
 use laterna_core::api::snapshot::Snapshot;
+use laterna_core::api::song_view::{SongFacts, SongFileState, SongOwner, SongTempo};
 use laterna_core::ports::{ConfigStore, NoWindows, Windows as WindowsPort};
 use laterna_core::show::brightness::Brightness;
 use laterna_core::show::config::{MeConfig, MeName, MeSpec, NewGroup, ShowConfig};
@@ -199,6 +201,46 @@ fn a_timeline_on_air_is_locked() {
     to_program("01-red");
     until(&h, "off air", |s| !s.timelines[0].on_air);
     assert!(h.snapshot().timelines[0].playing, "a cut does not stop it");
+}
+
+/// The music player and a timeline with songs: whoever starts fades the other out, but not a timeline on air.
+#[test]
+fn one_music_at_a_time() {
+    let _gl = gl::TEST_LOCK.lock();
+    let gl = OffscreenGlContext::new(16, 16).unwrap();
+    let show = timeline_show();
+    let (sw, _) = start_show(&gl, show.clone(), vec![me("A")]);
+    let h = sw.handle();
+    let timeline = |command| h.send(Command::Timeline(id("02-timeline"), command));
+    let music = |command| h.send(Command::Music(command));
+    let fades = |s: &Snapshot| matches!(s.music.transport, MusicTransport::FadingOut { .. });
+    let plays = |s: &Snapshot| matches!(s.music.transport, MusicTransport::Playing { .. });
+    let song = json!([{"do": "putSong", "song": {"id": 1, "file": "a.wav", "start": 0.0, "length": 600.0, "grid": {"bpm": 120.0, "first": 0.0}}}]);
+    timeline(TimelineCommand::Edit { edits: serde_json::from_value(song).unwrap() });
+    music(MusicCommand::AddSongs { files: vec!["a.mp3".into()] });
+    let key = (SongOwner::Music, "a.mp3".to_string());
+    until(&h, "looked for", |_| show.songs.files().contains_key(&key));
+    let facts = SongFacts { seconds: 600.0, channels: 1, tempo: SongTempo::None, loudness: None, peaks: Default::default() };
+    let sound = Arc::new(laterna_base_media::audio::SoundFile::new(10.0, 1, vec![0.0; 6000]));
+    let was = show.songs.files()[&key].clone();
+    show.songs.change(&key, &was, |file| (file.state, file.sound) = (SongFileState::Ready(facts), Some(sound)));
+
+    music(MusicCommand::PlayMusic);
+    until(&h, "music", plays);
+    timeline(TimelineCommand::Play);
+    until(&h, "the timeline ends the music", |s| fades(s) && s.timelines[0].playing);
+    music(MusicCommand::PlayMusic);
+    until(&h, "the music ends the timeline", |s| plays(s) && s.timelines[0].fading_out);
+    // on air
+    h.send(Command::Me(MeId(0), MeCommand::Program { scene: id("02-timeline") }));
+    until(&h, "on air", |s| s.timelines[0].on_air);
+    assert!(plays(&h.snapshot()), "a timeline that comes on air is not heard before its Play");
+    timeline(TimelineCommand::Play);
+    until(&h, "on air it plays", |s| s.music.held_by == Some(id("02-timeline")) && fades(s));
+    music(MusicCommand::PlayMusic);
+    music(MusicCommand::SetMusicVolume { volume: 0.25 });
+    until(&h, "both carried out", |s| s.state.music().volume() == 0.25);
+    assert!(!plays(&h.snapshot()) && !h.snapshot().timelines[0].fading_out, "it does not start");
 }
 
 /// The show ends while a timeline plays: started again, it stands where it was and waits for Play. A fresh start begins

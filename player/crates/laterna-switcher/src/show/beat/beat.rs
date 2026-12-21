@@ -1,11 +1,16 @@
 //! `Beat`: the show's tempo and sound levels as they are heard, and what was chosen for them; `Now` is a moment of it.
 
+use std::sync::Arc;
 use std::time::Instant;
 
 use laterna_algo_audio_beat::{Estimate, Tempo};
 use laterna_core::api::command::BeatCommand;
 use laterna_core::api::snapshot::{BeatPage, BeatView, Loudness, SoundInput};
 use parking_lot::Mutex;
+
+use crate::show::music::LiveMusic;
+use crate::show::songs::Songs;
+use crate::show::timelines::LiveTimelines;
 
 /// Chosen by command, kept in the show's state ("beat").
 pub use laterna_core::show::state::BeatSettings as Settings;
@@ -26,6 +31,21 @@ struct State {
     loudness: Option<Loudness>,
 }
 
+impl State {
+    /// What the input has at `t` (`Beat::time`).
+    fn heard(&self, t: f64) -> Now {
+        let grid = self.tempo.grid();
+        Now {
+            beat: grid.map(|grid| grid.beat(t)),
+            bpm: grid.map_or(0.0, |grid| grid.bpm()),
+            levels: self.levels,
+            hits: self.hits.map(|(count, at)| (count, (t - at).max(0.0))),
+            attack: self.settings.attack,
+            release: self.settings.release,
+        }
+    }
+}
+
 /// The show's beat and sound: one input for the whole show (device and channels, chosen by command; patches that
 /// listen themselves get it too), one tempo, one attack and release. What listens to the input reports here
 /// (`wanted`, `opened`, `heard`, `found`); `Beat` itself opens no device.
@@ -33,9 +53,28 @@ struct State {
 /// The tempo is found in the last 12 s of sound, once a second (`found`), with the one of the bar, or set by TAP,
 /// which turns the detection off until "auto"; ×2 / ÷2 and RESYNC (now is the one) correct either. Without a clear
 /// beat the last tempo goes on. The levels (bass, mid, high, all) are 0..1 of the loudest of the last seconds.
+///
+/// While the music player plays, all of it is that of its song instead: what the input hears waits until the music ends. A
+/// song without a clear beat has the input's tempo.
 pub struct Beat {
     epoch: Instant,
     state: Mutex<State>,
+    music: Option<MusicBeat>,
+}
+
+/// Where the beat of the music player's song comes from.
+pub struct MusicBeat {
+    pub clock: Arc<LiveTimelines>,
+    pub music: Arc<LiveMusic>,
+    pub songs: Arc<Songs>,
+}
+
+impl MusicBeat {
+    /// The beat and the sound of the song that is heard when the show clock is at `show_time` (None: no music plays).
+    fn now(&self, show_time: f64, settings: &Settings) -> Option<Now> {
+        let run = self.music.heard(show_time)?;
+        self.songs.music_now(&run, run.position(show_time), settings.attack, settings.release)
+    }
 }
 
 /// The beat and the sound at one moment.
@@ -53,7 +92,12 @@ pub struct Now {
 
 impl Beat {
     pub fn new(settings: Settings) -> Beat {
-        Beat { epoch: Instant::now(), state: Mutex::new(State { settings, tempo: Tempo::default(), levels: [0.0; 4], hits: [(0, 0.0); 4], devices: vec![], look: true, error: None, silent: false, loudness: None }) }
+        Beat { epoch: Instant::now(), state: Mutex::new(State { settings, tempo: Tempo::default(), levels: [0.0; 4], hits: [(0, 0.0); 4], devices: vec![], look: true, error: None, silent: false, loudness: None }), music: None }
+    }
+
+    /// ... that follows the music player while it plays.
+    pub fn with_music(settings: Settings, music: MusicBeat) -> Beat {
+        Beat { music: Some(music), ..Beat::new(settings) }
     }
 
     /// Seconds, as `now` takes them.
@@ -61,24 +105,31 @@ impl Beat {
         self.epoch.elapsed().as_secs_f64()
     }
 
-    /// The beat and the sound at `t` (`time`).
-    pub fn now(&self, t: f64) -> Now {
+    /// The beat and the sound now.
+    pub fn now(&self) -> Now {
+        self.at(self.music.as_ref().map_or(0.0, |music| music.clock.seconds()), self.time())
+    }
+
+    /// The beat and the sound when the show clock is at `show_time`, and this one at `t` (`time`).
+    pub fn at(&self, show_time: f64, t: f64) -> Now {
         let state = self.state.lock();
-        let grid = state.tempo.grid();
-        Now {
-            beat: grid.map(|grid| grid.beat(t)),
-            bpm: grid.map_or(0.0, |grid| grid.bpm()),
-            levels: state.levels,
-            hits: state.hits.map(|(count, at)| (count, (t - at).max(0.0))),
-            attack: state.settings.attack,
-            release: state.settings.release,
+        let input = state.heard(t);
+        match self.music.as_ref().and_then(|music| music.now(show_time, &state.settings)) {
+            Some(Now { beat: None, levels, hits, .. }) => Now { levels, hits, ..input },
+            Some(song) => song,
+            None => input,
         }
+    }
+
+    /// The music player's song is heard.
+    fn follows_music(&self) -> bool {
+        self.music.as_ref().is_some_and(|music| music.music.heard(music.clock.seconds()).is_some())
     }
 
     /// There is something to show.
     pub fn on(&self) -> bool {
         let state = self.state.lock();
-        state.tempo.grid().is_some() || !state.settings.input.is_empty()
+        state.tempo.grid().is_some() || !state.settings.input.is_empty() || self.follows_music()
     }
 
     /// A command; new settings are returned, to be kept.
@@ -103,21 +154,22 @@ impl Beat {
 
     /// For the snapshot.
     pub fn view(&self) -> BeatView {
-        let now = self.now(self.time());
+        let now = self.now();
         BeatView { on: self.on(), bpm: now.bpm, beat: now.beat, levels: now.levels, at: Instant::now(), page: self.page() }
     }
 
     /// Everything about the tempo and the sound, for control surfaces that show it all.
     pub fn page(&self) -> BeatPage {
-        let t = self.time();
+        let (now, from_song) = (self.now(), self.follows_music());
         let state = self.state.lock();
         BeatPage {
             settings: state.settings.clone(),
-            bpm: state.tempo.grid().map(|grid| grid.bpm()),
-            beat: state.tempo.grid().map(|grid| grid.beat(t)),
+            bpm: now.beat.map(|_| now.bpm),
+            beat: now.beat,
+            from_song,
             auto: state.tempo.auto(),
             confidence: state.tempo.confidence(),
-            levels: state.levels,
+            levels: now.levels,
             devices: state.devices.iter().map(|(name, channels)| SoundInput { name: name.clone(), channels: *channels }).collect(),
             error: state.error.clone(),
             silent: state.silent,

@@ -1,5 +1,5 @@
 //! The command loop's side (`Desk`): everything it carries out commands on, in parts (`MeSlot`, `ShowClock`,
-//! `Timelines`, `OperatorSettings`, `Watchdog`), and its rounds.
+//! `Timelines`, `MusicPlayer`, `OperatorSettings`, `Watchdog`), and its rounds.
 
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
@@ -19,6 +19,7 @@ use crate::show::Show;
 use super::config::{Config, Ending, Ports};
 use super::me_slot::MeSlot;
 use super::measure::Next;
+use super::music::MusicPlayer;
 use super::operator::OperatorSettings;
 use super::routing::Routing;
 use super::show_clock::ShowClock;
@@ -51,7 +52,9 @@ pub(super) struct Desk {
     pub(super) clock: ShowClock,
     /// The show's timelines: what is in them, where they are, their locks.
     pub(super) timelines: Timelines,
-    /// When it was last kept where they are.
+    /// The show's one music player.
+    pub(super) music: MusicPlayer,
+    /// When it was last kept where they and the music are.
     pub(super) positions_kept: Instant,
     /// The routes in effect and the threads that present, shared with the threads that apply routings and run the
     /// DeckLink setup. Made anew when an ME starts again.
@@ -101,6 +104,7 @@ impl Desk {
             self.measure_step();
             self.lock_timelines();
             self.timelines.settle(self.clock.clock().seconds());
+            self.play_music();
             self.wait_for_colors();
             self.keep_on_air();
             if self.positions_kept.elapsed() >= KEEP_POSITIONS {
@@ -143,10 +147,12 @@ impl Desk {
         }
     }
 
-    /// Where the timelines are is kept: they stand there when the show starts again.
+    /// Where the timelines and the music are is kept: they stand there when the show starts again.
     fn keep_positions(&mut self) {
         self.positions_kept = Instant::now();
-        self.show.state.set_timeline_positions(self.timelines.positions(self.clock.clock().seconds()));
+        let now = self.clock.clock().seconds();
+        self.show.state.set_timeline_positions(self.timelines.positions(now));
+        self.music.keep_position(now);
     }
 
     /// The watchdog first; the state written; the multiview's and the MEs' outputs closed; the clock last (an ME that follows it waits
@@ -171,6 +177,7 @@ impl Desk {
             Command::Me(MeId(me), command) => self.me_command(me, command),
             Command::Scene(id, command) => self.values(id, command),
             Command::Timeline(id, command) => self.timeline_command(id, command),
+            Command::Music(command) => self.music_command(command),
             Command::Outputs(command) => self.outputs_command(command),
             Command::Show(command) => self.show_command(command),
         }

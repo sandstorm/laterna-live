@@ -24,3 +24,5 @@ cpal = "0.18"         # audio input and output
 rtrb = "0.4"          # audio: the streams' wait-free rings
 # sound files: wav, aiff, mp3, flac, m4a (aac, alac), ogg
 symphonia = { version = "0.6.1", default-features = false, features = ["aac", "aiff", "alac", "flac", "id3v2", "isomp4", "mp3", "ogg", "opt-simd", "pcm", "vorbis", "wav"] }
+# how loud a sound file is (EBU R 128)
+ebur128 = "0.1.11"
