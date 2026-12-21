@@ -24,6 +24,9 @@ const NOTE: &str = "LATERNA_START_NOTE";
 const SHOW: &str = "LATERNA_SHOW";
 /// ... and the show to go back to when that one does not start.
 const SHOW_BEFORE: &str = "LATERNA_SHOW_BEFORE";
+/// In the environment of every switcher this one became: the command line's settings of the show (--fps, --fresh) were
+/// for the first start, the ones in show.json count now.
+const STARTED_AGAIN: &str = "LATERNA_STARTED_AGAIN";
 
 /// Another show instead of the running one.
 struct Opening {
@@ -47,6 +50,11 @@ pub fn started() {
 /// What the start before this one left to say.
 pub fn note() -> Option<String> {
     std::env::var(NOTE).ok()
+}
+
+/// This process was started again by an earlier one (another show, a new setup, a way back).
+pub fn started_again() -> bool {
+    std::env::var_os(STARTED_AGAIN).is_some()
 }
 
 /// The show to run: the one opened in Setup, else `from_arguments`.
@@ -86,6 +94,7 @@ fn start(changes: Changes) -> String {
     };
     let mut command = std::process::Command::new(exe);
     command.args(std::env::args_os().skip(1));
+    command.env(STARTED_AGAIN, "1");
     for (name, value) in changes {
         match value {
             Some(value) => command.env(name, value),

@@ -61,7 +61,8 @@ fn run_show(root: PathBuf, config: Option<Arc<dyn ConfigStore>>, f: &SwitcherArg
         log::info!("log: {}", file.display());
     }
     let show = show_folder::open(root, show_config.groups, AutoRestart(f.auto_restart), env)?;
-    let frame_rate = f.fps.or(show_config.frame_rate).unwrap_or(FrameRate::per_second(60));
+    let flags = ShowFlags::of(f, restart::started_again() && config.is_some());
+    let frame_rate = flags.fps.or(show_config.frame_rate).unwrap_or(FrameRate::per_second(60));
     let (measure, measure_out) = measure.unzip();
     let start = shell::Start {
         switcher: laterna_switcher::switcher::Config {
@@ -71,7 +72,7 @@ fn run_show(root: PathBuf, config: Option<Arc<dyn ConfigStore>>, f: &SwitcherArg
             vsync: !f.no_vsync,
             transition_rate: f.transition_rate,
             automix: f.automix.map(|gap| Automix { gap, take: f.automix_take }),
-            startup: if f.fresh { Startup::Fresh } else { Startup::LastOnAir },
+            startup: flags.startup,
             editor_reload: f.editor_reload,
             multiview: show_config.multiview,
             window_mode: window_mode(f),
@@ -100,6 +101,22 @@ fn run_show(root: PathBuf, config: Option<Arc<dyn ConfigStore>>, f: &SwitcherArg
         measure_out: measure_out.flatten(),
     };
     shell::run(options, start)
+}
+
+/// The command line's settings that show.json has too. They count at the first start; a start again (after an Apply
+/// in Setup) takes show.json's, else the flag would undo the frame rate just applied or start black every time.
+struct ShowFlags {
+    fps: Option<FrameRate>,
+    startup: Startup,
+}
+
+impl ShowFlags {
+    fn of(f: &SwitcherArgs, started_again_with_show_json: bool) -> ShowFlags {
+        if started_again_with_show_json {
+            return ShowFlags { fps: None, startup: Startup::LastOnAir };
+        }
+        ShowFlags { fps: f.fps, startup: if f.fresh { Startup::Fresh } else { Startup::LastOnAir } }
+    }
 }
 
 fn window_mode(f: &SwitcherArgs) -> WindowMode {
@@ -166,5 +183,23 @@ fn web_address(f: &SwitcherArgs, measuring: bool) -> Option<String> {
         None | Some("" | "true") => Some("0.0.0.0:8600".to_string()),
         Some(address) if address.contains(':') => Some(address.to_string()),
         Some(port) => Some(format!("0.0.0.0:{}", port)),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use clap::Parser;
+
+    use super::*;
+    use crate::cli::Cli;
+
+    /// --fps and --fresh hold for the first start; one after an Apply keeps show.json's frame rate and what was on air.
+    #[test]
+    fn flags_count_at_the_first_start_only() {
+        let cli = Cli::try_parse_from(["laterna", "show", "--fps", "25", "--fresh"]).unwrap();
+        let first = ShowFlags::of(&cli.switcher, false);
+        assert_eq!((first.fps, first.startup), (Some(FrameRate::per_second(25)), Startup::Fresh));
+        let again = ShowFlags::of(&cli.switcher, true);
+        assert_eq!((again.fps, again.startup), (None, Startup::LastOnAir));
     }
 }
