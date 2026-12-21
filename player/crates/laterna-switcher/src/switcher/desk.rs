@@ -6,9 +6,9 @@ use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
 use laterna_core::api::answer::Answers;
-use laterna_core::api::command::{Command, Inbound, MeId};
+use laterna_core::api::command::{Command, Inbound, MeId, OutputCommand, RouteAnswer, ShowCommand};
 use laterna_core::api::handle::CommandInbox;
-use laterna_core::show::settings::WindowMode;
+use laterna_core::show::settings::{ShowMode, WindowMode};
 use parking_lot::Mutex;
 use laterna_core::show::config::ShowMes;
 
@@ -142,12 +142,27 @@ impl Desk {
     }
 
     pub(super) fn command(&mut self, command: Command) {
+        if self.operator.mode == ShowMode::Show && command.needs_setup() {
+            return self.refuse(command);
+        }
         match command {
             Command::Me(MeId(me), command) => self.me_command(me, command),
             Command::Scene(id, command) => self.values(id, command),
             Command::Timeline(id, command) => self.timeline_command(id, command),
             Command::Outputs(command) => self.outputs_command(command),
             Command::Show(command) => self.show_command(command),
+        }
+    }
+
+    /// Setup mode is off: the command does nothing, and whoever waits for its answer hears why.
+    fn refuse(&self, command: Command) {
+        let why = "not in setup mode: switch it on in Setup".to_string();
+        match command {
+            Command::Outputs(OutputCommand::Route { id, .. }) => record(&self.answers, |a| a.with_route(id, RouteAnswer { error: Some(why), ..Default::default() })),
+            Command::Outputs(OutputCommand::Setup { id, .. }) => record(&self.answers, |a| a.with_setup(id, Err(why))),
+            Command::Show(ShowCommand::Mes { id, .. }) => record(&self.answers, |a| a.with_mes(id, Err(why))),
+            // (a test image: asked for again and again)
+            _ => {}
         }
     }
 

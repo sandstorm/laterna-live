@@ -11,7 +11,7 @@ const SHOW = "show";
 
 /**
  * Two screens of Setup on one model. "Routing": the MEs with their feeds and the multiview at the left, the outputs at the
- * right, wires between. "Show": what holds for the whole show. A change is live at once.
+ * right, wires between. "Show": what holds for the whole show. A change is live at once; in setup mode only.
  */
 export const routing: Extension = {
   id: "routing",
@@ -32,8 +32,8 @@ export const routing: Extension = {
     subscriptions.push(
       board,
       whole,
-      window.registerScreen({ id: ROUTING, title: "Routing", group: SETUP, hint: "which output shows what; the MEs", order: 20, element: board.element }),
-      window.registerScreen({ id: SHOW, title: "Show", group: SETUP, hint: "the frame rate of the whole show", order: 30, element: whole.element }),
+      window.registerScreen({ id: ROUTING, title: "Routing", group: SETUP, needsSetup: true, hint: "which output shows what; the MEs", order: 20, element: board.element }),
+      window.registerScreen({ id: SHOW, title: "Show", group: SETUP, needsSetup: true, hint: "the frame rate of the whole show", order: 30, element: whole.element }),
       window.onDidChangeScreen(follow),
     );
     follow();

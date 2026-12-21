@@ -2610,6 +2610,9 @@ var AppWindow = class {
   #menu = html2`<div class="menu"></div>`;
   #topbar;
   #body = html2`<main class="window__screens"></main>`;
+  /** Over a locked screen: that it is locked, and how to unlock it. */
+  #lock = html2`<div class="window__lock" hidden></div>`;
+  #isLocked = false;
   #message = html2`<div class="window__message" role="status"></div>`;
   #offline = html2`<div class="window__offline" hidden>switcher not reachable</div>`;
   #screen;
@@ -2619,7 +2622,7 @@ var AppWindow = class {
     this.#screen = screen;
     this.#sign = html2`<button class="topbar__sign opens" aria-label="menu" title="editor, times, windows, log" onclick=${() => this.openMenu()}>${LOGO()}</button>`;
     this.#topbar = html2`<header class="topbar">${this.#sign}${this.#tabs.top}</header>`;
-    root.replaceChildren(this.#topbar, this.#tabs.ofGroup, this.#body, this.#message, this.#offline);
+    root.replaceChildren(this.#topbar, this.#tabs.ofGroup, this.#lock, this.#body, this.#message, this.#offline);
     this.registerScreen({ id: LIVE, title: "Live", order: 0, element: this.#live.element, takesShowKeys: true });
     document.addEventListener("focusout", () => scrollTo(0, 0));
   }
@@ -2651,6 +2654,12 @@ var AppWindow = class {
     this.closeFlyout();
     this.#drawScreens();
     this.#screenChanged.fire(id);
+  }
+  /** The screens that need setup can be looked at only, under `note`; null: they are open. */
+  lockScreens(note) {
+    this.#isLocked = note !== null;
+    this.#lock.replaceChildren(...note ? [note] : []);
+    this.#drawScreens();
   }
   /** Puts `element` into `area`, the lower `order` first. */
   addTo(area, element, order) {
@@ -2696,7 +2705,11 @@ var AppWindow = class {
     return area === "menu" ? this.#menu : this.#live[area];
   }
   #drawScreens() {
-    for (const [id, screen] of this.#screens) screen.element.hidden = id !== this.#screen;
+    for (const [id, screen] of this.#screens) {
+      screen.element.hidden = id !== this.#screen;
+      screen.element.inert = this.#isLocked && !!screen.needsSetup;
+    }
+    this.#lock.hidden = !this.#isLocked || !this.#screens.get(this.#screen)?.needsSetup;
     this.#tabs.show(this.#screen);
   }
 };
@@ -5958,8 +5971,8 @@ var routing = {
     subscriptions.push(
       board,
       whole,
-      window3.registerScreen({ id: ROUTING, title: "Routing", group: SETUP, hint: "which output shows what; the MEs", order: 20, element: board.element }),
-      window3.registerScreen({ id: SHOW, title: "Show", group: SETUP, hint: "the frame rate of the whole show", order: 30, element: whole.element }),
+      window3.registerScreen({ id: ROUTING, title: "Routing", group: SETUP, needsSetup: true, hint: "which output shows what; the MEs", order: 20, element: board.element }),
+      window3.registerScreen({ id: SHOW, title: "Show", group: SETUP, needsSetup: true, hint: "the frame rate of the whole show", order: 30, element: whole.element }),
       window3.onDidChangeScreen(follow)
     );
     follow();
@@ -6285,6 +6298,34 @@ function keepSelection(show2) {
   const { selected } = show2.state.show;
   if (kept(KEPT2) !== selected) keep(KEPT2, selected);
 }
+
+// src/extensions/setup-mode/setup-mode.ts
+var setupMode = {
+  id: "setup-mode",
+  activate({ show: show2, window: window3, subscriptions }) {
+    const set = (mode) => show2.change(MODE, mode, { do: "setMode", mode });
+    const sign = html2`<button class="setup-sign" title="outputs and settings can be changed: tap to lock them for the show" onclick=${() => set("show")}>SETUP MODE <b class="setup-sign__end">end</b></button>`;
+    const note = html2`<div class="setup-note">
+      <span>Locked for the show: this changes what the outputs show.</span>
+      <button class="setup-note__button" onclick=${() => set("setup")}>Setup mode</button>
+    </div>`;
+    let drawn = null;
+    const draw = () => {
+      const { mode } = show2.state.show;
+      if (mode === drawn) return;
+      drawn = mode;
+      sign.hidden = mode !== "setup";
+      window3.lockScreens(mode === "setup" ? null : note);
+    };
+    subscriptions.push(window3.addTo("topbar", sign, 90), show2.onDidChange(["show"], draw));
+    draw();
+  }
+};
+var MODE = {
+  key: "mode",
+  of: (state) => state.show.mode,
+  with: (state, mode) => ({ ...state, show: { ...state.show, mode } })
+};
 
 // src/extensions/show-menu/dsk-panel.ts
 function dskPanel(show2) {
@@ -8381,7 +8422,8 @@ var extensions = [
   awake,
   arrange,
   timeline,
-  routing
+  routing,
+  setupMode
 ];
 
 // src/hosts/actions/actions.ts

@@ -31,6 +31,8 @@ export interface Screen {
   readonly element: HTMLElement;
   /** The keys that play the show (cues, CUT, AUTO) mean the same here as on the live screen. */
   readonly takesShowKeys?: boolean;
+  /** It changes the installation: locked but in setup mode (`lockScreens`). */
+  readonly needsSetup?: boolean;
 }
 
 /**
@@ -56,6 +58,9 @@ export class AppWindow {
   readonly #menu = html`<div class="menu"></div>`;
   readonly #topbar: HTMLElement;
   readonly #body = html`<main class="window__screens"></main>`;
+  /** Over a locked screen: that it is locked, and how to unlock it. */
+  readonly #lock = html`<div class="window__lock" hidden></div>`;
+  #isLocked = false;
   readonly #message = html`<div class="window__message" role="status"></div>`;
   readonly #offline = html`<div class="window__offline" hidden>switcher not reachable</div>`;
   #screen: string;
@@ -66,7 +71,7 @@ export class AppWindow {
     this.#screen = screen;
     this.#sign = html`<button class="topbar__sign opens" aria-label="menu" title="editor, times, windows, log" onclick=${() => this.openMenu()}>${LOGO()}</button>`;
     this.#topbar = html`<header class="topbar">${this.#sign}${this.#tabs.top}</header>`;
-    root.replaceChildren(this.#topbar, this.#tabs.ofGroup, this.#body, this.#message, this.#offline);
+    root.replaceChildren(this.#topbar, this.#tabs.ofGroup, this.#lock, this.#body, this.#message, this.#offline);
     this.registerScreen({ id: LIVE, title: "Live", order: 0, element: this.#live.element, takesShowKeys: true });
     // (an on-screen keyboard pushes the page up; it stays there without this)
     document.addEventListener("focusout", () => scrollTo(0, 0));
@@ -105,6 +110,13 @@ export class AppWindow {
     this.closeFlyout();
     this.#drawScreens();
     this.#screenChanged.fire(id);
+  }
+
+  /** The screens that need setup can be looked at only, under `note`; null: they are open. */
+  lockScreens(note: HTMLElement | null): void {
+    this.#isLocked = note !== null;
+    this.#lock.replaceChildren(...(note ? [note] : []));
+    this.#drawScreens();
   }
 
   /** Puts `element` into `area`, the lower `order` first. */
@@ -160,7 +172,11 @@ export class AppWindow {
   }
 
   #drawScreens(): void {
-    for (const [id, screen] of this.#screens) screen.element.hidden = id !== this.#screen;
+    for (const [id, screen] of this.#screens) {
+      screen.element.hidden = id !== this.#screen;
+      screen.element.inert = this.#isLocked && !!screen.needsSetup;
+    }
+    this.#lock.hidden = !this.#isLocked || !this.#screens.get(this.#screen)?.needsSetup;
     this.#tabs.show(this.#screen);
   }
 }

@@ -302,3 +302,8 @@ input[type=range]::-moz-range-thumb {
   flex-direction: column;
   gap: 10px;
 }
+
+/* a screen that is only looked at (inert: nothing on it can be pressed, but its page still scrolls) */
+.window__screens > [inert] {
+  opacity: .55;
+}

@@ -84,6 +84,7 @@ export type { SetupRoute } from "./SetupRoute.ts";
 export type { ShowCommand } from "./ShowCommand.ts";
 export type { ShowMe } from "./ShowMe.ts";
 export type { ShowMes } from "./ShowMes.ts";
+export type { ShowMode } from "./ShowMode.ts";
 export type { ShowPart } from "./ShowPart.ts";
 export type { Side } from "./Side.ts";
 export type { Song } from "./Song.ts";

@@ -13,6 +13,7 @@ import { images } from "./extensions/images/images.ts";
 import { mes } from "./extensions/mes/mes.ts";
 import { routing } from "./extensions/routing/routing.ts";
 import { sceneStrip } from "./extensions/scene-strip/scene-strip.ts";
+import { setupMode } from "./extensions/setup-mode/setup-mode.ts";
 import { showMenu } from "./extensions/show-menu/show-menu.ts";
 import { timeline } from "./extensions/timeline/timeline.ts";
 import { transition } from "./extensions/transition/transition.ts";
@@ -38,4 +39,5 @@ export const extensions: readonly Extension[] = [
   arrange,
   timeline,
   routing,
+  setupMode,
 ];

@@ -13,7 +13,7 @@ use laterna_core::show::brightness::Brightness;
 use laterna_core::show::config::{DisplayId, MeConfig, MeName, MeSpec, MultiviewWindow, ShowConfig};
 use laterna_core::show::palette::KeepsColors;
 use laterna_core::show::route::{Feed, OutputName, Route, Sink};
-use laterna_core::show::settings::{AlwaysOnTop, EditorReload, Startup, TransitionRate, WindowMode};
+use laterna_core::show::settings::{AlwaysOnTop, EditorReload, ShowMode, Startup, TransitionRate, WindowMode};
 use laterna_core::testing::{MemoryConfig, MemoryTimelines};
 use laterna_source::ParamValue;
 use parking_lot::Mutex;
@@ -47,7 +47,29 @@ fn start_with_windows(gl: &OffscreenGlContext, show: Show, mes: Vec<MeSpec>, win
     let saved = Arc::new(MemoryConfig::new(ShowConfig { mes: mes.clone(), groups: show.catalog.groups().to_vec(), frame_rate: None, reference: None, multiview: Some(MultiviewWindow::default()), always_on_top: None, keep_display_mode: false }));
     let config = Config { mes, reference: None, frame_rate: FrameRate::per_second(30), vsync: false, transition_rate: TransitionRate::from_secs(0.2), automix: None, startup: Startup::Fresh, editor_reload: EditorReload::PreviewOnly, multiview: Some(MultiviewWindow::default()), always_on_top: AlwaysOnTop(false), window_mode: WindowMode::Headless, measure: None };
     let ports = Ports { outputs: Arc::new(recording_outputs), config: Some(saved.clone()), timelines: Arc::new(MemoryTimelines::default()), windows, wizard: None, log: |_| vec![], gl: gl.share_group() };
-    (Switcher::start(config, show, ports).unwrap(), saved)
+    let switcher = Switcher::start(config, show, ports).unwrap();
+    switcher.handle().send(Command::Show(ShowCommand::SetMode { mode: ShowMode::Setup }));
+    (switcher, saved)
+}
+
+/// In show mode the installation stays as it is: a routing and other MEs are refused, with the reason; the scenes play on.
+#[test]
+fn show_mode_keeps_the_installation() {
+    let _gl = gl::TEST_LOCK.lock();
+    let gl = OffscreenGlContext::new(16, 16).unwrap();
+    let (sw, saved) = start(&gl);
+    let h = sw.handle();
+    let before = saved.saved();
+    h.send(Command::Show(ShowCommand::SetMode { mode: ShowMode::Show }));
+    let (route, mes) = (RequestId::fresh(), RequestId::fresh());
+    h.send(Command::Outputs(OutputCommand::Route { id: route, request: RouteRequest { routes: vec![], windows: vec![], frame_rate: None, trim: false } }));
+    h.send(Command::Show(ShowCommand::Mes { id: mes, mes: vec![edit(Some("A"), "B", 32, 18, None)] }));
+    let refused = answer(&h, route, |s| s.answers.route.as_ref()).error.unwrap();
+    assert!(refused.contains("setup mode"), "{}", refused);
+    assert_eq!(answer(&h, mes, |s| s.answers.mes.as_ref()), Err(refused));
+    assert_eq!(saved.saved(), before);
+    h.send(Command::Me(MeId(0), MeCommand::Cue { scene: id("01-red") }));
+    until(&h, "a cue", |s| rows(s).1 == Some(id("01-red").0));
 }
 
 /// Waits (20 s at most) until the snapshot shows `ok`.

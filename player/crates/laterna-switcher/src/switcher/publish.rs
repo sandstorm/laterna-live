@@ -26,6 +26,7 @@ impl Desk {
             beat: show.beat.view(),
             timelines: self.timelines.views(self.clock.clock().seconds()),
             log: (self.ports.log)(40),
+            mode: self.operator.mode,
             editor_reload: self.operator.editor_reload,
             always_on_top: self.operator.always_on_top,
             window_mode: self.config.window_mode,

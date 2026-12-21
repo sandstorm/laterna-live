@@ -77,7 +77,7 @@ impl Switcher {
         let routing = Arc::new(Routing { mes, routes: Mutex::new(routes), multiview: Mutex::new(multiview.unwrap_or_default()), config: ports.config.clone(), wizard: ports.wizard, setup: Default::default() });
         let (handle, inbox) = handle::pair();
         let main_thread_frames = Arc::new(AtomicU64::new(0));
-        let operator = OperatorSettings { active_me: MeId(0), editor_reload: config.editor_reload, always_on_top: config.always_on_top, surface: Default::default(), displays: vec![] };
+        let operator = OperatorSettings { active_me: MeId(0), mode: Default::default(), editor_reload: config.editor_reload, always_on_top: config.always_on_top, surface: Default::default(), displays: vec![] };
         let timelines = Timelines::new(ports.timelines.clone(), show.timelines.clone());
         let mut desk = Desk {
             show_mes: ports.config.as_ref().and_then(|config| config.mes()),

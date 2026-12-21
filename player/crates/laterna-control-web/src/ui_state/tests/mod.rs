@@ -12,7 +12,7 @@ use laterna_core::show::brightness::Brightness;
 use laterna_core::show::catalog::Scene;
 use laterna_core::show::config::{DisplayId, Group};
 use laterna_core::show::route::Route;
-use laterna_core::show::settings::{AlwaysOnTop, AutoRestart, EditorReload, TransitionRate, WindowMode};
+use laterna_core::show::settings::{AlwaysOnTop, AutoRestart, EditorReload, ShowMode, TransitionRate, WindowMode};
 use laterna_core::show::state::{Animation, BeatSettings, Role, SceneControls, SceneLook, ShowState, Values};
 use serde_json::{Value, json};
 
@@ -111,6 +111,7 @@ fn busy_show() -> Snapshot {
         state: Arc::new(state),
         beat: laterna_core::api::snapshot::BeatView { page: beat, ..Default::default() },
         log: vec!["one".into(), "two".into()],
+        mode: ShowMode::Setup,
         editor_reload: EditorReload::AlsoProgram,
         always_on_top: AlwaysOnTop(true),
         window_mode: WindowMode::Windows,
