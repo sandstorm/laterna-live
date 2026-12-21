@@ -8,6 +8,9 @@ use laterna_core::api::snapshot::BeatView;
 use crate::me::TILE_W;
 use super::multiview::{BEAT_H, BRIGHT_W, Rect, STRIPE};
 
+/// What is active or marked: no colour of its own (red is on air, green comes next, yellow warns), as in the Web UI.
+pub(super) const LIGHT: [f32; 3] = [0.93, 0.93, 0.93];
+
 /// Text in a 5×7 pixel font of rects (scale: pixel size), on a box; `top` is the top edge (GL y up).
 pub(super) fn pixel_text(rect: Rect, text: &str, x: i32, top: i32, scale: i32, bg: [f32; 3], fg: [f32; 3]) {
     let pad = 2 * scale;
@@ -61,7 +64,7 @@ pub(super) fn bright_bar(rect: Rect, brightness: f64, fader: Option<f64>, x: i32
     }
     // the controller's fader, until it has the value
     if let Some(hw) = fader {
-        rect(x + 8, bottom + (hw * (full - 2) as f64) as i32, 28, 2, [0.95, 0.8, 0.1]);
+        rect(x + 8, bottom + (hw * (full - 2) as f64) as i32, 28, 2, LIGHT);
     }
     let text = format!("{:.0}", brightness * 100.0);
     // 12 px a digit and 8 around them
@@ -69,7 +72,7 @@ pub(super) fn bright_bar(rect: Rect, brightness: f64, fader: Option<f64>, x: i32
     pixel_text(rect, &text, x + (BRIGHT_W - w) / 2, y + 22, 2, [0.0; 3], c);
 }
 
-/// The controller's faders 1 to 8 under the preview, where they move something: the value, and a yellow mark where
+/// The controller's faders 1 to 8 under the preview, where they move something: the value, and a light mark where
 /// the fader is until it has the value.
 pub(super) fn fader_panel(rect: Rect, faders: &[FaderView]) {
     let (w, y) = (TILE_W / 8, 16);
@@ -81,7 +84,7 @@ pub(super) fn fader_panel(rect: Rect, faders: &[FaderView]) {
             rect(x, y, v, 4, if f.picked_up { [0.3, 0.5, 0.85] } else { [0.35, 0.35, 0.35] });
         }
         if let Some(hw) = f.waits() {
-            rect(x + (hw * (long - 2) as f64) as i32, y - 6, 2, 16, [0.95, 0.8, 0.1]);
+            rect(x + (hw * (long - 2) as f64) as i32, y - 6, 2, 16, LIGHT);
         }
     }
 }
@@ -100,7 +103,7 @@ pub(super) fn beat_panel(rect: Rect, beat: &BeatView, mw: i32) {
     x += 100;
     for k in 0..4 {
         let lit = now.is_some_and(|b| b.rem_euclid(4.0) as i32 == k && b.rem_euclid(1.0) < 0.6);
-        let c = if !lit { [0.2, 0.2, 0.2] } else if k == 0 { [0.95, 0.3, 0.2] } else { [0.95, 0.8, 0.1] };
+        let c = if lit { LIGHT } else { [0.2, 0.2, 0.2] };
         rect(x + k * 28, y, 24, h, c);
     }
     x += 4 * 28 + 10;
@@ -109,7 +112,7 @@ pub(super) fn beat_panel(rect: Rect, beat: &BeatView, mw: i32) {
         rect(x, y, 20, h, [0.16, 0.16, 0.16]);
         let l = (l * h as f32) as i32;
         if l > 0 {
-            rect(x, y, 20, l, [0.2, 0.75, 0.35]);
+            rect(x, y, 20, l, [0.7, 0.7, 0.7]);
         }
     }
 }

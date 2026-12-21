@@ -1,5 +1,5 @@
 //! The multiview: per ME a row of its preview (a green tally, red while AUTO takes it on air) and its program (red),
-//! its brightness right of them, the active ME marked yellow on the left; under the rows the controller's faders,
+//! its brightness right of them, the active ME marked light on the left; under the rows the controller's faders,
 //! the tempo, the beat and the levels. Drawn into a framebuffer of its own from the MEs' frame rings and a
 //! `Snapshot`; whoever shows it presents that framebuffer.
 
@@ -10,7 +10,7 @@ use laterna_core::api::command::FaderView;
 use laterna_core::api::snapshot::Snapshot;
 
 use crate::me::{Frames, TILE_W};
-use super::multiview_panels::{beat_panel, bright_bar, fader_panel, pixel_text};
+use super::multiview_panels::{beat_panel, bright_bar, fader_panel, pixel_text, LIGHT};
 
 /// Per ME a row of two tiles (PVW | PGM), TILE_W wide each, after the active-ME stripe.
 pub(super) const STRIPE: i32 = 8;
@@ -141,7 +141,7 @@ impl Multiview {
             if has_pvw && view.reloaded.is_some_and(|at| at.elapsed().as_secs_f64() < RELOADED_SECS) {
                 labels.push((STRIPE + BORDER + 6, y + row_height - BORDER - 6));
             }
-            rect(0, y, STRIPE, row_height, if active && self.mes.len() > 1 { [0.95, 0.8, 0.1] } else { [0.08, 0.08, 0.08] });
+            rect(0, y, STRIPE, row_height, if active && self.mes.len() > 1 { LIGHT } else { [0.08, 0.08, 0.08] });
             let pvw_tally = if auto { RED } else if has_pvw { [0.1, 0.75, 0.2] } else { [0.25, 0.25, 0.25] };
             rect(STRIPE, y, TILE_W, row_height, pvw_tally);
             rect(STRIPE + TILE_W, y, TILE_W, row_height, RED);
