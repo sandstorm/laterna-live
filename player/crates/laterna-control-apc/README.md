@@ -42,7 +42,8 @@ assert_eq!(device::encode(&Led::Pad { row: 7, col: 0, light: Light::On(Colour::R
 them: it looks for the device every 2 s and runs the loop above while it is there.
 
 The layout (rows top to bottom): the bank, SEL, DSK 1, DSK 2, PGM, PVW, then two rows of the SEL scene's presets.
-Columns are the scenes of the bank the active ME shows. `src/layout/grid.rs` documents every pad and button.
+Columns are the scenes of the bank the active ME shows: 1 to 8, and 9 to 16 while Shift is held; so are the faders'
+sliders. `src/layout/grid.rs` documents every pad and button.
 
 A fader takes over only once it reaches the value it moves (pickup), so a fader left somewhere else never makes a
 value jump. Until then `SurfaceView` says where it is.

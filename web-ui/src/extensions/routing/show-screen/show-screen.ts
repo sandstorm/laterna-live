@@ -7,7 +7,7 @@ import "./show-screen.css";
 
 const FRAME_RATES = [23.98, 24, 25, 29.97, 30, 50, 59.94, 60];
 
-/** The screen "Show" of Setup: what holds for the whole show. */
+/** On the screen "Show" of Setup: what holds for the whole show. */
 export class ShowScreen {
   readonly #model: RoutingModel;
   readonly #changes: CrucialChanges;

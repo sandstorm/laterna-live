@@ -8,9 +8,10 @@ use ts_rs::{Config, TS};
 
 use laterna_core::api::command::{DskCommand, MeCommand, MeEdit, SceneCommand, TimelineCommand, WizardRequest};
 use laterna_core::api::command_json::CommandJson;
+use laterna_core::show::config::GroupEdit;
 
 use crate::messages::{Reply, RoutingReply, RoutingRequest, ServerMessage, UploadReply};
-use crate::ui_state::{Outputs, TimelineContent, UiState, WizardState};
+use crate::ui_state::{FindShowReply, Outputs, ShowSetup, TimelineContent, UiState, WizardState};
 
 /// Where the UI's sources import them from.
 pub fn folder() -> PathBuf {
@@ -30,6 +31,8 @@ pub fn write(dir: &Path) -> Result<(), String> {
     TimelineContent::export_all(&cfg).map_err(wrong)?;
     Outputs::export_all(&cfg).map_err(wrong)?;
     WizardState::export_all(&cfg).map_err(wrong)?;
+    ShowSetup::export_all(&cfg).map_err(wrong)?;
+    FindShowReply::export_all(&cfg).map_err(wrong)?;
     CommandJson::export_all(&cfg).map_err(wrong)?;
     // its families with a target, for the UI's helpers
     MeCommand::export_all(&cfg).map_err(wrong)?;
@@ -38,6 +41,7 @@ pub fn write(dir: &Path) -> Result<(), String> {
     TimelineCommand::export_all(&cfg).map_err(wrong)?;
     RoutingRequest::export_all(&cfg).map_err(wrong)?;
     MeEdit::export_all(&cfg).map_err(wrong)?;
+    GroupEdit::export_all(&cfg).map_err(wrong)?;
     WizardRequest::export_all(&cfg).map_err(wrong)?;
     Reply::export_all(&cfg).map_err(wrong)?;
     RoutingReply::export_all(&cfg).map_err(wrong)?;

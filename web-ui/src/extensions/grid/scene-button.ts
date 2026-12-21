@@ -5,19 +5,17 @@ import type { Show } from "../../core/show/show.ts";
 import { classes, html } from "../../hosts/dom/dom.ts";
 import "./scene-button.css";
 
-/** Where a scene's button is; `number`: its key, from 1 (0, or over 9: none). */
+/** Where a scene's button is. */
 export interface ButtonPlace {
   readonly scene: Scene;
   readonly row: Row;
-  readonly number: number;
 }
 
 /**
  * A scene's button on a row: PVW cues it, PGM takes it, a DSK row arms it. Its picture and name are on PVW, the name on the
  * keys too; PGM, right above PVW, is plain. A press also selects the scene.
  */
-export function sceneButton(show: Show, place: ButtonPlace): HTMLElement {
-  const { scene, row } = place;
+export function sceneButton(show: Show, { scene, row }: ButtonPlace): HTMLElement {
   const name = nameOf(show.state, scene.id);
   const picture = row === "pvw" ? scene.thumbnail : null;
   const press = () => {
@@ -28,7 +26,7 @@ export function sceneButton(show: Show, place: ButtonPlace): HTMLElement {
   const look = isDskRow(row) ? "key" : row;
   return html`<button class=${classes("scene-button", `scene-button--${look}`, picture && "scene-button--picture")} style=${picture ? `background-image: url("${picture}");` : null}
       title=${name} data-id=${scene.id} data-row=${row} onclick=${press}>
-    ${topLine(place)}
+    ${topLine(scene)}
     ${row !== "pgm" ? html`<span class="scene-button__name">${name}</span>` : null}
     ${isDskRow(row) ? halves(show, scene, dskIndex(row)) : null}
   </button>`;
@@ -42,12 +40,10 @@ export function selButton(show: Show, scene: Scene): HTMLElement {
   </button>`;
 }
 
-/** Its number, a note, its frame rate cap and resolution. */
-function topLine({ scene, row, number }: ButtonPlace): HTMLElement {
+/** A note, its frame rate cap and resolution. */
+function topLine(scene: Scene): HTMLElement {
   const { frameRateCap: cap, renderScale: scale } = scene.look;
-  const key = isDskRow(row) || number < 1 || number > 9 ? null : row === "pgm" ? `⌃${number}` : `${number}`;
   return html`<span class="scene-button__top">
-    ${key}
     ${scene.note ? html`<i class="scene-button__note" title=${scene.note}></i>` : null}
     ${cap ? html`<span class="scene-button__badge">${cap.fps}/s${cap.blend ? " ⇢" : ""}</span>` : null}
     ${scale ? html`<span class="scene-button__badge">${scale.div === 2 ? "½" : "¼"}</span>` : null}

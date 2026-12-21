@@ -12,9 +12,11 @@ use laterna_core::show::brightness::Brightness;
 use laterna_core::show::catalog::Scene;
 use laterna_core::show::config::{DisplayId, Group};
 use laterna_core::show::route::Route;
-use laterna_core::show::settings::{AlwaysOnTop, AutoRestart, EditorReload, TransitionRate, WindowMode};
+use laterna_core::show::settings::{AlwaysOnTop, AutoRestart, EditorReload, ShowMode, TransitionRate, WindowMode};
 use laterna_core::show::state::{Animation, BeatSettings, Role, SceneControls, SceneLook, ShowState, Values};
 use serde_json::{Value, json};
+
+mod show_setup;
 
 use super::health::{health, timing};
 use super::*;
@@ -111,6 +113,7 @@ fn busy_show() -> Snapshot {
         state: Arc::new(state),
         beat: laterna_core::api::snapshot::BeatView { page: beat, ..Default::default() },
         log: vec!["one".into(), "two".into()],
+        mode: ShowMode::Setup,
         editor_reload: EditorReload::AlsoProgram,
         always_on_top: AlwaysOnTop(true),
         window_mode: WindowMode::Windows,
@@ -122,7 +125,7 @@ fn busy_show() -> Snapshot {
             show_mes: Some(serde_json::from_value(json!({"frameRate": 50, "mes": [{"name": "LED", "dsks": 2, "frameRate": null}, {"name": "STAGE", "dsks": null, "frameRate": "60000/1001"}]})).unwrap()),
             setup: Some(setup),
         },
-        surface: SurfaceView { device: Some("APC".into()), me: "LED".into(), bank: BankId(1), selected: Some("led/a b".into()), faders: vec![FaderView { label: "speed".into(), value: 0.5, hardware: Some(0.25), picked_up: false }] },
+        surface: SurfaceView { device: Some("APC".into()), me: "LED".into(), bank: BankId(1), first_column: 0, selected: Some("led/a b".into()), faders: vec![FaderView { label: "speed".into(), value: 0.5, hardware: Some(0.25), picked_up: false }] },
         ..Default::default()
     }
 }

@@ -11,7 +11,6 @@
 
 mod packer;
 mod readback;
-mod saved_state;
 mod shader;
 
 pub use packer::Packer;

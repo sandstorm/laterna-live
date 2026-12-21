@@ -74,6 +74,10 @@ impl Live {
             multiview.show(window.open, WindowPlace::of(window.display), el);
         }
         let s = surfaces(&switcher);
+        #[cfg(target_os = "macos")]
+        if let (Some(address), true) = (&s.web_ui, output_windows.is_some()) {
+            crate::menu::add_open_ui(address.clone());
+        }
         crate::restart::started();
         Ok(Live { workers: s.workers, switcher, output_windows, multiview, gl, keyboard: Keyboard::default(), web_ui: s.web_ui, started_at: Instant::now() })
     }

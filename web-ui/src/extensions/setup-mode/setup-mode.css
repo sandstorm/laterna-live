@@ -1,0 +1,30 @@
+/* In the top bar of every screen while setup mode is on */
+.setup-sign {
+  min-height: var(--top);
+  padding: 0 12px;
+  background: var(--yellow);
+  color: #000;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.setup-sign__end {
+  margin-left: 6px;
+  font-weight: 400;
+  text-decoration: underline;
+}
+
+/* Over a locked screen */
+.setup-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 8px 12px;
+  background: var(--panel);
+}
+
+.setup-note__button {
+  min-height: 44px;
+  padding: 0 16px;
+}

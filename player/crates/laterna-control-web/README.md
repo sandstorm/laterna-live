@@ -1,6 +1,6 @@
 # laterna-control-web
 
-**The Web UI that runs a show, in a browser or on an iPad on the LAN: Live, Edit, Timelines and Routing (MEs, outputs, DeckLink).**
+**The Web UI that runs a show, in a browser or on an iPad on the LAN: Live, Timelines and Setup (scenes, routing, the show).**
 
 An adapter: it operates the show only through laterna-core's `Command`s and reads it only from its `Snapshot`.
 
@@ -42,6 +42,7 @@ HDMI display, window, DeckLink card or Syphon server.
 
   SwitcherHandle::snapshot() ──► Arc<Snapshot> ──► ui_state::state ──► UiState ──► StateJson, built once per snapshot ──► what changed ──► every open page
                                        ├─► ui_state::outputs ──► Outputs ──► GET /api/outputs
+                                       ├─► ui_state::show_setup (with `ShowFolder` and the QR code) ──► ShowSetup ──► GET /api/show
                                        └─► ui_state::wizard  ──► WizardState ──► GET|POST /api/setup (the DeckLink setup's question)
 
   the Rust types of that JSON ──► typescript::write ──► web-ui/src/generated/*.ts (mise r ui:types) ──► imported by the page
@@ -65,6 +66,7 @@ let config = Config {
     devices: || vec![],             // the DeckLink devices for Routing: (index, name, output modes)
     syphon: false,
     saves: true,                    // Routing's changes are saved in show.json
+    folder: Box::new(my_show_folder), // a `ShowFolder`: the show's files, the other shows, opening one (Setup's screen "Show")
 };
 let (url, _port) = start(config, handle)?;
 ```

@@ -1,23 +1,24 @@
-//! The parts of show.json that are written back: the MEs (the file before kept as show.json.before, `take_back`),
-//! the routing with the output windows, the frame rate. The rest of the file stays as it is.
+//! The parts of show.json that are written back: the MEs and the groups (the file before kept as show.json.before,
+//! `take_back`), the routing with the output windows, the frame rate. The rest of the file stays as it is.
 
 use std::path::{Path, PathBuf};
 
 use laterna_core::show::route::Route;
 use laterna_core::FrameRate;
-use laterna_core::show::config::{MeName, MultiviewWindow, ShowMes};
+use laterna_core::show::config::{GroupEdit, MeName, MultiviewWindow, ShowMes};
 use serde_json::{json, Map, Value};
 
+use super::edit_groups::edit_groups;
 use super::edit_mes::edit_mes;
 use super::startable::startable;
 use crate::write_json;
 
-/// show.json as it was before the last `save_mes`.
+/// show.json as it was before the last `save_mes` or `save_groups`.
 fn before(file: &Path) -> PathBuf {
     file.with_extension("json.before")
 }
 
-fn read_json(file: &Path) -> Result<Value, String> {
+pub(super) fn read_json(file: &Path) -> Result<Value, String> {
     let text = std::fs::read_to_string(file).map_err(|e| format!("{}: {}", file.display(), e))?;
     serde_json::from_str(&text).map_err(|e| format!("{}: {}", file.display(), e))
 }
@@ -28,10 +29,22 @@ pub(super) fn save_mes(file: &Path, mes: &Value) -> Result<Vec<(MeName, MeName)>
     let text = std::fs::read_to_string(file).map_err(|e| format!("{}: {}", file.display(), e))?;
     let show: Value = serde_json::from_str(&text).map_err(|e| format!("{}: {}", file.display(), e))?;
     let (edited, renamed) = edit_mes(&show, mes)?;
-    startable(file.parent().unwrap_or(Path::new(".")), &edited)?;
-    std::fs::write(before(file), text).map_err(|e| format!("{}: {}", before(file).display(), e))?;
-    write_json(file, &edited)?;
+    replace(file, &text, &edited)?;
     Ok(renamed)
+}
+
+/// Writes the groups with `edit` into show.json (`edit_groups`), as `save_mes` does the MEs.
+pub(super) fn save_groups(file: &Path, edit: &GroupEdit) -> Result<(), String> {
+    let text = std::fs::read_to_string(file).map_err(|e| format!("{}: {}", file.display(), e))?;
+    let show: Value = serde_json::from_str(&text).map_err(|e| format!("{}: {}", file.display(), e))?;
+    replace(file, &text, &edit_groups(&show, edit)?)
+}
+
+/// `edited` as show.json, if the show would start; `text`, what it was, as show.json.before.
+fn replace(file: &Path, text: &str, edited: &Value) -> Result<(), String> {
+    startable(file.parent().unwrap_or(Path::new(".")), edited)?;
+    std::fs::write(before(file), text).map_err(|e| format!("{}: {}", before(file).display(), e))?;
+    write_json(file, edited)
 }
 
 /// show.json.before back in place. False: there is none.
@@ -110,6 +123,22 @@ mod tests {
         assert!(take_back(&file).unwrap());
         assert_eq!(mes_summary(&file).unwrap().mes[0].name, "STAGE");
         assert!(!take_back(&file).unwrap());
+    }
+
+    #[test]
+    fn groups_saved_in_show_json() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("show.json");
+        std::fs::write(&file, r#"{"mes": [{"name": "A"}], "groups": [{"folder": "a", "autoRestart": true}], "x": 1}"#).unwrap();
+        save_groups(&file, &GroupEdit::Add { name: "Titles".into(), folder: "lt".into() }).unwrap();
+        let v = read_json(&file).unwrap();
+        assert_eq!((&v["groups"], &v["x"]), (&json!([{"folder": "a", "autoRestart": true}, {"name": "Titles", "folder": "lt"}]), &json!(1)));
+        save_groups(&file, &GroupEdit::Remove { folder: "a".into() }).unwrap();
+        let last = save_groups(&file, &GroupEdit::Remove { folder: "lt".into() });
+        assert!(last.unwrap_err().contains("no \"groups\""), "the show would not start");
+        assert_eq!(read_json(&file).unwrap()["groups"].as_array().unwrap().len(), 1);
+        assert!(take_back(&file).unwrap());
+        assert_eq!(read_json(&file).unwrap()["groups"].as_array().unwrap().len(), 2);
     }
 
     #[test]

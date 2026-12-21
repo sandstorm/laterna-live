@@ -1,7 +1,7 @@
 import type { MeEdit } from "../../../generated/index.ts";
+import { openDialog } from "../../../hosts/dialog/dialog.ts";
 import { html } from "../../../hosts/dom/dom.ts";
 import { newMe, USUAL_DSKS } from "../model/mes/me-edits.ts";
-import { openDialog } from "./dialog.ts";
 import "./me-settings.css";
 
 const SIZES: readonly [width: number, height: number][] = [

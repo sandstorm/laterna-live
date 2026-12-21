@@ -1,0 +1,38 @@
+//! `ShowFolder`: what the server asks about the show's folder and the others there are. The binary knows the disk; the
+//! server only shows what it is told.
+
+use std::path::{Path, PathBuf};
+
+use laterna_core::show::config::MeName;
+
+pub trait ShowFolder: Send + Sync {
+    fn files(&self) -> ShowFiles;
+    /// The folders in the show's with scenes in them, and how many; those in the show too.
+    fn folders_with_scenes(&self) -> Vec<(String, usize)>;
+    /// The other shows beside this one.
+    fn shows_beside(&self) -> Vec<PathBuf>;
+    /// The show in `folder`, a path as a person types it. Err: there is none, or it would not start.
+    fn find_show(&self, folder: &str) -> Result<FoundShow, String>;
+    /// The show in `folder` (as `find_show` gives it) from now on: this one ends, every output closes.
+    fn open_show(&self, folder: &Path);
+    /// Why the last change of the show was taken back, if it was: said once more on the page.
+    fn note(&self) -> Option<String>;
+}
+
+/// Where the running show keeps its files.
+pub struct ShowFiles {
+    pub folder: PathBuf,
+    /// show.json; None: a plain folder of scenes
+    pub config: Option<PathBuf>,
+    pub state: PathBuf,
+    /// this run's log; None: it could not be written
+    pub log: Option<PathBuf>,
+}
+
+/// A show that can be opened.
+#[derive(Clone, Debug, PartialEq)]
+pub struct FoundShow {
+    pub folder: PathBuf,
+    pub mes: Vec<MeName>,
+    pub scenes: usize,
+}

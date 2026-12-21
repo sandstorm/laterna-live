@@ -10,11 +10,11 @@ use serde::{Deserialize, Serialize};
 use crate::api::answer::RequestId;
 use crate::api::wizard::WizardAnswer;
 use crate::show::route::Route;
-use crate::show::settings::{AlwaysOnTop, EditorReload};
+use crate::show::settings::{AlwaysOnTop, EditorReload, ShowMode};
 use crate::show::automix::Automix;
 use crate::show::brightness::Brightness;
 use crate::show::color_wheel::Harmony;
-use crate::show::config::{DisplayId, MeName};
+use crate::show::config::{DisplayId, GroupEdit, MeName};
 use crate::show::state::{Animation, Arrangement, SceneLook, SoundOutputs, SoundSettings};
 use crate::show::timeline::TimelineEdit;
 
@@ -143,6 +143,28 @@ pub enum InternalCommand {
     SceneSaved(SceneId),
     /// a source parameter of the scene set live in the running copies, not kept (the editor: "port/<op>/<port>")
     Live { scene: SceneId, param: String, value: ParamValue },
+}
+
+impl Command {
+    /// Whether it changes the installation, or puts test images on air: refused while the show is in `ShowMode::Show`.
+    /// What plays the show, sets up scenes and helps when an output fails is always there.
+    pub fn needs_setup(&self) -> bool {
+        match self {
+            Command::Me(..) | Command::Scene(..) | Command::Timeline(..) => false,
+            Command::Outputs(command) => match command {
+                OutputCommand::Route { .. } | OutputCommand::Identify { .. } | OutputCommand::Setup { request: WizardRequest::Start { .. } | WizardRequest::Answer { .. }, .. } => true,
+                OutputCommand::Setup { request: WizardRequest::Look | WizardRequest::Cancel, .. } | OutputCommand::Retry(_) => false,
+                OutputCommand::Fullscreen { .. } | OutputCommand::ShowWindow { .. } | OutputCommand::SetAlwaysOnTop { .. } => false,
+                OutputCommand::DisplayRate { .. } | OutputCommand::ShowRate { .. } => false,
+            },
+            Command::Show(command) => match command {
+                ShowCommand::Mes { .. } | ShowCommand::Groups { .. } | ShowCommand::SetSoundOutputs { .. } => true,
+                ShowCommand::Rescan | ShowCommand::NewTimeline { .. } | ShowCommand::SetArrangement { .. } | ShowCommand::SetLook { .. } => false,
+                ShowCommand::Beat(_) | ShowCommand::Select { .. } | ShowCommand::ActiveMe { .. } | ShowCommand::Bank { .. } => false,
+                ShowCommand::SetEditorReload { .. } | ShowCommand::SetMode { .. } | ShowCommand::FindSoundDevices => false,
+            },
+        }
+    }
 }
 
 /// What a `SwitcherHandle` carries: a surface's command, or one of the show's own parts'.
@@ -396,10 +418,16 @@ pub enum ShowCommand {
     Bank { me: MeId, bank: BankId },
     /// a scene saved in the editor reloads on preview only, or on program too
     SetEditorReload { reload: EditorReload },
+    /// the installation can be changed from now on, or no longer (on every surface)
+    SetMode { mode: ShowMode },
     /// the show's MEs from now on (show.json's "mes"): a changed ME starts again in place; another number of MEs
     /// starts the show again (answer: `Answers::mes`)
     #[serde(skip)]
     Mes { id: RequestId, mes: Vec<MeEdit> },
+    /// a folder of scenes added to the show or taken from it (show.json's "groups"), while it plays: what is on air
+    /// goes on (answer: `Answers::groups`)
+    #[serde(skip)]
+    Groups { id: RequestId, edit: GroupEdit },
 }
 
 /// An ME as it is to be saved: its name before (None: a new ME), its name, size, DSKs and frame rate (None: not
@@ -443,6 +471,10 @@ pub struct SurfaceView {
     pub device: Option<String>,
     pub me: MeName,
     pub bank: BankId,
+    /// the column of the bank (0..) and the slider of the SEL scene its first pads and fader have: 8 while Shift is held
+    #[serde(rename = "firstColumn")]
+    #[cfg_attr(feature = "ts", ts(rename = "firstColumn"))]
+    pub first_column: u8,
     /// the SEL scene
     pub selected: Option<SceneId>,
     /// faders 1..9 (the last one the ME's brightness)

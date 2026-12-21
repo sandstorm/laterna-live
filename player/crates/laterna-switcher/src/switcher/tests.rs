@@ -10,10 +10,10 @@ use laterna_core::api::handle::SwitcherHandle;
 use laterna_core::api::snapshot::Snapshot;
 use laterna_core::ports::{ConfigStore, NoWindows, Windows};
 use laterna_core::show::brightness::Brightness;
-use laterna_core::show::config::{DisplayId, MeConfig, MeName, MeSpec, MultiviewWindow, ShowConfig};
+use laterna_core::show::config::{DisplayId, GroupEdit, MeConfig, MeName, MeSpec, MultiviewWindow, ShowConfig};
 use laterna_core::show::palette::KeepsColors;
 use laterna_core::show::route::{Feed, OutputName, Route, Sink};
-use laterna_core::show::settings::{AlwaysOnTop, EditorReload, Startup, TransitionRate, WindowMode};
+use laterna_core::show::settings::{AlwaysOnTop, EditorReload, ShowMode, Startup, TransitionRate, WindowMode};
 use laterna_core::testing::{MemoryConfig, MemoryTimelines};
 use laterna_source::ParamValue;
 use parking_lot::Mutex;
@@ -21,7 +21,7 @@ use serde_json::json;
 
 use crate::clock::FrameRate;
 use crate::show::Show;
-use crate::testing::{pair_show, read_pixel, recorded, recording_outputs, test_show, timeline_show};
+use crate::testing::{grouped_show, pair_show, read_pixel, recorded, recording_outputs, test_show, timeline_show};
 use super::{Config, Ending, Ports, Switcher};
 
 fn me(name: &str) -> MeSpec {
@@ -47,7 +47,29 @@ fn start_with_windows(gl: &OffscreenGlContext, show: Show, mes: Vec<MeSpec>, win
     let saved = Arc::new(MemoryConfig::new(ShowConfig { mes: mes.clone(), groups: show.catalog.groups().to_vec(), frame_rate: None, reference: None, multiview: Some(MultiviewWindow::default()), always_on_top: None, keep_display_mode: false }));
     let config = Config { mes, reference: None, frame_rate: FrameRate::per_second(30), vsync: false, transition_rate: TransitionRate::from_secs(0.2), automix: None, startup: Startup::Fresh, editor_reload: EditorReload::PreviewOnly, multiview: Some(MultiviewWindow::default()), always_on_top: AlwaysOnTop(false), window_mode: WindowMode::Headless, measure: None };
     let ports = Ports { outputs: Arc::new(recording_outputs), config: Some(saved.clone()), timelines: Arc::new(MemoryTimelines::default()), windows, wizard: None, log: |_| vec![], gl: gl.share_group() };
-    (Switcher::start(config, show, ports).unwrap(), saved)
+    let switcher = Switcher::start(config, show, ports).unwrap();
+    switcher.handle().send(Command::Show(ShowCommand::SetMode { mode: ShowMode::Setup }));
+    (switcher, saved)
+}
+
+/// In show mode the installation stays as it is: a routing and other MEs are refused, with the reason; the scenes play on.
+#[test]
+fn show_mode_keeps_the_installation() {
+    let _gl = gl::TEST_LOCK.lock();
+    let gl = OffscreenGlContext::new(16, 16).unwrap();
+    let (sw, saved) = start(&gl);
+    let h = sw.handle();
+    let before = saved.saved();
+    h.send(Command::Show(ShowCommand::SetMode { mode: ShowMode::Show }));
+    let (route, mes) = (RequestId::fresh(), RequestId::fresh());
+    h.send(Command::Outputs(OutputCommand::Route { id: route, request: RouteRequest { routes: vec![], windows: vec![], frame_rate: None, trim: false } }));
+    h.send(Command::Show(ShowCommand::Mes { id: mes, mes: vec![edit(Some("A"), "B", 32, 18, None)] }));
+    let refused = answer(&h, route, |s| s.answers.route.as_ref()).error.unwrap();
+    assert!(refused.contains("setup mode"), "{}", refused);
+    assert_eq!(answer(&h, mes, |s| s.answers.mes.as_ref()), Err(refused));
+    assert_eq!(saved.saved(), before);
+    h.send(Command::Me(MeId(0), MeCommand::Cue { scene: id("01-red") }));
+    until(&h, "a cue", |s| rows(s).1 == Some(id("01-red").0));
 }
 
 /// Waits (20 s at most) until the snapshot shows `ok`.
@@ -329,6 +351,38 @@ fn another_number_of_mes_restarts_it() {
     assert_eq!(saved.saved().mes, Some(json!(mes)));
     assert_eq!(sw.ending(), Some(Ending::Restart));
     assert!(sw.rebuilt().is_empty());
+}
+
+/// A folder of scenes leaves the show and comes back while it plays: its scene stays on air. Not while a timeline of it
+/// is on program.
+#[test]
+fn folders_come_and_go_on_air() {
+    let _gl = gl::TEST_LOCK.lock();
+    let gl = OffscreenGlContext::new(16, 16).unwrap();
+    let (sw, _) = start_show(&gl, grouped_show(), vec![me("A")]);
+    let h = sw.handle();
+    let edit = |edit: GroupEdit| {
+        let ask = RequestId::fresh();
+        h.send(Command::Show(ShowCommand::Groups { id: ask, edit }));
+        answer(&h, ask, |s| s.answers.groups.as_ref())
+    };
+    let program = |scene: &str| {
+        h.send(Command::Me(MeId(0), MeCommand::Program { scene: scene.into() }));
+        until(&h, scene, |s| rows(s).0.as_deref() == Some(scene));
+    };
+    let scenes = || h.snapshot().scenes.iter().map(|scene| scene.id.clone()).collect::<Vec<_>>();
+    let remove = || GroupEdit::Remove { folder: "songs".into() };
+    program("songs/02-timeline");
+    assert!(edit(remove()).unwrap_err().contains("on air"));
+    program("songs/01-red");
+    assert_eq!(edit(remove()), Ok(()));
+    assert_eq!((scenes(), h.snapshot().timelines.len()), (vec!["video/01-red".to_string()], 0));
+    std::thread::sleep(Duration::from_millis(300));
+    let now = h.snapshot();
+    assert_eq!((rows(&now).0.as_deref(), now.mes[0].view.error.clone()), (Some("songs/01-red"), None), "still on air");
+    assert!(edit(GroupEdit::Remove { folder: "video".into() }).unwrap_err().contains("no scene left"));
+    assert_eq!(edit(GroupEdit::Add { name: "songs".into(), folder: "/test/songs".into() }), Ok(()));
+    assert_eq!((scenes().len(), sw.ending()), (3, None));
 }
 
 /// The same number of MEs with other settings: the ME is started again in place (a new name, size and keys), what

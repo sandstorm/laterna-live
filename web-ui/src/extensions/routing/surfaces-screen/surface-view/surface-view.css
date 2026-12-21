@@ -1,0 +1,51 @@
+/* The surface: as large as the page has room for, in its proportions (--aspect) */
+.surface-view {
+  position: relative;
+  width: min(100%, calc((100dvh - 230px) * var(--aspect, 1.78)));
+  aspect-ratio: var(--aspect, 1.78);
+  background: #000;
+  outline: 1px solid var(--line);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.surface-view__picture,
+.surface-view__shade,
+.surface-view__guides {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.surface-view__picture {
+  object-fit: cover;
+}
+
+/* what no output shows */
+.surface-view__unseen {
+  fill: #000;
+  fill-opacity: .62;
+}
+
+.surface-view__guides {
+  z-index: 2;
+}
+
+.surface-view__guide {
+  position: absolute;
+  background: #fff;
+}
+
+.surface-view__guide--upright {
+  top: 0;
+  bottom: 0;
+  width: 1px;
+}
+
+.surface-view__guide--level {
+  left: 0;
+  right: 0;
+  height: 1px;
+}

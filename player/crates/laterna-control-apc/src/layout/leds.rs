@@ -10,7 +10,7 @@ use laterna_core::api::snapshot::Snapshot;
 use laterna_core::show::catalog::Scene;
 use laterna_core::show::state::{Row, PRESETS};
 
-use super::grid::{preset_slot, AUTO, CUT, DSK_ROWS, MES, PRESET_COLS, ROW_BANK, ROW_DSK, ROW_PGM, ROW_PRESETS, ROW_PVW, ROW_SEL, TAP};
+use super::grid::{preset_slot, AUTO, CUT, DSK_AUTO, DSK_ROWS, MES, PRESET_COLS, ROW_BANK, ROW_DSK, ROW_PGM, ROW_PRESETS, ROW_PVW, ROW_SEL, TAP};
 use super::state::ApcMemory;
 use super::view::ApcView;
 use crate::device::{Button, ButtonLight, Colour, Led, Light};
@@ -35,7 +35,7 @@ fn on_or_grey(active: bool, colour: Colour) -> Light {
 impl ApcMemory {
     /// Every LED, `show` the show at `now`; none without an ME.
     pub fn leds(&self, show: &Snapshot, now: Instant) -> Vec<Led> {
-        let Some(view) = ApcView::of(show) else { return vec![] };
+        let Some(view) = ApcView::of(show, self.half) else { return vec![] };
         let mut out = vec![];
         for row in 0..8 {
             for col in 0..8 {
@@ -83,7 +83,8 @@ impl ApcMemory {
         }
     }
 
-    /// CUT and AUTO (lit with something on PVW, AUTO blinking while it mixes), TAP on the beat, the MEs.
+    /// CUT and AUTO (lit with something on PVW, AUTO blinking while it mixes), the DSKs' AUTO (lit on air,
+    /// blinking when the DSK goes with the next take), TAP on the beat, the MEs.
     fn right_buttons(&self, view: &ApcView, now: Instant) -> Vec<Led> {
         let me = &view.show.mes[view.me].view;
         let on_beat = view.show.beat.beat_at(now).is_some_and(|beat| beat.rem_euclid(1.0) < 0.3);
@@ -93,20 +94,19 @@ impl ApcMemory {
             Led::Button(TAP, button_light(on_beat, false)),
         ];
         out.extend((0..MES).map(|k| Led::Button(Button::Scene(k), button_light(k as usize == view.me, false))));
-        let free = (MES..8).map(Button::Scene).filter(|b| ![CUT, AUTO, TAP].contains(b));
+        let on_air = |k: usize| me.dsks.get(k).map_or(ButtonLight::Off, |dsk| button_light(dsk.shows(), dsk.tie));
+        out.extend(DSK_AUTO.iter().enumerate().map(|(k, &b)| Led::Button(b, on_air(k))));
+        let free = (MES..8).map(Button::Scene).filter(|b| ![CUT, AUTO, TAP].contains(b) && !DSK_AUTO.contains(b));
         out.extend(free.map(|b| Led::Button(b, ButtonLight::Off)));
         out
     }
 
-    /// Over each fader: its value follows the beat (on) or the sound (blinks); with Shift: the DSKs on air.
+    /// Over each fader: its value follows the beat (on) or the sound (blinks).
     fn fader_buttons(&self, view: &ApcView) -> Vec<Led> {
-        let me = &view.show.mes[view.me].view;
         let animations = view.selected().map(|id| view.show.state.controls(&id).animations().clone()).unwrap_or_default();
-        let key_on_air = |k: usize| me.dsks.get(k).map(|key| button_light(key.shows(), key.tie)).unwrap_or(ButtonLight::Off);
         let mut out = vec![];
         for (k, target) in view.targets().iter().take(8).enumerate() {
             let light = match target {
-                _ if self.shift => key_on_air(k),
                 Some(Target::Param { name, .. } | Target::Hue { name, .. }) => {
                     let by_sound = animations.get(name).is_some_and(|animation| animation.mode() == "audio");
                     button_light(animations.contains_key(name), by_sound)

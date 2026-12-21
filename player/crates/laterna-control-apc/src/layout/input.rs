@@ -7,7 +7,7 @@ use laterna_core::api::snapshot::{ParamValue, Snapshot};
 use laterna_core::show::brightness::Brightness;
 use laterna_core::show::state::Row;
 
-use super::grid::{AUTO, CUT, DSK_ROWS, MES, PRESET_COLS, ROW_BANK, ROW_DSK, ROW_PGM, ROW_PRESETS, ROW_PVW, ROW_SEL, TAP, preset_pad, preset_slot};
+use super::grid::{Half, AUTO, CUT, DSK_AUTO, DSK_ROWS, MES, PRESET_COLS, ROW_BANK, ROW_DSK, ROW_PGM, ROW_PRESETS, ROW_PVW, ROW_SEL, TAP, preset_pad, preset_slot};
 use super::state::{store, ApcMemory};
 use super::view::ApcView;
 use crate::device::{Button, Input};
@@ -23,14 +23,14 @@ impl ApcMemory {
     pub fn input(&mut self, i: Input, s: &Snapshot, now: Instant) -> Vec<Command> {
         match i {
             Input::Button { button: Button::Shift, down: false } => {
-                self.shift = false;
+                self.half = Half::First;
                 vec![]
             }
             Input::Pad { row, col, down: false } => self.release(row, col, s),
             Input::Button { down: false, .. } => vec![],
             Input::Fader { index, value } => self.fader(index, value, s, now),
             _ => {
-                let Some(v) = ApcView::of(s) else { return vec![] };
+                let Some(v) = ApcView::of(s, self.half) else { return vec![] };
                 match i {
                     Input::Pad { row, col, .. } => self.pad(&v, row, col, now),
                     Input::Button { button, .. } => self.button(&v, button),
@@ -51,21 +51,21 @@ impl ApcMemory {
     fn button(&mut self, v: &ApcView, b: Button) -> Vec<Command> {
         match b {
             Button::Shift => {
-                self.shift = true;
+                self.half = Half::Second;
                 vec![]
             }
             CUT => vec![v.act(MeCommand::Cut)],
             AUTO => vec![v.act(MeCommand::Auto)],
             TAP => vec![Command::Show(ShowCommand::Beat(BeatCommand::Tap))],
+            b if DSK_AUTO.contains(&b) => {
+                let k = DSK_AUTO.iter().position(|&auto| auto == b).unwrap_or(0);
+                v.dsk(k).map(|dsk| v.act(MeCommand::Dsk { dsk: DskId(k as u8), command: dsk.auto() })).into_iter().collect()
+            }
             Button::Scene(k) if k < MES && (k as usize) < v.show.mes.len() => vec![Command::Show(ShowCommand::ActiveMe { me: MeId(k as usize) })],
             Button::Scene(_) => vec![],
             Button::Track(k) => {
                 let k = k as usize;
-                if self.shift {
-                    if let Some(dsk) = v.dsk(k) {
-                        return vec![v.act(MeCommand::Dsk { dsk: DskId(k as u8), command: dsk.auto() })];
-                    }
-                } else if let Some(Target::Param { id, name, .. } | Target::Hue { id, name, .. }) = &v.targets()[k] {
+                if let Some(Target::Param { id, name, .. } | Target::Hue { id, name, .. }) = &v.targets()[k] {
                     return vec![values(id, SceneCommand::CycleAnimation { name: name.clone() })];
                 }
                 vec![]
@@ -80,7 +80,7 @@ impl ApcMemory {
             if col == PRESET_COLS {
                 return vec![values(&id, if row == ROW_PRESETS { SceneCommand::Randomize } else { SceneCommand::Reset })];
             }
-            if self.shift {
+            if self.half == Half::Second {
                 return vec![store(&id, slot)];
             }
             self.held = Some((slot, id, now));
@@ -110,10 +110,10 @@ impl ApcMemory {
     }
 
     fn fader(&mut self, k: usize, hw: f64, s: &Snapshot, now: Instant) -> Vec<Command> {
-        let Some(v) = ApcView::of(s) else { return vec![] };
+        let Some(v) = ApcView::of(s, self.half) else { return vec![] };
         self.faders.bind(v.me, v.selected());
         let targets = v.targets();
-        if !self.faders.moved(k, hw, targets[k].as_ref(), now) {
+        if !self.faders.moved(k, self.half, hw, targets[k].as_ref(), now) {
             return vec![];
         }
         match &targets[k] {
