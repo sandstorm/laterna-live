@@ -6306,20 +6306,50 @@ function menu(choices, chosen, choose) {
   </select>`;
 }
 
+// src/extensions/routing/gesture.ts
+var Gesture = class {
+  #end;
+  #isOn = false;
+  /** `end`: once per gesture, however it ends. */
+  constructor(end) {
+    this.#end = end;
+  }
+  get isOn() {
+    return this.#isOn;
+  }
+  /** It adjusts something: from now on it ends with the page left as well. */
+  began() {
+    if (this.#isOn) return;
+    this.#isOn = true;
+    window.addEventListener("blur", this.ended);
+    document.addEventListener("visibilitychange", this.ended);
+  }
+  /** Let go, or the page left; nothing when it did not begin. */
+  ended = () => {
+    if (!this.#isOn) return;
+    this.#isOn = false;
+    window.removeEventListener("blur", this.ended);
+    document.removeEventListener("visibilitychange", this.ended);
+    this.#end();
+  };
+};
+
 // src/extensions/routing/output-card/trim-control.ts
 var FULL = 0.995;
 function trimControl(model, route) {
   const key = outputKey(route);
   const trim = route.trim ?? 1;
+  const gesture = new Gesture(() => model.endAdjust());
   const drag = (event) => {
     const slider2 = event.currentTarget;
     const brightness2 = Number(slider2.value);
     fillTrack(slider2);
     slider2.nextElementSibling.textContent = shown(brightness2);
     slider2.parentElement.classList.toggle("trim--low", brightness2 < FULL);
+    gesture.began();
     model.adjust(key, { trim: brightness2 });
   };
-  const slider = html2`<input class="trim__slider" type="range" min="0" max="1" step="0.01" value=${trim} oninput=${drag} onchange=${() => model.endAdjust()}>`;
+  const slider = html2`<input class="trim__slider" type="range" min="0" max="1" step="0.01" value=${trim} oninput=${drag} onchange=${gesture.ended} onpointercancel=${gesture.ended}>`;
   fillTrack(slider);
   return html2`<label class=${classes("trim", trim < FULL && "trim--low")}>brightness${slider}<b class="trim__value">${shown(trim)}</b></label>`;
 }
@@ -7235,6 +7265,12 @@ var SurfaceView = class {
   #boxes = /* @__PURE__ */ new Map();
   #surface = { size: { width: 1920, height: 1080 }, picture: null, sections: [], chosen: null, snaps: true };
   #drag = null;
+  /** a drag that moved, or arrow keys held: one step to undo when it ends */
+  #gesture = new Gesture(() => {
+    this.#drag = null;
+    this.#showGuides(NO_LINES);
+    this.#options.onDone();
+  });
   constructor(options) {
     this.#options = options;
     this.element.addEventListener("pointermove", (event) => this.#pull(event));
@@ -7262,7 +7298,7 @@ var SurfaceView = class {
     const known = this.#boxes.get(key);
     if (known) return known;
     const box = new SectionBox({ key, onGrab: (event, grip) => this.#grab(event, key, grip), onKey: (event) => this.#nudge(event, key), onKeyUp: (event) => {
-      if (event.key in ARROWS) this.#options.onDone();
+      if (event.key in ARROWS) this.#gesture.ended();
     } });
     this.#boxes.set(key, box);
     this.element.append(box.element);
@@ -7282,6 +7318,7 @@ var SurfaceView = class {
     const way = { x: at.x - drag.from.x, y: at.y - drag.from.y };
     if (!drag.hasMoved && Math.hypot(way.x, way.y) < SLOP * this.#pixelsPerPixel) return;
     drag.hasMoved = true;
+    this.#gesture.began();
     const { to, on } = this.#pulled(drag, at, way);
     this.#showGuides(on);
     this.#options.onChange(drag.key, rounded(to));
@@ -7304,7 +7341,7 @@ var SurfaceView = class {
     if (drag && event.pointerId !== drag.pointer) return;
     this.#drag = null;
     this.#showGuides(NO_LINES);
-    if (drag?.hasMoved) this.#options.onDone();
+    this.#gesture.ended();
   }
   /** The arrow keys move it by a pixel, with Shift by ten. */
   #nudge(event, key) {
@@ -7312,6 +7349,7 @@ var SurfaceView = class {
     const shown3 = this.#sectionOf(key);
     if (!way || !shown3) return;
     event.preventDefault();
+    this.#gesture.began();
     const { section } = shown3;
     const step = event.shiftKey ? 10 : 1;
     this.#options.onChange(key, movedTo2(section, { x: section.x + way.x * step, y: section.y + way.y * step }, this.#surface.size));

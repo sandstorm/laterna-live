@@ -2,6 +2,7 @@ import { html, svg } from "../../../../hosts/dom/dom.ts";
 import { angleTowards, cornerAt, CORNERS, movedTo, resizedTo, rounded, turnedTo, type Point, type Section, type Size } from "../geometry/section.ts";
 import { linesOf, snapAngle, snapMoved, snapPoint, type Lines } from "../geometry/snap.ts";
 import type { ShownSection } from "../shown-section.ts";
+import { Gesture } from "../../gesture.ts";
 import { SectionBox, type Grip } from "./section-box.ts";
 import "./surface-view.css";
 
@@ -53,6 +54,12 @@ export class SurfaceView {
   readonly #boxes = new Map<string, SectionBox>();
   #surface: Surface = { size: { width: 1920, height: 1080 }, picture: null, sections: [], chosen: null, snaps: true };
   #drag: Drag | null = null;
+  /** a drag that moved, or arrow keys held: one step to undo when it ends */
+  readonly #gesture = new Gesture(() => {
+    this.#drag = null;
+    this.#showGuides(NO_LINES);
+    this.#options.onDone();
+  });
 
   constructor(options: SurfaceViewOptions) {
     this.#options = options;
@@ -83,7 +90,7 @@ export class SurfaceView {
   #boxOf(key: string): SectionBox {
     const known = this.#boxes.get(key);
     if (known) return known;
-    const box = new SectionBox({ key, onGrab: (event, grip) => this.#grab(event, key, grip), onKey: (event) => this.#nudge(event, key), onKeyUp: (event) => { if (event.key in ARROWS) this.#options.onDone(); } });
+    const box = new SectionBox({ key, onGrab: (event, grip) => this.#grab(event, key, grip), onKey: (event) => this.#nudge(event, key), onKeyUp: (event) => { if (event.key in ARROWS) this.#gesture.ended(); } });
     this.#boxes.set(key, box);
     this.element.append(box.element);
     return box;
@@ -105,6 +112,7 @@ export class SurfaceView {
     const way = { x: at.x - drag.from.x, y: at.y - drag.from.y };
     if (!drag.hasMoved && Math.hypot(way.x, way.y) < SLOP * this.#pixelsPerPixel) return;
     drag.hasMoved = true;
+    this.#gesture.began();
     const { to, on } = this.#pulled(drag, at, way);
     this.#showGuides(on);
     this.#options.onChange(drag.key, rounded(to));
@@ -129,7 +137,7 @@ export class SurfaceView {
     if (drag && event.pointerId !== drag.pointer) return;
     this.#drag = null;
     this.#showGuides(NO_LINES);
-    if (drag?.hasMoved) this.#options.onDone();
+    this.#gesture.ended();
   }
 
   /** The arrow keys move it by a pixel, with Shift by ten. */
@@ -138,6 +146,7 @@ export class SurfaceView {
     const shown = this.#sectionOf(key);
     if (!way || !shown) return;
     event.preventDefault();
+    this.#gesture.began();
     const { section } = shown;
     const step = event.shiftKey ? 10 : 1;
     this.#options.onChange(key, movedTo(section, { x: section.x + way.x * step, y: section.y + way.y * step }, this.#surface.size));

@@ -72,6 +72,18 @@ test("a second finger neither moves it nor lets it go", () => {
   expect(onDone).toHaveBeenCalledOnce();
 });
 
+test("arrow keys are one step, ended also when the window loses the focus", () => {
+  const { view, changes, onDone } = testView();
+  const box = view.element.querySelector(".section-box")!;
+  box.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }));
+  box.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }));
+  expect(changes).toHaveLength(2);
+  window.dispatchEvent(new Event("blur"));
+  expect(onDone).toHaveBeenCalledOnce();
+  box.dispatchEvent(new KeyboardEvent("keyup", { key: "ArrowLeft", bubbles: true }));
+  expect(onDone).toHaveBeenCalledOnce();
+});
+
 test("an output that is gone loses its section", () => {
   const { view } = testView();
   view.draw({ ...surface, sections: [] });
