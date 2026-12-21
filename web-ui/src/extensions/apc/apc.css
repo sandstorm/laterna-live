@@ -1,0 +1,5 @@
+/* The APC's line in the menu */
+.apc {
+  font-size: 12px;
+  color: var(--dim);
+}

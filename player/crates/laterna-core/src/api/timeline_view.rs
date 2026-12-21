@@ -12,6 +12,8 @@ pub struct TimelineView {
     pub timeline: Arc<Timeline>,
     /// counts its edits since the show started: another number, another timeline
     pub revision: u64,
+    /// counts the lists of edits that were refused since the show started: who sent one sees that it is not in there
+    pub refused: u64,
     pub playing: bool,
     /// seconds from its start, at the moment of the snapshot
     pub position: f64,

@@ -16,6 +16,8 @@ pub struct TimelineState {
     pub scene: SceneId,
     /// another number: what is in it has changed (`TimelineContent`)
     pub revision: u64,
+    /// another number: a list of edits was refused, the timeline is as it was
+    pub refused: u64,
     pub playing: bool,
     /// seconds from its start
     pub position: f64,
@@ -32,6 +34,7 @@ impl TimelineState {
         TimelineState {
             scene: view.scene.clone(),
             revision: view.revision,
+            refused: view.refused,
             playing: view.playing,
             position: view.position,
             on_air: view.on_air,

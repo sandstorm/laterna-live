@@ -1,0 +1,51 @@
+/* What is wrong now: red, in what the top bar has left; nothing moves for it */
+.topbar .alarm {
+  flex: 0 1 auto;
+  min-width: 48px;
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  background: var(--red);
+  color: #fff;
+}
+
+.alarm__text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.alarm__count {
+  flex: none;
+  min-width: 18px;
+  margin-right: 6px;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: #fff;
+  color: #a01510;
+}
+
+.alarm__count:empty {
+  display: none;
+}
+
+/* all of it, and what helps */
+.alarm-panel__line {
+  margin-bottom: 8px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.alarm-panel__button {
+  min-height: 44px;
+  margin: 4px 6px 0 0;
+  padding: 0 14px;
+  font-weight: 700;
+}
+
+.alarm-panel__countdown {
+  display: block;
+  font-size: 13px;
+  color: var(--dim);
+}

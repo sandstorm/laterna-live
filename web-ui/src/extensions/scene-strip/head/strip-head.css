@@ -1,0 +1,103 @@
+/* The strip's head stays while its controls scroll; the settings' panel hangs under it */
+.strip-head {
+  flex: none;
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--panel);
+  padding: 8px 12px 2px 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.strip-head__name {
+  flex: 1 1 280px;
+  min-width: 0;
+  font-size: 15px;
+}
+
+.strip-head__line {
+  display: flex;
+  align-items: center;
+  height: 40px;
+  white-space: nowrap;
+}
+
+.strip-head__title {
+  font-weight: 800;
+}
+
+.strip-head__kind {
+  color: var(--dim);
+  font-size: 11px;
+  font-weight: 600;
+  margin-left: 6px;
+  text-transform: uppercase;
+  letter-spacing: .08em;
+}
+
+.strip-head__cost {
+  min-width: 0;
+  height: 18px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--dim);
+  font-size: 12px;
+}
+
+.strip-head__presets {
+  display: grid;
+  grid-template-columns: repeat(8, 42px);
+  gap: 4px;
+}
+
+.strip-head__randomize,
+.strip-head__reset {
+  height: 38px;
+  padding: 0;
+  font-weight: 800;
+}
+
+.strip-head__randomize {
+  font-size: 18px;
+}
+
+.strip-head__reset {
+  font-size: 11px;
+  color: #ff9b3d;
+}
+
+/* (its children are the head's own: the link, and the panel over the controls) */
+.strip-head__more {
+  display: contents;
+}
+
+.strip-head__edit {
+  display: inline-flex;
+  align-items: center;
+  height: 42px;
+  padding: 0 12px;
+  border-radius: var(--corner);
+  background: var(--btn);
+  box-shadow: var(--raised);
+  color: var(--fg);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+@media (hover: hover) {
+  .strip-head__edit:hover {
+    filter: brightness(1.35);
+  }
+}
+
+/* (the page scrolls as a whole then; the panel still hangs under it) */
+@media (max-height: 560px) {
+  .strip-head {
+    position: relative;
+  }
+}

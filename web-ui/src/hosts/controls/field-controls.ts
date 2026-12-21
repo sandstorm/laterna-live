@@ -8,6 +8,7 @@ import type { Control, ControlTarget } from "./controls.ts";
 /** A number without a range: a number field. */
 export function numberControl(param: ParamOf<"float">, target: ControlTarget, extras: readonly HTMLElement[]): Control {
   const text = valueText();
+  text.classList.add("control__value--at-end");
   const typed = () => {
     const value = parseFloat(input.value);
     if (!Number.isFinite(value)) return;
@@ -34,6 +35,7 @@ export function textControl(param: ParamOf<"text">, target: ControlTarget, extra
   const input = html<HTMLInputElement>`<input class="field" type="text" oninput=${typed} onchange=${send} ${whileHeld(param, target)}>`;
   const sync = () => {
     const value: ParamValue = target.valueOf(param);
+    input.disabled = target.isMoved(param);
     if (!isTypedIn(input)) input.value = String(value ?? "");
   };
   return { element: controlBox(param, input, { extras, more: "control--wide" }), param, fader: null, sync };

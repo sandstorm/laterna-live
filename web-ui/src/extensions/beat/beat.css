@@ -1,0 +1,54 @@
+/* The beat in the top bar: does sound come in, the dots of the bar, the tempo */
+.beat-button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--dim);
+}
+
+/* bass, mid and highs, small */
+.beat-button__levels {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 13px;
+}
+
+.beat-button__level {
+  width: 4px;
+  min-height: 1px;
+  background: #b5b5b5;
+}
+
+.beat-button__dots {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.beat-button__dot {
+  width: 7px;
+  height: 13px;
+  background: #444;
+}
+
+.beat-button__dot--lit {
+  background: var(--light);
+}
+
+.beat-button__tempo {
+  min-width: 36px;
+  text-align: right;
+  font-size: 13px;
+  color: var(--fg);
+  font-variant-numeric: tabular-nums;
+}
+
+.beat-button__tempo--deaf {
+  color: #ff6a60;
+}
+
+.beat-button__unit {
+  margin-left: -4px;
+  font-size: 11px;
+  font-weight: 600;
+}

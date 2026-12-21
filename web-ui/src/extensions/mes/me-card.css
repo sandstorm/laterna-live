@@ -1,0 +1,124 @@
+/* The MEs in the flyout: what is on air and next on each, how it plays */
+.me-cards {
+  display: grid;
+  gap: 6px;
+}
+
+.me-card {
+  display: flex;
+  min-width: 0;
+  min-height: 64px;
+  overflow: hidden;
+  border: 2px solid transparent;
+  border-radius: var(--corner);
+  background: var(--btn);
+  box-shadow: var(--raised);
+}
+
+.me-card--active {
+  background: #444;
+  border-color: var(--light);
+}
+
+.me-card__choose,
+.me-card__health {
+  background: none;
+  box-shadow: none;
+  border-radius: 0;
+}
+
+@media (hover: hover) {
+  .me-card:hover {
+    filter: brightness(1.2);
+  }
+
+  .me-card__choose:hover,
+  .me-card__health:hover {
+    filter: none;
+  }
+}
+
+/* (their content changes all the time: the press must stay on the button) */
+.me-card__choose *,
+.me-card__health * {
+  pointer-events: none;
+}
+
+.me-card__choose {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 8px 10px;
+  overflow: hidden;
+  text-align: left;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.me-card__name {
+  flex-basis: 100%;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.me-card__bus {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.me-card__tag {
+  display: inline-block;
+  padding: 1px 6px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.me-card__tag--program {
+  background: var(--red);
+  color: #fff;
+}
+
+.me-card__tag--preview {
+  background: var(--green);
+  color: #000;
+}
+
+.me-card__tag--runs {
+  background: var(--here);
+  color: #fff;
+}
+
+.me-card__tag--loads {
+  background: #777;
+  color: #000;
+}
+
+.me-card__health {
+  flex: none;
+  width: 116px;
+  padding: 0 8px;
+  font-size: 11px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+  color: var(--dim);
+}
+
+.me-card__drops {
+  font-weight: 600;
+}
+
+.me-card__health--dropped .me-card__drops {
+  color: var(--yellow);
+}
+
+.me-card__health--bad .me-card__drops {
+  color: #ff6a60;
+}

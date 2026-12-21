@@ -100,14 +100,39 @@ impl Clip {
         self.values.contains_key(name) || self.keyframes.get(name).is_some_and(|keyframes| !keyframes.is_empty())
     }
 
+    /// Whether it can be a clip. An error: what is wrong with it.
+    pub(super) fn check(&self) -> Result<(), String> {
+        let wrong = |what: &str| Err(format!("clip {}: {}", self.id.0, what));
+        if !is_moment(self.start) {
+            return wrong("it starts before the timeline");
+        }
+        if !is_length(self.length) {
+            return wrong("it has no length");
+        }
+        // (NaN is in no range)
+        if !(0.0..=self.length).contains(&self.fade) {
+            return wrong("its fade is longer than it, or none");
+        }
+        match self.keyframes.iter().find(|(_, keyframes)| !keyframes.in_order()) {
+            Some((name, _)) => wrong(&format!("the keyframes of {} are not in order", name)),
+            None => Ok(()),
+        }
+    }
+
+    /// Without the names that have no keyframes left.
+    pub(super) fn without_empty_keyframes(mut self) -> Clip {
+        self.keyframes.retain(|_, keyframes| !keyframes.is_empty());
+        self
+    }
+
     /// Only what makes sense (None: no clip at all).
     pub(super) fn cleaned(mut self) -> Option<Clip> {
         if !is_moment(self.start) || !is_length(self.length) {
             return None;
         }
         self.fade = if self.fade.is_finite() { self.fade.clamp(0.0, self.length) } else { 0.0 };
-        self.keyframes = self.keyframes.into_iter().map(|(name, keyframes)| (name, keyframes.cleaned())).filter(|(_, keyframes)| !keyframes.is_empty()).collect();
-        Some(self)
+        self.keyframes = self.keyframes.into_iter().map(|(name, keyframes)| (name, keyframes.cleaned())).collect();
+        Some(self.without_empty_keyframes())
     }
 }
 

@@ -1,4 +1,4 @@
-//! `start`: the HTTP server (four threads taking requests) and Operate's socket listener, and the address to print.
+//! `start`: the HTTP server (four threads taking requests) and the pages' socket listener, and the address to print.
 
 use std::sync::Arc;
 
@@ -7,7 +7,7 @@ use tiny_http::Server;
 
 use crate::address::{lan_ip, local_name};
 use crate::images::ImageLibrary;
-use crate::ui_files::{ui_build, OPERATE_HTML};
+use crate::ui_files::{ui_build, INDEX_HTML};
 use crate::web::Web;
 use crate::{routes, socket, Config};
 
@@ -25,8 +25,8 @@ pub fn start(config: Config, show: SwitcherHandle) -> Result<(String, u16), Stri
     let sockets = std::net::TcpListener::bind((ip, 0)).map_err(|e| format!("web: socket: {}", e))?;
     let socket_port = sockets.local_addr().map(|a| a.port()).unwrap_or(0);
     let build = ui_build();
-    let operate = OPERATE_HTML.replace("__WS_PORT__", &socket_port.to_string()).replace("__PIN__", &config.pin).replace("__BUILD__", &build);
-    let web = Arc::new(Web { images: ImageLibrary::new(config.root.clone()), config, show, operate, build, built: Default::default() });
+    let page = INDEX_HTML.replace("__WS_PORT__", &socket_port.to_string()).replace("__PIN__", &config.pin).replace("__BUILD__", &build);
+    let web = Arc::new(Web { images: ImageLibrary::new(config.root.clone()), config, show, page, build, built: Default::default() });
     let url = format!("http://{}:{}/?pin={}", host, port, web.config.pin);
     accept_sockets(sockets, web.clone());
     let server = Arc::new(server);
@@ -45,7 +45,7 @@ pub fn start(config: Config, show: SwitcherHandle) -> Result<(String, u16), Stri
     Ok((local_name().map_or(url.clone(), |name| format!("http://{}:{}/?pin={}   or   {}", name, port, web.config.pin, url)), port))
 }
 
-/// A thread per Operate socket.
+/// A thread per socket.
 fn accept_sockets(listener: std::net::TcpListener, web: Arc<Web>) {
     std::thread::spawn(move || {
         for stream in listener.incoming().flatten() {

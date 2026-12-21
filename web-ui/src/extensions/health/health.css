@@ -1,0 +1,65 @@
+/* Does it play smoothly, how full is it: two sparklines per ME over the last minute. Every part has a fixed size: the
+   values change all the time, and nothing may move for it */
+.health {
+  opacity: .75;
+}
+
+.health__me {
+  display: grid;
+  grid-template-columns: minmax(0, 400px);
+  gap: 6px 28px;
+  margin: 4px 0 14px;
+  font-size: 13px;
+  color: var(--dim);
+}
+
+.health__why {
+  grid-column: 1 / -1;
+  min-width: 0;
+  height: 16px;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 16px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.sparkline {
+  display: grid;
+  grid-template-columns: 240px 150px;
+  gap: 2px 10px;
+  align-items: center;
+  height: 46px;
+  overflow: hidden;
+}
+
+.sparkline__title {
+  grid-column: 1 / -1;
+  font-size: 11px;
+  line-height: 14px;
+  white-space: nowrap;
+}
+
+.sparkline__marks {
+  display: block;
+  width: 240px;
+  height: 30px;
+  background: #191919;
+}
+
+.sparkline__value {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 16px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: var(--fg);
+}
+
+.sparkline__note {
+  display: block;
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 14px;
+  color: var(--dim);
+}

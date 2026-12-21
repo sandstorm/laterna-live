@@ -14,6 +14,15 @@ export function segmented<T>(choices: Choices<T>, chosen: T, choose: (value: T) 
   return html`<div class="segmented">${buttons}</div>`;
 }
 
+/** A value between − and +. */
+export function stepper(value: Node | string, steps: { less: () => void; more: () => void }): HTMLElement {
+  return html`<div class="stepper">
+    <button class="stepper__button" onclick=${steps.less}>−</button>
+    <div class="stepper__value">${value}</div>
+    <button class="stepper__button" onclick=${steps.more}>+</button>
+  </div>`;
+}
+
 /** A slider where the range is known, else a number field; `onValue` with each value dragged or typed. */
 export function numberInput(range: { min: number | null; max: number | null }, value: number, onValue: (value: number) => void): HTMLInputElement {
   const { min, max } = range;
@@ -42,8 +51,11 @@ export function nameField(value: string, usual: string, save: (name: string) => 
   const leaveOnEnter = (event: KeyboardEvent) => {
     if (event.key === "Enter") (event.target as HTMLInputElement).blur();
   };
-  // (a moment later: the tap that left the field still meets its button)
-  const changed = (event: Event) => setTimeout(() => save((event.target as HTMLInputElement).value.trim()), 250);
+  // (a moment later: the tap that left the field still meets its button; the name as it was left, whatever is drawn meanwhile)
+  const changed = (event: Event) => {
+    const name = (event.target as HTMLInputElement).value.trim();
+    setTimeout(() => save(name), 250);
+  };
   return html`<input class="field name-field" type="text" maxlength="60" placeholder=${usual} value=${value} enterkeyhint="done" onkeydown=${leaveOnEnter} onchange=${changed}>`;
 }
 

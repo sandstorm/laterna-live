@@ -1,4 +1,5 @@
-//! Operate's state: the scenes (groups, controls, cost), the arrangement, the MEs, the controller, the beat, the log.
+//! The state of the show as a page has it, in five parts. What changes by itself is apart from what stays until somebody
+//! changes it: a page gets again what has changed (`parts`).
 
 use std::collections::BTreeMap;
 
@@ -24,28 +25,33 @@ pub struct Extra<'a> {
     pub build: &'a str,
 }
 
-/// The whole show as Operate sees it.
+/// The whole show.
 #[derive(Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct UiState {
+    pub show: ShowPart,
+    pub controls: ControlsPart,
+    pub live: LivePart,
+    pub timelines: TimelinesPart,
+    pub log: LogPart,
+}
+
+/// What there is and how it is arranged: the scenes, the grid, the selection, the settings.
+#[derive(Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ShowPart {
     pub build: String,
     pub groups: Vec<Group>,
     /// the scenes (one column each), in the catalog's order
     pub scenes: Vec<Scene>,
     /// the grid's layout: columns' order, buttons, banks
     pub arrangement: Arrangement,
-    pub mes: Vec<Me>,
-    /// the scenes that are timelines
-    pub timelines: Vec<TimelineState>,
-    /// the ME Operate works on (index into `mes`)
-    pub active_me: MeId,
-    pub log: Vec<String>,
-    /// the cables editor is there
-    pub editor: bool,
-    pub surface: SurfaceView,
     /// the selected scene (SEL), shared with the APC
     pub selected: Option<SceneId>,
-    pub beat: BeatPage,
+    /// the ME Operate works on (index into `LivePart.mes`)
+    pub active_me: MeId,
+    /// the cables editor is there
+    pub editor: bool,
     /// the DeckLink setup runs and has taken the DeckLink outputs off air
     pub setup_off_air: bool,
     /// a scene saved in the editor reloads on preview only, or on program too
@@ -55,6 +61,32 @@ pub struct UiState {
     /// with windows (the multiview, output windows), or without
     pub window_mode: WindowMode,
 }
+
+/// What is set in each scene: values, animations, presets (an empty one: nothing is).
+#[derive(Serialize, TS)]
+#[serde(transparent)]
+pub struct ControlsPart(pub BTreeMap<SceneId, SceneControls>);
+
+/// What changes by itself while the show runs.
+#[derive(Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct LivePart {
+    pub mes: Vec<Me>,
+    pub beat: BeatPage,
+    pub surface: SurfaceView,
+    /// only the scenes that have run, or have values that move or hues
+    pub scenes: BTreeMap<SceneId, SceneActivity>,
+}
+
+/// The scenes that are timelines.
+#[derive(Serialize, TS)]
+#[serde(transparent)]
+pub struct TimelinesPart(pub Vec<TimelineState>);
+
+/// The log's last lines.
+#[derive(Serialize, TS)]
+#[serde(transparent)]
+pub struct LogPart(pub Vec<String>);
 
 /// A folder of scenes.
 #[derive(Serialize, TS)]
@@ -71,32 +103,36 @@ pub struct Group {
 pub struct Scene {
     pub id: SceneId,
     pub name: String,
-    /// index into `UiState.groups`
+    /// index into `ShowPart.groups`
     pub group: usize,
     /// how the operator set it up (role, name, restart on take, frame rate cap, render scale)
     pub look: SceneLook,
     /// restart on take, as the scene's folder says (its look may say otherwise)
     pub auto_restart: AutoRestart,
-    /// what a frame takes (null: it has not run)
-    pub cost: Option<Cost>,
     /// why it does not run
     pub note: Option<String>,
     pub kind: SourceKind,
     pub params: Vec<Param>,
     /// an image control's choices (the files of the scene's folder and the show's images/); null without one
     pub images: Option<Vec<String>>,
-    /// its values, animations and presets as set
-    pub controls: SceneControls,
-    /// the values that follow something, as they are now
-    pub animation_values: Values,
-    /// where a colour's hue fader is, 0..1
-    pub hues: BTreeMap<String, f64>,
     /// the controls are those its running source offers (a cables patch's: once it ran)
     pub params_known: bool,
     /// the editor's address of a cables scene
     pub edit: Option<String>,
     /// its thumbnail's address
     pub thumbnail: Option<String>,
+}
+
+/// What changes by itself in a scene.
+#[derive(Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct SceneActivity {
+    /// what a frame takes (null: it has not run)
+    pub cost: Option<Cost>,
+    /// the values that follow something, as they are now
+    pub animation_values: Values,
+    /// where a colour's hue fader is, 0..1
+    pub hues: BTreeMap<String, f64>,
 }
 
 /// What a frame of a scene takes, in ms.
@@ -114,21 +150,26 @@ pub struct Cost {
     pub live: bool,
 }
 
-/// Operate's state of the snapshot.
+/// The state of the snapshot.
 pub fn state(snapshot: &Snapshot, extra: &Extra) -> UiState {
     UiState {
+        show: show(snapshot, extra),
+        controls: ControlsPart(snapshot.scenes.iter().map(|scene| (SceneId(scene.id.clone()), snapshot.state.controls(&scene.id).clone())).collect()),
+        live: live(snapshot),
+        timelines: TimelinesPart(snapshot.timelines.iter().map(TimelineState::of).collect()),
+        log: LogPart(snapshot.log.clone()),
+    }
+}
+
+fn show(snapshot: &Snapshot, extra: &Extra) -> ShowPart {
+    ShowPart {
         build: extra.build.to_string(),
         groups: snapshot.groups.iter().map(|group| Group { name: group.name.clone(), auto_restart: group.auto_restart }).collect(),
         scenes: snapshot.scenes.iter().zip(&snapshot.info).map(|(scene, info)| self::scene(snapshot, scene, info, extra)).collect(),
         arrangement: snapshot.state.arrangement().clone(),
-        mes: snapshot.mes.iter().map(|me| Me::of(me, snapshot)).collect(),
-        timelines: snapshot.timelines.iter().map(TimelineState::of).collect(),
-        active_me: snapshot.active_me,
-        log: snapshot.log.clone(),
-        editor: extra.editor,
-        surface: snapshot.surface.clone(),
         selected: snapshot.selected().map(SceneId::from),
-        beat: snapshot.beat.page.clone(),
+        active_me: snapshot.active_me,
+        editor: extra.editor,
         setup_off_air: snapshot.outputs.setup.as_ref().is_some_and(|setup| setup.off_air),
         editor_reload: snapshot.editor_reload,
         always_on_top: snapshot.always_on_top,
@@ -136,7 +177,17 @@ pub fn state(snapshot: &Snapshot, extra: &Extra) -> UiState {
     }
 }
 
-/// A scene with what the show knows about it, its values and its links (editor, thumbnail).
+fn live(snapshot: &Snapshot) -> LivePart {
+    let scenes = snapshot.scenes.iter().zip(&snapshot.info).filter_map(|(scene, info)| Some((SceneId(scene.id.clone()), activity(info)?)));
+    LivePart {
+        mes: snapshot.mes.iter().map(|me| Me::of(me, snapshot)).collect(),
+        beat: snapshot.beat.page.clone(),
+        surface: snapshot.surface.clone(),
+        scenes: scenes.collect(),
+    }
+}
+
+/// A scene with what the show knows about it and its links (editor, thumbnail).
 fn scene(snapshot: &Snapshot, scene: &laterna_core::show::catalog::Scene, info: &SceneInfo, extra: &Extra) -> Scene {
     let id = &scene.id;
     let url = id.replace(' ', "%20");
@@ -147,16 +198,22 @@ fn scene(snapshot: &Snapshot, scene: &laterna_core::show::catalog::Scene, info: 
         group: scene.group,
         look: snapshot.state.look(id).clone(),
         auto_restart: info.auto_restart,
-        cost: info.cost.map(|(cost, live)| Cost { ms: ms(cost.mean), cpu_ms: ms(cost.cpu), max_ms: ms(cost.max), turn_ms: ms(cost.turn), fps: cost.fps, gpu_ms: cost.gpu.map(ms), live }),
         note: info.note.clone(),
         kind: info.kind,
         params: info.params.clone(),
         images: has_images.then(|| extra.images.image_choices(&snapshot.scenes, id)),
-        controls: snapshot.state.controls(id).clone(),
-        animation_values: info.animation_values.clone(),
-        hues: info.hues.clone(),
         params_known: info.params_known,
         edit: (extra.editor && info.kind == SourceKind::Cables).then(|| format!("/edit/{}", url)),
         thumbnail: extra.editor.then(|| extra.images.thumbnail(&snapshot.scenes, id)).flatten().map(|(ext, saved)| format!("/patch/{}/thumbnail.{}?t={}", url, ext, saved)),
     }
+}
+
+/// None: it has not run, and nothing in it moves.
+fn activity(info: &SceneInfo) -> Option<SceneActivity> {
+    let none = info.cost.is_none() && info.animation_values.is_empty() && info.hues.is_empty();
+    (!none).then(|| SceneActivity {
+        cost: info.cost.map(|(cost, live)| Cost { ms: ms(cost.mean), cpu_ms: ms(cost.cpu), max_ms: ms(cost.max), turn_ms: ms(cost.turn), fps: cost.fps, gpu_ms: cost.gpu.map(ms), live }),
+        animation_values: info.animation_values.clone(),
+        hues: info.hues.clone(),
+    })
 }

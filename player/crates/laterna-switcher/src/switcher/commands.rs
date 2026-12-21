@@ -89,9 +89,8 @@ impl Desk {
     pub(super) fn timeline_command(&mut self, id: SceneId, command: TimelineCommand) {
         // (what a command before this one brought on air counts)
         self.lock_timelines();
-        if let Err(e) = self.timelines.command(&id, command, self.clock.clock().seconds()) {
-            log::warn!("timeline {}: {}", id.as_str(), e);
-        }
+        // (it logs why it did not)
+        let _ = self.timelines.command(&id, command, self.clock.clock().seconds());
     }
 
     fn new_timeline(&self, group: &str, name: &str) -> Result<(), String> {

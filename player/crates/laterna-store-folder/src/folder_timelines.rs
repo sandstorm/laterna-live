@@ -59,7 +59,7 @@ mod tests {
 
     fn with_clip(start: f64) -> Timeline {
         let edits: Vec<TimelineEdit> = serde_json::from_value(json!([{"do": "putClip", "target": {"me": "A"}, "clip": {"id": 1, "start": start, "length": 8, "scene": "g/a"}}])).unwrap();
-        Timeline::default().edited(edits)
+        Timeline::default().edited(edits).unwrap()
     }
 
     #[test]

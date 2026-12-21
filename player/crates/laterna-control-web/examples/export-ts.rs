@@ -1,4 +1,4 @@
-//! Writes the Web UI's TypeScript types (src/ui/generated/) from the Rust types of its JSON: `mise r ui:types`.
+//! Writes the Web UI's TypeScript types (web-ui/src/generated/) from the Rust types of its JSON: `mise r ui:types`.
 
 fn main() {
     let dir = laterna_control_web::typescript::folder();

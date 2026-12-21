@@ -19,11 +19,33 @@ pub(super) struct Timelines {
     live: Arc<LiveTimelines>,
 }
 
+/// The same refusal again within this many seconds of the last one is not logged: a drag sends an edit per frame.
+const SAME_REFUSAL: f64 = 10.0;
+
+/// The lists of edits a timeline did not take.
+#[derive(Default)]
+struct Refusals {
+    count: u64,
+    /// why the last one was, and when (the show clock's seconds)
+    last: Option<(String, f64)>,
+}
+
+impl Refusals {
+    /// One more, at `now`; whether it is worth a line in the log.
+    fn add(&mut self, reason: &str, now: f64) -> bool {
+        self.count += 1;
+        let logged = self.last.as_ref().is_some_and(|(last, at)| last == reason && now - at < SAME_REFUSAL);
+        self.last = Some((reason.to_string(), now));
+        !logged
+    }
+}
+
 /// A timeline of the show.
 struct Running {
     file: PathBuf,
     timeline: Arc<Timeline>,
     revision: u64,
+    refusals: Refusals,
     transport: Transport,
     on_air: bool,
     /// unlocked while on air; forgotten when it leaves
@@ -37,7 +59,7 @@ impl Running {
             Ok(timeline) => (timeline, None),
             Err(error) => (Timeline::default(), Some(error)),
         };
-        Running { file, timeline: Arc::new(timeline), revision: 0, transport: Transport::Stopped(0.0), on_air: false, unlocked: false, error }
+        Running { file, timeline: Arc::new(timeline), revision: 0, refusals: Refusals::default(), transport: Transport::Stopped(0.0), on_air: false, unlocked: false, error }
     }
 
     fn locked(&self) -> bool {
@@ -88,11 +110,28 @@ impl Timelines {
         }
     }
 
-    /// Carries out `command` on the timeline `scene`; `now`: the show clock's seconds. An error: why it did not.
+    /// Carries out `command` on the timeline `scene`; `now`: the show clock's seconds. An error, which is in the log: why
+    /// it did not.
     pub(super) fn command(&mut self, scene: &SceneId, command: TimelineCommand, now: f64) -> Result<(), String> {
-        if let TimelineCommand::Edit { edits } = command {
-            return self.edit(scene, edits);
-        }
+        let done = match command {
+            TimelineCommand::Edit { edits } => self.edit(scene, edits).map_err(|reason| (self.refused(scene, &reason, now), reason)),
+            command => self.play(scene, command, now).map_err(|reason| (true, reason)),
+        };
+        done.map_err(|(to_log, reason)| {
+            if to_log {
+                log::warn!("timeline {}: {}", scene.as_str(), reason);
+            }
+            reason
+        })
+    }
+
+    /// Counts a refused list of edits; whether to log it.
+    fn refused(&mut self, scene: &SceneId, reason: &str, now: f64) -> bool {
+        self.timelines.get_mut(scene).is_none_or(|running| running.refusals.add(reason, now))
+    }
+
+    /// Every command but the edits: where it is, and its lock.
+    fn play(&mut self, scene: &SceneId, command: TimelineCommand, now: f64) -> Result<(), String> {
         let running = self.timelines.get_mut(scene).ok_or("there is no such timeline")?;
         let position = running.transport.position(now);
         match command {
@@ -120,7 +159,7 @@ impl Timelines {
         if running.locked() {
             return Err("it is on air and locked".into());
         }
-        let edited = (*running.timeline).clone().edited(edits);
+        let edited = (*running.timeline).clone().edited(edits)?;
         if edited != *running.timeline {
             running.timeline = Arc::new(edited);
             running.revision += 1;
@@ -136,6 +175,7 @@ impl Timelines {
             scene: scene.clone(),
             timeline: running.timeline.clone(),
             revision: running.revision,
+            refused: running.refusals.count,
             playing: running.transport.playing(),
             position: running.transport.position(now),
             on_air: running.on_air,
@@ -233,6 +273,31 @@ mod tests {
     }
 
     #[test]
+    fn a_refused_list_changes_nothing() {
+        let (mut t, store, id) = timelines();
+        let clip = |id: u32, start: f64| json!({"do": "putClip", "target": {"me": "A"}, "clip": {"id": id, "start": start, "length": 8, "scene": "g/a"}});
+        let edit = |edits: serde_json::Value| serde_json::from_value::<TimelineCommand>(json!({"do": "edit", "edits": edits})).unwrap();
+        t.command(&id, edit(json!([clip(1, 0.0)])), 0.0).unwrap();
+        let before = view(&t, 0.0);
+        assert!(t.command(&id, edit(json!([clip(3, 20.0), clip(2, 4.0)])), 0.0).unwrap_err().contains("overlap"));
+        assert_eq!(view(&t, 0.0), TimelineView { refused: 1, ..before.clone() }, "clip 3 would fit, but the list is one");
+        assert_eq!(store.saved("g/show").as_ref(), Some(&*before.timeline));
+        t.set_on_air(|_| true);
+        t.command(&id, edit(json!([clip(2, 8.0)])), 0.0).unwrap_err();
+        assert_eq!((view(&t, 0.0).revision, view(&t, 0.0).refused), (1, 2), "locked: refused too");
+        t.command(&id, TimelineCommand::Seek { at: f64::NAN }, 0.0).unwrap_err();
+        assert_eq!(view(&t, 0.0).refused, 2, "no edit");
+    }
+
+    #[test]
+    fn a_refusal_is_logged_once_per_drag() {
+        let mut refusals = Refusals::default();
+        assert_eq!([0.0, 0.1, 9.0, 18.0].map(|now| refusals.add("overlap", now)), [true, false, false, false]);
+        assert_eq!([refusals.add("locked", 18.1), refusals.add("locked", 40.0)], [true, true], "another one; the same much later");
+        assert_eq!(refusals.count, 6);
+    }
+
+    #[test]
     fn what_cannot_be_edited() {
         let (mut t, store, id) = timelines();
         assert!(t.command(&id, edit("g/other"), 0.0).unwrap_err().contains("cannot be a clip"));
@@ -242,6 +307,7 @@ mod tests {
         assert_eq!(view(&t, 0.0).revision, 1, "a rescan leaves it as it is");
         assert!(t.command(&"g/broken".into(), edit("g/a"), 0.0).unwrap_err().contains("cannot be read"));
         assert_eq!(store.saved("g/broken"), None, "its file stays");
+        assert_eq!((view(&t, 0.0).refused, t.views(0.0).iter().map(|view| view.refused).sum::<u64>()), (1, 2), "counted");
         assert!(t.command(&"g/other".into(), TimelineCommand::Play, 0.0).is_err(), "gone from the show");
     }
 }

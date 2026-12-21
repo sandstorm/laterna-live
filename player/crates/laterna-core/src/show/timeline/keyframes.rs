@@ -58,6 +58,11 @@ impl Keyframes {
         self.0.is_empty()
     }
 
+    /// By time, one per moment.
+    pub(super) fn in_order(&self) -> bool {
+        self.0.iter().all(|keyframe| keyframe.at.is_finite()) && self.0.windows(2).all(|pair| pair[0].at < pair[1].at)
+    }
+
     /// Only what makes sense: by time, one per moment (the later one in the list).
     pub(super) fn cleaned(mut self) -> Keyframes {
         self.0.retain(|keyframe| keyframe.at.is_finite());

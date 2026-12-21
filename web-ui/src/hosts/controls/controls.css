@@ -50,6 +50,13 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* (before what is added to it at the right) */
+.control__value--at-end {
+  margin-left: auto;
+  min-width: 5ch;
+  text-align: right;
+}
+
 .control__button {
   height: 42px;
 }

@@ -131,17 +131,17 @@ fn state_lists_mes_and_tally() {
     let images = ImageLibrary::new(std::env::temp_dir().join("cn-no-such-show"));
     let x = Extra { editor: true, images: &images, build: "b" };
     let v = serde_json::to_value(state(&busy_show(), &x)).unwrap();
-    assert_eq!(v["mes"][0]["program"]["scene"], "led/a b");
-    assert_eq!(v["mes"][0]["retryIn"], json!({"after": 3}), "whole seconds, rounded up");
-    assert_eq!(v["mes"][0]["displayFit"], json!({"hz": 59.94, "fit": "uneven"}));
-    assert_eq!(v["scenes"][0]["edit"], "/edit/led/a%20b");
-    assert_eq!(v["scenes"][1]["edit"], Value::Null, "only cables has the editor");
-    assert_eq!((&v["scenes"][0]["look"]["role"], &v["scenes"][1]["look"]["role"]), (&json!("background"), &json!("key")), "as stored");
-    assert_eq!(v["scenes"][1]["autoRestart"], true);
-    assert_eq!(v["scenes"][0]["controls"]["presets"]["3"]["values"]["speed"], 1.0);
-    assert_eq!(v["mes"][0]["size"], json!([768, 256]));
-    assert_eq!(v["surface"]["bank"], 1, "counted from 0, as every bank");
-    assert_eq!(serde_json::to_value(state(&Snapshot::default(), &x)).unwrap()["scenes"], json!([]));
+    assert_eq!(v["live"]["mes"][0]["program"]["scene"], "led/a b");
+    assert_eq!(v["live"]["mes"][0]["retryIn"], json!({"after": 3}), "whole seconds, rounded up");
+    assert_eq!(v["live"]["mes"][0]["displayFit"], json!({"hz": 59.94, "fit": "uneven"}));
+    assert_eq!(v["show"]["scenes"][0]["edit"], "/edit/led/a%20b");
+    assert_eq!(v["show"]["scenes"][1]["edit"], Value::Null, "only cables has the editor");
+    assert_eq!((&v["show"]["scenes"][0]["look"]["role"], &v["show"]["scenes"][1]["look"]["role"]), (&json!("background"), &json!("key")), "as stored");
+    assert_eq!(v["show"]["scenes"][1]["autoRestart"], true);
+    assert_eq!(v["controls"]["led/a b"]["presets"]["3"]["values"]["speed"], 1.0);
+    assert_eq!(v["live"]["mes"][0]["size"], json!([768, 256]));
+    assert_eq!(v["live"]["surface"]["bank"], 1, "counted from 0, as every bank");
+    assert_eq!(serde_json::to_value(state(&Snapshot::default(), &x)).unwrap()["show"]["scenes"], json!([]));
     let t = timing(&TimeWindowStats { fps: 50.0, mean: Times([ms(1); STAGES]), ..Default::default() }, FrameRate::per_second(50));
     assert_eq!((t.period_ms, t.work, t.stages[0].name.as_str()), (20.0, 6.0, "clock"), "waiting (clock, display, pace) left out");
 }
@@ -149,12 +149,12 @@ fn state_lists_mes_and_tally() {
 #[test]
 fn a_timeline_and_what_is_in_it() {
     let edits = json!([{"do": "putClip", "target": {"me": "LED"}, "clip": {"id": 1, "start": 0, "length": 8, "scene": "led/c"}}]);
-    let timeline = laterna_core::show::timeline::Timeline::default().edited(serde_json::from_value(edits).unwrap());
-    let view = laterna_core::api::timeline_view::TimelineView { scene: "led/show".into(), timeline: Arc::new(timeline), revision: 4, playing: true, position: 12.5, on_air: true, locked: true, error: None };
+    let timeline = laterna_core::show::timeline::Timeline::default().edited(serde_json::from_value(edits).unwrap()).unwrap();
+    let view = laterna_core::api::timeline_view::TimelineView { scene: "led/show".into(), timeline: Arc::new(timeline), revision: 4, refused: 2, playing: true, position: 12.5, on_air: true, locked: true, error: None };
     let show = Snapshot { timelines: vec![view], ..busy_show() };
     let images = ImageLibrary::new(std::env::temp_dir().join("cn-no-such-show"));
     let v = serde_json::to_value(state(&show, &Extra { editor: true, images: &images, build: "b" })).unwrap();
-    assert_eq!(v["timelines"], json!([{"scene": "led/show", "revision": 4, "playing": true, "position": 12.5, "onAir": true, "locked": true, "error": null}]));
+    assert_eq!(v["timelines"], json!([{"scene": "led/show", "revision": 4, "refused": 2, "playing": true, "position": 12.5, "onAir": true, "locked": true, "error": null}]));
     let content = serde_json::to_value(timeline_content(&show, "led/show").unwrap()).unwrap();
     assert_eq!((&content["revision"], &content["timeline"]["tracks"][0]["clips"][0]["scene"]), (&json!(4), &json!("led/c")));
     assert!(timeline_content(&show, "led/c").is_none());
@@ -172,4 +172,69 @@ fn health_of_the_scene_on_air() {
     v.drops.add(Instant::now(), 2, "a took 30 ms".into());
     let h = health(&v, Some(cost), 0.0, 0.5);
     assert_eq!((h.smooth, h.dropped, h.cause.as_deref()), (false, 2, Some("a took 30 ms")));
+}
+
+/// The state's JSON of `show`.
+fn state_json(show: &Snapshot) -> StateJson {
+    let images = ImageLibrary::new(std::env::temp_dir().join("cn-no-such-show"));
+    StateJson::of(&state(show, &Extra { editor: true, images: &images, build: "b" }))
+}
+
+/// What a page that has `before` gets of `now`, as it reads it (null: no message).
+fn sent(before: &Snapshot, now: &Snapshot) -> Value {
+    let parts = state_json(now).since(&state_json(before));
+    parts.map_or(Value::Null, |parts| serde_json::from_str(&serde_json::to_string(&parts).unwrap()).unwrap())
+}
+
+fn keys(v: &Value) -> Vec<&str> {
+    v.as_object().unwrap().keys().map(String::as_str).collect()
+}
+
+/// (Without its MEs: how long ago a frame was dropped is another number every time.)
+fn quiet_show() -> Snapshot {
+    Snapshot { mes: vec![], ..busy_show() }
+}
+
+/// `quiet_show` with `speed` set in these scenes.
+fn with_speed(scenes: &[&str]) -> Snapshot {
+    let set = |state: ShowState, scene: &&str| state.with_controls(scene, |controls| controls.with_value("speed", ParamValue::Float(2.0)));
+    let show = quiet_show();
+    Snapshot { state: Arc::new(scenes.iter().fold((*show.state).clone(), set)), ..show }
+}
+
+#[test]
+fn the_first_message_has_everything() {
+    let text = serde_json::to_string(&crate::messages::ServerMessage::State { parts: state_json(&busy_show()).whole() }).unwrap();
+    let message: Value = serde_json::from_str(&text).unwrap();
+    assert_eq!((&message["type"], keys(&message["parts"])), (&json!("state"), vec!["controls", "live", "log", "show", "timelines"]));
+    assert_eq!(keys(&message["parts"]["controls"]), ["led/a b", "led/c", "lt/x"], "every scene");
+    assert_eq!(keys(&message["parts"]["live"]["scenes"]), ["led/a b", "lt/x"], "only those that ran or move");
+    assert!(text.contains("\"brightness\":0.8,"), "numbers keep their digits");
+}
+
+#[test]
+fn then_only_the_parts_that_changed() {
+    assert_eq!(sent(&quiet_show(), &quiet_show()), Value::Null, "nothing: no message");
+    let logged = Snapshot { log: vec!["three".into()], ..quiet_show() };
+    assert_eq!(sent(&quiet_show(), &logged), json!({"log": ["three"]}));
+    let mut moved = quiet_show();
+    moved.info[0].animation_values.insert("tint".into(), ParamValue::Color([0.75; 4]));
+    let live = sent(&quiet_show(), &moved);
+    assert_eq!((keys(&live), &live["live"]["scenes"]["led/a b"]["animationValues"]["tint"]), (vec!["live"], &json!([0.75, 0.75, 0.75, 0.75])), "a value that moves by itself");
+}
+
+#[test]
+fn controls_of_the_scenes_that_changed() {
+    assert_eq!(sent(&quiet_show(), &with_speed(&["lt/x"])), json!({"controls": {"lt/x": {"values": {"speed": 2.0}}}}));
+    let two = sent(&quiet_show(), &with_speed(&["lt/x", "led/a b"]));
+    assert_eq!((keys(&two), keys(&two["controls"])), (vec!["controls"], vec!["led/a b", "lt/x"]));
+    assert!(two["controls"]["led/a b"]["presets"]["3"].is_object(), "a scene's controls are whole");
+    assert_eq!(sent(&with_speed(&["lt/x"]), &quiet_show()), json!({"controls": {"lt/x": {}}}), "reset to nothing: sent, empty");
+}
+
+#[test]
+fn a_scene_that_is_gone() {
+    let without = Snapshot { scenes: Arc::new(vec![scene("led/a b"), scene("lt/x")]), info: quiet_show().info[..2].to_vec(), ..quiet_show() };
+    assert_eq!(keys(&sent(&quiet_show(), &without)), ["show"], "its scenes say so");
+    assert_eq!(sent(&without, &quiet_show())["controls"], json!({"led/c": {}}), "there again: with its controls");
 }

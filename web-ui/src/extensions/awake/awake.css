@@ -1,0 +1,10 @@
+/* The silent video that keeps the display on: too small to be seen */
+.awake-video {
+  position: fixed;
+  left: 0;
+  bottom: 0;
+  width: 1px;
+  height: 1px;
+  opacity: .01;
+  pointer-events: none;
+}

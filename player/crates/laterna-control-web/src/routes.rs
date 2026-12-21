@@ -1,26 +1,25 @@
 //! What each address answers (everything behind the PIN):
 //!
 //! ```text
-//!   /                 Operate (ui/operate.html)
-//!   ws://<host>:<socket port>/?pin=…   Operate's connection (`socket`, its port given in the page)
-//!   GET  /api/state   the state (Operate polls it while the socket is down)
-//!   GET  /api/timeline?scene=<scene>   what is in a timeline (Operate, when the state has another revision of it)
-//!   POST /api/command a `Command` or a list of them, as on the socket (Operate while its socket is down, Setup)
-//!   /setup            Setup (ui/setup.html): GET|POST /api/outputs (a `RoutingRequest`), POST /api/retry, POST /api/mes
-//!                     (`MeEdit`s), GET|POST /api/setup (a `WizardRequest`: the DeckLink setup); each POST waits for its
-//!                     answer in the snapshot (ask.rs)
+//!   / and /setup      the page (web-ui/); which of its screens it opens is in its address
+//!   ws://<host>:<socket port>/?pin=…   the page's connection (`socket`, its port given in the page)
+//!   GET  /api/state   the whole state, as the socket's first message (the page polls it while the socket is down)
+//!   GET  /api/timeline?scene=<scene>   what is in a timeline (asked for when the state has another revision of it)
+//!   POST /api/command a `Command` or a list of them, as on the socket (while that is down, and Setup)
+//!   GET|POST /api/outputs (a `RoutingRequest`), POST /api/retry, POST /api/mes (`MeEdit`s), GET|POST /api/setup (a
+//!                     `WizardRequest`: the DeckLink setup): Setup's; each POST waits for its answer in the snapshot (ask.rs)
 //!   /api/image?id=<scene>&f=<choice>, POST /api/upload?name=<file>: the images an image control can choose
-//!   /ui/<file>, /app.webmanifest, /icon-<n>.png   the pages' scripts and styles, the app (`app`)
+//!   /ui/<file>, /app.webmanifest, /icon-<n>.png   the page's script and style, the app (`app`)
 //!   anything else     the editor (/edit, /patch/...), if there is one
 //! ```
 
 use laterna_core::api::command::{Command, ShowCommand};
 use tiny_http::{Method, Request, Response};
 
-use crate::http::{header, html_response, json_body, json_response, json_text_response, mime, not_found, query};
+use crate::http::{header, html_response, json_body, json_response, mime, not_found, query};
 use crate::messages::{self, read, Reply, UploadReply};
 use crate::pin;
-use crate::ui_files::{mes_saved, run_id, SETUP_HTML, UI_FILES};
+use crate::ui_files::{mes_saved, run_id, UI_FILES};
 use crate::web::Web;
 use crate::{app, ask, ui_state};
 
@@ -37,21 +36,18 @@ pub(crate) fn handle(mut request: Request, web: &Web) {
     let pin_in_address = query(&url, "pin").is_some();
     let post = *request.method() == Method::Post;
     match path.as_str() {
-        "/" if !post => {
-            let mut response = html_response(&web.operate);
+        "/" | "/setup" if !post => {
+            let mut response = html_response(&web.page);
             if pin_in_address {
                 response = response.with_header(pin::set_cookie(&web.config.pin));
             }
             let _ = request.respond(response);
         }
-        "/setup" if !post => {
-            let _ = request.respond(html_response(SETUP_HTML));
-        }
         "/app.webmanifest" => {
             let manifest = app::manifest(&web.config.pin).to_string();
             let _ = request.respond(Response::from_string(manifest).with_header(header("Content-Type", "application/manifest+json")));
         }
-        "/api/state" => json_text_response(request, &web.state_text()),
+        "/api/state" => json_response(request, &web.first_message()),
         "/api/timeline" if !post => match query(&url, "scene").and_then(|scene| ui_state::timeline_content(&web.show.snapshot(), &scene)) {
             Some(content) => json_response(request, &content),
             None => not_found(request),

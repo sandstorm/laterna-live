@@ -89,3 +89,58 @@
   background: var(--blue);
   color: #fff;
 }
+
+/* a value between − and + */
+.stepper {
+  display: grid;
+  grid-template-columns: 52px 1fr 52px;
+  gap: 8px;
+  align-items: center;
+}
+
+.stepper__button {
+  height: 44px;
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.stepper__value {
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* a button of the column at the grid's right; its note: a second, smaller line */
+.side-button {
+  position: relative;
+  flex: 0 1 44px;
+  min-height: 28px;
+  overflow: hidden;
+  padding: 0;
+  font-weight: 800;
+  font-size: 13px;
+  touch-action: none;
+}
+
+.side-button__note {
+  display: block;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--dim);
+}
+
+.side-button--on {
+  background: var(--here);
+  color: #fff;
+  box-shadow: var(--tab);
+}
+
+.side-button--on .side-button__note {
+  color: #ddd;
+}
+
+/* (the chevron beside its two lines) */
+.side-button.opens::after {
+  position: absolute;
+  right: 7px;
+  bottom: 9px;
+}

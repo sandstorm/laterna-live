@@ -15,6 +15,9 @@ use super::track::{Track, TrackTarget};
 /// The format's version, written into every file; a file of another version is not read.
 const VERSION: u32 = 1;
 
+/// A timeline's presets: per scene, by slot.
+type Presets = BTreeMap<SceneId, BTreeMap<PresetSlot, Preset>>;
+
 /// Songs one after the other, the tracks, and the presets its clips follow.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -26,7 +29,7 @@ pub struct Timeline {
     pub tracks: Vec<Track>,
     /// per scene the timeline's own presets, by slot; the scene's (`SceneControls`) are others
     #[serde(default)]
-    pub presets: BTreeMap<SceneId, BTreeMap<PresetSlot, Preset>>,
+    pub presets: Presets,
 }
 
 impl Default for Timeline {
@@ -81,17 +84,9 @@ impl Timeline {
         Some((song.grid.beat(at), song.grid.bpm_at(at)))
     }
 
-    /// Only what makes sense: songs and clips by time that do not overlap, one track per target, every number once (of
+    /// Only what makes sense (what a file may hold; edits are checked instead: `edited`): songs and clips by time that do not overlap, one track per target, every number once (of
     /// two clips with the same one the later in the file is left out).
     pub fn cleaned(self) -> Timeline {
-        let mut songs: Vec<Song> = self.songs.into_iter().filter_map(Song::cleaned).collect();
-        songs.sort_by(|a, b| a.start.total_cmp(&b.start));
-        let starts: Vec<f64> = songs.iter().skip(1).map(|song| song.start).collect();
-        for (song, next) in songs.iter_mut().zip(starts) {
-            song.length = song.length.min(next - song.start);
-        }
-        let mut song_ids = BTreeSet::new();
-        let songs = songs.into_iter().filter_map(Song::cleaned).filter(|song| song_ids.insert(song.id)).collect();
         let (mut targets, mut clip_ids) = (BTreeSet::new(), BTreeSet::new());
         let mut once = |clip: &Clip| clip_ids.insert(clip.id);
         let tracks = self
@@ -100,10 +95,26 @@ impl Timeline {
             .filter(|track| targets.insert(track.target.clone()))
             .map(|track| Track { clips: track.clips.into_iter().filter(&mut once).collect(), ..track }.cleaned())
             .collect();
-        let slots = |slots: BTreeMap<PresetSlot, Preset>| slots.into_iter().filter(|(slot, _)| (1..=PRESETS).contains(&slot.number())).collect::<BTreeMap<_, _>>();
-        let presets = self.presets.into_iter().map(|(scene, of_scene)| (scene, slots(of_scene))).filter(|(_, of_scene)| !of_scene.is_empty()).collect();
-        Timeline { version: VERSION, songs, tracks, presets }
+        Timeline { version: VERSION, songs: cleaned_songs(self.songs), tracks, presets: cleaned_presets(self.presets) }
     }
+}
+
+/// The songs by time: one that reaches into the next ends there, every number once.
+pub(super) fn cleaned_songs(songs: Vec<Song>) -> Vec<Song> {
+    let mut songs: Vec<Song> = songs.into_iter().filter_map(Song::cleaned).collect();
+    songs.sort_by(|a, b| a.start.total_cmp(&b.start));
+    let starts: Vec<f64> = songs.iter().skip(1).map(|song| song.start).collect();
+    for (song, next) in songs.iter_mut().zip(starts) {
+        song.length = song.length.min(next - song.start);
+    }
+    let mut ids = BTreeSet::new();
+    songs.into_iter().filter_map(Song::cleaned).filter(|song| ids.insert(song.id)).collect()
+}
+
+/// The presets in slots there are; no scene without one.
+pub(super) fn cleaned_presets(presets: Presets) -> Presets {
+    let slots = |slots: BTreeMap<PresetSlot, Preset>| slots.into_iter().filter(|(slot, _)| (1..=PRESETS).contains(&slot.number())).collect::<BTreeMap<_, _>>();
+    presets.into_iter().map(|(scene, of_scene)| (scene, slots(of_scene))).filter(|(_, of_scene)| !of_scene.is_empty()).collect()
 }
 
 #[cfg(test)]

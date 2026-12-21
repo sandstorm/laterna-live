@@ -1,0 +1,45 @@
+/* Links and buttons of the menu, two side by side */
+.menu-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.menu-pair__link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+  border-radius: var(--corner);
+  background: var(--btn);
+  box-shadow: var(--raised);
+  color: var(--fg);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+@media (hover: hover) {
+  .menu-pair__link:hover {
+    filter: brightness(1.35);
+  }
+}
+
+.menu-pair__button {
+  height: 44px;
+  font-size: 13px;
+}
+
+/* the show's last log lines */
+.menu-log {
+  flex: none;
+  max-height: 14em;
+  overflow: auto;
+  padding: 8px 10px;
+  background: #141414;
+  color: var(--dim);
+  font: 12px/1.45 ui-monospace, Menlo, monospace;
+  white-space: pre-wrap;
+  word-break: break-all;
+  user-select: text;
+  -webkit-user-select: text;
+}

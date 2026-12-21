@@ -94,7 +94,7 @@ fn timeline(dsk: Option<u8>, clips: serde_json::Value) -> Timeline {
         target["dsk"] = json!(dsk);
     }
     let edits: Vec<TimelineEdit> = clips.as_array().unwrap().iter().map(|clip| serde_json::from_value(json!({"do": "putClip", "target": target, "clip": clip})).unwrap()).collect();
-    Timeline::default().edited(edits)
+    Timeline::default().edited(edits).unwrap()
 }
 
 /// Red, then after a fade of 4 s a scene whose level has keyframes; between clips nothing.
@@ -120,7 +120,7 @@ fn a_clip_is_a_copy_of_its_own() {
     let clips = timeline(None, json!([{"id": 1, "start": 0, "length": 9, "scene": "video/03-glow", "preset": 1}]));
     let with_level = |level: f64| {
         let preset = json!([{"do": "setPreset", "scene": "video/03-glow", "slot": 1, "preset": {"values": {"level": level}}}]);
-        clips.clone().edited(serde_json::from_value(preset).unwrap())
+        clips.clone().edited(serde_json::from_value(preset).unwrap()).unwrap()
     };
     seen.set(&with_level(1.0), Transport::Stopped(1.0));
     seen.until("its preset", [255, 255]);

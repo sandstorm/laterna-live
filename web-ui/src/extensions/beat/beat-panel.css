@@ -1,0 +1,143 @@
+/* What the beat's button opens: the tempo by hand, the sound input */
+.beat-panel__tempo {
+  display: grid;
+  grid-template-columns: 1.3fr repeat(4, 1fr);
+  gap: 6px;
+}
+
+.beat-panel__tempo-button,
+.beat-panel__bpm {
+  height: 44px;
+  min-width: 0;
+  padding: 0 6px;
+  font-weight: 700;
+}
+
+.beat-panel__bpm {
+  font: inherit;
+  font-size: 18px;
+  font-weight: 700;
+  text-align: right;
+  background: var(--field);
+  box-shadow: var(--raised);
+  color: var(--fg);
+  border: 0;
+}
+
+.beat-panel__tempo-button--on,
+.beat-panel__auto-level--on {
+  background: var(--here);
+  color: #fff;
+  box-shadow: var(--tab);
+}
+
+.beat-panel__says {
+  min-height: 2.6em;
+  margin-top: 6px;
+  font-size: 13px;
+  color: var(--dim);
+}
+
+.beat-panel__bands {
+  display: flex;
+  gap: 8px;
+  height: 44px;
+}
+
+.beat-panel__band {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+  background: #333;
+}
+
+.beat-panel__band-level {
+  display: block;
+  width: 100%;
+  background: var(--green);
+}
+
+.beat-panel__band-name {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  text-shadow: 0 1px 2px #000;
+}
+
+/* the name, what is set, its value */
+.beat-panel__sound {
+  display: grid;
+  grid-template-columns: 5.5em 1fr 4.5em;
+  gap: 4px 10px;
+  align-items: center;
+  font-size: 13px;
+}
+
+.beat-panel__menu {
+  grid-column: 2 / -1;
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  padding: 0 8px;
+  font: inherit;
+  font-size: 16px;
+  border: 0;
+  background: var(--btn);
+  color: var(--fg);
+}
+
+.beat-panel__slider {
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  margin: 0;
+}
+
+.beat-panel__value {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.beat-panel__level {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+}
+
+.beat-panel__auto-level {
+  height: 36px;
+  padding: 0 12px;
+  font-size: 13px;
+}
+
+.beat-panel__meter {
+  height: 14px;
+  overflow: hidden;
+  background: #333;
+}
+
+.beat-panel__meter-bar {
+  display: block;
+  height: 100%;
+  background: var(--green);
+}
+
+.beat-panel__meter-bar--hot {
+  background: var(--yellow);
+}
+
+.beat-panel__meter-bar--clipping {
+  background: #ff6a60;
+}
+
+.beat-panel__problem {
+  margin-top: 4px;
+  font-size: 12px;
+  color: #ff6a60;
+}

@@ -1,5 +1,5 @@
 //! The UI's TypeScript types, generated from the Rust types of its JSON (`ui_state`, `messages`, laterna-core's
-//! `Command` and requests, and the types of laterna-core and laterna-source in them) into src/ui/generated/, one file per type. They are committed:
+//! `Command` and requests, and the types of laterna-core and laterna-source in them) into web-ui/src/generated/, one file per type. They are committed:
 //! `mise r ui:types` writes them, and a test fails when they are not those of the Rust types.
 
 use std::path::{Path, PathBuf};
@@ -9,12 +9,12 @@ use ts_rs::{Config, TS};
 use laterna_core::api::command::{DskCommand, MeCommand, MeEdit, SceneCommand, TimelineCommand, WizardRequest};
 use laterna_core::api::command_json::CommandJson;
 
-use crate::messages::{Reply, RoutingReply, RoutingRequest, UploadReply};
+use crate::messages::{Reply, RoutingReply, RoutingRequest, ServerMessage, UploadReply};
 use crate::ui_state::{Outputs, TimelineContent, UiState, WizardState};
 
 /// Where the UI's sources import them from.
 pub fn folder() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("src/ui/generated")
+    crate::ui_files::folder().join("src/generated")
 }
 
 /// Writes the types into `dir` (emptied first: a type that went leaves no file behind).
@@ -26,6 +26,7 @@ pub fn write(dir: &Path) -> Result<(), String> {
     let wrong = |e: ts_rs::ExportError| e.to_string();
     // what the UI receives, what it sends, and the replies; each with every type it uses
     UiState::export_all(&cfg).map_err(wrong)?;
+    ServerMessage::export_all(&cfg).map_err(wrong)?;
     TimelineContent::export_all(&cfg).map_err(wrong)?;
     Outputs::export_all(&cfg).map_err(wrong)?;
     WizardState::export_all(&cfg).map_err(wrong)?;
@@ -71,9 +72,9 @@ mod tests {
         let (now, committed) = (files(&fresh), files(&folder()));
         let _ = std::fs::remove_dir_all(&fresh);
         let names = |f: &[(String, String)]| f.iter().map(|(n, _)| n.clone()).collect::<Vec<_>>();
-        assert_eq!(names(&committed), names(&now), "src/ui/generated is not up to date: mise r ui:types");
+        assert_eq!(names(&committed), names(&now), "web-ui/src/generated is not up to date: mise r ui:types");
         for ((name, text), (_, before)) in now.iter().zip(&committed) {
-            assert_eq!(before, text, "src/ui/generated/{name} is not up to date: mise r ui:types");
+            assert_eq!(before, text, "web-ui/src/generated/{name} is not up to date: mise r ui:types");
         }
     }
 }

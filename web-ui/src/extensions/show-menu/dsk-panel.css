@@ -1,0 +1,51 @@
+/* The DSKs in the menu */
+.dsk {
+  display: grid;
+  gap: 6px;
+  padding: 8px;
+  background: var(--panel);
+}
+
+.dsk__title {
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--dim);
+}
+
+.dsk__source {
+  color: var(--fg);
+}
+
+.dsk__status {
+  margin-left: 6px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .08em;
+}
+
+.dsk__status--armed {
+  color: var(--green);
+}
+
+.dsk__status--on-air {
+  color: var(--red);
+}
+
+.dsk__level {
+  height: 6px;
+  overflow: hidden;
+  background: var(--btn);
+}
+
+.dsk__level-bar {
+  height: 100%;
+  width: 0;
+  background: var(--red);
+}
+
+.dsk .stepper__button {
+  font-size: 18px;
+}

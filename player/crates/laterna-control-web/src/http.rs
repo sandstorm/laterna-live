@@ -10,11 +10,7 @@ pub(crate) fn header(name: &str, value: &str) -> Header {
 
 /// `value` as JSON, not cached.
 pub(crate) fn json_response(request: Request, value: &impl Serialize) {
-    json_text_response(request, &serde_json::to_string(value).unwrap_or_default());
-}
-
-/// JSON text, not cached.
-pub(crate) fn json_text_response(request: Request, text: &str) {
+    let text = serde_json::to_string(value).unwrap_or_default();
     let _ = request.respond(Response::from_string(text).with_header(header("Content-Type", "application/json")).with_header(header("Cache-Control", "no-cache")));
 }
 

@@ -1,10 +1,12 @@
 //! `Track`: the clips of one ME's background, or of one of its downstream keys.
 
+use std::fmt;
+
 use serde::{Deserialize, Serialize};
 
 use crate::api::command::DskId;
 use crate::show::config::MeName;
-use super::clip::Clip;
+use super::clip::{Clip, ClipId};
 
 /// What a track plays on: an ME's background (`dsk` None), or one of its downstream keys. As JSON: `{"me": "STAGE",
 /// "dsk": 0}`, without "dsk" for the background.
@@ -15,6 +17,15 @@ pub struct TrackTarget {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub dsk: Option<DskId>,
+}
+
+impl fmt::Display for TrackTarget {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        match self.dsk {
+            Some(DskId(dsk)) => write!(f, "{} DSK {}", self.me.as_str(), dsk + 1),
+            None => f.write_str(self.me.as_str()),
+        }
+    }
 }
 
 /// The clips of a target, by time; two never overlap.
@@ -40,6 +51,9 @@ pub struct Shown<'a> {
 /// Two clips this close (seconds) follow each other: the second one fades in over the first.
 const TOUCHING: f64 = 0.001;
 
+/// Two clips that overlap by no more than this (seconds) do not: moments are sums, and those are rounded.
+const ROUNDING: f64 = 1e-6;
+
 impl Track {
     /// What it shows at `time` (None: nothing, between clips and after the last).
     pub fn at(&self, time: f64) -> Option<Shown<'_>> {
@@ -53,6 +67,23 @@ impl Track {
     /// The first clip that starts after `time` (to have it loaded by then).
     pub fn next(&self, time: f64) -> Option<&Clip> {
         self.clips.iter().find(|clip| clip.start > time)
+    }
+
+    /// The clips by time.
+    pub(super) fn sorted(mut self) -> Track {
+        self.clips.sort_by(|a, b| a.start.total_cmp(&b.start));
+        self
+    }
+
+    /// Whether the clips, by time, are right: each one in itself, and none reaching into the next. An error: what is
+    /// wrong. (It names clips and no moments: while a clip is dragged, the same mistake stays the same text.)
+    pub(super) fn check(&self) -> Result<(), String> {
+        self.clips.iter().try_for_each(Clip::check)?;
+        let overlap = self.clips.windows(2).find(|pair| pair[0].end() - pair[1].start > ROUNDING);
+        overlap.map_or(Ok(()), |pair| {
+            let (ClipId(a), ClipId(b)) = (pair[0].id.min(pair[1].id), pair[0].id.max(pair[1].id));
+            Err(format!("clips {} and {} overlap on {}", a, b, self.target))
+        })
     }
 
     /// Only what makes sense: the clips by time, one that reaches into the next ends there.

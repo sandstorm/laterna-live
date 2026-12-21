@@ -15,6 +15,8 @@ export interface Screen {
   /** Its place among the tabs (lower first). */
   readonly order: number;
   readonly element: HTMLElement;
+  /** The keys that play the show (cues, CUT, AUTO) mean the same here as on the live screen. */
+  readonly takesShowKeys?: boolean;
 }
 
 /**
@@ -34,6 +36,8 @@ export class AppWindow {
   readonly #live = new LiveScreen();
   readonly #screens = new Map<string, { screen: Screen; tab: HTMLElement }>();
   readonly #screenChanged = new EventEmitter<string>();
+  readonly #menuOpened = new EventEmitter<void>();
+  readonly #sign: HTMLElement;
   readonly #menu = html`<div class="menu"></div>`;
   readonly #tabs = html`<div class="topbar__tabs"></div>`;
   readonly #topbar: HTMLElement;
@@ -46,10 +50,10 @@ export class AppWindow {
   /** `screen`: the one shown first. */
   constructor(root: HTMLElement, screen: string) {
     this.#screen = screen;
-    const sign = html`<button class="topbar__sign opens" aria-label="menu" title="editor, times, windows, log" onclick=${() => this.openFlyout(sign, this.#menu)}>${LOGO()}</button>`;
-    this.#topbar = html`<header class="topbar">${sign}${this.#tabs}</header>`;
+    this.#sign = html`<button class="topbar__sign opens" aria-label="menu" title="editor, times, windows, log" onclick=${() => this.openMenu()}>${LOGO()}</button>`;
+    this.#topbar = html`<header class="topbar">${this.#sign}${this.#tabs}</header>`;
     root.replaceChildren(this.#topbar, this.#body, this.#message, this.#offline);
-    this.registerScreen({ id: LIVE, title: "Live", order: 0, element: this.#live.element });
+    this.registerScreen({ id: LIVE, title: "Live", order: 0, element: this.#live.element, takesShowKeys: true });
     // (an on-screen keyboard pushes the page up; it stays there without this)
     document.addEventListener("focusout", () => scrollTo(0, 0));
   }
@@ -58,8 +62,16 @@ export class AppWindow {
     return this.#screen;
   }
 
+  /** Whether the keys that play the show mean that on the screen shown now. */
+  get takesShowKeys(): boolean {
+    return this.#screens.get(this.#screen)?.screen.takesShowKeys ?? false;
+  }
+
   /** After another screen is shown. */
   readonly onDidChangeScreen = this.#screenChanged.event;
+
+  /** After the menu was opened: what is drawn only while it is seen draws itself then. */
+  readonly onDidOpenMenu = this.#menuOpened.event;
 
   registerScreen(screen: Screen): Disposable {
     const tab = html`<button class="topbar__tab" title=${screen.hint ?? null} onclick=${() => this.showScreen(screen.id)}>${screen.title}</button>`;
@@ -94,6 +106,14 @@ export class AppWindow {
    */
   openFlyout(anchor: HTMLElement, content: Node): Flyout | null {
     return this.#flyouts.open(anchor, content);
+  }
+
+  /** The menu (Laterna's sign); open already, it closes. */
+  openMenu(): void {
+    const flyout = this.openFlyout(this.#sign, this.#menu);
+    if (!flyout) return;
+    this.#menuOpened.fire();
+    flyout.place();
   }
 
   /** Whether one is open. */

@@ -21,6 +21,7 @@ export class Flyouts {
 
   constructor() {
     document.addEventListener("pointerdown", (event) => this.#onPress(event.target as Element), true);
+    document.addEventListener("keydown", (event) => this.#onKey(event), true);
   }
 
   get isOpen(): boolean {
@@ -57,6 +58,17 @@ export class Flyouts {
     const { flyout, anchor } = this.#open;
     if (!flyout.element.contains(target) && !anchor.contains(target)) this.close();
   }
+
+  /** Escape closes it, and does nothing else then. */
+  #onKey(event: KeyboardEvent): void {
+    if (!this.#open || event.key !== "Escape" || isField(event.target)) return;
+    event.stopPropagation();
+    this.close();
+  }
+}
+
+function isField(target: EventTarget | null): boolean {
+  return target instanceof HTMLElement && ["INPUT", "SELECT", "TEXTAREA"].includes(target.tagName);
 }
 
 function place(element: HTMLElement, at: DOMRect): void {

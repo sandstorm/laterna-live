@@ -1,5 +1,6 @@
-import type { Param, ParamValue, Scene } from "../../generated/index.ts";
+import type { Harmony, Param, ParamValue, Scene } from "../../generated/index.ts";
 import { Disposable } from "../../core/disposable/disposable.ts";
+import { EventEmitter, type Event } from "../../core/event-emitter/event-emitter.ts";
 import { isRanged, type ParamOf } from "../../core/params/params.ts";
 import type { Fader } from "../fader/fader.ts";
 import { colorControl } from "./color-control.ts";
@@ -22,8 +23,14 @@ export interface ControlTarget {
   set(param: Param, value: ParamValue): void;
   /** The control is touched (true) or let go: what is set between is one change. */
   hold?(param: Param, held: boolean): void;
-  /** Something else moves the value: its control shows it and does not move it. */
+  /** Something else moves the value (or it cannot be set now): its control shows it and does not set it. */
   isMoved(param: Param): boolean;
+  /** Why a moved value is not set here, and where it is: said in the colour picker. */
+  readonly movedNote?: string;
+  /** False once other controls are shown instead of these: what is open for one of them closes. Left out: always shown. */
+  isShown?(): boolean;
+  /** After something that is not in the show's state changed the values (what the page itself holds of a timeline). */
+  readonly onDidChange?: Event<void>;
   /** Text goes out with Enter only, not with each key (what is half typed would be on air). */
   waitsForEnter?(): boolean;
   /** A colour's hue fader: where it is (0..1), and moved there. Without it a colour has only the picker. */
@@ -34,8 +41,10 @@ export interface ControlTarget {
 
 /** How the colours of a scene are connected (one turned turns all of them; the show does that). */
 export interface ColorHarmony {
-  now(): string | null;
-  choose(harmony: string | null): void;
+  now(): Harmony | null;
+  choose(harmony: Harmony | null): void;
+  /** Said beside the colour's name (f.e. that an ME keeps its colours); empty: nothing. */
+  note?(): string;
 }
 
 /** One control on the page. */
@@ -48,14 +57,32 @@ export interface Control {
   sync(): void;
 }
 
+/** Something an extension adds to what is there for a scene. */
+export interface Addition {
+  readonly element: HTMLElement;
+  /** Shows what is now: called after every change of the show. */
+  sync(): void;
+}
+
 /** What makes a control: `extras` go between its name and its input. */
 export type ControlFactory<P extends Param = Param> = (param: P, target: ControlTarget, extras: readonly HTMLElement[]) => Control;
 /** Opens the picker of a colour beside its button. */
 export type OpenColorPicker = (param: Param, target: ControlTarget, anchor: HTMLElement) => void;
 
-/** Makes the controls of the scenes' values; extensions add kinds of controls, and the colour picker. */
+/** Adds something to the live control of `param`, between its name and its input; null: nothing to this one. */
+export type ControlExtra = (scene: Scene, param: Param) => Addition | null;
+/** Adds something under the live controls of `scene` (what plays a timeline); null: nothing to this one. */
+export type SceneExtra = (scene: Scene) => Addition | null;
+
+/**
+ * Makes the controls of the scenes' values. Extensions add kinds of controls, the colour picker, and what else a running
+ * scene has: beside a control, and under all of them.
+ */
 export class Controls {
   readonly #kinds = new Map<Param["kind"], ControlFactory>();
+  readonly #controlExtras = new Set<ControlExtra>();
+  readonly #sceneExtras = new Set<SceneExtra>();
+  readonly #registered = new EventEmitter<void>();
   #openPicker: OpenColorPicker = () => {};
 
   constructor() {
@@ -68,10 +95,22 @@ export class Controls {
     this.registerKind("event", eventControl);
   }
 
+  /** After an extension added something: controls made before do not have it. */
+  readonly onDidRegister = this.#registered.event;
+
   /** Controls of `kind` are made by `factory` (an image needs files, which this host knows nothing of). */
   registerKind<K extends Param["kind"]>(kind: K, factory: ControlFactory<ParamOf<K>>): Disposable {
     this.#kinds.set(kind, factory as ControlFactory);
+    this.#registered.fire();
     return new Disposable(() => this.#kinds.delete(kind));
+  }
+
+  registerControlExtra(extra: ControlExtra): Disposable {
+    return this.#add(this.#controlExtras, extra);
+  }
+
+  registerSceneExtra(extra: SceneExtra): Disposable {
+    return this.#add(this.#sceneExtras, extra);
   }
 
   registerColorPicker(open: OpenColorPicker): Disposable {
@@ -82,5 +121,21 @@ export class Controls {
   /** The control of `param` for `target`, by the kind of its value; null: nothing here makes one of that kind. */
   create(param: Param, target: ControlTarget, extras: readonly HTMLElement[] = []): Control | null {
     return this.#kinds.get(param.kind)?.(param, target, extras) ?? null;
+  }
+
+  /** What the live control of `param` has besides: its elements are `create`'s `extras`. */
+  extrasOfControl(scene: Scene, param: Param): Addition[] {
+    return [...this.#controlExtras].flatMap((extra) => extra(scene, param) ?? []);
+  }
+
+  /** What `scene` has under its live controls. */
+  extrasOfScene(scene: Scene): Addition[] {
+    return [...this.#sceneExtras].flatMap((extra) => extra(scene) ?? []);
+  }
+
+  #add<T>(extras: Set<T>, extra: T): Disposable {
+    extras.add(extra);
+    this.#registered.fire();
+    return new Disposable(() => extras.delete(extra));
   }
 }

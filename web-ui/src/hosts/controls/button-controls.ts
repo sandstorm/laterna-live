@@ -3,17 +3,19 @@ import { html } from "../dom/dom.ts";
 import { controlBox } from "./control-box.ts";
 import type { Control, ControlTarget } from "./controls.ts";
 
-/** A switch: on or off. */
+/** A switch: on or off. A tap turns what is seen, also before the show has the tap before. */
 export function switchControl(param: ParamOf<"bool">, target: ControlTarget, extras: readonly HTMLElement[]): Control {
+  let shown = false;
   const show = (on: boolean) => {
+    shown = on;
     button.classList.toggle("toggle--on", on);
     button.setAttribute("aria-pressed", String(on));
     button.textContent = on ? "on" : "off";
   };
   const flip = () => {
-    const on = !target.valueOf(param);
-    show(on);
-    target.set(param, on);
+    if (target.isMoved(param)) return;
+    show(!shown);
+    target.set(param, shown);
   };
   const button = html`<button class="toggle control__button" onclick=${flip}></button>`;
   return { element: controlBox(param, button, { extras }), param, fader: null, sync: () => show(!!target.valueOf(param)) };
@@ -23,6 +25,7 @@ export function switchControl(param: ParamOf<"bool">, target: ControlTarget, ext
 export function choiceControl(param: ParamOf<"choice">, target: ControlTarget, extras: readonly HTMLElement[]): Control {
   const buttons = param.values.map((value, k) => {
     const choose = () => {
+      if (target.isMoved(param)) return;
       show(value);
       target.set(param, value);
     };

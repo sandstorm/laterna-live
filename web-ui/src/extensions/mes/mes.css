@@ -1,0 +1,51 @@
+/* The active ME's button in the top bar */
+.me-opener__label {
+  margin-right: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--dim);
+}
+
+/* the MEs over the buttons that take; what is under them stays at the column's end */
+.me-buttons {
+  display: flex;
+  gap: 6px;
+  min-height: 0;
+  margin-bottom: auto;
+}
+
+.me-buttons__label {
+  display: flex;
+  align-items: center;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: .04em;
+  color: var(--dim);
+}
+
+.me-buttons__list {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.me-buttons__button {
+  position: relative;
+  flex: 0 1 42px;
+  min-height: 20px;
+  padding: 0 4px;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.me-buttons__button--active {
+  background: var(--here);
+  color: #fff;
+  box-shadow: var(--tab);
+}

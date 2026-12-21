@@ -75,7 +75,7 @@ mod tests {
     /// A timeline with a clip for each of these MEs.
     fn timeline_of(mes: &[&str]) -> Arc<Timeline> {
         let edit = |(i, me): (usize, &&str)| serde_json::from_value::<TimelineEdit>(json!({"do": "putClip", "target": {"me": me}, "clip": {"id": i, "start": 0, "length": 8, "scene": "g/a"}})).unwrap();
-        Arc::new(Timeline::default().edited(mes.iter().enumerate().map(edit).collect()))
+        Arc::new(Timeline::default().edited(mes.iter().enumerate().map(edit).collect()).unwrap())
     }
 
     /// The MEs A, B and C with these scenes on program and preview.

@@ -1,0 +1,18 @@
+/* While a tile is in hand: the others slide out of its way, a hole shows where it goes */
+.dragging-tile,
+.dragging-tile * {
+  cursor: grabbing !important;
+  user-select: none;
+}
+
+.dragging-tile .bank-row .tile {
+  transition: transform .18s ease-out;
+}
+
+.tile-hole {
+  position: fixed;
+  z-index: 15;
+  pointer-events: none;
+  border: 2px dashed var(--light);
+  background: rgba(255,255,255,.12);
+}

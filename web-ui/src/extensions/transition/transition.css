@@ -1,0 +1,32 @@
+/* CUT and AUTO: the two that put things on air, beside PGM and PVW and as high as these */
+.take-button {
+  flex: none;
+  height: clamp(48px, calc(76px * var(--rows, 1)), 76px);
+  font-size: 19px;
+  letter-spacing: .04em;
+  background: #4a1613;
+  touch-action: manipulation;
+}
+
+.take-button .side-button__note {
+  font-size: 11px;
+  letter-spacing: 0;
+}
+
+.take-button--mixing {
+  background: var(--red);
+  color: #fff;
+}
+
+.take-button--mixing .side-button__note {
+  color: #fff;
+}
+
+.take-button__progress {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 5px;
+  width: 0;
+  background: #fff;
+}

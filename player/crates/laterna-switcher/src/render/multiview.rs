@@ -350,7 +350,7 @@ mod tests {
         let (led, _led) = frames(&ctx, (96, 32));
         let mut multiview = Multiview::new(&ctx, vec![stage, led]).unwrap();
         let rows = multiview.size();
-        let timeline = TimelineView { scene: "g/evening".into(), timeline: Default::default(), revision: 0, playing: false, position: 0.0, on_air: false, locked: false, error: None };
+        let timeline = TimelineView { scene: "g/evening".into(), timeline: Default::default(), revision: 0, refused: 0, playing: false, position: 0.0, on_air: false, locked: false, error: None };
         let mut drawn = |mes: Vec<MeSnapshot>| {
             multiview.draw(&ctx, &Snapshot { mes, timelines: vec![timeline.clone()], ..Default::default() });
             multiview.done(&ctx.gl);

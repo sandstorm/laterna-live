@@ -1,4 +1,4 @@
-//! `Web`: what every request works with (the show's handle, the images, Operate's page), and what the UI asks of the
+//! `Web`: what every request works with (the show's handle, the images, the page), and what the UI asks of the
 //! show: the state as JSON, commands sent, a routing or a step of the DeckLink setup asked and its answer awaited.
 
 use std::sync::Arc;
@@ -11,8 +11,8 @@ use parking_lot::Mutex;
 
 use crate::ask;
 use crate::images::ImageLibrary;
-use crate::messages::{Reply, RoutingReply, RoutingRequest};
-use crate::ui_state::{self, WizardState};
+use crate::messages::{Reply, RoutingReply, RoutingRequest, ServerMessage};
+use crate::ui_state::{self, StateJson, WizardState};
 use crate::Config;
 
 /// What every request works with.
@@ -20,26 +20,31 @@ pub(crate) struct Web {
     pub(crate) config: Config,
     pub(crate) show: SwitcherHandle,
     pub(crate) images: ImageLibrary,
-    /// Operate with its socket's port and the PIN in it
-    pub(crate) operate: String,
+    /// the page with its socket's port and the PIN in it
+    pub(crate) page: String,
     pub(crate) build: String,
     /// the state's JSON as last built, and the snapshot it is of: every open UI gets the same one
-    pub(crate) built: Mutex<Option<(Arc<Snapshot>, Arc<str>)>>,
+    pub(crate) built: Mutex<Option<(Arc<Snapshot>, Arc<StateJson>)>>,
 }
 
 impl Web {
-    /// The state as JSON text, built once per snapshot however many UIs are open.
-    pub(crate) fn state_text(&self) -> Arc<str> {
+    /// The state as JSON, built once per snapshot however many UIs are open.
+    pub(crate) fn state(&self) -> Arc<StateJson> {
         let snapshot = self.show.snapshot();
         // held during the build: another UI waits for this one instead of building its own
         let mut built = self.built.lock();
-        if let Some((_, text)) = built.as_ref().filter(|(built_of, _)| Arc::ptr_eq(built_of, &snapshot)) {
-            return text.clone();
+        if let Some((_, state)) = built.as_ref().filter(|(built_of, _)| Arc::ptr_eq(built_of, &snapshot)) {
+            return state.clone();
         }
         let extra = ui_state::Extra { editor: self.config.editor.is_some(), images: &self.images, build: &self.build };
-        let text: Arc<str> = serde_json::to_string(&ui_state::state(&snapshot, &extra)).unwrap_or_default().into();
-        *built = Some((snapshot, text.clone()));
-        text
+        let state = Arc::new(StateJson::of(&ui_state::state(&snapshot, &extra)));
+        *built = Some((snapshot, state.clone()));
+        state
+    }
+
+    /// GET /api/state: the same as a socket's first message.
+    pub(crate) fn first_message(&self) -> ServerMessage {
+        ServerMessage::State { parts: self.state().whole() }
     }
 
     /// Commands from the UI, sent in their order (none when one of them is wrong); what it says back matters only

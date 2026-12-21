@@ -1,0 +1,81 @@
+/* A scene's settings: one line of text with the ⚙ at its start, or the panel to choose */
+.scene-settings {
+  min-width: 0;
+  height: 40px;
+  margin-left: 10px;
+  display: flex;
+  align-items: center;
+  gap: 0 18px;
+  overflow: hidden;
+  white-space: nowrap;
+  color: var(--dim);
+  font-size: 12px;
+}
+
+.scene-settings--panel {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 12px;
+  z-index: 4;
+  height: auto;
+  margin-left: 0;
+  flex-wrap: wrap;
+  overflow: visible;
+  white-space: normal;
+  padding: 10px 14px;
+  gap: 6px 18px;
+  background: #333;
+  box-shadow: 0 10px 30px #000;
+}
+
+.scene-settings__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+}
+
+.scene-settings__item b {
+  color: var(--fg);
+  font-weight: 600;
+}
+
+.scene-settings__gear {
+  flex: none;
+  width: 44px;
+  height: 36px;
+  padding: 0;
+  font-size: 18px;
+  line-height: 1;
+  margin-right: -8px;
+}
+
+.scene-settings__gear--on,
+.scene-settings__row--on {
+  background: var(--here);
+  color: #fff;
+  box-shadow: var(--tab);
+}
+
+.scene-settings__name {
+  height: 40px;
+  width: 220px;
+}
+
+.scene-settings__menu {
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  height: 40px;
+  padding: 0 8px;
+  border: 0;
+  background: var(--btn-hi);
+  color: var(--fg);
+}
+
+.scene-settings__row {
+  height: 36px;
+  padding: 0 10px;
+  font-size: 12px;
+}

@@ -42,7 +42,9 @@ export function pointControl(param: ParamOf<"point">, target: ControlTarget, ext
   pad.onpointerup = pad.onpointercancel = () => {
     if (held) hold(false);
   };
-  pad.ondblclick = () => set([...(param.default as Point)]);
+  pad.ondblclick = () => {
+    if (!target.isMoved(param)) set([...(param.default as Point)]);
+  };
   const sync = () => {
     const value = target.valueOf(param);
     if (!held && Array.isArray(value)) write([Number(value[0]) || 0, Number(value[1]) || 0]);

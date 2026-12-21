@@ -1,0 +1,19 @@
+/* The brightness, at the desk's right, as wide as the buttons over it */
+.brightness {
+  flex: none;
+  width: 96px;
+  min-height: 0;
+  padding: 8px 6px;
+  background: var(--panel);
+  border-top: 3px solid #555;
+}
+
+.brightness .fader {
+  flex: 1 1 64px;
+  min-height: 0;
+}
+
+.brightness--dimmed .control__value {
+  color: var(--yellow);
+  font-weight: 700;
+}
