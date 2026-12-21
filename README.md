@@ -108,6 +108,7 @@ laterna --help                      # all flags (put the show folder first)
   seconds; if it does not start, this one comes back); and the QR code for a tablet.
 - **Timelines** plays scenes at set times, as a video editor: a track per ME and DSK, clips that are dragged in, moved, trimmed, split and
   undone (⌘Z). A timeline is a scene itself: cue it and take it as any other. On air it is locked until its lock is held.
+  Started again, the show has each timeline where it was (at most 5 seconds before, after a crash); it waits for Play.
 - **Songs** have the track on top. Bring sound files in with **＋ sound file** (WAV, AIFF, MP3, FLAC, M4A, OGG; they go into the timeline's
   folder) and drag them into the tracks: several one after the other, each from anywhere in its file. Music starts at Play, follows
   the timeline's position and stops only at Stop, never with a cut; it plays once on however many MEs the timeline is. The clips
@@ -214,11 +215,11 @@ aside as `state.json.broken` and the show starts empty):
  "scenes": {"lt/03-name": {"role": "key", "name": "Name", "autoRestart": true, "frameRateCap": {"fps": 10, "blend": true}, "renderScale": {"div": 2, "dither": false}}},
  "controls": {"led/01-waves": {"values": {"speed": 0.5}, "animations": {}, "lastAnimations": {}, "presets": {"1": {"values": {"speed": 1}}}}},
  "onAir": {"LED": {"program": "led/01-waves", "preview": null, "brightness": 1}},
- "selected": "led/01-waves", "beat": null}
+ "selected": "led/01-waves", "beat": null, "timelinePositions": {"led/evening": 61.5}}
 ```
 
 `arrangement` is the grid (columns' order, buttons shown or hidden per ME or `"*"`, banks), `scenes` how each scene is
-set up, `controls` its values, what moves them and its presets, `onAir` each ME as it was left. Most of it is set on
+set up, `controls` its values, what moves them and its presets, `onAir` each ME as it was left, `timelinePositions` where each timeline was, in seconds. Most of it is set on
 the page; one field is set by hand for now: a scene's **role**. A scene not in `"scenes"` is a background (PVW / PGM
 rows); a key shows on the DSK rows and restarts on take (unless the scene's or its group's `autoRestart` says
 otherwise). The page message `{"look": {"scene": "<group>/<scene>", "look": {"role": "key"}}}` sets a scene's look while

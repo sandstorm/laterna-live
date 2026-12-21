@@ -57,12 +57,13 @@ struct Running {
 }
 
 impl Running {
-    fn read(file: PathBuf, store: &dyn TimelineStore) -> Running {
+    /// As its file has it; it stands at `position`.
+    fn read(file: PathBuf, position: f64, store: &dyn TimelineStore) -> Running {
         let (timeline, error) = match store.load(&file) {
             Ok(timeline) => (timeline, None),
             Err(error) => (Timeline::default(), Some(error)),
         };
-        Running { file, timeline: Arc::new(timeline), revision: 0, refusals: Refusals::default(), transport: Transport::Stopped(0.0), on_air: false, unlocked: false, error }
+        Running { file, timeline: Arc::new(timeline), revision: 0, refusals: Refusals::default(), transport: Transport::Stopped(position), on_air: false, unlocked: false, error }
     }
 
     /// The seconds Play waits at `position`: with a song there, until the sound device can play its first beat too.
@@ -81,12 +82,13 @@ impl Timelines {
         Timelines { store, timelines: BTreeMap::new(), live }
     }
 
-    /// The show's timelines are these scenes, with their files: new ones are read, the others stay as they are here
-    /// (their files are written by this program only).
-    pub(super) fn set_scenes(&mut self, scenes: impl Iterator<Item = (SceneId, PathBuf)>) {
+    /// The show's timelines are these scenes, with their files: new ones are read and stand where they were left
+    /// (`positions`), the others stay as they are here (their files are written by this program only).
+    pub(super) fn set_scenes(&mut self, scenes: impl Iterator<Item = (SceneId, PathBuf)>, positions: &BTreeMap<SceneId, f64>) {
         let mut before = std::mem::take(&mut self.timelines);
         for (scene, file) in scenes {
-            let running = before.remove(&scene).unwrap_or_else(|| Running::read(file, &*self.store));
+            let left_at = positions.get(&scene).copied().unwrap_or(0.0);
+            let running = before.remove(&scene).unwrap_or_else(|| Running::read(file, left_at, &*self.store));
             if let Some(error) = running.error.as_ref().filter(|_| running.revision == 0) {
                 log::warn!("timeline {}: {}", scene.as_str(), error);
             }
@@ -200,6 +202,11 @@ impl Timelines {
         self.timelines.iter().map(view).collect()
     }
 
+    /// Where each of them is when the show clock is at `now`, in seconds.
+    pub(super) fn positions(&self, now: f64) -> BTreeMap<SceneId, f64> {
+        self.timelines.iter().map(|(scene, running)| (scene.clone(), running.transport.position(now))).collect()
+    }
+
     /// Returns once every edit is kept (quitting).
     pub(super) fn flush(&self) {
         self.store.flush();
@@ -220,7 +227,7 @@ mod tests {
     fn timelines() -> (Timelines, Arc<MemoryTimelines>, SceneId) {
         let store = Arc::new(MemoryTimelines::default());
         let mut timelines = Timelines::new(store.clone(), Default::default());
-        timelines.set_scenes(["g/show", "g/other"].map(|id| (SceneId::from(id), PathBuf::from(id))).into_iter());
+        timelines.set_scenes(["g/show", "g/other"].map(|id| (SceneId::from(id), PathBuf::from(id))).into_iter(), &BTreeMap::new());
         (timelines, store, "g/show".into())
     }
 
@@ -255,6 +262,22 @@ mod tests {
         assert_eq!(at(&t, 500.0), (false, 0.0));
         assert!(t.command(&id, TimelineCommand::Seek { at: f64::NAN }, 0.0).is_err());
         assert!(t.command(&"g/none".into(), TimelineCommand::Play, 0.0).is_err());
+    }
+
+    #[test]
+    fn it_stands_where_it_was_left() {
+        let (mut t, store, id) = timelines();
+        t.command(&id, TimelineCommand::Seek { at: 30.0 }, 0.0).unwrap();
+        t.command(&id, TimelineCommand::Play, 10.0).unwrap();
+        let left = t.positions(14.0);
+        assert_eq!(left[&id], 34.0);
+        let scenes = || [(id.clone(), PathBuf::from("g/show"))].into_iter();
+        let mut again = Timelines::new(store, Default::default());
+        again.set_scenes(scenes(), &left);
+        assert_eq!((view(&again, 3.0).playing, view(&again, 3.0).position), (false, 34.0), "waits for Play");
+        again.command(&id, TimelineCommand::Seek { at: 5.0 }, 4.0).unwrap();
+        again.set_scenes(scenes(), &left);
+        assert_eq!(view(&again, 4.0).position, 5.0, "a rescan does not move it");
     }
 
     #[test]
@@ -329,7 +352,7 @@ mod tests {
         assert!(t.command(&id, edit("g/other"), 0.0).unwrap_err().contains("cannot be a clip"));
         store.break_file("g/broken");
         t.command(&id, edit("g/a"), 0.0).unwrap();
-        t.set_scenes(["g/show", "g/broken"].map(|id| (SceneId::from(id), PathBuf::from(id))).into_iter());
+        t.set_scenes(["g/show", "g/broken"].map(|id| (SceneId::from(id), PathBuf::from(id))).into_iter(), &BTreeMap::new());
         assert_eq!(view(&t, 0.0).revision, 1, "a rescan leaves it as it is");
         assert!(t.command(&"g/broken".into(), edit("g/a"), 0.0).unwrap_err().contains("cannot be read"));
         assert_eq!(store.saved("g/broken"), None, "its file stays");

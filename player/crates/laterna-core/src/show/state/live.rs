@@ -2,7 +2,7 @@
 //! elsewhere, later). The MEs read what they need in every frame from a `PerFrame` that is swapped whenever it
 //! changes: the frame loop never waits for the lock control surfaces take.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -141,14 +141,25 @@ impl State {
         self.change(|s| s.clone().with_on_air(me, |kept| kept.with_on_air(on_air)));
     }
 
+    /// Keeps where each timeline is, for the next start.
+    pub fn set_timeline_positions(&self, positions: BTreeMap<SceneId, f64>) {
+        if self.measuring.load(Ordering::Relaxed) {
+            return;
+        }
+        let changed = (*self.shared()).clone().with_timeline_positions(positions.clone());
+        if changed.timeline_positions() != self.shared().timeline_positions() {
+            self.change(|s| s.clone().with_timeline_positions(positions));
+        }
+    }
+
     /// These MEs (old name, new name) keep their banks, buttons, brightness and what was on them.
     pub fn rename_mes(&self, renamed: &[(MeName, MeName)]) {
         self.change(|s| s.clone().with_mes_renamed(renamed));
     }
 
-    /// --fresh: starts with black programs and nothing selected, as if the show never ran.
+    /// --fresh: starts with black programs, nothing selected and the timelines at their start, as if the show never ran.
     pub fn forget_last(&self) {
-        self.change(|s| s.clone().without_on_air().with_selected(None));
+        self.change(|s| s.clone().without_on_air().with_selected(None).with_timeline_positions(BTreeMap::new()));
     }
 
     /// An ME's brightness as last set (full if never).
@@ -210,6 +221,24 @@ pub mod tests {
         assert_eq!(st.on_air("A"), None, "measuring: neither used nor changed");
         st.stop_measuring();
         assert_eq!(st.on_air("A"), Some(preview));
+    }
+
+    #[test]
+    fn where_the_timelines_were() {
+        let (st, store) = in_memory(&[]);
+        let at = |seconds: f64| BTreeMap::from([(SceneId::from("g/show"), seconds), (SceneId::from("g/other"), 0.0)]);
+        st.set_timeline_positions(at(12.34567));
+        assert_eq!(store.saved().timeline_positions(), &BTreeMap::from([(SceneId::from("g/show"), 12.346)]), "one at its start is not named");
+        assert_eq!(ShowState::from_json(&store.saved().to_json()).unwrap(), store.saved());
+        let saves = store.saves();
+        st.set_timeline_positions(at(12.34567));
+        assert_eq!(store.saves(), saves, "the same again: not saved again");
+        st.start_measuring();
+        st.set_timeline_positions(at(50.0));
+        assert_eq!(store.saves(), saves, "a measuring run changes nothing");
+        st.stop_measuring();
+        st.forget_last();
+        assert!(store.saved().timeline_positions().is_empty());
     }
 
     #[test]

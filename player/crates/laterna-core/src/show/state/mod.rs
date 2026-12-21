@@ -1,6 +1,7 @@
 //! What a show keeps between two runs, as one value of parts (`ShowState`): the grid's layout (`Arrangement`: order,
 //! `Buttons`, `MeBanks`), how each scene is set up (`SceneLook`), each scene's controls (`SceneControls`: values,
-//! `Animation`s, `Preset`s), each ME as it was left (`MeOnAir`), the SEL scene, the beat's input, the `SoundOutputs`. A `Store` keeps it;
+//! `Animation`s, `Preset`s), each ME as it was left (`MeOnAir`), the SEL scene, the beat's input, the `SoundOutputs`,
+//! where each timeline was. A `Store` keeps it;
 //! while the show runs a `State` owns it and hands the MEs what they read in every frame as a `PerFrame`.
 
 mod animation;

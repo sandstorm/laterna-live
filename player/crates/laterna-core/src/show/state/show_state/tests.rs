@@ -19,7 +19,8 @@ fn round_trip_keeps_everything() {
             "presets": {"3": {"values": {"level": 1.0}}}}},
         "onAir": {"LED": {"program": "g/a", "preview": null, "brightness": 0.5}},
         "selected": "g/a", "beat": {"input": "x", "channels": "1,2", "autoLevel": false, "level": 6.0, "attack": 0.5, "release": 0.25},
-        "sound": {"outputs": [{"id": 3, "name": "Click", "device": "Fireface", "channel": 5, "level": -3.0}], "delay": 40.0}});
+        "sound": {"outputs": [{"id": 3, "name": "Click", "device": "Fireface", "channel": 5, "level": -3.0}], "delay": 40.0},
+        "timelinePositions": {"g/evening": 61.5}});
     let s = ShowState::from_json(&v).unwrap();
     assert_eq!(s.to_json(), v, "written as read");
     assert_eq!(ShowState::from_json(&s.to_json()).unwrap(), s);
@@ -40,11 +41,12 @@ fn another_version_is_not_read() {
 #[test]
 fn what_makes_no_sense_is_left_out() {
     let s = ShowState::from_json(&json!({"version": 4, "scenes": {"x": {"frameRateCap": {"fps": 2}}, "y": {"frameRateCap": {"fps": 0}}},
-        "onAir": {"A": {"brightness": 3.0}}, "beat": {"attack": 99}, "future": 1})).unwrap();
+        "onAir": {"A": {"brightness": 3.0}}, "beat": {"attack": 99}, "timelinePositions": {"x": -4, "y": 2}, "future": 1})).unwrap();
     assert_eq!(s.scenes.keys().map(SceneId::as_str).collect::<Vec<_>>(), ["x"], "a default look is not kept");
     assert_eq!(s.look("x").frame_rate_cap, Some(FrameRateCap { fps: 2.0, blend: true }), "crossfade by default");
     assert_eq!((s.on_air("A").brightness, s.on_air("B").brightness), (Brightness::FULL, Brightness::FULL));
     assert_eq!(s.beat.as_ref().unwrap().attack, 5.0);
+    assert_eq!(s.timeline_positions(), &BTreeMap::from([("y".into(), 2.0)]), "none before the start");
     assert!(s.to_json().get("future").is_none(), "a key not known is left out");
     assert!(ShowState::from_json(&json!({"version": 4, "scenes": {"x": {"autoRestart": 1}}})).is_err(), "a wrong type is an error");
 }

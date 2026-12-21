@@ -22,7 +22,8 @@ pub const VERSION: u32 = 4;
 ///
 /// ```json
 /// {"version": 4, "arrangement": {"order", "buttons", "banks"}, "scenes": {id: look}, "controls": {id: controls},
-///  "onAir": {ME: {"program", "preview", "brightness", "palette"}}, "selected": id | null, "beat": {…} | null, "sound": {…} | null}
+///  "onAir": {ME: {"program", "preview", "brightness", "palette"}}, "selected": id | null, "beat": {…} | null, "sound": {…} | null,
+///  "timelinePositions": {id: seconds}}
 /// ```
 /// A scene not in "scenes" is a background with nothing set. A value or animation that does not parse is left out
 /// with a warning (`lenient`); so is a key this version does not know.
@@ -44,6 +45,8 @@ pub struct ShowState {
     pub(super) beat: Option<BeatSettings>,
     /// where songs are heard, as last chosen (None: never)
     pub(super) sound: Option<SoundOutputs>,
+    /// where each timeline was, in seconds (one not named: at its start)
+    pub(super) timeline_positions: BTreeMap<SceneId, f64>,
 }
 
 impl Default for ShowState {
@@ -57,6 +60,7 @@ impl Default for ShowState {
             selected: None,
             beat: None,
             sound: None,
+            timeline_positions: BTreeMap::new(),
         }
     }
 }
@@ -86,7 +90,8 @@ impl ShowState {
         let on_air = self.on_air.into_iter().map(|(me, on_air)| (me, MeOnAir { brightness: on_air.brightness.rounded(), ..on_air })).collect();
         let beat = self.beat.map(BeatSettings::cleaned);
         let sound = self.sound.map(SoundOutputs::cleaned);
-        ShowState { version: VERSION, arrangement: self.arrangement.cleaned(), scenes, controls, on_air, beat, sound, ..self }
+        let timeline_positions = cleaned_positions(self.timeline_positions);
+        ShowState { version: VERSION, arrangement: self.arrangement.cleaned(), scenes, controls, on_air, beat, sound, timeline_positions, ..self }
     }
 
     /// The grid's layout.
@@ -180,10 +185,25 @@ impl ShowState {
         ShowState { sound: Some(sound.cleaned()), ..self }
     }
 
+    /// Where each timeline was, in seconds (one not named: at its start).
+    pub fn timeline_positions(&self) -> &BTreeMap<SceneId, f64> {
+        &self.timeline_positions
+    }
+
+    pub fn with_timeline_positions(self, positions: BTreeMap<SceneId, f64>) -> ShowState {
+        ShowState { timeline_positions: cleaned_positions(positions), ..self }
+    }
+
     /// Whether the scene `id` has a button on `row` of ME `me` (`Buttons::shown`, by its role where not set).
     pub fn visible(&self, me: &str, row: super::buttons::Row, id: &str) -> bool {
         self.arrangement.buttons.shown(me, row, id, self.look(id).role)
     }
+}
+
+/// To the millisecond, without those at their start.
+fn cleaned_positions(positions: BTreeMap<SceneId, f64>) -> BTreeMap<SceneId, f64> {
+    let rounded = positions.into_iter().map(|(id, at)| (id, (at * 1000.0).round() / 1000.0));
+    rounded.filter(|(_, at)| at.is_finite() && *at > 0.0).collect()
 }
 
 #[cfg(test)]

@@ -107,6 +107,7 @@ impl Switcher {
             shared: shared.clone(),
             watchdog: Watchdog::new(main_thread_frames.clone()),
             timelines,
+            positions_kept: Instant::now(),
         };
         desk.find_timelines();
         desk.watch();

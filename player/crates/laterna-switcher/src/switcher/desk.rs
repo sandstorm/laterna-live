@@ -29,6 +29,9 @@ use super::watchdog::Watchdog;
 /// How often the snapshot is published at least (the control surfaces' pace).
 pub(super) const PUBLISH: Duration = Duration::from_millis(30);
 
+/// How often it is kept where the timelines are: as much is lost when the program crashes.
+const KEEP_POSITIONS: Duration = Duration::from_secs(5);
+
 /// The loop's side: everything it carries out the commands on.
 pub(super) struct Desk {
     /// The switcher's config as started; `config.mes` follows the MEs started again with new settings (`start_me`).
@@ -48,6 +51,8 @@ pub(super) struct Desk {
     pub(super) clock: ShowClock,
     /// The show's timelines: what is in them, where they are, their locks.
     pub(super) timelines: Timelines,
+    /// When it was last kept where they are.
+    pub(super) positions_kept: Instant,
     /// The routes in effect and the threads that present, shared with the threads that apply routings and run the
     /// DeckLink setup. Made anew when an ME starts again.
     pub(super) routing: Arc<Routing>,
@@ -97,6 +102,9 @@ impl Desk {
             self.lock_timelines();
             self.wait_for_colors();
             self.keep_on_air();
+            if self.positions_kept.elapsed() >= KEEP_POSITIONS {
+                self.keep_positions();
+            }
             // shader folders reload like a save in the editor
             for id in self.show.changed_shaders() {
                 self.route_saved(&id);
@@ -134,10 +142,17 @@ impl Desk {
         }
     }
 
+    /// Where the timelines are is kept: they stand there when the show starts again.
+    fn keep_positions(&mut self) {
+        self.positions_kept = Instant::now();
+        self.show.state.set_timeline_positions(self.timelines.positions(self.clock.clock().seconds()));
+    }
+
     /// The watchdog first; the state written; the multiview's and the MEs' outputs closed; the clock last (an ME that follows it waits
     /// for its ticks).
     pub(super) fn close(&mut self) {
         self.watchdog.stop();
+        self.keep_positions();
         self.show.state.flush();
         self.timelines.flush();
         log::info!("quitting: closing the outputs");

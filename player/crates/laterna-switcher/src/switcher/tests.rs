@@ -43,12 +43,20 @@ fn start_show(gl: &OffscreenGlContext, show: Show, mes: Vec<MeSpec>) -> (Switche
     start_with_windows(gl, show, mes, Arc::new(NoWindows))
 }
 
+/// Headless, the multiview in window 1.
+fn config(mes: Vec<MeSpec>, startup: Startup) -> Config {
+    Config { mes, reference: None, frame_rate: FrameRate::per_second(30), vsync: false, transition_rate: TransitionRate::from_secs(0.2), automix: None, startup, editor_reload: EditorReload::PreviewOnly, multiview: vec![Route::floating_multiview(WindowId(1))], window_mode: WindowMode::Headless, measure: None }
+}
+
+/// Recording outputs, timelines in memory.
+fn ports(gl: &OffscreenGlContext, config: Option<Arc<MemoryConfig>>, windows: Arc<dyn WindowsPort>) -> Ports {
+    Ports { outputs: Arc::new(recording_outputs), config: config.map(|config| config as Arc<dyn ConfigStore>), timelines: Arc::new(MemoryTimelines::default()), windows, wizard: None, log: |_| vec![], gl: gl.share_group() }
+}
+
 /// ... whose multiview is in window 1.
 pub(super) fn start_with_windows(gl: &OffscreenGlContext, show: Show, mes: Vec<MeSpec>, windows: Arc<dyn WindowsPort>) -> (Switcher, Arc<MemoryConfig>) {
     let saved = Arc::new(MemoryConfig::new(ShowConfig { mes: mes.clone(), groups: show.catalog.groups().to_vec(), frame_rate: None, reference: None, multiview: vec![Route::floating_multiview(WindowId(1))], keep_display_mode: false }));
-    let config = Config { mes, reference: None, frame_rate: FrameRate::per_second(30), vsync: false, transition_rate: TransitionRate::from_secs(0.2), automix: None, startup: Startup::Fresh, editor_reload: EditorReload::PreviewOnly, multiview: vec![Route::floating_multiview(WindowId(1))], window_mode: WindowMode::Headless, measure: None };
-    let ports = Ports { outputs: Arc::new(recording_outputs), config: Some(saved.clone()), timelines: Arc::new(MemoryTimelines::default()), windows, wizard: None, log: |_| vec![], gl: gl.share_group() };
-    let switcher = Switcher::start(config, show, ports).unwrap();
+    let switcher = Switcher::start(config(mes, Startup::Fresh), show, ports(gl, Some(saved.clone()), windows)).unwrap();
     switcher.handle().send(Command::Show(ShowCommand::SetMode { mode: ShowMode::Setup }));
     (switcher, saved)
 }
@@ -190,6 +198,32 @@ fn a_timeline_on_air_is_locked() {
     to_program("01-red");
     until(&h, "off air", |s| !s.timelines[0].on_air);
     assert!(h.snapshot().timelines[0].playing, "a cut does not stop it");
+}
+
+/// The show ends while a timeline plays: started again, it stands where it was and waits for Play. A fresh start begins
+/// at its start.
+#[test]
+fn a_timeline_stands_where_it_was_left() {
+    let _gl = gl::TEST_LOCK.lock();
+    let gl = OffscreenGlContext::new(16, 16).unwrap();
+    let show = timeline_show();
+    let start = |startup| {
+        Switcher::start(config(vec![me("A")], startup), show.clone(), ports(&gl, None, Arc::new(NoWindows))).unwrap()
+    };
+    let first = start(Startup::Fresh);
+    let h = first.handle();
+    let send = |command| h.send(Command::Timeline(id("02-timeline"), command));
+    send(TimelineCommand::Seek { at: 60.0 });
+    send(TimelineCommand::Play);
+    until(&h, "plays", |s| s.timelines[0].position > 60.1);
+    drop(first);
+    let left = show.state.shared().timeline_positions()[&id("02-timeline")];
+    assert!(left > 60.1, "{}", left);
+    let again = start(Startup::LastOnAir);
+    let timeline = again.handle().snapshot().timelines[0].clone();
+    assert_eq!((timeline.playing, timeline.position), (false, left));
+    drop(again);
+    assert_eq!(start(Startup::Fresh).handle().snapshot().timelines[0].position, 0.0);
 }
 
 /// A timeline of two MEs is cued and taken on both; leaving it, each goes to its own preview.

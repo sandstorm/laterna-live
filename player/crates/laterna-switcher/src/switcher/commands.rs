@@ -114,7 +114,8 @@ impl Desk {
     pub(super) fn find_timelines(&mut self) {
         let scenes = self.show.catalog.scenes();
         let timelines = scenes.iter().filter(|scene| self.show.sources.is_timeline(scene));
-        self.timelines.set_scenes(timelines.map(|scene| (SceneId(scene.id.clone()), scene.file.clone())));
+        let left = self.show.state.shared();
+        self.timelines.set_scenes(timelines.map(|scene| (SceneId(scene.id.clone()), scene.file.clone())), left.timeline_positions());
         self.find_songs();
     }
 
