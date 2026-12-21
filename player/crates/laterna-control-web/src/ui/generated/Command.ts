@@ -4,6 +4,7 @@ import type { Automix } from "./Automix.ts";
 import type { BeatCommand } from "./BeatCommand.ts";
 import type { Brightness } from "./Brightness.ts";
 import type { DskId } from "./DskId.ts";
+import type { Harmony } from "./Harmony.ts";
 import type { MeId } from "./MeId.ts";
 import type { OutputCommand } from "./OutputCommand.ts";
 import type { ParamValue } from "./ParamValue.ts";
@@ -14,4 +15,4 @@ import type { ShowCommand } from "./ShowCommand.ts";
 /**
  * The TypeScript type of `Command`'s JSON (only for the bindings).
  */
-export type Command = { me: MeId, dsk: DskId, } & ({ "do": "source", scene: SceneId, } | { "do": "arm", scene: SceneId, armed: boolean, } | { "do": "cut", onAir: boolean, } | { "do": "auto", onAir: boolean, } | { "do": "rateUp" } | { "do": "rateDown" }) | { me: MeId, } & ({ "do": "cue", scene: SceneId, } | { "do": "program", scene: SceneId, } | { "do": "cut" } | { "do": "auto" } | { "do": "fadeToBlack", on: boolean, } | { "do": "rateUp" } | { "do": "rateDown" } | { "do": "brightness", brightness: Brightness, } | { "do": "automix", automix: Automix | null, }) | { scene: SceneId, } & ({ "do": "setValue", name: string, value: ParamValue, } | { "do": "hue", name: string, pos: number, } | { "do": "setAnimation", name: string, animation: Animation | null, } | { "do": "cycleAnimation", name: string, } | { "do": "storePreset", slot: PresetSlot, } | { "do": "recallPreset", slot: PresetSlot, } | { "do": "reset" } | { "do": "randomize" }) | OutputCommand | BeatCommand | ShowCommand;
+export type Command = { me: MeId, dsk: DskId, } & ({ "do": "source", scene: SceneId, } | { "do": "arm", scene: SceneId, armed: boolean, } | { "do": "cut", onAir: boolean, } | { "do": "auto", onAir: boolean, } | { "do": "rateUp" } | { "do": "rateDown" }) | { me: MeId, } & ({ "do": "cue", scene: SceneId, } | { "do": "program", scene: SceneId, } | { "do": "cut" } | { "do": "auto" } | { "do": "fadeToBlack", on: boolean, } | { "do": "rateUp" } | { "do": "rateDown" } | { "do": "brightness", brightness: Brightness, } | { "do": "automix", automix: Automix | null, }) | { scene: SceneId, } & ({ "do": "setValue", name: string, value: ParamValue, } | { "do": "hue", name: string, pos: number, } | { "do": "setAnimation", name: string, animation: Animation | null, } | { "do": "cycleAnimation", name: string, } | { "do": "setHarmony", harmony: Harmony | null, } | { "do": "storePreset", slot: PresetSlot, } | { "do": "recallPreset", slot: PresetSlot, } | { "do": "reset" } | { "do": "randomize" }) | OutputCommand | BeatCommand | ShowCommand;

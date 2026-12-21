@@ -34,6 +34,7 @@ export type { FrameRateCap } from "./FrameRateCap.ts";
 export type { Gap } from "./Gap.ts";
 export type { GpuParts } from "./GpuParts.ts";
 export type { Group } from "./Group.ts";
+export type { Harmony } from "./Harmony.ts";
 export type { Health } from "./Health.ts";
 export type { IdentifyRequest } from "./IdentifyRequest.ts";
 export type { Load } from "./Load.ts";

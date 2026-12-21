@@ -2,7 +2,7 @@
 // hold stores; reset; 🎲 picks new floats, colours and points within their ranges). Built again when the scene or its
 // controls change; the values are synced into it with every state.
 import { byId, html } from "../common.ts";
-import type { Scene, UiState } from "../generated/index.ts";
+import type { Param, Scene, UiState } from "../generated/index.ts";
 import { onScene, send } from "./link.ts";
 import { arrangement, nameOf, restartOf } from "./arrangement.ts";
 import { lookOf } from "./looks.ts";
@@ -14,6 +14,7 @@ import { ui } from "./ui.ts";
 import { animationText } from "./animation.ts";
 import { costText } from "./health.ts";
 import { closeFlyout } from "./flyout.ts";
+import { colorWheel, type Wheel } from "./wheel.ts";
 
 const PRESET_SLOTS = 14;
 /** how long a preset slot is held to store */
@@ -85,14 +86,14 @@ function noControls(scene: Scene): string {
 }
 
 /** Builds the strip of `scene`: the head, then all controls side by side: the faders in the scene's order, as on
- *  the APC, then the others. */
+ *  the APC, then the colour wheel and the others. */
 function buildStrip(box: HTMLElement, scene: Scene): void {
   stopEditing();
   const params = scene.params ?? [];
   const faders = params.filter(hasFader).map((param) => control(scene, param));
   const others = params.filter((param) => !hasFader(param)).map((param) => control(scene, param));
   const empty = !params.some((param) => param.name !== AUDIO);
-  box.replaceChildren(stripHead(scene), html`<div class="faders">${faders}${others}</div>`);
+  box.replaceChildren(stripHead(scene), html`<div class="faders">${faders}${colorWheel(scene)}${others}</div>`);
   if (empty) box.append(html`<p class="dim">${noControls(scene)}</p>`);
 }
 
@@ -125,10 +126,12 @@ export function renderStrip(s: UiState): void {
   const cost = box.querySelector<HTMLElement>(".scost")!;
   cost.textContent = cost.title = costText(scene);
   // the values as the show has them; the control in hand stays as it is
+  const valueOf = (param: Param) => scene.animationValues?.[param.name] ?? scene.controls.values?.[param.name] ?? param.default;
+  box.querySelector<Wheel>(".wheel")?.show(valueOf, scene.controls.harmony ?? null);
   for (const c of box.querySelectorAll<Control>(".ctrl")) {
     const param = (scene.params ?? []).find((q) => q.name === c.dataset.name);
     if (!param || c.dataset.name === editing) continue;
-    c.sync(scene.animationValues?.[param.name] ?? scene.controls.values?.[param.name] ?? param.default, scene.hues?.[param.name]);
+    c.sync(valueOf(param), scene.hues?.[param.name]);
   }
   box.querySelectorAll(".slots .slot").forEach((b, k) => b.classList.toggle("full", !!scene.controls.presets?.[k + 1]));
 }

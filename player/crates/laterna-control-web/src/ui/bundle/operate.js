@@ -3055,8 +3055,8 @@ function pointControl(param, send2) {
   const show = () => {
     const left = clamp(fraction(point[0], 0)) * 100 + "%";
     const top = (1 - clamp(fraction(point[1], 1))) * 100 + "%";
-    dot.style.left = vertical.style.left = left;
-    dot.style.top = horizontal.style.top = top;
+    dot2.style.left = vertical.style.left = left;
+    dot2.style.top = horizontal.style.top = top;
     valueText.textContent = point.map(formatValue).join(", ");
   };
   const moveTo = (ev) => {
@@ -3083,9 +3083,9 @@ function pointControl(param, send2) {
   };
   const horizontal = html2`<div class="hx"></div>`;
   const vertical = html2`<div class="hy"></div>`;
-  const dot = html2`<div class="dot"></div>`;
+  const dot2 = html2`<div class="dot"></div>`;
   const pad = html2`<div class="pad" style=${{ aspectRatio: `${size[0]} / ${size[1]}` }} onpointerdown=${grab} onpointermove=${drag2} onpointerup=${letGo} onpointercancel=${letGo} ondblclick=${reset}>
-    ${horizontal}${vertical}${dot}
+    ${horizontal}${vertical}${dot2}
   </div>`;
   const valueText = html2`<span></span>`;
   const box = html2`<div class="ctrl other point" data-name=${param.name}>
@@ -3310,6 +3310,67 @@ function settings(scene, edit) {
   </div>`;
 }
 
+// src/ui/operate/wheel.ts
+var HARMONIES = [
+  [null, "free", "each colour on its own"],
+  ["similar", "similar", "neighbours on the wheel"],
+  ["monochrome", "one hue", "all in the hue of colA"],
+  ["complementary", "opposite", "colB opposite colA"],
+  ["splitComplementary", "split", "colB and colC beside the opposite of colA"],
+  ["triad", "triad", "a third of the wheel apart"]
+];
+function hueOf([r, g, b]) {
+  const max = Math.max(r, g, b);
+  const range = max - Math.min(r, g, b);
+  if (range < 1e-6) return { hue: 0, strong: 0 };
+  const sixth = max === r ? ((g - b) / range % 6 + 6) % 6 : max === g ? (b - r) / range + 2 : (r - g) / range + 4;
+  return { hue: sixth / 6, strong: range / max };
+}
+function connects(param) {
+  return param.kind === "color" && /^(colA|colB|colC|colBg)$/.test(param.label);
+}
+function dot(scene, param, disc) {
+  const turn = (ev) => {
+    const at = disc().getBoundingClientRect();
+    const angle = Math.atan2(ev.clientX - at.left - at.width / 2, at.top + at.height / 2 - ev.clientY);
+    const hue = (angle / (2 * Math.PI) + 1) % 1;
+    sendSoon(scene.id + "\n" + param.name, onScene(scene.id, { do: "hue", name: param.name, pos: 0.1 + 0.8 * hue }));
+  };
+  const grab = (ev) => element.setPointerCapture(ev.pointerId);
+  const drag2 = (ev) => {
+    if (element.hasPointerCapture(ev.pointerId)) turn(ev);
+  };
+  const name = param.label.replace("col", "");
+  const element = html2`<i class=${classes("hue-dot", name === "A" && "main")} data-name=${param.name} title=${param.label} onpointerdown=${grab} onpointermove=${drag2}>${name}</i>`;
+  return element;
+}
+function colorWheel(scene) {
+  const params = (scene.params ?? []).filter(connects);
+  if (params.length < 2 || !params.some((param) => param.label === "colA")) return null;
+  const dots = params.map((param) => dot(scene, param, () => disc));
+  const disc = html2`<div class="disc">${dots}</div>`;
+  const buttons = HARMONIES.map(([harmony, label, hint]) => {
+    const choose = () => send(onScene(scene.id, { do: "setHarmony", harmony }));
+    return html2`<button title=${hint} onclick=${choose}>${label}</button>`;
+  });
+  const box = html2`<div class="ctrl other wheel">
+    <div class="cl"><b>colours</b><span>connected</span></div>
+    <div class="wheelrow">${disc}<div class="mseg">${buttons}</div></div>
+  </div>`;
+  const show = (valueOf, harmony) => {
+    params.forEach((param, k) => {
+      const color = valueOf(param);
+      if (!Array.isArray(color)) return;
+      const { hue, strong } = hueOf(color);
+      dots[k].style.left = `${50 + 40 * strong * Math.sin(hue * 2 * Math.PI)}%`;
+      dots[k].style.top = `${50 - 40 * strong * Math.cos(hue * 2 * Math.PI)}%`;
+      dots[k].style.background = toHex(color);
+    });
+    buttons.forEach((button, k) => button.classList.toggle("on", HARMONIES[k][0] === harmony));
+  };
+  return Object.assign(box, { show });
+}
+
 // src/ui/operate/strip.ts
 var PRESET_SLOTS = 14;
 var HOLD_MS = 600;
@@ -3372,7 +3433,7 @@ function buildStrip(box, scene) {
   const faders = params.filter(hasFader).map((param) => control(scene, param));
   const others = params.filter((param) => !hasFader(param)).map((param) => control(scene, param));
   const empty = !params.some((param) => param.name !== AUDIO);
-  box.replaceChildren(stripHead(scene), html2`<div class="faders">${faders}${others}</div>`);
+  box.replaceChildren(stripHead(scene), html2`<div class="faders">${faders}${colorWheel(scene)}${others}</div>`);
   if (empty) box.append(html2`<p class="dim">${noControls(scene)}</p>`);
 }
 function builtFromOf(s, scene) {
@@ -3399,10 +3460,12 @@ function renderStrip(s) {
   }
   const cost = box.querySelector(".scost");
   cost.textContent = cost.title = costText(scene);
+  const valueOf = (param) => scene.animationValues?.[param.name] ?? scene.controls.values?.[param.name] ?? param.default;
+  box.querySelector(".wheel")?.show(valueOf, scene.controls.harmony ?? null);
   for (const c of box.querySelectorAll(".ctrl")) {
     const param = (scene.params ?? []).find((q) => q.name === c.dataset.name);
     if (!param || c.dataset.name === editing) continue;
-    c.sync(scene.animationValues?.[param.name] ?? scene.controls.values?.[param.name] ?? param.default, scene.hues?.[param.name]);
+    c.sync(valueOf(param), scene.hues?.[param.name]);
   }
   box.querySelectorAll(".slots .slot").forEach((b, k) => b.classList.toggle("full", !!scene.controls.presets?.[k + 1]));
 }
@@ -3419,9 +3482,9 @@ function beatDots() {
   const dots = html2`<span class="dots"><i></i><i></i><i></i><i></i></span>`;
   const tick = () => {
     const now = beatAt && beatAt.beat != null && beatAt.bpm != null ? beatAt.beat + (performance.now() - beatAt.t) / 6e4 * beatAt.bpm : null;
-    [...dots.children].forEach((dot, k) => {
+    [...dots.children].forEach((dot2, k) => {
       const lit = now != null && Math.floor((now % 4 + 4) % 4) === k && now - Math.floor(now) < 0.6;
-      dot.classList.toggle("lit", lit);
+      dot2.classList.toggle("lit", lit);
     });
     requestAnimationFrame(tick);
   };

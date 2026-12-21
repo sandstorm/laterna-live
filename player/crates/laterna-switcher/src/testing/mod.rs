@@ -8,4 +8,4 @@ mod sources;
 
 pub use outputs::{recorded, recording_outputs};
 pub use show::{read_pixel, spawn, test_show, wait_ready};
-pub use sources::{times, TestLoader, CRASH, GLOW, RED, STUCK_AT_3, STUCK_GO, TIMES};
+pub use sources::{times, TestLoader, CRASH, GLOW, PAIR, RED, STUCK_AT_3, STUCK_GO, TIMES};

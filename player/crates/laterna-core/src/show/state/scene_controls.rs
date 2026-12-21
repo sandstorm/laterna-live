@@ -8,10 +8,11 @@ use serde::{Deserialize, Serialize};
 use laterna_source::ParamValue;
 
 use crate::api::command::PresetSlot;
+use crate::show::color_wheel::Harmony;
 use super::animation::Animation;
 use super::values::{Animations, Values, PRESETS};
 
-/// One scene's controls as set. Its JSON: `{"values": {name: value}, "animations": {name: animation},
+/// One scene's controls as set. Its JSON: `{"values": {name: value}, "harmony": "triad", "animations": {name: animation},
 /// "lastAnimations": {name: {mode: animation}}, "presets": {"1".."14": {"values": {…}, "animations": {…}}}}`, empty
 /// fields left out. A scene with nothing set is not stored.
 #[derive(Clone, Default, PartialEq, Debug, Serialize, Deserialize)]
@@ -22,6 +23,10 @@ pub struct SceneControls {
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     #[cfg_attr(feature = "ts", ts(as = "Option<Values>", optional))]
     pub(super) values: Values,
+    /// how its colours are connected (None: each on its own)
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub(super) harmony: Option<Harmony>,
     /// what moves a value (the others are fixed)
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     #[cfg_attr(feature = "ts", ts(as = "Option<Animations>", optional))]
@@ -42,6 +47,9 @@ pub struct SceneControls {
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct Preset {
     pub values: Values,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub harmony: Option<Harmony>,
     /// empty: nothing moved
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     #[cfg_attr(feature = "ts", ts(as = "Option<Animations>", optional))]
@@ -62,6 +70,15 @@ impl SceneControls {
     /// With all values (none: all at their defaults).
     pub fn with_values(self, values: Values) -> SceneControls {
         SceneControls { values, ..self }
+    }
+
+    /// How its colours are connected (None: each on its own).
+    pub fn harmony(&self) -> Option<Harmony> {
+        self.harmony
+    }
+
+    pub fn with_harmony(self, harmony: Option<Harmony>) -> SceneControls {
+        SceneControls { harmony, ..self }
     }
 
     /// What moves the values (the others are fixed).
@@ -94,10 +111,10 @@ impl SceneControls {
         self.presets.get(&slot)
     }
 
-    /// With `values`, and what moves the values now, in `slot` (another than 1..=14: unchanged).
+    /// With `values`, what moves them and how the colours are connected now, in `slot` (another than 1..=14: unchanged).
     pub fn with_preset(mut self, slot: PresetSlot, values: Values) -> SceneControls {
         if (1..=PRESETS).contains(&slot.number()) {
-            self.presets.insert(slot, Preset { values, animations: self.animations.clone() });
+            self.presets.insert(slot, Preset { values, harmony: self.harmony, animations: self.animations.clone() });
         }
         self
     }

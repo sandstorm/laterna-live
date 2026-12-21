@@ -6,6 +6,7 @@ use std::time::{Duration, Instant};
 
 use laterna_algo_frametime::Cost;
 use laterna_base_gl::GLuint;
+use laterna_core::show::color_wheel::Harmony;
 use laterna_core::show::state::{Animation, FrameRateCap};
 use laterna_source::{Param, ParamValue};
 use parking_lot::{Condvar, Mutex};
@@ -61,6 +62,8 @@ pub(super) struct SourceState {
     /// the values that follow the beat or the sound, worked out at each frame
     pub(super) animations: Animations,
     pub(super) beat: Option<Arc<Beat>>,
+    /// how its colours are connected
+    pub(super) harmony: Option<Harmony>,
     /// its controls (after loading)
     pub(super) params: Vec<Param>,
     /// the scene's out animation: the number variable `outSeconds` it sets (as of its last frame)
@@ -89,6 +92,7 @@ impl SourceState {
             vars: vec![],
             animations: Default::default(),
             beat: None,
+            harmony: None,
             params: vec![],
             out_seconds: None,
             missed: 0,

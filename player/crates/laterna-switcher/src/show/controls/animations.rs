@@ -24,11 +24,14 @@ impl Controls {
         Arc::new(self.state.animations(id).into_iter().filter(|(name, animation)| fits(&defs, name, animation)).collect())
     }
 
-    /// The values of `id` that follow something, as they are now.
+    /// The values of `id` that are not as they are set, as they are now: those that follow something, and the colours connected
+    /// to its main one.
     pub fn animation_values(&self, id: &str) -> Values {
         let now = self.beat.now(self.beat.time());
         let level = self.state.values(id).get(AUDIO).and_then(|value| value.as_f64()).unwrap_or(1.0);
-        self.animations_of(id).iter().map(|(name, animation)| (name.clone(), animation_value(animation, name, &now, level))).collect()
+        let moving: Vec<_> = self.animations_of(id).iter().map(|(name, animation)| (name.clone(), animation_value(animation, name, &now, level))).collect();
+        let connected = self.harmony(id).map_or(vec![], |harmony| self.color_wheel(id).connected(harmony, &moving));
+        moving.into_iter().chain(connected).collect()
     }
 
     pub(super) fn set_animations(&self, id: &str, animations: Animations) {

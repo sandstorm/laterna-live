@@ -4,6 +4,7 @@
 
 mod animations;
 mod cached;
+mod colors;
 mod controls;
 #[cfg(test)]
 mod tests;

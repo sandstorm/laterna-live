@@ -23,6 +23,7 @@ impl Desk {
             SceneCommand::Hue { name, pos } => controls.set_hue(id, &name, pos),
             SceneCommand::SetAnimation { name, animation } => controls.set_animation(id, &name, animation),
             SceneCommand::CycleAnimation { name } => controls.cycle_animation(id, &name),
+            SceneCommand::SetHarmony { harmony } => controls.set_harmony(id, harmony),
             SceneCommand::StorePreset { slot } => controls.store_preset(id, slot.number()),
             SceneCommand::RecallPreset { slot } => controls.recall_preset(id, slot.number()),
             SceneCommand::Reset => controls.reset(id),

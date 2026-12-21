@@ -10,6 +10,7 @@ use std::time::{Duration, Instant};
 
 use laterna_algo_frametime::FrameTime;
 use laterna_base_gl::{OffscreenGlContext, RenderTarget, ShareGroup};
+use laterna_core::show::color_wheel::{ColorWheel, Harmony};
 use laterna_core::show::state::FrameRateCap;
 use laterna_source::{ParamValue, Source};
 
@@ -54,6 +55,9 @@ pub(super) struct Renderer {
     pub(super) vars: Vec<(String, ParamValue)>,
     pub(super) animations: Animations,
     pub(super) beat: Option<Arc<Beat>>,
+    /// its colours as they are set, and how they are connected
+    pub(super) colors: ColorWheel,
+    pub(super) harmony: Option<Harmony>,
     /// how strongly the beat and the sound move it (`AUDIO`)
     pub(super) level: f64,
     /// the beat's time minus the show clock's (which is even; the moment a frame gets to render is not)
@@ -81,10 +85,11 @@ impl Renderer {
         };
         let gpu = GpuTimers::new(&ctx, 1);
         // values set before it loaded apply from its first frame
-        let (vars, animations, beat) = {
+        let (vars, animations, beat, harmony) = {
             let mut state = link.state.lock();
-            (std::mem::take(&mut state.vars), state.animations.clone(), state.beat.clone())
+            (std::mem::take(&mut state.vars), state.animations.clone(), state.beat.clone(), state.harmony)
         };
+        let colors = ColorWheel::of(&source.params());
         Ok(Renderer {
             ctx,
             source: Some(source),
@@ -107,6 +112,8 @@ impl Renderer {
             vars,
             animations,
             beat,
+            colors,
+            harmony,
             level: 1.0,
             ahead: None,
         })
@@ -135,6 +142,14 @@ impl Renderer {
         self.cap = state.cap;
         self.vars.append(&mut state.vars);
         self.animations = state.animations.clone();
+        if self.beat.is_none() {
+            self.beat = state.beat.clone();
+        }
+        let harmony = std::mem::replace(&mut self.harmony, state.harmony);
+        if harmony.is_some() && self.harmony.is_none() {
+            // each on its own again: as they are set (what was set since comes after)
+            self.vars.splice(0..0, self.colors.values());
+        }
         true
     }
 
@@ -220,11 +235,18 @@ impl Renderer {
         }
     }
 
-    /// The source renders its frame into `work`, with the values set since and those that follow the beat.
+    /// The source renders its frame into `work`, with the values set since, those that follow the beat, and its colours
+    /// connected.
     fn draw(&mut self) -> Result<(), String> {
         let time = if self.first { 0.0 } else { self.tick.at.seconds_since(self.start).max(0.0) };
         self.take_audio_level();
-        self.add_animation_values();
+        for (name, value) in &self.vars {
+            self.colors.set(name, value);
+        }
+        let moving = self.animation_values();
+        let connected = self.harmony.map_or(vec![], |harmony| self.colors.connected(harmony, &moving));
+        self.vars.extend(moving);
+        self.vars.extend(connected);
         let (source, vars, fbo) = (self.source.as_mut().expect("loaded"), &mut self.vars, self.work.fbo);
         catch(|| {
             for (name, value) in vars.drain(..) {
@@ -243,13 +265,13 @@ impl Renderer {
     }
 
     /// The values that follow the beat or the sound, at this frame's beat position.
-    fn add_animation_values(&mut self) {
-        let Some(beat) = self.beat.as_ref().filter(|_| !self.animations.is_empty()) else { return };
+    fn animation_values(&mut self) -> Vec<(String, ParamValue)> {
+        let Some(beat) = self.beat.as_ref().filter(|_| !self.animations.is_empty()) else { return vec![] };
         let ahead = smoothed_ahead(self.ahead, beat.time() - self.tick.seconds());
         self.ahead = Some(ahead);
         let now = beat.now(self.tick.seconds() + ahead);
         let level = self.level;
-        self.vars.extend(self.animations.iter().map(|(name, animation)| (name.clone(), animation_value(animation, name, &now, level))));
+        self.animations.iter().map(|(name, animation)| (name.clone(), animation_value(animation, name, &now, level))).collect()
     }
 
     /// Frees what the source holds (in a turn; a crash in it is left out).

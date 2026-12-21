@@ -14,6 +14,8 @@ pub const RED: &str = "red";
 /// Fills its frame with red as strong as its control "level" (0..1, at first 0); its other controls ("tint", a colour,
 /// and "on") are known before it runs.
 pub const GLOW: &str = "glow";
+/// Fills its frame with its second colour "colB" (at first dark green); its main colour is "colA" (red).
+pub const PAIR: &str = "pair";
 /// Renders red and crashes in its third frame.
 pub const CRASH: &str = "crash";
 /// Its third frame takes until STUCK_GO is set.
@@ -48,6 +50,7 @@ impl SourceLoader for TestLoader {
         Ok(match file.file_name().and_then(|name| name.to_str()).unwrap_or("") {
             RED => Box::new(Fill { gl: context.gl, level: 1.0, params: vec![], numbers: vec![] }),
             GLOW => Box::new(Fill { gl: context.gl, level: 0.0, params: glow_params(), numbers: vec![] }),
+            PAIR => Box::new(Pair { gl: context.gl, second: [0.0, 0.5, 0.0, 1.0] }),
             CRASH => Box::new(Crash { gl: context.gl, frames: 0 }),
             STUCK_AT_3 => Box::new(Stuck { frames: 0 }),
             TIMES => Box::new(Times),
@@ -99,6 +102,31 @@ impl Source for Fill {
     }
     fn number(&self, name: &str) -> Option<f64> {
         self.numbers.iter().find(|(kept, _)| kept == name).map(|(_, number)| *number)
+    }
+}
+
+struct Pair {
+    gl: gl::Gl,
+    second: [f64; 4],
+}
+
+impl Source for Pair {
+    fn frame(&mut self, _time: f64, fbo: GLuint) {
+        let [r, g, b, a] = self.second.map(|part| part as f32);
+        unsafe {
+            (self.gl.BindFramebuffer)(gl::FRAMEBUFFER, fbo);
+            (self.gl.ClearColor)(r, g, b, a);
+            (self.gl.Clear)(gl::COLOR_BUFFER_BIT);
+        }
+    }
+    fn params(&self) -> Vec<Param> {
+        let color = |name: &str, default| Param { name: name.into(), label: name.into(), kind: ParamKind::Color, default: ParamValue::Color(default) };
+        vec![color("colA", [1.0, 0.0, 0.0, 1.0]), color("colB", [0.0, 0.5, 0.0, 1.0])]
+    }
+    fn set_param(&mut self, name: &str, value: &ParamValue) {
+        if let ("colB", Some(color)) = (name, value.as_color()) {
+            self.second = color;
+        }
     }
 }
 

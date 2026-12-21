@@ -4,11 +4,14 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use laterna_base_gl::{self as gl, OffscreenGlContext};
-use laterna_core::show::state::{FrameRateCap, RenderScale};
+use laterna_core::show::color_wheel::Harmony;
+use laterna_core::show::state::{Animation, Ends, FrameRateCap, RenderScale, Signal};
 use laterna_core::testing::{capture_log, log_lines};
+use laterna_source::ParamValue;
 use parking_lot::{Condvar, Mutex};
 
-use crate::clock::Tick;
+use crate::clock::{FrameRate, Tick};
+use crate::show::beat::Beat;
 use crate::testing::*;
 use super::frame_ring::FrameRing;
 use super::link::{STUCK, SourceState, Status, ThreadLink};
@@ -182,4 +185,34 @@ fn values_reach_the_source() {
     assert_eq!(read_pixel(&gl, &s, 0, (8, 8)), [255, 0, 0, 255]);
     drop(s);
     join_orphans();
+}
+
+/// Connected colours follow the main one, also while that follows the beat; each on its own again, they are as they were set.
+#[test]
+fn connected_colours_follow_the_main_one() {
+    let _gl = laterna_base_gl::TEST_LOCK.lock();
+    let gl = OffscreenGlContext::new(8, 8).unwrap();
+    let s = spawn("pair", PAIR, (8, 8), Default::default(), false, &gl);
+    wait_ready(&s);
+    let mut n = 0;
+    let mut second = || {
+        for _ in 0..3 {
+            n += 1;
+            s.tick(Tick::frame(n, FrameRate::per_second(50)), Default::default());
+            std::thread::sleep(Duration::from_millis(40));
+        }
+        let [r, g, b, _] = read_pixel(&gl, &s, 0, (4, 4));
+        [r, g, b].map(|part| part > 64)
+    };
+    assert_eq!(second(), [false, true, false], "green, as set");
+    s.set_harmony(Some(Harmony::Monochrome));
+    assert_eq!(second(), [true, false, false], "in the hue of the main colour");
+    s.set_param("colA", ParamValue::Color([0.0, 0.0, 1.0, 1.0]));
+    assert_eq!(second(), [false, false, true]);
+    let still = Ends::Colors([1.0, 0.0, 0.0, 1.0], [1.0, 0.0, 0.0, 1.0]);
+    let beat = Arc::new(Beat::new(Default::default()));
+    s.set_animations(&beat, Arc::new(vec![("colA".into(), Animation { signal: Signal::Level(0), ends: still, soft: false })]));
+    assert_eq!(second(), [true, false, false], "the main colour moves");
+    s.set_harmony(None);
+    assert_eq!(second(), [false, true, false], "as set again");
 }

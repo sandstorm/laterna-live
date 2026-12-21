@@ -7,6 +7,7 @@ use std::time::Duration;
 use laterna_algo_frametime::Cost;
 use laterna_base_gl::{GLuint, Gl, ShareGroup};
 use laterna_core::ports::SourceLoader;
+use laterna_core::show::color_wheel::Harmony;
 use laterna_core::show::state::{FrameRateCap, RenderScale};
 use laterna_source::{Param, ParamValue};
 use parking_lot::{Condvar, Mutex};
@@ -117,6 +118,11 @@ impl SourceThread {
         let mut state = self.state();
         state.animations = animations;
         state.beat = Some(beat.clone());
+    }
+
+    /// How its colours are connected from its next frame on.
+    pub fn set_harmony(&self, harmony: Option<Harmony>) {
+        self.state().harmony = harmony;
     }
 
     /// Its controls (empty while loading).

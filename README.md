@@ -86,6 +86,8 @@ laterna --help                      # all flags (put the show folder first)
 - **DSK rows** put a patch over the program, keyed by its alpha. Patches whose role is key show up there; a new patch is a
   background (state.json `"scenes"`, below).
 - **SEL** shows a patch's controls: its variables and shader uniforms, with 14 presets.
+- **Colour wheel** (in SEL): connects a scene's colours (similar, one hue, opposite, split, triad); turning one, by hand, beat or sound, turns
+  all, each as strong and bright as it was. For scenes that call their colours `colA` (main), `colB`, `colC` (accent), `colBg` (background).
 - **arrange** shows or hides buttons and reorders them. The selected patch's restart on take, frame rate and resolution
   show under the grid; its **⚙** changes them.
 - A show started again has its last program, preview and SEL patch (program is **on air at once**; keys and FTB are off).

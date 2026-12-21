@@ -5,6 +5,7 @@ use serde_json::{json, Value};
 use crate::api::command::*;
 use crate::show::automix::{Automix, Take};
 use crate::show::brightness::Brightness;
+use crate::show::color_wheel::Harmony;
 use crate::show::config::DisplayId;
 use crate::show::settings::{AlwaysOnTop, EditorReload};
 use crate::show::state::{Arrangement, SceneLook, SoundSettings};
@@ -61,6 +62,7 @@ fn a_scene() {
     let text = json!({"scene": "led/x", "do": "setAnimation", "name": "speed", "animation": up}).to_string();
     same(&text, scene(SceneCommand::SetAnimation { name: "speed".into(), animation: Some(serde_json::from_value(up).unwrap()) }));
     same(r#"{"scene": "led/x", "do": "cycleAnimation", "name": "speed"}"#, scene(SceneCommand::CycleAnimation { name: "speed".into() }));
+    same(r#"{"scene": "led/x", "do": "setHarmony", "harmony": "splitComplementary"}"#, scene(SceneCommand::SetHarmony { harmony: Some(Harmony::SplitComplementary) }));
     same(r#"{"scene": "led/x", "do": "storePreset", "slot": 3}"#, scene(SceneCommand::StorePreset { slot: PresetSlot(3) }));
     same(r#"{"scene": "led/x", "do": "recallPreset", "slot": 3}"#, scene(SceneCommand::RecallPreset { slot: PresetSlot(3) }));
     same(r#"{"scene": "led/x", "do": "reset"}"#, scene(SceneCommand::Reset));

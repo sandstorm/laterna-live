@@ -13,6 +13,7 @@ use crate::show::route::Route;
 use crate::show::settings::{AlwaysOnTop, EditorReload};
 use crate::show::automix::Automix;
 use crate::show::brightness::Brightness;
+use crate::show::color_wheel::Harmony;
 use crate::show::config::{DisplayId, MeName};
 use crate::show::state::{Animation, Arrangement, SceneLook, SoundSettings};
 
@@ -217,6 +218,8 @@ pub enum SceneCommand {
     SetAnimation { name: String, animation: Option<Animation> },
     /// the button over a fader: fixed, the beat, the sound, fixed again
     CycleAnimation { name: String },
+    /// how the scene's colours are connected from now on (None: each on its own)
+    SetHarmony { harmony: Option<Harmony> },
     StorePreset { slot: PresetSlot },
     RecallPreset { slot: PresetSlot },
     /// every value back to its default

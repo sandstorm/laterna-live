@@ -17,6 +17,10 @@ impl Controls {
         if let Some(kind) = kind.as_ref().filter(|kind| !value.fits(kind)) {
             return log::warn!("{} {}: {} is no value for a control of kind {:?}", id, name, value.to_json(), kind);
         }
+        // a colour connected to the main one: that turns too
+        if let Some((main, turned)) = self.main_turned_by(id, name, &value) {
+            self.set_param(id, &main, turned);
+        }
         if kind != Some(ParamKind::Event) {
             self.state.change(|state| state.clone().with_controls(id, |controls| controls.with_value(name, value.clone())));
         }
@@ -67,8 +71,9 @@ impl Controls {
         self.state.change(|state| state.clone().with_controls(id, |controls| controls.with_values(values)));
     }
 
-    /// Back to the defaults, nothing animated.
+    /// Back to the defaults, nothing animated, each colour on its own.
     pub fn reset(&self, id: &str) {
+        self.set_harmony(id, None);
         self.set_animations(id, Animations::new());
         self.set_all(id, Values::new());
     }
@@ -87,6 +92,7 @@ impl Controls {
     /// Recalls slot `slot` (an empty slot does nothing).
     pub fn recall_preset(&self, id: &str, slot: usize) {
         if let Some(preset) = self.state.read(|state| state.controls(id).preset(PresetSlot(slot as u8)).cloned()) {
+            self.set_harmony(id, preset.harmony);
             self.set_animations(id, preset.animations);
             self.set_all(id, preset.values);
         }
