@@ -26,6 +26,7 @@ mod program;
 mod restart_copy;
 #[cfg(test)]
 pub(crate) mod tests;
+mod timeline_keys;
 mod transition;
 mod view;
 mod warnings;

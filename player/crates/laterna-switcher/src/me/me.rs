@@ -25,6 +25,7 @@ use super::multiview_tiles::MultiviewTiles;
 use super::outputs::MeOutputs;
 use super::pacing::Pacing;
 use super::program::{Dest, Program};
+use super::timeline_keys::TimelineKey;
 
 /// An ME's frame size: its "width" / "height", else the size its outputs need (a DeckLink mode), else 1920x1080.
 fn frame_size(config: &MeConfig, mut needed: impl Iterator<Item = (i32, i32)>) -> Result<(i32, i32), String> {
@@ -45,6 +46,8 @@ pub(super) struct Me {
     pub(super) program: Program,
     /// The downstream keys, as many as the ME's config says (default 2), each with its source and fade.
     pub(super) dsks: Vec<Dsk>,
+    /// The tracks for the DSKs of the timelines on program and preview (timeline_keys.rs).
+    pub(super) timeline_keys: Vec<TimelineKey>,
     /// The ME's brightness (of everything it sends out, not of the multiview). Set by `MeCommand::Brightness`; the
     /// show's state keeps it.
     pub(super) brightness: Brightness,
@@ -127,6 +130,7 @@ impl Me {
         let mut me = Me {
             program: Program::new(settings.transition_rate),
             dsks: (0..dsks).map(|_| Dsk::default()).collect(),
+            timeline_keys: vec![],
             brightness: Brightness::FULL,
             automix: MeAutomix::default(),
             show: MeShow::new(settings.show),
@@ -184,6 +188,7 @@ impl Me {
         for key in self.dsks.iter_mut() {
             drop(key.src.take());
         }
+        self.timeline_keys.clear();
         // the multiview lets go of this ME's frames before their textures go
         self.multiview.close();
         self.program.loading.clear();
@@ -207,4 +212,6 @@ pub(super) struct Textures {
     pub(super) pgm: Option<GLuint>,
     pub(super) pvw: Option<GLuint>,
     pub(super) keys: Vec<Option<GLuint>>,
+    /// as `Me::timeline_keys`
+    pub(super) timeline_keys: Vec<Option<GLuint>>,
 }

@@ -12,7 +12,7 @@ use laterna_core::ports::{ConfigStore, NoWindows};
 use laterna_core::show::brightness::Brightness;
 use laterna_core::show::config::{MeConfig, MeName, MeSpec, ShowConfig};
 use laterna_core::show::palette::KeepsColors;
-use laterna_core::show::route::Route;
+use laterna_core::show::route::{Feed, Route, Sink};
 use laterna_core::show::settings::{AlwaysOnTop, EditorReload, Startup, TransitionRate, WindowMode};
 use laterna_core::testing::{MemoryConfig, MemoryTimelines};
 use laterna_source::ParamValue;
@@ -20,7 +20,7 @@ use serde_json::json;
 
 use crate::clock::FrameRate;
 use crate::show::Show;
-use crate::testing::{pair_show, read_pixel, recording_outputs, test_show, timeline_show};
+use crate::testing::{pair_show, read_pixel, recorded, recording_outputs, test_show, timeline_show};
 use super::{Config, Ending, Ports, Switcher};
 
 fn me(name: &str) -> MeSpec {
@@ -162,6 +162,47 @@ fn a_timeline_on_air_is_locked() {
     to_program("01-red");
     until(&h, "off air", |s| !s.timelines[0].on_air);
     assert!(h.snapshot().timelines[0].playing, "a cut does not stop it");
+}
+
+/// While a timeline is on program, the DSK it has a track for is its; the operator's key is there again afterwards.
+#[test]
+fn a_timeline_takes_its_dsk() {
+    let _gl = gl::TEST_LOCK.lock();
+    let gl = OffscreenGlContext::new(16, 16).unwrap();
+    gl.release_current();
+    // (GL in turns, as the program does it on ANGLE over OpenGL: draws of several threads at once get lost there)
+    gl::SERIALIZE.store(true, std::sync::atomic::Ordering::Relaxed);
+    let route = Route { sink: Sink::Syphon("timeline-dsk".into()), me: "A".into(), feed: Feed::Dsk(DskId(0)), ftb: true, trim: 1.0, open: true };
+    let (sw, _) = start_show(&gl, timeline_show(), vec![MeSpec { routes: vec![route], ..me("A") }]);
+    let h = sw.handle();
+    // red and alpha of the DSK's feed
+    let until_key = |what: &str, wanted: [u8; 2]| {
+        let end = Instant::now() + Duration::from_secs(20);
+        loop {
+            let seen = recorded("timeline-dsk").last().map(|(_, rgba)| [rgba[0], rgba[3]]);
+            if seen == Some(wanted) {
+                return;
+            }
+            assert!(Instant::now() < end, "{}: {:?}, not {:?}", what, seen, wanted);
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    };
+    let edits = json!([{"do": "putClip", "target": {"me": "A", "dsk": 0}, "clip": {"id": 1, "start": 0, "length": 5, "scene": "video/01-red"}}]);
+    h.send(Command::Timeline(id("02-timeline"), TimelineCommand::Edit { edits: serde_json::from_value(edits).unwrap() }));
+    let dsk = |command| h.send(Command::Me(MeId(0), MeCommand::Dsk { dsk: DskId(0), command }));
+    dsk(DskCommand::Source { scene: id("03-glow") });
+    until(&h, "the operator's key", |s| s.mes[0].view.dsks.first().is_some_and(|key| key.source.is_some()));
+    dsk(DskCommand::Cut { on_air: true });
+    until_key("the operator's key, black", [0, 255]);
+    let program = |scene| h.send(Command::Me(MeId(0), MeCommand::Program { scene: id(scene) }));
+    program("02-timeline");
+    until_key("the timeline's, red", [255, 255]);
+    program("01-red");
+    until_key("the operator's again", [0, 255]);
+    dsk(DskCommand::Cut { on_air: false });
+    until_key("none", [0, 0]);
+    drop(sw);
+    gl::SERIALIZE.store(false, std::sync::atomic::Ordering::Relaxed);
 }
 
 /// Another number of MEs is saved, and the switcher asks to start again with them; the show's frame rate is the

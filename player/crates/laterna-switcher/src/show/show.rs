@@ -48,7 +48,7 @@ impl Show {
 
     /// What an ME gets of the show.
     pub fn for_me(&self) -> MeParts {
-        MeParts { catalog: self.catalog.clone(), state: self.state.clone(), sources: self.sources.clone(), costs: self.costs.clone(), beat: self.beat.clone() }
+        MeParts { catalog: self.catalog.clone(), state: self.state.clone(), sources: self.sources.clone(), costs: self.costs.clone(), beat: self.beat.clone(), timelines: self.timelines.clone() }
     }
 
     /// Scenes the loader watches (`SourceLoader::watched`) whose stamp changed since the last call (looked at every
@@ -74,7 +74,7 @@ impl Show {
 }
 
 /// What an ME uses of the show: the scenes, the state (its `PerFrame` in every frame; what was on air), the running
-/// sources, the costs it reports, the beat (automix).
+/// sources, the costs it reports, the beat (automix), the timelines (their keys).
 #[derive(Clone)]
 pub struct MeParts {
     pub catalog: Arc<Catalog>,
@@ -82,6 +82,7 @@ pub struct MeParts {
     pub sources: Arc<SourceRegistry>,
     pub costs: Arc<Costs>,
     pub beat: Arc<Beat>,
+    pub timelines: Arc<LiveTimelines>,
 }
 
 /// Shader folders as last looked at, and when.

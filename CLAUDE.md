@@ -135,7 +135,7 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
     loop's rounds, the main thread's frames, `WatchdogThread`)), `show/`
     (`Show`: catalog, state, sources, costs, `controls/`, `beat/`, `timelines`: `LiveTimelines`, what the tracks read in every frame), `clock` (the show clock), `source/` (a scene on
     its own thread: `SourceThread`, `renderer`, `frame_ring`, `registry`; `track`: a timeline's track as a `Source`, each clip a `SourceThread` of its own that live values do not reach), `me/` (one thread per ME: `frame_loop`,
-    pacing, program, transition, loading, act, `dsks` + `dsk_state`, feeds, compose, `multiview_tiles` (the program and
+    pacing, program, transition, loading, act, `dsks` + `dsk_state`, `timeline_keys` (a timeline on program takes the DSKs it has tracks for), feeds, compose, `multiview_tiles` (the program and
     preview tiles the multiview reads), `outputs/` (`me_outputs`, `present`, `reroute`: a new routing, `retry` + `reopen`:
     failed outputs again, `routing`), health (with `LastSecond`), drop_cause, warnings, automix (`Automixer`: when) + `me_automix` (`MeAutomix`: on,
     off, the backgrounds it had last)), `render/` (`mixer/`, `multiview`: the

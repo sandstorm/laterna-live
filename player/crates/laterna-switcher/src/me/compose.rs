@@ -1,6 +1,6 @@
 //! Composing a frame: every feed, and the program and preview shrunk into the multiview's tiles.
 
-use laterna_base_gl::{self as gl, GLuint};
+use laterna_base_gl as gl;
 
 use super::me::{Me, Textures};
 
@@ -16,7 +16,7 @@ impl Me {
         if let (Some(pvw), true) = (textures.pvw, self.program.transition.running()) {
             layers.push((pvw, mix as f32));
         }
-        let keys: Vec<Option<(GLuint, f32)>> = self.dsks.iter().zip(&textures.keys).map(|(key, texture)| Some(((*texture)?, key.state.level() as f32))).collect();
+        let keys = self.key_layers(mix, textures);
         let size = (self.width, self.height);
         self.feeds.compose_program(&self.mixer, &self.gl.gl, self.gl.fbo, size, keep, &layers, &keys);
         self.multiview.program(&self.gl.gl, self.gl.fbo);
@@ -31,15 +31,12 @@ impl Me {
         if let Some(pvw) = textures.pvw {
             let target = self.multiview.preview_target();
             self.mixer.weighted_sum(g, target, width, height, &[(pvw, 1.0)]);
-            // what the next take shows: the keys that stay on, and the tied ones switched
-            let on_after_take = self.dsks.iter().zip(&textures.keys).filter(|(key, _)| key.state.on() != key.state.tie());
-            let after: Vec<(GLuint, f32)> = on_after_take.filter_map(|(_, texture)| Some(((*texture)?, 1.0))).collect();
-            self.mixer.over(g, target, width, height, &after);
+            self.mixer.over(g, target, width, height, &self.key_layers_after_take(textures));
             self.multiview.preview(g);
         }
         unsafe { (g.BindFramebuffer)(gl::FRAMEBUFFER, self.gl.fbo) };
         // fences, no glFinish: the multiview's GPU waits for this frame, the sources' GPUs for these reads
-        for source in self.sources() {
+        for source in self.sources().chain(self.timeline_keys.iter().map(|key| &key.source)) {
             source.release(g, self.reader);
         }
         self.multiview.publish(g, textures.pvw.is_some());

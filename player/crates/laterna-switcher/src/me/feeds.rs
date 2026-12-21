@@ -13,6 +13,14 @@ use crate::render::mixer::Mixer;
 /// A feed as outputs take it: what (feed), whether it fades with FTB, its trim in TRIM_STEPS.
 pub type FeedKey = (Feed, bool, u16);
 
+/// A picture over the program at `level` (0..1), in the place of DSK `dsk`.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct KeyLayer {
+    pub dsk: usize,
+    pub texture: GLuint,
+    pub level: f32,
+}
+
 /// trim steps: 1/1000
 const TRIM_STEPS: u16 = 1000;
 
@@ -79,16 +87,16 @@ impl Feeds {
         }
     }
 
-    /// The program feed into `fbo`, before the brightness. `mix`: the PGM/PVW layers, `keys`: per key (texture,
-    /// level), both before FTB; `keep` = 1 - FTB.
+    /// The program feed into `fbo`, before the brightness. `mix`: the PGM/PVW layers, `keys`: the layers
+    /// over them, both before FTB; `keep` = 1 - FTB.
     #[allow(clippy::too_many_arguments)]
-    pub fn compose_program(&self, mixer: &Mixer, g: &Gl, fbo: GLuint, size: (i32, i32), keep: f32, mix: &[(GLuint, f32)], keys: &[Option<(GLuint, f32)>]) {
+    pub fn compose_program(&self, mixer: &Mixer, g: &Gl, fbo: GLuint, size: (i32, i32), keep: f32, mix: &[(GLuint, f32)], keys: &[KeyLayer]) {
         compose(mixer, g, fbo, size, Feed::Program, keep, mix, keys);
     }
 
     /// The program dimmed, and every other feed composed and dimmed.
     #[allow(clippy::too_many_arguments)]
-    pub fn finish(&self, mixer: &Mixer, g: &Gl, program: GLuint, size: (i32, i32), keep: f32, brightness: f64, mix: &[(GLuint, f32)], keys: &[Option<(GLuint, f32)>]) {
+    pub fn finish(&self, mixer: &Mixer, g: &Gl, program: GLuint, size: (i32, i32), keep: f32, brightness: f64, mix: &[(GLuint, f32)], keys: &[KeyLayer]) {
         dim(mixer, g, program, size, brightness);
         for (&(feed, ftb, trim), t) in &self.targets {
             compose(mixer, g, t.fbo, size, feed, if ftb { keep } else { 1.0 }, mix, keys);
@@ -104,26 +112,25 @@ impl Feeds {
 }
 
 /// The layers of a feed, scaled by `keep`.
-pub fn layers_of(feed: Feed, keep: f32, mix: &[(GLuint, f32)], keys: &[Option<(GLuint, f32)>]) -> (Vec<(GLuint, f32)>, Vec<(GLuint, f32)>) {
+pub fn layers_of(feed: Feed, keep: f32, mix: &[(GLuint, f32)], keys: &[KeyLayer]) -> (Vec<(GLuint, f32)>, Vec<(GLuint, f32)>) {
     let base = match feed {
         Feed::Program | Feed::Clean => mix.iter().map(|&(t, a)| (t, a * keep)).collect(),
         Feed::Dsk(_) | Feed::Dsks => vec![],
     };
     let over = keys
         .iter()
-        .enumerate()
-        .filter(|(k, _)| match feed {
+        .filter(|key| match feed {
             Feed::Program | Feed::Dsks => true,
-            Feed::Dsk(dsk) => *k == dsk.index(),
+            Feed::Dsk(dsk) => key.dsk == dsk.index(),
             Feed::Clean => false,
         })
-        .filter_map(|(_, x)| x.map(|(t, a)| (t, a * keep)))
+        .map(|key| (key.texture, key.level * keep))
         .collect();
     (base, over)
 }
 
 #[allow(clippy::too_many_arguments)]
-fn compose(mixer: &Mixer, g: &Gl, fbo: GLuint, (w, h): (i32, i32), feed: Feed, keep: f32, mix: &[(GLuint, f32)], keys: &[Option<(GLuint, f32)>]) {
+fn compose(mixer: &Mixer, g: &Gl, fbo: GLuint, (w, h): (i32, i32), feed: Feed, keep: f32, mix: &[(GLuint, f32)], keys: &[KeyLayer]) {
     let (base, over) = layers_of(feed, keep, mix, keys);
     mixer.weighted_sum(g, fbo, w, h, &base);
     mixer.over(g, fbo, w, h, &over);
@@ -153,7 +160,7 @@ mod tests {
 
     #[test]
     fn each_feed_its_layers() {
-        let (mix, keys) = ([(1, 0.75), (2, 0.25)], [Some((3, 1.0)), None, Some((5, 0.5))]);
+        let (mix, keys) = ([(1, 0.75), (2, 0.25)], [KeyLayer { dsk: 0, texture: 3, level: 1.0 }, KeyLayer { dsk: 2, texture: 5, level: 0.5 }]);
         assert_eq!(layers_of(Feed::Program, 0.5, &mix, &keys), (vec![(1, 0.375), (2, 0.125)], vec![(3, 0.5), (5, 0.25)]));
         assert_eq!(layers_of(Feed::Clean, 1.0, &mix, &keys), (mix.to_vec(), vec![]));
         assert_eq!(layers_of(Feed::Dsks, 1.0, &mix, &keys), (vec![], vec![(3, 1.0), (5, 0.5)]));
