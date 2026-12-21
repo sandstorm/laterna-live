@@ -23,6 +23,7 @@ export const grid: Extension = {
         window.fitRows();
       }
       showTally(view.element, show);
+      view.showBankTally();
       // (last: it measures the page)
       view.banks.follow();
     };

@@ -48,13 +48,24 @@ export class GridView {
     return Array.from({ length: count }, (_, k) => {
       if (k >= BANKS) return html`<div></div>`;
       const name = bankName(this.#show.state, me, k, banks[k]);
-      const { scenes } = this.#show.state.show;
-      const tally = bankTally(me, (banks[k] ?? []).map((i) => (i === null ? null : (scenes[i]?.id ?? null))));
-      // (small dots in the corner: a scene of the bank on program, on preview)
-      const dots = html`<span class="bank-button__tally">${tally.program ? html`<span class="bank-button__dot bank-button__dot--program"></span>` : null}${tally.preview ? html`<span class="bank-button__dot bank-button__dot--preview"></span>` : null}</span>`;
+      // (small dots in the corner, set by `showBankTally`: a scene of the bank on program, on preview)
+      const dots = html`<span class="bank-button__tally"><span class="bank-button__dot bank-button__dot--program" hidden></span><span class="bank-button__dot bank-button__dot--preview" hidden></span></span>`;
       return html`<button class=${classes("bank-button", !name && "bank-button--empty")} title=${name} onclick=${() => showBank(this.#show, k)}>
         ${k + 1}${name ? html`<small class="bank-button__name">${name}</small>` : null}${dots}
       </button>`;
+    });
+  }
+
+  /** The banks' dots as the ME is now: after every change, without building the buttons again. */
+  showBankTally(): void {
+    const me = this.#show.activeMe;
+    const { scenes } = this.#show.state.show;
+    const banks = banksOf(this.#show.state, me);
+    this.#head.querySelectorAll(".bank-button").forEach((button, k) => {
+      const tally = bankTally(me, (banks[k] ?? []).map((i) => (i === null ? null : (scenes[i]?.id ?? null))));
+      const [program, preview] = button.querySelectorAll<HTMLElement>(".bank-button__dot");
+      if (program) program.hidden = !tally.program;
+      if (preview) preview.hidden = !tally.preview;
     });
   }
 
