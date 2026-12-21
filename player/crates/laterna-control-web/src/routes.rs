@@ -35,6 +35,17 @@ use crate::{app, songs, ui_state};
 /// The largest image Operate may upload.
 const MAX_UPLOAD: u64 = 32 << 20;
 
+/// Whether `request` can take long: it reads an upload, lists linked folders on a disk, or waits for the show's answer.
+pub(crate) fn is_slow(request: &Request) -> bool {
+    let post = *request.method() == Method::Post;
+    let path = request.url().split(['?', '#']).next().unwrap_or("");
+    match path {
+        "/api/song-folders" | "/api/show/find" | "/api/show/open" => true,
+        "/api/song" | "/api/upload" | "/api/outputs" | "/api/setup" | "/api/retry" | "/api/show/groups" => post,
+        _ => false,
+    }
+}
+
 pub(crate) fn handle(mut request: Request, web: &Web) {
     let url = request.url().to_string();
     let path = url.split(['?', '#']).next().unwrap_or("").to_string();
