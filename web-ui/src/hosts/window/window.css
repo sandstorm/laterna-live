@@ -9,7 +9,7 @@
   --dim: #9a9a9a;
   --line: #3a3a3a;
   /* one meaning each. red: on air, or something is wrong; green: comes with the next take; blue: the selected column and its
-     controls; yellow: a warning. What is on or chosen has no colour: grey with a light edge (--here, --tab) */
+     controls; yellow: a warning, or not as usual. What is on or chosen has no colour: grey with a light edge (--here, --tab) */
   --red: #e0231c;
   --green: #1fae3c;
   --blue: #2f7df6;

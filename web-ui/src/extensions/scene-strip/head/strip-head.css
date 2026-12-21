@@ -21,11 +21,16 @@
 .strip-head__line {
   display: flex;
   align-items: center;
-  height: 40px;
-  white-space: nowrap;
+  flex-wrap: wrap;
+  gap: 0 18px;
+  min-height: 40px;
 }
 
 .strip-head__title {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   font-weight: 800;
 }
 
@@ -33,7 +38,7 @@
   color: var(--dim);
   font-size: 11px;
   font-weight: 600;
-  margin-left: 6px;
+  margin-left: -12px;
   text-transform: uppercase;
   letter-spacing: .08em;
 }

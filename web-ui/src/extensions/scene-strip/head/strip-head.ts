@@ -40,7 +40,7 @@ export class StripHead {
       this.#buildPresets(scene.id);
     }
     const me = this.#show.activeMe;
-    const from = sortedJson([scene.id, scene.name, scene.kind, scene.look, scene.edit, restartOf(scene), state.show.arrangement, me.name, me.dsks.length, this.#settingsOpen]);
+    const from = sortedJson([scene.id, scene.name, scene.kind, scene.look, scene.edit, restartOf(scene), state.show.groups[scene.group], state.show.arrangement, me.name, me.dsks.length, this.#settingsOpen]);
     if (from !== this.#builtFrom) {
       this.#builtFrom = from;
       this.#build(scene);
@@ -56,7 +56,7 @@ export class StripHead {
       this.draw(scene);
     };
     const name = html`<b class="strip-head__title">${nameOf(this.#show.state, scene.id)}</b>`;
-    morphChildren(this.#line, [name, html`<span class="strip-head__kind">${scene.kind}</span>`, settingsLine(scene, this.#settingsOpen, toggle)]);
+    morphChildren(this.#line, [name, html`<span class="strip-head__kind">${scene.kind}</span>`, settingsLine({ scene, group: this.#show.state.show.groups[scene.group] }, this.#settingsOpen, toggle)]);
     const edit = scene.edit ? html`<a class="strip-head__edit" href=${scene.edit} target="_blank">edit ↗</a>` : null;
     morphChildren(this.#more, fragment`${edit}${this.#settingsOpen ? settingsPanel(this.#show, scene) : null}`);
   }

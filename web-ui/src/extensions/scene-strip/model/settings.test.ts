@@ -1,12 +1,16 @@
 import { expect, test } from "vitest";
 import type { SceneLook } from "../../../generated/index.ts";
 import { testScene } from "../../../testing/testing.ts";
-import { lookNamed, settingsOf } from "./settings.ts";
+import { changedSettings, lookNamed, settingsOf } from "./settings.ts";
 
 /** The settings as the strip writes them: title and the choice made. */
 function inWords(look: SceneLook, more = {}): Record<string, string> {
   return Object.fromEntries(settingsOf(testScene("g/s1", { look, ...more })).map(({ title, choices, chosen }) => [title, choices[chosen].label]));
 }
+
+/** The settings that are not as usual, in a group that says `autoRestart`. */
+const changed = (look: SceneLook, autoRestart: boolean | null = null, more = {}) =>
+  changedSettings(testScene("g/s1", { look, ...more }), { name: "g", autoRestart }).map(({ title }) => title);
 
 /** The look after choosing `label` in the setting `title`. */
 function choosing(look: SceneLook, title: string, label: string): SceneLook {
@@ -40,4 +44,17 @@ test("a name of its own; the catalog's name is none", () => {
   expect(lookNamed(scene, "Closer").name).toBe("Closer");
   expect(lookNamed(scene, "s1")).toEqual({ role: "background" });
   expect(lookNamed(scene, "")).toEqual({ role: "background" });
+});
+
+test("only what somebody changed counts as changed", () => {
+  expect(changed({ role: "background" })).toEqual([]);
+  expect(changed({ role: "background" }, true, { autoRestart: true })).toEqual([]);
+  expect(changed({ role: "background", autoRestart: true }, true)).toEqual([]);
+  expect(changed({ role: "background", autoRestart: false }, true)).toEqual(["on take"]);
+  expect(changed({ role: "key", autoRestart: false })).toEqual(["on take"]);
+  expect(changed({ role: "background", automix: false, frameRateCap: { fps: 10, blend: true } })).toEqual(["automix", "frame rate"]);
+});
+
+test("the usual restart is no field of the look", () => {
+  expect(choosing({ role: "background", autoRestart: true }, "on take", "keep running")).toEqual({ role: "background" });
 });
