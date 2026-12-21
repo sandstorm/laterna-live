@@ -1,6 +1,6 @@
 //! What a new routing takes: most changes are made while the show runs, a few start it again (`Drastic`), and other settings of
 //! one ME only that ME (`one_changed`). The Web UI collects those until the operator applies them
-//! (web-ui/src/extensions/routing/model/plan/drastic.ts decides as this does).
+//! (web-ui/src/extensions/routing/model/plan/drastic.ts decides as this does; restart-cases.json are the cases both are tested with).
 
 use laterna_algo_frametime::FrameRate;
 
@@ -104,6 +104,18 @@ mod tests {
         assert_eq!(first(&now, &[Route::program(now[0].sink.clone(), "STAGE"), now[1].clone()]), Some(Drastic::DeckLink), "to another ME");
         assert_eq!(first(&now, &[Route::multiview(now[0].sink.clone()), now[1].clone()]), Some(Drastic::DeckLink), "to the multiview");
         assert_eq!(first(&now, &[now[0].clone(), window(1, 2, true)]), Some(Drastic::Display));
+    }
+
+    /// The cases the Web UI is tested with too.
+    #[test]
+    fn the_cases_both_share() {
+        let all: serde_json::Value = serde_json::from_str(include_str!("restart-cases.json")).unwrap();
+        let routes = |value: &serde_json::Value| -> Vec<Route> { serde_json::from_value(value.clone()).unwrap() };
+        let now = routes(&all["now"]);
+        for case in all["cases"].as_array().unwrap() {
+            let drastic = first(&now, &routes(&case["then"])).is_some();
+            assert_eq!(drastic, case["drastic"].as_bool().unwrap(), "{}", case["name"]);
+        }
     }
 
     #[test]

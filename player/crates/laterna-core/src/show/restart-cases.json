@@ -1,0 +1,49 @@
+{
+  "about": "What a new routing restarts the show for (restart.rs's Drastic::first) and what the Web UI holds back until Apply (web-ui/src/extensions/routing/model/plan/drastic.ts's livePart): the same cases for both. Each: the outputs now, those asked for, and whether the show starts again for it.",
+  "now": [
+    { "window": { "id": 1, "display": 1, "fullScreen": true, "keepAfloat": false }, "me": "STAGE", "feed": "program" },
+    { "decklink": "1:1080p50:fillkey", "me": "STAGE", "feed": "dsks" }
+  ],
+  "cases": [
+    { "name": "the same", "drastic": false, "then": [
+      { "window": { "id": 1, "display": 1, "fullScreen": true, "keepAfloat": false }, "me": "STAGE", "feed": "program" },
+      { "decklink": "1:1080p50:fillkey", "me": "STAGE", "feed": "dsks" }] },
+    { "name": "a card in another mode", "drastic": true, "then": [
+      { "window": { "id": 1, "display": 1, "fullScreen": true, "keepAfloat": false }, "me": "STAGE", "feed": "program" },
+      { "decklink": "1:1080p25:fillkey", "me": "STAGE", "feed": "dsks" }] },
+    { "name": "a card no longer used", "drastic": true, "then": [
+      { "window": { "id": 1, "display": 1, "fullScreen": true, "keepAfloat": false }, "me": "STAGE", "feed": "program" }] },
+    { "name": "a card switched off", "drastic": true, "then": [
+      { "window": { "id": 1, "display": 1, "fullScreen": true, "keepAfloat": false }, "me": "STAGE", "feed": "program" },
+      { "decklink": "1:1080p50:fillkey", "me": "STAGE", "feed": "dsks", "open": false }] },
+    { "name": "one more card", "drastic": true, "then": [
+      { "window": { "id": 1, "display": 1, "fullScreen": true, "keepAfloat": false }, "me": "STAGE", "feed": "program" },
+      { "decklink": "1:1080p50:fillkey", "me": "STAGE", "feed": "dsks" },
+      { "decklink": "2:1080p50:fill", "me": "", "feed": "program", "multiview": true }] },
+    { "name": "a card to another ME", "drastic": true, "then": [
+      { "window": { "id": 1, "display": 1, "fullScreen": true, "keepAfloat": false }, "me": "STAGE", "feed": "program" },
+      { "decklink": "1:1080p50:fillkey", "me": "LED", "feed": "dsks" }] },
+    { "name": "a card to the multiview", "drastic": true, "then": [
+      { "window": { "id": 1, "display": 1, "fullScreen": true, "keepAfloat": false }, "me": "STAGE", "feed": "program" },
+      { "decklink": "1:1080p50:fillkey", "me": "", "feed": "program", "multiview": true }] },
+    { "name": "a full screen window on another display", "drastic": true, "then": [
+      { "window": { "id": 1, "display": 0, "fullScreen": true, "keepAfloat": false }, "me": "STAGE", "feed": "program" },
+      { "decklink": "1:1080p50:fillkey", "me": "STAGE", "feed": "dsks" }] },
+    { "name": "a card's name, feed and FTB", "drastic": false, "then": [
+      { "window": { "id": 1, "display": 1, "fullScreen": true, "keepAfloat": false }, "me": "STAGE", "feed": "program" },
+      { "decklink": "1:1080p50:fillkey", "me": "STAGE", "feed": "clean", "ftb": false, "name": "Keyer" }] },
+    { "name": "a window closed", "drastic": false, "then": [
+      { "decklink": "1:1080p50:fillkey", "me": "STAGE", "feed": "dsks" }] },
+    { "name": "a window opened", "drastic": false, "then": [
+      { "window": { "id": 1, "display": 1, "fullScreen": true, "keepAfloat": false }, "me": "STAGE", "feed": "program" },
+      { "decklink": "1:1080p50:fillkey", "me": "STAGE", "feed": "dsks" },
+      { "window": { "id": 2, "display": 0, "fullScreen": true, "keepAfloat": false }, "me": "LED", "feed": "program" }] },
+    { "name": "windowed, somewhere else", "drastic": false, "then": [
+      { "window": { "id": 1, "display": 0, "fullScreen": false, "keepAfloat": true }, "me": "STAGE", "feed": "program" },
+      { "decklink": "1:1080p50:fillkey", "me": "STAGE", "feed": "dsks" }] },
+    { "name": "a connector set up, not used yet", "drastic": false, "then": [
+      { "window": { "id": 1, "display": 1, "fullScreen": true, "keepAfloat": false }, "me": "STAGE", "feed": "program" },
+      { "decklink": "1:1080p50:fillkey", "me": "STAGE", "feed": "dsks" },
+      { "decklink": "2:1080p50:fill", "me": "LED", "feed": "program", "open": false }] }
+  ]
+}

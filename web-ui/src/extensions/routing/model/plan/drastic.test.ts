@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { MULTIVIEW } from "../outputs/output.ts";
+import type { Route } from "../../../../generated/index.ts";
+import shared from "../../../../../../player/crates/laterna-core/src/show/restart-cases.json";
+import { sameJson } from "../../../../core/json/json.ts";
+import { MULTIVIEW, asShown } from "../outputs/output.ts";
 import { fullScreenOn, testOutputs, windowRoute } from "../test-outputs.ts";
 import { appliedPlan } from "./applied.ts";
 import { newMe } from "../mes/me-edits.ts";
@@ -12,7 +15,17 @@ const CARD = "decklink:1";
 const plan = fullScreenOn(appliedPlan(testOutputs()), 1, 0);
 const waits = (wanted: Plan, applied = plan) => expect(livePart(applied, wanted));
 
-// (the same cases as in laterna-core's show/restart.rs)
+// (the same cases as laterna-core's show/restart.rs: those in restart-cases.json for both, and these)
+describe("the cases shared with laterna-core", () => {
+  const applied = appliedPlan(testOutputs({ routes: shared.now as Route[] }));
+  for (const { name, drastic, then } of shared.cases) {
+    it(name, () => {
+      const wanted = { ...applied, routes: (then as Route[]).map(asShown) };
+      expect(sameJson(livePart(applied, wanted), wanted)).toBe(!drastic);
+    });
+  }
+});
+
 describe("waits for Apply", () => {
   it("another frame rate", () => {
     waits({ ...plan, frameRate: 25 }).toEqual(plan);
