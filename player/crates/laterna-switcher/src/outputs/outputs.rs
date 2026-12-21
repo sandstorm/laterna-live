@@ -15,6 +15,7 @@ use crate::render::identify::Identify;
 use super::presenter::{self, OutputsCmd};
 use super::reopen::Reopen;
 use super::routing::RoutePhase;
+use super::sections::Sections;
 use super::surface::Surfaces;
 use super::windows::Windows;
 
@@ -53,6 +54,8 @@ pub struct Outputs {
     pub(super) reopen: Reopen,
     /// the outputs that show the test image
     pub(super) identify: Identify,
+    /// what the outputs show that have a section
+    pub(super) sections: Sections,
 }
 
 impl Outputs {
@@ -73,7 +76,7 @@ impl Outputs {
             log::warn!("{}: OUTPUT DOWN: {}: {} (the show starts without it{})", presenter::name(me.as_ref()), describe(route), e, retry);
         }
         let windows = Windows::new(ports.surfaces, routes);
-        Outputs { me, commands, list, windows, make: ports.make, down, reopen: Reopen::default(), identify: Default::default() }
+        Outputs { me, commands, list, windows, make: ports.make, down, reopen: Reopen::default(), identify: Default::default(), sections: Default::default() }
     }
 
     /// Whose they are, for the log.
@@ -113,6 +116,17 @@ impl Outputs {
     /// The frame sizes the outputs need (a DeckLink mode).
     pub fn sizes(&self) -> impl Iterator<Item = (i32, i32)> + '_ {
         self.list.iter().filter_map(|(_, output)| output.size())
+    }
+
+    /// The open outputs and windows, each with its size (Syphon has none: it takes what it gets).
+    pub(super) fn destinations(&self) -> impl Iterator<Item = (&Route, Option<(i32, i32)>)> {
+        let windows = self.windows.shown().map(|(route, surface)| (route, Some(surface.size())));
+        self.list.iter().map(|(route, output)| (route, output.size())).chain(windows)
+    }
+
+    /// The sizes of those that have one.
+    pub fn shown_sizes(&self) -> Vec<(Route, (i32, i32))> {
+        self.destinations().filter_map(|(route, size)| Some((route.clone(), size?))).collect()
     }
 
     /// The frame rate of an output with its own clock (DeckLink), if one is open.
@@ -167,5 +181,6 @@ impl Outputs {
         self.reopen.settle();
         laterna_core::ports::join_retired();
         self.identify.clear(&gl.gl);
+        self.sections.delete(&gl.gl);
     }
 }

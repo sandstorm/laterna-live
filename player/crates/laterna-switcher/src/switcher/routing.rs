@@ -56,10 +56,14 @@ pub fn check(request: &RouteRequest, mes: &[MeName], now: &[Route], rate: FrameR
     Ok(Drastic::first(now, rate, &request.routes, request.frame_rate))
 }
 
-/// The routes `now` with the trims of `asked`.
-pub fn with_trims(now: &[Route], asked: &[Route]) -> Vec<Route> {
-    let trim = |route: &Route| asked.iter().find(|asked| asked.sink.is(&route.sink)).map_or(route.trim, |asked| asked.trim);
-    now.iter().map(|route| Route { trim: trim(route), ..route.clone() }).collect()
+/// The routes `now` with the trims and sections of `asked`.
+pub fn adjusted(now: &[Route], asked: &[Route]) -> Vec<Route> {
+    let adjust = |route: &Route| match asked.iter().find(|asked| asked.sink.is(&route.sink)) {
+        // (the multiview has no section)
+        Some(asked) => Route { trim: asked.trim, section: asked.section.filter(|_| route.me().is_some()), ..route.clone() },
+        None => route.clone(),
+    };
+    now.iter().map(adjust).collect()
 }
 
 /// These routes from now on, applied to the running show and saved.
@@ -102,6 +106,7 @@ pub mod tests {
     use laterna_core::show::config::{DisplayId, ShowConfig};
     use laterna_core::show::output_window::{OutputWindow, WindowId};
     use laterna_core::show::route::Sink;
+    use laterna_core::show::section::Section;
     use laterna_core::show::settings::FullScreen;
     use laterna_core::testing::MemoryConfig;
 
@@ -121,7 +126,7 @@ pub mod tests {
 
     #[test]
     fn what_a_routing_takes() {
-        let ask = |routes: Vec<Route>, frame_rate: Option<u32>| RouteRequest { routes, frame_rate: frame_rate.map(FrameRate::per_second), trim: false, restart: false };
+        let ask = |routes: Vec<Route>, frame_rate: Option<u32>| RouteRequest { routes, frame_rate: frame_rate.map(FrameRate::per_second), adjust: false, restart: false };
         let now = [full_screen(1, 3)];
         let check = |request: RouteRequest| check(&request, &["A".into()], &now, FrameRate::per_second(50), 2);
         assert_eq!(check(ask(now.to_vec(), Some(50))), Ok(None), "its display is gone, but it was there");
@@ -134,10 +139,11 @@ pub mod tests {
     }
 
     #[test]
-    fn a_slider_changes_only_trims() {
+    fn what_is_dragged_changes_nothing_else() {
         let now = [full_screen(1, 0), full_screen(2, 1)];
-        let asked = [Route { trim: 0.5, ..full_screen(2, 0) }];
-        assert_eq!(with_trims(&now, &asked), [now[0].clone(), Route { trim: 0.5, ..now[1].clone() }]);
+        let section = Some(Section::whole((640, 360)));
+        let asked = [Route { trim: 0.5, section, ..full_screen(2, 0) }];
+        assert_eq!(adjusted(&now, &asked), [now[0].clone(), Route { trim: 0.5, section, ..now[1].clone() }]);
     }
 
     #[test]

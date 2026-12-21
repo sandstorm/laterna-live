@@ -74,7 +74,7 @@ fn ask(h: &SwitcherHandle, request: RouteRequest) -> RouteAnswer {
 }
 
 fn live(routes: Vec<Route>) -> RouteRequest {
-    RouteRequest { routes, frame_rate: None, trim: false, restart: false }
+    RouteRequest { routes, frame_rate: None, adjust: false, restart: false }
 }
 
 fn applied() -> RouteAnswer {

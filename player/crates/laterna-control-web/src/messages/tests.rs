@@ -32,9 +32,9 @@ fn a_routing() {
         Route::program(Sink::Window(window), "LED").with_open(false),
         Route::multiview(Sink::DeckLink("0:1080p50:fill".into())).with_name(OutputName::new("Desk")),
     ]);
-    assert_eq!((request.frame_rate, request.trim, request.restart), (Some(FrameRate::per_second(25)), false, true));
-    let trim = routing(json!({"routes": [], "trim": true})).unwrap();
-    assert_eq!((trim.frame_rate, trim.trim, trim.restart), (None, true, false));
+    assert_eq!((request.frame_rate, request.adjust, request.restart), (Some(FrameRate::per_second(25)), false, true));
+    let adjust = routing(json!({"routes": [], "adjust": true})).unwrap();
+    assert_eq!((adjust.frame_rate, adjust.adjust, adjust.restart), (None, true, false));
     assert!(routing(json!({})).is_err());
     assert!(routing(json!({"routes": [], "frameRate": "x"})).is_err());
     assert!(routing(json!({"routes": [], "frameRate": 0})).is_err());

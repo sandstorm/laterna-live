@@ -19,7 +19,7 @@ impl Outputs {
     pub fn present(&mut self, gl: &OffscreenGlContext, index: u64, picture: impl Fn(&Route) -> Picture) -> bool {
         let mut failed = vec![];
         for (i, (route, output)) in self.list.iter_mut().enumerate() {
-            let shown = self.identify.of(&route.sink).unwrap_or_else(|| picture(route));
+            let shown = self.identify.of(route).or_else(|| self.sections.of(route)).unwrap_or_else(|| picture(route));
             if let Err(e) = output.present(gl, &shown, index) {
                 failed.push((i, e));
             }
@@ -55,7 +55,8 @@ impl Outputs {
         for i in order {
             let window = &mut self.windows.list[i];
             let Some(surface) = window.due() else { continue };
-            let shown = self.identify.of(&window.route.sink).unwrap_or_else(|| picture(&window.route));
+            let route = &window.route;
+            let shown = self.identify.of(route).or_else(|| self.sections.of(route)).unwrap_or_else(|| picture(route));
             let result = if sets_pace(&surface) { paced(&surface, &shown) } else { gl.present(&surface.surface, surface.size(), &shown, 0) };
             if result.is_err() {
                 // the rest of the frame needs the context, not the window

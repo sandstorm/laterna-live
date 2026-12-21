@@ -34,10 +34,16 @@ pub fn feed_key(r: &Route) -> FeedKey {
     (feed, ftb, (r.trim.clamp(0.0, 1.0) * TRIM_STEPS as f64).round() as u16)
 }
 
-/// The program feed with FTB, untrimmed: it lives in the context's framebuffer.
+/// The program feed with FTB, untrimmed: it lives in the context's framebuffer (and in one here when an output shows a
+/// section of it: only a texture can be cut).
 pub const PROGRAM: FeedKey = (Feed::Program, true, TRIM_STEPS);
 
-/// The feeds besides PROGRAM, made when an output needs one.
+/// `r` takes a feed that is composed here.
+fn needs_target(r: &Route) -> bool {
+    feed_key(r) != PROGRAM || r.section.is_some()
+}
+
+/// The feeds besides the context's, made when an output needs one.
 #[derive(Default)]
 pub struct Feeds {
     targets: HashMap<FeedKey, RenderTarget>,
@@ -46,8 +52,8 @@ pub struct Feeds {
 impl Feeds {
     /// The framebuffers of the feeds `routes` take, made when first taken.
     pub fn make<'a>(&mut self, g: &Gl, routes: impl Iterator<Item = &'a Route>, (w, h): (i32, i32)) -> Result<(), String> {
-        for k in routes.map(feed_key) {
-            if k != PROGRAM && !self.targets.contains_key(&k) {
+        for k in routes.filter(|route| needs_target(route)).map(feed_key) {
+            if !self.targets.contains_key(&k) {
                 self.targets.insert(k, RenderTarget::new(g, w, h)?);
             }
         }
@@ -56,7 +62,7 @@ impl Feeds {
 
     /// Lets go of the framebuffers of the feeds none of `routes` takes any more.
     pub fn drop_unused<'a>(&mut self, g: &Gl, routes: impl Iterator<Item = &'a Route>) {
-        let used: Vec<FeedKey> = routes.map(feed_key).collect();
+        let used: Vec<FeedKey> = routes.filter(|route| needs_target(route)).map(feed_key).collect();
         for k in self.targets.keys().copied().filter(|k| !used.contains(k)).collect::<Vec<_>>() {
             if let Some(t) = self.targets.remove(&k) {
                 t.delete(g);
@@ -71,6 +77,11 @@ impl Feeds {
         } else {
             self.targets.get(&k).map(|t| t.fbo).unwrap_or(program)
         }
+    }
+
+    /// The feed `route` takes, as a texture (none: it is only the context's framebuffer).
+    pub fn texture(&self, route: &Route) -> Option<GLuint> {
+        self.targets.get(&feed_key(route)).map(|target| target.texture)
     }
 
     /// The program feed into `fbo`, before the brightness. `mix`: the PGM/PVW layers, `keys`: the layers

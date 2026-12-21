@@ -9,10 +9,11 @@ use super::feeds::feed_key;
 use super::me::Me;
 
 impl Me {
-    /// Each output its feed.
+    /// Each output its feed; what outputs and windows show of it only in part is cut first.
     pub(super) fn present_outputs(&mut self) {
         self.outputs.draw_test_images(&self.gl, self.pacing.tick().seconds(), self.pacing.frame_rate());
         let (feeds, program, size) = (&self.feeds, self.gl.fbo, (self.width, self.height));
+        self.outputs.cut_sections(&self.gl, size, |route| feeds.texture(route));
         let feed = |route: &Route| Picture::whole(feeds.fbo(feed_key(route), program), size);
         if !self.outputs.present(&self.gl, self.age.frames, feed) {
             // (the frame rate stays that of the one that failed)

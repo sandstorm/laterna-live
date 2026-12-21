@@ -6,7 +6,7 @@ use laterna_core::FrameRate;
 use serde::Deserialize;
 use ts_rs::TS;
 
-/// A routing (every output of the show), the show's frame rate from now on; `trim`: only trims changed (sent while a
+/// A routing (every output of the show), the show's frame rate from now on; `adjust`: only trims and sections changed (sent while a
 /// slider moves); `restart`: the show may start again for it (without: a change that needs that is refused).
 #[derive(Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -15,13 +15,13 @@ pub struct RoutingRequest {
     #[ts(optional, as = "Option<f64>")]
     pub frame_rate: Option<FrameRate>,
     #[ts(optional)]
-    pub trim: Option<bool>,
+    pub adjust: Option<bool>,
     #[ts(optional)]
     pub restart: Option<bool>,
 }
 
 impl RoutingRequest {
     pub fn request(self) -> RouteRequest {
-        RouteRequest { routes: self.routes, frame_rate: self.frame_rate, trim: self.trim.unwrap_or(false), restart: self.restart.unwrap_or(false) }
+        RouteRequest { routes: self.routes, frame_rate: self.frame_rate, adjust: self.adjust.unwrap_or(false), restart: self.restart.unwrap_or(false) }
     }
 }

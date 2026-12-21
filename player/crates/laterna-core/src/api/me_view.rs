@@ -49,6 +49,8 @@ pub struct MeView {
     pub warnings: Vec<String>,
     /// its failed outputs and why
     pub down: Vec<(Route, String)>,
+    /// the sizes of its open outputs that have one (a card's mode, a window), in pixels
+    pub sizes: Vec<(Route, (i32, i32))>,
     /// when they are tried again
     pub retry_in: RetryIn,
     pub dsks: Vec<DskView>,

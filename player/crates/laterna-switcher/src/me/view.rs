@@ -36,6 +36,7 @@ impl Me {
             error: None,
             warnings,
             down: self.outputs.down(),
+            sizes: self.outputs.shown_sizes(),
             retry_in: self.outputs.retry_in(),
             dsks: self.dsks.iter().map(|d| DskView { source: d.src.as_ref().map(|s| SceneId(s.name.clone())), on_air: d.state.on(), level: d.state.level(), tie: d.state.tie(), rate: d.state.rate() }).collect(),
         }));

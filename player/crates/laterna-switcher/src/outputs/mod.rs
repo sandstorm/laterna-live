@@ -11,6 +11,7 @@ mod reopen;
 mod reroute;
 mod retry;
 mod routing;
+mod sections;
 mod surface;
 #[cfg(test)]
 mod tests;

@@ -109,7 +109,7 @@ fn new_routes(old: &[Route], chosen: &Chosen) -> Result<Vec<Route>, String> {
         let sink = Sink::DeckLink(output.decklink.clone());
         let on_device = |r: &&Route| !chosen.result.switched && r.decklink_device() == output.decklink.split(':').next();
         let name = old.iter().find(on_device).and_then(|r| r.name.clone());
-        routes.push(Route { sink, name, shows: Shown::Me { me: chosen.me.clone(), feed, ftb: true }, trim: 1.0, open: true });
+        routes.push(Route { sink, name, shows: Shown::Me { me: chosen.me.clone(), feed, ftb: true }, trim: 1.0, section: None, open: true });
     }
     Ok(routes)
 }

@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use crate::api::command::DskId;
 use crate::show::config::{DisplayId, MeName};
 use crate::show::output_window::{OutputWindow, WindowId};
+use crate::show::section::Section;
 use crate::show::settings::KeepAfloat;
 
 /// What an ME sends out. As JSON: "program", "clean", "dsk1".., "dsks".
@@ -129,6 +130,8 @@ pub struct Route {
     pub shows: Shown,
     /// the output's brightness 0..1 (times the ME's): evens out an LED wall against a monitor (1 for the multiview)
     pub trim: f64,
+    /// the part of the ME's picture it shows (None: all of it, as for the multiview)
+    pub section: Option<Section>,
     /// false: switched off, its settings kept; nothing is opened for it
     pub open: bool,
 }
@@ -136,12 +139,12 @@ pub struct Route {
 impl Route {
     /// The program feed of `me` with FTB, on.
     pub fn program(sink: Sink, me: &str) -> Route {
-        Route { sink, name: None, shows: Shown::Me { me: me.into(), feed: Feed::Program, ftb: true }, trim: 1.0, open: true }
+        Route { sink, name: None, shows: Shown::Me { me: me.into(), feed: Feed::Program, ftb: true }, trim: 1.0, section: None, open: true }
     }
 
     /// The multiview, on.
     pub fn multiview(sink: Sink) -> Route {
-        Route { sink, name: None, shows: Shown::Multiview, trim: 1.0, open: true }
+        Route { sink, name: None, shows: Shown::Multiview, trim: 1.0, section: None, open: true }
     }
 
     /// The multiview as a show has it that says nothing about it: in a window kept afloat.
@@ -202,10 +205,10 @@ pub fn free_window(routes: &[Route]) -> WindowId {
 /// "ftb": true}`. The sink, one of: `"decklink"` (a `--decklink` spec: device, mode, fill | key | fillkey | internal),
 /// `"syphon": name` or `"window": {"id": 1, "display": 1, "fullScreen": true, "keepAfloat": false}`. `feed`: program
 /// (default), clean, dsk1, dsk2, dsks; `ftb`: fades with FTB (default true); `trim`: its own brightness 0..1 (default
-/// 1, after the ME's; written only below 1); `open` (default true, written only when off); `name`: what the operator
+/// 1, after the ME's; written only below 1); `section`: the part of the ME's picture it shows (default all of it); `open` (default true, written only when off); `name`: what the operator
 /// calls it (default: none). "me" may be left out where there is only one ME (`route`).
 ///
-/// An output with `"multiview": true` shows the multiview: no "me", feed, ftb and trim.
+/// An output with `"multiview": true` shows the multiview: no "me", feed, ftb, trim and section.
 #[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(optional_fields))]
 pub struct RouteJson {
@@ -227,6 +230,8 @@ pub struct RouteJson {
     pub ftb: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub trim: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub section: Option<Section>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub open: Option<bool>,
 }
@@ -252,7 +257,7 @@ impl RouteJson {
             _ => return Err(format!("output {}: which \"me\"?", described())),
         };
         let trim = self.trim.filter(|t| t.is_finite()).unwrap_or(1.0).clamp(0.0, 1.0);
-        Ok(Route { sink, name, shows: Shown::Me { me, feed: self.feed, ftb: self.ftb.unwrap_or(true) }, trim, open })
+        Ok(Route { sink, name, shows: Shown::Me { me, feed: self.feed, ftb: self.ftb.unwrap_or(true) }, trim, section: self.section, open })
     }
 }
 
@@ -273,7 +278,10 @@ impl From<Route> for RouteJson {
             Sink::Window(window) => json.window = Some(window),
         }
         match route.shows {
-            Shown::Me { me, feed, ftb } => (json.me, json.feed, json.ftb, json.trim) = (me, feed, Some(ftb), (route.trim < 1.0).then_some(route.trim)),
+            Shown::Me { me, feed, ftb } => {
+                (json.me, json.feed, json.ftb) = (me, feed, Some(ftb));
+                (json.trim, json.section) = ((route.trim < 1.0).then_some(route.trim), route.section);
+            }
             Shown::Multiview => (json.multiview, json.ftb) = (Some(true), Some(true)),
         }
         json
@@ -360,6 +368,13 @@ mod tests {
         assert_eq!(route(json!({"syphon": "w", "me": "LED", "trim": 3})).trim, 1.0, "clamped");
     }
 
+    #[test]
+    fn a_section_of_the_picture() {
+        let turned = json!({"syphon": "wall", "me": "LED", "feed": "program", "ftb": true, "section": {"x": 960.0, "y": 540.0, "width": 800.0, "height": 600.0, "angle": 12.5}});
+        assert_eq!(json_of(&route(turned.clone())), turned);
+        assert!(json_of(&route(json!({"syphon": "wall", "me": "LED"}))).get("section").is_none());
+    }
+
     /// A name is kept trimmed and at most 60 characters long; an empty one is none.
     #[test]
     fn outputs_have_names() {
@@ -416,7 +431,7 @@ mod tests {
     fn parse_and_write_routes() {
         let r = route(json!({"decklink": "1:1080p50:fillkey", "me": "VIDEO", "feed": "dsks", "ftb": false}));
         let shows = Shown::Me { me: "VIDEO".into(), feed: Feed::Dsks, ftb: false };
-        assert_eq!(r, Route { sink: Sink::DeckLink("1:1080p50:fillkey".into()), name: None, shows, trim: 1.0, open: true });
+        assert_eq!(r, Route { sink: Sink::DeckLink("1:1080p50:fillkey".into()), name: None, shows, trim: 1.0, section: None, open: true });
         assert_eq!(json_of(&r), json!({"decklink": "1:1080p50:fillkey", "me": "VIDEO", "feed": "dsks", "ftb": false}));
         let w = serde_json::from_value::<RouteJson>(json!({"window": {"id": 1}, "feed": "clean"})).unwrap().route(Some(&"LED".into())).unwrap();
         assert_eq!((&w.sink, &w.shows), (&Sink::Window(OutputWindow::new(WindowId(1))), &Shown::Me { me: "LED".into(), feed: Feed::Clean, ftb: true }));

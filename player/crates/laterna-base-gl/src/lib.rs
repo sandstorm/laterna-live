@@ -25,7 +25,7 @@ mod window;
 
 pub use consts::*;
 pub use context::{OffscreenGlContext, ShareGroup};
-pub use cut::{Cut, Cutter};
+pub use cut::{Beyond, Cut, Cutter};
 pub use egl::{NativeDisplay, EGL_PLATFORM_X11_KHR};
 pub(crate) use egl::egl_function;
 pub use gl::Gl;

@@ -292,8 +292,8 @@ pub struct RouteRequest {
     pub routes: Vec<Route>,
     /// the show's frame rate from now on (None: as it is)
     pub frame_rate: Option<FrameRate>,
-    /// only trims changed (sent while a slider moves)
-    pub trim: bool,
+    /// only trims and sections changed (sent while one is dragged)
+    pub adjust: bool,
     /// the operator knows that the show starts again if this takes it (`restart::Drastic`); else such a routing is refused
     pub restart: bool,
 }
@@ -317,6 +317,9 @@ pub struct IdentifyRequest {
     pub lines: [String; 2],
     #[serde(default)]
     pub flash: bool,
+    /// a grid over the ME's whole picture instead, of which the output shows its section: for lining up displays
+    #[serde(default)]
+    pub grid: bool,
 }
 
 /// A step of the DeckLink setup. As JSON: `{"do": "start", "simulate": false}`, `{"do": "answer", "n": 3, "answer":

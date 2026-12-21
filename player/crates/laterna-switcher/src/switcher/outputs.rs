@@ -44,8 +44,8 @@ impl Desk {
             return record(&self.answers, |a| a.with_route(id, refused(SETUP_RUNS.into())));
         }
         let now = self.routing.routes.lock().clone();
-        if request.trim {
-            return self.apply_routes(Some(id), routing::with_trims(&now, &request.routes));
+        if request.adjust {
+            return self.apply_routes(Some(id), routing::adjusted(&now, &request.routes));
         }
         let drastic = match routing::check(&request, &self.routing.mes(), &now, self.clock.frame_rate(), self.operator.displays.len()) {
             Ok(drastic) => drastic,

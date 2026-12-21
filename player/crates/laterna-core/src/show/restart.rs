@@ -60,6 +60,7 @@ mod tests {
     use crate::show::config::DisplayId;
     use crate::show::output_window::{OutputWindow, WindowId};
     use crate::show::route::{Feed, OutputName, Shown};
+    use crate::show::section::Section;
     use crate::show::settings::{FullScreen, KeepAfloat};
 
     fn window(id: u32, display: usize, full_screen: bool) -> Route {
@@ -92,8 +93,8 @@ mod tests {
         let now = [card("0:1080p50:fill"), window(1, 1, true)];
         assert_eq!(first(&now, &[now[1].clone(), now[0].clone()]), None, "the same");
         let shows = Shown::Me { me: "VIDEO".into(), feed: Feed::Clean, ftb: false };
-        let card = Route { shows, trim: 0.5, ..now[0].clone().with_name(OutputName::new("Beamer")) };
-        assert_eq!(first(&now, &[card, now[1].clone()]), None, "name, brightness, feed, FTB");
+        let card = Route { shows, trim: 0.5, section: Some(Section::whole((640, 360))), ..now[0].clone().with_name(OutputName::new("Beamer")) };
+        assert_eq!(first(&now, &[card, now[1].clone()]), None, "name, brightness, feed, FTB, section");
         assert_eq!(first(&now, &now[..1]), None, "a window closed");
         assert_eq!(first(&now[..1], &now), None, "a window opened");
         assert_eq!(first(&now, &[now[0].clone(), window(1, 2, false)]), None, "windowed, somewhere else");

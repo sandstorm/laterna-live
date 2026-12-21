@@ -63,7 +63,7 @@ fn show_mode_keeps_the_installation() {
     let before = saved.saved();
     h.send(Command::Show(ShowCommand::SetMode { mode: ShowMode::Show }));
     let (route, mes) = (RequestId::fresh(), RequestId::fresh());
-    h.send(Command::Outputs(OutputCommand::Route { id: route, request: RouteRequest { routes: vec![], frame_rate: None, trim: false, restart: false } }));
+    h.send(Command::Outputs(OutputCommand::Route { id: route, request: RouteRequest { routes: vec![], frame_rate: None, adjust: false, restart: false } }));
     h.send(Command::Show(ShowCommand::Mes { id: mes, mes: vec![edit(Some("A"), "B", 32, 18, None)] }));
     let refused = answer(&h, route, |s| s.answers.route.as_ref()).error.unwrap();
     assert!(refused.contains("setup mode"), "{}", refused);
@@ -322,7 +322,7 @@ fn changed_mes_are_rebuilt_in_place() {
     let h = sw.handle();
     let route = serde_json::from_value::<Route>(json!({"syphon": "rebuilt-a", "me": "A"})).unwrap();
     let ask = RequestId::fresh();
-    h.send(Command::Outputs(OutputCommand::Route { id: ask, request: RouteRequest { routes: vec![route], frame_rate: None, trim: false, restart: false } }));
+    h.send(Command::Outputs(OutputCommand::Route { id: ask, request: RouteRequest { routes: vec![route], frame_rate: None, adjust: false, restart: false } }));
     assert_eq!(answer(&h, ask, |s| s.answers.route.as_ref()).error, None);
     h.send(Command::Me(MeId(0), MeCommand::Brightness { brightness: Brightness::new(0.5) }));
     h.send(Command::Me(MeId(0), MeCommand::Cue { scene: id("01-red") }));
@@ -360,7 +360,7 @@ fn every_handle_sees_the_answer() {
     let (sw, _) = start(&gl);
     let (h, other) = (sw.handle(), sw.handle());
     let refused = RequestId::fresh();
-    h.send(Command::Outputs(OutputCommand::Route { id: refused, request: RouteRequest { routes: vec![], frame_rate: Some(FrameRate::per_second(500)), trim: false, restart: false } }));
+    h.send(Command::Outputs(OutputCommand::Route { id: refused, request: RouteRequest { routes: vec![], frame_rate: Some(FrameRate::per_second(500)), adjust: false, restart: false } }));
     let mine = answer(&h, refused, |s| s.answers.route.as_ref());
     assert!(mine.error.as_ref().is_some_and(|e| e.contains("1 to 240")), "{:?}", mine);
     assert_eq!(answer(&other, refused, |s| s.answers.route.as_ref()), mine);

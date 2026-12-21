@@ -10,6 +10,7 @@ use laterna_core::api::me_view::RetryIn;
 use laterna_core::ports::{Output, OutputError};
 use laterna_core::show::config::{MeConfig, MeSpec};
 use laterna_core::show::route::{Feed, OutputName, Route, Shown, Sink};
+use laterna_core::show::section::{Angle, Section};
 use laterna_core::testing::{capture_log, log_lines};
 use parking_lot::Mutex;
 
@@ -244,7 +245,7 @@ fn reroute_moves_outputs_between_mes() {
         f[f.len() - 1].1.clone()
     };
     let empty = last("two");
-    let ask = IdentifyRequest { route: route("two", "A", Feed::Dsks), lines: ["Syphon".into(), "two".into()], flash: false };
+    let ask = IdentifyRequest { route: route("two", "A", Feed::Dsks), lines: ["Syphon".into(), "two".into()], flash: false, grid: false };
     for presenter in &mes {
         presenter.commands.send(OutputsCmd::Identify(vec![ask.clone()])).unwrap();
     }
@@ -256,4 +257,47 @@ fn reroute_moves_outputs_between_mes() {
     std::thread::sleep(Duration::from_millis(2200));
     assert!(last("two") == empty, "nobody asks any more: its feed again");
     drop((a, b));
+}
+
+/// Each output its section of the ME's picture (here the grid), at its own size; a section dragged goes on without the output
+/// being opened again, and one that is taken away shows all of it.
+#[test]
+fn outputs_show_their_sections() {
+    let _gl = gl::TEST_LOCK.lock();
+    let gl = OffscreenGlContext::new(16, 16).unwrap();
+    let config = MeConfig { width: Some(64), height: Some(36), ..Default::default() };
+    let settings = MeSettings { transition_rate: Default::default(), automix: None, frame_rate: FrameRate::per_second(30), vsync: false, show: test_show().for_me(), clock: Default::default(), clock_role: crate::clock::ClockRole::Leader, reader: 0, surfaces: Default::default() };
+    let route = |name: &str, section: Option<Section>| Route { section, ..Route::program(Sink::Syphon(format!("section-{name}")), "A") };
+    let section = |centre, size, angle: f64| Section::new(centre, size, Angle::degrees(angle));
+    let card = Route { section: section((32.0, 18.0), (64.0, 36.0), 180.0), ..Route::program(Sink::DeckLink("section-card".into()), "A") };
+    let routes = vec![route("whole", None), route("right", section((48.0, 18.0), (32.0, 36.0), 0.0)), route("turned", section((32.0, 18.0), (36.0, 64.0), 90.0)), card];
+    capture_log();
+    let a = start(MeSpec { name: "A".into(), config, routes: routes.clone() }, gl.share_group(), settings, Arc::new(recording_outputs)).unwrap();
+    let ask = |route: &Route| IdentifyRequest { route: route.clone(), lines: Default::default(), flash: false, grid: true };
+    let show_grid = || a.presenter().commands.send(OutputsCmd::Identify(routes.iter().map(ask).collect())).unwrap();
+    let last = |name: &str| recorded(name).last().unwrap().1.clone();
+    show_grid();
+    std::thread::sleep(Duration::from_millis(400));
+    let whole = last("section-whole");
+    let at = |x: usize, y: usize| whole[(y * 64 + x) * 4..][..4].to_vec();
+    let right: Vec<u8> = (0..36).flat_map(|y| (32..64).flat_map(move |x| [(x, y)])).flat_map(|(x, y)| at(x, y)).collect();
+    assert_eq!((whole.len(), last("section-right") == right), (64 * 36 * 4, true));
+    // turned clockwise by a quarter: its bottom left is the picture's top left (rows from the bottom)
+    let turned = last("section-turned");
+    assert!((0..64).all(|y| (0..36).all(|x| turned[(y * 36 + x) * 4..][..4] == at(y, 35 - x)[..])), "turned");
+    let around: Vec<u8> = (0..36).rev().flat_map(|y| (0..64).rev().map(move |x| (x, y))).flat_map(|(x, y)| at(x, y)).collect();
+    assert!(last("section-card") == around, "upside down on the card");
+    // dragged, half over the edge; taken away
+    let moved = vec![route("whole", section((64.0, 18.0), (64.0, 36.0), 0.0)), route("right", None)];
+    show_grid();
+    apply_routes(&[a.presenter()], &moved).unwrap();
+    std::thread::sleep(Duration::from_millis(300));
+    let half = last("section-whole");
+    assert!((0..36).all(|y| (0..32).all(|x| half[(y * 64 + x) * 4..][..4] == at(x + 32, y)[..]) && (32..64).all(|x| half[(y * 64 + x) * 4..][..4] == [0, 0, 0, 255])));
+    assert!(last("section-right") == whole);
+    assert_eq!(log_lines().matches("A: output: Syphon \"section-whole").count(), 0, "it stayed open");
+    // the program itself, cut: black, and nothing failed
+    std::thread::sleep(Duration::from_millis(2000));
+    assert!(last("section-whole").chunks(4).all(|pixel| pixel[..3] == [0, 0, 0]));
+    assert!(a.view().warnings.is_empty() && !log_lines().contains("A: sections"));
 }

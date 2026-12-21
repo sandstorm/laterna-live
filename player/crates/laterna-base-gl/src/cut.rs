@@ -16,6 +16,13 @@ pub struct Cut {
     pub angle: f64,
 }
 
+/// What is shown where there is no picture.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Beyond {
+    Black,
+    Transparent,
+}
+
 /// From a target's pixel (GL's: from the bottom left) to a texel of the source: `origin + x * across + y * up`.
 #[derive(Clone, Copy, PartialEq, Debug)]
 struct Affine {
@@ -58,7 +65,7 @@ void main() {
     gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
 }";
 
-/// Mixes four texels itself: the sources are not filtered (NEAREST), and black over the edge is mixed in, so a turned
+/// Mixes four texels itself: the sources are not filtered (NEAREST), and what is beyond the edge is mixed in, so a turned
 /// edge is smooth. Where the picture gets smaller by more than half it takes several samples a pixel.
 const FRAG: &str = "#version 300 es
 precision highp float;
@@ -68,10 +75,11 @@ uniform vec2 across;
 uniform vec2 up;
 uniform vec2 target; // its size
 uniform vec2 part;   // the part of the target the rectangle covers
+uniform vec4 beyond;
 out vec4 outColor;
 vec4 texel(ivec2 at) {
     ivec2 size = textureSize(src, 0);
-    if (at.x < 0 || at.y < 0 || at.x >= size.x || at.y >= size.y) return vec4(0.0, 0.0, 0.0, 1.0);
+    if (at.x < 0 || at.y < 0 || at.x >= size.x || at.y >= size.y) return beyond;
     return texelFetch(src, at, 0);
 }
 vec4 mixed(vec2 at) {
@@ -82,7 +90,7 @@ vec4 mixed(vec2 at) {
 }
 void main() {
     if (any(greaterThan(abs(gl_FragCoord.xy - target * 0.5), part * 0.5))) {
-        outColor = vec4(0.0, 0.0, 0.0, 1.0);
+        outColor = beyond;
         return;
     }
     int n = clamp(int(ceil(length(across) * 0.5 - 0.001)), 1, 4);
@@ -100,8 +108,8 @@ void main() {
 pub struct Cutter {
     program: GLuint,
     vao: GLuint,
-    /// src, origin, across, up, target, part
-    uniforms: [GLint; 6],
+    /// src, beyond, origin, across, up, target, part
+    uniforms: [GLint; 7],
 }
 
 impl Cutter {
@@ -109,13 +117,13 @@ impl Cutter {
         let program = g.program(VERT, FRAG).map_err(|e| format!("cut shader: {}", e))?;
         let mut vao = 0;
         unsafe { (g.GenVertexArrays)(1, &mut vao) };
-        let uniforms = ["src", "origin", "across", "up", "target", "part"].map(|name| unsafe { (g.GetUniformLocation)(program, CString::new(name).unwrap_or_default().as_ptr()) });
+        let uniforms = ["src", "beyond", "origin", "across", "up", "target", "part"].map(|name| unsafe { (g.GetUniformLocation)(program, CString::new(name).unwrap_or_default().as_ptr()) });
         Ok(Cutter { program, vao, uniforms })
     }
 
     /// Fills framebuffer `target` of `size` with `cut` of `texture` (its size: `source`): upright, its aspect kept,
-    /// black around it. The GL state engines cache is as before afterwards.
-    pub fn draw(&self, g: &Gl, (texture, source): (GLuint, (i32, i32)), cut: &Cut, target: GLuint, size: (i32, i32)) {
+    /// `beyond` around it. The GL state engines cache is as before afterwards.
+    pub fn draw(&self, g: &Gl, (texture, source): (GLuint, (i32, i32)), cut: &Cut, beyond: Beyond, (target, size): (GLuint, (i32, i32))) {
         let saved = Saved::take(g);
         let affine = cut.onto(size, source.1);
         let scale = affine.across.0.hypot(affine.across.1);
@@ -131,8 +139,9 @@ impl Cutter {
             (g.ActiveTexture)(TEXTURE0);
             (g.BindTexture)(TEXTURE_2D, texture);
             (g.Uniform1i)(self.uniforms[0], 0);
+            (g.Uniform4f)(self.uniforms[1], 0.0, 0.0, 0.0, if beyond == Beyond::Black { 1.0 } else { 0.0 });
             let pairs = [affine.origin, affine.across, affine.up, (size.0 as f64, size.1 as f64), part];
-            for (at, (x, y)) in self.uniforms[1..].iter().zip(pairs) {
+            for (at, (x, y)) in self.uniforms[2..].iter().zip(pairs) {
                 (g.Uniform2f)(*at, x as f32, y as f32);
             }
             (g.DrawArrays)(TRIANGLES, 0, 3);
@@ -178,7 +187,7 @@ mod tests {
             (g.Disable)(SCISSOR_TEST);
         }
         let cutter = Cutter::new(g).unwrap();
-        cutter.draw(g, (from.texture, (8, 8)), &Cut { centre, size, angle }, to.fbo, (4, 4));
+        cutter.draw(g, (from.texture, (8, 8)), &Cut { centre, size, angle }, Beyond::Black, (to.fbo, (4, 4)));
         unsafe { (g.BindFramebuffer)(FRAMEBUFFER, to.fbo) };
         let pixels: Vec<[u8; 4]> = g.read_pixels([0, 0, 4, 4]).chunks(4).map(|pixel| pixel.try_into().unwrap()).collect();
         cutter.delete(g);
