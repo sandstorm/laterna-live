@@ -27,6 +27,21 @@ impl OperatorSettings {
         let (scene, said) = self.edited_timeline.as_ref()?;
         (now.duration_since(*said) < EDITED_FOR).then(|| scene.clone())
     }
+
+    /// An editor has `scene` open at `now`. Another one that holds stays: two devices on two timelines would make the multiview
+    /// change its layout every second.
+    pub(super) fn edit_timeline(&mut self, scene: SceneId, now: Instant) {
+        if self.edited_timeline(now).is_none_or(|held| held == scene) {
+            self.edited_timeline = Some((scene, now));
+        }
+    }
+
+    /// The editor of `scene` closed it; another timeline's stays.
+    pub(super) fn close_timeline(&mut self, scene: &SceneId) {
+        if self.edited_timeline.as_ref().is_some_and(|(held, _)| held == scene) {
+            self.edited_timeline = None;
+        }
+    }
 }
 
 #[cfg(test)]
@@ -39,6 +54,21 @@ mod tests {
         let edited_timeline = Some((SceneId::from("g/evening"), said));
         let operator = OperatorSettings { active_me: MeId(0), mode: Default::default(), editor_reload: Default::default(), edited_timeline, surface: Default::default(), displays: vec![] };
         assert_eq!(operator.edited_timeline(said), Some("g/evening".into()));
+        assert_eq!(operator.edited_timeline(said + EDITED_FOR), None);
+    }
+
+    #[test]
+    fn the_first_editor_holds_until_it_closes_or_is_gone() {
+        let said = Instant::now();
+        let mut operator = OperatorSettings { active_me: MeId(0), mode: Default::default(), editor_reload: Default::default(), edited_timeline: None, surface: Default::default(), displays: vec![] };
+        let (evening, morning) = (SceneId::from("g/evening"), SceneId::from("g/morning"));
+        operator.edit_timeline(evening.clone(), said);
+        operator.edit_timeline(morning.clone(), said);
+        operator.close_timeline(&morning);
+        assert_eq!(operator.edited_timeline(said), Some(evening.clone()), "another device waits, and closes only its own");
+        operator.edit_timeline(morning.clone(), said + EDITED_FOR);
+        assert_eq!(operator.edited_timeline(said + EDITED_FOR), Some(morning.clone()), "the first said nothing more");
+        operator.close_timeline(&morning);
         assert_eq!(operator.edited_timeline(said + EDITED_FOR), None);
     }
 }

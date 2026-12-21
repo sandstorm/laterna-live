@@ -4,8 +4,8 @@ import type { Editor } from "../editor/editor.ts";
 const SAY_AGAIN_MS = 1000;
 
 /**
- * Tells the show which timeline is open on this screen: its previews then fill the multiview. When it is opened it goes to the
- * preview of its MEs, once, unless it is on air.
+ * Tells the show which timeline is open on this screen: its previews then fill the multiview (while another device's holds, it
+ * waits). When it is opened it goes to the preview of its MEs, once, unless it is on air.
  */
 export class EditedTimeline {
   readonly #editor: Editor;
@@ -28,12 +28,16 @@ export class EditedTimeline {
   }
 
   #say(scene: string | null): void {
+    const { show } = this.#editor;
+    // (only its own: another device may have one open)
+    if (this.#said !== null) show.send({ do: "closeTimeline", scene: this.#said });
     this.#said = scene;
     this.#cued = null;
     clearInterval(this.#sayAgain);
-    const say = () => this.#editor.show.send({ do: "editTimeline", scene });
+    if (scene === null) return;
+    const say = () => show.send({ do: "editTimeline", scene });
     say();
-    if (scene !== null) this.#sayAgain = setInterval(say, SAY_AGAIN_MS);
+    this.#sayAgain = setInterval(say, SAY_AGAIN_MS);
   }
 
   /** (Its MEs are known once its tracks are here.) */

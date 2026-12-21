@@ -9683,12 +9683,15 @@ var EditedTimeline = class {
     this.follow(null);
   }
   #say(scene) {
+    const { show: show2 } = this.#editor;
+    if (this.#said !== null) show2.send({ do: "closeTimeline", scene: this.#said });
     this.#said = scene;
     this.#cued = null;
     clearInterval(this.#sayAgain);
-    const say = () => this.#editor.show.send({ do: "editTimeline", scene });
+    if (scene === null) return;
+    const say = () => show2.send({ do: "editTimeline", scene });
     say();
-    if (scene !== null) this.#sayAgain = setInterval(say, SAY_AGAIN_MS);
+    this.#sayAgain = setInterval(say, SAY_AGAIN_MS);
   }
   /** (Its MEs are known once its tracks are here.) */
   #cueOnce(scene) {

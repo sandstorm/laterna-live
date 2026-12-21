@@ -32,7 +32,7 @@ test("an open timeline is said again and again, and cued once; another screen en
   expect(take()).toEqual([open, open]);
   edited.follow(null);
   vi.advanceTimersByTime(5000);
-  expect(take()).toEqual([{ do: "editTimeline", scene: null }]);
+  expect(take()).toEqual([{ do: "closeTimeline", scene: SCENE }]);
 });
 
 test("one on air is not cued", async () => {

@@ -173,7 +173,7 @@ impl Command {
                 ShowCommand::AddGroup { .. } | ShowCommand::SetSoundOutputs { .. } | ShowCommand::TestSound { .. } => true,
                 ShowCommand::Rescan | ShowCommand::NewTimeline { .. } | ShowCommand::UnlinkSongFolder { .. } | ShowCommand::SetArrangement { .. } | ShowCommand::SetLook { .. } => false,
                 ShowCommand::Beat(_) | ShowCommand::Select { .. } | ShowCommand::ActiveMe { .. } | ShowCommand::Bank { .. } => false,
-                ShowCommand::SetEditorReload { .. } | ShowCommand::SetMode { .. } | ShowCommand::FindSoundDevices | ShowCommand::EditTimeline { .. } => false,
+                ShowCommand::SetEditorReload { .. } | ShowCommand::SetMode { .. } | ShowCommand::FindSoundDevices | ShowCommand::EditTimeline { .. } | ShowCommand::CloseTimeline { .. } => false,
             },
         }
     }
@@ -471,8 +471,10 @@ pub enum ShowCommand {
     /// the bank (`banks`) an ME shows on control surfaces
     Bank { me: MeId, bank: BankId },
     /// this timeline is open in an editor: its previews fill the multiview. Said again and again while it is (it holds for
-    /// `EDITED_FOR`); None: closed
-    EditTimeline { scene: Option<SceneId> },
+    /// `EDITED_FOR`); while another one holds, it waits
+    EditTimeline { scene: SceneId },
+    /// the editor of this timeline closed it
+    CloseTimeline { scene: SceneId },
     /// a scene saved in the editor reloads on preview only, or on program too
     SetEditorReload { reload: EditorReload },
     /// the installation can be changed from now on, or no longer (on every surface)

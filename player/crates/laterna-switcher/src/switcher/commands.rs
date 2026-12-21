@@ -193,7 +193,8 @@ impl Desk {
                 }
             }
             ShowCommand::SetEditorReload { reload } => self.set_editor_reload(reload),
-            ShowCommand::EditTimeline { scene } => self.operator.edited_timeline = scene.map(|scene| (scene, Instant::now())),
+            ShowCommand::EditTimeline { scene } => self.operator.edit_timeline(scene, Instant::now()),
+            ShowCommand::CloseTimeline { scene } => self.operator.close_timeline(&scene),
             ShowCommand::SetMode { mode } => self.set_mode(mode),
             ShowCommand::AddGroup { id, group } => {
                 let answer = self.add_group(&group);
