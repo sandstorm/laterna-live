@@ -1,6 +1,6 @@
 // The screen "Timelines": which one is open, what drives it, the scenes, the selected clip, the tracks.
 import { byId, classes, html, morphChildren } from "../../common.ts";
-import type { MeCommand, UiState } from "../../generated/index.ts";
+import type { UiState } from "../../generated/index.ts";
 import { currentState, redraw, send } from "../link.ts";
 import { nameOf } from "../arrangement.ts";
 import { closeFlyout } from "../flyout.ts";
@@ -34,16 +34,15 @@ function choose(state: UiState): void {
   if (!state.timelines.some((timeline) => timeline.scene === ui.timeline)) ui.timeline = state.timelines[0]?.scene ?? null;
 }
 
-/** On the preview or the program of the MEs it has clips for (the show puts it on all of them). */
-function show(how: "cue" | "program"): void {
+/** On the preview of the MEs it has clips for (the show puts it on all of them). It goes on air on the screen Live. */
+function cue(): void {
   const state = currentState();
   const scene = ui.timeline;
   if (!scene) return;
   const plays = (me: string) => timeline()?.tracks.some((track) => track.target.me === me && track.clips.length);
   const active = state.mes[state.activeMe];
   const me = active && plays(active.name) ? state.activeMe : Math.max(0, state.mes.findIndex((other) => plays(other.name)));
-  const what: MeCommand = { do: how, scene };
-  send({ me, ...what });
+  send({ me, do: "cue", scene });
 }
 
 function splitAtPlayhead(): void {
@@ -78,7 +77,7 @@ function renderBar(state: UiState): void {
     const button = (id: string, text: string, title: string, act: () => void) => html`<button class="timeline-bar__button" id=${id} title=${title} onclick=${act}>${text}</button>`;
     bar.replaceChildren(
       driven.transport,
-      html`<div class="timeline-bar__buses">${button("tlpvw", "PVW", "on the preview of its MEs, to see it in the multiview", () => show("cue"))}${button("tlpgm", "PGM", "on the outputs, at once", () => show("program"))}</div>`,
+      html`<div class="timeline-bar__buses">${button("tlpvw", "PVW", "on the preview of its MEs: it fills the multiview", cue)}</div>`,
       html`<span class="timeline-bar__gap"></span>`,
       button("tlsnaps", "Snap", "edges attract (N)", toggleSnap),
       button("tlsplit", "Split", "the clip in two at the playhead (S)", splitAtPlayhead),
@@ -94,7 +93,6 @@ function renderBar(state: UiState): void {
   const can = editable();
   const button = (id: string) => byId<HTMLButtonElement>(id);
   button("tlpvw").classList.toggle("timeline-bar__button--cued", state.mes.some((me) => me.preview?.scene === scene));
-  button("tlpgm").classList.toggle("timeline-bar__button--live", state.mes.some((me) => me.program?.scene === scene));
   button("tlsnaps").classList.toggle("timeline-bar__button--on", ui.snaps);
   button("tlsplit").disabled = !can;
   button("tldelete").disabled = !can || !timeline() || !findClip(timeline()!, ui.clip);

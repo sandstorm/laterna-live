@@ -50,6 +50,8 @@ pub(super) struct Renderer {
     pub(super) start: FrameTime,
     pub(super) restart: bool,
     pub(super) tick: Tick,
+    /// the scene's time instead of the one since `start` (`SourceThread::tick_at`)
+    pub(super) scene_time: Option<f64>,
     pub(super) cap: FrameRateCap,
     /// the tick it rendered last (a capped one does not render every tick)
     pub(super) rendered: Option<FrameTime>,
@@ -110,6 +112,7 @@ impl Renderer {
             start: Tick::default().at,
             restart: true,
             tick: Tick::default(),
+            scene_time: None,
             cap: FrameRateCap::default(),
             rendered: None,
             vars,
@@ -138,6 +141,7 @@ impl Renderer {
         }
         state.fresh = false;
         self.tick = state.tick;
+        self.scene_time = state.scene_time;
         if std::mem::take(&mut self.restart) {
             self.start = self.tick.at.plus(-1);
             // a capped scene shows its start at once
@@ -173,7 +177,14 @@ impl Renderer {
         let Some(ring_index) = link.frames.begin_write(&self.ctx.gl) else { return Ok(()) };
         let started = Instant::now();
         let cpu_before = thread_cpu();
-        link.state.lock().busy = Some(started);
+        {
+            let mut state = link.state.lock();
+            state.busy = Some(started);
+            if self.first {
+                // (asked for while it loaded: not its start first)
+                self.scene_time = state.scene_time;
+            }
+        }
         self.gpu_timer_begin(due);
         if due {
             self.draw()?;
@@ -243,7 +254,11 @@ impl Renderer {
     /// The source renders its frame into `work`, with the values set since, those that follow the beat, and its colours
     /// connected or in the palette of its ME.
     fn draw(&mut self) -> Result<(), String> {
-        let time = if self.first { 0.0 } else { self.tick.at.seconds_since(self.start).max(0.0) };
+        let time = match self.scene_time {
+            Some(time) => time,
+            None if self.first => 0.0,
+            None => self.tick.at.seconds_since(self.start).max(0.0),
+        };
         self.take_audio_level();
         for (name, value) in &self.vars {
             self.colors.set(name, value);

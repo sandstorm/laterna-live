@@ -95,11 +95,6 @@
   color: #fff;
 }
 
-.timeline-bar__button--live {
-  background: var(--red);
-  color: #fff;
-}
-
 .timeline-bar__buses {
   display: flex;
   gap: 4px;

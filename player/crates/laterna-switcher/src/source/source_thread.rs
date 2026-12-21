@@ -99,7 +99,17 @@ impl SourceThread {
 
     /// Asks for the next frame (`cap`: how often the scene renders).
     pub fn tick(&self, tick: Tick, cap: FrameRateCap) {
+        self.ask(tick, cap, None);
+    }
+
+    /// Asks for the frame at `time` (seconds) of the scene, wherever it was before; without another tick it stands.
+    pub fn tick_at(&self, tick: Tick, cap: FrameRateCap, time: f64) {
+        self.ask(tick, cap, Some(time));
+    }
+
+    fn ask(&self, tick: Tick, cap: FrameRateCap, scene_time: Option<f64>) {
         let mut state = self.state();
+        state.scene_time = scene_time;
         if tick.n != state.tick.n {
             let renders_every_tick = state.status == Status::Ready && !state.held && cap.fps <= 0.0;
             // the tick before was not begun yet

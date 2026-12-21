@@ -1,7 +1,7 @@
 //! `TrackSource`: a track of a timeline as a `Source`, so that an ME cues, takes and mixes it like any scene. Every clip
 //! runs as a copy of its scene on a thread of its own, which no control surface reaches: the clip's look alone sets it.
-//! The clip after the ones shown is loaded ahead and waits at its first frame. A scene's time starts at 0 when its clip
-//! comes on, also in the middle of the clip (after a jump); it goes on while the timeline stands.
+//! The clip after the ones shown is loaded ahead and waits at its first frame. A scene's time is the timeline's since its
+//! clip's start: it stands while the timeline stands and jumps with it. Then a scene renders only when it is set anew.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -13,7 +13,7 @@ use laterna_core::api::command::SceneId;
 use laterna_core::ports::{SourceKind, SourceLoader};
 use laterna_core::show::catalog::Catalog;
 use laterna_core::show::color_wheel::Harmony;
-use laterna_core::show::state::{for_source, Animations, RenderScale, State, Values};
+use laterna_core::show::state::{for_source, Animations, FrameRateCap, RenderScale, State, Values};
 use laterna_core::show::timeline::{Clip, ClipId, ClipLook, Timeline, TrackTarget};
 use laterna_source::{Param, ParamKind, ParamValue, Source};
 
@@ -64,7 +64,6 @@ impl SourceLoader for TrackLoader {
             scene: self.scene.clone(),
             target: self.target.clone(),
             clips: BTreeMap::new(),
-            was_playing: false,
             reported: BTreeSet::new(),
             log: vec![],
         }))
@@ -81,15 +80,10 @@ struct TrackSource {
     target: TrackTarget,
     /// the clips shown and the next one
     clips: BTreeMap<ClipId, RunningClip>,
-    was_playing: bool,
     /// clips whose failure the log has already
     reported: BTreeSet<ClipId>,
     log: Vec<String>,
 }
-
-/// Play this close (seconds) after a clip's start: its scene starts again, instead of going on from where it was while the
-/// timeline stood.
-const AT_ITS_START: f64 = 0.1;
 
 /// The one who reads a clip's frames: its track.
 const READER: usize = 0;
@@ -101,8 +95,6 @@ impl Source for TrackSource {
         let Some(live) = self.parts.timelines.get(&self.scene) else { return self.draw(fbo, &[]) };
         let position = live.transport.position(tick.seconds());
         let playing = live.transport.playing();
-        let started = playing && !self.was_playing;
-        self.was_playing = playing;
         let timeline = &*live.timeline;
         let track = timeline.track(&self.target);
         let shown = track.and_then(|track| track.at(position));
@@ -113,7 +105,7 @@ impl Source for TrackSource {
             self.load(clip, timeline);
         }
         for clip in [clip, over].into_iter().flatten() {
-            self.run(clip, timeline, position, started, tick);
+            self.run(clip, timeline, position, playing, tick);
         }
         let Some(shown) = shown else { return self.draw(fbo, &[]) };
         if self.clips.get(&shown.clip.id).is_some_and(|running| running.source.status() == Status::Loading) {
@@ -153,7 +145,7 @@ impl TrackSource {
         let spec = SourceSpec { name: scene.id.clone(), file: scene.file, loader: self.parts.loader.clone(), size: self.size, scale, held: true };
         match SourceThread::spawn(spec, self.group.clone()) {
             Ok(source) => {
-                let mut running = RunningClip { scene: clip.scene.clone(), source, params: None, sent: Values::new(), animations: Animations::new(), harmony: None };
+                let mut running = RunningClip { scene: clip.scene.clone(), source, params: None, sent: Values::new(), animations: Animations::new(), harmony: None, asked: None };
                 running.set(&self.parts, timeline.first_look(clip));
                 self.clips.insert(clip.id, running);
             }
@@ -161,23 +153,29 @@ impl TrackSource {
         }
     }
 
-    /// `clip` is on: its scene as it is set at `position`, and its next frame. `started`: the timeline plays from now on.
-    fn run(&mut self, clip: &Clip, timeline: &Timeline, position: f64, started: bool, tick: Tick) {
+    /// `clip` is on: its scene as it is set at `position`, and its frame there; while the timeline stands
+    /// (not `playing`) only another one than the last.
+    fn run(&mut self, clip: &Clip, timeline: &Timeline, position: f64, playing: bool, tick: Tick) {
         let Some(running) = self.clips.get_mut(&clip.id) else { return };
         if let Some(error) = running.source.error() {
             return self.report(clip, &error);
         }
-        if running.source.held() || (started && (0.0..AT_ITS_START).contains(&(position - clip.start))) {
+        if running.source.held() {
             running.source.start();
         }
         if running.params.is_none() && running.source.status() == Status::Ready {
             running.params = Some(with_audio(running.source.params()));
         }
-        if let Some(params) = &running.params {
-            let look = timeline.look(clip, params, position);
-            running.set(&self.parts, look);
+        let look = running.params.as_ref().map(|params| timeline.look(clip, params, position));
+        let set_anew = look.is_some_and(|look| running.set(&self.parts, look));
+        let time = position - clip.start;
+        if playing {
+            running.source.tick_at(tick, self.parts.state.per_frame().cap(clip.scene.as_str()), time);
+        } else if set_anew || running.asked != Some(time) {
+            // (whatever its frame rate cap: no other frame comes after this one)
+            running.source.tick_at(tick, FrameRateCap::default(), time);
         }
-        running.source.tick(tick, self.parts.state.per_frame().cap(clip.scene.as_str()));
+        running.asked = Some(time);
     }
 
     /// These clips' newest frames, added at their levels; none: transparent black.
@@ -214,11 +212,16 @@ struct RunningClip {
     sent: Values,
     animations: Animations,
     harmony: Option<Harmony>,
+    /// the scene's time it was asked for last
+    asked: Option<f64>,
 }
 
 impl RunningClip {
-    /// Sets the scene to `look`: what changed since the last one.
-    fn set(&mut self, parts: &TrackParts, look: ClipLook) {
+    /// Sets the scene to `look`: what changed since the last one; false: nothing did.
+    fn set(&mut self, parts: &TrackParts, look: ClipLook) -> bool {
+        if (&look.values, &look.animations, look.harmony) == (&self.sent, &self.animations, self.harmony) {
+            return false;
+        }
         for (name, value) in &look.values {
             if self.sent.get(name) != Some(value) {
                 self.source.set_param(name, for_source(parts.catalog.root(), value.clone()));
@@ -237,6 +240,7 @@ impl RunningClip {
             self.source.set_harmony(look.harmony);
         }
         (self.sent, self.animations, self.harmony) = (look.values, look.animations, look.harmony);
+        true
     }
 }
 

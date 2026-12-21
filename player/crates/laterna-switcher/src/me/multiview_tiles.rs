@@ -7,7 +7,7 @@ use std::sync::atomic::AtomicU64;
 use laterna_base_gl::{self as gl, GLuint, RenderTarget};
 
 use crate::source::frame_ring::{FrameRing, RING};
-use super::frames::{Frames, tile_size};
+use super::frames::{shrunk_size, Frames, TILE_W};
 
 /// The ME's tiles for the multiview and the slot it writes this frame.
 pub(super) struct MultiviewTiles {
@@ -32,10 +32,10 @@ struct Tile {
 impl MultiviewTiles {
     /// Tiles for frames of `width` x `height`; `mark`: the ME's progress, for the multiview's watchdog.
     pub(super) fn new(g: &gl::Gl, (width, height): (i32, i32), mark: Arc<AtomicU64>) -> Result<MultiviewTiles, String> {
-        let (tex_w, tex_h) = tile_size(width, height);
+        let (program_size, preview_size) = (shrunk_size(width, height, TILE_W), shrunk_size(width, height, 2 * TILE_W));
         let mut tiles = vec![];
         for _ in 0..RING {
-            let tile = Tile { program: RenderTarget::new(g, tex_w, tex_h)?, preview: RenderTarget::new(g, tex_w, tex_h)? };
+            let tile = Tile { program: RenderTarget::new(g, program_size.0, program_size.1)?, preview: RenderTarget::new(g, preview_size.0, preview_size.1)? };
             linear(g, tile.program.texture);
             linear(g, tile.preview.texture);
             tiles.push(tile);
@@ -43,7 +43,7 @@ impl MultiviewTiles {
         let pvw_full = RenderTarget::new(g, width, height)?;
         let textures = std::array::from_fn(|i| (tiles[i].program.texture, tiles[i].preview.texture));
         unsafe { (g.Finish)() };
-        let frames = Arc::new(Frames { width, height, tex_w, tex_h, textures, ring: FrameRing::default(), mark });
+        let frames = Arc::new(Frames { width, height, program_size, preview_size, textures, ring: FrameRing::default(), mark });
         Ok(MultiviewTiles { frames, tiles, pvw_full, slot: 0 })
     }
 
@@ -55,7 +55,7 @@ impl MultiviewTiles {
     /// The program of this frame (`from`, a full frame) into a free slot, which this frame then writes.
     pub(super) fn program(&mut self, g: &gl::Gl, from: GLuint) {
         self.slot = self.frames.ring.begin_write(g).unwrap_or(0);
-        self.shrink(g, from, self.tiles[self.slot].program.fbo);
+        self.shrink(g, from, self.tiles[self.slot].program.fbo, self.frames.program_size);
     }
 
     /// Where the preview is composed at the ME's size, before `preview` shrinks it into the slot.
@@ -65,7 +65,7 @@ impl MultiviewTiles {
 
     /// The preview (composed into `preview_target`) into this frame's slot.
     pub(super) fn preview(&self, g: &gl::Gl) {
-        self.shrink(g, self.pvw_full.fbo, self.tiles[self.slot].preview.fbo);
+        self.shrink(g, self.pvw_full.fbo, self.tiles[self.slot].preview.fbo, self.frames.preview_size);
     }
 
     /// This frame's slot is the newest; `has_preview`: it has a preview.
@@ -88,14 +88,14 @@ impl MultiviewTiles {
         self.pvw_full.delete(g);
     }
 
-    /// A full frame into a texture of the multiview's tile size.
-    fn shrink(&self, g: &gl::Gl, from: GLuint, to: GLuint) {
-        let (width, height, tile_width, tile_height) = (self.frames.width, self.frames.height, self.frames.tex_w, self.frames.tex_h);
-        let filter = if (tile_width, tile_height) == (width, height) { gl::NEAREST } else { gl::LINEAR };
+    /// A full frame into a texture of `size`.
+    fn shrink(&self, g: &gl::Gl, from: GLuint, to: GLuint, size: (i32, i32)) {
+        let (width, height) = (self.frames.width, self.frames.height);
+        let filter = if size == (width, height) { gl::NEAREST } else { gl::LINEAR };
         unsafe {
             (g.BindFramebuffer)(gl::READ_FRAMEBUFFER, from);
             (g.BindFramebuffer)(gl::DRAW_FRAMEBUFFER, to);
-            (g.BlitFramebuffer)(0, 0, width, height, 0, 0, tile_width, tile_height, gl::COLOR_BUFFER_BIT, filter as u32);
+            (g.BlitFramebuffer)(0, 0, width, height, 0, 0, size.0, size.1, gl::COLOR_BUFFER_BIT, filter as u32);
         }
     }
 }

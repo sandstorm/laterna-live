@@ -1,12 +1,14 @@
 //! The multiview: per ME a row of its preview (a green tally, red while AUTO takes it on air) and its program (red),
 //! its brightness right of them, the active ME marked light on the left; under the rows the controller's faders,
-//! the tempo, the beat and the levels. Drawn into a framebuffer of its own from the MEs' frame rings and a
+//! the tempo, the beat and the levels. While a timeline is on a preview, nothing but that preview, as large as it gets
+//! (of several MEs: below each other); a transition brings the rows back. Drawn into a framebuffer of its own from the MEs' frame rings and a
 //! `Snapshot`; whoever shows it presents that framebuffer.
 
 use std::sync::Arc;
 
 use laterna_base_gl::{self as gl, GLuint, OffscreenGlContext, RenderTarget};
 use laterna_core::api::command::FaderView;
+use laterna_core::api::me_view::MeView;
 use laterna_core::api::snapshot::Snapshot;
 
 use crate::me::{Frames, TILE_W};
@@ -27,7 +29,19 @@ pub struct Multiview {
     target: RenderTarget,
     size: (i32, i32),
     mes: Vec<Row>,
+    /// what is shown instead of the rows while a timeline is on preview
+    full: Option<FullScreen>,
 }
+
+/// The previews of these MEs alone, below each other, each FULL_W wide.
+struct FullScreen {
+    mes: Vec<usize>,
+    target: RenderTarget,
+    size: (i32, i32),
+}
+
+/// How wide a preview is when it fills the multiview.
+const FULL_W: i32 = 2 * TILE_W;
 
 /// An ME's frames and the framebuffers on its shared textures (per slot: pgm, pvw).
 struct Row {
@@ -48,16 +62,17 @@ impl Multiview {
             let read = f.textures.iter().map(|&(pgm, pvw)| Ok((wrap_texture(&ctx.gl, pgm)?, wrap_texture(&ctx.gl, pvw)?))).collect::<Result<_, String>>()?;
             mes.push(Row { frames: f, read, cur: None });
         }
-        Ok(Multiview { target: RenderTarget::new(&ctx.gl, size.0, size.1)?, size, mes })
+        Ok(Multiview { target: RenderTarget::new(&ctx.gl, size.0, size.1)?, size, mes, full: None })
     }
 
+    /// The size of what was drawn last.
     pub fn size(&self) -> (i32, i32) {
-        self.size
+        self.full.as_ref().map_or(self.size, |full| full.size)
     }
 
-    /// The framebuffer it is drawn into.
+    /// The framebuffer it was drawn into.
     pub fn fbo(&self) -> GLuint {
-        self.target.fbo
+        self.full.as_ref().map_or(self.target.fbo, |full| full.target.fbo)
     }
 
     /// The MEs' newest frames and the snapshot into the framebuffer; the frames are held until `done`. With the GL
@@ -65,6 +80,12 @@ impl Multiview {
     pub fn draw(&mut self, ctx: &OffscreenGlContext, snapshot: &Snapshot) {
         let g = &ctx.gl;
         self.acquire_frames(g);
+        self.fit_full_screen(g, timeline_previews(snapshot));
+        if let Some(full) = &self.full {
+            self.draw_full_screen(g, full);
+            finish(ctx, full.target.fbo);
+            return;
+        }
         let faders = Some(&snapshot.surface).filter(|c| c.device.is_some()).map_or(vec![], |c| c.faders.clone());
         let (width, height) = self.size;
         let fbo = self.target.fbo;
@@ -91,15 +112,47 @@ impl Multiview {
         for (x, top) in reloaded_labels {
             pixel_text(&rect, "RELOADED", x, top, 3, [0.1, 0.45, 0.95], [1.0, 1.0, 1.0]);
         }
+        finish(ctx, fbo);
+    }
+
+    /// `full` for the previews of `mes` (none: the rows); without memory for it the rows stay.
+    fn fit_full_screen(&mut self, g: &gl::Gl, mut mes: Vec<usize>) {
+        mes.retain(|me| *me < self.mes.len());
+        if self.full.as_ref().map_or(&[][..], |full| &full.mes) == mes {
+            return;
+        }
+        if let Some(full) = self.full.take() {
+            full.target.delete(g);
+        }
+        if mes.is_empty() {
+            return;
+        }
+        let size = (FULL_W, mes.iter().map(|me| self.full_height(*me)).sum::<i32>().max(1));
+        self.full = RenderTarget::new(g, size.0, size.1).ok().map(|target| FullScreen { mes, target, size });
+    }
+
+    /// The height of ME `me`'s preview at FULL_W.
+    fn full_height(&self, me: usize) -> i32 {
+        let frames = &self.mes[me].frames;
+        ((FULL_W as i64 * frames.height as i64) / frames.width.max(1) as i64) as i32
+    }
+
+    fn draw_full_screen(&self, g: &gl::Gl, full: &FullScreen) {
         unsafe {
-            (g.Disable)(gl::SCISSOR_TEST);
-            // opaque: transparent program parts (keys, FTB) show as black
-            (g.ColorMask)(0, 0, 0, 1);
+            (g.BindFramebuffer)(gl::FRAMEBUFFER, full.target.fbo);
             (g.ClearColor)(0.0, 0.0, 0.0, 1.0);
             (g.Clear)(gl::COLOR_BUFFER_BIT);
-            (g.ColorMask)(1, 1, 1, 1);
-            (g.BindFramebuffer)(gl::FRAMEBUFFER, ctx.fbo);
         }
+        let mut top = full.size.1;
+        let mut tiles = vec![];
+        for me in &full.mes {
+            let bottom = top - self.full_height(*me);
+            if let Some((_, Some(from))) = self.mes[*me].cur {
+                tiles.push(Tile { from, size: self.mes[*me].frames.preview_size, to: (0, bottom, FULL_W, top) });
+            }
+            top = bottom;
+        }
+        blit_tiles(g, full.target.fbo, &tiles);
     }
 
     /// Each ME's newest frame, held as `cur` until `done`.
@@ -148,12 +201,11 @@ impl Multiview {
             rect(STRIPE + BORDER, y + BORDER, TILE_W - 2 * BORDER, row_height - 2 * BORDER, [0.0, 0.0, 0.0]);
             rect(STRIPE + TILE_W + BORDER, y + BORDER, TILE_W - 2 * BORDER, row_height - 2 * BORDER, [0.0, 0.0, 0.0]);
             if let Some((pgm, pvw)) = row.cur {
-                let size = (frames.tex_w, frames.tex_h);
                 let (bottom, top_edge) = (y + BORDER, y + row_height - BORDER);
                 if let Some(pvw) = pvw {
-                    tiles.push(Tile { from: pvw, size, to: (STRIPE + BORDER, bottom, STRIPE + TILE_W - BORDER, top_edge) });
+                    tiles.push(Tile { from: pvw, size: frames.preview_size, to: (STRIPE + BORDER, bottom, STRIPE + TILE_W - BORDER, top_edge) });
                 }
-                tiles.push(Tile { from: pgm, size, to: (STRIPE + TILE_W + BORDER, bottom, STRIPE + 2 * TILE_W - BORDER, top_edge) });
+                tiles.push(Tile { from: pgm, size: frames.program_size, to: (STRIPE + TILE_W + BORDER, bottom, STRIPE + 2 * TILE_W - BORDER, top_edge) });
             }
         }
         (tiles, labels)
@@ -170,11 +222,11 @@ impl Multiview {
 
     /// What was drawn last, RGBA, the top row first. With the GL turn held.
     pub fn read_rgba(&self, ctx: &OffscreenGlContext) -> Vec<u8> {
-        let (mw, mh) = self.size;
+        let (mw, mh) = self.size();
         let g = &ctx.gl;
         let mut px = vec![0u8; (mw * mh * 4) as usize];
         unsafe {
-            (g.BindFramebuffer)(gl::FRAMEBUFFER, self.target.fbo);
+            (g.BindFramebuffer)(gl::FRAMEBUFFER, self.fbo());
             (g.PixelStorei)(gl::PACK_ALIGNMENT, 1);
             (g.ReadPixels)(0, 0, mw, mh, gl::RGBA, gl::UNSIGNED_BYTE, px.as_mut_ptr() as *mut std::ffi::c_void);
             (g.BindFramebuffer)(gl::FRAMEBUFFER, ctx.fbo);
@@ -191,6 +243,32 @@ impl Multiview {
         }
         self.mes.clear();
         self.target.delete(g);
+        if let Some(full) = self.full.take() {
+            full.target.delete(g);
+        }
+    }
+}
+
+/// The MEs with a timeline on preview, unless a transition takes it on air.
+fn timeline_previews(snapshot: &Snapshot) -> Vec<usize> {
+    let previews_one = |view: &MeView| {
+        let preview = view.preview.as_ref().filter(|_| view.transition_position.is_none());
+        preview.is_some_and(|preview| snapshot.timelines.iter().any(|timeline| timeline.scene == preview.scene))
+    };
+    (0..snapshot.mes.len()).filter(|me| previews_one(&snapshot.mes[*me].view)).collect()
+}
+
+/// `fbo` opaque: transparent program parts (keys, FTB) show as black. Then the context's own framebuffer again.
+fn finish(ctx: &OffscreenGlContext, fbo: GLuint) {
+    let g = &ctx.gl;
+    unsafe {
+        (g.BindFramebuffer)(gl::FRAMEBUFFER, fbo);
+        (g.Disable)(gl::SCISSOR_TEST);
+        (g.ColorMask)(0, 0, 0, 1);
+        (g.ClearColor)(0.0, 0.0, 0.0, 1.0);
+        (g.Clear)(gl::COLOR_BUFFER_BIT);
+        (g.ColorMask)(1, 1, 1, 1);
+        (g.BindFramebuffer)(gl::FRAMEBUFFER, ctx.fbo);
     }
 }
 
@@ -230,5 +308,59 @@ fn wrap_texture(g: &gl::Gl, tex: GLuint) -> Result<GLuint, String> {
         } else {
             Err("an ME frame texture is not usable in the multiview's context (no shared textures?)".into())
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use laterna_core::api::me_view::OnPreview;
+    use laterna_core::api::snapshot::MeSnapshot;
+    use laterna_core::api::timeline_view::TimelineView;
+
+    use super::*;
+
+    /// An ME's frame of `size`: program red, preview green.
+    fn frames(ctx: &OffscreenGlContext, size: (i32, i32)) -> (Arc<Frames>, Vec<RenderTarget>) {
+        let g = &ctx.gl;
+        let targets: Vec<RenderTarget> = (0..8).map(|_| RenderTarget::new(g, size.0, size.1).unwrap()).collect();
+        for (i, target) in targets.iter().enumerate() {
+            unsafe {
+                (g.BindFramebuffer)(gl::FRAMEBUFFER, target.fbo);
+                (g.ClearColor)((i % 2 == 0) as i32 as f32, (i % 2) as f32, 0.0, 1.0);
+                (g.Clear)(gl::COLOR_BUFFER_BIT);
+            }
+        }
+        let textures = std::array::from_fn(|i| (targets[2 * i].texture, targets[2 * i + 1].texture));
+        let frames = Frames { width: size.0, height: size.1, program_size: size, preview_size: size, textures, ring: Default::default(), mark: Default::default() };
+        frames.ring.publish(g, 0, true);
+        (Arc::new(frames), targets)
+    }
+
+    fn me(preview: &str, transition_position: Option<f64>) -> MeSnapshot {
+        let preview = Some(OnPreview { scene: preview.into(), render_time: Default::default(), held: false });
+        MeSnapshot { view: Arc::new(MeView { preview, transition_position, ..Default::default() }), ..Default::default() }
+    }
+
+    /// Only the previews that show a timeline fill it, without tallies and panels; an AUTO brings the rows back.
+    #[test]
+    fn a_timelines_preview_fills_it() {
+        let _gl = gl::TEST_LOCK.lock();
+        let ctx = OffscreenGlContext::new(16, 16).unwrap();
+        let (stage, _stage) = frames(&ctx, (64, 36));
+        let (led, _led) = frames(&ctx, (96, 32));
+        let mut multiview = Multiview::new(&ctx, vec![stage, led]).unwrap();
+        let rows = multiview.size();
+        let timeline = TimelineView { scene: "g/evening".into(), timeline: Default::default(), revision: 0, playing: false, position: 0.0, on_air: false, locked: false, error: None };
+        let mut drawn = |mes: Vec<MeSnapshot>| {
+            multiview.draw(&ctx, &Snapshot { mes, timelines: vec![timeline.clone()], ..Default::default() });
+            multiview.done(&ctx.gl);
+            let green = multiview.read_rgba(&ctx).chunks(4).all(|pixel| pixel == [0, 255, 0, 255]);
+            (multiview.size(), green)
+        };
+        assert_eq!(drawn(vec![me("g/other", None), me("g/other", None)]), (rows, false));
+        assert_eq!(drawn(vec![me("g/evening", None), me("g/other", None)]), ((1280, 720), true));
+        assert_eq!(drawn(vec![me("g/evening", None), me("g/evening", None)]), ((1280, 720 + 426), true));
+        assert_eq!(drawn(vec![me("g/evening", Some(0.5)), me("g/other", None)]), (rows, false));
+        multiview.delete(&ctx.gl);
     }
 }

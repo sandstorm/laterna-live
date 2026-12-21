@@ -11,9 +11,10 @@ pub struct Frames {
     /// the ME's frame size
     pub width: i32,
     pub height: i32,
-    /// the textures' size (the multiview's tile size)
-    pub tex_w: i32,
-    pub tex_h: i32,
+    /// the program textures' size (the multiview's tile size) and the preview textures' (twice that: a timeline's preview
+    /// fills the multiview)
+    pub program_size: (i32, i32),
+    pub preview_size: (i32, i32),
     /// per slot: (program texture, preview texture), shared with the multiview's context
     pub textures: [(GLuint, GLuint); RING],
     pub ring: FrameRing,
@@ -24,11 +25,11 @@ pub struct Frames {
 /// The width of a multiview tile at most.
 pub const TILE_W: i32 = 640;
 
-/// The multiview tile size for frames of `w` x `h`: at most TILE_W wide, same aspect.
-pub(super) fn tile_size(w: i32, h: i32) -> (i32, i32) {
-    if w <= TILE_W {
+/// The size for frames of `w` x `h` in the multiview: at most `widest` wide, same aspect.
+pub(super) fn shrunk_size(w: i32, h: i32, widest: i32) -> (i32, i32) {
+    if w <= widest {
         (w, h)
     } else {
-        (TILE_W, ((h as i64 * TILE_W as i64) / w.max(1) as i64).max(1) as i32)
+        (widest, ((h as i64 * widest as i64) / w.max(1) as i64).max(1) as i32)
     }
 }

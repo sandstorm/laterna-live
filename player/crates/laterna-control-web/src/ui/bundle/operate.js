@@ -2357,12 +2357,12 @@ function fader(min, max, value, onValue, onHold = () => {
   let position = 0;
   let dragFrom = null;
   const disabled = () => element.classList.contains("off");
-  const show4 = (v) => {
+  const show3 = (v) => {
     position = clamp01((v - min) / (max - min)) || 0;
     element.style.setProperty("--p", String(position));
   };
   const moveTo = (to) => {
-    show4(min + clamp01(to) * (max - min));
+    show3(min + clamp01(to) * (max - min));
     onValue(min + position * (max - min));
   };
   const grab = (ev) => {
@@ -2388,8 +2388,8 @@ function fader(min, max, value, onValue, onHold = () => {
   const element = html2`<div class=${classes("vf", more)} tabindex="0" role="slider" onpointerdown=${grab} onpointermove=${drag2} onpointerup=${letGo} onpointercancel=${letGo} onkeydown=${nudge}>
     <i class="fill"></i><i class="hw" hidden></i><i class="cap"></i>
   </div>`;
-  show4(value);
-  return Object.assign(element, { show: show4 });
+  show3(value);
+  return Object.assign(element, { show: show3 });
 }
 function nameField(cls, value, usual, save) {
   const typed = (ev) => {
@@ -2648,7 +2648,7 @@ function build(scene, param, params, pick) {
     </div></div>
     ${connects(params) ? html2`<div class="harmony"><h4>Colours together</h4><div class="mseg">${buttons}</div></div>` : null}
   </div>`;
-  const show4 = (scene2, state2) => {
+  const show3 = (scene2, state2) => {
     params.forEach((other, k) => {
       const color = colorNow(scene2, other);
       if (other !== param) return place(dots[k], hsvOf(color), color);
@@ -2662,17 +2662,17 @@ function build(scene, param, params, pick) {
     const me = state2.mes[state2.activeMe];
     whose.textContent = me?.keepsColors === "on" && lookOf(scene2).role !== "key" ? `kept on ${me.name}` : "";
   };
-  return { parts, show: show4 };
+  return { parts, show: show3 };
 }
 function fill(scene, name) {
   const params = (scene.params ?? []).filter((param2) => param2.kind === "color");
   const param = params.find((param2) => param2.name === name);
   if (!param) return closeFlyout();
   held = false;
-  const { parts, show: show4 } = build(scene, param, params, (other) => fill(currentState().scenes.find((now) => now.id === scene.id) ?? scene, other.name));
-  open = { scene: scene.id, name, show: show4 };
+  const { parts, show: show3 } = build(scene, param, params, (other) => fill(currentState().scenes.find((now) => now.id === scene.id) ?? scene, other.name));
+  open = { scene: scene.id, name, show: show3 };
   byId("flycolor").replaceChildren(parts);
-  show4(scene, currentState());
+  show3(scene, currentState());
 }
 function openPicker(scene, name, button) {
   const panel = byId("flycolor");
@@ -2691,9 +2691,9 @@ function faderControl(scene, param, send2) {
   const animated = !!scene.controls.animations?.[param.name];
   const isIntensity = param.name === AUDIO;
   const valueText = html2`<span class="v"></span>`;
-  const show4 = (value) => valueText.textContent = isIntensity ? percent(value) : formatValue(value);
+  const show3 = (value) => valueText.textContent = isIntensity ? percent(value) : formatValue(value);
   const moved = (value) => {
-    show4(value);
+    show3(value);
     send2(value);
   };
   const held3 = (holding) => holding ? startEditing(param.name) : stopEditing();
@@ -2705,14 +2705,14 @@ function faderControl(scene, param, send2) {
   return asControl(box, (value) => {
     if (typeof value !== "number") return;
     slider.show(value);
-    show4(value);
+    show3(value);
   });
 }
 function colorControl(scene, param) {
   const animated = !!scene.controls.animations?.[param.name];
   let dragging3 = false;
   const valueText = html2`<span class="v"></span>`;
-  const show4 = (color) => {
+  const show3 = (color) => {
     valueText.textContent = toHex(color);
     head2.style.background = toHex(color);
     head2.classList.toggle("light", isLight(color));
@@ -2725,7 +2725,7 @@ function colorControl(scene, param) {
   </div>`;
   return asControl(box, (value, huePos) => {
     if (!Array.isArray(value)) return;
-    show4(value);
+    show3(value);
     if (!dragging3 && huePos != null) hue.show(huePos);
   });
 }
@@ -2747,7 +2747,7 @@ function pointControl(param, send2) {
   let point = [0, 0];
   const fraction = (v, k) => (v - range.min[k]) / (range.max[k] - range.min[k]);
   const clamp2 = (x) => Math.max(0, Math.min(1, x));
-  const show4 = () => {
+  const show3 = () => {
     const left = clamp2(fraction(point[0], 0)) * 100 + "%";
     const top = (1 - clamp2(fraction(point[1], 1))) * 100 + "%";
     dot.style.left = vertical.style.left = left;
@@ -2759,7 +2759,7 @@ function pointControl(param, send2) {
     const fx = clamp2((ev.clientX - r.left) / r.width);
     const fy = clamp2(1 - (ev.clientY - r.top) / r.height);
     point = [range.min[0] + fx * (range.max[0] - range.min[0]), range.min[1] + fy * (range.max[1] - range.min[1])];
-    show4();
+    show3();
     send2(point);
   };
   const grab = (ev) => {
@@ -2773,7 +2773,7 @@ function pointControl(param, send2) {
   const letGo = () => doneEditing(param.name);
   const reset = () => {
     point = [...param.default];
-    show4();
+    show3();
     send2(point);
   };
   const horizontal = html2`<div class="hx"></div>`;
@@ -2790,7 +2790,7 @@ function pointControl(param, send2) {
   return asControl(box, (value) => {
     if (!Array.isArray(value)) return;
     point = [Number(value[0]) || 0, Number(value[1]) || 0];
-    show4();
+    show3();
   });
 }
 
@@ -3554,15 +3554,14 @@ function choose(state2) {
   }
   if (!state2.timelines.some((timeline2) => timeline2.scene === ui.timeline)) ui.timeline = state2.timelines[0]?.scene ?? null;
 }
-function show2(how) {
+function cue() {
   const state2 = currentState();
   const scene = ui.timeline;
   if (!scene) return;
   const plays = (me2) => timeline()?.tracks.some((track) => track.target.me === me2 && track.clips.length);
   const active = state2.mes[state2.activeMe];
   const me = active && plays(active.name) ? state2.activeMe : Math.max(0, state2.mes.findIndex((other) => plays(other.name)));
-  const what = { do: how, scene };
-  send({ me, ...what });
+  send({ me, do: "cue", scene });
 }
 function splitAtPlayhead() {
   const at = positionOf(ui.timeline);
@@ -3593,7 +3592,7 @@ function renderBar(state2) {
     const button2 = (id, text, title, act) => html2`<button class="timeline-bar__button" id=${id} title=${title} onclick=${act}>${text}</button>`;
     bar2.replaceChildren(
       driven.transport,
-      html2`<div class="timeline-bar__buses">${button2("tlpvw", "PVW", "on the preview of its MEs, to see it in the multiview", () => show2("cue"))}${button2("tlpgm", "PGM", "on the outputs, at once", () => show2("program"))}</div>`,
+      html2`<div class="timeline-bar__buses">${button2("tlpvw", "PVW", "on the preview of its MEs: it fills the multiview", cue)}</div>`,
       html2`<span class="timeline-bar__gap"></span>`,
       button2("tlsnaps", "Snap", "edges attract (N)", toggleSnap),
       button2("tlsplit", "Split", "the clip in two at the playhead (S)", splitAtPlayhead),
@@ -3609,7 +3608,6 @@ function renderBar(state2) {
   const can = editable();
   const button = (id) => byId(id);
   button("tlpvw").classList.toggle("timeline-bar__button--cued", state2.mes.some((me) => me.preview?.scene === scene));
-  button("tlpgm").classList.toggle("timeline-bar__button--live", state2.mes.some((me) => me.program?.scene === scene));
   button("tlsnaps").classList.toggle("timeline-bar__button--on", ui.snaps);
   button("tlsplit").disabled = !can;
   button("tldelete").disabled = !can || !timeline() || !findClip(timeline(), ui.clip);
@@ -4507,14 +4505,14 @@ var shown2 = 0;
 function clamp(scale) {
   return Math.min(HIGHEST, Math.max(LOWEST, scale));
 }
-function show3(rows) {
+function show2(rows) {
   if (Math.abs(rows - shown2) < 2e-3) return;
   shown2 = rows;
   document.documentElement.style.setProperty("--rows", shown2.toFixed(3));
 }
 function setRows(scale) {
   ui.rows = Math.min(clamp(scale), highest());
-  show3(ui.rows);
+  show2(ui.rows);
   keep("cn-rows", ui.rows.toFixed(3));
 }
 function stretchable() {
@@ -4537,9 +4535,9 @@ function highest() {
   return clamp(shown2 + (desk.clientHeight - deskNeeds()) / stretchable());
 }
 function fitRows() {
-  if (!byId("desk").hidden) show3(Math.min(ui.rows, highest()));
+  if (!byId("desk").hidden) show2(Math.min(ui.rows, highest()));
 }
-show3(clamp(ui.rows));
+show2(clamp(ui.rows));
 new ResizeObserver(fitRows).observe(byId("desk"));
 var bar = byId("divider");
 var from = null;
@@ -4696,14 +4694,14 @@ function timeSlider(name, title, max) {
   };
   const range = html2`<input type="range" min="0" max="1" step="0.005" title=${title} oninput=${slide}>`;
   const value = html2`<b></b>`;
-  const show4 = (s) => {
+  const show3 = (s) => {
     if (document.activeElement !== range) {
       range.value = String(Math.cbrt(s / max));
       fillTrack(range);
     }
     value.textContent = milliseconds(s);
   };
-  return { parts: fragment`${name}${range}${value}`, show: show4 };
+  return { parts: fragment`${name}${range}${value}`, show: show3 };
 }
 function levelSlider() {
   const decibels = (level) => `${level > 0 ? "+" : ""}${Math.round(level)} dB`;
@@ -4721,7 +4719,7 @@ function levelSlider() {
   };
   const bar2 = html2`<i></i>`;
   const heard = html2`<b></b>`;
-  const show4 = (b) => {
+  const show3 = (b) => {
     auto.classList.toggle("on", b.autoLevel);
     if (document.activeElement !== range) {
       [range.min, range.max] = b.autoLevel ? ["-12", "12"] : ["-20", "40"];
@@ -4736,7 +4734,7 @@ function levelSlider() {
     meter.title = "how loud the scenes hear the input" + (b.autoLevel && loud ? ` (evened out: ${decibels(loud.gain)})` : "");
   };
   const meter = html2`<span class="meter">${bar2}</span>`;
-  return { parts: fragment`level<span class="levelrow">${range}${auto}</span>${value}<span>heard</span>${meter}${heard}`, show: show4 };
+  return { parts: fragment`level<span class="levelrow">${range}${auto}</span>${value}<span>heard</span>${meter}${heard}`, show: show3 };
 }
 function tempoSays(b) {
   if (!b.auto) return "set by hand (TAP or typed): “auto” follows the sound again";

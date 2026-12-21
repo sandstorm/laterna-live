@@ -162,10 +162,40 @@ fn the_next_clip_starts_at_its_own_zero() {
     seen.until("the first", [255, 255]);
     std::thread::sleep(Duration::from_millis(300));
     assert_eq!(times(), [0.0], "the next one waits at its first frame");
+    // (the show clock takes in the wait)
+    seen.frame();
     seen.set(&timeline, Transport::Playing { start: seen.clock.seconds() - 4.8 });
     for _ in 0..30 {
         seen.frame();
     }
     let times = times();
     assert!(times.len() > 5 && times[0] < 0.1 && times.is_sorted(), "{:?}", times);
+}
+
+/// Standing, a clip's scene stands too: it renders the moment the timeline is moved to, forwards and backwards, then nothing
+/// until it is moved again. Playing, it goes on from there.
+#[test]
+fn a_scene_stands_and_moves_with_the_timeline() {
+    let _gl = gl::TEST_LOCK.lock();
+    let mut seen = Seen::new(None);
+    let timeline = timeline(None, json!([{"id": 1, "start": 5, "length": 20, "scene": "video/04-times"}]));
+    let mut at = |position: f64| {
+        seen.set(&timeline, Transport::Stopped(position));
+        for _ in 0..25 {
+            seen.frame();
+        }
+        times()
+    };
+    times();
+    let loaded = at(9.0);
+    assert!(!loaded.is_empty() && loaded.iter().all(|time| *time == 4.0), "at once where the timeline is: {:?}", loaded);
+    assert!(at(9.0).is_empty(), "it stands");
+    assert_eq!(at(17.5), [12.5]);
+    assert_eq!(at(6.0), [1.0], "back again");
+    seen.set(&timeline, Transport::Playing { start: seen.clock.seconds() - 6.0 });
+    for _ in 0..10 {
+        seen.frame();
+    }
+    let times = times();
+    assert!(times.len() > 3 && times[0] >= 1.0 && times[0] < 1.2 && times.is_sorted(), "{:?}", times);
 }

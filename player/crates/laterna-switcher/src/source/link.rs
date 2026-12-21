@@ -46,6 +46,8 @@ pub(super) struct SourceState {
     pub(super) quit: bool,
     /// restart at take: render nothing after the first frame until taken
     pub(super) held: bool,
+    /// the scene's time (a timeline's clip: where the timeline is); None: it goes on with the ticks
+    pub(super) scene_time: Option<f64>,
     /// the scene's time starts again at the next frame (a take, a hot cut)
     pub(super) restart_clock: bool,
     pub(super) textures: [GLuint; RING],
@@ -85,6 +87,7 @@ impl SourceState {
             fresh: false,
             quit: false,
             held,
+            scene_time: None,
             restart_clock: false,
             textures: [0; RING],
             cap: FrameRateCap::default(),
