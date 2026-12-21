@@ -108,12 +108,21 @@ impl Timelines {
     }
 
     /// The show's timelines are these scenes, with their files: new ones are read and stand where they were left
-    /// (`positions`), the others stay as they are here (their files are written by this program only).
+    /// (`positions`), the others stay as they are here (their files are written by this program only); one whose file could
+    /// not be read is read again (somebody may have repaired it).
     pub(super) fn set_scenes(&mut self, scenes: impl Iterator<Item = (SceneId, PathBuf)>, positions: &BTreeMap<SceneId, f64>) {
         let mut before = std::mem::take(&mut self.timelines);
         for (scene, file) in scenes {
             let left_at = positions.get(&scene).copied().unwrap_or(0.0);
-            let running = before.remove(&scene).unwrap_or_else(|| Running::read(file, left_at, &*self.store));
+            let running = match before.remove(&scene) {
+                Some(broken) if broken.error.is_some() => {
+                    // (another revision: the pages fetch what is in it)
+                    let read = Running::read(file, broken.transport.position(0.0), &*self.store);
+                    Running { revision: broken.revision + 1, ..read }
+                }
+                Some(running) => running,
+                None => Running::read(file, left_at, &*self.store),
+            };
             if let Some(error) = running.error.as_ref().filter(|_| running.revision == 0) {
                 log::warn!("timeline {}: {}", scene.as_str(), error);
             }
@@ -531,5 +540,10 @@ mod tests {
         assert_eq!(store.saved("g/broken"), None, "its file stays");
         assert_eq!((view(&t, 0.0).refused, t.views(0.0).iter().map(|view| view.refused).sum::<u64>()), (1, 2), "counted");
         assert!(t.command(&"g/other".into(), TimelineCommand::Play, 0.0).is_err(), "gone from the show");
+        store.repair_file("g/broken");
+        t.set_scenes(["g/show", "g/broken"].map(|id| (SceneId::from(id), PathBuf::from(id))).into_iter(), &BTreeMap::new());
+        let repaired = t.views(0.0).into_iter().find(|view| view.scene.as_str() == "g/broken").unwrap();
+        assert_eq!((repaired.error, repaired.revision), (None, 1), "repaired, a rescan reads it again");
+        t.command(&"g/broken".into(), edit("g/a"), 0.0).unwrap();
     }
 }

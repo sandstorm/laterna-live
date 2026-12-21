@@ -25,6 +25,11 @@ impl MemoryTimelines {
     pub fn break_file(&self, file: impl Into<PathBuf>) {
         self.broken.lock().insert(file.into());
     }
+
+    /// `file` can be read again (somebody repaired it).
+    pub fn repair_file(&self, file: impl AsRef<Path>) {
+        self.broken.lock().remove(file.as_ref());
+    }
 }
 
 impl TimelineStore for MemoryTimelines {
