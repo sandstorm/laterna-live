@@ -58,6 +58,7 @@ impl Switcher {
         }
         prepare_state(&config, &show);
         let clock = Arc::new(Clock::default());
+        show.timelines.set_clock(clock.clone());
         let leader = leader_me(&config)?;
         let clock_thread = start_clock(&config, &clock, leader);
         let started = start_mes(&config, &show, &ports, &clock, leader)?;
@@ -71,7 +72,7 @@ impl Switcher {
         let (handle, inbox) = handle::pair();
         let main_thread_frames = Arc::new(AtomicU64::new(0));
         let operator = OperatorSettings { active_me: MeId(0), editor_reload: config.editor_reload, always_on_top: config.always_on_top, surface: Default::default(), displays: vec![] };
-        let timelines = Timelines::new(ports.timelines.clone());
+        let timelines = Timelines::new(ports.timelines.clone(), show.timelines.clone());
         let mut desk = Desk {
             show_mes: ports.config.as_ref().and_then(|config| config.mes()),
             clock: ShowClock::new(config.frame_rate, clock, leader, clock_thread),
@@ -232,5 +233,6 @@ fn start_measuring(asked: &measure::Settings, config: &Config, show: &Show, port
     if config.window_mode == WindowMode::Windows && infos[me].window.is_none() {
         ports.windows.window(me, WindowCommand::Show { open: true, display: None });
     }
-    Measure::new(me, measure::Settings { each: asked.each, only: asked.only.clone() }, &show.catalog.scenes())
+    let scenes: Vec<_> = show.catalog.scenes().iter().filter(|scene| !show.sources.is_timeline(scene)).cloned().collect();
+    Measure::new(me, measure::Settings { each: asked.each, only: asked.only.clone() }, &scenes)
 }

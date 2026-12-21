@@ -8,7 +8,7 @@ use super::clip::Clip;
 
 /// What a track plays on: an ME's background (`dsk` None), or one of its downstream keys. As JSON: `{"me": "STAGE",
 /// "dsk": 0}`, without "dsk" for the background.
-#[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Debug, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Debug, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct TrackTarget {
     pub me: MeName,

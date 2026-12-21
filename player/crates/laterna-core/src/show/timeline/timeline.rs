@@ -64,6 +64,11 @@ impl Timeline {
         clip.look(params, self.preset_of(clip), time)
     }
 
+    /// How the scene of `clip` is set at first, before its controls are known (its source loads).
+    pub fn first_look(&self, clip: &Clip) -> ClipLook {
+        clip.first_look(self.preset_of(clip))
+    }
+
     /// The song that plays at `time`.
     pub fn song_at(&self, time: f64) -> Option<&Song> {
         self.songs.iter().find(|song| song.file_time(time).is_some())

@@ -16,9 +16,10 @@ pub fn join_orphans() {
 }
 
 pub(super) fn join_within(wait: Duration) {
-    let all: Vec<_> = ORPHANS.lock().drain(..).collect();
     let until = Instant::now() + wait;
-    for thread in all {
+    // one after the other: a timeline's track that ends lets go of its clips' threads
+    loop {
+        let Some(thread) = ORPHANS.lock().pop() else { return };
         while !thread.is_finished() && Instant::now() < until {
             std::thread::sleep(Duration::from_millis(2));
         }

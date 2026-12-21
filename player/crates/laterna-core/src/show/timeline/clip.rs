@@ -86,6 +86,15 @@ impl Clip {
         ClipLook { values, animations, harmony: stored.and_then(|preset| preset.harmony) }
     }
 
+    /// As `look` at its start, before the scene's controls are known (its source loads): everything set, whether it fits
+    /// or not.
+    pub(super) fn first_look(&self, stored: Option<&Preset>) -> ClipLook {
+        let mut values = stored.map(|preset| preset.values.clone()).unwrap_or_default();
+        values.extend(self.values.clone());
+        values.extend(self.keyframes.iter().filter_map(|(name, keyframes)| Some((name.clone(), keyframes.value(0.0, false)?))));
+        ClipLook { values, ..self.look(&[], stored, self.start) }
+    }
+
     /// Whether the clip sets `name` itself, instead of following its preset.
     pub fn sets(&self, name: &str) -> bool {
         self.values.contains_key(name) || self.keyframes.get(name).is_some_and(|keyframes| !keyframes.is_empty())

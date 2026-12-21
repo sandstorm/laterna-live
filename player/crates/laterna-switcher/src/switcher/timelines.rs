@@ -10,9 +10,13 @@ use laterna_core::api::timeline_view::TimelineView;
 use laterna_core::ports::TimelineStore;
 use laterna_core::show::timeline::{Timeline, TimelineEdit};
 
+use crate::show::timelines::{LiveTimeline, LiveTimelines, Transport};
+
 pub(super) struct Timelines {
     store: Arc<dyn TimelineStore>,
     timelines: BTreeMap<SceneId, Running>,
+    /// what the sources that show them read
+    live: Arc<LiveTimelines>,
 }
 
 /// A timeline of the show.
@@ -25,37 +29,6 @@ struct Running {
     /// unlocked while on air; forgotten when it leaves
     unlocked: bool,
     error: Option<String>,
-}
-
-/// Where a timeline is. It goes on with the show clock, whether it is on air or not.
-#[derive(Clone, Copy, PartialEq, Debug)]
-enum Transport {
-    /// stands at these seconds
-    Stopped(f64),
-    /// plays: its start was at these seconds of the show clock
-    Playing { start: f64 },
-}
-
-impl Transport {
-    /// Its position when the show clock is at `now`.
-    fn position(self, now: f64) -> f64 {
-        match self {
-            Transport::Stopped(position) => position,
-            Transport::Playing { start } => (now - start).max(0.0),
-        }
-    }
-
-    fn playing(self) -> bool {
-        matches!(self, Transport::Playing { .. })
-    }
-
-    /// At `position`, playing or standing as before.
-    fn moved(self, position: f64, now: f64) -> Transport {
-        match self {
-            Transport::Stopped(_) => Transport::Stopped(position),
-            Transport::Playing { .. } => Transport::Playing { start: now - position },
-        }
-    }
 }
 
 impl Running {
@@ -73,8 +46,8 @@ impl Running {
 }
 
 impl Timelines {
-    pub(super) fn new(store: Arc<dyn TimelineStore>) -> Timelines {
-        Timelines { store, timelines: BTreeMap::new() }
+    pub(super) fn new(store: Arc<dyn TimelineStore>, live: Arc<LiveTimelines>) -> Timelines {
+        Timelines { store, timelines: BTreeMap::new(), live }
     }
 
     /// The show's timelines are these scenes, with their files: new ones are read, the others stay as they are here
@@ -88,6 +61,13 @@ impl Timelines {
             }
             self.timelines.insert(scene, running);
         }
+        self.show();
+    }
+
+    /// The sources show them as they are now, from their next frame on.
+    fn show(&self) {
+        let live = |running: &Running| LiveTimeline { timeline: running.timeline.clone(), transport: running.transport };
+        self.live.set(self.timelines.iter().map(|(scene, running)| (scene.clone(), live(running))).collect());
     }
 
     /// Which ones are on air now, as `on_air` says: one that comes on air is locked.
@@ -113,6 +93,7 @@ impl Timelines {
             TimelineCommand::Lock { locked } => running.unlocked = running.on_air && !locked,
             TimelineCommand::Edit { .. } => {}
         }
+        self.show();
         Ok(())
     }
 
@@ -134,6 +115,7 @@ impl Timelines {
             running.timeline = Arc::new(edited);
             running.revision += 1;
             self.store.save(&running.file, &running.timeline);
+            self.show();
         }
         Ok(())
     }
@@ -172,7 +154,7 @@ mod tests {
     /// The timelines "g/show" and "g/other", empty.
     fn timelines() -> (Timelines, Arc<MemoryTimelines>, SceneId) {
         let store = Arc::new(MemoryTimelines::default());
-        let mut timelines = Timelines::new(store.clone());
+        let mut timelines = Timelines::new(store.clone(), Default::default());
         timelines.set_scenes(["g/show", "g/other"].map(|id| (SceneId::from(id), PathBuf::from(id))).into_iter());
         (timelines, store, "g/show".into())
     }

@@ -1,0 +1,247 @@
+//! `TrackSource`: a track of a timeline as a `Source`, so that an ME cues, takes and mixes it like any scene. Every clip
+//! runs as a copy of its scene on a thread of its own, which no control surface reaches: the clip's look alone sets it.
+//! The clip after the ones shown is loaded ahead and waits at its first frame. A scene's time starts at 0 when its clip
+//! comes on, also in the middle of the clip (after a jump); it goes on while the timeline stands.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::SystemTime;
+
+use laterna_base_gl::{Gl, OffscreenGlContext, ShareGroup};
+use laterna_core::api::command::SceneId;
+use laterna_core::ports::{SourceKind, SourceLoader};
+use laterna_core::show::catalog::Catalog;
+use laterna_core::show::color_wheel::Harmony;
+use laterna_core::show::state::{for_source, Animations, RenderScale, State, Values};
+use laterna_core::show::timeline::{Clip, ClipId, ClipLook, Timeline, TrackTarget};
+use laterna_source::{Param, ParamKind, ParamValue, Source};
+
+use crate::clock::Tick;
+use crate::render::mixer::Mixer;
+use crate::show::beat::Beat;
+use crate::show::timelines::LiveTimelines;
+use super::link::{Status, AUDIO};
+use super::source_thread::{SourceSpec, SourceThread};
+
+/// What a track takes of the show.
+#[derive(Clone)]
+pub struct TrackParts {
+    pub catalog: Arc<Catalog>,
+    pub state: Arc<State>,
+    pub beat: Arc<Beat>,
+    pub timelines: Arc<LiveTimelines>,
+    /// loads the clips' scenes
+    pub loader: Arc<dyn SourceLoader>,
+}
+
+/// Loads the track `target` of the timeline `scene`, whatever file it is asked for.
+pub struct TrackLoader {
+    pub parts: TrackParts,
+    pub scene: SceneId,
+    pub target: TrackTarget,
+    /// the size it renders at
+    pub size: (i32, i32),
+}
+
+impl SourceLoader for TrackLoader {
+    fn find(&self, _dir: &Path) -> Option<PathBuf> {
+        None
+    }
+    fn kind(&self, _file: &Path) -> SourceKind {
+        SourceKind::Timeline
+    }
+    fn stamp(&self, _file: &Path) -> Option<SystemTime> {
+        None
+    }
+    fn load(&self, context: &OffscreenGlContext, _file: &Path) -> Result<Box<dyn Source>, String> {
+        Ok(Box::new(TrackSource {
+            gl: context.gl,
+            mixer: Mixer::new(&context.gl)?,
+            group: context.share_group(),
+            size: self.size,
+            parts: self.parts.clone(),
+            scene: self.scene.clone(),
+            target: self.target.clone(),
+            clips: BTreeMap::new(),
+            was_playing: false,
+            reported: BTreeSet::new(),
+            log: vec![],
+        }))
+    }
+}
+
+struct TrackSource {
+    gl: Gl,
+    mixer: Mixer,
+    group: ShareGroup,
+    size: (i32, i32),
+    parts: TrackParts,
+    scene: SceneId,
+    target: TrackTarget,
+    /// the clips shown and the next one
+    clips: BTreeMap<ClipId, RunningClip>,
+    was_playing: bool,
+    /// clips whose failure the log has already
+    reported: BTreeSet<ClipId>,
+    log: Vec<String>,
+}
+
+/// Play this close (seconds) after a clip's start: its scene starts again, instead of going on from where it was while the
+/// timeline stood.
+const AT_ITS_START: f64 = 0.1;
+
+/// The one who reads a clip's frames: its track.
+const READER: usize = 0;
+
+impl Source for TrackSource {
+    /// `time` is not used: where the timeline is, is the show clock's matter.
+    fn frame(&mut self, _time: f64, fbo: u32) {
+        let tick = self.parts.timelines.tick();
+        let Some(live) = self.parts.timelines.get(&self.scene) else { return self.draw(fbo, &[]) };
+        let position = live.transport.position(tick.seconds());
+        let playing = live.transport.playing();
+        let started = playing && !self.was_playing;
+        self.was_playing = playing;
+        let timeline = &*live.timeline;
+        let track = timeline.track(&self.target);
+        let shown = track.and_then(|track| track.at(position));
+        let next = track.and_then(|track| track.next(position));
+        let (clip, over) = (shown.map(|shown| shown.clip), shown.and_then(|shown| shown.over));
+        self.keep_only(&[clip, over, next]);
+        for clip in [clip, over, next].into_iter().flatten() {
+            self.load(clip, timeline);
+        }
+        for clip in [clip, over].into_iter().flatten() {
+            self.run(clip, timeline, position, started, tick);
+        }
+        let Some(shown) = shown else { return self.draw(fbo, &[]) };
+        if self.clips.get(&shown.clip.id).is_some_and(|running| running.source.status() == Status::Loading) {
+            // (after a jump) what was there stays until its picture is
+            return;
+        }
+        let level = shown.level as f32;
+        match shown.over {
+            Some(over) => self.draw(fbo, &[(over.id, 1.0 - level), (shown.clip.id, level)]),
+            None => self.draw(fbo, &[(shown.clip.id, level)]),
+        }
+    }
+
+    fn take_log(&mut self) -> Vec<String> {
+        std::mem::take(&mut self.log)
+    }
+}
+
+impl TrackSource {
+    /// Lets go of every clip that is none of `wanted`, or shows another scene than it did, or at another scale.
+    fn keep_only(&mut self, wanted: &[Option<&Clip>]) {
+        let per_frame = self.parts.state.per_frame();
+        self.clips.retain(|id, running| {
+            let clip = wanted.iter().flatten().find(|clip| clip.id == *id);
+            clip.is_some_and(|clip| clip.scene == running.scene && running.source.scale == per_frame.scale(clip.scene.as_str()))
+        });
+        self.reported.retain(|id| wanted.iter().flatten().any(|clip| clip.id == *id));
+    }
+
+    /// `clip`'s copy of its scene, loading, unless it is there; it waits at its first frame.
+    fn load(&mut self, clip: &Clip, timeline: &Timeline) {
+        if self.clips.contains_key(&clip.id) {
+            return;
+        }
+        let Some(scene) = self.parts.catalog.find(clip.scene.as_str()) else { return self.report(clip, "there is no such scene") };
+        let scale: RenderScale = self.parts.state.per_frame().scale(&scene.id);
+        let spec = SourceSpec { name: scene.id.clone(), file: scene.file, loader: self.parts.loader.clone(), size: self.size, scale, held: true };
+        match SourceThread::spawn(spec, self.group.clone()) {
+            Ok(source) => {
+                let mut running = RunningClip { scene: clip.scene.clone(), source, params: None, sent: Values::new(), animations: Animations::new(), harmony: None };
+                running.set(&self.parts, timeline.first_look(clip));
+                self.clips.insert(clip.id, running);
+            }
+            Err(e) => self.report(clip, &e),
+        }
+    }
+
+    /// `clip` is on: its scene as it is set at `position`, and its next frame. `started`: the timeline plays from now on.
+    fn run(&mut self, clip: &Clip, timeline: &Timeline, position: f64, started: bool, tick: Tick) {
+        let Some(running) = self.clips.get_mut(&clip.id) else { return };
+        if let Some(error) = running.source.error() {
+            return self.report(clip, &error);
+        }
+        if running.source.held() || (started && (0.0..AT_ITS_START).contains(&(position - clip.start))) {
+            running.source.start();
+        }
+        if running.params.is_none() && running.source.status() == Status::Ready {
+            running.params = Some(with_audio(running.source.params()));
+        }
+        if let Some(params) = &running.params {
+            let look = timeline.look(clip, params, position);
+            running.set(&self.parts, look);
+        }
+        running.source.tick(tick, self.parts.state.per_frame().cap(clip.scene.as_str()));
+    }
+
+    /// These clips' newest frames, added at their levels; none: transparent black.
+    fn draw(&self, fbo: u32, clips: &[(ClipId, f32)]) {
+        let running: Vec<(&RunningClip, f32)> = clips.iter().filter_map(|(id, level)| Some((self.clips.get(id)?, *level))).collect();
+        let layers: Vec<(u32, f32)> = running.iter().filter_map(|(clip, level)| Some((clip.source.acquire(&self.gl, READER)?, *level))).collect();
+        self.mixer.weighted_sum(&self.gl, fbo, self.size.0, self.size.1, &layers);
+        for (clip, _) in running {
+            clip.source.release(&self.gl, READER);
+        }
+    }
+
+    /// Says once why `clip` shows nothing.
+    fn report(&mut self, clip: &Clip, error: &str) {
+        if self.reported.insert(clip.id) {
+            self.log.push(format!("{} at {:.1} s: {}: {}", self.target.me, clip.start, clip.scene.as_str(), error));
+        }
+    }
+}
+
+impl Drop for TrackSource {
+    /// (its thread's context is current then)
+    fn drop(&mut self) {
+        self.mixer.delete(&self.gl);
+    }
+}
+
+/// A clip's copy of its scene, and how it is set.
+struct RunningClip {
+    scene: SceneId,
+    source: SourceThread,
+    /// its controls, once it loaded
+    params: Option<Vec<Param>>,
+    sent: Values,
+    animations: Animations,
+    harmony: Option<Harmony>,
+}
+
+impl RunningClip {
+    /// Sets the scene to `look`: what changed since the last one.
+    fn set(&mut self, parts: &TrackParts, look: ClipLook) {
+        for (name, value) in &look.values {
+            if self.sent.get(name) != Some(value) {
+                self.source.set_param(name, for_source(parts.catalog.root(), value.clone()));
+            }
+        }
+        if look.animations != self.animations {
+            // a value that no longer moves: as it is set
+            for name in self.animations.keys().filter(|name| !look.animations.contains_key(*name)) {
+                if let Some(value) = look.values.get(name) {
+                    self.source.set_param(name, for_source(parts.catalog.root(), value.clone()));
+                }
+            }
+            self.source.set_animations(&parts.beat, Arc::new(look.animations.clone().into_iter().collect()));
+        }
+        if look.harmony != self.harmony {
+            self.source.set_harmony(look.harmony);
+        }
+        (self.sent, self.animations, self.harmony) = (look.values, look.animations, look.harmony);
+    }
+}
+
+/// `params` after the control every scene has: how strongly the sound moves it.
+fn with_audio(params: Vec<Param>) -> Vec<Param> {
+    let audio = Param { name: AUDIO.into(), label: "audio".into(), kind: ParamKind::Float { min: Some(0.0), max: Some(2.0) }, default: ParamValue::Float(1.0) };
+    std::iter::once(audio).chain(params).collect()
+}

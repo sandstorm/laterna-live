@@ -77,7 +77,7 @@ impl Me {
         command
     }
 
-    /// A random background for automix: one with a PVW button on this ME, that automix may pick, none
+    /// A random background for automix: a scene (no timeline) with a PVW button on this ME, that automix may pick, none
     /// of the last few.
     /// `takes`: automix's takes so far, so that each pick is another draw.
     fn another_background(&mut self, takes: usize) -> Option<usize> {
@@ -87,7 +87,7 @@ impl Me {
         }
         let scenes = &self.show.scenes;
         let per_frame = &self.show.per_frame;
-        let mut choices: Vec<usize> = self.show.parts.state.read(|state| (0..scenes.len()).filter(|&index| per_frame.automix(&scenes[index].id).0 && state.visible(&self.name, Row::Pvw, &scenes[index].id)).collect());
+        let mut choices: Vec<usize> = self.show.parts.state.read(|state| (0..scenes.len()).filter(|&index| !self.show.parts.sources.is_timeline(&scenes[index])).filter(|&index| per_frame.automix(&scenes[index].id).0 && state.visible(&self.name, Row::Pvw, &scenes[index].id)).collect());
         while recent.len() > 4.min(choices.len().saturating_sub(1)) {
             recent.pop_front();
         }

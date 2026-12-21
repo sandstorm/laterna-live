@@ -4,7 +4,9 @@
 use std::sync::Arc;
 use std::time::Instant;
 
+use laterna_core::api::command::DskId;
 use laterna_core::show::state::RenderScale;
+use laterna_core::show::timeline::TrackTarget;
 
 use crate::source::registry::SourceRequest;
 use crate::source::{SourceThread, Status};
@@ -21,7 +23,12 @@ impl Me {
         let held = matches!(dest, Dest::RestartCopy | Dest::RestartCopyDsk(_));
         self.program.loading.retain(|(_, loading_for)| !loading_for.same_place(dest));
         let palette = self.show.per_frame.palette(self.name.as_str()).filter(|_| dest.colored() && !self.show.per_frame.is_key(&scene.id)).cloned();
-        let request = SourceRequest { scene: &scene, size: (self.width, self.height), scale: self.show.per_frame.scale(&scene.id), fresh, held, own: palette.is_some() };
+        let dsk = match dest {
+            Dest::Dsk(k) | Dest::RestartCopyDsk(k) => Some(DskId(k as u8)),
+            _ => None,
+        };
+        let target = TrackTarget { me: self.name.clone(), dsk };
+        let request = SourceRequest { target, scene: &scene, size: (self.width, self.height), scale: self.show.per_frame.scale(&scene.id), fresh, held, own: palette.is_some() };
         match self.show.parts.sources.source(request, self.gl.share_group()) {
             Ok(source) => {
                 if palette.is_some() {
@@ -195,9 +202,12 @@ impl Me {
         }
     }
 
-    /// The catalog index of the source's scene, if that restarts on take.
+    /// The catalog index of the source's scene, if that restarts on take (a timeline never does: it goes on).
     fn restarts_on_take(&self, source: &Option<Arc<SourceThread>>) -> Option<usize> {
         let index = self.index_of(&source.as_ref()?.name)?;
+        if self.show.parts.sources.is_timeline(&self.show.scenes[index]) {
+            return None;
+        }
         self.show.per_frame.auto_restart(&self.show.scenes[index], self.show.parts.catalog.groups()).0.then_some(index)
     }
 

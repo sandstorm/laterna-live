@@ -3,7 +3,6 @@
 use std::sync::Arc;
 
 use laterna_core::api::command::{InternalCommand, MeCommand, MeId, SceneId, ShowCommand, SceneCommand, TimelineCommand};
-use laterna_core::ports::SourceKind;
 use laterna_core::show::config::MeName;
 use laterna_core::show::palette::{KeepsColors, Palette};
 use laterna_core::show::settings::EditorReload;
@@ -96,8 +95,8 @@ impl Desk {
 
     /// The show's timelines as the catalog has them now.
     pub(super) fn find_timelines(&mut self) {
-        let (scenes, loader) = (self.show.catalog.scenes(), self.show.sources.loader());
-        let timelines = scenes.iter().filter(|scene| loader.kind(&scene.file) == SourceKind::Timeline);
+        let scenes = self.show.catalog.scenes();
+        let timelines = scenes.iter().filter(|scene| self.show.sources.is_timeline(scene));
         self.timelines.set_scenes(timelines.map(|scene| (SceneId(scene.id.clone()), scene.file.clone())));
     }
 

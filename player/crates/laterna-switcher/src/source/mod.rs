@@ -2,7 +2,7 @@
 //! loading or rendering a heavy scene stalls only that thread. The MEs `tick` their sources with the show clock; a
 //! source renders one frame per tick (skipping ticks it is too slow for), however many MEs of one size use it
 //! (`registry`), into a `frame_ring` the MEs read the newest frame of: one frame of latency, no waiting.
-//! `source_thread` is the MEs' handle, `link` what it shares with its `thread` (and `renderer`, `copy_out`).
+//! `source_thread` is the MEs' handle, `link` what it shares with its `thread` (and `renderer`, `copy_out`). `track` is a timeline's track as a source.
 
 mod catch;
 mod copy_out;
@@ -15,8 +15,12 @@ mod source_thread;
 #[cfg(test)]
 mod tests;
 mod thread;
+mod track;
+#[cfg(test)]
+mod track_tests;
 
 pub use catch::catch;
 pub use link::{Animations, Status, AUDIO};
 pub use orphans::join_orphans;
 pub use source_thread::{SourceSpec, SourceThread};
+pub use track::{TrackLoader, TrackParts};

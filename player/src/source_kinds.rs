@@ -64,6 +64,6 @@ pub fn open(ctx: &OffscreenGlContext, file: &str, env: Env) -> Result<Box<dyn So
         Kind::Cables => Box::new(Patch::load(ctx, file, None, CLOCK_BASE, env)?.0),
         Kind::Isf => Box::new(laterna_source_isf::Isf::load(ctx, path, env)?),
         Kind::Shadertoy => Box::new(laterna_source_shadertoy::load(ctx, path, env)?),
-        Kind::Timeline => return Err("a timeline: not shown yet".into()),
+        Kind::Timeline => return Err("a timeline: only the switcher plays it".into()),
     })
 }

@@ -16,7 +16,9 @@ use parking_lot::Mutex;
 
 use crate::show::beat::Beat;
 use crate::show::controls::Controls;
+use crate::show::timelines::LiveTimelines;
 use crate::source::registry::SourceRegistry;
+use crate::source::TrackParts;
 
 #[derive(Clone)]
 pub struct Show {
@@ -26,6 +28,8 @@ pub struct Show {
     pub costs: Arc<Costs>,
     pub controls: Arc<Controls>,
     pub beat: Arc<Beat>,
+    /// the timelines as they play (the command loop sets them)
+    pub timelines: Arc<LiveTimelines>,
     shaders: Arc<ShaderWatch>,
 }
 
@@ -37,7 +41,9 @@ impl Show {
         let beat = Arc::new(Beat::new(state.read(|state| state.beat().cloned()).unwrap_or_default()));
         let sources = Arc::new(SourceRegistry::new(loader));
         let controls = Controls::new(catalog.clone(), state.clone(), sources.clone(), beat.clone());
-        Ok(Show { catalog, state, sources, costs: Default::default(), controls, beat, shaders: Default::default() })
+        let timelines = Arc::new(LiveTimelines::default());
+        sources.play_timelines(TrackParts { catalog: catalog.clone(), state: state.clone(), beat: beat.clone(), timelines: timelines.clone(), loader: sources.loader().clone() });
+        Ok(Show { catalog, state, sources, costs: Default::default(), controls, beat, timelines, shaders: Default::default() })
     }
 
     /// What an ME gets of the show.
