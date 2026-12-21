@@ -1,0 +1,25 @@
+/* What waits because the show starts again for it */
+.apply-bar {
+  flex: 2;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-left: 10px;
+  border-left: 4px solid var(--light);
+}
+
+.apply-bar__changes {
+  flex: 1;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.apply-bar__button {
+  padding: 12px 18px;
+  font-weight: 700;
+}
+
+.apply-bar__button--apply {
+  background: var(--light);
+  color: #000;
+}

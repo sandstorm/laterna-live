@@ -12,7 +12,7 @@ use laterna_core::show::brightness::Brightness;
 use laterna_core::show::palette::KeepsColors;
 use laterna_core::show::config::MeName;
 use laterna_core::show::route::{first_window, Route};
-use laterna_core::show::settings::TransitionRate;
+use laterna_core::show::settings::{FullScreen, TransitionRate};
 use serde::Serialize;
 use ts_rs::TS;
 
@@ -41,6 +41,8 @@ pub struct Me {
     pub bank: BankId,
     /// its first window is open (false: closed, or it has none)
     pub window_open: bool,
+    /// its first window fills a display (also while it is closed)
+    pub window_full_screen: FullScreen,
     /// frames a second, measured
     pub measured_fps: f64,
     /// the ME stopped: why
@@ -127,6 +129,7 @@ impl Me {
             keeps_colors: snapshot.per_frame.keeps_colors(me.name.as_str()),
             bank: me.bank,
             window_open: first_window(&snapshot.outputs.routes, me.name.as_str()).is_some_and(|(route, _)| route.open),
+            window_full_screen: first_window(&snapshot.outputs.routes, me.name.as_str()).map_or(FullScreen(false), |(_, window)| window.full_screen),
             measured_fps: view.measured_fps,
             error: view.error.clone(),
             warnings: view.warnings.clone(),

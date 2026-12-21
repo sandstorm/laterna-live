@@ -1,6 +1,8 @@
 import { Disposable } from "../../../core/disposable/disposable.ts";
 import type { Show } from "../../../core/show/show.ts";
 import { html, morphChildren } from "../../../hosts/dom/dom.ts";
+import { SHOW } from "../../../hosts/window/window.ts";
+import { applyBar } from "../apply-bar/apply-bar.ts";
 import { CrucialChanges } from "../dialogs/crucial-changes.ts";
 import type { RoutingModel } from "../model/routing-model.ts";
 import "./show-screen.css";
@@ -11,7 +13,8 @@ const FRAME_RATES = [23.98, 24, 25, 29.97, 30, 50, 59.94, 60];
 export class ShowScreen {
   readonly #model: RoutingModel;
   readonly #changes: CrucialChanges;
-  readonly #frameRate = html<HTMLSelectElement>`<select class="routing__select" onchange=${() => void this.#chooseFrameRate()}></select>`;
+  readonly #frameRate = html<HTMLSelectElement>`<select class="routing__select" onchange=${() => this.#model.setFrameRate(Number(this.#frameRate.value))}></select>`;
+  readonly #apply = html`<div></div>`;
   readonly #message = html`<div class="show-screen__message" role="status"></div>`;
   readonly element: HTMLElement;
   readonly #subscription: Disposable;
@@ -20,15 +23,16 @@ export class ShowScreen {
     this.#model = model;
     this.element = html`<section class="show-screen">
       <label class="show-screen__row"><span class="show-screen__label">Frame rate</span>${this.#frameRate}</label>
+      ${this.#apply}
       ${this.#message}
     </section>`;
-    this.#changes = new CrucialChanges(model, show, this.element);
+    this.#changes = new CrucialChanges(model, show, { host: this.element, screen: SHOW });
     this.#subscription = model.onDidChange(() => this.#draw());
   }
 
   /** It is shown: takes what the show has. */
   start(): void {
-    void this.#model.load();
+    void this.#model.refresh();
   }
 
   /** Another screen is shown: no dialog over the page. */
@@ -45,6 +49,7 @@ export class ShowScreen {
     const { info, message } = this.#model;
     this.#message.textContent = message;
     this.#frameRate.disabled = !info;
+    morphChildren(this.#apply, applyBar(this.#model, this.#changes));
     if (info) this.#drawFrameRate();
   }
 
@@ -54,11 +59,5 @@ export class ShowScreen {
     const rates = [...new Set([...FRAME_RATES, now])].sort((a, b) => a - b);
     morphChildren(this.#frameRate, rates.map((rate) => html`<option value=${rate}>${rate} fps</option>`));
     this.#frameRate.value = String(now);
-  }
-
-  async #chooseFrameRate(): Promise<void> {
-    await this.#changes.setFrameRate(Number(this.#frameRate.value));
-    // (what the show has: the chosen rate, or the one before when it was cancelled)
-    this.#drawFrameRate();
   }
 }

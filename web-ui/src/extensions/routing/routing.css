@@ -36,6 +36,11 @@
   font-size: 14px;
 }
 
+/* (what waits for Apply has the room) */
+.routing__message:empty {
+  display: none;
+}
+
 .routing__bar-button {
   padding: 12px 18px;
   font-weight: 700;

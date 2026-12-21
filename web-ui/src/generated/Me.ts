@@ -6,6 +6,7 @@ import type { DisplayFit } from "./DisplayFit.ts";
 import type { DownOutput } from "./DownOutput.ts";
 import type { Dsk } from "./Dsk.ts";
 import type { FadeToBlack } from "./FadeToBlack.ts";
+import type { FullScreen } from "./FullScreen.ts";
 import type { GpuParts } from "./GpuParts.ts";
 import type { Health } from "./Health.ts";
 import type { KeepsColors } from "./KeepsColors.ts";
@@ -45,6 +46,10 @@ bank: BankId,
  * its first window is open (false: closed, or it has none)
  */
 windowOpen: boolean, 
+/**
+ * its first window fills a display (also while it is closed)
+ */
+windowFullScreen: FullScreen, 
 /**
  * frames a second, measured
  */

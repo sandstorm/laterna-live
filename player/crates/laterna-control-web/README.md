@@ -29,8 +29,8 @@ let tap = json!({"do": "tap"}); // the tempo
 
 and it shows what comes back, up to 30 times a second: the parts of the show's state that changed (`show`: scenes and
 arrangement; `controls`: only the scenes whose controls changed; `live`: the MEs with tally, timing and health, the beat;
-`timelines`; `sound`: the sound files beside each timeline, the sound outputs; `log`), the first time all of them. The screen Routing (`/setup`) says which ME, or the multiview, goes to which
-HDMI display, window, DeckLink card or Syphon server.
+`timelines`; `sound`: the sound files beside each timeline, the sound outputs; `log`), the first time all of them. The screen Routing (`/setup`) says which
+outputs (windows, DeckLink cards, Syphon servers) show which ME, or the multiview.
 
 ## Core Idea
 
@@ -82,7 +82,7 @@ let (url, _port) = start(config, handle)?;
   once the snapshot carries that id (`Snapshot::answers`), 60 s at most.
 - **The URL** to print: `http://<lan address>:<port>/?pin=…` (and the machine's `.local` name, which survives DHCP).
 - Errors in a command go back to that UI only (`{"ok": false, "error": …}`); it shows them. Of a list, none is sent
-  when one is wrong. What Routing sends that is no `Command` (a routing with its windows) is read in `messages`.
+  when one is wrong. What Routing sends that is no `Command` (a routing, with `restart` when the show may start again for it) is read in `messages`.
 
 ## Example: what a press on the page becomes
 

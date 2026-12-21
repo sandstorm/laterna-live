@@ -3,13 +3,14 @@ import { classes, html } from "../../../hosts/dom/dom.ts";
 import { nameField } from "../../../hosts/widgets/widgets.ts";
 import type { BoardContext } from "../board/board.ts";
 import { connectorsOf, deckLinkNotes, parseDeckLink } from "../model/outputs/decklink.ts";
-import { displayName, ownTitle, sourceName, titleOf } from "../model/outputs/names.ts";
-import { isFloating, outputKey, type OutputRoute } from "../model/outputs/output.ts";
-import { findOutput, freeDisplays, sameRoute } from "../model/plan/plan.ts";
+import { ownTitle, sourceName, titleOf } from "../model/outputs/names.ts";
+import { outputKey, type OutputRoute } from "../model/outputs/output.ts";
+import { findOutput, sameRoute } from "../model/plan/plan.ts";
 import type { RoutingModel } from "../model/routing-model.ts";
 import { sourceColor } from "../sources/source-color.ts";
 import { deckLinkMenus } from "./decklink-menus.ts";
 import { trimControl } from "./trim-control.ts";
+import { windowMenus } from "./window-menus.ts";
 import "./output-card.css";
 
 /** A tap inside the card that is not one on the card. */
@@ -32,14 +33,14 @@ export function outputCard(context: BoardContext, info: Outputs, route: OutputRo
   return html`<div class=${look} style=${{ "--source-color": sourceColor(info, route) }} data-output=${key} onclick=${() => model.toggleSelected(key)}>
     ${head(context, info, route)}
     ${down ? downBox(model, down) : null}
-    <div class="output-card__settings" onclick=${notOnTheCard}>${settings(model, info, route)}</div>
+    <div class="output-card__settings" onclick=${notOnTheCard}>${settings(context, info, route)}</div>
     ${route.multiview ? null : fading(model, route)}
     ${route.decklink === undefined ? null : deckLinkFacts(model, info, route)}
   </div>`;
 }
 
 /** What it is, what it shows, and its buttons. */
-function head({ model, testImage }: BoardContext, info: Outputs, route: OutputRoute): HTMLElement {
+function head({ model, changes, testImage }: BoardContext, info: Outputs, route: OutputRoute): HTMLElement {
   const key = outputKey(route);
   const { icon, what } = titleOf(route, info);
   const rename = (name: string) => model.change(key, { name: name || undefined });
@@ -56,17 +57,19 @@ function head({ model, testImage }: BoardContext, info: Outputs, route: OutputRo
   };
   const noMenu = (event: Event) => event.preventDefault();
   // (without windows there is nothing to open)
-  const canSwitch = !route.window || info.windows;
-  const noFade = route.ftb || route.multiview ? "" : " · no FTB";
+  const canSwitch = !route.window || info.windowMode === "windows";
+  // (one that is not on yet has nowhere to show it)
+  const canIdentify = findOutput(model.applied, key)?.open && !model.errorOf(key);
+  const noFade = route.ftb ? "" : " · no FTB";
   return html`<div class="output-card__row">
     <div class="output-card__icon">${icon}</div>
     <div class="output-card__title"><span onclick=${notOnTheCard}>${name}</span><small class="output-card__what">${what}</small></div>
     <span class="output-card__source"><span class="output-card__dot"></span>${sourceName(route, " · ")}${noFade}</span>
     <button class="output-card__button" onclick=${act(() => model.toggleSelected(key))}>${model.selected === key ? "tap a feed…" : "route"}</button>
-    <button class="output-card__button output-card__button--identify" title=${IDENTIFY_HINT} disabled=${!route.open || !!model.errorOf(key)}
+    <button class="output-card__button output-card__button--identify" title=${IDENTIFY_HINT} disabled=${!canIdentify}
       onpointerdown=${identify} onclick=${notOnTheCard} oncontextmenu=${noMenu}>IDENTIFY</button>
-    <button class="output-card__button output-card__button--remove" onclick=${act(() => model.remove(key))}>✕ remove</button>
-    ${canSwitch ? switchButton(!!route.open, act(() => model.switch(key, !route.open))) : null}
+    <button class="output-card__button output-card__button--remove" onclick=${act(() => void changes.remove(key))}>✕ remove</button>
+    ${canSwitch ? switchButton(!!route.open, act(() => void changes.switch(key, !route.open))) : null}
   </div>`;
 }
 
@@ -88,28 +91,9 @@ function downBox(model: RoutingModel, error: string): HTMLElement {
 }
 
 /** Its menus. */
-function settings(model: RoutingModel, info: Outputs, route: OutputRoute): HTMLElement[] {
-  const key = outputKey(route);
-  const menus = route.decklink === undefined ? [] : deckLinkMenus(model, info, { key, spec: parseDeckLink(route.decklink) });
-  if (route.window && info.windows) menus.push(displayMenu(model, info, route));
-  return menus;
-}
-
-/** Where a window goes: floating, or fullscreen on a display that no other output uses. */
-function displayMenu(model: RoutingModel, info: Outputs, route: OutputRoute): HTMLElement {
-  const key = outputKey(route);
-  const free = freeDisplays(model.draft, info, key);
-  // (one that is not connected now stays to be seen)
-  const isGone = !isFloating(route) && !info.displays[route.display!];
-  const displays = isGone ? [...free, route.display!] : free;
-  const choose = (event: Event) => {
-    const { value } = event.target as HTMLSelectElement;
-    model.change(key, { display: value === "" ? null : Number(value) });
-  };
-  return html`<select class="routing__select output-card__menu" onchange=${choose}>
-    <option value="" selected=${isFloating(route)}>Floating window</option>
-    ${displays.map((display) => html`<option value=${display} selected=${display === route.display}>${displayName(display, info)}</option>`)}
-  </select>`;
+function settings(context: BoardContext, info: Outputs, route: OutputRoute): HTMLElement[] {
+  if (route.decklink !== undefined) return deckLinkMenus(context.model, info, { key: outputKey(route), spec: parseDeckLink(route.decklink) });
+  return route.window && info.windowMode === "windows" ? windowMenus(context, info, route) : [];
 }
 
 function fading(model: RoutingModel, route: OutputRoute): HTMLElement {

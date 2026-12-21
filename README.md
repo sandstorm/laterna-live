@@ -41,7 +41,7 @@ flowchart LR
     Src1 --> PGM
     Src2 --> K
 
-    ME -- feed: program --> O1["Output: window / HDMI<br/>(LED wall)"]
+    ME -- feed: program --> O1["Output: window, full screen<br/>(LED wall)"]
     ME -- feed: clean --> O2["Output: Syphon"]
     ME -- feed: dsk1 --> O3["Output: DeckLink<br/>fill + key"]
 
@@ -56,8 +56,9 @@ flowchart LR
 - **ME**: a mix effect as on a vision mixer: a background on PGM, DSKs (downstream keys) over it, transitions, brightness.
 - **Feed**: a version of an ME's picture: `program` (all of it), `clean` (no DSKs), `dsk1`… (one DSK alone, on
   transparent), `dsks` (all DSKs).
-- **Output**: where a picture leaves the machine: a window on a display, a DeckLink card, a Syphon server. A
-  **route** in show.json says which feed of which ME an output shows.
+- **Output**: where a picture leaves the machine: a window (full screen on a display, or windowed), a DeckLink card, a Syphon
+  server. A **route** in show.json says what an output shows: a feed of an ME, or the **multiview** (every ME's program and
+  preview in one picture). Everything can go to any number of outputs.
 - **Command / Snapshot**: everything that operates the show (page, APC, editor, keys) sends commands and reads
   snapshots of its state.
 
@@ -183,19 +184,24 @@ Plug it in; the switcher finds it (and finds it again after a replug). It follow
 {"frameRate": 50,
  "groups": [{"name": "Wall", "folder": "led"}, {"name": "Lower thirds", "folder": "video", "autoRestart": true}],
  "mes": [
-   {"name": "LED",   "width": 768,  "height": 256,  "window": {"display": 1, "fullscreen": true}},
+   {"name": "LED",   "width": 768,  "height": 256},
    {"name": "STAGE", "width": 1920, "height": 1080, "dsks": 2}],
  "outputs": [
+   {"window": {"id": 1, "fullScreen": false, "keepAfloat": true}, "multiview": true, "name": "Desk"},
+   {"window": {"id": 2, "display": 1, "fullScreen": true}, "me": "LED", "feed": "program"},
    {"decklink": "0:1080p50:fill",    "me": "STAGE", "feed": "clean", "name": "Beamer"},
-   {"decklink": "1:1080p50:fillkey", "me": "STAGE", "feed": "dsks", "ftb": false}],
- "multiview": {"display": 2, "name": "Desk"}}
+   {"decklink": "1:1080p50:fillkey", "me": "STAGE", "feed": "dsks", "ftb": false},
+   {"decklink": "2:1080p50:fill", "multiview": true}]}
 ```
 
 The feeds are `program`, `clean` (without DSKs), `dsks` and `dsk1`, `dsk2`, …. An output is `decklink` (device,
 mode, `fill` | `key` | `fillkey`), `syphon` or `window`. `"trim": 0.8` dims one output (after the ME's
-brightness); `"name"` is what you call it (at most 60 characters).
-`multiview` is the multiview's window: fullscreen on a `display`, without one a floating window (as without
-`multiview`); `false`: no multiview. Use `laterna devices` to find devices.
+brightness); `"name"` is what you call it (at most 60 characters). `"multiview": true` instead of `me` and `feed` shows the
+multiview; an output whose size is another gets the picture scaled, with black bars.
+A window has an `id` of its own, a `display` (counted from 0; without one the main display), `fullScreen` (one per display) and
+`keepAfloat` (above all other windows, while it is not full screen). A show that says nothing of the multiview has it in a
+window that is kept afloat; `"multiview": false` for the show: none. Files from before (an ME's `"window"`, a `"multiview"` and `"alwaysOnTop"` of the show) are read as well, and written
+in this shape with the next change. Use `laterna devices` to find devices.
 
 ### state.json
 
@@ -218,9 +224,12 @@ rows); a key shows on the DSK rows and restarts on take (unless the scene's or i
 otherwise). The page message `{"look": {"scene": "<group>/<scene>", "look": {"role": "key"}}}` sets a scene's look while
 the show runs.
 
-**The Outputs page** changes all of this while the show runs: what each output shows, on or off, HDMI displays added and
-removed. At the top: the **show's frame rate**; DeckLink outputs (where the card has that mode) and HDMI displays follow it, an
-ME with a frame rate of its own does not. Every change is live at once and saved; **undo** takes it back. **IDENTIFY** (hold) flashes a test image on one output,
+**Setup › Routing** changes all of this: what each output shows, on or off, windows added (**+ Window**) and removed, each with its
+display, **Full screen** or **Windowed**, and **Keep afloat**. A change is live at once and saved; **undo** takes it back; one that takes
+something off air asks first. What the show has to **start again** for waits: the show's frame rate (Setup › Show; DeckLink outputs
+follow it where the card has that mode, an ME with a frame rate of its own does not), a DeckLink output added, removed, switched or
+in another mode, and the display of a full screen window. **Apply** asks, closes everything in order and starts the show anew (black
+for some seconds; if it does not start, all is as before); **Discard** forgets it. **IDENTIFY** (hold) flashes a test image on one output,
 **TEST IMAGE: ALL OUTPUTS** puts it on all, without flashing: its name, connection, ME and feed, size and frame rate over colour bars, with a line and a
 counter that run in step on every output. An ME's **settings** (name, size, keys, frame rate) apply
 at once: that ME starts again with them, its outputs, program and preview come back (keys off), the other MEs go on; if it
@@ -229,13 +238,13 @@ it goes back to the show.json before. An output that does not open
 (a card another program uses) is shown as down and tried again; the show runs without it. The log of the last runs is in
 `~/Library/Logs/laterna` (Linux: `~/.local/state/laterna`).
 
-**DeckLink setup…** on the Outputs page goes through the card step by step: every connector shows a test picture with its
+**DeckLink setup…** on the same screen goes through the card step by step: every connector shows a test picture with its
 name, you say what each monitor shows, then choose the format and fill or fill + key. At the end the new outputs go on air
 and into show.json. While it runs the show's DeckLink outputs are off; after a cancel, or when no page shows the wizard for
 three minutes, they come back as they were. `/setup?simulate` tries it with a made-up card.
 
-**HDMI on a Mac:** when an output goes fullscreen on a second display, that display is switched to 1920 × 1080 (no scaling)
-at the show's frame rate, and back when the output closes. `"keepDisplayMode": true` in show.json turns this off. The log
+**HDMI on a Mac:** when a window with an ME's picture fills a second display, that display is switched to 1920 × 1080 (no scaling)
+at the show's frame rate, and back when the window closes (for the multiview it keeps its mode). `"keepDisplayMode": true` in show.json turns this off. The log
 says which mode the display has; the control page warns if it does not fit the show. The main display and a laptop's own
 are never switched. The Mac does not sleep while the switcher runs.
 
@@ -271,9 +280,9 @@ mise run conformance          # → out/report/index.html
   (`source-cables`: cables rebuilt in Rust, engine, ops, shaders; `source-isf`; `source-shadertoy`), `laterna-core`
   (the show as data: config, scenes, state, routes; the `Command`s and `Snapshot` it is operated by; the ports for
   sources, outputs, storage and windows), `laterna-switcher` (the engine that plays it: the show clock, a thread per
-  source and per ME, the mixer, routing, the multiview picture), `store-folder`
+  source, per ME and for the multiview, the mixer, the outputs and their routing), `store-folder`
   (show.json, the scenes in the folder, `state.json`), the outputs `io-decklink` and `io-syphon`, and what operates the
-  switcher: `control-web` (the control and Outputs pages), `control-apc` (the APC Mini MK2), `control-editor` (the
+  switcher: `control-web` (the control page), `control-apc` (the APC Mini MK2), `control-editor` (the
   cables editor's backend). The `laterna` binary wires the source crates,
   outputs and control surfaces to laterna-switcher and runs the windows; `dev/laterna-render` is the development binary
   that renders frames for conformance, thumbnails and stills (source crates only).

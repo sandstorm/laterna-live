@@ -134,3 +134,10 @@
 .feed__tile {
   background: linear-gradient(135deg, #3b4a5c, #1b2330);
 }
+
+.source-card__error {
+  margin-top: 8px;
+  color: #ff6b63;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}

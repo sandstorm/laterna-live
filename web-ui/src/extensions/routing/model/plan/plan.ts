@@ -1,7 +1,7 @@
 import type { Outputs } from "../../../../generated/index.ts";
 import { sameJson } from "../../../../core/json/json.ts";
 import { deckLinkText, ownFrameRate, parseDeckLink } from "../outputs/decklink.ts";
-import { MULTIVIEW, outputKey, type OutputRoute, type Source } from "../outputs/output.ts";
+import { MULTIVIEW, asShown, filledDisplay, outputKey, sourceKey, type OutputRoute, type Source } from "../outputs/output.ts";
 
 /** A routing: the outputs with what each shows, and the show's frame rate. Never changed: a change makes another one. */
 export interface Plan {
@@ -15,11 +15,11 @@ export function findOutput(plan: Plan, key: string | null): OutputRoute | undefi
 }
 
 export function addOutput(plan: Plan, route: OutputRoute): Plan {
-  return { ...plan, routes: [...plan.routes, route] };
+  return { ...plan, routes: [...plan.routes, asShown(route)] };
 }
 
 export function changeOutput(plan: Plan, key: string, change: Partial<OutputRoute>): Plan {
-  return { ...plan, routes: plan.routes.map((route) => (outputKey(route) === key ? { ...route, ...change } : route)) };
+  return { ...plan, routes: plan.routes.map((route) => (outputKey(route) === key ? asShown({ ...route, ...change }) : route)) };
 }
 
 export function removeOutput(plan: Plan, key: string): Plan {
@@ -44,28 +44,29 @@ function atRate(route: OutputRoute, rate: number, info: Outputs): OutputRoute {
   return mode ? { ...route, decklink: deckLinkText({ ...spec, mode }) } : route;
 }
 
-/** Why `output` cannot show `source`; null: it can. */
-export function whyNot(plan: Plan, output: OutputRoute, source: Source): string | null {
-  if (!output.window) return source.multiview ? "the multiview goes to a display or a floating window, not to DeckLink or Syphon" : null;
-  const key = outputKey({ ...output, ...from(source) });
-  if (key === outputKey(output) || !findOutput(plan, key)) return null;
-  return source.multiview ? "the multiview has an output already (one display or floating window)" : `${source.me} has an HDMI output or a floating window already (one per ME)`;
-}
-
 /** What a route takes from its source. */
 export function from({ me, feed, multiview }: Source): Source {
   return { me, feed, multiview: multiview || undefined };
 }
 
-/** What a new window would show: the first ME that has none yet, then the multiview. */
-export function sourceWithoutWindow(plan: Plan, info: Outputs): Source | undefined {
+/** What a new window shows: the first ME's program that no window shows yet, then the multiview, then the first ME again. */
+export function sourceOfNewWindow({ routes }: Plan, info: Outputs): Source {
   const programs = info.mes.map(({ name }): Source => ({ me: name, feed: "program" }));
-  return [...programs, MULTIVIEW].find((source) => !findOutput(plan, outputKey({ window: true, ...source })));
+  const isShown = (source: Source) => routes.some((route) => route.window && sourceKey(route) === sourceKey(source));
+  return [...programs, MULTIVIEW].find((source) => !isShown(source)) ?? programs[0] ?? MULTIVIEW;
 }
 
-/** The displays no other output uses (`key`: the output that asks). */
-export function freeDisplays(plan: Plan, info: Outputs, key?: string): number[] {
-  const taken = plan.routes.filter((route) => route.window && route.open && outputKey(route) !== key).map(({ display }) => display);
+/** The first number no window has. */
+export function freeWindowId({ routes }: Plan): number {
+  let id = 1;
+  while (routes.some(({ window }) => window?.id === id)) id++;
+  return id;
+}
+
+/** The displays no open window but `key`'s fills, in any of `plans` (one that is to move leaves its display only with Apply). */
+export function freeDisplays(plans: readonly Plan[], info: Outputs, key?: string): number[] {
+  const others = plans.flatMap(({ routes }) => routes).filter((route) => route.open && outputKey(route) !== key);
+  const taken = others.map(filledDisplay);
   return info.displays.map((_, display) => display).filter((display) => !taken.includes(display));
 }
 

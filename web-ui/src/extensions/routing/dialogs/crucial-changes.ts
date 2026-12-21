@@ -1,42 +1,66 @@
 import type { Show } from "../../../core/show/show.ts";
-import type { MeEdit, Outputs, Reply, SetupMe } from "../../../generated/index.ts";
+import type { MeEdit, Outputs, OutputWindow, Reply, SetupMe } from "../../../generated/index.ts";
 import { getJson, postJson } from "../../../hosts/connection/connection.ts";
 import { confirmInterruption } from "../../../hosts/dialog/dialog.ts";
-import { frameRateInterruption, mesInterruption, type Situation } from "../model/mes/interruption.ts";
+import { applyInterruption, mesInterruption, offAirInterruption, type Situation } from "../model/mes/interruption.ts";
 import { onAirMes } from "../model/mes/on-air.ts";
 import { currentMes } from "../model/mes/me-edits.ts";
-import { withFrameRate, type Plan } from "../model/plan/plan.ts";
+import { sameJson } from "../../../core/json/json.ts";
+import { appliedPlan } from "../model/plan/applied.ts";
+import { changeOutput, removeOutput, type Plan } from "../model/plan/plan.ts";
 import { NOT_REACHABLE, type RoutingModel } from "../model/routing-model.ts";
 import { MeSettings } from "./me-settings.ts";
 
 /** How often a show that starts again is looked for, and how long that may take (ms). */
 const LOOK_MS = 700;
 const LONGEST_START_MS = 60_000;
-/** The page opens on this screen again when the restart loads it anew. */
-const HERE = "#routing";
 
 /** The changes that interrupt the show: each asks first, and nothing is sent before the answer. */
 export class CrucialChanges {
   readonly #model: RoutingModel;
   readonly #show: Show;
   readonly #host: HTMLElement;
+  readonly #screen: string;
 
-  /** `host`: where the dialogs are put. */
-  constructor(model: RoutingModel, show: Show, host: HTMLElement) {
+  /** `host`: where the dialogs are put; `screen`: the page opens on it again when a restart loads it anew. */
+  constructor(model: RoutingModel, show: Show, { host, screen }: { host: HTMLElement; screen: string }) {
     this.#model = model;
     this.#show = show;
     this.#host = host;
+    this.#screen = screen;
   }
 
-  async setFrameRate(rate: number): Promise<void> {
-    const { info, draft } = this.#model;
-    if (info && (await this.#mayRunAt(withFrameRate(draft, rate, info)))) this.#model.setFrameRate(rate);
+  /** What waits is applied, and the show starts again for it. */
+  async apply(): Promise<void> {
+    const situation = this.#situation();
+    const { draft } = this.#model;
+    if (!situation || !(await confirmInterruption(this.#host, applyInterruption(situation, draft)))) return;
+    const { restarts } = await this.#model.apply();
+    if (!restarts) return;
+    await this.#waitForStart(situation.info.run);
+    const { info } = this.#model;
+    if (info && sameJson(appliedPlan(info), situation.applied)) this.#model.say("the show did not start with this change: it is as before again");
   }
 
-  /** Back to before the last change; that may be another frame rate. */
+  async remove(key: string): Promise<void> {
+    if (await this.#mayBecome(removeOutput(this.#model.draft, key))) this.#model.remove(key);
+  }
+
+  async switch(key: string, open: boolean): Promise<void> {
+    if (await this.#mayBecome(changeOutput(this.#model.draft, key, { open }))) this.#model.switch(key, open);
+  }
+
+  /** The window with `key` is like this from now on. */
+  async changeWindow(key: string, window: OutputWindow): Promise<void> {
+    if (await this.#mayBecome(changeOutput(this.#model.draft, key, { window }))) this.#model.change(key, { window });
+    // (cancelled: its menus say again what it is)
+    else this.#model.redraw();
+  }
+
+  /** Back to before the last change. */
   async undo(): Promise<void> {
     const { undoPlan } = this.#model;
-    if (undoPlan && (await this.#mayRunAt(undoPlan))) this.#model.undo();
+    if (undoPlan && (await this.#mayBecome(undoPlan))) this.#model.undo();
   }
 
   /** The settings of `me`, or of a new one (null). */
@@ -52,11 +76,12 @@ export class CrucialChanges {
     for (const dialog of this.#host.querySelectorAll("dialog")) dialog.close();
   }
 
-  async #mayRunAt(next: Plan): Promise<boolean> {
+  /** Asks when that takes something off air. */
+  async #mayBecome(next: Plan): Promise<boolean> {
     const situation = this.#situation();
     if (!situation) return false;
-    if (next.frameRate === situation.applied.frameRate) return true;
-    return confirmInterruption(this.#host, frameRateInterruption(situation, next));
+    const interruption = offAirInterruption(situation, next);
+    return !interruption || confirmInterruption(this.#host, interruption);
   }
 
   /** These MEs from now on. The answer: done (true), cancelled (false), or why not. */
@@ -81,7 +106,7 @@ export class CrucialChanges {
   /** Until the show is there with another run than `run`; then the page goes on with that one. */
   async #waitForStart(run: number): Promise<void> {
     const address = location.pathname + location.search;
-    history.replaceState(null, "", address + HERE);
+    history.replaceState(null, "", `${address}#${this.#screen}`);
     const since = Date.now();
     const isAnother = async () => {
       const now = await getJson<Outputs>("/api/outputs").catch(() => null);
