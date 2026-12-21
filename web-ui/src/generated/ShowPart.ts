@@ -13,7 +13,7 @@ import type { WindowMode } from "./WindowMode.ts";
  */
 export type ShowPart = { build: string, 
 /**
- * what this start of the show says once ("Restarted after a crash at 21:14."); a page shows it when it first meets it
+ * what the start before this one left to say: that it was a restart after a crash, or an Apply or another show that did not start, and why
  */
 startNote: string | null, groups: Array<Group>, 
 /**

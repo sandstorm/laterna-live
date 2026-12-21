@@ -28,7 +28,7 @@ export function applyInterruption(situation: Situation, wanted: Plan): Interrupt
       ...changes,
       "Everything is closed in order and opened anew: every output of every ME is black for some seconds, and this page waits for it.",
       "Program and preview come back, all DSKs start off.",
-      "If the show does not start so, it goes back to how it is now.",
+      "If the show does not start so, it goes back to how it is now. An output that does not open stays black (OUTPUT DOWN).",
     ],
     onAir,
     confirm: "apply and restart",

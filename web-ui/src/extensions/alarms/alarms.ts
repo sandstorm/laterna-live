@@ -4,10 +4,14 @@ import { postJson } from "../../hosts/connection/connection.ts";
 import { html, morphChildren } from "../../hosts/dom/dom.ts";
 import type { Extension } from "../../hosts/extension-host/extension-host.ts";
 import type { AppWindow } from "../../hosts/window/window.ts";
-import { alarmLines, fadedToBlack, secondsToRetry, wrongRate } from "./model/alarms.ts";
+import { kept, keep } from "../../hosts/device-storage/device-storage.ts";
+import { alarmLines, fadedToBlack, secondsToRetry, startNoteKey, wrongRate } from "./model/alarms.ts";
 import "./alarms.css";
 
-/** What is wrong now (failed outputs, crashed scenes, no sound): red at the right of the top bar, how many and the first;
+/** Where this device keeps the start note it has seen. */
+const SEEN_NOTE = "alarms.seenStartNote";
+
+/** What is wrong now (failed outputs, crashed scenes, no sound, a change that did not start): red at the right of the top bar, how many and the first;
  *  all of it, and what helps, in its flyout. */
 export const alarms: Extension = {
   id: "alarms",
@@ -18,20 +22,25 @@ export const alarms: Extension = {
     const panel = html`<div class="alarm-panel"></div>`;
     const retry = new Retry(window, () => draw());
     const draw = () => {
-      const lines = alarmLines(show.state);
+      const lines = alarmLines(show.state, isNoteSeen(show));
       button.hidden = lines.length === 0;
       count.textContent = lines.length > 1 ? `${lines.length}` : "";
       first.textContent = lines[0] ?? "";
       if (!lines.length && panel.isConnected) window.closeFlyout();
-      morphChildren(panel, [html`<div>${lines.map((line) => html`<div class="alarm-panel__line">${line}</div>`)}</div>`, ...remedies(show, retry)]);
+      morphChildren(panel, [html`<div>${lines.map((line) => html`<div class="alarm-panel__line">${line}</div>`)}</div>`, ...remedies(show, retry, draw)]);
     };
     subscriptions.push(window.addTo("topbar", button, 90), show.onDidChange(["show", "live", "sound"], draw));
     draw();
   },
 };
 
-/** The buttons for it: fade up, make the frame rates fit, try failed outputs now (with the countdown). */
-function remedies(show: Show, retry: Retry): HTMLElement[] {
+function isNoteSeen(show: Show): boolean {
+  const key = startNoteKey(show.state);
+  return key === null || kept(SEEN_NOTE) === key;
+}
+
+/** The buttons for it: fade up, make the frame rates fit, try failed outputs now (with the countdown), the start note seen. */
+function remedies(show: Show, retry: Retry, draw: () => void): HTMLElement[] {
   const black = fadedToBlack(show.state);
   const rate = wrongRate(show.state);
   const seconds = secondsToRetry(show.state);
@@ -45,6 +54,10 @@ function remedies(show: Show, retry: Retry): HTMLElement[] {
       button(`show → ${rate.hz} fps`, 'until the switcher ends; for good: "frameRate" in show.json', () => show.send({ do: "showRate", me: rate.me })),
     ]),
     ...(seconds === null ? [] : [html`<span class="alarm-panel__countdown">${seconds > 0 ? `trying again in ${seconds} s` : "trying again now…"}</span>`, retryButton]),
+    ...(isNoteSeen(show) ? [] : [button("seen", "the start note goes", () => {
+      keep(SEEN_NOTE, startNoteKey(show.state));
+      draw();
+    })]),
   ];
 }
 

@@ -4,8 +4,6 @@ import { getJson } from "../../../hosts/connection/connection.ts";
 import { confirmInterruption } from "../../../hosts/dialog/dialog.ts";
 import { applyInterruption, offAirInterruption, type Situation } from "../model/mes/interruption.ts";
 import { onAirMes } from "../model/mes/on-air.ts";
-import { sameJson } from "../../../core/json/json.ts";
-import { appliedPlan } from "../model/plan/applied.ts";
 import { changeOutput, removeOutput, type Plan } from "../model/plan/plan.ts";
 import type { RoutingModel } from "../model/routing-model.ts";
 import { MeSettings } from "./me-settings.ts";
@@ -37,8 +35,9 @@ export class CrucialChanges {
     const { restarts } = await this.#model.apply();
     if (!restarts) return;
     await this.#waitForStart(situation.info.run);
-    const { info } = this.#model;
-    if (info && sameJson(appliedPlan(info), situation.applied)) this.#model.say("the show did not start with this change: it is as before again");
+    // (the page often loads anew first: the alarms say it on every screen)
+    const { startNote } = this.#show.state.show;
+    if (startNote) this.#model.say(startNote);
   }
 
   async remove(key: string): Promise<void> {

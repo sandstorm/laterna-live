@@ -25,7 +25,7 @@ pub struct Extra<'a> {
     pub images: &'a ImageLibrary,
     /// which UI this program serves (an open one loads itself again when it meets another)
     pub build: &'a str,
-    /// what this start says once (`ShowFolder::note`)
+    /// what the start before this one left to say: that it was a restart after a crash, or an Apply or another show that did not start, and why
     pub start_note: Option<String>,
 }
 
@@ -47,7 +47,7 @@ pub struct UiState {
 #[serde(rename_all = "camelCase")]
 pub struct ShowPart {
     pub build: String,
-    /// what this start of the show says once ("Restarted after a crash at 21:14."); a page shows it when it first meets it
+    /// what the start before this one left to say: that it was a restart after a crash, or an Apply or another show that did not start, and why
     pub start_note: Option<String>,
     pub groups: Vec<Group>,
     /// the scenes (one column each), in the catalog's order

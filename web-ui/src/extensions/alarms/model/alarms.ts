@@ -1,7 +1,8 @@
 import type { UiState } from "../../../generated/index.ts";
 
-/** What is wrong now, in lines; a fade to black and the DeckLink wizard first, the songs' outputs and the sound input last. */
-export function alarmLines(state: UiState): string[] {
+/** What is wrong now, in lines; a fade to black and the DeckLink wizard first, the songs' outputs and the sound input last, and
+ *  what the start before said (an Apply that did not start), until this device has seen it (`noteSeen`). */
+export function alarmLines(state: UiState, noteSeen = false): string[] {
   const { mes, beat } = state.live;
   const black = mes[fadedToBlack(state) ?? -1];
   const problems = mes.flatMap((me) => [...(me.error ? [`stopped: ${me.error}`] : []), ...me.warnings].map((problem) => `${me.name}: ${problem}`));
@@ -12,7 +13,13 @@ export function alarmLines(state: UiState): string[] {
     ...problems,
     ...state.sound.now.warnings,
     ...(deaf ? [`no sound from “${beat.input}”`] : []),
+    ...(state.show.startNote && !noteSeen ? [state.show.startNote] : []),
   ];
+}
+
+/** What tells the start note of this run apart from that of another, for "seen". */
+export function startNoteKey({ show }: UiState): string | null {
+  return show.startNote ? `${show.build}\n${show.startNote}` : null;
 }
 
 /** The ME that is black, or on its way there or back (null: none). */

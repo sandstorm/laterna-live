@@ -1877,8 +1877,24 @@ function withoutLineBreaks(text) {
   return text.replace(/>\n\s*/g, ">").replace(/\n\s*</g, "<").replace(/\n\s*/g, " ");
 }
 
+// src/hosts/device-storage/device-storage.ts
+function kept(key) {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+function keep(key, value) {
+  try {
+    if (value === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, value);
+  } catch {
+  }
+}
+
 // src/extensions/alarms/model/alarms.ts
-function alarmLines(state) {
+function alarmLines(state, noteSeen = false) {
   const { mes: mes2, beat: beat2 } = state.live;
   const black = mes2[fadedToBlack(state) ?? -1];
   const problems = mes2.flatMap((me) => [...me.error ? [`stopped: ${me.error}`] : [], ...me.warnings].map((problem) => `${me.name}: ${problem}`));
@@ -1888,8 +1904,13 @@ function alarmLines(state) {
     ...state.show.setupOffAir ? ["the DeckLink wizard is running (Routing): the DeckLink outputs are off air until it ends"] : [],
     ...problems,
     ...state.sound.now.warnings,
-    ...deaf ? [`no sound from “${beat2.input}”`] : []
+    ...deaf ? [`no sound from “${beat2.input}”`] : [],
+    ...state.show.startNote && !noteSeen ? [state.show.startNote] : []
   ];
+}
+function startNoteKey({ show: show2 }) {
+  return show2.startNote ? `${show2.build}
+${show2.startNote}` : null;
 }
 function fadedToBlack(state) {
   return indexOrNull(state.live.mes.findIndex((me) => me.fadeToBlack.on || me.fadeToBlack.level > 0));
@@ -1908,6 +1929,7 @@ function indexOrNull(index) {
 }
 
 // src/extensions/alarms/alarms.ts
+var SEEN_NOTE = "alarms.seenStartNote";
 var alarms = {
   id: "alarms",
   activate({ show: show2, window: window3, subscriptions }) {
@@ -1917,18 +1939,22 @@ var alarms = {
     const panel = html2`<div class="alarm-panel"></div>`;
     const retry = new Retry(window3, () => draw());
     const draw = () => {
-      const lines2 = alarmLines(show2.state);
+      const lines2 = alarmLines(show2.state, isNoteSeen(show2));
       button3.hidden = lines2.length === 0;
       count2.textContent = lines2.length > 1 ? `${lines2.length}` : "";
       first.textContent = lines2[0] ?? "";
       if (!lines2.length && panel.isConnected) window3.closeFlyout();
-      morphChildren(panel, [html2`<div>${lines2.map((line) => html2`<div class="alarm-panel__line">${line}</div>`)}</div>`, ...remedies(show2, retry)]);
+      morphChildren(panel, [html2`<div>${lines2.map((line) => html2`<div class="alarm-panel__line">${line}</div>`)}</div>`, ...remedies(show2, retry, draw)]);
     };
     subscriptions.push(window3.addTo("topbar", button3, 90), show2.onDidChange(["show", "live", "sound"], draw));
     draw();
   }
 };
-function remedies(show2, retry) {
+function isNoteSeen(show2) {
+  const key = startNoteKey(show2.state);
+  return key === null || kept(SEEN_NOTE) === key;
+}
+function remedies(show2, retry, draw) {
   const black = fadedToBlack(show2.state);
   const rate = wrongRate(show2.state);
   const seconds = secondsToRetry(show2.state);
@@ -1941,7 +1967,11 @@ function remedies(show2, retry) {
       button3(`display → ${rate.fps} Hz`, "the output display goes black for a moment", () => show2.send({ do: "displayRate", me: rate.me })),
       button3(`show → ${rate.hz} fps`, 'until the switcher ends; for good: "frameRate" in show.json', () => show2.send({ do: "showRate", me: rate.me }))
     ],
-    ...seconds === null ? [] : [html2`<span class="alarm-panel__countdown">${seconds > 0 ? `trying again in ${seconds} s` : "trying again now…"}</span>`, retryButton]
+    ...seconds === null ? [] : [html2`<span class="alarm-panel__countdown">${seconds > 0 ? `trying again in ${seconds} s` : "trying again now…"}</span>`, retryButton],
+    ...isNoteSeen(show2) ? [] : [button3("seen", "the start note goes", () => {
+      keep(SEEN_NOTE, startNoteKey(show2.state));
+      draw();
+    })]
   ];
 }
 var Retry = class {
@@ -2432,22 +2462,6 @@ function place(element, at) {
   const above = at.top - GAP - height;
   const lowest = innerHeight - MARGIN - height;
   element.style.top = `${below <= lowest ? below : above >= MARGIN ? above : Math.max(MARGIN, lowest)}px`;
-}
-
-// src/hosts/device-storage/device-storage.ts
-function kept(key) {
-  try {
-    return localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-function keep(key, value) {
-  try {
-    if (value === null) localStorage.removeItem(key);
-    else localStorage.setItem(key, value);
-  } catch {
-  }
 }
 
 // src/hosts/divider/divider.ts
@@ -5828,7 +5842,7 @@ function applyInterruption(situation, wanted) {
       ...changes,
       "Everything is closed in order and opened anew: every output of every ME is black for some seconds, and this page waits for it.",
       "Program and preview come back, all DSKs start off.",
-      "If the show does not start so, it goes back to how it is now."
+      "If the show does not start so, it goes back to how it is now. An output that does not open stays black (OUTPUT DOWN)."
     ],
     onAir,
     confirm: "apply and restart"
@@ -5875,48 +5889,6 @@ function list(names) {
 function onAirMes(mes2, { routes }) {
   const hasPicture = (me) => (me.program !== null || me.dsks.some(({ onAir }) => onAir)) && !me.fadeToBlack?.on;
   return mes2.filter((me) => hasPicture(me) && routes.some((route) => route.me === me.name && route.open)).map(({ name }) => name);
-}
-
-// src/extensions/routing/model/plan/applied.ts
-function appliedPlan(info) {
-  return { mes: currentMes(info), surfaces: info.surfaces, routes: info.routes.map(asShown), frameRate: info.frameRate };
-}
-function asApplied(plan) {
-  return { ...plan, mes: plan.mes.map((me) => ({ ...me, was: me.name })) };
-}
-function followShow(plan, before, now) {
-  const [old, shown3] = [onNamesOf(before, plan), onNamesOf(now, plan)];
-  const kept3 = shown3.routes.flatMap((route) => {
-    const was = findOutput(old, outputKey(route));
-    const planned = findOutput(plan, outputKey(route));
-    if (planned) return [followRoute(planned, was, route)];
-    return was || !(route.multiview || findMe(plan, route.me)) ? [] : [route];
-  });
-  const isNew = (route) => !findOutput(before, outputKey(route)) && !findOutput(now, outputKey(route));
-  const surfaces = followSurfaces(plan, old, shown3);
-  return {
-    mes: plan.mes,
-    surfaces,
-    routes: normalized([...kept3, ...plan.routes.filter(isNew)], surfaces),
-    frameRate: plan.frameRate === before.frameRate ? now.frameRate : plan.frameRate
-  };
-}
-function followSurfaces(plan, before, now) {
-  const kept3 = now.surfaces.flatMap((surface) => {
-    const [was, planned] = [findSurface(before, surface.id), findSurface(plan, surface.id)];
-    if (planned) return [was ? followed(planned, was, surface) : planned];
-    return was || !findMe(plan, surface.me) ? [] : [surface];
-  });
-  const isNew = ({ id }) => !findSurface(before, id) && !findSurface(now, id);
-  return [...kept3, ...plan.surfaces.filter(isNew)];
-}
-function followRoute(planned, was, now) {
-  return was ? followed(planned, was, now) : planned;
-}
-function followed(planned, was, now) {
-  const settings3 = Object.keys({ ...was, ...planned });
-  const changed = settings3.filter((setting) => !sameJson(planned[setting], was[setting]));
-  return { ...now, ...Object.fromEntries(changed.map((setting) => [setting, planned[setting]])) };
 }
 
 // src/extensions/routing/dialogs/me-settings.ts
@@ -6020,8 +5992,8 @@ var CrucialChanges = class {
     const { restarts } = await this.#model.apply();
     if (!restarts) return;
     await this.#waitForStart(situation.info.run);
-    const { info } = this.#model;
-    if (info && sameJson(appliedPlan(info), situation.applied)) this.#model.say("the show did not start with this change: it is as before again");
+    const { startNote } = this.#show.state.show;
+    if (startNote) this.#model.say(startNote);
   }
   async remove(key) {
     if (await this.#mayBecome(removeOutput(this.#model.draft, key))) this.#model.remove(key);
@@ -6076,6 +6048,48 @@ var CrucialChanges = class {
     this.#model.say("started again");
   }
 };
+
+// src/extensions/routing/model/plan/applied.ts
+function appliedPlan(info) {
+  return { mes: currentMes(info), surfaces: info.surfaces, routes: info.routes.map(asShown), frameRate: info.frameRate };
+}
+function asApplied(plan) {
+  return { ...plan, mes: plan.mes.map((me) => ({ ...me, was: me.name })) };
+}
+function followShow(plan, before, now) {
+  const [old, shown3] = [onNamesOf(before, plan), onNamesOf(now, plan)];
+  const kept3 = shown3.routes.flatMap((route) => {
+    const was = findOutput(old, outputKey(route));
+    const planned = findOutput(plan, outputKey(route));
+    if (planned) return [followRoute(planned, was, route)];
+    return was || !(route.multiview || findMe(plan, route.me)) ? [] : [route];
+  });
+  const isNew = (route) => !findOutput(before, outputKey(route)) && !findOutput(now, outputKey(route));
+  const surfaces = followSurfaces(plan, old, shown3);
+  return {
+    mes: plan.mes,
+    surfaces,
+    routes: normalized([...kept3, ...plan.routes.filter(isNew)], surfaces),
+    frameRate: plan.frameRate === before.frameRate ? now.frameRate : plan.frameRate
+  };
+}
+function followSurfaces(plan, before, now) {
+  const kept3 = now.surfaces.flatMap((surface) => {
+    const [was, planned] = [findSurface(before, surface.id), findSurface(plan, surface.id)];
+    if (planned) return [was ? followed(planned, was, surface) : planned];
+    return was || !findMe(plan, surface.me) ? [] : [surface];
+  });
+  const isNew = ({ id }) => !findSurface(before, id) && !findSurface(now, id);
+  return [...kept3, ...plan.surfaces.filter(isNew)];
+}
+function followRoute(planned, was, now) {
+  return was ? followed(planned, was, now) : planned;
+}
+function followed(planned, was, now) {
+  const settings3 = Object.keys({ ...was, ...planned });
+  const changed = settings3.filter((setting) => !sameJson(planned[setting], was[setting]));
+  return { ...now, ...Object.fromEntries(changed.map((setting) => [setting, planned[setting]])) };
+}
 
 // src/extensions/routing/model/adjustment-sender.ts
 var EVERY_MS = 150;
