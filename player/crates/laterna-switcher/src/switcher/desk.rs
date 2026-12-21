@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 use laterna_core::api::answer::Answers;
 use laterna_core::api::command::{Command, Inbound, MeId, OutputCommand, RouteAnswer, ShowCommand};
 use laterna_core::api::handle::CommandInbox;
-use laterna_core::show::settings::{ShowMode, WindowMode};
+use laterna_core::show::settings::{ShowMode, WindowMode, NOT_IN_SETUP_MODE};
 use parking_lot::Mutex;
 use laterna_core::show::config::ShowMes;
 
@@ -156,11 +156,12 @@ impl Desk {
 
     /// Setup mode is off: the command does nothing, and whoever waits for its answer hears why.
     fn refuse(&self, command: Command) {
-        let why = "not in setup mode: switch it on in Setup".to_string();
+        let why = NOT_IN_SETUP_MODE.to_string();
         match command {
             Command::Outputs(OutputCommand::Route { id, .. }) => record(&self.answers, |a| a.with_route(id, RouteAnswer { error: Some(why), ..Default::default() })),
             Command::Outputs(OutputCommand::Setup { id, .. }) => record(&self.answers, |a| a.with_setup(id, Err(why))),
             Command::Show(ShowCommand::Mes { id, .. }) => record(&self.answers, |a| a.with_mes(id, Err(why))),
+            Command::Show(ShowCommand::Groups { id, .. }) => record(&self.answers, |a| a.with_groups(id, Err(why))),
             // (a test image: asked for again and again)
             _ => {}
         }

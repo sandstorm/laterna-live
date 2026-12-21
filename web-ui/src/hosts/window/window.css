@@ -254,6 +254,15 @@ input[type=range]::-moz-range-thumb {
   flex-direction: column;
 }
 
+/* what holds for the whole show, one under the other */
+.window__show {
+  flex: 1;
+  min-height: 0;
+  padding: 8px 6px 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
 .window__message {
   flex: none;
   padding: 4px 0 8px;
@@ -303,7 +312,7 @@ input[type=range]::-moz-range-thumb {
   gap: 10px;
 }
 
-/* a screen that is only looked at (inert: nothing on it can be pressed, but its page still scrolls) */
-.window__screens > [inert] {
+/* the parts of a locked screen: only looked at */
+.window__screens > * > [inert] {
   opacity: .55;
 }

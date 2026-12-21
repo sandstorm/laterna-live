@@ -5,7 +5,7 @@ use parking_lot::Mutex;
 use serde_json::{Map, Value};
 
 use crate::ports::ConfigStore;
-use crate::show::config::{MeConfig, MeName, MeSpec, MultiviewWindow, ShowConfig, ShowMe, ShowMes};
+use crate::show::config::{Group, GroupEdit, MeConfig, MeName, MeSpec, MultiviewWindow, ShowConfig, ShowMe, ShowMes};
 use crate::show::route::Route;
 
 /// What a `MemoryConfig` was given to save.
@@ -23,7 +23,7 @@ pub struct Saved {
 /// outputs follow a new name), `saved` what was saved.
 pub struct MemoryConfig {
     config: Mutex<ShowConfig>,
-    /// the configuration before the last `save_mes`
+    /// the configuration before the last `save_mes` or `save_groups`
     before: Mutex<Option<ShowConfig>>,
     saved: Mutex<Saved>,
 }
@@ -74,6 +74,15 @@ impl ConfigStore for MemoryConfig {
         config.mes = edited;
         *self.before.lock() = Some(old);
         Ok(renamed)
+    }
+    fn save_groups(&self, edit: &GroupEdit) -> Result<(), String> {
+        let mut config = self.config.lock();
+        *self.before.lock() = Some(config.clone());
+        match edit {
+            GroupEdit::Add { name, folder } => config.groups.push(Group { name: name.clone(), folder: folder.into(), auto_restart: None }),
+            GroupEdit::Remove { folder } => config.groups.retain(|group| !group.folder.ends_with(folder)),
+        }
+        Ok(())
     }
     fn take_back(&self) -> Result<bool, String> {
         self.saved.lock().mes = None;

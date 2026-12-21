@@ -10,10 +10,13 @@ mod decklink;
 mod devices;
 mod display;
 mod logger;
+#[cfg(target_os = "macos")]
+mod menu;
 mod outputs;
 mod paths;
 mod restart;
 mod run_switcher;
+mod setup_folder;
 mod shell;
 mod show_folder;
 mod source_kinds;

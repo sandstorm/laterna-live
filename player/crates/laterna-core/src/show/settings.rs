@@ -27,6 +27,9 @@ pub enum Startup {
     Fresh,
 }
 
+/// Why a change of the installation is refused in `ShowMode::Show`.
+pub const NOT_IN_SETUP_MODE: &str = "not in setup mode: switch it on in Setup";
+
 /// Whether the installation may be changed: the routing, the surfaces, the show's settings, and test images on the
 /// outputs (`Command::needs_setup`). A show starts as a `Show`: a slip of the hand on any tablet changes none of it.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]

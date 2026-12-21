@@ -12,7 +12,8 @@ pub(super) struct Quit {
     /// Stop the main loop after this frame. Set by Q twice, the multiview window closed, `--seconds` over, Ctrl+C,
     /// the measuring run done, a relaunch, or a headless test run whose ME stopped.
     requested: bool,
-    /// After quitting, start the process again: the switcher asked for it (another number of MEs).
+    /// After quitting, start the process again: the switcher asked for it (another number of MEs), or another show was
+    /// opened.
     relaunch: bool,
     /// Why the run failed; the process exits with it. Set when the windows could not open, when an ME stopped in a
     /// headless run, or (a `--seconds` run) when an output was down. `None`: it did not fail.
@@ -56,7 +57,7 @@ impl Quit {
     /// Whether to stop now, before this frame's work: quitting was requested, a relaunch is due, `--seconds` since
     /// `started_at` are over, or Ctrl+C was pressed.
     pub(super) fn due(&mut self, started_at: Instant) -> bool {
-        if self.relaunch {
+        if self.relaunch || crate::restart::wants_another_show() {
             crate::restart::again();
             self.requested = true;
         }

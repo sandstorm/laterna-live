@@ -94,7 +94,8 @@ impl Desk {
     }
 
     fn new_timeline(&self, group: &str, name: &str) -> Result<(), String> {
-        let group = self.show.catalog.groups().iter().find(|other| other.name == group).ok_or_else(|| format!("no group {}", group))?;
+        let groups = self.show.catalog.groups();
+        let group = groups.iter().find(|other| other.name == group).ok_or_else(|| format!("no group {}", group))?;
         self.timelines.create(&group.folder, name)
     }
 
@@ -145,6 +146,10 @@ impl Desk {
             ShowCommand::Mes { id, mes } => {
                 let answer = self.set_mes(&mes);
                 record(&self.answers, |a| a.with_mes(id, answer));
+            }
+            ShowCommand::Groups { id, edit } => {
+                let answer = self.edit_groups(&edit);
+                record(&self.answers, |a| a.with_groups(id, answer));
             }
         }
     }

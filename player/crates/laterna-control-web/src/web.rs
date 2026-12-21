@@ -4,20 +4,25 @@
 use std::sync::Arc;
 
 use laterna_core::api::answer::RequestId;
-use laterna_core::api::command::{Command, OutputCommand, RouteAnswer, WizardRequest};
+use laterna_core::api::command::{Command, OutputCommand, RouteAnswer, ShowCommand, WizardRequest};
 use laterna_core::api::handle::SwitcherHandle;
 use laterna_core::api::snapshot::Snapshot;
+use laterna_core::show::config::GroupEdit;
 use parking_lot::Mutex;
 
+use crate::address::from_outside;
 use crate::ask;
 use crate::images::ImageLibrary;
 use crate::messages::{Reply, RoutingReply, RoutingRequest, ServerMessage};
-use crate::ui_state::{self, StateJson, WizardState};
+use crate::pairing::qr_code;
+use crate::ui_state::{self, ShowSetup, StateJson, WizardState};
 use crate::Config;
 
 /// What every request works with.
 pub(crate) struct Web {
     pub(crate) config: Config,
+    /// the port it listens on
+    pub(crate) port: u16,
     pub(crate) show: SwitcherHandle,
     pub(crate) images: ImageLibrary,
     /// the page with its socket's port and the PIN in it
@@ -71,6 +76,19 @@ impl Web {
             Ok(RouteAnswer { error: Some(e), partly, .. }) => RoutingReply { ok: false, error: Some(e), saved: None, partly: Some(partly) },
             Err(e) => failed(e),
         }
+    }
+
+    /// GET /api/show: the show's files and folders, the other shows, and how a tablet gets here.
+    pub(crate) fn show_setup(&self) -> ShowSetup {
+        let addresses = from_outside(&self.config.addr, self.port, &self.config.pin);
+        let code = addresses.first().and_then(|address| qr_code(address));
+        ui_state::show_setup(&self.show.snapshot(), &self.config.root, &*self.config.folder, addresses, code)
+    }
+
+    /// POST /api/show/groups: a folder of scenes added or taken out.
+    pub(crate) fn edit_groups(&self, edit: Result<GroupEdit, String>) -> Reply {
+        let ask_saved = |edit| ask::ask(&self.show, |id| Command::Show(ShowCommand::Groups { id, edit }), |s| s.answers.groups.as_ref());
+        Reply::of(edit.and_then(ask_saved).and_then(|(answer, _)| answer))
     }
 
     /// GET /api/setup: the DeckLink setup as it is; Setup is open (the setup ends when no surface shows it).

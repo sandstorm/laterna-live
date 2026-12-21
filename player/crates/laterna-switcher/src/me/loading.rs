@@ -208,7 +208,7 @@ impl Me {
         if self.show.parts.sources.is_timeline(&self.show.scenes[index]) {
             return None;
         }
-        self.show.per_frame.auto_restart(&self.show.scenes[index], self.show.parts.catalog.groups()).0.then_some(index)
+        self.show.per_frame.auto_restart(&self.show.scenes[index], &self.show.parts.catalog.groups()).0.then_some(index)
     }
 
     /// A scene whose render scale changed (setup, ⚙) is loaded again at that size where it is; a waiting fresh copy

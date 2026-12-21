@@ -8,11 +8,15 @@
 //!   POST /api/command a `Command` or a list of them, as on the socket (while that is down, and Setup)
 //!   GET|POST /api/outputs (a `RoutingRequest`), POST /api/retry, POST /api/mes (`MeEdit`s), GET|POST /api/setup (a
 //!                     `WizardRequest`: the DeckLink setup): Setup's; each POST waits for its answer in the snapshot (ask.rs)
+//!   GET  /api/show    the show's files and folders, the other shows, the QR code (Setup's screen "Show")
+//!   POST /api/show/groups (a `GroupEdit`)   a folder of scenes added or taken out
+//!   POST /api/show/find, /api/show/open (the folder as text): whether a show there would start; it instead of this one
 //!   /api/image?id=<scene>&f=<choice>, POST /api/upload?name=<file>: the images an image control can choose
 //!   /ui/<file>, /app.webmanifest, /icon-<n>.png   the page's script and style, the app (`app`)
 //!   anything else     the editor (/edit, /patch/...), if there is one
 //! ```
 
+use laterna_core::show::settings::{ShowMode, NOT_IN_SETUP_MODE};
 use laterna_core::api::command::{Command, ShowCommand};
 use tiny_http::{Method, Request, Response};
 
@@ -68,6 +72,16 @@ pub(crate) fn handle(mut request: Request, web: &Web) {
         }
         "/api/retry" if post => json_response(request, &web.retry()),
         "/api/mes" if post => save_mes(request, web),
+        "/api/show" if !post => json_response(request, &web.show_setup()),
+        "/api/show/groups" if post => {
+            let edit = read(&json_body(&mut request), "group");
+            json_response(request, &web.edit_groups(edit));
+        }
+        "/api/show/find" if post => {
+            let found = read::<String>(&json_body(&mut request), "folder").and_then(|folder| web.config.folder.find_show(&folder));
+            json_response(request, &ui_state::found_show(found));
+        }
+        "/api/show/open" if post => open_show(request, web),
         // the DeckLink wizard: what to show
         "/api/setup" if post => {
             let setup = read(&json_body(&mut request), "setup");
@@ -114,6 +128,18 @@ fn save_mes(mut request: Request, web: &Web) {
         mes_saved();
     }
     json_response(request, &Reply::of(saved));
+}
+
+/// POST /api/show/open: another show instead of this one, if it would start and setup mode is on. Answered first: opening it ends this server.
+fn open_show(mut request: Request, web: &Web) {
+    let folder = &web.config.folder;
+    let named = read::<String>(&json_body(&mut request), "folder");
+    let may_open = web.show.snapshot().mode == ShowMode::Setup;
+    let found = if may_open { named.and_then(|name| folder.find_show(&name)) } else { Err(NOT_IN_SETUP_MODE.into()) };
+    json_response(request, &Reply::of(found.as_ref().map(|_| ()).map_err(String::clone)));
+    if let Ok(show) = found {
+        folder.open_show(&show.folder);
+    }
 }
 
 /// The app's icon, a file under /ui/, else the editor (with the cookie set when it was opened with ?pin=).
