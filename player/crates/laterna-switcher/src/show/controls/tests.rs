@@ -106,6 +106,16 @@ fn controls_values_presets() {
     assert!((0.0..=1.0).contains(&level));
     assert_eq!(v["tint"].as_color().unwrap()[3], 0.5, "alpha kept");
     assert_eq!(v["on"], ParamValue::Bool(true), "bools stay");
+    // a pinned value stays as it is
+    controls.pin("video/02-glow", "tint", true);
+    let tint = v["tint"].clone();
+    for _ in 0..5 {
+        controls.randomize("video/02-glow");
+        assert_eq!(show.state.values("video/02-glow")["tint"], tint, "pinned");
+    }
+    controls.pin("video/02-glow", "tint", false);
+    controls.randomize("video/02-glow");
+    assert_ne!(show.state.values("video/02-glow")["tint"], tint, "not pinned any more");
 
     // kept in the state (the store writes it); a new arrangement keeps them
     show.state.set_arrangement(laterna_core::show::state::Arrangement::parse(&json!({"order": [], "buttons": {}})).unwrap());

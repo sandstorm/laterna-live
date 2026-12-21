@@ -265,8 +265,10 @@ pub enum SceneCommand {
     RecallPreset { slot: PresetSlot },
     /// every value back to its default
     Reset,
-    /// new floats, colours and points within their ranges
+    /// new floats, colours and points within their ranges (but those pinned)
     Randomize,
+    /// randomizing leaves the value as it is (true), or not
+    Pin { name: String, pinned: bool },
 }
 
 /// The show's outputs: routing, output windows, devices.

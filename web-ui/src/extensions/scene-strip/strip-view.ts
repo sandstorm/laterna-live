@@ -3,11 +3,14 @@ import { sortedJson } from "../../core/json/json.ts";
 import { hasFader, INTENSITY } from "../../core/params/params.ts";
 import { selectedScene } from "../../core/scenes/scenes.ts";
 import type { Show } from "../../core/show/show.ts";
-import type { Addition, Control, Controls } from "../../hosts/controls/controls.ts";
+import type { Addition, Control, ControlMenuItem, Controls } from "../../hosts/controls/controls.ts";
 import { html } from "../../hosts/dom/dom.ts";
 import { StripHead } from "./head/strip-head.ts";
 import { liveTarget } from "./live-target.ts";
 import "./scene-strip.css";
+
+/** Opens a control's menu at `anchor`. */
+export type OpenControlMenu = (anchor: HTMLElement, items: readonly ControlMenuItem[]) => void;
 
 /** The APC's faders that play the SEL scene; its last one is the brightness. */
 const APC_FADERS = 8;
@@ -23,9 +26,12 @@ export class StripView {
   #additions: Addition[] = [];
   #builtFrom = "";
 
-  constructor(show: Show, controls: Controls) {
+  readonly #openMenu: OpenControlMenu;
+
+  constructor(show: Show, controls: Controls, openMenu: OpenControlMenu) {
     this.#show = show;
     this.#controls = controls;
+    this.#openMenu = openMenu;
     this.#head = new StripHead(show);
     this.element.append(this.#head.element, this.#body);
   }
@@ -64,6 +70,7 @@ export class StripView {
       const extras = this.#controls.extrasOfControl(scene, param);
       const control = this.#controls.create(param, target, extras.map(({ element }) => element));
       if (!control) return [];
+      this.#withMenu(control.element, scene, param);
       this.#shown.push(control);
       this.#additions.push(...extras);
       return [control.element];
@@ -76,6 +83,17 @@ export class StripView {
     const isEmpty = !under.length && scene.params.every((param) => param.name === INTENSITY);
     this.#body.replaceChildren(html`<div class="controls scene-strip__controls">${faders}</div>`, ...under, ...(isEmpty ? [html`<p class="scene-strip__note">${whyEmpty(scene)}</p>`] : []));
     this.#head.showOthers(others);
+  }
+
+  /** A tap on the control's name opens its menu, if extensions put something in it. */
+  #withMenu(element: HTMLElement, scene: Scene, param: Param): void {
+    const name = element.querySelector<HTMLElement>(".control__name");
+    if (!name || !this.#controls.menuOf(scene, param).length) return;
+    name.classList.add("control__name--menu");
+    name.addEventListener("click", (event) => {
+      event.stopPropagation();
+      this.#openMenu(name, this.#controls.menuOf(scene, param));
+    });
   }
 
   /** Eight of the scene's faders are the APC's, while that plays this scene: the first, or the next while its Shift is

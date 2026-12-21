@@ -1,0 +1,21 @@
+/* A control's menu, opened by its name */
+.control-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 160px;
+  padding: 6px;
+}
+
+.control-menu__item {
+  min-height: 44px;
+  padding: 0 14px;
+  text-align: left;
+  font-weight: 700;
+}
+
+.control-menu__item--on {
+  background: var(--here);
+  color: #fff;
+  box-shadow: var(--tab);
+}

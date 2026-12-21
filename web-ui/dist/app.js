@@ -5302,6 +5302,31 @@ function playing({ show: show2, window: window3 }) {
   };
 }
 
+// src/extensions/pinning/pinning.ts
+var pinning = {
+  id: "pinning",
+  activate({ show: show2, controls, subscriptions }) {
+    subscriptions.push(
+      controls.registerControlMenu((scene, param) => {
+        if (!isRandomized(param)) return null;
+        const isOn2 = isPinned(show2, scene, param);
+        return { label: "Pin", isOn: isOn2, act: () => sendToScene(show2, scene.id, { do: "pin", name: param.name, pinned: !isOn2 }) };
+      }),
+      controls.registerControlExtra((scene, param) => isRandomized(param) ? pinMark(show2, scene, param) : null)
+    );
+  }
+};
+function isRandomized(param) {
+  return isRanged(param) || param.kind === "color" || param.kind === "point" && param.min !== null && param.max !== null;
+}
+function isPinned(show2, scene, param) {
+  return controlsOf(show2.state, scene.id).pinned?.includes(param.name) ?? false;
+}
+function pinMark(show2, scene, param) {
+  const element = html2`<span class="pin-mark" title="Pinned" hidden>📌</span>`;
+  return { element, sync: () => void (element.hidden = !isPinned(show2, scene, param)) };
+}
+
 // src/extensions/routing/model/outputs/decklink.ts
 var SIGNALS = {
   fill: "Fill (picture)",
@@ -7553,6 +7578,18 @@ var routing = {
   }
 };
 
+// src/extensions/scene-strip/control-menu.ts
+function controlMenu(items, close) {
+  const entry = ({ label, isOn: isOn2, act }) => {
+    const tap = () => {
+      act();
+      close();
+    };
+    return html2`<button class=${classes("control-menu__item", isOn2 && "control-menu__item--on")} aria-pressed=${String(isOn2)} onclick=${tap}>${label}</button>`;
+  };
+  return html2`<div class="control-menu">${items.map(entry)}</div>`;
+}
+
 // src/extensions/scene-strip/model/settings.ts
 var CAPS = [0, 30, 15, 10, 5, 2, 1];
 var RESOLUTIONS = [[1, "full"], [2, "half"], [4, "quarter"]];
@@ -7785,9 +7822,11 @@ var StripView = class {
   #shown = [];
   #additions = [];
   #builtFrom = "";
-  constructor(show2, controls) {
+  #openMenu;
+  constructor(show2, controls, openMenu) {
     this.#show = show2;
     this.#controls = controls;
+    this.#openMenu = openMenu;
     this.#head = new StripHead(show2);
     this.element.append(this.#head.element, this.#body);
   }
@@ -7823,6 +7862,7 @@ var StripView = class {
       const extras = this.#controls.extrasOfControl(scene, param);
       const control = this.#controls.create(param, target, extras.map(({ element }) => element));
       if (!control) return [];
+      this.#withMenu(control.element, scene, param);
       this.#shown.push(control);
       this.#additions.push(...extras);
       return [control.element];
@@ -7833,6 +7873,16 @@ var StripView = class {
     const isEmpty = !under.length && scene.params.every((param) => param.name === INTENSITY);
     this.#body.replaceChildren(html2`<div class="controls scene-strip__controls">${faders}</div>`, ...under, ...isEmpty ? [html2`<p class="scene-strip__note">${whyEmpty(scene)}</p>`] : []);
     this.#head.showOthers(others2);
+  }
+  /** A tap on the control's name opens its menu, if extensions put something in it. */
+  #withMenu(element, scene, param) {
+    const name = element.querySelector(".control__name");
+    if (!name || !this.#controls.menuOf(scene, param).length) return;
+    name.classList.add("control__name--menu");
+    name.addEventListener("click", (event) => {
+      event.stopPropagation();
+      this.#openMenu(name, this.#controls.menuOf(scene, param));
+    });
   }
   /** Eight of the scene's faders are the APC's, while that plays this scene: the first, or the next while its Shift is
    *  held. */
@@ -7858,7 +7908,10 @@ var sceneStrip = {
   id: "scene-strip",
   activate({ show: show2, window: window3, actions, controls, subscriptions }) {
     selectLast(show2);
-    const view = new StripView(show2, controls);
+    const view = new StripView(show2, controls, (anchor, items) => {
+      const flyout = window3.openFlyout(anchor, controlMenu(items, () => window3.closeFlyout()));
+      flyout?.place();
+    });
     const draw = () => {
       if (view.draw()) window3.fitRows();
     };
@@ -11019,6 +11072,7 @@ var extensions = [
   grid,
   sceneStrip,
   animations,
+  pinning,
   colors,
   images,
   mes,
@@ -11276,6 +11330,7 @@ var Controls = class {
   #kinds = /* @__PURE__ */ new Map();
   #controlExtras = /* @__PURE__ */ new Set();
   #sceneExtras = /* @__PURE__ */ new Set();
+  #menus = /* @__PURE__ */ new Set();
   #registered = new EventEmitter();
   #openPicker = () => {
   };
@@ -11298,6 +11353,13 @@ var Controls = class {
   }
   registerControlExtra(extra) {
     return this.#add(this.#controlExtras, extra);
+  }
+  registerControlMenu(menu3) {
+    return this.#add(this.#menus, menu3);
+  }
+  /** The entries of the menu the live control of `param` opens, as things are now (none: it opens none). */
+  menuOf(scene, param) {
+    return [...this.#menus].flatMap((menu3) => menu3(scene, param) ?? []);
   }
   registerSceneExtra(extra) {
     return this.#add(this.#sceneExtras, extra);

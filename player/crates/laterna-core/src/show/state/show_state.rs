@@ -74,7 +74,7 @@ impl Default for ShowState {
 }
 
 static NO_LOOK: SceneLook = SceneLook { role: Role::Background, name: None, auto_restart: None, automix: None, frame_rate_cap: None, render_scale: None };
-static NO_CONTROLS: SceneControls = SceneControls { values: BTreeMap::new(), harmony: None, animations: BTreeMap::new(), last_animations: BTreeMap::new(), presets: BTreeMap::new() };
+static NO_CONTROLS: SceneControls = SceneControls { values: BTreeMap::new(), harmony: None, animations: BTreeMap::new(), last_animations: BTreeMap::new(), presets: BTreeMap::new(), pinned: std::collections::BTreeSet::new() };
 
 impl ShowState {
     /// From JSON (a file, a test) of this version; what is not understood is left out (`lenient`, `cleaned`).

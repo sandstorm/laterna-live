@@ -17,7 +17,9 @@ function testStrip(more: Partial<Scene>) {
   state.show.selected = "g/s0";
   const show = new Show(state, { deliver: (commands) => sent.push(...commands), nextFrame: (run) => run() });
   const controls = new Controls();
-  return { show, controls, view: new StripView(show, controls), sent };
+  const opened: string[][] = [];
+  const view = new StripView(show, controls, (_, items) => opened.push(items.map(({ label }) => label)));
+  return { show, controls, view, sent, opened };
 }
 
 test("the faders alone under the scene, as on the APC; the other controls in the column at the right", () => {
@@ -68,4 +70,14 @@ test("reset goes to the scene that is shown", () => {
   view.draw();
   view.element.querySelector<HTMLElement>(".strip-head__reset")!.click();
   expect(sent).toEqual([{ scene: "g/s0", do: "reset" }]);
+});
+
+test("a tap on a control's name opens its menu, when there is something in it", () => {
+  const { view, controls, opened } = testStrip({ params: [speed, mirror] });
+  controls.registerControlMenu((_, param) => (param.name === "speed" ? { label: "Pin", isOn: false, act: () => {} } : null));
+  view.draw();
+  const name = (param: string) => view.element.querySelector<HTMLElement>(`[data-param="${param}"] .control__name`)!;
+  name("speed").click();
+  name("mirror").click();
+  expect(opened).toEqual([["Pin"]]);
 });

@@ -7,4 +7,4 @@ import type { PresetSlot } from "./PresetSlot.ts";
 /**
  * The controls of a scene (a SEL strip, faders).
  */
-export type SceneCommand = { "do": "setValue", name: string, value: ParamValue, } | { "do": "hue", name: string, pos: number, } | { "do": "setAnimation", name: string, animation: Animation | null, } | { "do": "cycleAnimation", name: string, } | { "do": "setHarmony", harmony: Harmony | null, } | { "do": "storePreset", slot: PresetSlot, } | { "do": "recallPreset", slot: PresetSlot, } | { "do": "reset" } | { "do": "randomize" };
+export type SceneCommand = { "do": "setValue", name: string, value: ParamValue, } | { "do": "hue", name: string, pos: number, } | { "do": "setAnimation", name: string, animation: Animation | null, } | { "do": "cycleAnimation", name: string, } | { "do": "setHarmony", harmony: Harmony | null, } | { "do": "storePreset", slot: PresetSlot, } | { "do": "recallPreset", slot: PresetSlot, } | { "do": "reset" } | { "do": "randomize" } | { "do": "pin", name: string, pinned: boolean, };

@@ -88,6 +88,7 @@ impl Desk {
             SceneCommand::RecallPreset { slot } => controls.recall_preset(id, slot.number()),
             SceneCommand::Reset => controls.reset(id),
             SceneCommand::Randomize => controls.randomize(id),
+            SceneCommand::Pin { name, pinned } => controls.pin(id, &name, pinned),
         }
     }
 

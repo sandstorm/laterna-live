@@ -102,9 +102,15 @@ impl Controls {
         }
     }
 
-    /// New values for the floats (with a range), colours (alpha kept) and points (with a range).
+    /// Randomizing leaves `name` as it is (`pinned`), or not.
+    pub fn pin(&self, id: &str, name: &str, pinned: bool) {
+        self.state.change(|state| state.clone().with_controls(id, |controls| controls.with_pinned(name, pinned)));
+    }
+
+    /// New values for the floats (with a range), colours (alpha kept) and points (with a range); not for those pinned.
     pub fn randomize(&self, id: &str) {
         let mut values = self.state.values(id);
+        let pinned = self.state.read(|state| state.controls(id).clone());
         let rnd = || {
             // xorshift64
             let mut state = self.rng.lock();
@@ -113,7 +119,7 @@ impl Controls {
             *state ^= *state << 17;
             (*state >> 11) as f64 / (1u64 << 53) as f64
         };
-        for param in self.own_params(id) {
+        for param in self.own_params(id).into_iter().filter(|param| !pinned.is_pinned(&param.name)) {
             let value = match &param.kind {
                 ParamKind::Float { min: Some(a), max: Some(b) } => ParamValue::Float(a + (b - a) * rnd()),
                 ParamKind::Color => {

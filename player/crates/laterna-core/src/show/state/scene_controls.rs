@@ -1,7 +1,7 @@
 //! `SceneControls`: one scene's control values (`ParamValue`), what moves them (`Animation`: the beat, the sound),
-//! what moved each last, and its presets (`Preset`).
+//! what moved each last, its presets (`Preset`), and which values the dice leave alone (pinned).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
@@ -39,6 +39,10 @@ pub struct SceneControls {
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     #[cfg_attr(feature = "ts", ts(as = "Option<BTreeMap<PresetSlot, Preset>>", optional))]
     pub(super) presets: BTreeMap<PresetSlot, Preset>,
+    /// the values that randomizing leaves as they are (a background colour that must stay)
+    #[serde(skip_serializing_if = "BTreeSet::is_empty")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<Vec<String>>", optional))]
+    pub(super) pinned: BTreeSet<String>,
 }
 
 /// A preset: every value, and what moved them, when it was stored.
@@ -98,6 +102,21 @@ impl SceneControls {
     /// With `old` kept as what moved `name` last in its mode.
     pub fn with_last_animation(mut self, name: &str, old: Animation) -> SceneControls {
         self.last_animations.entry(name.to_string()).or_default().insert(old.mode().to_string(), old);
+        self
+    }
+
+    /// Whether randomizing leaves `name` as it is.
+    pub fn is_pinned(&self, name: &str) -> bool {
+        self.pinned.contains(name)
+    }
+
+    /// `name` pinned (randomizing leaves it as it is), or not.
+    pub fn with_pinned(mut self, name: &str, pinned: bool) -> SceneControls {
+        if pinned {
+            self.pinned.insert(name.to_string());
+        } else {
+            self.pinned.remove(name);
+        }
         self
     }
 

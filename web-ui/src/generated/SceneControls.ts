@@ -30,4 +30,8 @@ lastAnimations?: { [key in string]: { [key in string]: Animation } },
 /**
  * the slots that hold something
  */
-presets?: { [key in PresetSlot]: Preset }, };
+presets?: { [key in PresetSlot]: Preset }, 
+/**
+ * the values that randomizing leaves as they are (a background colour that must stay)
+ */
+pinned?: Array<string>, };

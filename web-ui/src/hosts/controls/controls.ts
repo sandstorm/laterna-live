@@ -71,6 +71,15 @@ export type OpenColorPicker = (param: Param, target: ControlTarget, anchor: HTML
 
 /** Adds something to the live control of `param`, between its name and its input; null: nothing to this one. */
 export type ControlExtra = (scene: Scene, param: Param) => Addition | null;
+/** An entry of the menu a live control's name opens: on or off, and what a tap on it does. */
+export interface ControlMenuItem {
+  readonly label: string;
+  readonly isOn: boolean;
+  act(): void;
+}
+
+/** Adds an entry to the menu of the live control of `param`, as things are now; null: nothing for this one. */
+export type ControlMenu = (scene: Scene, param: Param) => ControlMenuItem | null;
 /** Adds something under the live controls of `scene` (what plays a timeline); null: nothing to this one. */
 export type SceneExtra = (scene: Scene) => Addition | null;
 
@@ -82,6 +91,7 @@ export class Controls {
   readonly #kinds = new Map<Param["kind"], ControlFactory>();
   readonly #controlExtras = new Set<ControlExtra>();
   readonly #sceneExtras = new Set<SceneExtra>();
+  readonly #menus = new Set<ControlMenu>();
   readonly #registered = new EventEmitter<void>();
   #openPicker: OpenColorPicker = () => {};
 
@@ -107,6 +117,15 @@ export class Controls {
 
   registerControlExtra(extra: ControlExtra): Disposable {
     return this.#add(this.#controlExtras, extra);
+  }
+
+  registerControlMenu(menu: ControlMenu): Disposable {
+    return this.#add(this.#menus, menu);
+  }
+
+  /** The entries of the menu the live control of `param` opens, as things are now (none: it opens none). */
+  menuOf(scene: Scene, param: Param): ControlMenuItem[] {
+    return [...this.#menus].flatMap((menu) => menu(scene, param) ?? []);
   }
 
   registerSceneExtra(extra: SceneExtra): Disposable {

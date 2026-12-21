@@ -2,6 +2,7 @@ import { selectedScene, selectScene } from "../../core/scenes/scenes.ts";
 import type { Show } from "../../core/show/show.ts";
 import { keep, kept } from "../../hosts/device-storage/device-storage.ts";
 import type { Extension } from "../../hosts/extension-host/extension-host.ts";
+import { controlMenu } from "./control-menu.ts";
 import { StripView } from "./strip-view.ts";
 
 /** What this device keeps the last selection under. */
@@ -15,7 +16,10 @@ export const sceneStrip: Extension = {
   id: "scene-strip",
   activate({ show, window, actions, controls, subscriptions }) {
     selectLast(show);
-    const view = new StripView(show, controls);
+    const view = new StripView(show, controls, (anchor, items) => {
+      const flyout = window.openFlyout(anchor, controlMenu(items, () => window.closeFlyout()));
+      flyout?.place();
+    });
     const draw = () => {
       if (view.draw()) window.fitRows();
     };

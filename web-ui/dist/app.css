@@ -2271,6 +2271,13 @@ input[type=range]::-moz-range-thumb {
   }
 }
 
+/* src/extensions/pinning/pinning.css */
+.pin-mark {
+  flex: none;
+  font-size: 12px;
+  line-height: 1;
+}
+
 /* src/extensions/routing/dialogs/me-settings.css */
 .me-settings__field {
   display: flex;
@@ -3162,6 +3169,26 @@ input.trim__slider::-moz-range-thumb {
   .surfaces__scroller {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* src/extensions/scene-strip/control-menu.css */
+.control-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 160px;
+  padding: 6px;
+}
+.control-menu__item {
+  min-height: 44px;
+  padding: 0 14px;
+  text-align: left;
+  font-weight: 700;
+}
+.control-menu__item--on {
+  background: var(--here);
+  color: #fff;
+  box-shadow: var(--tab);
 }
 
 /* src/extensions/scene-strip/head/scene-settings.css */
@@ -4696,6 +4723,11 @@ input.trim__slider::-moz-range-thumb {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.control__name--menu {
+  cursor: pointer;
+  text-decoration: underline dotted var(--dim);
+  text-underline-offset: 3px;
 }
 .control__value {
   color: var(--dim);

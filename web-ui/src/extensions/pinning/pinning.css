@@ -1,0 +1,6 @@
+/* In a pinned value's head: the dice leave it */
+.pin-mark {
+  flex: none;
+  font-size: 12px;
+  line-height: 1;
+}

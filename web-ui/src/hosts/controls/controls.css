@@ -50,6 +50,13 @@
   white-space: nowrap;
 }
 
+/* (it opens the control's menu) */
+.control__name--menu {
+  cursor: pointer;
+  text-decoration: underline dotted var(--dim);
+  text-underline-offset: 3px;
+}
+
 .control__value {
   color: var(--dim);
   font-variant-numeric: tabular-nums;
