@@ -11,7 +11,11 @@ import type { WindowMode } from "./WindowMode.ts";
 /**
  * What there is and how it is arranged: the scenes, the grid, the selection, the settings.
  */
-export type ShowPart = { build: string, groups: Array<Group>, 
+export type ShowPart = { build: string, 
+/**
+ * what this start of the show says once ("Restarted after a crash at 21:14."); a page shows it when it first meets it
+ */
+startNote: string | null, groups: Array<Group>, 
 /**
  * the scenes (one column each), in the catalog's order
  */

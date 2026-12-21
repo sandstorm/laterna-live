@@ -8728,6 +8728,22 @@ var SETTINGS = {
   with: (state, settings3) => ({ ...state, sound: { ...state.sound, settings: settings3 } })
 };
 
+// src/extensions/start-note/start-note.ts
+var KEPT4 = "cn-start-note";
+var startNote = {
+  id: "start-note",
+  activate({ show: show2, window: window3, subscriptions }) {
+    const say = () => {
+      const note = show2.state.show.startNote;
+      if (note === null || kept(KEPT4) === note) return;
+      keep(KEPT4, note);
+      window3.showMessage(note);
+    };
+    subscriptions.push(show2.onDidChange(["show"], say));
+    say();
+  }
+};
+
 // src/extensions/timeline/model/tracks/room.ts
 var ROUNDING = 1e-7;
 var NOTHING2 = 1e-3;
@@ -9417,11 +9433,11 @@ var Player = class {
 };
 
 // src/extensions/timeline/editor/view-state.ts
-var KEPT4 = "cn-timeline";
+var KEPT5 = "cn-timeline";
 var KEPT_LOCK = "cn-timeline-songs-locked";
 var ViewState = class {
   #changed = new EventEmitter();
-  #now = { scene: kept(KEPT4), clip: null, song: null, keyframe: null, showsLanes: false, pixelsPerSecond: 20, locksSongs: kept(KEPT_LOCK) !== null, snaps: true };
+  #now = { scene: kept(KEPT5), clip: null, song: null, keyframe: null, showsLanes: false, pixelsPerSecond: 20, locksSongs: kept(KEPT_LOCK) !== null, snaps: true };
   onDidChange = this.#changed.event;
   get now() {
     return this.#now;
@@ -9434,7 +9450,7 @@ var ViewState = class {
   }
   /** Opens the timeline of `scene`; `forGood`: also the next time the page is opened. */
   open(scene, forGood) {
-    if (forGood) keep(KEPT4, scene);
+    if (forGood) keep(KEPT5, scene);
     if (scene !== this.#now.scene) this.change({ scene, clip: null, song: null, keyframe: null });
   }
   lockSongs(locksSongs) {
@@ -11146,13 +11162,13 @@ function button2(label, hint, act) {
 }
 
 // src/extensions/timeline/screen/values-panel.ts
-var KEPT5 = "cn-timeline-values";
+var KEPT6 = "cn-timeline-values";
 var USUAL = 280;
 var LOWEST2 = 90;
 var ValuesPanel = class {
   element;
   divider;
-  #height = heightFrom(kept(KEPT5));
+  #height = heightFrom(kept(KEPT6));
   constructor(...strips) {
     this.element = html2`<div class="timelines__values">${strips}</div>`;
     this.divider = divider({
@@ -11167,7 +11183,7 @@ var ValuesPanel = class {
   #set(height) {
     this.#height = height < LOWEST2 ? 0 : height;
     this.#show();
-    keep(KEPT5, String(this.#height && this.element.offsetHeight));
+    keep(KEPT6, String(this.#height && this.element.offsetHeight));
   }
   #show() {
     this.element.style.height = `${this.#height}px`;
@@ -11434,7 +11450,8 @@ var extensions = [
   routing,
   showSetup,
   soundOutputs,
-  setupMode
+  setupMode,
+  startNote
 ];
 
 // src/hosts/actions/actions.ts

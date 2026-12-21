@@ -25,6 +25,8 @@ pub struct Extra<'a> {
     pub images: &'a ImageLibrary,
     /// which UI this program serves (an open one loads itself again when it meets another)
     pub build: &'a str,
+    /// what this start says once (`ShowFolder::note`)
+    pub start_note: Option<String>,
 }
 
 /// The whole show.
@@ -45,6 +47,8 @@ pub struct UiState {
 #[serde(rename_all = "camelCase")]
 pub struct ShowPart {
     pub build: String,
+    /// what this start of the show says once ("Restarted after a crash at 21:14."); a page shows it when it first meets it
+    pub start_note: Option<String>,
     pub groups: Vec<Group>,
     /// the scenes (one column each), in the catalog's order
     pub scenes: Vec<Scene>,
@@ -170,6 +174,7 @@ pub fn state(snapshot: &Snapshot, extra: &Extra) -> UiState {
 fn show(snapshot: &Snapshot, extra: &Extra) -> ShowPart {
     ShowPart {
         build: extra.build.to_string(),
+        start_note: extra.start_note.clone(),
         groups: snapshot.groups.iter().map(|group| Group { name: group.name.clone(), auto_restart: group.auto_restart }).collect(),
         scenes: snapshot.scenes.iter().zip(&snapshot.info).map(|(scene, info)| self::scene(snapshot, scene, info, extra)).collect(),
         arrangement: snapshot.state.arrangement().clone(),

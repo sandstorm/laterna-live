@@ -16,6 +16,8 @@ static AGAIN: AtomicBool = AtomicBool::new(false);
 static STARTED: AtomicBool = AtomicBool::new(false);
 /// Another show was asked for.
 static OPENING: Mutex<Option<Opening>> = Mutex::new(None);
+/// The show's folder (`show`).
+static RUNNING: Mutex<Option<PathBuf>> = Mutex::new(None);
 /// In the environment of a switcher that was started again: what does not start is taken back.
 const TRIAL: &str = "LATERNA_TRIAL_START";
 /// ... what the one after that says,
@@ -24,6 +26,8 @@ const NOTE: &str = "LATERNA_START_NOTE";
 const SHOW: &str = "LATERNA_SHOW";
 /// ... and the show to go back to when that one does not start.
 const SHOW_BEFORE: &str = "LATERNA_SHOW_BEFORE";
+/// ... in a start after a crash: what the crashed one wrote about it (supervisor/).
+const CRASH: &str = "LATERNA_CRASH";
 /// In the environment of every switcher this one became: the command line's settings of the show (--fps, --fresh) were
 /// for the first start, the ones in show.json count now.
 const STARTED_AGAIN: &str = "LATERNA_STARTED_AGAIN";
@@ -35,16 +39,32 @@ struct Opening {
 }
 
 /// The environment of the next start: what is set, what is not there any more.
-type Changes = Vec<(&'static str, Option<OsString>)>;
+pub type Changes = Vec<(&'static str, Option<OsString>)>;
 
 /// `run` ends now, to start again.
 pub fn again() {
     AGAIN.store(true, Ordering::Relaxed);
 }
 
-/// The show runs.
+/// The show runs (a supervisor starts it again after a crash).
 pub fn started() {
     STARTED.store(true, Ordering::Relaxed);
+    if let Some(dir) = RUNNING.lock().as_deref() {
+        crate::supervisor::show_runs(dir);
+    }
+}
+
+/// What the switcher before this one wrote about its crash (the supervisor started this one again).
+pub fn crash_before() -> Option<String> {
+    std::env::var(CRASH).ok()
+}
+
+/// The start after a crash: the show that ran (`show`; None: the one in the arguments) with what was on air, as after an
+/// Apply; `note` for the page, `report` for the log. A trial start that crashed is not tried again.
+pub fn after_crash(show: Option<PathBuf>, note: String, report: Option<String>) -> Changes {
+    let mut changes: Changes = vec![(STARTED_AGAIN, Some("1".into())), (TRIAL, None), (SHOW_BEFORE, None), (NOTE, Some(note.into())), (CRASH, report.map(Into::into))];
+    changes.extend(show.map(|show| (SHOW, Some(show.into()))));
+    changes
 }
 
 /// What the start before this one left to say.
@@ -59,7 +79,9 @@ pub fn started_again() -> bool {
 
 /// The show to run: the one opened in Setup, else `from_arguments`.
 pub fn show(from_arguments: PathBuf) -> PathBuf {
-    std::env::var_os(SHOW).map_or(from_arguments, PathBuf::from)
+    let dir = std::env::var_os(SHOW).map_or(from_arguments, PathBuf::from);
+    *RUNNING.lock() = Some(std::path::absolute(&dir).unwrap_or_else(|_| dir.clone()));
+    dir
 }
 
 /// The show in `show` instead of the one in `before` (both absolute): the main loop ends (`wants_another_show`).
@@ -94,7 +116,7 @@ fn start(changes: Changes) -> String {
     };
     let mut command = std::process::Command::new(exe);
     command.args(std::env::args_os().skip(1));
-    command.env(STARTED_AGAIN, "1");
+    command.env(STARTED_AGAIN, "1").env_remove(CRASH);
     for (name, value) in changes {
         match value {
             Some(value) => command.env(name, value),
@@ -150,6 +172,15 @@ mod tests {
         assert_eq!((value(&other, TRIAL), value(&other, NOTE)), (Some(Some("1".into())), Some(None)));
         let mes = next_start(None);
         assert_eq!((value(&mes, SHOW), value(&mes, SHOW_BEFORE)), (None, Some(None)), "the folder stays as it is");
+    }
+
+    /// After a crash: the show that ran, with what was on air (no --fresh), and no trial again.
+    #[test]
+    fn after_a_crash() {
+        let changes = after_crash(Some("/shows/b".into()), "Restarted after a crash at 21:14.".into(), Some("SIGSEGV".into()));
+        assert_eq!((value(&changes, SHOW), value(&changes, STARTED_AGAIN)), (Some(Some("/shows/b".into())), Some(Some("1".into()))));
+        assert_eq!((value(&changes, TRIAL), value(&changes, SHOW_BEFORE), value(&changes, CRASH)), (Some(None), Some(None), Some(Some("SIGSEGV".into()))));
+        assert_eq!(value(&after_crash(None, "x".into(), None), SHOW), None, "the arguments' show");
     }
 
     /// The show before is no trial: if that does not start either, the program ends and says why.

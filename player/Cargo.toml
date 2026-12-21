@@ -74,6 +74,7 @@ clap = { version = "4.6", features = ["derive"] } # the command line
 libc = "0.2" # signals: quitting on Ctrl-C (stop.rs)
 log = "0.4"
 fern = "0.7" # the log to stderr, a file and the last lines
+rustc-demangle = "0.1" # the names in a crash's stack (crash_report/), without allocating
 
 [profile.release]
 opt-level = 3

@@ -42,7 +42,7 @@ impl Web {
         if let Some((_, state)) = built.as_ref().filter(|(built_of, _)| Arc::ptr_eq(built_of, &snapshot)) {
             return state.clone();
         }
-        let extra = ui_state::Extra { editor: self.config.editor.is_some(), images: &self.images, build: &self.build };
+        let extra = ui_state::Extra { editor: self.config.editor.is_some(), images: &self.images, build: &self.build, start_note: self.config.folder.note() };
         let state = Arc::new(StateJson::of(&ui_state::state(&snapshot, &extra)));
         *built = Some((snapshot, state.clone()));
         state

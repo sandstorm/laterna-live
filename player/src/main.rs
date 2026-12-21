@@ -2,10 +2,12 @@
 //! browser or JavaScript engine. `laterna --help` lists the commands; renders for conformance, thumbnails and stills
 //! are made by the laterna-render binary (player/dev/laterna-render), diagnostics are cargo examples (examples/).
 //!
-//! This file parses the command line (cli.rs) and hands it to the switcher (run_switcher.rs) or `laterna devices`.
+//! This file parses the command line (cli.rs) and hands it to the switcher (run_switcher.rs) or `laterna devices`; a show
+//! runs in a process of its own, started again when it crashes (supervisor/, crash_report/).
 
 mod beat_listener;
 mod cli;
+mod crash_report;
 mod decklink;
 mod devices;
 mod display;
@@ -22,6 +24,7 @@ mod show_folder;
 mod source_kinds;
 mod source_loader;
 mod stop;
+mod supervisor;
 mod surfaces;
 mod terminal;
 mod thumbnails;
@@ -34,6 +37,12 @@ use run_switcher::measure_settings;
 
 fn main() {
     let cli = Cli::parse();
+    if supervisor::wanted(&cli) {
+        if let Some(code) = supervisor::run() {
+            std::process::exit(code);
+        }
+    }
+    crash_report::install();
     let result = match cli.command {
         Some(Command::Measure(m)) => {
             let settings = measure_settings(m.each, m.only, m.out);

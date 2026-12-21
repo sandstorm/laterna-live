@@ -60,6 +60,9 @@ fn run_show(root: PathBuf, config: Option<Arc<dyn ConfigStore>>, f: &SwitcherArg
     if let Some(file) = &surfaces.log {
         log::info!("log: {}", file.display());
     }
+    if let Some(crash) = restart::crash_before() {
+        log::error!("the show crashed and was started again: {}", crash);
+    }
     let show = show_folder::open(root, show_config.groups, AutoRestart(f.auto_restart), env)?;
     let flags = ShowFlags::of(f, restart::started_again() && config.is_some());
     let frame_rate = flags.fps.or(show_config.frame_rate).unwrap_or(FrameRate::per_second(60));

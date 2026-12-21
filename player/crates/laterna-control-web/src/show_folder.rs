@@ -19,7 +19,7 @@ pub trait ShowFolder: Send + Sync {
     fn sound_files(&self, folder: &Path) -> Option<Vec<String>>;
     /// The show in `folder` (as `find_show` gives it) from now on: this one ends, every output closes.
     fn open_show(&self, folder: &Path);
-    /// Why the last change of the show was taken back, if it was: said once more on the page.
+    /// What this start says once on the page: why the last change of the show was taken back, or that it restarted after a crash.
     fn note(&self) -> Option<String>;
 }
 

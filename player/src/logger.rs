@@ -71,5 +71,7 @@ fn open() -> Option<(File, PathBuf)> {
     for k in (0..KEPT).rev() {
         let _ = std::fs::rename(name(k), name(k + 1));
     }
-    Some((File::create(name(0)).ok()?, name(0)))
+    let file = File::create(name(0)).ok()?;
+    crate::crash_report::also_to_log(std::os::fd::AsRawFd::as_raw_fd(&file));
+    Some((file, name(0)))
 }

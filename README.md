@@ -85,6 +85,7 @@ laterna --help                      # all flags (put the show folder first)
 - **The top bar:** Laterna's sign (the menu), the screens **Live**, **Timelines** and **Setup** (with **Scenes**, **Routing** and **Show** under it), the **ME** button (every ME's program and preview, how
   it plays), sound and tempo. A small chevron on a button means: a tap opens its settings, and changes nothing yet.
 - **What is wrong now** (a failed output, a crashed patch, no sound) shows red at the right of the top bar; a tap shows all of it and what helps.
+- **A crash** of the program (not of a patch) starts it again at once, with the same show and what was on air (a change of the last few seconds may be lost); the page says *Restarted after a crash at 21:14.*, the log which thread crashed and its stack. A program that crashes a fourth time within a minute stays ended.
 - **Colours:** red is on air, green comes with the next take (a key on air with a dashed line goes with it), blue is the
   selected column. What is switched on or chosen is grey with a light edge.
 - **PVW / PGM / CUT / AUTO** work as on an ATEM. CUT and AUTO act when pressed, not when let go. One column per patch, in eight banks of 8 to 16 columns: swipe, or ▶ ◀. The controller turns along.

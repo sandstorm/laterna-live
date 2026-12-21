@@ -5,7 +5,7 @@ export function testState(): UiState {
   const scenes = Array.from({ length: 8 }, (_, k) => testScene(`g/s${k}`));
   return {
     show: {
-      build: "b", groups: [{ name: "g" }], scenes, arrangement: { order: [], buttons: {}, banks: {} }, selected: null, activeMe: 0,
+      build: "b", startNote: null, groups: [{ name: "g" }], scenes, arrangement: { order: [], buttons: {}, banks: {} }, selected: null, activeMe: 0,
       editor: false, setupOffAir: false, mode: "setup", editorReload: "preview", windowMode: "windows",
     },
     controls: {},

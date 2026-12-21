@@ -134,7 +134,7 @@ fn busy_show() -> Snapshot {
 #[test]
 fn state_lists_mes_and_tally() {
     let images = ImageLibrary::new(std::env::temp_dir().join("cn-no-such-show"));
-    let x = Extra { editor: true, images: &images, build: "b" };
+    let x = Extra { editor: true, images: &images, build: "b", start_note: None };
     let v = serde_json::to_value(state(&busy_show(), &x)).unwrap();
     assert_eq!(v["live"]["mes"][0]["program"]["scene"], "led/a b");
     assert_eq!(v["live"]["mes"][0]["retryIn"], json!({"after": 3}), "whole seconds, rounded up");
@@ -170,7 +170,7 @@ fn a_timeline_and_what_is_in_it() {
     let view = laterna_core::api::timeline_view::TimelineView { scene: "led/show".into(), timeline: Arc::new(timeline), revision: 4, refused: 2, playing: true, fading_out: true, position: 12.5, on_air: true, locked: true, error: None };
     let show = Snapshot { timelines: vec![view], ..busy_show() };
     let images = ImageLibrary::new(std::env::temp_dir().join("cn-no-such-show"));
-    let v = serde_json::to_value(state(&show, &Extra { editor: true, images: &images, build: "b" })).unwrap();
+    let v = serde_json::to_value(state(&show, &Extra { editor: true, images: &images, build: "b", start_note: None })).unwrap();
     assert_eq!(v["timelines"], json!([{"scene": "led/show", "revision": 4, "refused": 2, "playing": true, "fadingOut": true, "position": 12.5, "onAir": true, "locked": true, "error": null}]));
     let content = serde_json::to_value(timeline_content(&show, "led/show").unwrap()).unwrap();
     assert_eq!((&content["revision"], &content["timeline"]["tracks"][0]["clips"][0]["scene"]), (&json!(4), &json!("led/c")));
@@ -245,7 +245,7 @@ fn health_of_the_scene_on_air() {
 /// The state's JSON of `show`.
 fn state_json(show: &Snapshot) -> StateJson {
     let images = ImageLibrary::new(std::env::temp_dir().join("cn-no-such-show"));
-    StateJson::of(&state(show, &Extra { editor: true, images: &images, build: "b" }))
+    StateJson::of(&state(show, &Extra { editor: true, images: &images, build: "b", start_note: None }))
 }
 
 /// What a page that has `before` gets of `now`, as it reads it (null: no message).

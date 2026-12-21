@@ -19,6 +19,7 @@ import { setupMode } from "./extensions/setup-mode/setup-mode.ts";
 import { showMenu } from "./extensions/show-menu/show-menu.ts";
 import { showSetup } from "./extensions/show-setup/show-setup.ts";
 import { soundOutputs } from "./extensions/sound-outputs/sound-outputs.ts";
+import { startNote } from "./extensions/start-note/start-note.ts";
 import { timeline } from "./extensions/timeline/timeline.ts";
 import { transition } from "./extensions/transition/transition.ts";
 import type { Extension } from "./hosts/extension-host/extension-host.ts";
@@ -48,4 +49,5 @@ export const extensions: readonly Extension[] = [
   showSetup,
   soundOutputs,
   setupMode,
+  startNote,
 ];
