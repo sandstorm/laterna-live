@@ -54,15 +54,13 @@ impl Op for TextureColorPick {
                     }
                     (g.BindFramebuffer)(laterna_base_gl::FRAMEBUFFER, self.fb);
                     (g.FramebufferTexture2D)(laterna_base_gl::FRAMEBUFFER, laterna_base_gl::COLOR_ATTACHMENT0, laterna_base_gl::TEXTURE_2D, t.tex, 0);
-                    if float {
-                        let mut f = [0f32; 4];
-                        (g.ReadPixels)(x, y, 1, 1, laterna_base_gl::RGBA, laterna_base_gl::FLOAT, f.as_mut_ptr() as *mut _);
-                        px = f.map(|v| v as f64);
-                    } else {
-                        let mut u = [0u8; 4];
-                        (g.ReadPixels)(x, y, 1, 1, laterna_base_gl::RGBA, laterna_base_gl::UNSIGNED_BYTE, u.as_mut_ptr() as *mut _);
-                        px = u.map(|v| v as f64 / 255.0);
-                    }
+                }
+                if float {
+                    let pixel = g.read_float_pixels([x, y, 1, 1]);
+                    px = std::array::from_fn(|k| pixel[k] as f64);
+                } else {
+                    let pixel = g.read_pixels([x, y, 1, 1]);
+                    px = std::array::from_fn(|k| pixel[k] as f64 / 255.0);
                 }
                 e.cgl.rebind_framebuffer();
             }

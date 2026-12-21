@@ -100,7 +100,9 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
   frame number once per frame (laterna-render: frame k at `FrameTime(k, 60/1)`, bit for bit `k as f64 / 60.0`).
   Measurements (stage times, costs, drops) are `Duration`s; milliseconds only where they are shown.
 - A display's mode changes only while no ME presents to a window (`Switcher::release_windows`, `OutputWindows::while_released`): else the
-  main thread and the MEs can wait for each other for ever (the beach ball of 2026-12-21, on a change of the show's frame rate).
+  main thread and the MEs can wait for each other for ever.
+- Pixels come back to the CPU only through `Gl::read_pixels` and `pack::Readback` (laterna-base-gl `read.rs`): a plain glReadPixels into memory or
+  glMapBufferRange can hang every thread on ANGLE / Metal while another context has work it has not sent (the hangs of 2026-12-21).
 - Shader programs are cached by source; uniforms are re-sent when a program changes owner (`uniform_owner`).
   After `Mesh::new` reset `e.cgl.state.vao = 0`.
 - Textures from images/canvas are uploaded flipped (UNPACK_FLIP_Y) unless the op sets flip; canvas uploads with

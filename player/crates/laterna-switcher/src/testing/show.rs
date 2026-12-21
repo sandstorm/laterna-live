@@ -65,16 +65,16 @@ pub fn wait_ready(source: &SourceThread) {
 pub fn read_pixel(gl: &OffscreenGlContext, source: &SourceThread, reader: usize, (x, y): (i32, i32)) -> [u8; 4] {
     let g = &gl.gl;
     let tex = source.acquire(g, reader).expect("a frame");
-    let mut px = [0u8; 4];
+    let px;
     unsafe {
         let mut fbo = 0;
         (g.GenFramebuffers)(1, &mut fbo);
         (g.BindFramebuffer)(gl::FRAMEBUFFER, fbo);
         (g.FramebufferTexture2D)(gl::FRAMEBUFFER, gl::COLOR_ATTACHMENT0, gl::TEXTURE_2D, tex, 0);
-        (g.ReadPixels)(x, y, 1, 1, gl::RGBA, gl::UNSIGNED_BYTE, px.as_mut_ptr() as *mut _);
+        px = g.read_pixels([x, y, 1, 1]);
         (g.BindFramebuffer)(gl::FRAMEBUFFER, 0);
         (g.DeleteFramebuffers)(1, &fbo);
     }
     source.release(g, reader);
-    px
+    [px[0], px[1], px[2], px[3]]
 }

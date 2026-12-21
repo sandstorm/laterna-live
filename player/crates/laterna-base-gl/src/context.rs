@@ -6,8 +6,8 @@ use std::ffi::{c_int, c_uint, c_void};
 use crate::dl::cstr;
 use crate::egl::{Egl, NativeDisplay};
 use crate::{
-    Gl, GLuint, COLOR_ATTACHMENT0, DEPTH24_STENCIL8, DEPTH_STENCIL_ATTACHMENT, FRAMEBUFFER, FRAMEBUFFER_COMPLETE, PACK_ALIGNMENT,
-    RENDERBUFFER, RGBA, RGBA8, UNSIGNED_BYTE,
+    Gl, GLuint, COLOR_ATTACHMENT0, DEPTH24_STENCIL8, DEPTH_STENCIL_ATTACHMENT, FRAMEBUFFER, FRAMEBUFFER_COMPLETE,
+    RENDERBUFFER, RGBA8,
 };
 
 /// A GL ES 3 context with an offscreen RGBA8 + depth framebuffer of a fixed size.
@@ -95,12 +95,8 @@ impl OffscreenGlContext {
     /// Reads framebuffer `fbo` (this context's size) as RGBA, top row first.
     pub fn read_rgba_from(&self, fbo: GLuint) -> Vec<u8> {
         let (w, h) = (self.width as usize, self.height as usize);
-        let mut px = vec![0u8; w * h * 4];
-        unsafe {
-            (self.gl.BindFramebuffer)(FRAMEBUFFER, fbo);
-            (self.gl.PixelStorei)(PACK_ALIGNMENT, 1);
-            (self.gl.ReadPixels)(0, 0, self.width, self.height, RGBA, UNSIGNED_BYTE, px.as_mut_ptr() as *mut c_void);
-        }
+        unsafe { (self.gl.BindFramebuffer)(FRAMEBUFFER, fbo) };
+        let px = self.gl.read_pixels([0, 0, self.width, self.height]);
         // GL's rows go bottom up
         let mut flipped = vec![0u8; px.len()];
         for y in 0..h {

@@ -7,7 +7,7 @@
 //! (limited range, Rec. 709; Rec. 601 for SD), the same bytes as the CPU conversion in the tests.
 //!
 //! `Packer` (packer.rs) runs the shader (shader.rs) with the GL state it changes saved and restored (saved_state.rs);
-//! `Readback` (readback.rs) hands the bytes out a few frames later without waiting for the GPU.
+//! `Readback` (readback.rs) hands the bytes out two frames later.
 
 mod packer;
 mod readback;

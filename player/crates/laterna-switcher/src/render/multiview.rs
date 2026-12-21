@@ -224,13 +224,9 @@ impl Multiview {
     pub fn read_rgba(&self, ctx: &OffscreenGlContext) -> Vec<u8> {
         let (mw, mh) = self.size();
         let g = &ctx.gl;
-        let mut px = vec![0u8; (mw * mh * 4) as usize];
-        unsafe {
-            (g.BindFramebuffer)(gl::FRAMEBUFFER, self.fbo());
-            (g.PixelStorei)(gl::PACK_ALIGNMENT, 1);
-            (g.ReadPixels)(0, 0, mw, mh, gl::RGBA, gl::UNSIGNED_BYTE, px.as_mut_ptr() as *mut std::ffi::c_void);
-            (g.BindFramebuffer)(gl::FRAMEBUFFER, ctx.fbo);
-        }
+        unsafe { (g.BindFramebuffer)(gl::FRAMEBUFFER, self.fbo()) };
+        let px = g.read_pixels([0, 0, mw, mh]);
+        unsafe { (g.BindFramebuffer)(gl::FRAMEBUFFER, ctx.fbo) };
         px.chunks((mw * 4) as usize).rev().flatten().copied().collect()
     }
 
