@@ -139,6 +139,8 @@ pub enum InternalCommand {
     Displays(Vec<String>),
     /// what a hardware control surface shows (the multiview shows it too)
     Surface(SurfaceView),
+    /// a sound file came into a timeline's folder
+    SongAdded,
     /// a scene was saved (the editor): reloaded where it runs
     SceneSaved(SceneId),
     /// a source parameter of the scene set live in the running copies, not kept (the editor: "port/<op>/<port>")

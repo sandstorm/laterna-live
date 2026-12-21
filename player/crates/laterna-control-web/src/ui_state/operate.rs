@@ -1,4 +1,4 @@
-//! The state of the show as a page has it, in five parts. What changes by itself is apart from what stays until somebody
+//! The state of the show as a page has it, in six parts. What changes by itself is apart from what stays until somebody
 //! changes it: a page gets again what has changed (`parts`).
 
 use std::collections::BTreeMap;
@@ -13,6 +13,7 @@ use ts_rs::TS;
 
 use super::me::Me;
 use super::ms;
+use super::sound::{sound, SoundPart};
 use super::timeline::TimelineState;
 use crate::images::ImageLibrary;
 
@@ -33,6 +34,7 @@ pub struct UiState {
     pub controls: ControlsPart,
     pub live: LivePart,
     pub timelines: TimelinesPart,
+    pub sound: SoundPart,
     pub log: LogPart,
 }
 
@@ -159,6 +161,7 @@ pub fn state(snapshot: &Snapshot, extra: &Extra) -> UiState {
         controls: ControlsPart(snapshot.scenes.iter().map(|scene| (SceneId(scene.id.clone()), snapshot.state.controls(&scene.id).clone())).collect()),
         live: live(snapshot),
         timelines: TimelinesPart(snapshot.timelines.iter().map(TimelineState::of).collect()),
+        sound: sound(snapshot),
         log: LogPart(snapshot.log.clone()),
     }
 }

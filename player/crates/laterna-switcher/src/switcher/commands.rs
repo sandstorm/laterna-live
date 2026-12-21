@@ -115,6 +115,11 @@ impl Desk {
         let scenes = self.show.catalog.scenes();
         let timelines = scenes.iter().filter(|scene| self.show.sources.is_timeline(scene));
         self.timelines.set_scenes(timelines.map(|scene| (SceneId(scene.id.clone()), scene.file.clone())));
+        self.find_songs();
+    }
+
+    /// The sound files beside them as they are now.
+    fn find_songs(&self) {
         self.show.songs.set_files(self.timelines.songs());
     }
 
@@ -163,6 +168,7 @@ impl Desk {
             InternalCommand::WindowShown(MeId(i), open) => self.window_shown(i, open),
             InternalCommand::Displays(displays) => self.operator.displays = displays,
             InternalCommand::Surface(surface) => self.operator.surface = surface,
+            InternalCommand::SongAdded => self.find_songs(),
             InternalCommand::SceneSaved(id) => self.route_saved(id.as_str()),
             InternalCommand::Live { scene, param, value } => {
                 // live in the scene's copies on every ME (on program only when saves reload it too)

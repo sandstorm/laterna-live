@@ -1,0 +1,73 @@
+//! The songs of the timelines and where they are heard: the sound files beside each timeline (their waveforms only when
+//! asked for: GET /api/song/peaks), the show's sound outputs, this computer's devices.
+
+use std::collections::BTreeMap;
+
+use laterna_core::api::command::SceneId;
+use laterna_core::api::snapshot::Snapshot;
+use laterna_core::api::song_view::{SongFacts, SongFileState, SongFileView, SongTempo, SoundView};
+use laterna_core::show::state::SoundOutputs;
+use serde::Serialize;
+use ts_rs::TS;
+
+#[derive(Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct SoundPart {
+    /// where songs are heard, as set
+    pub settings: SoundOutputs,
+    /// the devices there are, the one that is open, what is not heard and why
+    pub now: SoundView,
+    /// per timeline the sound files beside it
+    pub songs: BTreeMap<SceneId, Vec<SongFile>>,
+}
+
+/// A sound file in a timeline's folder.
+#[derive(Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct SongFile {
+    /// its name in the timeline's folder
+    pub file: String,
+    /// why it cannot be played
+    pub error: Option<String>,
+    /// seconds (null: it is not read yet)
+    pub seconds: Option<f64>,
+    pub channels: usize,
+    /// its tempo is still looked for
+    pub looking: bool,
+    /// null: no clear beat, or none found yet
+    pub beat: Option<FoundBeat>,
+}
+
+/// A song's beat as found in its sound.
+#[derive(Serialize, TS)]
+pub struct FoundBeat {
+    pub bpm: f64,
+    /// seconds in the file of its first bar's first beat
+    pub first: f64,
+}
+
+pub(super) fn sound(snapshot: &Snapshot) -> SoundPart {
+    let mut songs: BTreeMap<SceneId, Vec<SongFile>> = BTreeMap::new();
+    for view in snapshot.songs.iter() {
+        songs.entry(view.scene.clone()).or_default().push(song_file(view));
+    }
+    SoundPart { settings: snapshot.state.sound(), now: snapshot.sound.clone(), songs }
+}
+
+fn song_file(view: &SongFileView) -> SongFile {
+    let unread = SongFile { file: view.file.clone(), error: None, seconds: None, channels: 0, looking: true, beat: None };
+    match &view.state {
+        SongFileState::Waiting => unread,
+        SongFileState::Failed(error) => SongFile { error: Some(error.clone()), looking: false, ..unread },
+        SongFileState::Ready(facts) => {
+            let beat = if let SongTempo::Found { bpm, first } = facts.tempo { Some(FoundBeat { bpm, first }) } else { None };
+            SongFile { seconds: Some(facts.seconds), channels: facts.channels, looking: facts.tempo == SongTempo::Looking, beat, ..unread }
+        }
+    }
+}
+
+/// The waveform of the sound file `file` beside the timeline `scene` (None: there is none, or it is not read yet).
+pub fn song_facts<'a>(snapshot: &'a Snapshot, scene: &str, file: &str) -> Option<&'a SongFacts> {
+    let view = snapshot.songs.iter().find(|view| view.scene.as_str() == scene && view.file == file)?;
+    if let SongFileState::Ready(facts) = &view.state { Some(facts) } else { None }
+}

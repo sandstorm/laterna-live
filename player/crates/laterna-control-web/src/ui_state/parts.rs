@@ -10,6 +10,7 @@ use serde_json::value::{to_raw_value, RawValue};
 use ts_rs::TS;
 
 use super::operate::{ControlsPart, LivePart, LogPart, ShowPart, TimelinesPart, UiState};
+use super::sound::SoundPart;
 
 /// Each scene's controls as JSON.
 type ControlsJson = BTreeMap<SceneId, Box<RawValue>>;
@@ -20,6 +21,7 @@ pub struct StateJson {
     controls: ControlsJson,
     live: Box<RawValue>,
     timelines: Box<RawValue>,
+    sound: Box<RawValue>,
     log: Box<RawValue>,
 }
 
@@ -41,6 +43,9 @@ pub struct StateParts {
     #[ts(optional, as = "Option<TimelinesPart>")]
     timelines: Option<Box<RawValue>>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional, as = "Option<SoundPart>")]
+    sound: Option<Box<RawValue>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional, as = "Option<LogPart>")]
     log: Option<Box<RawValue>>,
 }
@@ -52,6 +57,7 @@ impl StateJson {
             controls: state.controls.0.iter().map(|(scene, controls)| (scene.clone(), json(controls))).collect(),
             live: json(&state.live),
             timelines: json(&state.timelines),
+            sound: json(&state.sound),
             log: json(&state.log),
         }
     }
@@ -63,6 +69,7 @@ impl StateJson {
             controls: Some(self.controls.clone()),
             live: Some(self.live.clone()),
             timelines: Some(self.timelines.clone()),
+            sound: Some(self.sound.clone()),
             log: Some(self.log.clone()),
         }
     }
@@ -74,9 +81,10 @@ impl StateJson {
             controls: changed_controls(&self.controls, &last.controls),
             live: changed(&self.live, &last.live),
             timelines: changed(&self.timelines, &last.timelines),
+            sound: changed(&self.sound, &last.sound),
             log: changed(&self.log, &last.log),
         };
-        let any = parts.controls.is_some() || [&parts.show, &parts.live, &parts.timelines, &parts.log].into_iter().any(Option::is_some);
+        let any = parts.controls.is_some() || [&parts.show, &parts.live, &parts.timelines, &parts.sound, &parts.log].into_iter().any(Option::is_some);
         any.then_some(parts)
     }
 }

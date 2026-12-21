@@ -1292,6 +1292,7 @@ dependencies = [
  "qrcode",
  "serde",
  "serde_json",
+ "tempfile",
  "tiny_http",
  "ts-rs",
  "tungstenite",

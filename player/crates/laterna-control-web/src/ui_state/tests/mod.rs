@@ -173,6 +173,31 @@ fn a_timeline_and_what_is_in_it() {
 }
 
 #[test]
+fn songs_and_sound_outputs() {
+    use laterna_core::api::song_view::{SongFacts, SongFileState, SongFileView, SongTempo, SoundDevice, SoundView};
+    let song = |file: &str, state| SongFileView { scene: "led/show".into(), file: file.into(), state };
+    let facts = |tempo| SongFacts { seconds: 200.5, channels: 3, tempo, peaks: Arc::new(vec![0, 128, 255]) };
+    let songs = vec![
+        song("a.mp3", SongFileState::Ready(facts(SongTempo::Found { bpm: 128.0, first: 0.25 }))),
+        song("b.wav", SongFileState::Ready(facts(SongTempo::Looking))),
+        song("c.wav", SongFileState::Failed("no sound".into())),
+        song("d.wav", SongFileState::Waiting),
+    ];
+    let sound = SoundView { devices: vec![SoundDevice { name: "Fireface".into(), channels: 8 }], open: None, warnings: vec!["silent".into()] };
+    let show = Snapshot { songs: Arc::new(songs), sound, ..busy_show() };
+    let v = sent(&busy_show(), &show);
+    assert_eq!(v["sound"]["songs"]["led/show"], json!([
+        {"file": "a.mp3", "error": null, "seconds": 200.5, "channels": 3, "looking": false, "beat": {"bpm": 128.0, "first": 0.25}},
+        {"file": "b.wav", "error": null, "seconds": 200.5, "channels": 3, "looking": true, "beat": null},
+        {"file": "c.wav", "error": "no sound", "seconds": null, "channels": 0, "looking": false, "beat": null},
+        {"file": "d.wav", "error": null, "seconds": null, "channels": 0, "looking": true, "beat": null},
+    ]));
+    assert_eq!((&v["sound"]["now"]["devices"][0]["channels"], &v["sound"]["settings"]["outputs"][1]["name"]), (&json!(8), &json!("Right")));
+    assert_eq!(*song_facts(&show, "led/show", "a.mp3").unwrap().peaks, [0, 128, 255]);
+    assert!(song_facts(&show, "led/show", "d.wav").is_none() && song_facts(&show, "led/c", "a.mp3").is_none());
+}
+
+#[test]
 fn health_of_the_scene_on_air() {
     let w = TimeWindowStats { fps: 50.0, mean: Times([ms(1); STAGES]), ..Default::default() };
     let mut v = MeView { pace: ms(20), timing: Some(w), ..Default::default() };
@@ -218,7 +243,7 @@ fn with_speed(scenes: &[&str]) -> Snapshot {
 fn the_first_message_has_everything() {
     let text = serde_json::to_string(&crate::messages::ServerMessage::State { parts: state_json(&busy_show()).whole() }).unwrap();
     let message: Value = serde_json::from_str(&text).unwrap();
-    assert_eq!((&message["type"], keys(&message["parts"])), (&json!("state"), vec!["controls", "live", "log", "show", "timelines"]));
+    assert_eq!((&message["type"], keys(&message["parts"])), (&json!("state"), vec!["controls", "live", "log", "show", "sound", "timelines"]));
     assert_eq!(keys(&message["parts"]["controls"]), ["led/a b", "led/c", "lt/x"], "every scene");
     assert_eq!(keys(&message["parts"]["live"]["scenes"]), ["led/a b", "lt/x"], "only those that ran or move");
     assert!(text.contains("\"brightness\":0.8,"), "numbers keep their digits");
