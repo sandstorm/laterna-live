@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 
 use laterna_core::api::command::PresetSlot;
 use laterna_core::show::hue;
+use laterna_core::show::palette::Palette;
 use laterna_core::show::state::{Animations, PRESETS, Values};
 use laterna_source::{Param, ParamKind, ParamValue};
 
@@ -29,13 +30,14 @@ impl Controls {
         }
     }
 
-    /// Where the fader of each colour of `id` is (laterna-core's `hue`), as it is now: {name: 0..1}.
-    pub fn hues(&self, id: &str) -> BTreeMap<String, f64> {
+    /// Where the fader of each colour of `id` is (laterna-core's `hue`), as it is now, in the `palette` its ME keeps:
+    /// {name: 0..1}.
+    pub fn hues(&self, id: &str, palette: Option<&Palette>) -> BTreeMap<String, f64> {
         let defs = self.own_params(id);
         if !defs.iter().any(|p| p.kind == ParamKind::Color) {
             return BTreeMap::new();
         }
-        let (values, animations) = (self.state.values(id), self.animation_values(id));
+        let (values, animations) = (self.state.values(id), self.animation_values(id, palette));
         let set = self.hues.lock();
         let pos = |param: &Param| {
             let now = animations.get(&param.name).or(values.get(&param.name)).unwrap_or(&param.default).as_color()?;
@@ -48,14 +50,16 @@ impl Controls {
     pub fn set_hue(&self, id: &str, name: &str, pos: f64) {
         let Some(param) = self.own_params(id).into_iter().find(|p| p.name == name && p.kind == ParamKind::Color) else { return };
         let Some(now) = self.state.values(id).get(name).unwrap_or(&param.default).as_color() else { return };
+        self.set_param(id, name, self.hue_moved(id, name, now, pos));
+    }
+
+    /// The colour `now` with the fader of `name` moved to `pos` (remembered: `hue::Set`).
+    pub(super) fn hue_moved(&self, id: &str, name: &str, now: [f64; 4], pos: f64) -> ParamValue {
         let key = (id.to_string(), name.to_string());
-        let set = {
-            let mut hues = self.hues.lock();
-            let set = hue::moved(now, hues.get(&key), pos);
-            hues.insert(key, set);
-            set
-        };
-        self.set_param(id, name, set.value());
+        let mut hues = self.hues.lock();
+        let set = hue::moved(now, hues.get(&key), pos);
+        hues.insert(key, set);
+        set.value()
     }
 
     /// Sets all controls of `id` to `values`, the ones missing there to their defaults.

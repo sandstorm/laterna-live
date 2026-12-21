@@ -30,6 +30,11 @@ pub enum Dest {
 }
 
 impl Dest {
+    /// what is there shows in the colours the ME keeps (a key has its own)
+    pub fn colored(self) -> bool {
+        !matches!(self, Dest::Dsk(_) | Dest::RestartCopyDsk(_))
+    }
+
     /// a new load for the same place replaces the pending one
     pub fn same_place(self, o: Dest) -> bool {
         match (self, o) {

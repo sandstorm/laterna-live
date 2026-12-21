@@ -186,6 +186,9 @@ pub enum MeCommand {
     Brightness { brightness: Brightness },
     /// the ME runs itself from now on, this way (None: off)
     Automix { automix: Option<Automix> },
+    /// every background the ME shows takes the colours of the one on program (true; kept in the show's state), or each
+    /// its own again
+    KeepColors { on: bool },
 }
 
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]

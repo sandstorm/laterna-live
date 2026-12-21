@@ -1,6 +1,10 @@
 //! Commands for an ME, a scene's values and the show; the show's own parts' internal ones.
 
+use std::sync::Arc;
+
 use laterna_core::api::command::{InternalCommand, MeCommand, MeId, SceneId, ShowCommand, SceneCommand};
+use laterna_core::show::config::MeName;
+use laterna_core::show::palette::Palette;
 use laterna_core::show::settings::EditorReload;
 
 use crate::me::Cmd;
@@ -12,12 +16,42 @@ impl Desk {
         if let MeCommand::Brightness { brightness } = &command {
             self.show.state.set_brightness(&handle.name, *brightness);
         }
+        if let MeCommand::KeepColors { on } = &command {
+            return self.keep_colors(me, *on);
+        }
         handle.send(Cmd::Me(command));
     }
 
-    /// A scene's control values: kept in the state, sent to its running sources.
+    /// ME `me` keeps the colours of the scene on program from now on, or shows each scene in its own again.
+    fn keep_colors(&self, me: usize, on: bool) {
+        let Some(handle) = self.me(me) else { return };
+        let program = handle.view().program.as_ref().map(|program| program.scene.clone());
+        let palette = program.as_ref().filter(|_| on).and_then(|scene| self.show.controls.palette_of(scene.as_str()));
+        match (&palette, &program) {
+            (Some(_), Some(scene)) => log::info!("{}: keeps the colours of {}", handle.name, scene.as_str()),
+            _ if on => return log::warn!("{}: what is on air has no colours to keep (no colA)", handle.name),
+            _ => log::info!("{}: each scene in its own colours", handle.name),
+        }
+        self.show.state.set_palette(&handle.name, palette);
+    }
+
+    /// The colours the active ME keeps, and its name, when it shows the scene `id` in them (not a key).
+    pub(super) fn kept_colors(&self, id: &str) -> Option<(MeName, Arc<Palette>)> {
+        let per_frame = self.show.state.per_frame();
+        let me = self.me(self.operator.active_me.index())?;
+        let palette = per_frame.palette(me.name.as_str()).filter(|_| !per_frame.is_key(id))?;
+        Some((me.name.clone(), palette.clone()))
+    }
+
+    /// A scene's control values: kept in the state, sent to its running sources. Its colours, while the active ME keeps
+    /// its own: those are changed instead.
     pub(super) fn values(&mut self, id: SceneId, command: SceneCommand) {
         let (controls, id) = (&self.show.controls, id.as_str());
+        if let Some((me, kept)) = self.kept_colors(id) {
+            if let Some(palette) = controls.palette_after(&kept, id, &command) {
+                return self.show.state.set_palette(me.as_str(), Some(palette));
+            }
+        }
         match command {
             SceneCommand::SetValue { name, value } => controls.set_param(id, &name, value),
             SceneCommand::Hue { name, pos } => controls.set_hue(id, &name, pos),

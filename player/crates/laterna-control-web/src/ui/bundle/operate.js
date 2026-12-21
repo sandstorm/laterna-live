@@ -3354,10 +3354,11 @@ function colorWheel(scene) {
     return html2`<button title=${hint} onclick=${choose}>${label}</button>`;
   });
   const box = html2`<div class="ctrl other wheel">
-    <div class="cl"><b>colours</b><span>connected</span></div>
+    <div class="cl"><b>colours</b><span class="whose">connected</span></div>
     <div class="wheelrow">${disc}<div class="mseg">${buttons}</div></div>
   </div>`;
-  const show = (valueOf, harmony) => {
+  const show = (valueOf, harmony, keptBy) => {
+    box.querySelector(".whose").textContent = keptBy ? `kept on ${keptBy}` : "connected";
     params.forEach((param, k) => {
       const color = valueOf(param);
       if (!Array.isArray(color)) return;
@@ -3461,7 +3462,9 @@ function renderStrip(s) {
   const cost = box.querySelector(".scost");
   cost.textContent = cost.title = costText(scene);
   const valueOf = (param) => scene.animationValues?.[param.name] ?? scene.controls.values?.[param.name] ?? param.default;
-  box.querySelector(".wheel")?.show(valueOf, scene.controls.harmony ?? null);
+  const me = s.mes[s.activeMe];
+  const keptBy = me?.keepsColors && lookOf(scene).role !== "key" ? me.name : null;
+  box.querySelector(".wheel")?.show(valueOf, scene.controls.harmony ?? null, keptBy);
   for (const c of box.querySelectorAll(".ctrl")) {
     const param = (scene.params ?? []).find((q) => q.name === c.dataset.name);
     if (!param || c.dataset.name === editing) continue;
@@ -3720,6 +3723,12 @@ function dskLayer(dsk, index) {
     </div>
   </div>`;
 }
+function renderKeepColors(state2, me) {
+  const button = byId("keepcolors");
+  const onAir2 = state2.scenes.find((scene) => scene.id === me.program?.scene);
+  button.classList.toggle("on", me.keepsColors);
+  button.disabled = !me.keepsColors && !onAir2?.params.some((param) => param.kind === "color" && param.label === "colA");
+}
 function renderKeys(me) {
   morphChildren(byId("keylayers"), (me.dsks ?? []).map(dskLayer));
 }
@@ -3727,6 +3736,7 @@ function renderMore(state2, me) {
   byId("rate").textContent = byId("autorate").textContent = `${me.transitionRate.toFixed(2)} s`;
   if (me.automix) lastAutomix.set(state2.activeMe, me.automix);
   renderAutomixButton(me.automix ?? null);
+  renderKeepColors(state2, me);
   const gap = JSON.stringify(me.automix?.gap ?? null);
   for (const button of byId("automix").querySelectorAll("button")) button.classList.toggle("on", button.dataset.gap === gap);
   for (const button of byId("automixtake").querySelectorAll("button")) {
@@ -3745,6 +3755,7 @@ function renderMore(state2, me) {
   if (atEnd) log.scrollTop = log.scrollHeight;
 }
 byId("automixon").onclick = toggleAutomix;
+byId("keepcolors").onclick = () => send(onActiveMe({ do: "keepColors", on: !currentState().mes[currentState().activeMe].keepsColors }));
 byId("ratedn").onclick = () => send(onActiveMe({ do: "rateDown" }));
 byId("rateup").onclick = () => send(onActiveMe({ do: "rateUp" }));
 byId("editorreload").onclick = () => send({ do: "setEditorReload", reload: currentState().editorReload === "program" ? "preview" : "program" });

@@ -150,6 +150,7 @@ impl Me {
         self.land();
         self.arm();
         self.rescale();
+        self.keep_colors();
         self.age.frames += 1;
         self.tick_due_sources(dt);
         let auto = self.program.transition.running();

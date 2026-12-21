@@ -1,9 +1,11 @@
-//! `MeOnAir`: what an ME had on air when the show last ran (`OnAir`: program and preview) and its brightness.
+//! `MeOnAir`: what an ME had on air when the show last ran (`OnAir`: program and preview), its brightness and the
+//! colours it keeps.
 
 use serde::{Deserialize, Serialize};
 
 use crate::api::command::SceneId;
 use crate::show::brightness::Brightness;
+use crate::show::palette::Palette;
 
 /// What an ME has on program and preview (None: black).
 #[derive(Clone, Default, PartialEq, Debug, Serialize, Deserialize)]
@@ -14,7 +16,8 @@ pub struct OnAir {
     pub preview: Option<SceneId>,
 }
 
-/// An ME as it was left. Its JSON: `{"program": id | null, "preview": id | null, "brightness": 0..1}`.
+/// An ME as it was left. Its JSON: `{"program": id | null, "preview": id | null, "brightness": 0..1, "palette": {…}}`
+/// (no palette: left out).
 #[derive(Clone, Default, PartialEq, Debug, Serialize, Deserialize)]
 #[serde(default)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -25,6 +28,10 @@ pub struct MeOnAir {
     pub preview: Option<SceneId>,
     /// as last set (full if never)
     pub brightness: Brightness,
+    /// the colours it keeps from scene to scene (None: each scene in its own)
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(skip))]
+    pub palette: Option<Palette>,
 }
 
 impl MeOnAir {
@@ -41,5 +48,9 @@ impl MeOnAir {
     /// With the brightness rounded to 0.001.
     pub fn with_brightness(self, brightness: Brightness) -> MeOnAir {
         MeOnAir { brightness: brightness.rounded(), ..self }
+    }
+
+    pub fn with_palette(self, palette: Option<Palette>) -> MeOnAir {
+        MeOnAir { palette, ..self }
     }
 }

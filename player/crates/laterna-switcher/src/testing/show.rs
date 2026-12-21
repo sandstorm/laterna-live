@@ -12,7 +12,7 @@ use laterna_core::testing::MemoryStore;
 
 use crate::show::Show;
 use crate::source::{SourceSpec, SourceThread, Status};
-use super::sources::{TestLoader, GLOW, RED};
+use super::sources::{TestLoader, GLOW, PAIR, RED};
 
 /// A show of one group "video" with four scenes: `video/01-red` (RED), `video/02-glow` (GLOW), `video/03-lt-key` (RED,
 /// a key: it restarts on take) and `video/04-red` (RED); its state in memory.
@@ -25,6 +25,15 @@ pub fn test_show() -> (Show, Arc<MemoryStore>) {
     let store = Arc::new(MemoryStore::new(state));
     let show = Show::with(Catalog::fixed(root.clone(), groups, scenes), Box::new(store.clone()), Arc::new(TestLoader), laterna_core::show::settings::AutoRestart(false)).expect("a test show");
     (show, store)
+}
+
+/// A show of one group "video" with two scenes of two colours (PAIR): `video/01-pair`, `video/02-pair`.
+pub fn pair_show() -> Show {
+    let root = PathBuf::from("/test");
+    let groups = vec![Group { name: "video".into(), folder: root.join("video"), auto_restart: None }];
+    let scene = |name: &str| Scene { id: format!("video/{}", name), name: name.into(), group: 0, file: root.join("video").join(name).join(PAIR) };
+    let catalog = Catalog::fixed(root.clone(), groups, vec![scene("01-pair"), scene("02-pair")]);
+    Show::with(catalog, Box::new(Arc::new(MemoryStore::new(ShowState::default()))), Arc::new(TestLoader), laterna_core::show::settings::AutoRestart(false)).expect("a test show")
 }
 
 /// A source thread of the test source `file` in `gl`'s share group.

@@ -6,4 +6,4 @@ import type { SceneId } from "./SceneId.ts";
 /**
  * What an ME does, as on an ATEM.
  */
-export type MeCommand = { "do": "cue", scene: SceneId, } | { "do": "program", scene: SceneId, } | { "do": "cut" } | { "do": "auto" } | { "do": "fadeToBlack", on: boolean, } | { "do": "rateUp" } | { "do": "rateDown" } | { "do": "brightness", brightness: Brightness, } | { "do": "automix", automix: Automix | null, };
+export type MeCommand = { "do": "cue", scene: SceneId, } | { "do": "program", scene: SceneId, } | { "do": "cut" } | { "do": "auto" } | { "do": "fadeToBlack", on: boolean, } | { "do": "rateUp" } | { "do": "rateDown" } | { "do": "brightness", brightness: Brightness, } | { "do": "automix", automix: Automix | null, } | { "do": "keepColors", on: boolean, };

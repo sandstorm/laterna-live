@@ -34,6 +34,8 @@ pub struct Me {
     pub brightness: Brightness,
     /// the ME runs itself (null: automix off)
     pub automix: Option<Automix>,
+    /// every background shows in the colours the ME keeps
+    pub keeps_colors: bool,
     /// the bank control surfaces show
     pub bank: BankId,
     /// its output window is open (false: hidden, or it has none)
@@ -121,6 +123,7 @@ impl Me {
             fade_to_black: view.fade_to_black,
             brightness: view.brightness,
             automix: view.automix,
+            keeps_colors: snapshot.per_frame.palette(me.name.as_str()).is_some(),
             bank: me.bank,
             window_open: me.window.is_some_and(|w| w.open),
             measured_fps: view.measured_fps,

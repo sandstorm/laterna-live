@@ -16,8 +16,8 @@ const HARMONIES: [Harmony | null, string, string][] = [
   ["triad", "triad", "a third of the wheel apart"],
 ];
 
-/** the wheel; `show(valueOf, harmony)` puts the dots where the show's colours are */
-export type Wheel = HTMLDivElement & { show(valueOf: (param: Param) => ParamValue, harmony: Harmony | null): void };
+/** the wheel; `show(valueOf, harmony, keptBy)` puts the dots where the show's colours are; `keptBy`: the ME whose kept colours they are */
+export type Wheel = HTMLDivElement & { show(valueOf: (param: Param) => ParamValue, harmony: Harmony | null, keptBy: string | null): void };
 
 /** A colour's hue (0..1, once around from red) and strength (0..1). */
 function hueOf([r, g, b]: number[]): { hue: number; strong: number } {
@@ -63,10 +63,11 @@ export function colorWheel(scene: Scene): Wheel | null {
     return html`<button title=${hint} onclick=${choose}>${label}</button>`;
   });
   const box = html<HTMLDivElement>`<div class="ctrl other wheel">
-    <div class="cl"><b>colours</b><span>connected</span></div>
+    <div class="cl"><b>colours</b><span class="whose">connected</span></div>
     <div class="wheelrow">${disc}<div class="mseg">${buttons}</div></div>
   </div>`;
-  const show: Wheel["show"] = (valueOf, harmony) => {
+  const show: Wheel["show"] = (valueOf, harmony, keptBy) => {
+    box.querySelector(".whose")!.textContent = keptBy ? `kept on ${keptBy}` : "connected";
     params.forEach((param, k) => {
       const color = valueOf(param);
       if (!Array.isArray(color)) return;

@@ -127,7 +127,9 @@ export function renderStrip(s: UiState): void {
   cost.textContent = cost.title = costText(scene);
   // the values as the show has them; the control in hand stays as it is
   const valueOf = (param: Param) => scene.animationValues?.[param.name] ?? scene.controls.values?.[param.name] ?? param.default;
-  box.querySelector<Wheel>(".wheel")?.show(valueOf, scene.controls.harmony ?? null);
+  const me = s.mes[s.activeMe];
+  const keptBy = me?.keepsColors && lookOf(scene).role !== "key" ? me.name : null;
+  box.querySelector<Wheel>(".wheel")?.show(valueOf, scene.controls.harmony ?? null, keptBy);
   for (const c of box.querySelectorAll<Control>(".ctrl")) {
     const param = (scene.params ?? []).find((q) => q.name === c.dataset.name);
     if (!param || c.dataset.name === editing) continue;

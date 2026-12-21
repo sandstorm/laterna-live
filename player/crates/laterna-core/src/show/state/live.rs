@@ -14,6 +14,7 @@ use crate::ports::Store;
 use crate::show::catalog::Scene;
 use crate::show::settings::AutoRestart;
 use crate::show::brightness::Brightness;
+use crate::show::palette::Palette;
 use crate::show::config::MeName;
 use crate::api::command::SceneId;
 use crate::show::state::{Animations, Arrangement, OnAir, PRESETS, PerFrame, SceneLook, ShowState, Values};
@@ -156,6 +157,11 @@ impl State {
     }
     pub fn set_brightness(&self, me: &str, brightness: Brightness) {
         self.change(|s| s.clone().with_on_air(me, |kept| kept.with_brightness(brightness)));
+    }
+
+    /// The colours an ME keeps from now on (None: each scene in its own again).
+    pub fn set_palette(&self, me: &str, palette: Option<Palette>) {
+        self.change(|s| s.clone().with_on_air(me, |kept| kept.with_palette(palette)));
     }
 
     /// The values set for the scene `id` ({name: value}; the rest are at their defaults).

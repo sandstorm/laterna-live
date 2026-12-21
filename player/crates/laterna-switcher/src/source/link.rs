@@ -7,6 +7,7 @@ use std::time::{Duration, Instant};
 use laterna_algo_frametime::Cost;
 use laterna_base_gl::GLuint;
 use laterna_core::show::color_wheel::Harmony;
+use laterna_core::show::palette::Palette;
 use laterna_core::show::state::{Animation, FrameRateCap};
 use laterna_source::{Param, ParamValue};
 use parking_lot::{Condvar, Mutex};
@@ -64,6 +65,8 @@ pub(super) struct SourceState {
     pub(super) beat: Option<Arc<Beat>>,
     /// how its colours are connected
     pub(super) harmony: Option<Harmony>,
+    /// the colours of the ME that shows it, instead of its own
+    pub(super) palette: Option<Arc<Palette>>,
     /// its controls (after loading)
     pub(super) params: Vec<Param>,
     /// the scene's out animation: the number variable `outSeconds` it sets (as of its last frame)
@@ -93,6 +96,7 @@ impl SourceState {
             animations: Default::default(),
             beat: None,
             harmony: None,
+            palette: None,
             params: vec![],
             out_seconds: None,
             missed: 0,

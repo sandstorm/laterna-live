@@ -22,7 +22,7 @@ use super::source_thread::SourceThread;
 #[test]
 fn counts_missed_frames() {
     let shared = Arc::new(ThreadLink { state: Mutex::new(SourceState::new(false)), wake: Condvar::new(), frames: FrameRing::default() });
-    let s = SourceThread { name: "x".into(), scale: RenderScale::default(), shared: shared.clone(), thread: None };
+    let s = SourceThread { name: "x".into(), scale: RenderScale::default(), shared: shared.clone(), thread: None, own: Default::default(), taken: Default::default() };
     let tick = |n, cap| s.tick(Tick::frame(n, crate::clock::FrameRate::per_second(50)), FrameRateCap { fps: cap, ..Default::default() });
     let began = || shared.state.lock().fresh = false;
     tick(1, 0.0);

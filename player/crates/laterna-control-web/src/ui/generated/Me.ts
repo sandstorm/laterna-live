@@ -33,6 +33,10 @@ brightness: Brightness,
  */
 automix: Automix | null, 
 /**
+ * every background shows in the colours the ME keeps
+ */
+keepsColors: boolean, 
+/**
  * the bank control surfaces show
  */
 bank: BankId, 

@@ -1,11 +1,12 @@
 //! The snapshot published after each batch of commands.
 
+use std::sync::Arc;
 use std::time::Instant;
 
 use laterna_core::api::command::BankId;
 use laterna_core::api::snapshot::{MeSnapshot, OutputsView, SceneInfo, Snapshot};
 use laterna_core::show::catalog::Scene;
-use laterna_core::show::state::PerFrame;
+use laterna_core::show::state::{PerFrame, ShowState};
 
 use super::desk::Desk;
 use super::me_slot::MeSlot;
@@ -31,20 +32,30 @@ impl Desk {
             surface: self.operator.surface.clone(),
             answers: self.answers.lock().clone(),
             scenes,
-            state: show.state.shared(),
+            state: self.shown_state(),
         });
+    }
+
+    /// The state as control surfaces show it: the selected scene in the colours the active ME keeps.
+    fn shown_state(&self) -> Arc<ShowState> {
+        let state = self.show.state.shared();
+        let Some(id) = state.selected() else { return state };
+        let Some((_, palette)) = self.kept_colors(id) else { return state };
+        let shown = self.show.controls.controls_in(&palette, id);
+        Arc::new((*state).clone().with_controls(id, |_| shown))
     }
 
     /// Per scene, in the catalog's order: what the show knows about it beside the catalog.
     fn scene_infos(&self, scenes: &[Scene], per_frame: &PerFrame) -> Vec<SceneInfo> {
         let show = &self.show;
         let groups = show.catalog.groups();
+        let palette = |scene: &Scene| self.kept_colors(&scene.id).map(|(_, palette)| palette);
         let info = |scene: &Scene| SceneInfo {
             kind: show.sources.loader().kind(&scene.file),
             params: show.controls.param_defs(&scene.id),
             params_known: show.controls.params_known(&scene.id),
-            animation_values: show.controls.animation_values(&scene.id),
-            hues: show.controls.hues(&scene.id),
+            animation_values: show.controls.animation_values(&scene.id, palette(scene).as_deref()),
+            hues: show.controls.hues(&scene.id, palette(scene).as_deref()),
             auto_restart: per_frame.auto_restart(scene, groups),
             note: show.sources.note(&scene.id),
             cost: show.costs.get(&scene.id),

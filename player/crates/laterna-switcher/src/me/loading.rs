@@ -20,9 +20,15 @@ impl Me {
         // restart on take: the fresh copy waits at its first frame until the take
         let held = matches!(dest, Dest::RestartCopy | Dest::RestartCopyDsk(_));
         self.program.loading.retain(|(_, loading_for)| !loading_for.same_place(dest));
-        let request = SourceRequest { scene: &scene, size: (self.width, self.height), scale: self.show.per_frame.scale(&scene.id), fresh, held };
+        let palette = self.show.per_frame.palette(self.name.as_str()).filter(|_| dest.colored() && !self.show.per_frame.is_key(&scene.id)).cloned();
+        let request = SourceRequest { scene: &scene, size: (self.width, self.height), scale: self.show.per_frame.scale(&scene.id), fresh, held, own: palette.is_some() };
         match self.show.parts.sources.source(request, self.gl.share_group()) {
-            Ok(source) => self.program.loading.push((source, dest)),
+            Ok(source) => {
+                if palette.is_some() {
+                    source.set_palette(palette);
+                }
+                self.program.loading.push((source, dest))
+            }
             Err(e) => log::warn!("{}: {}: {}", self.name, scene.id, e),
         }
     }

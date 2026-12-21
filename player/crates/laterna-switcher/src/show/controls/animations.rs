@@ -3,6 +3,7 @@
 use std::sync::Arc;
 
 use laterna_core::api::command::BeatCommand;
+use laterna_core::show::palette::Palette;
 use laterna_core::show::state::{Curve, Each, Ends, Animation, Animations, Signal, Values};
 use laterna_source::{Param, ParamKind, ParamValue};
 
@@ -24,14 +25,18 @@ impl Controls {
         Arc::new(self.state.animations(id).into_iter().filter(|(name, animation)| fits(&defs, name, animation)).collect())
     }
 
-    /// The values of `id` that are not as they are set, as they are now: those that follow something, and the colours connected
-    /// to its main one.
-    pub fn animation_values(&self, id: &str) -> Values {
+    /// The values of `id` that are not as they are set, as they are now: those that follow something, the colours connected
+    /// to its main one, or all its colours in the `palette` its ME keeps.
+    pub fn animation_values(&self, id: &str, palette: Option<&Palette>) -> Values {
         let now = self.beat.now(self.beat.time());
         let level = self.state.values(id).get(AUDIO).and_then(|value| value.as_f64()).unwrap_or(1.0);
         let moving: Vec<_> = self.animations_of(id).iter().map(|(name, animation)| (name.clone(), animation_value(animation, name, &now, level))).collect();
-        let connected = self.harmony(id).map_or(vec![], |harmony| self.color_wheel(id).connected(harmony, &moving));
-        moving.into_iter().chain(connected).collect()
+        let colors = match (palette, self.harmony(id)) {
+            (Some(palette), _) => palette.applied(&self.color_wheel(id), &palette.moving(|animation, name, level| animation_value(animation, name, &now, level))),
+            (None, Some(harmony)) => self.color_wheel(id).connected(harmony, &moving),
+            (None, None) => vec![],
+        };
+        moving.into_iter().chain(colors).collect()
     }
 
     pub(super) fn set_animations(&self, id: &str, animations: Animations) {
@@ -75,20 +80,29 @@ impl Controls {
     /// were last for this value, else as `first_ends` and `first_signal` make them.
     pub fn cycle_animation(&self, id: &str, name: &str) {
         let now = self.state.animations(id).get(name).copied();
+        let value = self.state.values(id).get(name).cloned();
+        if let Some(next) = self.next_animation(id, name, now, value) {
+            self.set_animation(id, name, next);
+        }
+    }
+
+    /// What follows on `now` when the button over the fader of `name` is tapped (`value`: what it is set to, None: its
+    /// default). None: it cannot follow anything.
+    pub(super) fn next_animation(&self, id: &str, name: &str, now: Option<Animation>, value: Option<ParamValue>) -> Option<Option<Animation>> {
         let mode = match now.map(|animation| animation.mode()) {
             None => "beat",
             Some("beat") => "audio",
-            Some(_) => return self.set_animation(id, name, None),
+            Some(_) => return Some(None),
         };
         if let Some(last) = self.state.read(|state| state.controls(id).last_animations(name)).get(mode).copied() {
-            return self.set_animation(id, name, Some(last));
+            return Some(Some(last));
         }
-        let Some(param) = self.own_params(id).into_iter().find(|p| p.name == name) else { return };
-        let value = self.state.values(id).get(name).cloned().unwrap_or_else(|| param.default.clone());
+        let param = self.own_params(id).into_iter().find(|p| p.name == name)?;
+        let value = value.unwrap_or_else(|| param.default.clone());
         // the ends it has, else from its value
-        let Some(ends) = now.map(|animation| animation.ends).or_else(|| first_ends(&param.kind, &value)) else { return };
+        let ends = now.map(|animation| animation.ends).or_else(|| first_ends(&param.kind, &value))?;
         let signal = first_signal(mode, param.kind == ParamKind::Color);
-        self.set_animation(id, name, Some(Animation { signal, ends, soft: false }));
+        Some(Some(Animation { signal, ends, soft: false }))
     }
 
     /// A command to the beat; its settings are kept.

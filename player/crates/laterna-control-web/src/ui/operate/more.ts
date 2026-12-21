@@ -75,6 +75,14 @@ function dskLayer(dsk: Dsk, index: number): HTMLElement {
   </div>`;
 }
 
+/** KEEP COLOURS over CUT: lit while the ME keeps them; not to be had when what is on air has no main colour. */
+function renderKeepColors(state: UiState, me: Me): void {
+  const button = byId<HTMLButtonElement>("keepcolors");
+  const onAir = state.scenes.find((scene) => scene.id === me.program?.scene);
+  button.classList.toggle("on", me.keepsColors);
+  button.disabled = !me.keepsColors && !onAir?.params.some((param) => param.kind === "color" && param.label === "colA");
+}
+
 /** The active ME's DSKs. */
 export function renderKeys(me: Me): void {
   morphChildren(byId("keylayers"), (me.dsks ?? []).map(dskLayer));
@@ -85,6 +93,7 @@ export function renderMore(state: UiState, me: Me): void {
   byId("rate").textContent = byId("autorate").textContent = `${me.transitionRate.toFixed(2)} s`;
   if (me.automix) lastAutomix.set(state.activeMe, me.automix);
   renderAutomixButton(me.automix ?? null);
+  renderKeepColors(state, me);
   const gap = JSON.stringify(me.automix?.gap ?? null);
   for (const button of byId("automix").querySelectorAll<HTMLElement>("button")) button.classList.toggle("on", button.dataset.gap === gap);
   for (const button of byId("automixtake").querySelectorAll<HTMLButtonElement>("button")) {
@@ -104,6 +113,8 @@ export function renderMore(state: UiState, me: Me): void {
 }
 
 byId("automixon").onclick = toggleAutomix;
+/** The colours kept, or each scene in its own, the other way than the state says now. */
+byId("keepcolors").onclick = () => send(onActiveMe({ do: "keepColors", on: !currentState().mes[currentState().activeMe].keepsColors }));
 byId("ratedn").onclick = () => send(onActiveMe({ do: "rateDown" }));
 byId("rateup").onclick = () => send(onActiveMe({ do: "rateUp" }));
 /** Reload on air after a save: on or off, the other way than the state says now. */

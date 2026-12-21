@@ -42,6 +42,8 @@ pub struct SourceRequest<'a> {
     pub fresh: bool,
     /// waiting at its first frame (an ME's own: another ME would get it frozen)
     pub held: bool,
+    /// a new one no other ME gets: this one shows it in the colours it keeps
+    pub own: bool,
 }
 
 impl SourceRegistry {
@@ -66,7 +68,7 @@ impl SourceRegistry {
         let key = (scene.file.clone(), self.loader.stamp(&scene.file), request.size, request.scale);
         let mut shared = self.shared.lock();
         shared.retain(|_, source| source.strong_count() > 0);
-        if !request.fresh {
+        if !request.fresh && !request.own {
             if let Some(running) = shared.get(&key).and_then(|source| source.upgrade()).filter(|source| source.healthy()) {
                 return Ok(running);
             }
@@ -77,10 +79,24 @@ impl SourceRegistry {
             prime(&scene.id, &source);
         }
         self.all.lock().push((scene.id.clone(), Arc::downgrade(&source)));
-        if !request.held {
+        if request.own {
+            source.set_own();
+        } else if !request.held {
             shared.insert(key, Arc::downgrade(&source));
         }
         Ok(source)
+    }
+
+    /// Makes `source` the ME `reader`'s own, so that it can colour it: no other ME gets it from now on. False: another ME
+    /// shows it now.
+    pub fn take_over(&self, source: &Arc<SourceThread>, reader: usize) -> bool {
+        let mut shared = self.shared.lock();
+        if source.shown_elsewhere(reader) {
+            return false;
+        }
+        shared.retain(|_, kept| !std::ptr::eq(kept.as_ptr(), Arc::as_ptr(source)));
+        source.set_own();
+        true
     }
 
     /// Every running copy of the scene `id`.

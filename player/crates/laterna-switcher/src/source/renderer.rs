@@ -11,13 +11,14 @@ use std::time::{Duration, Instant};
 use laterna_algo_frametime::FrameTime;
 use laterna_base_gl::{OffscreenGlContext, RenderTarget, ShareGroup};
 use laterna_core::show::color_wheel::{ColorWheel, Harmony};
+use laterna_core::show::palette::Palette;
 use laterna_core::show::state::FrameRateCap;
 use laterna_source::{ParamValue, Source};
 
 use crate::clock::Tick;
 use crate::render::gpu_timer::GpuTimers;
 use crate::render::mixer::Mixer;
-use crate::show::beat::{animation_value, Beat};
+use crate::show::beat::{animation_value, Beat, Now};
 use crate::timing::CostMeter;
 use super::catch::catch;
 use super::frame_ring::RING;
@@ -58,6 +59,8 @@ pub(super) struct Renderer {
     /// its colours as they are set, and how they are connected
     pub(super) colors: ColorWheel,
     pub(super) harmony: Option<Harmony>,
+    /// the colours of the ME that shows it, instead of its own
+    pub(super) palette: Option<Arc<Palette>>,
     /// how strongly the beat and the sound move it (`AUDIO`)
     pub(super) level: f64,
     /// the beat's time minus the show clock's (which is even; the moment a frame gets to render is not)
@@ -85,9 +88,9 @@ impl Renderer {
         };
         let gpu = GpuTimers::new(&ctx, 1);
         // values set before it loaded apply from its first frame
-        let (vars, animations, beat, harmony) = {
+        let (vars, animations, beat, harmony, palette) = {
             let mut state = link.state.lock();
-            (std::mem::take(&mut state.vars), state.animations.clone(), state.beat.clone(), state.harmony)
+            (std::mem::take(&mut state.vars), state.animations.clone(), state.beat.clone(), state.harmony, state.palette.clone())
         };
         let colors = ColorWheel::of(&source.params());
         Ok(Renderer {
@@ -114,6 +117,7 @@ impl Renderer {
             beat,
             colors,
             harmony,
+            palette,
             level: 1.0,
             ahead: None,
         })
@@ -146,7 +150,8 @@ impl Renderer {
             self.beat = state.beat.clone();
         }
         let harmony = std::mem::replace(&mut self.harmony, state.harmony);
-        if harmony.is_some() && self.harmony.is_none() {
+        let palette = std::mem::replace(&mut self.palette, state.palette.clone());
+        if (harmony.is_some() && self.harmony.is_none()) || (palette.is_some() && self.palette.is_none()) {
             // each on its own again: as they are set (what was set since comes after)
             self.vars.splice(0..0, self.colors.values());
         }
@@ -236,17 +241,25 @@ impl Renderer {
     }
 
     /// The source renders its frame into `work`, with the values set since, those that follow the beat, and its colours
-    /// connected.
+    /// connected or in the palette of its ME.
     fn draw(&mut self) -> Result<(), String> {
         let time = if self.first { 0.0 } else { self.tick.at.seconds_since(self.start).max(0.0) };
         self.take_audio_level();
         for (name, value) in &self.vars {
             self.colors.set(name, value);
         }
-        let moving = self.animation_values();
-        let connected = self.harmony.map_or(vec![], |harmony| self.colors.connected(harmony, &moving));
+        let now = self.beat_now();
+        let moving = now.as_ref().map_or(vec![], |now| self.animation_values(now));
+        let colors = match (&self.palette, self.harmony) {
+            (Some(palette), _) => {
+                let kept = now.as_ref().map_or(vec![], |now| palette.moving(|animation, name, level| animation_value(animation, name, now, level)));
+                palette.applied(&self.colors, &kept)
+            }
+            (None, Some(harmony)) => self.colors.connected(harmony, &moving),
+            (None, None) => vec![],
+        };
         self.vars.extend(moving);
-        self.vars.extend(connected);
+        self.vars.extend(colors);
         let (source, vars, fbo) = (self.source.as_mut().expect("loaded"), &mut self.vars, self.work.fbo);
         catch(|| {
             for (name, value) in vars.drain(..) {
@@ -264,14 +277,17 @@ impl Renderer {
         self.source.as_mut().expect("loaded").set_audio_level(self.level as f32);
     }
 
-    /// The values that follow the beat or the sound, at this frame's beat position.
-    fn animation_values(&mut self) -> Vec<(String, ParamValue)> {
-        let Some(beat) = self.beat.as_ref().filter(|_| !self.animations.is_empty()) else { return vec![] };
+    /// The beat and the sound at this frame (None: nothing follows them).
+    fn beat_now(&mut self) -> Option<Now> {
+        let beat = self.beat.as_ref().filter(|_| !self.animations.is_empty() || self.palette.is_some())?;
         let ahead = smoothed_ahead(self.ahead, beat.time() - self.tick.seconds());
         self.ahead = Some(ahead);
-        let now = beat.now(self.tick.seconds() + ahead);
-        let level = self.level;
-        self.animations.iter().map(|(name, animation)| (name.clone(), animation_value(animation, name, &now, level))).collect()
+        Some(beat.now(self.tick.seconds() + ahead))
+    }
+
+    /// The values that follow the beat or the sound, `now`.
+    fn animation_values(&self, now: &Now) -> Vec<(String, ParamValue)> {
+        self.animations.iter().map(|(name, animation)| (name.clone(), animation_value(animation, name, now, self.level))).collect()
     }
 
     /// Frees what the source holds (in a turn; a crash in it is left out).

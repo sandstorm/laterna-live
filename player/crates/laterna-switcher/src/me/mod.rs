@@ -17,6 +17,7 @@ mod handle;
 mod health;
 mod loading;
 mod me;
+mod keep_colors;
 mod me_automix;
 mod multiview_tiles;
 mod outputs;

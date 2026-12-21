@@ -32,7 +32,7 @@ fn key_plays_its_out_animation() {
     let show = test_show();
     let e = show.catalog.scenes().iter().find(|e| e.name.contains("-lt-")).cloned().unwrap();
     let gl = OffscreenGlContext::new(16, 16).unwrap();
-    let src = show.sources.source(SourceRequest { scene: &e, size: (32, 18), scale: Default::default(), fresh: true, held: false }, gl.share_group()).unwrap();
+    let src = show.sources.source(SourceRequest { scene: &e, size: (32, 18), scale: Default::default(), fresh: true, held: false, own: false }, gl.share_group()).unwrap();
     let until = Instant::now() + Duration::from_secs(5);
     while src.status() != crate::source::Status::Ready && Instant::now() < until {
         std::thread::sleep(Duration::from_millis(20));

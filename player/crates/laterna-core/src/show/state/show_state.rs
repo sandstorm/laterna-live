@@ -21,7 +21,7 @@ pub const VERSION: u32 = 4;
 ///
 /// ```json
 /// {"version": 4, "arrangement": {"order", "buttons", "banks"}, "scenes": {id: look}, "controls": {id: controls},
-///  "onAir": {ME: {"program", "preview", "brightness"}}, "selected": id | null, "beat": {…} | null}
+///  "onAir": {ME: {"program", "preview", "brightness", "palette"}}, "selected": id | null, "beat": {…} | null}
 /// ```
 /// A scene not in "scenes" is a background with nothing set. A value or animation that does not parse is left out
 /// with a warning (`lenient`); so is a key this version does not know.
@@ -35,7 +35,7 @@ pub struct ShowState {
     pub(super) scenes: BTreeMap<SceneId, SceneLook>,
     /// each scene's control values, animations and presets (a scene not named: all at their defaults)
     pub(super) controls: BTreeMap<SceneId, SceneControls>,
-    /// per ME: what was on air, its brightness (an ME not named: black, full brightness)
+    /// per ME: what was on air, its brightness, the colours it keeps (an ME not named: black, full brightness)
     pub(super) on_air: BTreeMap<MeName, MeOnAir>,
     /// the SEL scene, whose controls a SEL strip and the faders show (None: none)
     pub(super) selected: Option<SceneId>,

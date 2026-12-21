@@ -36,6 +36,7 @@ fn an_me() {
     let automix = Automix { gap: "2-16".parse().unwrap(), take: Take::Random };
     same(r#"{"me": 0, "do": "automix", "automix": {"gap": {"random": {"min": 2, "max": 16}}, "take": "random"}}"#, me(MeCommand::Automix { automix: Some(automix) }));
     same(r#"{"me": 0, "do": "automix", "automix": null}"#, me(MeCommand::Automix { automix: None }));
+    same(r#"{"me": 0, "do": "keepColors", "on": true}"#, me(MeCommand::KeepColors { on: true }));
     assert!(refused(r#"{"do": "cue", "scene": "led/x"}"#).contains("which me"), "no ME: none is taken for it");
     assert!(refused(r#"{"me": 0, "do": "cue"}"#).contains("missing field `scene`"));
     assert!(refused(r#"{"me": 0, "do": "automix", "automix": {"gap": {"every": 6}}}"#).starts_with("automix:"), "1, 2 or a multiple of 4 beats");

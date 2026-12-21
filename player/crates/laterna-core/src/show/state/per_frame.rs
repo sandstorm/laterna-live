@@ -1,11 +1,13 @@
 //! What an ME needs from the state in every frame.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
+use std::sync::Arc;
 
 use crate::api::command::SceneId;
 use crate::show::catalog::Scene;
 use crate::show::config::Group;
 use crate::show::brightness::Brightness;
+use crate::show::palette::Palette;
 use crate::show::settings::{AutoRestart, AutomixPicks};
 use super::ShowState;
 use super::scene_look::{FrameRateCap, RenderScale, Role, SceneLook};
@@ -19,6 +21,8 @@ pub struct PerFrame {
     auto_restart: HashMap<String, AutoRestart>,
     automix: HashMap<String, AutomixPicks>,
     brightness: HashMap<String, Brightness>,
+    /// per ME that keeps its colours: which
+    palettes: HashMap<String, Arc<Palette>>,
     /// the scenes whose role is key
     keys: HashSet<String>,
     /// every scene restarts on take (--auto-restart), not only keys
@@ -35,6 +39,7 @@ impl ShowState {
             auto_restart: by_scene(looks, |look| look.auto_restart),
             automix: by_scene(looks, |look| look.automix),
             brightness: self.on_air.iter().map(|(me, on_air)| (me.0.clone(), on_air.brightness)).collect(),
+            palettes: self.on_air.iter().filter_map(|(me, on_air)| Some((me.0.clone(), Arc::new(on_air.palette.clone()?)))).collect(),
             keys: looks.iter().filter(|(_, look)| look.role == Role::Key).map(|(id, _)| id.0.clone()).collect(),
             auto_restart_all,
         }
@@ -57,6 +62,11 @@ impl PerFrame {
 
     pub fn brightness(&self, me: &str) -> Brightness {
         self.brightness.get(me).copied().unwrap_or_default()
+    }
+
+    /// The colours the ME keeps (None: each scene in its own).
+    pub fn palette(&self, me: &str) -> Option<&Arc<Palette>> {
+        self.palettes.get(me)
     }
 
     /// The scene's role is key.

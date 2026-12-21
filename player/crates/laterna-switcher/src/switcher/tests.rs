@@ -18,7 +18,8 @@ use laterna_source::ParamValue;
 use serde_json::json;
 
 use crate::clock::FrameRate;
-use crate::testing::{recording_outputs, test_show};
+use crate::show::Show;
+use crate::testing::{pair_show, read_pixel, recording_outputs, test_show};
 use super::{Config, Ending, Ports, Switcher};
 
 fn me(name: &str) -> MeSpec {
@@ -33,8 +34,12 @@ fn edit(was: Option<&str>, name: &str, width: u32, height: u32, dsks: Option<u32
 /// A switcher of one ME "A" over the test show, its config kept in memory.
 fn start(gl: &OffscreenGlContext) -> (Switcher, Arc<MemoryConfig>) {
     let (show, _) = test_show();
-    let saved = Arc::new(MemoryConfig::new(ShowConfig { mes: vec![me("A")], groups: show.catalog.groups().to_vec(), frame_rate: None, reference: None, always_on_top: None, keep_display_mode: false }));
-    let config = Config { mes: vec![me("A")], reference: None, frame_rate: FrameRate::per_second(30), vsync: false, transition_rate: TransitionRate::from_secs(0.2), automix: None, startup: Startup::Fresh, editor_reload: EditorReload::PreviewOnly, always_on_top: AlwaysOnTop(false), window_mode: WindowMode::Headless, measure: None };
+    start_show(gl, show, vec![me("A")])
+}
+
+fn start_show(gl: &OffscreenGlContext, show: Show, mes: Vec<MeSpec>) -> (Switcher, Arc<MemoryConfig>) {
+    let saved = Arc::new(MemoryConfig::new(ShowConfig { mes: mes.clone(), groups: show.catalog.groups().to_vec(), frame_rate: None, reference: None, always_on_top: None, keep_display_mode: false }));
+    let config = Config { mes, reference: None, frame_rate: FrameRate::per_second(30), vsync: false, transition_rate: TransitionRate::from_secs(0.2), automix: None, startup: Startup::Fresh, editor_reload: EditorReload::PreviewOnly, always_on_top: AlwaysOnTop(false), window_mode: WindowMode::Headless, measure: None };
     let ports = Ports { outputs: Arc::new(recording_outputs), config: Some(saved.clone()), windows: Arc::new(NoWindows), wizard: None, log: |_| vec![], gl: gl.share_group() };
     (Switcher::start(config, show, ports).unwrap(), saved)
 }
@@ -204,4 +209,50 @@ fn every_handle_sees_the_answer() {
     let setup = RequestId::fresh();
     h.send(Command::Outputs(OutputCommand::Setup { id: setup, request: WizardRequest::Start { simulate: true } }));
     assert_eq!(answer(&other, setup, |s| s.answers.setup.as_ref()), Err("built without DeckLink".into()));
+}
+
+/// An ME that keeps its colours shows the scene on preview in those of its program, another ME the same scene in its own; a
+/// colour changed meanwhile changes the kept ones, not the scene.
+#[test]
+fn an_me_keeps_its_colours() {
+    let _gl = gl::TEST_LOCK.lock();
+    let gl = OffscreenGlContext::new(16, 16).unwrap();
+    let show = pair_show();
+    let (sw, _) = start_show(&gl, show.clone(), vec![me("A"), me("B")]);
+    let h = sw.handle();
+    let (first, second) = (id("01-pair"), id("02-pair"));
+    let color = |c: [f64; 4]| SceneCommand::SetValue { name: "colB".into(), value: ParamValue::Color(c) };
+    let keep = |on: bool| h.send(Command::Me(MeId(0), MeCommand::KeepColors { on }));
+    h.send(Command::Scene(first.clone(), color([0.0, 0.0, 1.0, 1.0])));
+    h.send(Command::Me(MeId(0), MeCommand::Program { scene: first.clone() }));
+    h.send(Command::Me(MeId(1), MeCommand::Program { scene: second.clone() }));
+    until(&h, "on air", |s| s.mes.iter().all(|me| me.view.program.is_some()));
+    h.send(Command::Me(MeId(0), MeCommand::Cue { scene: second.clone() }));
+    until(&h, "cued", |s| rows(s).1 == Some(second.0.clone()));
+    // which colours the running copies of the second scene show (0 or 1: the part is lit)
+    let shown = || {
+        let mut colors: Vec<_> = show.sources.running(second.as_str()).iter().map(|copy| read_pixel(&gl, copy, 2, (4, 4))).map(|[r, g, b, _]| [r, g, b].map(|part| (part > 64) as u8)).collect();
+        colors.sort();
+        colors
+    };
+    let shows = |what: &str, want: &[[u8; 3]]| {
+        let end = Instant::now() + Duration::from_secs(20);
+        while shown() != want {
+            assert!(Instant::now() < end, "{}: {:?}", what, shown());
+            std::thread::sleep(Duration::from_millis(100));
+        }
+    };
+    let (red, green, blue) = ([1, 0, 0], [0, 1, 0], [0, 0, 1]);
+    shows("one copy on both MEs, in its own colour", &[green]);
+    keep(true);
+    until(&h, "kept", |s| s.per_frame.palette("A").is_some() && s.per_frame.palette("B").is_none());
+    shows("a copy of its own, in the program's colour", &[blue, green]);
+    h.send(Command::Scene(second.clone(), color([0.5, 0.0, 0.0, 1.0])));
+    shows("the kept colour changed, on this ME", &[green, red]);
+    until(&h, "seen", |s| s.info[1].animation_values.get("colB").and_then(|value| value.as_color()).is_some_and(|c| c[0] > 0.4 && c[1] < 0.1));
+    assert!(show.state.values(second.as_str()).is_empty(), "the scene's own colours stay");
+    // the first scene, in the kept colour as bright as its own
+    until(&h, "the first too", |s| s.info[0].animation_values.get("colB").and_then(|value| value.as_color()).is_some_and(|c| c[0] > 0.9 && c[2] < 0.1));
+    keep(false);
+    shows("each in its own again", &[green, green]);
 }

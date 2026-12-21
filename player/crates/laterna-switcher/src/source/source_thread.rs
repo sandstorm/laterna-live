@@ -1,13 +1,16 @@
 //! `SourceThread`: the handle of a source's thread, what the MEs hold (ticks, frames, values, its health).
 
+use std::collections::HashMap;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use laterna_algo_frametime::Cost;
 use laterna_base_gl::{GLuint, Gl, ShareGroup};
 use laterna_core::ports::SourceLoader;
 use laterna_core::show::color_wheel::Harmony;
+use laterna_core::show::palette::Palette;
 use laterna_core::show::state::{FrameRateCap, RenderScale};
 use laterna_source::{Param, ParamValue};
 use parking_lot::{Condvar, Mutex};
@@ -38,7 +41,14 @@ pub struct SourceThread {
     pub scale: RenderScale,
     pub(super) shared: Arc<ThreadLink>,
     pub(super) thread: Option<std::thread::JoinHandle<()>>,
+    /// one ME's only: no other gets it from the registry, so that ME can colour it (`SourceRegistry::take_over`)
+    pub(super) own: AtomicBool,
+    /// when each ME took a frame last
+    pub(super) taken: Mutex<HashMap<usize, Instant>>,
 }
+
+/// An ME that took no frame for this long does not show it.
+const SHOWN: Duration = Duration::from_millis(500);
 
 impl SourceThread {
     /// Starts loading on a new thread (returns at once; see `status`).
@@ -54,7 +64,7 @@ impl SourceThread {
                 }
             })
             .map_err(|e| e.to_string())?;
-        Ok(SourceThread { name, scale, shared, thread: Some(thread) })
+        Ok(SourceThread { name, scale, shared, thread: Some(thread), own: AtomicBool::new(false), taken: Default::default() })
     }
 
     fn state(&self) -> parking_lot::MutexGuard<'_, SourceState> {
@@ -125,6 +135,24 @@ impl SourceThread {
         self.state().harmony = harmony;
     }
 
+    /// The colours it shows from its next frame on (None: its own). Only for a source of one ME (`own`).
+    pub fn set_palette(&self, palette: Option<Arc<Palette>>) {
+        self.state().palette = palette;
+    }
+
+    /// One ME's only.
+    pub fn own(&self) -> bool {
+        self.own.load(Ordering::Relaxed)
+    }
+    pub(super) fn set_own(&self) {
+        self.own.store(true, Ordering::Relaxed);
+    }
+
+    /// Another ME than `reader` shows it too.
+    pub fn shown_elsewhere(&self, reader: usize) -> bool {
+        self.taken.lock().iter().any(|(other, at)| *other != reader && at.elapsed() < SHOWN)
+    }
+
     /// Its controls (empty while loading).
     pub fn params(&self) -> Vec<Param> {
         self.state().params.clone()
@@ -149,6 +177,7 @@ impl SourceThread {
     /// The newest frame's texture for ME `reader`, kept until `release` (the ME's frame); the ME's GPU waits for
     /// it to be complete (`g`: the ME's GL). None before the first one.
     pub fn acquire(&self, g: &Gl, reader: usize) -> Option<GLuint> {
+        self.taken.lock().insert(reader, Instant::now());
         let (ring_index, _) = self.shared.frames.acquire(g, reader)?;
         Some(self.state().textures[ring_index])
     }

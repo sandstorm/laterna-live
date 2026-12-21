@@ -10,10 +10,12 @@ use laterna_source::{Param, ParamKind, ParamValue};
 
 use super::hue::{hsv, rgb};
 
-type Color = [f64; 4];
+/// red, green, blue, opacity: 0..1 each
+pub(super) type Color = [f64; 4];
 
 /// What a colour of a scene is for.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum ColorRole {
     Main,
     Second,
@@ -55,7 +57,7 @@ pub enum Harmony {
 
 impl Harmony {
     /// How far the hue of `role` is from the main colour's, in turns of the wheel.
-    fn turn(self, role: ColorRole) -> f64 {
+    pub(super) fn turn(self, role: ColorRole) -> f64 {
         let (second, accent) = match self {
             Harmony::Similar => (30.0, -30.0),
             Harmony::Monochrome => (0.0, 0.0),
@@ -72,7 +74,7 @@ impl Harmony {
 }
 
 /// `color` as strong, bright and opaque as it is, in the hue `hue` (0..1, once around).
-fn in_hue(color: Color, hue: f64) -> Color {
+pub(super) fn in_hue(color: Color, hue: f64) -> Color {
     let (_, strong, bright) = hsv(color);
     let [r, g, b] = rgb(hue.rem_euclid(1.0), strong, bright);
     [r, g, b, color[3]]
@@ -99,7 +101,17 @@ impl ColorWheel {
         }
     }
 
-    /// Its colours as they are set.
+    /// Its colours as they are set: control, role, colour.
+    pub(super) fn colors(&self) -> impl Iterator<Item = (&str, ColorRole, Color)> {
+        self.colors.iter().map(|(name, role, color)| (name.as_str(), *role, *color))
+    }
+
+    /// What the colour `name` is for and how it is set (None: not one of its colours).
+    pub(super) fn color(&self, name: &str) -> Option<(ColorRole, Color)> {
+        self.colors().find(|(own, ..)| *own == name).map(|(_, role, color)| (role, color))
+    }
+
+    /// Its colours as they are set, as values of their controls.
     pub fn values(&self) -> impl Iterator<Item = (String, ParamValue)> + '_ {
         self.colors.iter().map(|(name, _, color)| (name.clone(), ParamValue::Color(*color)))
     }
