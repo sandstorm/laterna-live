@@ -6,6 +6,7 @@
 mod commands;
 mod config;
 mod desk;
+mod groups;
 mod linked;
 pub mod measure;
 mod me_slot;

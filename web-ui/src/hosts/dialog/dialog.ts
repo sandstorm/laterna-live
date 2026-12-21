@@ -1,6 +1,15 @@
-import { html } from "../../../hosts/dom/dom.ts";
-import type { Interruption } from "../model/mes/interruption.ts";
-import { openDialog } from "./dialog.ts";
+import type { Interruption } from "../../core/interruption/interruption.ts";
+import { html } from "../dom/dom.ts";
+import "./dialog.css";
+
+/** Opens a dialog over the page, in `host`; it goes from there when it is closed. */
+export function openDialog(host: HTMLElement, content: Node, name = ""): HTMLDialogElement {
+  const dialog = html<HTMLDialogElement>`<dialog class=${`dialog ${name}`.trim()}>${content}</dialog>`;
+  dialog.addEventListener("close", () => dialog.remove());
+  host.append(dialog);
+  dialog.showModal();
+  return dialog;
+}
 
 /** Asks before a change that interrupts the show: what happens, and who is on air. False: cancelled, also by Esc or when the
  *  dialog is closed from outside. */

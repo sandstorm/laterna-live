@@ -1,12 +1,12 @@
 import type { Show } from "../../../core/show/show.ts";
 import type { MeEdit, Outputs, Reply, SetupMe } from "../../../generated/index.ts";
 import { getJson, postJson } from "../../../hosts/connection/connection.ts";
+import { confirmInterruption } from "../../../hosts/dialog/dialog.ts";
 import { frameRateInterruption, mesInterruption, type Situation } from "../model/mes/interruption.ts";
 import { onAirMes } from "../model/mes/on-air.ts";
 import { currentMes } from "../model/mes/me-edits.ts";
 import { withFrameRate, type Plan } from "../model/plan/plan.ts";
 import { NOT_REACHABLE, type RoutingModel } from "../model/routing-model.ts";
-import { confirmInterruption } from "./confirm.ts";
 import { MeSettings } from "./me-settings.ts";
 
 /** How often a show that starts again is looked for, and how long that may take (ms). */

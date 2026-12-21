@@ -5,6 +5,7 @@ import type { Group } from "./Group.ts";
 import type { MeId } from "./MeId.ts";
 import type { Scene } from "./Scene.ts";
 import type { SceneId } from "./SceneId.ts";
+import type { ShowMode } from "./ShowMode.ts";
 import type { WindowMode } from "./WindowMode.ts";
 
 /**
@@ -35,6 +36,10 @@ editor: boolean,
  * the DeckLink setup runs and has taken the DeckLink outputs off air
  */
 setupOffAir: boolean, 
+/**
+ * the installation can be changed, or not
+ */
+mode: ShowMode, 
 /**
  * a scene saved in the editor reloads on preview only, or on program too
  */

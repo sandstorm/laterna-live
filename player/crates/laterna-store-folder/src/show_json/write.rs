@@ -1,19 +1,20 @@
-//! The parts of show.json that are written back: the MEs, the routing, the frame rate. Where the show starts
-//! again with them, the file before is kept as show.json.before (`take_back`). The rest of the file stays as it is.
+//! The parts of show.json that are written back: the MEs, the groups, the routing, the frame rate. Where the show may not
+//! start with them, the file before is kept as show.json.before (`take_back`). The rest of the file stays as it is.
 
 use std::path::{Path, PathBuf};
 
-use laterna_core::show::config::{MeName, ShowMes};
+use laterna_core::show::config::{GroupEdit, MeName, ShowMes};
 use laterna_core::show::route::{Route, Shown};
 use laterna_core::FrameRate;
 use serde_json::{json, Value};
 
+use super::edit_groups::edit_groups;
 use super::edit_mes::edit_mes;
 use super::older::upgrade;
 use super::parse::parse;
 use crate::write_json;
 
-/// show.json as it was before the last `save_mes` or `save_for_restart`.
+/// show.json as it was before the last `save_mes`, `save_groups` or `save_for_restart`.
 fn before(file: &Path) -> PathBuf {
     file.with_extension("json.before")
 }
@@ -31,6 +32,11 @@ pub(super) fn save_mes(file: &Path, mes: &Value) -> Result<Vec<(MeName, MeName)>
     let (edited, renamed) = edit_mes(&read_json(file)?, mes)?;
     replace(file, &edited)?;
     Ok(renamed)
+}
+
+/// Writes the groups with `edit` into show.json (`edit_groups`), as `save_mes` does the MEs.
+pub(super) fn save_groups(file: &Path, edit: &GroupEdit) -> Result<(), String> {
+    replace(file, &edit_groups(&read_json(file)?, edit)?)
 }
 
 /// show.json.before back in place. False: there is none.
@@ -139,6 +145,22 @@ mod tests {
         assert_eq!(read_json(&file).unwrap()["frameRate"], json!(25));
         assert!(take_back(&file).unwrap());
         assert!(read_json(&file).unwrap().get("frameRate").is_none());
+    }
+
+    #[test]
+    fn groups_saved_in_show_json() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("show.json");
+        std::fs::write(&file, r#"{"mes": [{"name": "A"}], "groups": [{"folder": "a", "autoRestart": true}], "x": 1}"#).unwrap();
+        save_groups(&file, &GroupEdit::Add { name: "Titles".into(), folder: "lt".into() }).unwrap();
+        let v = read_json(&file).unwrap();
+        assert_eq!((&v["groups"], &v["x"]), (&json!([{"folder": "a", "autoRestart": true}, {"name": "Titles", "folder": "lt"}]), &json!(1)));
+        save_groups(&file, &GroupEdit::Remove { folder: "a".into() }).unwrap();
+        let last = save_groups(&file, &GroupEdit::Remove { folder: "lt".into() });
+        assert!(last.unwrap_err().contains("no \"groups\""), "the show would not start");
+        assert_eq!(read_json(&file).unwrap()["groups"].as_array().unwrap().len(), 1);
+        assert!(take_back(&file).unwrap());
+        assert_eq!(read_json(&file).unwrap()["groups"].as_array().unwrap().len(), 2);
     }
 
     /// Every output is read as it was saved, windows and the multiview's too; an old file is written in today's shape.

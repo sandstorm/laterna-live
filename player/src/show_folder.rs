@@ -69,13 +69,13 @@ mod tests {
         let show = open(root.clone(), groups(), AutoRestart(false), RENDER).unwrap();
         let e = show.catalog.scenes();
         assert_eq!(e.iter().map(|e| e.id.as_str()).collect::<Vec<_>>(), ["bg/01-a", "lt/03-lt-x"]);
-        assert!(!show.state.per_frame().auto_restart(&e[0], show.catalog.groups()).0);
-        assert!(show.state.per_frame().auto_restart(&e[1], show.catalog.groups()).0, "its group restarts");
+        assert!(!show.state.per_frame().auto_restart(&e[0], &show.catalog.groups()).0);
+        assert!(show.state.per_frame().auto_restart(&e[1], &show.catalog.groups()).0, "its group restarts");
         show.state.set_arrangement(laterna_core::show::state::Arrangement::parse(&serde_json::json!({"order": ["lt/03-lt-x"]})).unwrap());
         show.state.set_look("bg/01-a", laterna_core::show::state::SceneLook { auto_restart: Some(AutoRestart(true)), ..Default::default() });
         show.state.set_brightness("LED", Brightness::new(0.42));
         show.state.set_selected(Some("bg/01-a".into()));
-        assert!(show.state.per_frame().auto_restart(&e[0], show.catalog.groups()).0);
+        assert!(show.state.per_frame().auto_restart(&e[0], &show.catalog.groups()).0);
         show.state.flush();
         assert!(root.join("state.json").is_file() && !root.join("layout.json").exists());
         drop(show);

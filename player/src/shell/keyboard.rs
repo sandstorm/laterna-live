@@ -19,9 +19,9 @@ const QUIT_TWICE: Duration = Duration::from_secs(2);
 /// The keyboard's state between frames.
 #[derive(Default)]
 pub(super) struct Keyboard {
-    /// Whether Ctrl (or Cmd) is held down right now; Ctrl+digit is the PGM row. Set by the windows' modifier events.
+    /// Whether Ctrl (or Cmd) is held down right now: no key means anything with it. Set by the windows' modifier events.
     ctrl: bool,
-    /// For each ME, the scene the arrow keys (and the last digit) moved to. `None` (or an ME not in it yet): the
+    /// For each ME, the scene the arrow keys moved to. `None` (or an ME not in it yet): the
     /// first scene. Enter cues it, E opens it in the editor.
     scene_at: Vec<Option<String>>,
     /// Keys pressed since the last frame, in order; `take` carries them out.
@@ -79,17 +79,9 @@ impl Keyboard {
         let me = s.active_me.index().min(n - 1);
         self.scene_at.resize(n, None);
         let at = self.scene_at[me].as_ref().and_then(|id| s.scenes.iter().position(|e| e.id == *id)).unwrap_or(0);
-        // the n-th scene for the active ME (there is none: nothing happens); the keys' position goes there
-        let mut on_nth = |i: usize, c: &dyn Fn(SceneId) -> MeCommand| {
-            let e = s.scenes.get(i)?;
-            self.scene_at[me] = Some(e.id.clone());
-            Some(Command::Me(MeId(me), c(SceneId(e.id.clone()))))
-        };
         let c = match k {
             KeyAction::Me(c) => Some(Command::Me(MeId(me), c)),
-            KeyAction::CueNth(i) => on_nth(i, &|scene| MeCommand::Cue { scene }),
-            KeyAction::ProgramNth(i) => on_nth(i, &|scene| MeCommand::Program { scene }),
-            KeyAction::Cue => on_nth(at, &|scene| MeCommand::Cue { scene }),
+            KeyAction::Cue => s.scenes.get(at).map(|e| Command::Me(MeId(me), MeCommand::Cue { scene: SceneId(e.id.clone()) })),
             KeyAction::Up | KeyAction::Down => {
                 let len = s.scenes.len().max(1);
                 let i = if k == KeyAction::Up { (at + len - 1) % len } else { (at + 1) % len };

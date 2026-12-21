@@ -19,7 +19,9 @@ docs/protocol.md (frame protocol + laterna-render's CLI contract). `docs/` is cu
   only what goes to Rust; what the page does by name is an *action*. The show's state goes to the page in few parts, of the controls only
   the scenes that changed.
 - **What interrupts the show asks first** (owner 2026-12-21): a change that restarts an ME or makes an output black says before what happens
-  to whom, and who is on air (`web-ui/src/extensions/routing/dialogs/confirm.ts`). Nothing is sent before the answer.
+  to whom, and who is on air (`confirmInterruption` in `web-ui/src/hosts/dialog/dialog.ts`). Nothing is sent before the answer.
+- **Setup mode** (owner 2026-12-21): what changes the installation (routing, surfaces, the show's settings, test images) works only in it;
+  scenes are set up on the fly. A new `Command` says in `Command::needs_setup` which it is; a screen has `needsSetup`.
 - **The owner runs conformance, not the agent** (2026-12-19: "I need to render conformance, you cannot"). Never run
   `conformance/reference.ts`, `conformance/native.ts`, `mise r conformance*`, or bulk renders, whatever the output
   folder (the agent's shell only gets ANGLE's software renderer). Check changes with `cargo test`, `list-ops`; then
@@ -153,16 +155,16 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
     multiview picture from the frame rings and the snapshot, gpu_timer, `identify/` (`picture`)), `timing`, `testing/`
     (`sources`: a `TestLoader`: red, a control, a crash, a hang; `show`: a show of it; `outputs`: recording outputs);
   - `store` (adapter, implements `Store`, `TimelineStore` and `ConfigStore`, depends only on laterna-core): `-store-folder` (`show_json/`:
-    `ShowJson`, `parse`, `write`, `edit_mes`, `startable`; `scan`: the scenes; `folder_store` + `state_file`:
+    `ShowJson`, `parse`, `write`, `edit_mes`, `edit_groups`, `startable`; `scan`: the scenes; `show_files`: the files' places, the shows beside, folders with scenes; `folder_store` + `state_file`:
     `<show>/state.json`; `folder_timelines`: `<group>/<name>/timeline.json`; both written on a thread of their own (`delayed_writer`) by `write_json`, in one step);
   - `io` (adapters, implement `Output`, depend only on laterna-core + base): `-io-decklink` (shim, vendored SDK headers, the
     wizard's logic), `-io-syphon` (`ffi.rs`: the shim; `server`, `client`, `bound_surface`; vendored Syphon core). The binary's features `decklink` / `syphon` turn them on.
   - `control` (adapters, send `Command`s and read the `Snapshot`, depend only on laterna-core + base / algo, never on
-    laterna-switcher or each other): `-control-web` (serves the Web UI, which is `web-ui/`: one page, Live, Edit, Timelines, Routing; `core/`, `hosts/`, `extensions/`, see its README; compiled in from `web-ui/dist/`; the UI's JSON as Rust types,
+    laterna-switcher or each other): `-control-web` (serves the Web UI, which is `web-ui/`: one page, Live, Timelines, Setup (Scenes, Routing, Show); `core/`, `hosts/`, `extensions/`, see its README; compiled in from `web-ui/dist/`; the UI's JSON as Rust types,
     the page sends laterna-core's `Command`s as JSON (`messages/`: only the routing request, the replies and `ServerMessage`), `Snapshot` to `ui_state/` (`parts`: only what changed is sent, controls per changed scene), their TypeScript generated into `web-ui/src/generated/` by ts-rs
     (`typescript.rs`); `server` (the HTTP threads), `routes`, `web` (`Web`: what every request works with), `ask`
     (requests that wait for their answer), `socket` (the page's WebSocket), `pin`, `address`, `http`, `ui_files` (the
-    compiled-in page and its bundle), `app` (manifest, icon), `images` (image choices and uploads)), `-control-apc` (the APC Mini MK2: `device`, `layout/`, `pickup`),
+    compiled-in page and its bundle), `app` (manifest, icon), `images` (image choices and uploads), `show_folder` (`ShowFolder`: what the server asks the binary about the disk), `pairing` (the QR code)), `-control-apc` (the APC Mini MK2: `device`, `layout/`, `pickup`),
     `-control-editor` (the cables editor's file backend; the binary hands it the native op list).
   In `player/src` (wiring and the main thread, nothing that decides what the show does): `main.rs` (the modules and
   `main`), `cli.rs` (clap: the show's flags, `measure`, `devices`), `run_switcher.rs` (the show config from show.json
@@ -171,7 +173,7 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
   (`SourceKinds`: the three source crates as `SourceLoader`), `show_folder.rs` (a show folder as `Show`),
   `surfaces.rs` (the Web UI, editor, APC, sound input and thumbnails started beside the switcher, `Workers` dropped in
   reverse order), `logger.rs` (`fern`: stderr, the log file, the last lines for the Web UI), `restart.rs` (another
-  number of MEs: start the process again), `thumbnails/` (the worker; `shot`: laterna-render in a process; `picture`),
+  number of MEs or another show: start the process again, and back if it does not start), `setup_folder.rs` (`SetupFolder`: the web crate's `ShowFolder`), `menu.rs` (macOS: "Open UI"), `thumbnails/` (the worker; `shot`: laterna-render in a process; `picture`),
   `beat_listener.rs` (the sound input for `Beat`), `display/` (`mode`: modes and advice; macOS: `mac_modes` switching,
   `link`: the display link as `DisplayRefreshes`, `awake`), `window.rs`. In `player/src/shell` (parts, each with
   its own state): `state.rs` (`Shell`: `Phase::Waiting(Start)` → `Running(Live)` → `Closed`), `run.rs` (winit's event

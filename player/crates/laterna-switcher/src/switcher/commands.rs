@@ -5,7 +5,7 @@ use std::sync::Arc;
 use laterna_core::api::command::{InternalCommand, MeCommand, MeId, SceneId, ShowCommand, SceneCommand, TimelineCommand};
 use laterna_core::show::config::MeName;
 use laterna_core::show::palette::{KeepsColors, Palette};
-use laterna_core::show::settings::EditorReload;
+use laterna_core::show::settings::{EditorReload, ShowMode};
 
 use crate::me::{Cmd, MeHandle};
 use super::desk::{record, Desk};
@@ -94,7 +94,8 @@ impl Desk {
     }
 
     fn new_timeline(&self, group: &str, name: &str) -> Result<(), String> {
-        let group = self.show.catalog.groups().iter().find(|other| other.name == group).ok_or_else(|| format!("no group {}", group))?;
+        let groups = self.show.catalog.groups();
+        let group = groups.iter().find(|other| other.name == group).ok_or_else(|| format!("no group {}", group))?;
         self.timelines.create(&group.folder, name)
     }
 
@@ -141,9 +142,14 @@ impl Desk {
                 }
             }
             ShowCommand::SetEditorReload { reload } => self.set_editor_reload(reload),
+            ShowCommand::SetMode { mode } => self.set_mode(mode),
             ShowCommand::Mes { id, mes } => {
                 let answer = self.set_mes(&mes);
                 record(&self.answers, |a| a.with_mes(id, answer));
+            }
+            ShowCommand::Groups { id, edit } => {
+                let answer = self.edit_groups(&edit);
+                record(&self.answers, |a| a.with_groups(id, answer));
             }
         }
     }
@@ -170,6 +176,14 @@ impl Desk {
             self.operator.active_me = id;
             log::info!("active ME: {}", name);
         }
+    }
+
+    fn set_mode(&mut self, mode: ShowMode) {
+        if mode == self.operator.mode {
+            return;
+        }
+        self.operator.mode = mode;
+        log::info!("{}", if mode == ShowMode::Setup { "setup mode: outputs, surfaces and the show's settings can be changed" } else { "show mode: outputs, surfaces and the show's settings are locked" });
     }
 
     fn set_editor_reload(&mut self, reload: EditorReload) {

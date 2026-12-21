@@ -6,10 +6,10 @@ export function testState(): UiState {
   return {
     show: {
       build: "b", groups: [{ name: "g" }], scenes, arrangement: { order: [], buttons: {}, banks: {} }, selected: null, activeMe: 0,
-      editor: false, setupOffAir: false, editorReload: "preview", alwaysOnTop: false, windowMode: "windows",
+      editor: false, setupOffAir: false, mode: "setup", editorReload: "preview", alwaysOnTop: false, windowMode: "windows",
     },
     controls: {},
-    live: { mes: [testMe("STAGE")], beat: {}, surface: { device: null, me: "STAGE", bank: 0, selected: null, faders: [] }, scenes: {} },
+    live: { mes: [testMe("STAGE")], beat: {}, surface: { device: null, me: "STAGE", bank: 0, firstColumn: 0, selected: null, faders: [] }, scenes: {} },
     timelines: [],
     log: [],
   } as unknown as UiState;

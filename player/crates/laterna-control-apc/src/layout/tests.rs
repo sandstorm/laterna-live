@@ -83,11 +83,9 @@ fn pads_and_buttons_act() {
     assert_eq!(a.button(TAP, true), [Command::Show(ShowCommand::Beat(BeatCommand::Tap))]);
     assert_eq!(a.button(Button::Scene(0), true), [Command::Show(ShowCommand::ActiveMe { me: MeId(0) })]);
     assert!(a.button(Button::Scene(1), true).is_empty(), "there is one ME");
-    // the buttons over the faders: what the value follows, with Shift the DSKs
+    // the buttons over the faders: what the value follows; beside the DSK rows: their AUTO
     assert_eq!(a.button(Button::Track(1), true), [Command::Scene("sh/b".into(), SceneCommand::CycleAnimation { name: "level".into() })]);
-    a.button(Button::Shift, true);
-    assert_eq!(a.button(Button::Track(1), true), [me(MeCommand::Dsk { dsk: DskId(1), command: DskCommand::Auto { on_air: true } })]);
-    a.button(Button::Shift, false);
+    assert_eq!(a.button(Button::Scene(3), true), [me(MeCommand::Dsk { dsk: DskId(1), command: DskCommand::Auto { on_air: true } })]);
     // another bank: empty until a scene is put there
     assert_eq!(a.press(ROW_BANK, 1), [Command::Show(ShowCommand::Bank { me: MeId(0), bank: BankId(1) })]);
     let mut snap = show(ShowState::default());
@@ -151,6 +149,48 @@ fn faders_pick_up() {
     a.s = selected(Some("sh/b"));
     assert!(a.fader(1, 100).is_empty(), "let go");
     assert_eq!(a.fader(8, 100).len(), 1, "the brightness fader still holds");
+}
+
+/// While Shift is held the pads are the bank's columns 9 to 16, as far as the ME has them.
+#[test]
+fn shift_is_the_second_half_of_the_bank() {
+    let with_columns = |cols: u8| {
+        let slots = json!([[null, null, null, null, null, null, null, null, null, "sh/b"]]);
+        let arrangement = json!({"order": [], "banks": {"LED": {"cols": cols, "slots": slots}}});
+        show(ShowState::default().with_arrangement(laterna_core::show::state::Arrangement::parse(&arrangement).unwrap()))
+    };
+    let mut a = Apc { s: with_columns(16), ..Apc::new() };
+    assert!(a.press(ROW_PVW, 1).is_empty(), "column 2 is empty");
+    a.button(Button::Shift, true);
+    assert_eq!(a.press(ROW_PVW, 1)[1], Command::Me(MeId(0), MeCommand::Cue { scene: "sh/b".into() }), "column 10");
+    assert!(a.l.leds(&a.s, a.now).contains(&Led::Pad { row: ROW_PVW, col: 1, light: Light::On(Colour::Grey) }));
+    assert_eq!(a.l.surface(&a.s, "APC").unwrap().first_column, 8);
+    a.s = with_columns(8);
+    assert!(a.press(ROW_PVW, 1).is_empty(), "the ME shows eight columns");
+    a.s = with_columns(16);
+    a.button(Button::Shift, false);
+    assert!(a.press(ROW_PVW, 1).is_empty(), "let go: column 2 again");
+}
+
+/// While Shift is held the faders are the scene's sliders 9 to 16; the brightness stays. Only a fader that moved
+/// meanwhile has to pick its value up again.
+#[test]
+fn shift_is_the_next_eight_sliders() {
+    let mut a = Apc { s: selected(Some("sh/a")), ..Apc::new() };
+    let slider = |k: usize| Param { name: format!("s{k}"), label: format!("s{k}"), kind: ParamKind::Float { min: Some(0.0), max: Some(1.0) }, default: ParamValue::Float(0.0) };
+    a.s.info[0].params = (1..=12).map(slider).collect();
+    let set = |name: &str, v: f64| Command::Scene("sh/a".into(), SceneCommand::SetValue { name: name.into(), value: ParamValue::Float(v) });
+    assert_eq!(a.fader(0, 0), [set("s1", 0.0)]);
+    assert_eq!(a.fader(1, 0), [set("s2", 0.0)]);
+    a.button(Button::Shift, true);
+    let faders = a.l.surface(&a.s, "APC").unwrap().faders;
+    assert_eq!((faders[0].label.as_str(), faders[4].label.as_str(), faders[8].label.as_str()), ("s9", "", "brightness"));
+    assert_eq!(a.fader(0, 1), [set("s9", 1.0 / 127.0)]);
+    assert_eq!(a.fader(0, 127), [set("s9", 1.0)]);
+    assert_eq!(a.button(Button::Track(1), true), [Command::Scene("sh/a".into(), SceneCommand::CycleAnimation { name: "s10".into() })]);
+    a.button(Button::Shift, false);
+    assert!(a.fader(0, 126).is_empty(), "it is somewhere else than s1");
+    assert_eq!(a.fader(1, 127), [set("s2", 1.0)], "it did not move meanwhile");
 }
 
 /// What the faders move, for any view to show.

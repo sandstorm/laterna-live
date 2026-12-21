@@ -9,7 +9,7 @@ use crate::show::catalog::Scene;
 use crate::show::state::{MeBanks, Row, ShowState};
 
 pub const BANKS: usize = 8;
-/// columns of a bank; the controller has the first 8
+/// columns of a bank; the controller has 8 of them at a time
 pub const COLS: std::ops::RangeInclusive<u64> = 8..=16;
 
 /// Per bank, per column: the catalog index of its scene. All banks are there, empty ones without columns.
@@ -32,14 +32,18 @@ fn index_of(scenes: &[Scene], id: &str) -> Option<usize> {
     scenes.iter().position(|scene| scene.id == id)
 }
 
+/// How many columns the banks of an ME have.
+pub fn columns(state: &ShowState, me: &str) -> usize {
+    state.arrangement().banks.get(me).map_or(*COLS.start(), |banks| banks.cols) as usize
+}
+
 /// The banks of an ME (the page has the same: operate/banks.js `banksOf`).
 pub fn banks(state: &ShowState, me: &str, scenes: &[Scene], dsks: usize) -> Slots {
     let own = state.arrangement().banks.get(me);
     let mut all: Slots = match own.and_then(|banks| banks.slots.as_ref()) {
         Some(arranged) => arranged.iter().map(|bank| bank.iter().map(|id| id.as_ref().and_then(|id| index_of(scenes, id.as_str()))).collect()).collect(),
         None => {
-            let columns = own.map_or(*COLS.start(), |banks| banks.cols) as usize;
-            in_order(state, me, scenes, dsks).chunks(columns).map(|bank| bank.iter().copied().map(Some).collect()).collect()
+            in_order(state, me, scenes, dsks).chunks(columns(state, me)).map(|bank| bank.iter().copied().map(Some).collect()).collect()
         }
     };
     all.resize(BANKS, vec![]);

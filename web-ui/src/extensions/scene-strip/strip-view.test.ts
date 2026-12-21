@@ -39,13 +39,14 @@ test("the controls stay while only values change", () => {
 test("the APC's faders are marked only while it plays this scene", () => {
   const { view, show } = testStrip({ params: [speed] });
   const faders = [{ label: "speed", value: 0.5, hardware: 0.2, pickedUp: false }];
-  const numberWith = (selected: string) => {
-    show.receive({ live: { ...show.state.live, surface: { device: "APC", me: "STAGE", bank: 0, selected, faders } } });
+  const numberWith = (selected: string, firstColumn = 0) => {
+    show.receive({ live: { ...show.state.live, surface: { device: "APC", me: "STAGE", bank: 0, firstColumn, selected, faders } } });
     view.draw();
     return view.element.querySelector(".fader-number")!.textContent;
   };
   expect(numberWith("g/s0")).toBe("fader 1");
   expect(numberWith("g/s1")).toBe("");
+  expect(numberWith("g/s0", 8), "Shift is held: it has the faders 9 to 16").toBe("");
 });
 
 test("what an extension adds for a scene is there instead of saying that it has no controls", () => {

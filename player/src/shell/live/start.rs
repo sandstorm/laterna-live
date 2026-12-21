@@ -42,6 +42,10 @@ impl Live {
         let ports = switcher::Ports { outputs: opts.outputs.clone(), config: opts.config.clone(), timelines: Arc::new(laterna_store_folder::FolderTimelines::new()), windows, wizard: opts.wizard, log: crate::logger::last, gl: gl.share_group() };
         let switcher = Switcher::start(config, show, ports)?;
         let s = surfaces(&switcher);
+        #[cfg(target_os = "macos")]
+        if let (Some(address), true) = (&s.web_ui, output_windows.is_some()) {
+            crate::menu::add_open_ui(address.clone());
+        }
         crate::restart::started();
         let now = Instant::now();
         Ok(Live { workers: s.workers, switcher, output_windows, gl, keyboard: Keyboard::default(), screenshots: Screenshots::new(opts.screenshots.clone()), web_ui: s.web_ui, started_at: now, next_round: now })

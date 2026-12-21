@@ -20,7 +20,7 @@ use crate::ports::SourceKind;
 use crate::show::catalog::Scene;
 use crate::show::config::{Group, MeName, ShowMes};
 use crate::show::route::Route;
-use crate::show::settings::{AutoRestart, EditorReload, WindowMode};
+use crate::show::settings::{AutoRestart, EditorReload, ShowMode, WindowMode};
 use crate::show::state::{BeatSettings, PerFrame, ShowState, Values};
 
 #[derive(Clone, Default)]
@@ -41,6 +41,8 @@ pub struct Snapshot {
     pub timelines: Vec<TimelineView>,
     /// the last lines of the log
     pub log: Vec<String>,
+    /// the installation can be changed, or not
+    pub mode: ShowMode,
     /// a scene saved in the editor reloads on preview only, or on program too
     pub editor_reload: EditorReload,
     /// there are windows, or not (--headless)

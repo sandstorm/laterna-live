@@ -21,15 +21,29 @@ pub fn port_free(addr: &str, wait: Duration) -> Result<(), String> {
     }
 }
 
+/// The page's addresses for other devices, with the PIN: the machine's name first, which stays when the LAN address changes
+/// (DHCP), then the LAN address. None: the server listens on `addr` for this machine only, or it is in no network.
+pub(crate) fn from_outside(addr: &str, port: u16, pin: &str) -> Vec<String> {
+    if addr.starts_with("127.") || addr.starts_with("localhost") {
+        return vec![];
+    }
+    let Some(ip) = lan_ip() else { return vec![] };
+    local_name().into_iter().chain([ip]).map(|host| page_address(&host, port, pin)).collect()
+}
+
+pub(crate) fn page_address(host: &str, port: u16, pin: &str) -> String {
+    format!("http://{}:{}/?pin={}", host, port, pin)
+}
+
 /// The address other devices reach this machine at (the interface of the default route; nothing is sent).
-pub(crate) fn lan_ip() -> Option<String> {
+fn lan_ip() -> Option<String> {
     let socket = std::net::UdpSocket::bind("0.0.0.0:0").ok()?;
     socket.connect("192.0.2.1:9").ok()?;
     Some(socket.local_addr().ok()?.ip().to_string())
 }
 
 /// This machine's name on the LAN (Bonjour / mDNS: "<name>.local").
-pub(crate) fn local_name() -> Option<String> {
+fn local_name() -> Option<String> {
     let mut buffer = [0u8; 256];
     if unsafe { libc::gethostname(buffer.as_mut_ptr() as *mut libc::c_char, buffer.len()) } != 0 {
         return None;
@@ -44,6 +58,13 @@ pub(crate) fn local_name() -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_for_this_machine() {
+        assert!(from_outside("127.0.0.1:8600", 8600, "4711").is_empty() && from_outside("localhost:8600", 8600, "4711").is_empty());
+        // (without a network there is none either)
+        assert!(from_outside("0.0.0.0:8600", 8600, "4711").iter().all(|address| address.ends_with(":8600/?pin=4711")));
+    }
 
     #[test]
     fn not_beside_another_switcher() {

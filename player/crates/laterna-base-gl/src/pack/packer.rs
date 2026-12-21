@@ -3,9 +3,9 @@
 use std::ffi::CString;
 
 use super::readback::Readback;
-use super::saved_state::Saved;
 use super::shader::{FRAG, VERT};
 use super::Format;
+use crate::saved_state::Saved;
 use crate::{self as gl, GLint, GLuint, Gl, RenderTarget};
 
 /// What packs frames of one size into one format, with its targets, program and readback ring.

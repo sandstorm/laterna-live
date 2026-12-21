@@ -26,6 +26,7 @@ impl Desk {
             beat: show.beat.view(),
             timelines: self.timelines.views(self.clock.clock().seconds()),
             log: (self.ports.log)(40),
+            mode: self.operator.mode,
             editor_reload: self.operator.editor_reload,
             window_mode: self.config.window_mode,
             outputs: self.outputs_view(),
@@ -56,7 +57,7 @@ impl Desk {
             params_known: show.controls.params_known(&scene.id),
             animation_values: show.controls.animation_values(&scene.id, palette(scene).as_deref()),
             hues: show.controls.hues(&scene.id, palette(scene).as_deref()),
-            auto_restart: per_frame.auto_restart(scene, groups),
+            auto_restart: per_frame.auto_restart(scene, &groups),
             note: show.sources.note(&scene.id),
             cost: show.costs.get(&scene.id),
         };

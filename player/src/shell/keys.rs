@@ -1,5 +1,5 @@
 //! The keys in the windows and what each one means (`KeyAction`; `Keyboard` carries them out).
-//!   Tab: next ME   ↑/↓ select   Enter or 1-9: cue to PVW   Ctrl+1-9: straight to PGM (a hot cut; PVW stays)
+//!   Tab: next ME   ↑/↓ select   Enter: cue to PVW
 //!   Space: AUTO   C: CUT   B: FTB   +/-: rate   E: the selected patch in the editor   D: automix   S: rescan
 //!   O: the ME's first window   F: full screen   P: screenshot   Q twice: quit
 
@@ -13,9 +13,6 @@ use laterna_core::show::output_window::WindowId;
 pub(super) enum KeyAction {
     /// for the active ME
     Me(MeCommand),
-    /// the n-th scene (0..) to PVW, straight to PGM
-    CueNth(usize),
-    ProgramNth(usize),
     /// the scene under the cursor to PVW, the cursor up or down
     Cue,
     Up,
@@ -37,7 +34,7 @@ pub(super) enum KeyAction {
     Quit,
 }
 
-/// `ctrl`: Ctrl (or Cmd) held, Ctrl+digit is the PGM row
+/// `ctrl`: Ctrl (or Cmd) held: its combinations are the system's, not the show's.
 pub(super) fn window_key(k: &Key, ctrl: bool) -> Option<KeyAction> {
     Some(match k.as_ref() {
         Key::Named(NamedKey::ArrowUp) => KeyAction::Up,
@@ -46,12 +43,7 @@ pub(super) fn window_key(k: &Key, ctrl: bool) -> Option<KeyAction> {
         Key::Named(NamedKey::Space) => KeyAction::Me(MeCommand::Auto),
         Key::Named(NamedKey::Tab) => KeyAction::NextMe,
         Key::Character(c) => {
-            let c = c.chars().next()?;
-            return match (ctrl, c) {
-                (true, d @ '1'..='9') => Some(KeyAction::ProgramNth(d as usize - '1' as usize)),
-                (true, _) => None,
-                (false, c) => char_key(c),
-            };
+            return if ctrl { None } else { char_key(c.chars().next()?) };
         }
         _ => return None,
     })
@@ -74,7 +66,6 @@ fn char_key(c: char) -> Option<KeyAction> {
         'e' => Some(KeyAction::Edit),
         'k' => Some(KeyAction::Up),
         'j' => Some(KeyAction::Down),
-        d @ '1'..='9' => Some(KeyAction::CueNth(d as usize - '1' as usize)),
         _ => None,
     }
 }

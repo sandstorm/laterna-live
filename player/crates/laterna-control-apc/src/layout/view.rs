@@ -3,11 +3,12 @@
 use laterna_core::api::command::{Command, MeCommand, MeId};
 use laterna_core::api::me_view::DskView;
 use laterna_core::api::snapshot::{ParamKind, Snapshot};
-use laterna_core::show::banks::{banks, Slots};
+use laterna_core::show::banks::{banks, columns, Slots};
 use laterna_core::show::catalog::Scene;
 use laterna_core::show::config::MeName;
 use laterna_core::show::state::Row;
 
+use super::grid::Half;
 use crate::device::FADERS;
 use crate::pickup::Target;
 
@@ -18,21 +19,28 @@ pub(super) struct ApcView<'a> {
     pub(super) banks: Slots,
     /// the bank shown
     pub(super) bank: usize,
+    /// which eight columns and sliders
+    pub(super) half: Half,
 }
 
 impl<'a> ApcView<'a> {
-    pub(super) fn of(s: &'a Snapshot) -> Option<ApcView<'a>> {
+    pub(super) fn of(s: &'a Snapshot, half: Half) -> Option<ApcView<'a>> {
         let me = s.active_me.index().min(s.mes.len().checked_sub(1)?);
         let m = &s.mes[me];
         let banks = banks(&s.state, m.name.as_str(), &s.scenes, m.view.dsks.len());
-        Some(ApcView { me, banks, bank: m.bank.index(), show: s })
+        Some(ApcView { me, banks, bank: m.bank.index(), half, show: s })
     }
     pub(super) fn me_name(&self) -> &MeName {
         &self.show.mes[self.me].name
     }
-    /// the scene in a column of the bank shown
+    /// the scene on a pad column (0..8) of the bank shown
     pub(super) fn at(&self, col: usize) -> Option<&'a Scene> {
-        self.banks[self.bank].get(col).copied().flatten().map(|i| &self.show.scenes[i])
+        let column = self.half.first_column() + col;
+        // a scene past the ME's columns is kept in the bank but has no button, as on the page
+        if column >= columns(&self.show.state, self.me_name().as_str()) {
+            return None;
+        }
+        self.banks[self.bank].get(column).copied().flatten().map(|i| &self.show.scenes[i])
     }
     /// the active ME's DSK `k` (None: it has fewer)
     pub(super) fn dsk(&self, k: usize) -> Option<&'a DskView> {
@@ -49,7 +57,7 @@ impl<'a> ApcView<'a> {
         Command::Me(MeId(self.me), c)
     }
 
-    /// the fader targets of the SEL scene (up to 8) and the brightness
+    /// the fader targets of the SEL scene (its first eight, or the next) and the brightness
     pub(super) fn targets(&self) -> Vec<Option<Target>> {
         let mut targets: Vec<Option<Target>> = vec![None; FADERS];
         let sel = self.selected().and_then(|id| Some((id.clone(), self.show.scene(&id)?.1)));
@@ -66,7 +74,7 @@ impl<'a> ApcView<'a> {
                 }
                 _ => None,
             });
-            for (k, target) in ranged.take(FADERS - 1).enumerate() {
+            for (k, target) in ranged.skip(self.half.first_column()).take(FADERS - 1).enumerate() {
                 targets[k] = Some(target);
             }
         }

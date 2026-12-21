@@ -9,6 +9,8 @@ use laterna_control_web as web;
 use laterna_switcher::show::Show;
 use laterna_switcher::switcher::Switcher;
 
+use crate::setup_folder::SetupFolder;
+
 /// Guards of what runs, dropped in reverse order.
 #[derive(Default)]
 pub struct Workers(Vec<Box<dyn std::any::Any>>);
@@ -34,11 +36,24 @@ pub struct Surfaces {
 }
 
 /// The Web UI's address on this machine.
+#[derive(Clone)]
 pub struct WebUiAddress {
     /// `http://127.0.0.1:<port>`
     pub url: String,
     /// the PIN every request carries
     pub pin: String,
+}
+
+impl WebUiAddress {
+    /// Opens the page `path` ("/", "/edit/…") in the browser of this machine.
+    pub fn open(&self, path: &str) {
+        let url = format!("{}{}?pin={}", self.url, path.replace(' ', "%20"), self.pin);
+        let opener = if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
+        match std::process::Command::new(opener).arg(&url).spawn() {
+            Ok(_) => log::info!("opened in the browser: {}", url),
+            Err(e) => log::warn!("{} {}: {}", opener, url, e),
+        }
+    }
 }
 
 pub struct Settings {
@@ -56,6 +71,8 @@ pub struct Settings {
     pub saves: bool,
     /// the DeckLink devices there are: (index, name, output modes), for Setup
     pub devices: fn() -> Vec<(String, String, Vec<String>)>,
+    /// this run's log file, for Setup
+    pub log: Option<PathBuf>,
 }
 
 /// Fails if another show still has the web page's port.
@@ -86,7 +103,8 @@ pub fn start(s: Settings, show: &Show, switcher: &Switcher) -> Surfaces {
         workers.start(crate::thumbnails::start(s.root.clone(), sizes, switcher.handle()));
     }
     let pin = web::persistent_pin(s.pin, crate::paths::config_file("switcher-pin"));
-    let config = web::Config { addr, pin: pin.clone(), root: s.root, editor, devices: s.devices, syphon: cfg!(all(target_os = "macos", feature = "syphon")), saves: s.saves };
+    let folder = Box::new(SetupFolder::new(&s.root, s.log));
+    let config = web::Config { addr, pin: pin.clone(), root: s.root, folder, editor, devices: s.devices, syphon: cfg!(all(target_os = "macos", feature = "syphon")), saves: s.saves };
     let web_ui = match web::start(config, switcher.handle()) {
         Ok((url, port)) => {
             log::info!("control: {}   (browser / iPad; the PIN is in the address)", url);

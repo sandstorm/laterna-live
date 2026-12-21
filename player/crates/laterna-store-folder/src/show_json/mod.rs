@@ -1,7 +1,9 @@
 //! `<show>/show.json` as laterna-core's `ConfigStore`: read and checked into a `ShowConfig` (`parse`), and the few
-//! parts written back (`write`: the MEs as `edit_mes` changes them, the routing, the frame rate). Everything else in
-//! the file stays as it is. A file from before windows were outputs is read as well (`older`) and written in today's shape.
+//! parts written back (`write`: the MEs as `edit_mes` changes them, the groups as `edit_groups` does, the routing, the
+//! frame rate). Everything else in the file stays as it is. A file from before windows were outputs is read as well
+//! (`older`) and written in today's shape.
 
+mod edit_groups;
 mod edit_mes;
 mod older;
 mod parse;
@@ -10,7 +12,7 @@ mod write;
 use std::path::{Path, PathBuf};
 
 use laterna_core::ports::ConfigStore;
-use laterna_core::show::config::{MeName, ShowConfig, ShowMes};
+use laterna_core::show::config::{GroupEdit, MeName, ShowConfig, ShowMes};
 use laterna_core::show::route::Route;
 use laterna_core::FrameRate;
 use serde_json::Value;
@@ -23,6 +25,11 @@ pub struct ShowJson {
 impl ShowJson {
     pub fn new(dir: &Path) -> ShowJson {
         ShowJson { dir: dir.to_path_buf() }
+    }
+
+    /// The configuration, if a show can start with it.
+    pub fn startable(&self) -> Result<ShowConfig, String> {
+        self.read()
     }
 
     fn file(&self) -> PathBuf {
@@ -45,6 +52,9 @@ impl ConfigStore for ShowJson {
     }
     fn save_mes(&self, mes: &Value) -> Result<Vec<(MeName, MeName)>, String> {
         write::save_mes(&self.file(), mes)
+    }
+    fn save_groups(&self, edit: &GroupEdit) -> Result<(), String> {
+        write::save_groups(&self.file(), edit)
     }
     fn take_back(&self) -> Result<bool, String> {
         write::take_back(&self.file())

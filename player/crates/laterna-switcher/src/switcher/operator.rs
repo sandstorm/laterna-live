@@ -1,12 +1,14 @@
 //! `OperatorSettings`: what the operator set besides the MEs, and the controller and the displays the loop was told of.
 
 use laterna_core::api::command::{MeId, SurfaceView};
-use laterna_core::show::settings::EditorReload;
+use laterna_core::show::settings::{EditorReload, ShowMode};
 
 /// The settings around the MEs, as the snapshot shows them.
 pub(super) struct OperatorSettings {
     /// The ME the control surfaces act on (`ShowCommand::ActiveMe`): the first at the start.
     pub(super) active_me: MeId,
+    /// Whether the installation can be changed (`ShowCommand::SetMode`); not at the start.
+    pub(super) mode: ShowMode,
     /// Whether a save in the editor reloads the scene on program too (`ShowCommand::SetEditorReload`).
     pub(super) editor_reload: EditorReload,
     /// The controller (APC Mini) as its thread last reported it (`InternalCommand::Surface`): its faders, picked up or not.

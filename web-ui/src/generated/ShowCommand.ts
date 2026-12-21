@@ -5,8 +5,9 @@ import type { EditorReload } from "./EditorReload.ts";
 import type { MeId } from "./MeId.ts";
 import type { SceneId } from "./SceneId.ts";
 import type { SceneLook } from "./SceneLook.ts";
+import type { ShowMode } from "./ShowMode.ts";
 
 /**
  * The show as a whole.
  */
-export type ShowCommand = { "do": "rescan" } | { "do": "newTimeline", group: string, name: string, } | { "do": "setArrangement", arrangement: Arrangement, } | { "do": "setLook", scene: SceneId, look: SceneLook, } | { "do": "select", scene: SceneId | null, } | { "do": "activeMe", me: MeId, } | { "do": "bank", me: MeId, bank: BankId, } | { "do": "setEditorReload", reload: EditorReload, };
+export type ShowCommand = { "do": "rescan" } | { "do": "newTimeline", group: string, name: string, } | { "do": "setArrangement", arrangement: Arrangement, } | { "do": "setLook", scene: SceneId, look: SceneLook, } | { "do": "select", scene: SceneId | null, } | { "do": "activeMe", me: MeId, } | { "do": "bank", me: MeId, bank: BankId, } | { "do": "setEditorReload", reload: EditorReload, } | { "do": "setMode", mode: ShowMode, };

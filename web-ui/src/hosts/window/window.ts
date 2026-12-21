@@ -31,16 +31,20 @@ export interface Screen {
   readonly element: HTMLElement;
   /** The keys that play the show (cues, CUT, AUTO) mean the same here as on the live screen. */
   readonly takesShowKeys?: boolean;
+  /** It changes the installation: locked but in setup mode (`lockScreens`), all but what is marked `data-always-open`. */
+  readonly needsSetup?: boolean;
 }
 
 /**
  * The places an extension puts something: the top bar, the live screen's grid, the column of buttons at its right, the
- * desk under it, and the menu (Laterna's sign).
+ * desk under it, the menu (Laterna's sign), and in Setup the screen for what holds for the whole show.
  */
-export type Area = "topbar" | "grid" | "side" | "desk" | "menu";
+export type Area = "topbar" | "grid" | "side" | "desk" | "menu" | "show";
 
 /** The live screen, made of the areas "grid", "side" and "desk". */
 export const LIVE = "live";
+/** The screen of the area "show". */
+export const SHOW = "show";
 /** How long a message stays (ms). */
 const MESSAGE_MS = 10_000;
 
@@ -54,8 +58,12 @@ export class AppWindow {
   readonly #menuOpened = new EventEmitter<void>();
   readonly #sign: HTMLElement;
   readonly #menu = html`<div class="menu"></div>`;
+  readonly #ofShow = html`<section class="window__show"></section>`;
   readonly #topbar: HTMLElement;
   readonly #body = html`<main class="window__screens"></main>`;
+  /** Over a locked screen: that it is locked, and how to unlock it. */
+  readonly #lock = html`<div class="window__lock" hidden></div>`;
+  #isLocked = false;
   readonly #message = html`<div class="window__message" role="status"></div>`;
   readonly #offline = html`<div class="window__offline" hidden>switcher not reachable</div>`;
   #screen: string;
@@ -66,8 +74,9 @@ export class AppWindow {
     this.#screen = screen;
     this.#sign = html`<button class="topbar__sign opens" aria-label="menu" title="editor, times, windows, log" onclick=${() => this.openMenu()}>${LOGO()}</button>`;
     this.#topbar = html`<header class="topbar">${this.#sign}${this.#tabs.top}</header>`;
-    root.replaceChildren(this.#topbar, this.#tabs.ofGroup, this.#body, this.#message, this.#offline);
+    root.replaceChildren(this.#topbar, this.#tabs.ofGroup, this.#lock, this.#body, this.#message, this.#offline);
     this.registerScreen({ id: LIVE, title: "Live", order: 0, element: this.#live.element, takesShowKeys: true });
+    this.registerScreen({ id: SHOW, title: "Show", group: SETUP, needsSetup: true, hint: "frame rate, folders of scenes, another show, a tablet", order: 30, element: this.#ofShow });
     // (an on-screen keyboard pushes the page up; it stays there without this)
     document.addEventListener("focusout", () => scrollTo(0, 0));
   }
@@ -107,9 +116,17 @@ export class AppWindow {
     this.#screenChanged.fire(id);
   }
 
+  /** The screens that need setup can be looked at only, under `note`; null: they are open. */
+  lockScreens(note: HTMLElement | null): void {
+    this.#isLocked = note !== null;
+    this.#lock.replaceChildren(...(note ? [note] : []));
+    this.#drawScreens();
+  }
+
   /** Puts `element` into `area`, the lower `order` first. */
   addTo(area: Area, element: HTMLElement, order: number): Disposable {
     insertInOrder(this.#areaElement(area), element, order);
+    this.#drawScreens();
     return new Disposable(() => element.remove());
   }
 
@@ -156,11 +173,17 @@ export class AppWindow {
 
   #areaElement(area: Area): HTMLElement {
     if (area === "topbar") return this.#topbar;
+    if (area === "show") return this.#ofShow;
     return area === "menu" ? this.#menu : this.#live[area];
   }
 
   #drawScreens(): void {
-    for (const [id, screen] of this.#screens) screen.element.hidden = id !== this.#screen;
+    for (const [id, screen] of this.#screens) {
+      screen.element.hidden = id !== this.#screen;
+      // (its parts, not itself: it still scrolls)
+      if (screen.needsSetup) for (const part of screen.element.children) (part as HTMLElement).inert = this.#isLocked && !part.hasAttribute("data-always-open");
+    }
+    this.#lock.hidden = !this.#isLocked || !this.#screens.get(this.#screen)?.needsSetup;
     this.#tabs.show(this.#screen);
   }
 }

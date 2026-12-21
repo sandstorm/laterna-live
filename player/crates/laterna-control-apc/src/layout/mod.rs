@@ -10,4 +10,5 @@ mod view;
 #[cfg(test)]
 mod tests;
 
+pub use grid::Half;
 pub use state::ApcMemory;

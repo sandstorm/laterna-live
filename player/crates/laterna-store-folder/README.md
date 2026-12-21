@@ -22,7 +22,7 @@ An adapter: it implements laterna-core's `Store` and `ConfigStore` ports and dep
                                 at most 2 s after the first     old or new, never half
  flush() / drop: writes what is left
 
- MEs, routes, rate ──► ShowJson::save_mes / save_routes / save_for_restart ──► show.json   (the rest of the file stays;
+ MEs, groups, routes, rate ──► ShowJson::save_mes / save_groups / save_routes / save_for_restart ──► show.json   (the rest of the file stays;
                       ShowJson::take_back: the show.json from before again)
 ```
 
@@ -36,10 +36,12 @@ An adapter: it implements laterna-core's `Store` and `ConfigStore` ports and dep
 ## Output
 
 - **`ShowConfig`** from `ShowJson::new(dir).read()`: every mistake named, with the file.
+- **What there is to choose**: `shows_beside(root)`, `folders_with_scenes(root, source_file)`; only folders that hold a show or
+  scenes are named. `ShowJson::startable()`: whether a show would start.
 - **`Vec<Scene>`** from `scan`: id = the folder relative to `root`, '/'-separated.
 - **`ShowState`** from `load()`: state.json, else the defaults (every scene a background).
-- **Files**: `<show>/state.json` (pretty JSON, version 4; a file of another version is kept as `state.json.broken`); `show.json` when `save_mes` / `save_routes` /
-  `save_for_restart` write it, the one before kept as `show.json.before` where the show starts again with it. A file
+- **Files**: `<show>/state.json` (pretty JSON, version 4; a file of another version is kept as `state.json.broken`); `show.json` when `save_mes` / `save_groups` / `save_routes` /
+  `save_for_restart` write it, the one before kept as `show.json.before` (but for `save_routes`). A file
   from before windows were outputs (an ME's "window", the show's "multiview" window, "alwaysOnTop") is read as well
   and written in today's shape. `write_json(file, &json)` writes any of the
   show's files the same atomic way; a symlink stays a link, the file keeps its permissions.

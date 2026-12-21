@@ -1,5 +1,5 @@
 //! How a show runs, one value type each (the same name on the command line, in show.json and the Web UI):
-//! `WindowMode`, `Startup`, `EditorReload`, `FullScreen`, `KeepAfloat`, `AutoRestart`, `AutomixPicks`,
+//! `WindowMode`, `Startup`, `ShowMode`, `EditorReload`, `FullScreen`, `KeepAfloat`, `AutoRestart`, `AutomixPicks`,
 //! `TransitionRate`.
 
 use std::time::Duration;
@@ -25,6 +25,20 @@ pub enum Startup {
     #[default]
     LastOnAir,
     Fresh,
+}
+
+/// Why a change of the installation is refused in `ShowMode::Show`.
+pub const NOT_IN_SETUP_MODE: &str = "not in setup mode: switch it on in Setup";
+
+/// Whether the installation may be changed: the routing, the surfaces, the show's settings, and test images on the
+/// outputs (`Command::needs_setup`). A show starts as a `Show`: a slip of the hand on any tablet changes none of it.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(rename_all = "camelCase"))]
+pub enum ShowMode {
+    #[default]
+    Show,
+    Setup,
 }
 
 /// A scene saved in the cables editor reloads on preview only, or on program too (`--editor-reload preview|program`).

@@ -87,12 +87,9 @@ impl Live {
 
     /// Opens scene `id` in the editor, in the browser on this machine.
     fn edit(&self, id: &str) {
-        let Some(WebUiAddress { url, pin }) = &self.web_ui else { return log::info!("editor: the web page is off") };
-        let url = format!("{}/edit/{}?pin={}", url, id.replace(' ', "%20"), pin);
-        let opener = if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
-        match std::process::Command::new(opener).arg(&url).spawn() {
-            Ok(_) => log::info!("editor: {}", url),
-            Err(e) => log::warn!("{} {}: {}", opener, url, e),
+        match &self.web_ui {
+            Some(address) => address.open(&format!("/edit/{}", id)),
+            None => log::info!("editor: the web page is off"),
         }
     }
 

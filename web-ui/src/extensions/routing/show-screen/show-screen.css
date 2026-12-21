@@ -1,9 +1,4 @@
-/* The screen "Show" of Setup: one setting per row */
-.show-screen {
-  padding: 8px 6px;
-  overflow-y: auto;
-}
-
+/* On the screen "Show" of Setup: one setting per row */
 .show-screen__row {
   display: grid;
   grid-template-columns: 160px minmax(0, 320px);

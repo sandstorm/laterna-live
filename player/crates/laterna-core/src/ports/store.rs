@@ -6,7 +6,7 @@ use std::path::Path;
 use laterna_algo_frametime::FrameRate;
 use serde_json::Value;
 
-use crate::show::config::{MeName, ShowConfig, ShowMes};
+use crate::show::config::{GroupEdit, MeName, ShowConfig, ShowMes};
 use crate::show::route::Route;
 use crate::show::state::ShowState;
 use crate::show::timeline::Timeline;
@@ -31,8 +31,8 @@ pub trait TimelineStore: Send + Sync {
     fn flush(&self) {}
 }
 
-/// The show's configuration: read once at the start; the routing, the frame rate and the MEs written back when they
-/// change. Writing keeps everything else the configuration holds.
+/// The show's configuration: read once at the start; the routing, the frame rate, the MEs and the groups written back when they
+/// change while it runs. Writing keeps everything else the configuration holds.
 pub trait ConfigStore: Send + Sync {
     fn read(&self) -> Result<ShowConfig, String>;
     /// The MEs as configured, for a page that edits them (`None`: they cannot be read).
@@ -43,7 +43,10 @@ pub trait ConfigStore: Send + Sync {
     fn save_for_restart(&self, routes: &[Route], frame_rate: Option<FrameRate>) -> Result<(), String>;
     /// The MEs from now on (as `mes` gives them, with all their settings); the renamed ones, (old, new).
     fn save_mes(&self, mes: &Value) -> Result<Vec<(MeName, MeName)>, String>;
-    /// The configuration as it was before the last `save_mes` or `save_for_restart`, back in place; false: there was none.
+    /// The groups with `edit` from now on. Err: the show would not start with them, and nothing is written.
+    fn save_groups(&self, edit: &GroupEdit) -> Result<(), String>;
+    /// The configuration as it was before the last `save_mes`, `save_groups` or `save_for_restart`, back in place; false:
+    /// there was none.
     fn take_back(&self) -> Result<bool, String>;
 }
 
