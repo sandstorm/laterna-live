@@ -19,12 +19,12 @@ pub(crate) fn folder() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).ancestors().nth(3).unwrap_or(Path::new("")).join("web-ui")
 }
 
-/// MEs saved from Setup in this run (those that changed were started again in place).
-static MES_SAVED: AtomicU64 = AtomicU64::new(0);
+/// How often an ME was started again in place in this run.
+static MES_CHANGED: AtomicU64 = AtomicU64::new(0);
 
-/// MEs were saved: the run id changes.
-pub(crate) fn mes_saved() {
-    MES_SAVED.fetch_add(1, Ordering::Relaxed);
+/// An ME was started again in place with other settings: the run id changes.
+pub(crate) fn me_changed() {
+    MES_CHANGED.fetch_add(1, Ordering::Relaxed);
 }
 
 /// This run of the process and its MEs: Setup, waiting for new MEs (the next process, or MEs started again in
@@ -32,7 +32,7 @@ pub(crate) fn mes_saved() {
 pub(crate) fn run_id() -> u64 {
     static ID: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
     let start = *ID.get_or_init(|| std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64));
-    start + MES_SAVED.load(Ordering::Relaxed)
+    start + MES_CHANGED.load(Ordering::Relaxed)
 }
 
 /// Which UI this program serves.

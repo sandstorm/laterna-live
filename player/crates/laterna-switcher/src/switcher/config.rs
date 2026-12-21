@@ -67,6 +67,6 @@ pub struct MeInfo {
 pub enum Ending {
     /// the measuring run is done
     Measured,
-    /// the show's setup changed in a way that needs a new start (another number of MEs, `Drastic`): it is saved
+    /// the show's setup changed in a way that needs a new start (`Drastic`): it is saved
     Restart,
 }

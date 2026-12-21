@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Outputs, RoutingReply, RoutingRequest } from "../../../generated/index.ts";
 import { MULTIVIEW } from "./outputs/output.ts";
+import { newMe } from "./mes/me-edits.ts";
+import { findMe } from "./plan/mes.ts";
 import { findOutput } from "./plan/plan.ts";
 import { RoutingModel } from "./routing-model.ts";
 import { testOutputs } from "./test-outputs.ts";
@@ -97,6 +99,69 @@ describe("what the show starts again for", () => {
     model.setFrameRate(25);
     model.undo();
     expect([model.draft.frameRate, model.waiting, sent.length]).toEqual([50, [], 0]);
+  });
+});
+
+describe("the MEs", () => {
+  const LED = "syphon:Laterna";
+  const section = { x: 512, y: 128, width: 1024, height: 256, angle: 0 };
+  const led = () => findMe(model.draft, "LED")!;
+
+  it("wait, with the sections made for another size, and go as one", async () => {
+    model.arrange("LED", { width: 1024, height: 256 }, new Map([[LED, section]]));
+    expect([draftOf(LED)!.section, model.waiting, sent, model.undoSteps]).toEqual([section, ["LED: 768×256 → 1024×256", "Syphon “Laterna”: the whole picture → 1024×256 at 512, 128"], [], 1]);
+    model.changeMe("LED", { ...led(), name: "WALL" });
+    model.addMe(newMe(model.draft.mes));
+    expect(sent).toEqual([]);
+    reply = async () => ({ ok: true, restarts: true });
+    await model.apply();
+    expect(sent).toMatchObject([{ restart: true, mes: [{ was: "STAGE" }, { was: "LED", name: "WALL", width: 1024 }, { was: null, name: "ME 3" }], routes: [{ me: "STAGE" }, {}, { me: "WALL", section }] }]);
+    expect(model.waiting).toEqual([]);
+  });
+
+  it("stay in the draft while other edits go on, on the names of now", async () => {
+    model.changeMe("LED", { ...led(), name: "WALL" });
+    model.change(LED, { name: "Wall" });
+    await settled();
+    expect(sent).toMatchObject([{ routes: [{}, {}, { me: "LED", name: "Wall" }] }]);
+    expect([sent[0].mes, draftOf(LED)!.me, model.waiting]).toEqual([undefined, "WALL", ["LED: LED → WALL"]]);
+  });
+
+  it("are undone and discarded without a word to the show", () => {
+    model.removeMe("LED");
+    expect([draftOf(LED), model.waiting.length]).toEqual([undefined, 2]);
+    model.undo();
+    expect([draftOf(LED)!.me, model.waiting]).toEqual(["LED", []]);
+    model.arrange("LED", { width: 1024, height: 256 }, new Map([[LED, section]]));
+    model.discard();
+    expect([led().width, draftOf(LED)!.section, model.waiting, sent]).toEqual([768, undefined, [], []]);
+  });
+
+  it("a section dragged on a size that waits, waits too; it is one step to undo", async () => {
+    model.changeMe("LED", { ...led(), width: 1024 });
+    model.adjust(LED, { section });
+    model.adjust(LED, { section: { ...section, x: 600 } });
+    model.endAdjust();
+    expect([sent, draftOf(LED)!.section!.x, findOutput(model.applied, LED)!.section, model.undoSteps]).toEqual([[], 600, undefined, 2]);
+    model.adjust(LED, { trim: 0.5 });
+    model.endAdjust();
+    expect(sent.at(-1), "its brightness does not").toMatchObject({ adjust: true, routes: [{}, {}, { trim: 0.5 }] });
+    expect(sent.at(-1)!.routes[2].section).toBeUndefined();
+  });
+
+  it("only one of them: no new start, taken from the show anew", async () => {
+    model.changeMe("LED", { ...led(), name: "WALL" });
+    const now = testOutputs();
+    info = { ...now, run: 2, mes: [now.mes[0], { ...now.mes[1], name: "WALL" }], routes: now.routes.map((route) => (route.me === "LED" ? { ...route, me: "WALL" } : route)) };
+    await model.apply();
+    expect([model.message, model.draft.mes[1].was, draftOf(LED)!.me, model.waiting, model.undoSteps]).toEqual(["applied", "WALL", "WALL", [], 0]);
+  });
+
+  it("wait on when they are refused", async () => {
+    reply = async () => ({ ok: false, error: "ME LED: no" });
+    model.changeMe("LED", { ...led(), dsks: 4 });
+    await model.apply();
+    expect([model.message, model.waiting]).toEqual(["not applied: ME LED: no", ["LED: 0 DSKs → 4 DSKs"]]);
   });
 });
 

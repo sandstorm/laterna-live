@@ -1,16 +1,15 @@
-//! A new routing applied to the running show and saved (`ConfigStore`), or found to need a new start (`check`); the
-//! show's MEs from now on. Applying waits for every presenting thread, so it runs on a thread of its own, never on the
+//! A new routing applied to the running show and saved (`ConfigStore`), or found to need a new start
+//! (`check`). Applying waits for every presenting thread, so it runs on a thread of its own, never on the
 //! switcher's.
 
 use std::sync::Arc;
 
-use laterna_core::api::command::{MeEdit, RouteAnswer, RouteRequest};
+use laterna_core::api::command::{RouteAnswer, RouteRequest};
 use laterna_core::ports::ConfigStore;
 use laterna_core::show::config::MeName;
 use laterna_core::show::restart::Drastic;
 use laterna_core::show::route::{self, Route};
 use parking_lot::Mutex;
-use serde_json::json;
 
 use crate::clock::FrameRate;
 use crate::outputs::{self, Presenter};
@@ -38,13 +37,14 @@ impl Routing {
     }
 }
 
-/// Checks a routing request against the show as it is: its MEs, its routes `now`, its frame rate, how many `displays` are
+/// Checks a routing request against the show as it is: its MEs (the asked for, if it has some), its routes `now`, its frame rate, how many `displays` are
 /// connected. What of it needs a new start of the show, if anything does.
 pub fn check(request: &RouteRequest, mes: &[MeName], now: &[Route], rate: FrameRate, displays: usize) -> Result<Option<Drastic>, String> {
     if request.frame_rate.is_some_and(|rate| !(1.0..=240.0).contains(&rate.fps())) {
         return Err("the show's frame rate is 1 to 240".into());
     }
-    route::check(&request.routes, mes)?;
+    let asked = request.mes.as_ref().map(|mes| mes.iter().map(|me| me.name.clone()).collect::<Vec<_>>());
+    route::check(&request.routes, asked.as_deref().unwrap_or(mes))?;
     let fills = |route: &Route| route.sink.window().filter(|_| route.open).and_then(|window| window.fills());
     for route in &request.routes {
         let Some(display) = fills(route).filter(|display| display.0 >= displays) else { continue };
@@ -53,7 +53,7 @@ pub fn check(request: &RouteRequest, mes: &[MeName], now: &[Route], rate: FrameR
             return Err(format!("{}: display {} is not connected", route::describe(route), display.0 + 1));
         }
     }
-    Ok(Drastic::first(now, rate, &request.routes, request.frame_rate))
+    Ok(Drastic::first(now, rate, &request.routes, request.frame_rate).or(asked.map(|_| Drastic::Mes)))
 }
 
 /// The routes `now` with the trims and sections of `asked`.
@@ -64,6 +64,15 @@ pub fn adjusted(now: &[Route], asked: &[Route]) -> Vec<Route> {
         None => route.clone(),
     };
     now.iter().map(adjust).collect()
+}
+
+/// `routes` with the MEs' new names (old, new).
+pub fn on_new_names(routes: &[Route], renamed: &[(MeName, MeName)]) -> Vec<Route> {
+    let follow = |route: &Route| match renamed.iter().find(|(old, _)| route.shows_me(old.as_str())) {
+        Some((_, new)) => route.clone().with_me(new),
+        None => route.clone(),
+    };
+    routes.iter().map(follow).collect()
 }
 
 /// These routes from now on, applied to the running show and saved.
@@ -88,21 +97,11 @@ pub fn apply(routing: &Routing) -> RouteAnswer {
     }
 }
 
-/// The show's MEs from now on: saved (as show.json's "mes"); the renamed (old, new) keep their state.
-pub fn save_mes(routing: &Routing, state: &laterna_core::show::state::State, mes: &[MeEdit]) -> Result<Vec<(MeName, MeName)>, String> {
-    if routing.setup.running() {
-        return Err("the DeckLink setup is running".into());
-    }
-    let config = routing.config.as_ref().ok_or("the show's config is not saved: changes to the MEs need one")?;
-    let renamed = config.save_mes(&json!(mes))?;
-    state.rename_mes(&renamed);
-    Ok(renamed)
-}
-
 #[cfg(test)]
 pub mod tests {
     use std::sync::mpsc::Sender;
 
+    use laterna_core::api::command::MeEdit;
     use laterna_core::show::config::{DisplayId, ShowConfig};
     use laterna_core::show::output_window::{OutputWindow, WindowId};
     use laterna_core::show::route::Sink;
@@ -126,7 +125,7 @@ pub mod tests {
 
     #[test]
     fn what_a_routing_takes() {
-        let ask = |routes: Vec<Route>, frame_rate: Option<u32>| RouteRequest { routes, frame_rate: frame_rate.map(FrameRate::per_second), adjust: false, restart: false };
+        let ask = |routes: Vec<Route>, frame_rate: Option<u32>| RouteRequest { routes, frame_rate: frame_rate.map(FrameRate::per_second), ..Default::default() };
         let now = [full_screen(1, 3)];
         let check = |request: RouteRequest| check(&request, &["A".into()], &now, FrameRate::per_second(50), 2);
         assert_eq!(check(ask(now.to_vec(), Some(50))), Ok(None), "its display is gone, but it was there");
@@ -136,6 +135,17 @@ pub mod tests {
         assert_eq!(check(ask(vec![full_screen(2, 2)], None)).unwrap_err(), "A window 2: display 3 is not connected");
         assert!(check(ask(vec![], Some(500))).unwrap_err().contains("1 to 240"));
         assert!(check(ask(vec![Route::program(Sink::Syphon("x".into()), "NOPE")], None)).unwrap_err().contains("NOPE"));
+    }
+
+    #[test]
+    fn routes_are_checked_with_the_mes_asked_for() {
+        let on = |me: &str| vec![Route::program(Sink::Syphon("x".into()), me)];
+        let wall = MeEdit { was: Some("A".into()), name: "WALL".into(), width: Some(1024), height: Some(256), dsks: None, frame_rate: None };
+        let check = |routes, frame_rate| check(&RouteRequest { routes, frame_rate, mes: Some(vec![wall.clone()]), ..Default::default() }, &["A".into()], &on("A"), FrameRate::per_second(50), 1);
+        assert_eq!(check(on("WALL"), None), Ok(Some(Drastic::Mes)));
+        assert_eq!(check(on("WALL"), Some(FrameRate::per_second(25))), Ok(Some(Drastic::FrameRate)), "more than the MEs");
+        assert!(check(on("A"), None).unwrap_err().contains('A'));
+        assert_eq!(on_new_names(&on("A"), &[("A".into(), "WALL".into())]), on("WALL"));
     }
 
     #[test]

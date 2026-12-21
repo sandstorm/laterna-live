@@ -1,8 +1,8 @@
-//! The show's MEs changed while it runs: saved, renamed, started again in place (or the switcher starts again).
+//! An ME gets other settings while the show runs: saved, renamed, started again in place.
 
 use std::sync::Arc;
 
-use laterna_core::api::command::{MeCommand, MeEdit};
+use laterna_core::api::command::{MeCommand, MeEdit, RouteRequest};
 use laterna_core::ports::ConfigStore;
 use laterna_core::show::config::{MeName, MeSpec};
 use parking_lot::Mutex;
@@ -15,65 +15,53 @@ use super::desk::Desk;
 use super::routing::{self, Routing};
 
 impl Desk {
-    /// The show's MEs from now on, saved first. Another number of MEs starts the switcher again (`Ending::Restart`);
-    /// otherwise each ME whose name, size, keys or frame rate changed is started again in place, with its
-    /// routes, and the others go on. If one does not start, the MEs and show.json are as before.
-    pub(super) fn set_mes(&mut self, mes: &[MeEdit]) -> Result<(), String> {
-        let renamed = routing::save_mes(&self.routing, &self.show.state, mes)?;
-        let config = self.routing.config.clone().ok_or("no config")?;
+    /// The MEs as they are, as a request for others names them.
+    pub(super) fn mes_now(&self) -> Vec<MeEdit> {
+        let infos = self.shared.mes.lock();
+        let now = |(spec, info): (&MeSpec, &MeInfo)| MeEdit {
+            was: Some(spec.name.clone()),
+            name: spec.name.clone(),
+            width: Some(info.frames.width as u32),
+            height: Some(info.frames.height as u32),
+            dsks: spec.config.dsks.map(|dsks| dsks as u32),
+            frame_rate: spec.config.frame_rate,
+        };
+        self.config.mes.iter().zip(infos.iter()).map(now).collect()
+    }
+
+    /// ME `i`, the only one `request` changes, starts again in place with its new settings, saved first together with the new
+    /// routing; the others go on. Its outputs are those it had, with the sections asked for (they fit its new size): what else
+    /// the routing changes is applied afterwards. If it does not start, the ME, its name and show.json are as before.
+    pub(super) fn change_me(&mut self, i: usize, request: &RouteRequest, config: &dyn ConfigStore) -> Result<(), String> {
+        let renamed = config.save_for_restart(&request.routes, request.frame_rate, request.mes.as_deref())?;
         let new = match config.read() {
-            Ok(saved) => saved.mes,
+            Ok(saved) => saved.mes[i].clone(),
             Err(e) => {
                 let _ = config.take_back();
-                self.show.state.rename_mes(&back(&renamed));
                 return Err(e);
             }
         };
-        if new.len() != self.mes.len() {
-            *self.shared.ending.lock() = Some(Ending::Restart);
-            return Ok(());
+        let (old, routes) = (self.config.mes[i].clone(), self.routing.routes.lock().clone());
+        self.show.state.rename_mes(&renamed);
+        *self.routing.routes.lock() = routing::adjusted(&routing::on_new_names(&routes, &renamed), &request.routes);
+        let name = new.name.clone();
+        let started = self.rebuild(i, new);
+        if let Err(e) = &started {
+            log::warn!("ME {}: {}; it goes back to how it was", name, e);
+            let _ = config.take_back();
+            self.show.state.rename_mes(&back(&renamed));
+            *self.routing.routes.lock() = routes;
+            self.restore_me(i, old);
         }
-        self.rename_routes(&renamed);
-        let result = self.rebuild_changed(&new, &renamed, &*config);
         self.show_mes = config.mes();
-        result
+        started.map_err(|e| format!("ME {}: {} (all is as before)", name, e))
     }
 
-    /// Starts again each ME whose settings `new` changes. When one does not start, show.json, the names and the MEs
-    /// go back to how they were.
-    fn rebuild_changed(&mut self, new: &[MeSpec], renamed: &[(MeName, MeName)], config: &dyn ConfigStore) -> Result<(), String> {
-        let old = self.config.mes.clone();
-        let settings = |spec: &MeSpec| (spec.name.clone(), spec.config.clone());
-        let changed: Vec<usize> = (0..new.len()).filter(|&i| settings(&old[i]) != settings(&new[i])).collect();
-        for (k, &i) in changed.iter().enumerate() {
-            if let Err(e) = self.rebuild(i, new[i].clone()) {
-                log::warn!("ME {}: {}; the MEs go back to how they were", new[i].name, e);
-                let _ = config.take_back();
-                self.show.state.rename_mes(&back(renamed));
-                self.rename_routes(&back(renamed));
-                self.restore_mes(&old, i, &changed[..k]);
-                return Err(format!("ME {}: {} (the MEs are as before)", new[i].name, e));
-            }
-        }
-        Ok(())
-    }
-
-    /// ME `failed` is stopped, the ones `done` before it run with their new settings: all start again as `old`; if
-    /// that fails too, the switcher starts again.
-    fn restore_mes(&mut self, old: &[MeSpec], failed: usize, done: &[usize]) {
-        let again = self.start_me(failed, old[failed].clone()).and_then(|_| done.iter().try_for_each(|&i| self.rebuild(i, old[i].clone())));
-        if let Err(e) = again {
-            log::warn!("the MEs as before: {}; starting again", e);
+    /// ME `i`, stopped, starts again as it was; if that fails too, the switcher starts again.
+    fn restore_me(&mut self, i: usize, old: MeSpec) {
+        if let Err(e) = self.start_me(i, old) {
+            log::warn!("the ME as before: {}; starting again", e);
             *self.shared.ending.lock() = Some(Ending::Restart);
-        }
-    }
-
-    /// The routes in effect follow renamed MEs (old name, new name).
-    pub(super) fn rename_routes(&self, renamed: &[(MeName, MeName)]) {
-        for route in self.routing.routes.lock().iter_mut() {
-            if let Some((_, new)) = renamed.iter().find(|(old, _)| route.shows_me(old.as_str())) {
-                *route = route.clone().with_me(new);
-            }
         }
     }
 

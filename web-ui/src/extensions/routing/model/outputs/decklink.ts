@@ -1,4 +1,5 @@
-import type { Outputs } from "../../../../generated/index.ts";
+import type { MeEdit } from "../../../../generated/index.ts";
+import type { Plan } from "../plan/plan.ts";
 import type { OutputRoute } from "./output.ts";
 
 /** What comes out of a DeckLink output. */
@@ -66,15 +67,15 @@ export interface Note {
 }
 
 /** Of a DeckLink output: a signal that does not go with its feed, a mode that is not the frame rate or size of what it shows. */
-export function deckLinkNotes(route: OutputRoute, info: Outputs, showRate: number): Note[] {
+export function deckLinkNotes(route: OutputRoute, { mes, frameRate }: Plan): Note[] {
   const { mode, signal } = parseDeckLink(route.decklink ?? "");
   const notes = signalNotes(signal, route.feed).map((text) => ({ text, wrong: false }));
   const rate = modeRate(mode);
-  const expected = ownFrameRate(info, route.me) ?? showRate;
+  const expected = ownFrameRate({ mes }, route.me) ?? frameRate;
   const follows = route.multiview ? "" : `, and ${route.me} with it`;
   if (rate !== null && rate !== expected) notes.push({ text: `runs at ${rate} fps${follows}; the show is at ${expected}`, wrong: false });
-  const me = info.mes.find(({ name }) => name === route.me);
-  if (me && !fitsHeight(mode, me.size[1])) notes.push({ text: `${me.name} is ${me.size[0]}×${me.size[1]}: scaled to the mode, with black bars where it does not fill it`, wrong: false });
+  const me = mes.find(({ name }) => name === route.me);
+  if (me && !fitsHeight(mode, me.height ?? 0)) notes.push({ text: `${me.name} is ${me.width}×${me.height}: scaled to the mode, with black bars where it does not fill it`, wrong: false });
   return notes;
 }
 
@@ -91,6 +92,6 @@ export function fitsHeight(mode: string, height: number): boolean {
 }
 
 /** An ME's frame rate where it is not the show's. */
-export function ownFrameRate(info: Outputs, me: string): number | null {
-  return info.show?.mes.find(({ name }) => name === me)?.frameRate ?? null;
+export function ownFrameRate({ mes }: { readonly mes: readonly MeEdit[] }, me: string): number | null {
+  return mes.find(({ name }) => name === me)?.frameRate ?? null;
 }

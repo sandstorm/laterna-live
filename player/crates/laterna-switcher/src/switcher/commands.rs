@@ -166,13 +166,9 @@ impl Desk {
             ShowCommand::SetEditorReload { reload } => self.set_editor_reload(reload),
             ShowCommand::EditTimeline { scene } => self.operator.edited_timeline = scene.map(|scene| (scene, Instant::now())),
             ShowCommand::SetMode { mode } => self.set_mode(mode),
-            ShowCommand::Mes { id, mes } => {
-                let answer = self.set_mes(&mes);
-                record(&self.answers, |a| a.with_mes(id, answer));
-            }
-            ShowCommand::Groups { id, edit } => {
-                let answer = self.edit_groups(&edit);
-                record(&self.answers, |a| a.with_groups(id, answer));
+            ShowCommand::AddGroup { id, group } => {
+                let answer = self.add_group(&group);
+                record(&self.answers, |a| a.with_group(id, answer));
             }
         }
     }

@@ -15,10 +15,10 @@ function model(server: Partial<ShowSetupServer>) {
 describe("the show's folders", () => {
   it("are loaded again after a change, and an error is said", async () => {
     let error: string | undefined;
-    const { model: setup, loads } = model({ editGroups: () => Promise.resolve({ ok: !error, error }) });
-    expect(await setup.editGroups({ do: "remove", folder: "led" })).toBe(true);
+    const { model: setup, loads } = model({ addGroup: () => Promise.resolve({ ok: !error, error }) });
+    expect(await setup.addGroup({ name: "LED", folder: "led" })).toBe(true);
     error = "a timeline is on air";
-    expect(await setup.editGroups({ do: "remove", folder: "lt" })).toBe(false);
+    expect(await setup.addGroup({ name: "Titles", folder: "lt" })).toBe(false);
     expect([loads.length, setup.message, setup.isBusy]).toEqual([1, "a timeline is on air", false]);
   });
 });

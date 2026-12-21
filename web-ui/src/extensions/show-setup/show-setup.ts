@@ -11,7 +11,7 @@ export const showSetup: Extension = {
   activate({ show, window, subscriptions }) {
     const model = new ShowSetupModel({
       load: () => getJson<ShowSetup>("/api/show"),
-      editGroups: (edit) => postJson<Reply>("/api/show/groups", edit),
+      addGroup: (group) => postJson<Reply>("/api/show/groups", group),
       find: (folder) => postJson<FindShowReply>("/api/show/find", folder),
       open: (folder) => postJson<Reply>("/api/show/open", folder),
     });

@@ -1,10 +1,12 @@
-import type { Outputs } from "../../../../generated/index.ts";
+import type { MeEdit, Outputs } from "../../../../generated/index.ts";
 import { sameJson } from "../../../../core/json/json.ts";
 import { deckLinkText, ownFrameRate, parseDeckLink } from "../outputs/decklink.ts";
 import { MULTIVIEW, asShown, filledDisplay, outputKey, sourceKey, type OutputRoute, type Source } from "../outputs/output.ts";
 
-/** A routing: the outputs with what each shows, and the show's frame rate. Never changed: a change makes another one. */
+/** A routing: the MEs, the outputs with what each shows, and the show's frame rate. Never changed: a change makes another one. */
 export interface Plan {
+  /** each with the name it has in the show (`was`; null: a new one) */
+  readonly mes: readonly MeEdit[];
   readonly routes: readonly OutputRoute[];
   readonly frameRate: number;
 }
@@ -32,11 +34,11 @@ export function sameRoute(a: OutputRoute, b: OutputRoute): boolean {
 
 /** The show at `rate`; its DeckLink outputs go along where the card has that mode. */
 export function withFrameRate(plan: Plan, rate: number, info: Outputs): Plan {
-  return { frameRate: rate, routes: plan.routes.map((route) => atRate(route, rate, info)) };
+  return { ...plan, frameRate: rate, routes: plan.routes.map((route) => (ownFrameRate(plan, route.me) ? route : atRate(route, rate, info))) };
 }
 
 function atRate(route: OutputRoute, rate: number, info: Outputs): OutputRoute {
-  if (route.decklink === undefined || ownFrameRate(info, route.me)) return route;
+  if (route.decklink === undefined) return route;
   const spec = parseDeckLink(route.decklink);
   const size = spec.mode.match(/^(\d+p)[\d.]+$/)?.[1];
   const modes = info.devices.find(({ id }) => id === spec.device)?.modes ?? [];
@@ -50,14 +52,15 @@ export function from({ me, feed, multiview }: Source): Source {
 }
 
 /** What a new window shows: the first ME's program that no window shows yet, then the multiview, then the first ME again. */
-export function sourceOfNewWindow({ routes }: Plan, info: Outputs): Source {
-  const programs = info.mes.map(({ name }): Source => ({ me: name, feed: "program" }));
+export function sourceOfNewWindow({ routes, mes }: Plan): Source {
+  const programs = mes.map(({ name }): Source => ({ me: name, feed: "program" }));
   const isShown = (source: Source) => routes.some((route) => route.window && sourceKey(route) === sourceKey(source));
   return [...programs, MULTIVIEW].find((source) => !isShown(source)) ?? programs[0] ?? MULTIVIEW;
 }
 
-/** The first number no window has. */
-export function freeWindowId({ routes }: Plan): number {
+/** The first number no window has in any of `plans` (one that is to go has its number until Apply). */
+export function freeWindowId(plans: readonly Plan[]): number {
+  const routes = plans.flatMap((plan) => plan.routes);
   let id = 1;
   while (routes.some(({ window }) => window?.id === id)) id++;
   return id;
@@ -70,8 +73,9 @@ export function freeDisplays(plans: readonly Plan[], info: Outputs, key?: string
   return info.displays.map((_, display) => display).filter((display) => !taken.includes(display));
 }
 
-/** A Syphon name no other output has. */
-export function freeSyphonName({ routes }: Plan): string {
+/** A Syphon name no other output has in any of `plans`. */
+export function freeSyphonName(plans: readonly Plan[]): string {
+  const routes = plans.flatMap((plan) => plan.routes);
   let name = "Laterna";
   for (let k = 2; routes.some(({ syphon }) => syphon === name); k++) name = `Laterna ${k}`;
   return name;

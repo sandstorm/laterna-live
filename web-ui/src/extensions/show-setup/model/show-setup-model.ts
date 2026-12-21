@@ -1,10 +1,10 @@
 import { EventEmitter } from "../../../core/event-emitter/event-emitter.ts";
-import type { FindShowReply, FoundShowView, GroupEdit, Reply, ShowSetup } from "../../../generated/index.ts";
+import type { FindShowReply, FoundShowView, NewGroup, Reply, ShowSetup } from "../../../generated/index.ts";
 
 /** What the show answers. */
 export interface ShowSetupServer {
   load(): Promise<ShowSetup>;
-  editGroups(edit: GroupEdit): Promise<Reply>;
+  addGroup(group: NewGroup): Promise<Reply>;
   /** The show in `folder`, checked. */
   find(folder: string): Promise<FindShowReply>;
   open(folder: string): Promise<Reply>;
@@ -52,8 +52,8 @@ export class ShowSetupModel {
   }
 
   /** True: done, and the folders are loaded again. */
-  async editGroups(edit: GroupEdit): Promise<boolean> {
-    const { ok } = await this.#ask(() => this.#server.editGroups(edit), failed);
+  async addGroup(group: NewGroup): Promise<boolean> {
+    const { ok } = await this.#ask(() => this.#server.addGroup(group), failed);
     if (ok) await this.load();
     return ok;
   }

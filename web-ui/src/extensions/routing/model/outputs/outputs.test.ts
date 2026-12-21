@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { testOutputs, windowRoute } from "../test-outputs.ts";
+import { appliedPlan } from "../plan/applied.ts";
 import { deckLinkNotes, deckLinkText, modeRate, parseDeckLink } from "./decklink.ts";
 import { feedLabel, feedsOf } from "./feeds.ts";
 import { titleOf } from "./names.ts";
@@ -48,7 +49,7 @@ describe("DeckLink", () => {
   });
 
   it("notes what does not go together", () => {
-    const texts = (route: OutputRoute) => deckLinkNotes(route, info, 50).map(({ text }) => text);
+    const texts = (route: OutputRoute) => deckLinkNotes(route, appliedPlan(info)).map(({ text }) => text);
     expect(texts(card)).toEqual([]);
     expect(texts({ ...card, feed: "program" })[0]).toMatch(/^a key signal/);
     expect(texts({ ...card, me: "LED" })).toEqual(["runs at 50 fps, and LED with it; the show is at 30", "LED is 768×256: scaled to the mode, with black bars where it does not fill it"]);

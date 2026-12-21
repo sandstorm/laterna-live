@@ -1,15 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { appliedPlan } from "../plan/applied.ts";
+import { changeMe, findMe, removeMe } from "../plan/mes.ts";
 import { changeOutput, removeOutput, withFrameRate } from "../plan/plan.ts";
 import { fullScreenOn, liveMe, testOutputs } from "../test-outputs.ts";
-import { applyInterruption, mesInterruption, offAirInterruption } from "./interruption.ts";
-import { currentMes, newMe } from "./me-edits.ts";
+import { applyInterruption, offAirInterruption } from "./interruption.ts";
+import { meError, newMe } from "./me-edits.ts";
 import { onAirMes } from "./on-air.ts";
 
 const info = testOutputs();
 const applied = fullScreenOn(appliedPlan(info), 1, 1);
 const situation = { info, applied, onAir: ["STAGE", "LED"] };
-const mes = currentMes(info);
+const stage = findMe(applied, "STAGE")!;
 
 describe("what waits, applied", () => {
   it("says what changes and that everything is black", () => {
@@ -43,29 +44,32 @@ describe("outputs taken off air at once", () => {
   });
 });
 
-describe("other MEs", () => {
-  it("restarts the changed one only", () => {
-    const asked = mesInterruption(situation, mes, [{ ...mes[0], name: "MAIN", dsks: 3 }, mes[1]])!;
+describe("other MEs, applied", () => {
+  it("restarts the only changed one, not the others", () => {
+    const asked = applyInterruption(situation, changeMe(applied, "STAGE", { ...stage, name: "MAIN", dsks: 3 }));
     expect(asked.question).toBe("Restart STAGE with the new settings?");
     expect(asked.effects).toEqual([
       "STAGE: STAGE → MAIN, 2 DSKs → 3 DSKs.",
       "STAGE stops and starts again: black for a moment on Window 1, DeckLink 1. Program and preview come back, its DSKs start off.",
       "LED: not touched.",
     ]);
-    expect(asked.onAir).toEqual(["STAGE"]);
+    expect([asked.onAir, asked.confirm]).toEqual([["STAGE"], "restart STAGE"]);
   });
 
-  it("asks nothing when nothing changes", () => {
-    expect(mesInterruption(situation, mes, [...mes])).toBeNull();
+  it("restarts the show with another number of them", () => {
+    const asked = applyInterruption(situation, removeMe(applied, "LED"));
+    expect(asked.question).toBe("Apply this and start the show again?");
+    expect(asked.effects.slice(0, 2)).toEqual(["LED: removed.", "Syphon “Laterna”: removed (stops sending)."]);
+    expect(asked.onAir).toEqual(["STAGE", "LED"]);
   });
+});
 
-  it("restarts everything with another number of them", () => {
-    expect(mesInterruption(situation, mes, [...mes, newMe(mes)])!.question).toBe("Add ME 3 and restart the switcher?");
-    const removed = mesInterruption(situation, mes, [mes[0]])!;
-    expect(removed.question).toBe("Remove LED and restart the switcher?");
-    expect(removed.effects[0]).toBe("Goes with LED: Syphon “Laterna”.");
-    expect(removed.onAir).toEqual(["STAGE", "LED"]);
-  });
+it("says why the show would not take an ME", () => {
+  const more = newMe(applied.mes);
+  expect(meError(more, applied.mes)).toBeNull();
+  const wrong = [{ name: "LED" }, { name: "" }, { name: "*" }, { width: 9 }, { height: 1080.5 }, { height: null }, { dsks: 9 }, { frameRate: 0 }].map((part) => meError({ ...more, ...part }, applied.mes));
+  expect(wrong.map((error) => error?.match(/two MEs|name|width|height|DSKs|frame rate/)?.[0])).toEqual(["two MEs", "name", "name", "width", "height", "height", "DSKs", "frame rate"]);
+  expect(meError(more, Array(8).fill(stage))).toBe("at most 8 MEs");
 });
 
 it("is on air with a picture, an output that is on, and no fade to black", () => {

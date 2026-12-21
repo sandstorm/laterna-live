@@ -1,11 +1,12 @@
 import { EventEmitter } from "../../../core/event-emitter/event-emitter.ts";
 import { sameJson } from "../../../core/json/json.ts";
-import type { Outputs, OutputWindow, Reply, RoutingReply, RoutingRequest, Section } from "../../../generated/index.ts";
+import type { MeEdit, Outputs, OutputWindow, Reply, RoutingReply, RoutingRequest, Section } from "../../../generated/index.ts";
 import { titleOf } from "./outputs/names.ts";
 import { outputKey, type OutputRoute, type Source } from "./outputs/output.ts";
 import { changesOf } from "./plan/changes.ts";
-import { appliedPlan, followShow } from "./plan/applied.ts";
+import { appliedPlan, asApplied, followShow } from "./plan/applied.ts";
 import { livePart } from "./plan/drastic.ts";
+import { addMe, changeMe, findMe, isSizeWaiting, removeMe } from "./plan/mes.ts";
 import { addOutput, changeOutput, findOutput, freeWindowId, from, removeOutput, withFrameRate, type Plan } from "./plan/plan.ts";
 import { AdjustmentSender } from "./adjustment-sender.ts";
 
@@ -30,7 +31,7 @@ interface Edits {
   readonly undo: readonly UndoStep[];
 }
 
-const NOTHING: Plan = { routes: [], frameRate: 0 };
+const NOTHING: Plan = { mes: [], routes: [], frameRate: 0 };
 const MOST_STEPS = 50;
 /** How long failed outputs get to open before they are looked at (ms). */
 const RETRY_MS = 1500;
@@ -38,8 +39,8 @@ export const NOT_REACHABLE = "switcher not reachable";
 
 /**
  * The routing: as the show has it (`applied`) and as it is edited here (`draft`). What can be done while the show runs goes to
- * it at once, one edit at a time; what is edited meanwhile goes after it, a refused one is taken back. What the show has to
- * start again for (`livePart`) waits for `apply` or `discard`.
+ * it at once, one edit at a time; what is edited meanwhile goes after it, a refused one is taken back. What the show or an ME has
+ * to start again for (`livePart`) waits for `apply` or `discard`.
  */
 export class RoutingModel {
   readonly #server: RoutingServer;
@@ -61,6 +62,8 @@ export class RoutingModel {
   #sends = 0;
   /** the output whose brightness or section is dragged: the drag is one step to undo */
   #dragged: string | null = null;
+  /** what is dragged waits for `apply`: a section on a surface whose new size waits */
+  #dragWaits = false;
 
   constructor(server: RoutingServer) {
     this.#server = server;
@@ -192,7 +195,7 @@ export class RoutingModel {
 
   /** A new window, on this display. */
   addWindow(window: Omit<OutputWindow, "id">, source: Source): void {
-    this.add({ window: { id: freeWindowId(this.#draft), ...window } }, source);
+    this.add({ window: { id: freeWindowId([this.#applied, this.#draft]), ...window } }, source);
   }
 
   remove(key: string): void {
@@ -210,14 +213,27 @@ export class RoutingModel {
 
   /** These outputs show these sections of their ME's picture (null: all of it). */
   setSections(sections: ReadonlyMap<string, Section | null>): void {
-    let draft = this.#draft;
-    for (const [key, section] of sections) draft = changeOutput(draft, key, { section: section ?? undefined });
-    this.#edit(draft);
+    this.#edit(withSections(this.#draft, sections));
   }
 
-  /** Until what was edited is with the show. */
-  async whenSent(): Promise<void> {
-    while (this.#sending) await this.#sending;
+  /** The surface of `me` gets another size, and its outputs these sections of it: one change. */
+  arrange(me: string, size: Pick<MeEdit, "width" | "height">, sections: ReadonlyMap<string, Section>): void {
+    const now = findMe(this.#draft, me);
+    if (now) this.#edit(withSections(changeMe(this.#draft, me, { ...now, ...size }), sections));
+  }
+
+  addMe(me: MeEdit): void {
+    this.#edit(addMe(this.#draft, me));
+  }
+
+  /** The ME called `name` has these settings. */
+  changeMe(name: string, me: MeEdit): void {
+    this.#edit(changeMe(this.#draft, name, me));
+  }
+
+  /** Its outputs go with it. */
+  removeMe(name: string): void {
+    this.#edit(removeMe(this.#draft, name));
   }
 
   setFrameRate(rate: number): void {
@@ -236,18 +252,22 @@ export class RoutingModel {
     this.#changed.fire();
   }
 
-  /** What waits is applied: the show starts again for it. The answer says whether it does. */
+  /** What waits is applied, as one: the show starts again for it (the answer says so), or one ME. */
   async apply(): Promise<RoutingReply> {
     await this.#sending;
     const next = this.#draft;
+    const hasOtherMes = !sameJson(next.mes, this.#applied.mes);
     const work = this.#deliver({ ...this.#request(next), restart: true });
     this.#sending = work.then(() => {});
     const answer = await work;
     this.#sending = null;
     this.#sends++;
     if (answer.ok || answer.partly) {
-      this.#applied = next;
+      this.#applied = asApplied(next);
+      if (this.#draft === next) this.#draft = this.#applied;
       this.#acceptAll();
+      // (undo knows the MEs as they were)
+      if (hasOtherMes && !answer.restarts) await this.load();
     }
     this.#said = answer.ok ? "applied" : `${answer.partly ? "applied in part" : "not applied"}: ${answer.error}`;
     this.#changed.fire();
@@ -266,15 +286,19 @@ export class RoutingModel {
     return !route.open || was.me !== route.me || was.feed !== route.feed ? was : null;
   }
 
-  /** An output's brightness or section while it is dragged, in effect at once. */
+  /** An output's brightness or section while it is dragged, in effect at once; a section only when its
+   *  surface does not wait for another size. */
   adjust(key: string, change: Pick<OutputRoute, "trim"> | Pick<OutputRoute, "section">): void {
-    const route = findOutput(this.#applied, key);
+    const route = findOutput(this.#draft, key);
     const isFirst = this.#dragged !== key;
     if (isFirst && route && this.#info) this.#remember({ plan: this.#draft, what: `${titleOf(route, this.#info).name}: ${"section" in change ? "section" : "brightness"}` });
     this.#dragged = key;
     this.#draft = changeOutput(this.#draft, key, change);
-    this.#applied = changeOutput(this.#applied, key, change);
-    this.#adjustments.soon();
+    this.#dragWaits = "section" in change && !!route && isSizeWaiting(this.#applied, this.#draft, route.me);
+    if (!this.#dragWaits) {
+      this.#applied = changeOutput(this.#applied, key, change);
+      this.#adjustments.soon();
+    }
     // (a slider moves by itself)
     if (isFirst || "section" in change) this.#changed.fire();
   }
@@ -283,7 +307,7 @@ export class RoutingModel {
   endAdjust(): void {
     this.#dragged = null;
     this.#acceptAll();
-    this.#adjustments.now();
+    if (!this.#dragWaits) this.#adjustments.now();
   }
 
   /** Whether something was sent since there were `sends`, or is on its way. */
@@ -355,8 +379,9 @@ export class RoutingModel {
     if (!answer.ok) this.say(`not applied: ${answer.error}`);
   }
 
-  #request({ routes, frameRate }: Plan): RoutingRequest {
-    return { routes: [...routes], ...(frameRate === this.#applied.frameRate ? {} : { frameRate }) };
+  #request({ routes, frameRate, mes }: Plan): RoutingRequest {
+    const isSameRate = frameRate === this.#applied.frameRate;
+    return { routes: [...routes], ...(isSameRate ? {} : { frameRate }), ...(sameJson(mes, this.#applied.mes) ? {} : { mes: [...mes] }) };
   }
 
   #deliver(request: RoutingRequest): Promise<RoutingReply> {
@@ -366,4 +391,8 @@ export class RoutingModel {
   #remember(step: UndoStep): void {
     this.#undo = [...this.#undo, step].slice(-MOST_STEPS);
   }
+}
+
+function withSections(plan: Plan, sections: ReadonlyMap<string, Section | null>): Plan {
+  return [...sections].reduce((sofar, [key, section]) => changeOutput(sofar, key, { section: section ?? undefined }), plan);
 }

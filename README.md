@@ -104,7 +104,7 @@ laterna --help                      # all flags (put the show folder first)
 - **Setup › Scenes** shows every bank of the ME at once: drag patches into place, name banks, show or hide buttons. The selected patch's restart on take, frame rate and resolution
   show under the grid; its **⚙** changes them.
 - **Setup › Show** has what holds for the whole show: its frame rate; folders with new scenes (added while it plays: what is on air
-  goes on, nothing on the disk is deleted); where its files are; **another show** (asks first: the switcher starts again with it, every output is black for some
+  goes on); where its files are; **another show** (asks first: the switcher starts again with it, every output is black for some
   seconds; if it does not start, this one comes back); and the QR code for a tablet.
 - **Timelines** plays scenes at set times, as a video editor: a track per ME and DSK, clips that are dragged in, moved, trimmed, split and
   undone (⌘Z). A timeline is a scene itself: cue it and take it as any other. On air it is locked until its lock is held.
@@ -233,21 +233,20 @@ the show runs.
 
 **Setup › Surfaces** is for one picture over several displays or projectors, spread in a room: the ME gets a size as large as all of them
 together, and each output shows a section of it, moved, pulled and turned by any angle on the page while the real displays follow. The output is chosen in the list on the right; the picture only moves that one. **side by
-side** begins with every output pixel for pixel beside the other, **fit to outputs** makes the surface as large as its sections need it (both
-start the ME again, and ask first), **test images** says on every output which one it is, **test grid** puts a numbered grid over the whole surface. In show.json an output has
+side** begins with every output pixel for pixel beside the other, **fit to outputs** makes the surface as large as its sections need it. Another
+size waits for **Apply**, with the sections made for it; until then the displays show what they showed. **Test images** says on every output which one it is, **test grid** puts a numbered grid over the whole surface. In show.json an output has
 `"section": {"x": 960, "y": 540, "width": 1920, "height": 1080, "angle": 12.5}` (its centre in the ME's pixels, degrees clockwise).
 
 **Setup › Routing** changes all of this: what each output shows, on or off, windows added (**+ Window**) and removed, each with its
 display, **Full screen** or **Windowed**, and **Keep afloat**. A change is live at once and saved; **undo** takes it back; one that takes
 something off air asks first. What the show has to **start again** for waits: the show's frame rate (Setup › Show; DeckLink outputs
 follow it where the card has that mode, an ME with a frame rate of its own does not), a DeckLink output added, removed, switched or
-in another mode, and the display of a full screen window. **Apply** asks, closes everything in order and starts the show anew (black
-for some seconds; if it does not start, all is as before); **Discard** forgets it. **IDENTIFY** (hold) flashes a test image on one output,
+in another mode, the display of a full screen window, and the MEs: an ME's **settings** (name, size, keys, frame rate), **+ ME**, **remove ME**.
+**Apply** asks, closes everything in order and starts the show anew, once for all that waits (black for some seconds; if it does not start, all
+is as before); **Discard** forgets it. If only one ME's settings wait, only that ME starts again: its outputs, program and preview come back
+(keys off), the others go on. **IDENTIFY** (hold) flashes a test image on one output,
 **TEST IMAGE: ALL OUTPUTS** puts it on all, without flashing: its name, connection, ME and feed, size and frame rate over colour bars, with a line and a
-counter that run in step on every output. An ME's **settings** (name, size, keys, frame rate) apply
-at once: that ME starts again with them, its outputs, program and preview come back (keys off), the other MEs go on; if it
-does not start, all is as before. **+ ME** and **remove ME** start the switcher again; if it does not start with them,
-it goes back to the show.json before. An output that does not open
+counter that run in step on every output. An output that does not open
 (a card another program uses) is shown as down and tried again; the show runs without it. The log of the last runs is in
 `~/Library/Logs/laterna` (Linux: `~/.local/state/laterna`).
 

@@ -1,5 +1,5 @@
-//! Starting again as another process: changes in Setup that need it (MEs added or removed: the controller hangs on their
-//! number; and what laterna-core's `Drastic` names; they are in show.json by then), or another show opened. Everything is
+//! Starting again as another process: changes in Setup that need it (what laterna-core's `Drastic` names, but for the settings of one
+//! ME; they are in show.json by then), or another show opened. Everything is
 //! closed in order first. What does not start is taken back: the old show.json, or the show before. Other changes the
 //! switcher makes in place.
 

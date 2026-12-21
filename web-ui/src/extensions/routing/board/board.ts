@@ -55,7 +55,7 @@ export class Board {
   }
 
   #sourceCards(info: Outputs): HTMLElement[] {
-    const cards = [multiviewCard(this.#context.model, info.multiviewError), ...info.mes.map((me) => meCard(this.#context, info, me))];
+    const cards = [multiviewCard(this.#context.model, info.multiviewError), ...this.#context.model.draft.mes.map((me) => meCard(this.#context, me))];
     if (info.show) cards.push(html`<button class="board__add-me" onclick=${() => this.#context.changes.openMeSettings(null)}>+ ME</button>`);
     return cards;
   }

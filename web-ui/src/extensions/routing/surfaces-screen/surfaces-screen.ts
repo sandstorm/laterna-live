@@ -3,7 +3,9 @@ import type { Show } from "../../../core/show/show.ts";
 import type { Outputs } from "../../../generated/index.ts";
 import { classes, html, morphChildren } from "../../../hosts/dom/dom.ts";
 import type { CrucialChanges } from "../dialogs/crucial-changes.ts";
+import { findMe } from "../model/plan/mes.ts";
 import type { RoutingModel } from "../model/routing-model.ts";
+import type { Plan } from "../model/plan/plan.ts";
 import type { TestImage } from "../test-image.ts";
 import { fitted, sideBySide, type Arrangement } from "./geometry/arrange.ts";
 import { Inspector } from "./inspector.ts";
@@ -18,7 +20,7 @@ const REFRESH_MS = 2000;
 
 /**
  * The screen "Surfaces": an ME's picture over several displays, spread in a room. Each output shows a section of it, moved, pulled
- * and turned here; the displays follow at once.
+ * and turned here; the displays follow at once, but where the surface waits for another size.
  */
 export class SurfacesScreen {
   readonly #model: RoutingModel;
@@ -75,11 +77,11 @@ export class SurfacesScreen {
   }
 
   #draw(): void {
-    const { info } = this.#model;
+    const { info, draft } = this.#model;
     if (!info || !this.#timer) return;
-    const me = this.#meOf(info);
-    const size = surfaceOf(info, me);
-    const sections = sectionsOf(this.#model.draft, info, me);
+    const me = this.#meOf(draft);
+    const size = surfaceOf(draft, me);
+    const sections = sectionsOf(draft, info, me);
     const chosen = sections.find(({ key }) => key === this.#chosen) ?? sections[0] ?? null;
     this.#none.hidden = sections.length > 0;
     this.#scroller.hidden = !sections.length;
@@ -90,21 +92,27 @@ export class SurfacesScreen {
   }
 
   /** The chosen ME; at first the first one with a section, else the first. */
-  #meOf(info: Outputs): string {
-    const isThere = info.mes.some(({ name }) => name === this.#me);
-    if (!isThere) this.#me = this.#model.draft.routes.find(({ section }) => section)?.me ?? info.mes[0].name;
+  #meOf(draft: Plan): string {
+    if (!findMe(draft, this.#me ?? "")) this.#me = draft.routes.find(({ section }) => section)?.me ?? draft.mes[0].name;
     return this.#me!;
+  }
+
+  /** What `me` is called in the show now. */
+  #nameNow(me: string): string {
+    return findMe(this.#model.draft, me)?.was ?? me;
   }
 
   /** What is on program, as its thumbnail. */
   #picture(me: string): string | null {
     const { show, live } = this.#show.state;
-    const scene = live.mes.find(({ name }) => name === me)?.program?.scene;
+    const scene = live.mes.find(({ name }) => name === this.#nameNow(me))?.program?.scene;
     return show.scenes.find(({ id }) => id === scene)?.thumbnail ?? null;
   }
 
-  #drawTools(info: Outputs, me: string, sections: readonly ShownSection[]): void {
-    const { width, height } = surfaceOf(info, me);
+  #drawTools({ show }: Outputs, me: string, sections: readonly ShownSection[]): void {
+    const { mes } = this.#model.draft;
+    const { width, height } = surfaceOf(this.#model.draft, me);
+    const grid = this.#nameNow(me);
     const tool = (label: string, act: () => void, { isOn = false, title = "" } = {}) =>
       html`<button class=${classes("surfaces__tool", isOn && "surfaces__tool--on")} title=${title} aria-pressed=${String(isOn)} onclick=${act}>${label}</button>`;
     const choose = (name: string) => () => {
@@ -112,17 +120,22 @@ export class SurfacesScreen {
       [this.#me, this.#chosen] = [name, null];
       this.#draw();
     };
-    const arrange = (label: string, title: string, arrangement: (outputs: readonly ShownSection[]) => Arrangement) =>
-      sections.length ? html`<button class="surfaces__tool" title=${title} onclick=${() => void this.#changes.arrange(me, arrangement(sections))}>${label}</button>` : null;
+    const arrange = (label: string, title: string, arrangement: (outputs: readonly ShownSection[]) => Arrangement) => {
+      const place = () => {
+        const { size, sections: placed } = arrangement(sections);
+        this.#model.arrange(me, size, placed);
+      };
+      return show && sections.length ? tool(label, place, { title }) : null;
+    };
     morphChildren(this.#tools, [
-      ...(info.mes.length > 1 ? info.mes.map(({ name }) => tool(name, choose(name), { isOn: name === me })) : []),
+      ...(mes.length > 1 ? mes.map(({ name }) => tool(name, choose(name), { isOn: name === me })) : []),
       html`<span class="surfaces__size">${width} × ${height}</span>`,
-      html`<button class="surfaces__tool" onclick=${() => this.#changes.openMeSettings(info.mes.find(({ name }) => name === me)!)}>size…</button>`,
-      arrange("side by side…", "each output pixel for pixel beside the other, and the surface as large as that", sideBySide),
-      arrange("fit to outputs…", "the surface as large as its sections need it", fitted),
+      show ? tool("size", () => this.#changes.openMeSettings(me)) : null,
+      arrange("side by side", "each output pixel for pixel beside the other, and the surface as large as that", sideBySide),
+      arrange("fit to outputs", "the surface as large as its sections need it", fitted),
       html`<span class="surfaces__space"></span>`,
       tool("snap", () => this.#toggleSnaps(), { isOn: this.#snaps, title: "to edges, middles and eighths of a turn" }),
-      tool("test grid", () => this.#testImage.toggleGrid(me), { isOn: this.#testImage.gridOf === me, title: "over the whole surface, on the real displays" }),
+      tool("test grid", () => this.#testImage.toggleGrid(grid), { isOn: this.#testImage.gridOf === grid, title: "over the whole surface, on the real displays" }),
     ].filter((each) => each !== null));
   }
 

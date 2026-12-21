@@ -22,7 +22,7 @@ An adapter: it implements laterna-core's `Store` and `ConfigStore` ports and dep
                                 at most 2 s after the first     old or new, never half
  flush() / drop: writes what is left
 
- MEs, groups, routes, rate ──► ShowJson::save_mes / save_groups / save_routes / save_for_restart ──► show.json   (the rest of the file stays;
+ MEs, groups, routes, rate ──► ShowJson::add_group / save_routes / save_for_restart ──► show.json   (the rest of the file stays;
                       ShowJson::take_back: the show.json from before again)
 ```
 
@@ -43,7 +43,7 @@ An adapter: it implements laterna-core's `Store` and `ConfigStore` ports and dep
 - **Linked music**: `sound_files(folder)`, the sound files in a folder and the folders in it; `FolderTimelines::linked_song`, one of them, never
   outside the folder.
 - **`ShowState`** from `load()`: state.json, else the defaults (every scene a background).
-- **Files**: `<show>/state.json` (pretty JSON, version 4; a file of another version is kept as `state.json.broken`); `show.json` when `save_mes` / `save_groups` / `save_routes` /
+- **Files**: `<show>/state.json` (pretty JSON, version 4; a file of another version is kept as `state.json.broken`); `show.json` when `add_group` / `save_routes` /
   `save_for_restart` write it, the one before kept as `show.json.before` (but for `save_routes`). A file
   from before windows were outputs (an ME's "window", the show's "multiview" window, "alwaysOnTop") is read as well
   and written in today's shape. `write_json(file, &json)` writes any of the

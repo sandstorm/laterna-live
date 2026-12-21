@@ -1,7 +1,7 @@
 //! Answers come out the way everything else does: in the `Snapshot`. A command that has an answer (a routing, a
-//! retry, the MEs saved, a step of the DeckLink setup) carries a `RequestId` its sender chose; whatever plays the show
+//! retry, a folder of scenes added, a step of the DeckLink setup) carries a `RequestId` its sender chose; whatever plays the show
 //! puts the outcome in `Snapshot::answers` with that id, and every surface sees it. Only the latest answer per kind
-//! is kept: enough while one operator at a time routes, saves MEs or runs the setup (an answer replaces the one
+//! is kept: enough while one operator at a time routes or runs the setup (an answer replaces the one
 //! before it of the same kind, read or not).
 
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -34,10 +34,8 @@ pub struct Answers {
     pub route: Option<Answered<RouteAnswer>>,
     /// `OutputCommand::Retry`: Err when an output still fails
     pub retry: Option<Answered<Result<(), String>>>,
-    /// `ShowCommand::Mes`
-    pub mes: Option<Answered<Result<(), String>>>,
-    /// `ShowCommand::Groups`
-    pub groups: Option<Answered<Result<(), String>>>,
+    /// `ShowCommand::AddGroup`
+    pub group: Option<Answered<Result<(), String>>>,
     /// `OutputCommand::Setup`: Err when the setup could not do it (start twice, built without DeckLink); what it
     /// shows is `OutputsView::setup`
     pub setup: Option<Answered<Result<(), String>>>,
@@ -52,12 +50,8 @@ impl Answers {
         Answers { retry: Some(Answered { id, answer }), ..self }
     }
 
-    pub fn with_mes(self, id: RequestId, answer: Result<(), String>) -> Answers {
-        Answers { mes: Some(Answered { id, answer }), ..self }
-    }
-
-    pub fn with_groups(self, id: RequestId, answer: Result<(), String>) -> Answers {
-        Answers { groups: Some(Answered { id, answer }), ..self }
+    pub fn with_group(self, id: RequestId, answer: Result<(), String>) -> Answers {
+        Answers { group: Some(Answered { id, answer }), ..self }
     }
 
     pub fn with_setup(self, id: RequestId, answer: Result<(), String>) -> Answers {
@@ -73,8 +67,8 @@ mod tests {
     fn the_latest_per_kind() {
         let (a, b) = (RequestId::fresh(), RequestId::fresh());
         assert_ne!(a, b);
-        let answers = Answers::default().with_mes(a, Ok(())).with_mes(b, Err("no".into())).with_retry(a, Ok(()));
-        assert_eq!(answers.mes, Some(Answered { id: b, answer: Err("no".into()) }));
+        let answers = Answers::default().with_group(a, Ok(())).with_group(b, Err("no".into())).with_retry(a, Ok(()));
+        assert_eq!(answers.group, Some(Answered { id: b, answer: Err("no".into()) }));
         assert_eq!(answers.retry.map(|r| r.id), Some(a));
         assert_eq!(answers.route, None);
     }

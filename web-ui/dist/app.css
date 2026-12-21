@@ -1841,10 +1841,6 @@ input[type=range]::-moz-range-thumb {
   padding: 8px 12px;
   min-height: 44px;
 }
-.me-settings__note {
-  color: var(--dim);
-  font-size: 13px;
-}
 .me-settings__buttons {
   flex-wrap: wrap;
 }

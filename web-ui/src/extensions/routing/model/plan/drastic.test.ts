@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import { MULTIVIEW } from "../outputs/output.ts";
 import { fullScreenOn, testOutputs, windowRoute } from "../test-outputs.ts";
 import { appliedPlan } from "./applied.ts";
-import { livePart } from "./drastic.ts";
+import { newMe } from "../mes/me-edits.ts";
+import { livePart, startsAlone } from "./drastic.ts";
+import { addMe, changeMe, findMe, removeMe } from "./mes.ts";
 import { addOutput, changeOutput, findOutput, removeOutput, type Plan } from "./plan.ts";
 
 const CARD = "decklink:1";
@@ -52,5 +54,49 @@ describe("is done while the show runs", () => {
 
   it("a connector set up but not used", () => {
     live(addOutput(plan, { decklink: "2:1080p50:fill", me: "LED", feed: "program", open: false }));
+  });
+});
+
+describe("the MEs wait for Apply", () => {
+  const LED = "syphon:Laterna";
+  const led = findMe(plan, "LED")!;
+  const section = { x: 384, y: 128, width: 768, height: 256, angle: 0 };
+
+  it("with their names, sizes, and all outputs of one that goes", () => {
+    waits(changeMe(plan, "LED", { ...led, name: "WALL", width: 1024, dsks: 1 })).toEqual(plan);
+    expect(livePart(plan, removeMe(plan, "STAGE"))).toEqual({ ...plan, routes: [plan.routes[2], plan.routes[0], plan.routes[1]] });
+  });
+
+  it("a new one with its outputs: a new output waits, one that was there stays where it is", () => {
+    const more = addMe(plan, newMe(plan.mes));
+    waits(addOutput(more, windowRoute(2, { me: "ME 3" }))).toEqual(plan);
+    waits(changeOutput(more, LED, { me: "ME 3", feed: "program" })).toEqual(plan);
+  });
+
+  it("the sections on another size, not those on the same", () => {
+    const placed = changeOutput(plan, LED, { section });
+    expect(livePart(plan, placed)).toEqual(placed);
+    waits(changeOutput(changeMe(plan, "LED", { ...led, width: 1536 }), LED, { section })).toEqual(plan);
+    const renamed = changeMe(placed, "LED", { ...led, name: "WALL" });
+    expect(livePart(plan, renamed), "the size stays: live, on the name it has now").toEqual(placed);
+    const back = changeOutput(changeMe(placed, "LED", { ...led, width: 1536 }), LED, { section: undefined });
+    waits(back, placed).toEqual(placed);
+  });
+});
+
+describe("applied, starts again", () => {
+  const led = findMe(plan, "LED")!;
+  const wall = changeMe(plan, "LED", { ...led, name: "WALL", width: 1024 });
+
+  it("the one ME whose settings wait, whatever goes on beside it", () => {
+    expect(startsAlone(plan, wall)).toBe("LED");
+    expect(startsAlone(plan, changeOutput(wall, "window:1", { name: "Beamer" }))).toBe("LED");
+  });
+
+  it("the show for all else", () => {
+    const both = changeMe(wall, "STAGE", { ...findMe(plan, "STAGE")!, dsks: 4 });
+    for (const wanted of [both, addMe(wall, newMe(plan.mes)), removeMe(plan, "LED"), { ...wall, frameRate: 25 }, changeOutput(wall, CARD, { open: false }), fullScreenOn(wall, 1, 1)]) {
+      expect(startsAlone(plan, wanted)).toBeNull();
+    }
   });
 });

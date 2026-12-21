@@ -182,8 +182,7 @@ impl Desk {
         match command {
             Command::Outputs(OutputCommand::Route { id, .. }) => record(&self.answers, |a| a.with_route(id, RouteAnswer { error: Some(why), ..Default::default() })),
             Command::Outputs(OutputCommand::Setup { id, .. }) => record(&self.answers, |a| a.with_setup(id, Err(why))),
-            Command::Show(ShowCommand::Mes { id, .. }) => record(&self.answers, |a| a.with_mes(id, Err(why))),
-            Command::Show(ShowCommand::Groups { id, .. }) => record(&self.answers, |a| a.with_groups(id, Err(why))),
+            Command::Show(ShowCommand::AddGroup { id, .. }) => record(&self.answers, |a| a.with_group(id, Err(why))),
             // (a test image: asked for again and again)
             _ => {}
         }

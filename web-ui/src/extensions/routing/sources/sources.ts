@@ -1,20 +1,20 @@
-import type { Outputs, SetupMe } from "../../../generated/index.ts";
+import type { MeEdit } from "../../../generated/index.ts";
 import { classes, html } from "../../../hosts/dom/dom.ts";
 import type { BoardContext } from "../board/board.ts";
 import { feedsOf, type FeedInfo } from "../model/outputs/feeds.ts";
 import { MULTIVIEW, sourceKey, type Source } from "../model/outputs/output.ts";
-import { USUAL_DSKS } from "../model/mes/me-edits.ts";
+import { sizeOf, USUAL_DSKS } from "../model/mes/me-edits.ts";
 import { findOutput } from "../model/plan/plan.ts";
 import type { RoutingModel } from "../model/routing-model.ts";
 import { sourceColor } from "./source-color.ts";
 import "./sources.css";
 
-/** An ME's card: its name and size, its settings, its feeds to tap. */
-export function meCard({ model, changes }: BoardContext, info: Outputs, me: SetupMe): HTMLElement {
-  return html`<div class="source-card" style=${{ "--source-color": sourceColor(info, { me: me.name }) }}>
+/** An ME's card: its name and size, its settings (without a show.json they stay as they are), its feeds to tap. */
+export function meCard({ model, changes }: BoardContext, me: MeEdit): HTMLElement {
+  return html`<div class="source-card" style=${{ "--source-color": sourceColor(model.draft, { me: me.name }) }}>
     <div class="source-card__head">
-      <div><span class="source-card__name">${me.name}</span><span class="source-card__size">${me.size[0]}×${me.size[1]}</span></div>
-      ${info.show ? html`<button class="source-card__settings" onclick=${() => changes.openMeSettings(me)}>settings</button>` : null}
+      <div><span class="source-card__name">${me.name}</span><span class="source-card__size">${sizeOf(me)}</span></div>
+      ${model.info?.show ? html`<button class="source-card__settings" onclick=${() => changes.openMeSettings(me.name)}>settings</button>` : null}
     </div>
     <div class="source-card__feeds">${feedsOf(me.dsks ?? USUAL_DSKS).map((feed) => feedButton(model, { me: me.name, feed: feed.id }, feed))}</div>
   </div>`;

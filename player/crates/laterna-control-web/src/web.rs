@@ -7,7 +7,7 @@ use laterna_core::api::answer::RequestId;
 use laterna_core::api::command::{Command, InternalCommand, OutputCommand, RouteAnswer, ShowCommand, WizardRequest};
 use laterna_core::api::handle::SwitcherHandle;
 use laterna_core::api::snapshot::Snapshot;
-use laterna_core::show::config::GroupEdit;
+use laterna_core::show::config::NewGroup;
 use parking_lot::Mutex;
 
 use crate::address::from_outside;
@@ -15,6 +15,7 @@ use crate::ask;
 use crate::images::ImageLibrary;
 use crate::messages::{Reply, RoutingReply, RoutingRequest, ServerMessage};
 use crate::pairing::qr_code;
+use crate::ui_files::me_changed;
 use crate::ui_state::{self, ShowSetup, StateJson, WizardState};
 use crate::Config;
 
@@ -71,7 +72,13 @@ impl Web {
             Ok(request) => request,
             Err(e) => return failed(e),
         };
-        match ask::ask(&self.show, |id| Command::Outputs(OutputCommand::Route { id, request }), |s| s.answers.route.as_ref()).map(|(answer, _)| answer) {
+        let other_mes = request.mes.is_some();
+        let answer = ask::ask(&self.show, |id| Command::Outputs(OutputCommand::Route { id, request }), |s| s.answers.route.as_ref()).map(|(answer, _)| answer);
+        // (in part: the ME runs, an output of the new routing does not open)
+        if other_mes && answer.as_ref().is_ok_and(|answer| !answer.restarts && (answer.error.is_none() || answer.partly)) {
+            me_changed();
+        }
+        match answer {
             Ok(RouteAnswer { error: None, saved, restarts, .. }) => RoutingReply { ok: true, error: None, saved: Some(saved), partly: None, restarts: restarts.then_some(true) },
             Ok(RouteAnswer { error: Some(e), partly, .. }) => RoutingReply { ok: false, error: Some(e), saved: None, partly: Some(partly), restarts: None },
             Err(e) => failed(e),
@@ -85,10 +92,10 @@ impl Web {
         ui_state::show_setup(&self.show.snapshot(), &self.config.root, &*self.config.folder, addresses, code)
     }
 
-    /// POST /api/show/groups: a folder of scenes added or taken out.
-    pub(crate) fn edit_groups(&self, edit: Result<GroupEdit, String>) -> Reply {
-        let ask_saved = |edit| ask::ask(&self.show, |id| Command::Show(ShowCommand::Groups { id, edit }), |s| s.answers.groups.as_ref());
-        Reply::of(edit.and_then(ask_saved).and_then(|(answer, _)| answer))
+    /// POST /api/show/groups: one more folder of scenes.
+    pub(crate) fn add_group(&self, group: Result<NewGroup, String>) -> Reply {
+        let ask_added = |group| ask::ask(&self.show, |id| Command::Show(ShowCommand::AddGroup { id, group }), |s| s.answers.group.as_ref());
+        Reply::of(group.and_then(ask_added).and_then(|(answer, _)| answer))
     }
 
     /// POST /api/song-folders: the timelines may use the sound files in `folder`, a path as a person types it.

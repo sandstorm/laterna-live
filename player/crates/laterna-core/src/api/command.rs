@@ -18,7 +18,7 @@ use crate::show::settings::{EditorReload, FullScreen, ShowMode};
 use crate::show::automix::Automix;
 use crate::show::brightness::Brightness;
 use crate::show::color_wheel::Harmony;
-use crate::show::config::{GroupEdit, MeName};
+use crate::show::config::{MeName, NewGroup};
 use crate::show::state::{Animation, Arrangement, SceneLook, SoundOutputId, SoundOutputs, SoundSettings};
 use crate::show::timeline::TimelineEdit;
 
@@ -166,7 +166,7 @@ impl Command {
                 OutputCommand::DisplayRate { .. } | OutputCommand::ShowRate { .. } => false,
             },
             Command::Show(command) => match command {
-                ShowCommand::Mes { .. } | ShowCommand::Groups { .. } | ShowCommand::SetSoundOutputs { .. } | ShowCommand::TestSound { .. } => true,
+                ShowCommand::AddGroup { .. } | ShowCommand::SetSoundOutputs { .. } | ShowCommand::TestSound { .. } => true,
                 ShowCommand::Rescan | ShowCommand::NewTimeline { .. } | ShowCommand::UnlinkSongFolder { .. } | ShowCommand::SetArrangement { .. } | ShowCommand::SetLook { .. } => false,
                 ShowCommand::Beat(_) | ShowCommand::Select { .. } | ShowCommand::ActiveMe { .. } | ShowCommand::Bank { .. } => false,
                 ShowCommand::SetEditorReload { .. } | ShowCommand::SetMode { .. } | ShowCommand::FindSoundDevices | ShowCommand::EditTimeline { .. } => false,
@@ -292,16 +292,18 @@ pub enum OutputCommand {
     Setup { id: RequestId, request: WizardRequest },
 }
 
-/// What a routing request asks for.
-#[derive(Clone, PartialEq, Debug)]
+/// What a routing request asks for: all of it, or nothing.
+#[derive(Clone, PartialEq, Debug, Default)]
 pub struct RouteRequest {
-    /// all outputs from now on
+    /// all outputs from now on, on the names the MEs have then
     pub routes: Vec<Route>,
     /// the show's frame rate from now on (None: as it is)
     pub frame_rate: Option<FrameRate>,
+    /// the show's MEs from now on (None: as they are)
+    pub mes: Option<Vec<MeEdit>>,
     /// only trims and sections changed (sent while one is dragged)
     pub adjust: bool,
-    /// the operator knows that the show starts again if this takes it (`restart::Drastic`); else such a routing is refused
+    /// the operator knows that the show, or an ME, starts again if this takes it (`restart::Drastic`); else such a routing is refused
     pub restart: bool,
 }
 
@@ -409,14 +411,9 @@ pub enum ShowCommand {
     SetEditorReload { reload: EditorReload },
     /// the installation can be changed from now on, or no longer (on every surface)
     SetMode { mode: ShowMode },
-    /// the show's MEs from now on (show.json's "mes"): a changed ME starts again in place; another number of MEs
-    /// starts the show again (answer: `Answers::mes`)
+    /// one more folder of scenes for the show (show.json's "groups"), while it plays (answer: `Answers::group`)
     #[serde(skip)]
-    Mes { id: RequestId, mes: Vec<MeEdit> },
-    /// a folder of scenes added to the show or taken from it (show.json's "groups"), while it plays: what is on air
-    /// goes on (answer: `Answers::groups`)
-    #[serde(skip)]
-    Groups { id: RequestId, edit: GroupEdit },
+    AddGroup { id: RequestId, group: NewGroup },
 }
 
 /// An ME as it is to be saved: its name before (None: a new ME), its name, size, DSKs and frame rate (None: not

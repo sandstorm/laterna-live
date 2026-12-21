@@ -1,9 +1,10 @@
-//! Commands for the outputs: routing, identify, retry, the show's frame rate, the DeckLink setup. The
+//! Commands for the outputs: routing (with the MEs and the frame rate it is for), identify, retry, the show's frame rate, the DeckLink setup. The
 //! answers of those that wait for the presenting threads are kept by their own threads (`record`) for the next snapshot.
 
 use laterna_core::api::answer::RequestId;
 use laterna_core::api::command::{IdentifyRequest, MeId, OutputCommand, RouteAnswer, RouteRequest, WizardRequest};
-use laterna_core::show::restart::Drastic;
+use laterna_core::ports::ConfigStore;
+use laterna_core::show::restart::{self, Drastic};
 use laterna_core::show::route::Route;
 
 use crate::clock::FrameRate;
@@ -36,9 +37,9 @@ impl Desk {
         }
     }
 
-    /// A routing request: refused, carried out while the show runs, or saved for a new start of the show if it needs one
-    /// and that is asked for.
-    fn route_request(&mut self, id: RequestId, request: RouteRequest) {
+    /// A routing request: refused, carried out while the show runs, or saved for a new start of the show, or of one ME, if it
+    /// needs one and that is asked for.
+    fn route_request(&mut self, id: RequestId, mut request: RouteRequest) {
         let refused = |e: String| RouteAnswer { error: Some(e), ..Default::default() };
         if self.routing.setup.running() {
             return record(&self.answers, |a| a.with_route(id, refused(SETUP_RUNS.into())));
@@ -47,6 +48,8 @@ impl Desk {
         if request.adjust {
             return self.apply_routes(Some(id), routing::adjusted(&now, &request.routes));
         }
+        let mes = self.mes_now();
+        request.mes = request.mes.filter(|asked| *asked != mes);
         let drastic = match routing::check(&request, &self.routing.mes(), &now, self.clock.frame_rate(), self.operator.displays.len()) {
             Ok(drastic) => drastic,
             Err(e) => return record(&self.answers, |a| a.with_route(id, refused(e))),
@@ -56,7 +59,15 @@ impl Desk {
                 let e = format!("{} changes only when the show starts again", drastic.name());
                 record(&self.answers, |a| a.with_route(id, refused(e)));
             }
-            (Some(drastic), Some(_)) => self.start_again(id, &request, drastic),
+            (Some(drastic), Some(config)) => {
+                let alone = request.mes.as_ref().filter(|_| drastic == Drastic::Mes).and_then(|asked| restart::one_changed(&mes, asked));
+                let config = config.clone();
+                match alone {
+                    Some(me) => self.restart_me(id, me, request, &*config),
+                    None => self.start_again(id, &request, drastic, &*config),
+                }
+            }
+            (Some(_), None) if request.mes.is_some() => record(&self.answers, |a| a.with_route(id, refused("the show has no show.json: its MEs stay as they are".into()))),
             // without a show.json there is nothing to start again from: it is changed as well as that goes while it runs
             (Some(_), None) => {
                 if let Some(rate) = request.frame_rate {
@@ -68,11 +79,11 @@ impl Desk {
         }
     }
 
-    /// The show starts again with this routing and frame rate, once they are saved.
-    fn start_again(&self, id: RequestId, request: &RouteRequest, drastic: Drastic) {
-        let saved = self.routing.config.as_ref().map_or(Ok(()), |config| config.save_for_restart(&request.routes, request.frame_rate));
-        let answer = match saved {
-            Ok(()) => {
+    /// The show starts again with this routing, frame rate and MEs, once they are saved.
+    fn start_again(&self, id: RequestId, request: &RouteRequest, drastic: Drastic, config: &dyn ConfigStore) {
+        let answer = match config.save_for_restart(&request.routes, request.frame_rate, request.mes.as_deref()) {
+            Ok(renamed) => {
+                self.show.state.rename_mes(&renamed);
                 log::info!("{} changes: the show starts again", drastic.name());
                 *self.shared.ending.lock() = Some(Ending::Restart);
                 RouteAnswer { saved: true, restarts: true, ..Default::default() }
@@ -80,6 +91,14 @@ impl Desk {
             Err(e) => RouteAnswer { error: Some(e), ..Default::default() },
         };
         record(&self.answers, |a| a.with_route(id, answer));
+    }
+
+    /// ME `me` starts again with its new settings, then the new routing is applied to all; or all is as before.
+    fn restart_me(&mut self, id: RequestId, me: usize, request: RouteRequest, config: &dyn ConfigStore) {
+        match self.change_me(me, &request, config) {
+            Ok(()) => self.apply_routes(Some(id), request.routes),
+            Err(e) => record(&self.answers, |a| a.with_route(id, RouteAnswer { error: Some(e), ..Default::default() })),
+        }
     }
 
     /// These routes (checked) from now on: in the snapshot at once, applied on a thread of its own (it waits for every

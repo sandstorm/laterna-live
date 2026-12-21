@@ -30,12 +30,12 @@ export function outputCard(context: BoardContext, info: Outputs, route: OutputRo
     (!was || !sameRoute(was, route)) && "output-card--changed",
     down && "output-card--down",
   );
-  return html`<div class=${look} style=${{ "--source-color": sourceColor(info, route) }} data-output=${key} onclick=${() => model.toggleSelected(key)}>
+  return html`<div class=${look} style=${{ "--source-color": sourceColor(model.draft, route) }} data-output=${key} onclick=${() => model.toggleSelected(key)}>
     ${head(context, info, route)}
     ${down ? downBox(model, down) : null}
     <div class="output-card__settings" onclick=${notOnTheCard}>${settings(context, info, route)}</div>
     ${route.multiview ? null : fading(model, route)}
-    ${route.decklink === undefined ? null : deckLinkFacts(model, info, route)}
+    ${route.decklink === undefined ? null : deckLinkFacts(model, route)}
   </div>`;
 }
 
@@ -105,8 +105,8 @@ function fading(model: RoutingModel, route: OutputRoute): HTMLElement {
 }
 
 /** The connectors with what each carries, and what may be wrong. */
-function deckLinkFacts(model: RoutingModel, info: Outputs, route: OutputRoute): HTMLElement[] {
+function deckLinkFacts(model: RoutingModel, route: OutputRoute): HTMLElement[] {
   const connectors = connectorsOf(parseDeckLink(route.decklink!)).map(({ text, carries }) => html`<span class=${`output-card__connector output-card__connector--${carries}`}>${text}</span>`);
-  const notes = deckLinkNotes(route, info, model.draft.frameRate).map(({ text, wrong }) => html`<div class=${classes("output-card__note", wrong && "output-card__note--wrong")}>${text}</div>`);
+  const notes = deckLinkNotes(route, model.draft).map(({ text, wrong }) => html`<div class=${classes("output-card__note", wrong && "output-card__note--wrong")}>${text}</div>`);
   return [html`<div class="output-card__connectors">${connectors}</div>`, ...notes];
 }

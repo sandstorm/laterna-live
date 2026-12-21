@@ -1,9 +1,9 @@
 //! `<show>/show.json` as laterna-core's `ConfigStore`: read and checked into a `ShowConfig` (`parse`), and the few
-//! parts written back (`write`: the MEs as `edit_mes` changes them, the groups as `edit_groups` does, the routing, the
+//! parts written back (`write`: the MEs as `edit_mes` changes them, a group as `add_group` adds it, the routing, the
 //! frame rate). Everything else in the file stays as it is. A file from before windows were outputs is read as well
 //! (`older`) and written in today's shape.
 
-mod edit_groups;
+mod add_group;
 mod edit_mes;
 mod older;
 mod parse;
@@ -11,11 +11,11 @@ mod write;
 
 use std::path::{Path, PathBuf};
 
+use laterna_core::api::command::MeEdit;
 use laterna_core::ports::ConfigStore;
-use laterna_core::show::config::{GroupEdit, MeName, ShowConfig, ShowMes};
+use laterna_core::show::config::{MeName, NewGroup, ShowConfig, ShowMes};
 use laterna_core::show::route::Route;
 use laterna_core::FrameRate;
-use serde_json::Value;
 
 /// `<dir>/show.json`.
 pub struct ShowJson {
@@ -47,14 +47,11 @@ impl ConfigStore for ShowJson {
     fn save_routes(&self, routes: &[Route]) -> Result<(), String> {
         write::save_routes(&self.file(), routes)
     }
-    fn save_for_restart(&self, routes: &[Route], frame_rate: Option<FrameRate>) -> Result<(), String> {
-        write::save_for_restart(&self.file(), routes, frame_rate)
+    fn save_for_restart(&self, routes: &[Route], frame_rate: Option<FrameRate>, mes: Option<&[MeEdit]>) -> Result<Vec<(MeName, MeName)>, String> {
+        write::save_for_restart(&self.file(), routes, frame_rate, mes)
     }
-    fn save_mes(&self, mes: &Value) -> Result<Vec<(MeName, MeName)>, String> {
-        write::save_mes(&self.file(), mes)
-    }
-    fn save_groups(&self, edit: &GroupEdit) -> Result<(), String> {
-        write::save_groups(&self.file(), edit)
+    fn add_group(&self, group: &NewGroup) -> Result<(), String> {
+        write::save_group(&self.file(), group)
     }
     fn take_back(&self) -> Result<bool, String> {
         write::take_back(&self.file())

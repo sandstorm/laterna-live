@@ -2,10 +2,10 @@
 
 use laterna_algo_frametime::FrameRate;
 use parking_lot::Mutex;
-use serde_json::Value;
 
+use crate::api::command::MeEdit;
 use crate::ports::ConfigStore;
-use crate::show::config::{Group, GroupEdit, MeConfig, MeName, MeSpec, ShowConfig, ShowMe, ShowMes};
+use crate::show::config::{Group, MeConfig, MeName, MeSpec, NewGroup, ShowConfig, ShowMe, ShowMes};
 use crate::show::route::Route;
 
 /// What a `MemoryConfig` was given to save.
@@ -14,14 +14,15 @@ pub struct Saved {
     pub routes: Option<Vec<Route>>,
     /// the frame rate of the last `save_for_restart`
     pub frame_rate: Option<FrameRate>,
-    pub mes: Option<Value>,
+    /// the MEs of the last `save_for_restart` that had some
+    pub mes: Option<Vec<MeEdit>>,
 }
 
 /// Keeps a configuration in memory: `read` gives it with the MEs saved since (name, size, DSKs, frame rate; the
 /// outputs follow a new name), `saved` what was saved.
 pub struct MemoryConfig {
     config: Mutex<ShowConfig>,
-    /// the configuration before the last `save_mes`, `save_groups` or `save_for_restart`
+    /// the configuration before the last `add_group` or `save_for_restart`
     before: Mutex<Option<ShowConfig>>,
     saved: Mutex<Saved>,
 }
@@ -50,40 +51,26 @@ impl ConfigStore for MemoryConfig {
         self.config.lock().route(routes);
         Ok(())
     }
-    fn save_for_restart(&self, routes: &[Route], frame_rate: Option<FrameRate>) -> Result<(), String> {
+    fn save_for_restart(&self, routes: &[Route], frame_rate: Option<FrameRate>, mes: Option<&[MeEdit]>) -> Result<Vec<(MeName, MeName)>, String> {
         let before = self.config.lock().clone();
+        if let Some(mes) = mes {
+            let edited = mes.iter().map(|me| edited_me(me, &before.mes)).collect::<Result<_, _>>()?;
+            self.config.lock().mes = edited;
+            self.saved.lock().mes = Some(mes.to_vec());
+        }
         self.save_routes(routes)?;
         if let Some(frame_rate) = frame_rate {
             self.saved.lock().frame_rate = Some(frame_rate);
             self.config.lock().frame_rate = Some(frame_rate);
         }
         *self.before.lock() = Some(before);
-        Ok(())
+        let renamed = |me: &MeEdit| me.was.clone().filter(|was| *was != me.name).map(|was| (was, me.name.clone()));
+        Ok(mes.unwrap_or_default().iter().filter_map(renamed).collect())
     }
-    fn save_mes(&self, mes: &Value) -> Result<Vec<(MeName, MeName)>, String> {
-        self.saved.lock().mes = Some(mes.clone());
-        let mut config = self.config.lock();
-        let old = config.clone();
-        let mut edited = vec![];
-        let mut renamed = vec![];
-        for me in mes.as_array().ok_or("a list of MEs")? {
-            let spec = edited_me(me, &old.mes)?;
-            if let Some(was) = me["was"].as_str().filter(|was| spec.name != *was) {
-                renamed.push((was.into(), spec.name.clone()));
-            }
-            edited.push(spec);
-        }
-        config.mes = edited;
-        *self.before.lock() = Some(old);
-        Ok(renamed)
-    }
-    fn save_groups(&self, edit: &GroupEdit) -> Result<(), String> {
+    fn add_group(&self, NewGroup { name, folder }: &NewGroup) -> Result<(), String> {
         let mut config = self.config.lock();
         *self.before.lock() = Some(config.clone());
-        match edit {
-            GroupEdit::Add { name, folder } => config.groups.push(Group { name: name.clone(), folder: folder.into(), auto_restart: None }),
-            GroupEdit::Remove { folder } => config.groups.retain(|group| !group.folder.ends_with(folder)),
-        }
+        config.groups.push(Group { name: name.clone(), folder: folder.into(), auto_restart: None });
         Ok(())
     }
     fn take_back(&self) -> Result<bool, String> {
@@ -98,20 +85,12 @@ impl ConfigStore for MemoryConfig {
     }
 }
 
-/// An ME as `save_mes` takes it (`{"was", "name", "width", "height", "dsks", "frameRate"}`): the old one's routes (on
-/// the new name), the new settings.
-fn edited_me(me: &Value, old_mes: &[MeSpec]) -> Result<MeSpec, String> {
-    let name = MeName::from(me["name"].as_str().ok_or("an ME without a name")?);
-    let old = me["was"].as_str().and_then(|was| old_mes.iter().find(|spec| spec.name == was));
-    let mut spec = old.cloned().unwrap_or(MeSpec { name: name.clone(), config: Default::default(), routes: vec![] });
-    let number = |key: &str| me[key].as_u64();
-    spec.config = MeConfig {
-        width: number("width").map(|w| w as i32),
-        height: number("height").map(|h| h as i32),
-        dsks: number("dsks").map(|k| k as usize),
-        frame_rate: serde_json::from_value(me["frameRate"].clone()).ok(),
+/// The ME as asked for: the old one's routes (on the new name), the new settings.
+fn edited_me(me: &MeEdit, old_mes: &[MeSpec]) -> Result<MeSpec, String> {
+    let old = match &me.was {
+        Some(was) => old_mes.iter().find(|spec| spec.name == *was).ok_or(format!("there is no ME {} any more", was))?.clone(),
+        None => MeSpec { name: me.name.clone(), config: Default::default(), routes: vec![] },
     };
-    spec.routes = spec.routes.into_iter().map(|route| route.with_me(&name)).collect();
-    spec.name = name;
-    Ok(spec)
+    let config = MeConfig { width: me.width.map(|w| w as i32), height: me.height.map(|h| h as i32), dsks: me.dsks.map(|k| k as usize), frame_rate: me.frame_rate };
+    Ok(MeSpec { routes: old.routes.into_iter().map(|route| route.with_me(&me.name)).collect(), config, name: me.name.clone() })
 }

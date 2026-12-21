@@ -364,7 +364,9 @@ needs a profile on the show machine first (no GPU here).
 - [x] `shows/*/state.json` in .gitignore (runtime state); the tracked shows force-add theirs (their starting state).
 - [x] A scene's role (background | key) is stored in state.json `"roles"`; no name rule. Old formats are not read
       (layout.json, per-ME `folder` / `decklink` / `syphon`, `buses`, `laterna live`, `--edit`).
-- [x] ME settings changed on the Outputs page rebuild that ME in place; only another number of MEs restarts.
+- [x] MEs, frame rate, DeckLink and display changes wait for one Apply in Setup: one request, one restart; one ME's settings alone restart only
+      that ME (2026-12-21).
+- [ ] Show-machine check: Apply of an ME's new size with its sections (only that ME goes black), of a renamed and a new ME (one restart).
 - [ ] Control page: a way to set a scene's role (message `{"role": {id, role}}` exists), and read `"role"` instead
       of `"keyByName"` (then drop `keyByName` in page.rs).
 - [ ] Show-machine check of the moved switcher: output windows (O, F, Outputs page), display rate, multiview, Q, a

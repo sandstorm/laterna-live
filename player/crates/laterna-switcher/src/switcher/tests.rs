@@ -4,13 +4,13 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use laterna_base_gl::{self as gl, OffscreenGlContext};
-use laterna_core::api::command::{BankId, Command, DskCommand, DskId, MeCommand, MeEdit, MeId, OutputCommand, PresetSlot, RouteRequest, SceneId, WizardRequest, ShowCommand, SceneCommand, TimelineCommand};
+use laterna_core::api::command::{BankId, Command, DskCommand, DskId, MeCommand, MeEdit, MeId, OutputCommand, PresetSlot, RouteAnswer, RouteRequest, SceneId, WizardRequest, ShowCommand, SceneCommand, TimelineCommand};
 use laterna_core::api::answer::{Answered, RequestId};
 use laterna_core::api::handle::SwitcherHandle;
 use laterna_core::api::snapshot::Snapshot;
 use laterna_core::ports::{ConfigStore, NoWindows, Windows as WindowsPort};
 use laterna_core::show::brightness::Brightness;
-use laterna_core::show::config::{GroupEdit, MeConfig, MeName, MeSpec, ShowConfig};
+use laterna_core::show::config::{MeConfig, MeName, MeSpec, NewGroup, ShowConfig};
 use laterna_core::show::palette::KeepsColors;
 use laterna_core::show::output_window::WindowId;
 use laterna_core::show::route::{Feed, Route, Shown, Sink};
@@ -22,7 +22,7 @@ use serde_json::json;
 use crate::clock::FrameRate;
 use crate::show::Show;
 use crate::testing::{grouped_show, pair_show, pixel_if_drawn, recorded, recording_outputs, test_show, timeline_show};
-use super::{Config, Ending, Ports, Switcher};
+use super::{Config, Ports, Switcher};
 
 pub(super) fn me(name: &str) -> MeSpec {
     MeSpec { name: name.into(), config: MeConfig { width: Some(32), height: Some(18), dsks: Some(2), ..Default::default() }, routes: vec![] }
@@ -70,12 +70,13 @@ fn show_mode_keeps_the_installation() {
     let h = sw.handle();
     let before = saved.saved();
     h.send(Command::Show(ShowCommand::SetMode { mode: ShowMode::Show }));
-    let (route, mes) = (RequestId::fresh(), RequestId::fresh());
-    h.send(Command::Outputs(OutputCommand::Route { id: route, request: RouteRequest { routes: vec![], frame_rate: None, adjust: false, restart: false } }));
-    h.send(Command::Show(ShowCommand::Mes { id: mes, mes: vec![edit(Some("A"), "B", 32, 18, None)] }));
+    let (route, group) = (RequestId::fresh(), RequestId::fresh());
+    let request = RouteRequest { mes: Some(vec![edit(Some("A"), "B", 32, 18, None)]), restart: true, ..Default::default() };
+    h.send(Command::Outputs(OutputCommand::Route { id: route, request }));
+    h.send(Command::Show(ShowCommand::AddGroup { id: group, group: NewGroup { name: "x".into(), folder: "x".into() } }));
     let refused = answer(&h, route, |s| s.answers.route.as_ref()).error.unwrap();
     assert!(refused.contains("setup mode"), "{}", refused);
-    assert_eq!(answer(&h, mes, |s| s.answers.mes.as_ref()), Err(refused));
+    assert_eq!(answer(&h, group, |s| s.answers.group.as_ref()), Err(refused));
     assert_eq!(saved.saved(), before);
     h.send(Command::Me(MeId(0), MeCommand::Cue { scene: id("01-red") }));
     until(&h, "a cue", |s| rows(s).1 == Some(id("01-red").0));
@@ -298,52 +299,22 @@ fn a_timeline_takes_its_dsk() {
     gl::SERIALIZE.store(false, std::sync::atomic::Ordering::Relaxed);
 }
 
-/// Another number of MEs is saved, and the switcher asks to start again with them.
+/// A folder of scenes comes into the show while it plays; what cannot be added changes nothing.
 #[test]
-fn another_number_of_mes_restarts_it() {
+fn a_folder_comes_on_air() {
     let _gl = gl::TEST_LOCK.lock();
     let gl = OffscreenGlContext::new(16, 16).unwrap();
-    let (sw, saved) = start(&gl);
+    let show = grouped_show();
+    show.catalog.set_groups(show.catalog.groups()[..1].to_vec()).unwrap();
+    let (sw, _) = start_show(&gl, show, vec![me("A")]);
     let h = sw.handle();
-    assert!(h.snapshot().outputs.show_mes.is_some());
-    let mes = vec![edit(Some("A"), "A", 32, 18, None), edit(None, "B", 32, 18, None)];
+    let scenes = || h.snapshot().scenes.len();
+    let before = scenes();
     let ask = RequestId::fresh();
-    h.send(Command::Show(ShowCommand::Mes { id: ask, mes: mes.clone() }));
-    assert_eq!(answer(&h, ask, |s| s.answers.mes.as_ref()), Ok(()));
-    assert_eq!(saved.saved().mes, Some(json!(mes)));
-    assert_eq!(sw.ending(), Some(Ending::Restart));
-}
-
-/// A folder of scenes leaves the show and comes back while it plays: its scene stays on air. Not while a timeline of it
-/// is on program.
-#[test]
-fn folders_come_and_go_on_air() {
-    let _gl = gl::TEST_LOCK.lock();
-    let gl = OffscreenGlContext::new(16, 16).unwrap();
-    let (sw, _) = start_show(&gl, grouped_show(), vec![me("A")]);
-    let h = sw.handle();
-    let edit = |edit: GroupEdit| {
-        let ask = RequestId::fresh();
-        h.send(Command::Show(ShowCommand::Groups { id: ask, edit }));
-        answer(&h, ask, |s| s.answers.groups.as_ref())
-    };
-    let program = |scene: &str| {
-        h.send(Command::Me(MeId(0), MeCommand::Program { scene: scene.into() }));
-        until(&h, scene, |s| rows(s).0.as_deref() == Some(scene));
-    };
-    let scenes = || h.snapshot().scenes.iter().map(|scene| scene.id.clone()).collect::<Vec<_>>();
-    let remove = || GroupEdit::Remove { folder: "songs".into() };
-    program("songs/02-timeline");
-    assert!(edit(remove()).unwrap_err().contains("on air"));
-    program("songs/01-red");
-    assert_eq!(edit(remove()), Ok(()));
-    assert_eq!((scenes(), h.snapshot().timelines.len()), (vec!["video/01-red".to_string()], 0));
-    std::thread::sleep(Duration::from_millis(300));
-    let now = h.snapshot();
-    assert_eq!((rows(&now).0.as_deref(), now.mes[0].view.error.clone()), (Some("songs/01-red"), None), "still on air");
-    assert!(edit(GroupEdit::Remove { folder: "video".into() }).unwrap_err().contains("no scene left"));
-    assert_eq!(edit(GroupEdit::Add { name: "songs".into(), folder: "/test/songs".into() }), Ok(()));
-    assert_eq!((scenes().len(), sw.ending()), (3, None));
+    h.send(Command::Show(ShowCommand::AddGroup { id: ask, group: NewGroup { name: "songs".into(), folder: "/test/songs".into() } }));
+    assert_eq!(answer(&h, ask, |s| s.answers.group.as_ref()), Ok(()));
+    assert!(scenes() > before, "{} {}", scenes(), before);
+    assert_eq!(sw.ending(), None);
 }
 
 /// The same number of MEs with other settings: the ME is started again in place (a new name, size and keys), what
@@ -355,17 +326,19 @@ fn changed_mes_are_rebuilt_in_place() {
     let (sw, saved) = start(&gl);
     let h = sw.handle();
     let route = serde_json::from_value::<Route>(json!({"syphon": "rebuilt-a", "me": "A"})).unwrap();
-    let ask = RequestId::fresh();
-    h.send(Command::Outputs(OutputCommand::Route { id: ask, request: RouteRequest { routes: vec![route], frame_rate: None, adjust: false, restart: false } }));
-    assert_eq!(answer(&h, ask, |s| s.answers.route.as_ref()).error, None);
+    let ask = |request: RouteRequest| {
+        let ask = RequestId::fresh();
+        h.send(Command::Outputs(OutputCommand::Route { id: ask, request }));
+        answer(&h, ask, |s| s.answers.route.as_ref())
+    };
+    let done = RouteAnswer { saved: true, ..Default::default() };
+    assert_eq!(ask(RouteRequest { routes: vec![route.clone()], ..Default::default() }), done);
     h.send(Command::Me(MeId(0), MeCommand::Brightness { brightness: Brightness::new(0.5) }));
     h.send(Command::Me(MeId(0), MeCommand::Cue { scene: id("01-red") }));
     until(&h, "cued", |s| rows(s).1 == Some("video/01-red".into()));
     let frames = sw.mes()[0].frames.clone();
-    let mes = vec![edit(Some("A"), "WALL", 48, 16, Some(1))];
-    let ask = RequestId::fresh();
-    h.send(Command::Show(ShowCommand::Mes { id: ask, mes: mes }));
-    assert_eq!(answer(&h, ask, |s| s.answers.mes.as_ref()), Ok(()));
+    let of_wall = |mes| RouteRequest { routes: vec![route.clone().with_me(&"WALL".into())], mes: Some(vec![mes]), restart: true, ..Default::default() };
+    assert_eq!(ask(of_wall(edit(Some("A"), "WALL", 48, 16, Some(1)))), done);
     assert_eq!(sw.ending(), None, "no restart");
     let me = &sw.mes()[0];
     assert_eq!((me.name.as_str(), me.frames.width, me.frames.height), ("WALL", 48, 16));
@@ -380,9 +353,7 @@ fn changed_mes_are_rebuilt_in_place() {
     until(&h, "cut", |s| rows(s).0 == Some("video/01-red".into()));
     // the same settings again: nothing is started again
     let frames = sw.mes()[0].frames.clone();
-    let ask = RequestId::fresh();
-    h.send(Command::Show(ShowCommand::Mes { id: ask, mes: vec![edit(Some("WALL"), "WALL", 48, 16, Some(1))] }));
-    assert_eq!(answer(&h, ask, |s| s.answers.mes.as_ref()), Ok(()));
+    assert_eq!(ask(of_wall(edit(Some("WALL"), "WALL", 48, 16, Some(1)))), done);
     assert!(Arc::ptr_eq(&frames, &sw.mes()[0].frames));
 }
 
@@ -394,7 +365,7 @@ fn every_handle_sees_the_answer() {
     let (sw, _) = start(&gl);
     let (h, other) = (sw.handle(), sw.handle());
     let refused = RequestId::fresh();
-    h.send(Command::Outputs(OutputCommand::Route { id: refused, request: RouteRequest { routes: vec![], frame_rate: Some(FrameRate::per_second(500)), adjust: false, restart: false } }));
+    h.send(Command::Outputs(OutputCommand::Route { id: refused, request: RouteRequest { frame_rate: Some(FrameRate::per_second(500)), ..Default::default() } }));
     let mine = answer(&h, refused, |s| s.answers.route.as_ref());
     assert!(mine.error.as_ref().is_some_and(|e| e.contains("1 to 240")), "{:?}", mine);
     assert_eq!(answer(&other, refused, |s| s.answers.route.as_ref()), mine);

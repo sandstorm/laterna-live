@@ -1,8 +1,10 @@
-//! What a new routing takes: most changes are made while the show runs, a few start it again (`Drastic`). The Web UI
-//! collects those until the operator applies them (web-ui/src/extensions/routing/drastic.ts decides as this does).
+//! What a new routing takes: most changes are made while the show runs, a few start it again (`Drastic`), and other settings of
+//! one ME only that ME (`one_changed`). The Web UI collects those until the operator applies them
+//! (web-ui/src/extensions/routing/model/plan/drastic.ts decides as this does).
 
 use laterna_algo_frametime::FrameRate;
 
+use crate::api::command::MeEdit;
 use crate::show::route::{Route, Sink};
 
 /// A change the show starts again for: everything is closed in order and opened anew.
@@ -14,6 +16,8 @@ pub enum Drastic {
     DeckLink,
     /// a full screen window on another display
     Display,
+    /// other MEs, or other settings of one
+    Mes,
 }
 
 impl Drastic {
@@ -23,6 +27,7 @@ impl Drastic {
             Drastic::FrameRate => "the show's frame rate",
             Drastic::DeckLink => "a DeckLink output",
             Drastic::Display => "the display of a full screen window",
+            Drastic::Mes => "the MEs",
         }
     }
 
@@ -37,6 +42,15 @@ impl Drastic {
         }
         then.iter().any(|route| moves_full_screen(now, route)).then_some(Drastic::Display)
     }
+}
+
+/// The one ME (its place) whose settings `asked` changes from `now`, if no other differs and none comes or goes: it starts again
+/// in place while the others go on.
+pub fn one_changed(now: &[MeEdit], asked: &[MeEdit]) -> Option<usize> {
+    let same_mes = now.iter().map(|me| &me.was).eq(asked.iter().map(|me| &me.was));
+    let mut changed = (0..now.len()).filter(|&i| now.get(i) != asked.get(i));
+    let first = changed.next().filter(|_| same_mes);
+    first.filter(|_| changed.next().is_none())
 }
 
 /// The DeckLink connectors in use and how.
@@ -86,6 +100,17 @@ mod tests {
         assert_eq!(first(&now, &[now[0].clone().with_open(false), now[1].clone()]), Some(Drastic::DeckLink), "switched off");
         assert_eq!(first(&now, &[now[0].clone(), now[1].clone(), Route::multiview(Sink::DeckLink("1:1080p50:fill".into()))]), Some(Drastic::DeckLink), "one more");
         assert_eq!(first(&now, &[now[0].clone(), window(1, 2, true)]), Some(Drastic::Display));
+    }
+
+    #[test]
+    fn one_me_starts_again_alone() {
+        let me = |was: Option<&str>, name: &str, width: u32| MeEdit { was: was.map(|was| was.into()), name: name.into(), width: Some(width), height: Some(256), dsks: None, frame_rate: None };
+        let now = [me(Some("STAGE"), "STAGE", 1920), me(Some("LED"), "LED", 768)];
+        assert_eq!(one_changed(&now, &now), None);
+        assert_eq!(one_changed(&now, &[now[0].clone(), me(Some("LED"), "WALL", 1024)]), Some(1));
+        assert_eq!(one_changed(&now, &[me(Some("STAGE"), "MAIN", 1920), me(Some("LED"), "WALL", 768)]), None, "both");
+        assert_eq!(one_changed(&now, &now[..1]), None, "one goes");
+        assert_eq!(one_changed(&now, &[now[0].clone(), me(None, "WALL", 768)]), None, "another in its place");
     }
 
     #[test]

@@ -6,9 +6,9 @@ use std::path::{Path, PathBuf};
 
 use ts_rs::{Config, TS};
 
-use laterna_core::api::command::{DskCommand, MeCommand, MeEdit, SceneCommand, TimelineCommand, WizardRequest};
+use laterna_core::api::command::{DskCommand, MeCommand, SceneCommand, TimelineCommand, WizardRequest};
 use laterna_core::api::command_json::CommandJson;
-use laterna_core::show::config::GroupEdit;
+use laterna_core::show::config::NewGroup;
 
 use crate::messages::{Reply, RoutingReply, RoutingRequest, ServerMessage, UploadReply};
 use crate::ui_state::{FindShowReply, Outputs, ShowSetup, SongFolder, TimelineContent, UiState, WizardState};
@@ -41,8 +41,7 @@ pub fn write(dir: &Path) -> Result<(), String> {
     SceneCommand::export_all(&cfg).map_err(wrong)?;
     TimelineCommand::export_all(&cfg).map_err(wrong)?;
     RoutingRequest::export_all(&cfg).map_err(wrong)?;
-    MeEdit::export_all(&cfg).map_err(wrong)?;
-    GroupEdit::export_all(&cfg).map_err(wrong)?;
+    NewGroup::export_all(&cfg).map_err(wrong)?;
     WizardRequest::export_all(&cfg).map_err(wrong)?;
     Reply::export_all(&cfg).map_err(wrong)?;
     RoutingReply::export_all(&cfg).map_err(wrong)?;

@@ -3,18 +3,19 @@
 
 use std::path::{Path, PathBuf};
 
-use laterna_core::show::config::{GroupEdit, MeName, ShowMes};
+use laterna_core::api::command::MeEdit;
+use laterna_core::show::config::{MeName, NewGroup, ShowMes};
 use laterna_core::show::route::{Route, Shown};
 use laterna_core::FrameRate;
 use serde_json::{json, Value};
 
-use super::edit_groups::edit_groups;
+use super::add_group::add_group;
 use super::edit_mes::edit_mes;
 use super::older::upgrade;
 use super::parse::parse;
 use crate::write_json;
 
-/// show.json as it was before the last `save_mes`, `save_groups` or `save_for_restart`.
+/// show.json as it was before the last `save_group` or `save_for_restart`.
 fn before(file: &Path) -> PathBuf {
     file.with_extension("json.before")
 }
@@ -26,17 +27,9 @@ fn read_json(file: &Path) -> Result<Value, String> {
     upgrade(serde_json::from_str(&text).map_err(|e| in_file(&e))?).map_err(|e| in_file(&e))
 }
 
-/// Writes these MEs into show.json (`edit_mes`), if the show would start; the one before is kept as
-/// show.json.before. Returns the renamed ones (old, new).
-pub(super) fn save_mes(file: &Path, mes: &Value) -> Result<Vec<(MeName, MeName)>, String> {
-    let (edited, renamed) = edit_mes(&read_json(file)?, mes)?;
-    replace(file, &edited)?;
-    Ok(renamed)
-}
-
-/// Writes the groups with `edit` into show.json (`edit_groups`), as `save_mes` does the MEs.
-pub(super) fn save_groups(file: &Path, edit: &GroupEdit) -> Result<(), String> {
-    replace(file, &edit_groups(&read_json(file)?, edit)?)
+/// Writes one more group into show.json, if the show would start; the file before is kept as show.json.before.
+pub(super) fn save_group(file: &Path, group: &NewGroup) -> Result<(), String> {
+    replace(file, &add_group(&read_json(file)?, group)?)
 }
 
 /// show.json.before back in place. False: there is none.
@@ -55,16 +48,18 @@ pub(super) fn save_routes(file: &Path, routes: &[Route]) -> Result<(), String> {
     write_json(file, &show)
 }
 
-/// Writes the routing and the frame rate (None: as it is) if the show would start; the file before is kept as
-/// show.json.before.
-pub(super) fn save_for_restart(file: &Path, routes: &[Route], frame_rate: Option<FrameRate>) -> Result<(), String> {
-    let mut show = read_json(file)?;
+/// Writes the routing, the frame rate and the MEs (None: as they are) at once, if the show would start; the file before is
+/// kept as show.json.before. Returns the renamed MEs (old, new).
+pub(super) fn save_for_restart(file: &Path, routes: &[Route], frame_rate: Option<FrameRate>, mes: Option<&[MeEdit]>) -> Result<Vec<(MeName, MeName)>, String> {
+    let show = read_json(file)?;
+    let (mut show, renamed) = mes.map_or(Ok((show.clone(), vec![])), |mes| edit_mes(&show, &json!(mes)))?;
     put_routes(&mut show, routes);
     if let Some(frame_rate) = frame_rate {
         // (a whole number as one, 50, else as people write it, 59.94)
         show["frameRate"] = json!(frame_rate);
     }
-    replace(file, &show)
+    replace(file, &show)?;
+    Ok(renamed)
 }
 
 /// The routing as "outputs", the multiview's among them; none of those: `"multiview": false`.
@@ -120,17 +115,30 @@ mod tests {
     fn show_json_written() {
         let (_dir, file) = file_with(&me_show().to_string());
         let routes = [route(json!({"syphon": "wall", "me": "LED"})), Route::multiview(Sink::DeckLink("1:1080p50:fill".into()))];
-        save_for_restart(&file, &routes, Some(FrameRate::new(60000, 1001))).unwrap();
+        save_for_restart(&file, &routes, Some(FrameRate::new(60000, 1001)), None).unwrap();
         assert_eq!(read_json(&file).unwrap()["frameRate"], json!(59.94), "as people write it");
-        save_for_restart(&file, &routes, Some(FrameRate::per_second(25))).unwrap();
+        save_for_restart(&file, &routes, Some(FrameRate::per_second(25)), None).unwrap();
         let v = read_json(&file).unwrap();
         assert_eq!((v["frameRate"].clone(), v["outputs"].as_array().unwrap().len(), v["reference"].clone()), (json!(25), 2, json!("STAGE")));
-        let renamed = save_mes(&file, &json!([{"was": "LED", "name": "WALL", "width": 768, "height": 256}])).unwrap();
+        let multiview = json!({"decklink": "1:1080p50:fill", "multiview": true});
+        assert_eq!(v["outputs"][1], multiview, "the show's, whatever its MEs are");
+    }
+
+    /// Other MEs go into the file with their outputs, the frame rate too: one change, taken back as one.
+    #[test]
+    fn mes_and_routing_saved_as_one() {
+        let (_dir, file) = file_with(&me_show().to_string());
+        let before = read_json(&file).unwrap();
+        let wall: Vec<MeEdit> = serde_json::from_value(json!([{"was": "LED", "name": "WALL", "width": 1024, "height": 256}])).unwrap();
+        let on = |me: &str| [route(json!({"syphon": "wall", "me": me, "section": {"x": 512, "y": 128, "width": 1024, "height": 256, "angle": 0}}))];
+        assert!(save_for_restart(&file, &on("LED"), None, Some(&wall)).unwrap_err().contains("no ME"), "it has another name then");
+        assert_eq!(read_json(&file).unwrap(), before, "nothing of it is written");
+        let renamed = save_for_restart(&file, &on("WALL"), Some(FrameRate::per_second(25)), Some(&wall)).unwrap();
         assert_eq!(renamed, [(MeName::from("LED"), MeName::from("WALL"))]);
-        assert_eq!(mes_summary(&file).unwrap().mes[0].name, "WALL");
-        assert_eq!(read_json(&file).unwrap()["outputs"][1], json!({"decklink": "1:1080p50:fill", "multiview": true}), "the show's, whatever its MEs are");
+        let v = read_json(&file).unwrap();
+        assert_eq!((&v["mes"][0]["width"], &v["outputs"][0]["me"], &v["outputs"][0]["section"]["width"], &v["frameRate"]), (&json!(1024), &json!("WALL"), &json!(1024.0), &json!(25)));
         assert!(take_back(&file).unwrap());
-        assert_eq!(mes_summary(&file).unwrap().mes[0].name, "STAGE");
+        assert_eq!(read_json(&file).unwrap(), before);
         assert!(!take_back(&file).unwrap());
     }
 
@@ -139,9 +147,9 @@ mod tests {
     fn saved_for_a_restart() {
         let (_dir, file) = file_with(&me_show().to_string());
         let before = read_json(&file).unwrap();
-        assert!(save_for_restart(&file, &[route(json!({"syphon": "x", "me": "NOPE"}))], None).unwrap_err().contains("no ME"));
+        assert!(save_for_restart(&file, &[route(json!({"syphon": "x", "me": "NOPE"}))], None, None).unwrap_err().contains("no ME"));
         assert_eq!(read_json(&file).unwrap(), before);
-        save_for_restart(&file, &[], Some(FrameRate::per_second(25))).unwrap();
+        save_for_restart(&file, &[], Some(FrameRate::per_second(25)), None).unwrap();
         assert_eq!(read_json(&file).unwrap()["frameRate"], json!(25));
         assert!(take_back(&file).unwrap());
         assert!(read_json(&file).unwrap().get("frameRate").is_none());
@@ -152,15 +160,11 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let file = dir.path().join("show.json");
         std::fs::write(&file, r#"{"mes": [{"name": "A"}], "groups": [{"folder": "a", "autoRestart": true}], "x": 1}"#).unwrap();
-        save_groups(&file, &GroupEdit::Add { name: "Titles".into(), folder: "lt".into() }).unwrap();
+        save_group(&file, &NewGroup { name: "Titles".into(), folder: "lt".into() }).unwrap();
         let v = read_json(&file).unwrap();
         assert_eq!((&v["groups"], &v["x"]), (&json!([{"folder": "a", "autoRestart": true}, {"name": "Titles", "folder": "lt"}]), &json!(1)));
-        save_groups(&file, &GroupEdit::Remove { folder: "a".into() }).unwrap();
-        let last = save_groups(&file, &GroupEdit::Remove { folder: "lt".into() });
-        assert!(last.unwrap_err().contains("no \"groups\""), "the show would not start");
-        assert_eq!(read_json(&file).unwrap()["groups"].as_array().unwrap().len(), 1);
         assert!(take_back(&file).unwrap());
-        assert_eq!(read_json(&file).unwrap()["groups"].as_array().unwrap().len(), 2);
+        assert_eq!(read_json(&file).unwrap()["groups"].as_array().unwrap().len(), 1);
     }
 
     /// Every output is read as it was saved, windows and the multiview's too; an old file is written in today's shape.

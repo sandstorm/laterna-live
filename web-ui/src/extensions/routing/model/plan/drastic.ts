@@ -1,15 +1,51 @@
+import type { MeEdit } from "../../../../generated/index.ts";
+import { sameJson } from "../../../../core/json/json.ts";
 import { filledDisplay, outputKey, type OutputRoute } from "../outputs/output.ts";
+import { findMe, isSizeWaiting } from "./mes.ts";
 import { findOutput, type Plan } from "./plan.ts";
 
 /**
- * What of `wanted` can be done while the show runs. The rest waits for Apply, as the show starts again for it: another frame
- * rate, a DeckLink connector used, no longer used or in another mode, a full screen window on another display. (The same rule
- * as laterna-core's `Drastic`; the show refuses such a change that comes without Apply.)
+ * What of `wanted` can be done while the show runs. The rest waits for Apply, as the show or an ME starts again for it: another
+ * frame rate, other MEs, a DeckLink connector used, no longer used or in another mode, a full screen window on another display.
+ * (The same rule as laterna-core's `Drastic`; the show refuses such a change that comes without Apply.) With an ME waits what
+ * was made for it: the sections on its new size, the outputs of a new one; the outputs of a removed one go on until then.
  */
 export function livePart(applied: Plan, wanted: Plan): Plan {
-  const routes = wanted.routes.flatMap((route) => livePartOf(findOutput(applied, outputKey(route)), route));
-  const stillUsed = applied.routes.filter((route) => connector(route) !== null && !findOutput(wanted, outputKey(route)));
-  return { routes: [...routes, ...stillUsed], frameRate: applied.frameRate };
+  const routes = wanted.routes.flatMap((route) => {
+    const was = findOutput(applied, outputKey(route));
+    const onMesNow = withMesNow(applied, wanted, was, route);
+    return onMesNow ? livePartOf(was, onMesNow) : [];
+  });
+  const isGoing = (route: OutputRoute) => connector(route) !== null || goesWithItsMe(wanted, route);
+  const stillUsed = applied.routes.filter((route) => !findOutput(wanted, outputKey(route)) && isGoing(route));
+  return { mes: applied.mes, routes: [...routes, ...stillUsed], frameRate: applied.frameRate };
+}
+
+/** The one ME, by its name now, that starts again for `wanted` while the others go on; null: the whole show does. (The same rule
+ *  as laterna-core's `one_changed`.) */
+export function startsAlone(applied: Plan, wanted: Plan): string | null {
+  const isSameOtherwise = wanted.frameRate === applied.frameRate && sameJson(connectors(applied), connectors(wanted));
+  const moves = wanted.routes.some((route) => movesFullScreen(findOutput(applied, outputKey(route)), route));
+  return isSameOtherwise && !moves ? oneChanged(applied.mes, wanted.mes) : null;
+}
+
+function oneChanged(now: readonly MeEdit[], wanted: readonly MeEdit[]): string | null {
+  const names = (mes: readonly MeEdit[]) => mes.map(({ was }) => was);
+  const changed = now.filter((me, k) => !sameJson(me, wanted[k]));
+  return sameJson(names(now), names(wanted)) && changed.length === 1 ? changed[0].name : null;
+}
+
+/** `route` on the MEs as they are now; null: it has nothing to show yet. */
+function withMesNow(applied: Plan, wanted: Plan, was: OutputRoute | undefined, route: OutputRoute): OutputRoute | null {
+  if (route.multiview) return route;
+  const me = findMe(wanted, route.me);
+  if (me && me.was === null) return was ? { ...route, me: was.me, feed: was.feed, multiview: was.multiview, section: was.section } : null;
+  const section = isSizeWaiting(applied, wanted, route.me) ? was?.section : route.section;
+  return { ...route, me: me?.was ?? route.me, section };
+}
+
+function goesWithItsMe({ mes }: Plan, { me, multiview }: OutputRoute): boolean {
+  return !multiview && !mes.some(({ was }) => was === me);
 }
 
 function livePartOf(was: OutputRoute | undefined, route: OutputRoute): OutputRoute[] {
@@ -22,7 +58,11 @@ function connector({ decklink, open }: OutputRoute): string | null {
   return open && decklink !== undefined ? decklink : null;
 }
 
-function movesFullScreen(was: OutputRoute, route: OutputRoute): boolean {
-  const [from, to] = [filledDisplay(was), filledDisplay(route)];
-  return !!was.open && !!route.open && from !== null && to !== null && from !== to;
+function connectors({ routes }: Plan): string[] {
+  return routes.flatMap((route) => connector(route) ?? []).sort();
+}
+
+function movesFullScreen(was: OutputRoute | undefined, route: OutputRoute): boolean {
+  const [from, to] = [was ? filledDisplay(was) : null, filledDisplay(route)];
+  return !!was?.open && !!route.open && from !== null && to !== null && from !== to;
 }

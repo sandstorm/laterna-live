@@ -4,9 +4,9 @@
 use std::path::{Path, PathBuf};
 
 use laterna_algo_frametime::FrameRate;
-use serde_json::Value;
 
-use crate::show::config::{GroupEdit, MeName, ShowConfig, ShowMes};
+use crate::api::command::MeEdit;
+use crate::show::config::{MeName, NewGroup, ShowConfig, ShowMes};
 use crate::show::route::Route;
 use crate::show::state::ShowState;
 use crate::show::timeline::Timeline;
@@ -43,13 +43,12 @@ pub trait ConfigStore: Send + Sync {
     fn mes(&self) -> Option<ShowMes>;
     /// The routing from now on, all outputs.
     fn save_routes(&self, routes: &[Route]) -> Result<(), String>;
-    /// The routing and the frame rate (None: as it is) the show starts again with; refused if it could not.
-    fn save_for_restart(&self, routes: &[Route], frame_rate: Option<FrameRate>) -> Result<(), String>;
-    /// The MEs from now on (as `mes` gives them, with all their settings); the renamed ones, (old, new).
-    fn save_mes(&self, mes: &Value) -> Result<Vec<(MeName, MeName)>, String>;
-    /// The groups with `edit` from now on. Err: the show would not start with them, and nothing is written.
-    fn save_groups(&self, edit: &GroupEdit) -> Result<(), String>;
-    /// The configuration as it was before the last `save_mes`, `save_groups` or `save_for_restart`, back in place; false:
+    /// The routing, the frame rate and the MEs (None: as they are) the show, or an ME, starts again with; the renamed MEs, (old,
+    /// new). Err: the show would not start with them, and nothing is written.
+    fn save_for_restart(&self, routes: &[Route], frame_rate: Option<FrameRate>, mes: Option<&[MeEdit]>) -> Result<Vec<(MeName, MeName)>, String>;
+    /// One more folder of scenes. Err: the show would not start with it, and nothing is written.
+    fn add_group(&self, group: &NewGroup) -> Result<(), String>;
+    /// The configuration as it was before the last `add_group` or `save_for_restart`, back in place; false:
     /// there was none.
     fn take_back(&self) -> Result<bool, String>;
 }

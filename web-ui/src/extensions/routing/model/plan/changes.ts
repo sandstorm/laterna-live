@@ -1,15 +1,28 @@
-import type { Outputs } from "../../../../generated/index.ts";
+import type { MeEdit, Outputs } from "../../../../generated/index.ts";
+import { meChanges, sizeOf } from "../mes/me-edits.ts";
 import { parseDeckLink } from "../outputs/decklink.ts";
 import { ownTitle, placeOf, sourceName, titleOf } from "../outputs/names.ts";
 import { outputKey, type OutputRoute } from "../outputs/output.ts";
+import { isSameMe, onNamesOf } from "./mes.ts";
 import { findOutput, sameRoute, type Plan } from "./plan.ts";
 
 /** What `draft` changes in `applied`, in words. */
 export function changesOf(applied: Plan, draft: Plan, info: Outputs): string[] {
   const frameRate = draft.frameRate === applied.frameRate ? [] : [`show: ${applied.frameRate} → ${draft.frameRate} fps`];
-  const changed = draft.routes.flatMap((route) => outputChanges(findOutput(applied, outputKey(route)), route, info));
+  const added = draft.mes.filter((me) => !applied.mes.some((was) => isSameMe(was, me))).map((me) => `${me.name}: new, ${sizeOf(me)}`);
+  const mes = applied.mes.flatMap((was) => changesOfMe(was, draft, applied.frameRate));
+  // (an output does not change because its ME gets another name)
+  const before = onNamesOf(applied, draft);
+  const changed = draft.routes.flatMap((route) => outputChanges(findOutput(before, outputKey(route)), route, info));
   const removed = applied.routes.filter((route) => !findOutput(draft, outputKey(route))).map((route) => `${titleOf(route, info).name}: removed (stops sending)`);
-  return [...frameRate, ...changed, ...removed];
+  return [...frameRate, ...mes, ...added, ...changed, ...removed];
+}
+
+function changesOfMe(was: MeEdit, draft: Plan, showRate: number): string[] {
+  const me = draft.mes.find((each) => isSameMe(was, each));
+  if (!me) return [`${was.name}: removed`];
+  const changes = meChanges(was, me, showRate);
+  return changes.length ? [`${was.name}: ${changes.join(", ")}`] : [];
 }
 
 function outputChanges(was: OutputRoute | undefined, route: OutputRoute, info: Outputs): string[] {

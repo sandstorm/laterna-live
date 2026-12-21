@@ -2,6 +2,7 @@ import type { Outputs } from "../../../generated/index.ts";
 import { parseDeckLink } from "../model/outputs/decklink.ts";
 import { titleOf } from "../model/outputs/names.ts";
 import { outputKey, type OutputRoute } from "../model/outputs/output.ts";
+import { findMe } from "../model/plan/mes.ts";
 import type { Plan } from "../model/plan/plan.ts";
 import { wholeFor, type Size } from "./geometry/section.ts";
 import type { ShownSection } from "./shown-section.ts";
@@ -10,9 +11,9 @@ import type { ShownSection } from "./shown-section.ts";
 const COLORS = ["#ffb020", "#c58bff", "#35d6e8", "#ff8fc7", "#c6e34d", "#ff8a3d"] as const;
 
 /** The outputs of `me` with what each shows of its surface. */
-export function sectionsOf({ routes }: Plan, info: Outputs, me: string): ShownSection[] {
-  const surface = surfaceOf(info, me);
-  return routes
+export function sectionsOf(plan: Plan, info: Outputs, me: string): ShownSection[] {
+  const surface = surfaceOf(plan, me);
+  return plan.routes
     .filter((route) => !route.multiview && route.me === me)
     .map((route, k) => {
       const display = displaySize(route, info, surface);
@@ -29,9 +30,9 @@ export function sectionsOf({ routes }: Plan, info: Outputs, me: string): ShownSe
 }
 
 /** The ME's picture. */
-export function surfaceOf(info: Outputs, me: string): Size {
-  const [width, height] = info.mes.find(({ name }) => name === me)?.size ?? [1920, 1080];
-  return { width, height };
+export function surfaceOf(plan: Plan, me: string): Size {
+  const { width, height } = findMe(plan, me) ?? {};
+  return { width: width ?? 1920, height: height ?? 1080 };
 }
 
 /** The pixels of the output's display: as it is open, else as its mode says; an output without a size of its own (Syphon) takes

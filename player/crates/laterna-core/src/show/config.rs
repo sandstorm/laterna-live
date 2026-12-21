@@ -157,15 +157,13 @@ pub struct Group {
     pub auto_restart: Option<AutoRestart>,
 }
 
-/// A change of the show's groups. As JSON: `{"do": "add", "name": "Backgrounds", "folder": "led"}`, `{"do": "remove",
-/// "folder": "led"}`; `folder`: relative to the show's, as show.json has it.
+/// A folder of scenes for the show, as JSON `{"name": "Backgrounds", "folder": "led"}`; `folder`: relative to the show's, as
+/// show.json has it.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
-#[serde(tag = "do", rename_all = "camelCase")]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
-pub enum GroupEdit {
-    Add { name: String, folder: String },
-    /// the folder and what is in it stay on the disk
-    Remove { folder: String },
+pub struct NewGroup {
+    pub name: String,
+    pub folder: String,
 }
 
 /// An ME's settings; unset: from the outputs / the show.

@@ -1,11 +1,10 @@
 import type { Interruption } from "../../../../core/interruption/interruption.ts";
-import type { MeEdit, Outputs } from "../../../../generated/index.ts";
+import type { Outputs } from "../../../../generated/index.ts";
 import { sourceName, titleOf } from "../outputs/names.ts";
 import { filledDisplay, outputKey, type OutputRoute } from "../outputs/output.ts";
 import { changesOf } from "../plan/changes.ts";
-import { livePart } from "../plan/drastic.ts";
+import { livePart, startsAlone } from "../plan/drastic.ts";
 import { findOutput, type Plan } from "../plan/plan.ts";
-import { meChanges } from "./me-edits.ts";
 
 /** The show as it is, for what a change interrupts. */
 export interface Situation {
@@ -15,11 +14,14 @@ export interface Situation {
   readonly onAir: readonly string[];
 }
 
-/** Everything that waits in `wanted` (`livePart`), applied: the show starts again for it. */
-export function applyInterruption({ info, applied, onAir }: Situation, wanted: Plan): Interruption {
+/** Everything that waits in `wanted` (`livePart`), applied: the show starts again for it, or only the ME whose settings wait. */
+export function applyInterruption(situation: Situation, wanted: Plan): Interruption {
+  const { info, applied, onAir } = situation;
   const changes = changesOf(livePart(applied, wanted), wanted, info).map((change) => `${change}.`);
   // (without a show.json there is nothing to start again from)
   if (!info.saves) return { question: "Apply this while the show runs?", effects: [...changes, "The outputs that change are black for a moment."], onAir, confirm: "apply" };
+  const me = startsAlone(applied, wanted);
+  if (me !== null) return meInterruption(situation, me, changes);
   return {
     question: "Apply this and start the show again?",
     effects: [
@@ -51,43 +53,18 @@ export function offAirInterruption({ info, applied, onAir }: Situation, wanted: 
   };
 }
 
-/** Other MEs (laterna-switcher's `set_mes`): a changed one starts again in place; with more or fewer of them the whole
- *  process does. Null: nothing changes. */
-export function mesInterruption(situation: Situation, before: readonly MeEdit[], after: readonly MeEdit[]): Interruption | null {
-  if (before.length !== after.length) return processRestart(situation, before, after);
-  const changed = after.flatMap((me) => {
-    const was = before.find(({ name }) => name === me.was)!;
-    const changes = meChanges(was, me, situation.applied.frameRate);
-    return changes.length ? [{ name: was.name, changes }] : [];
-  });
-  if (!changed.length) return null;
-  const names = changed.map(({ name }) => name);
-  const others = before.map(({ name }) => name).filter((name) => !names.includes(name));
+/** Only the ME called `name` starts again. */
+function meInterruption(situation: Situation, name: string, changes: readonly string[]): Interruption {
+  const others = situation.applied.mes.map((me) => me.name).filter((other) => other !== name);
   return {
-    question: `Restart ${list(names)} with the new settings?`,
+    question: `Restart ${name} with the new settings?`,
     effects: [
-      ...changed.map(({ name, changes }) => `${name}: ${changes.join(", ")}.`),
-      ...names.map((name) => `${name} stops and starts again: ${blackOutputs(situation, name)}. Program and preview come back, its DSKs start off.`),
+      ...changes,
+      `${name} stops and starts again: ${blackOutputs(situation, name)}. Program and preview come back, its DSKs start off.`,
       ...(others.length ? [`${list(others)}: not touched.`] : []),
     ],
-    onAir: situation.onAir.filter((me) => names.includes(me)),
-    confirm: `restart ${list(names)}`,
-  };
-}
-
-function processRestart({ info, applied, onAir }: Situation, before: readonly MeEdit[], after: readonly MeEdit[]): Interruption {
-  const added = after.filter(({ was }) => was === null).map(({ name }) => name);
-  const removed = before.map(({ name }) => name).filter((name) => !after.some(({ was }) => was === name));
-  const lost = applied.routes.filter(({ me }) => removed.includes(me)).map((route) => titleOf(route, info).name);
-  return {
-    question: added.length ? `Add ${list(added)} and restart the switcher?` : `Remove ${list(removed)} and restart the switcher?`,
-    effects: [
-      ...(lost.length ? [`Goes with ${list(removed)}: ${lost.join(", ")}.`] : []),
-      "The whole switcher starts again: every output of every ME is black for some seconds, and this page waits for it.",
-      "Program and preview come back, all DSKs start off.",
-    ],
-    onAir,
-    confirm: `${added.length ? "add" : "remove"} and restart`,
+    onAir: situation.onAir.filter((me) => me === name),
+    confirm: `restart ${name}`,
   };
 }
 

@@ -9,10 +9,10 @@
 //!   GET  /api/song-folders   the linked folders with sound files, and what is in them; POST a path: links one
 //!   POST /api/song?scene=<timeline>&name=<file>   a sound file into the timeline's folder
 //!   POST /api/command a `Command` or a list of them, as on the socket (while that is down, and Setup)
-//!   GET|POST /api/outputs (a `RoutingRequest`), POST /api/retry, POST /api/mes (`MeEdit`s), GET|POST /api/setup (a
-//!                     `WizardRequest`: the DeckLink setup): Setup's; each POST waits for its answer in the snapshot (ask.rs)
+//!   GET|POST /api/outputs (a `RoutingRequest`), POST /api/retry, GET|POST /api/setup (a `WizardRequest`:
+//!                     the DeckLink setup): Setup's; each POST waits for its answer in the snapshot (ask.rs)
 //!   GET  /api/show    the show's files and folders, the other shows, the QR code (Setup's screen "Show")
-//!   POST /api/show/groups (a `GroupEdit`)   a folder of scenes added or taken out
+//!   POST /api/show/groups (a `NewGroup`)   one more folder of scenes
 //!   POST /api/show/find, /api/show/open (the folder as text): whether a show there would start; it instead of this one
 //!   /api/image?id=<scene>&f=<choice>, POST /api/upload?name=<file>: the images an image control can choose
 //!   /ui/<file>, /app.webmanifest, /icon-<n>.png   the page's script and style, the app (`app`)
@@ -20,15 +20,15 @@
 //! ```
 
 use laterna_core::show::settings::{ShowMode, NOT_IN_SETUP_MODE};
-use laterna_core::api::command::{Command, InternalCommand, ShowCommand};
+use laterna_core::api::command::InternalCommand;
 use tiny_http::{Method, Request, Response};
 
 use crate::http::{header, html_response, json_body, json_response, mime, not_found, query};
 use crate::messages::{self, read, Reply, UploadReply};
 use crate::pin;
-use crate::ui_files::{mes_saved, run_id, UI_FILES};
+use crate::ui_files::{run_id, UI_FILES};
 use crate::web::Web;
-use crate::{app, ask, songs, ui_state};
+use crate::{app, songs, ui_state};
 
 /// The largest image Operate may upload.
 const MAX_UPLOAD: u64 = 32 << 20;
@@ -81,11 +81,10 @@ pub(crate) fn handle(mut request: Request, web: &Web) {
             json_response(request, &ui_state::outputs(&web.show.snapshot(), devices, web.config.syphon, web.config.saves, run_id()));
         }
         "/api/retry" if post => json_response(request, &web.retry()),
-        "/api/mes" if post => save_mes(request, web),
         "/api/show" if !post => json_response(request, &web.show_setup()),
         "/api/show/groups" if post => {
-            let edit = read(&json_body(&mut request), "group");
-            json_response(request, &web.edit_groups(edit));
+            let group = read(&json_body(&mut request), "group");
+            json_response(request, &web.add_group(group));
         }
         "/api/show/find" if post => {
             let found = read::<String>(&json_body(&mut request), "folder").and_then(|folder| web.config.folder.find_show(&folder));
@@ -149,18 +148,6 @@ fn add_song(mut request: Request, url: &str, web: &Web) {
         web.show.send(InternalCommand::SongAdded);
     }
     json_response(request, &UploadReply::of(added));
-}
-
-/// POST /api/mes: the show's MEs from now on (show.json): changed ones start again in place, another number
-/// restarts the show.
-fn save_mes(mut request: Request, web: &Web) {
-    let mes = read(&json_body(&mut request), "mes");
-    let ask_saved = |mes| ask::ask(&web.show, |id| Command::Show(ShowCommand::Mes { id, mes }), |s| s.answers.mes.as_ref());
-    let saved = mes.and_then(ask_saved).and_then(|(answer, _)| answer);
-    if saved.is_ok() {
-        mes_saved();
-    }
-    json_response(request, &Reply::of(saved));
 }
 
 /// POST /api/show/open: another show instead of this one, if it would start and setup mode is on. Answered first: opening it ends this server.

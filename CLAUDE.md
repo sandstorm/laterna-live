@@ -107,7 +107,7 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
   the multiview.
   An output with a section (`Route.section`: a turned rectangle of the ME's picture) gets one of its own size, cut in `outputs/sections.rs`
   (`Cutter`, laterna-base-gl `cut.rs`).
-- What the show has to start again for is `Drastic` (laterna-core `show/restart.rs`); the page collects the same until Apply
+- What the show has to start again for is `Drastic` (laterna-core `show/restart.rs`; `one_changed`: only one ME starts again); the page collects the same until Apply
   (`web-ui/src/extensions/routing/model/plan/drastic.ts`): change both together.
 - Pixels come back to the CPU only through `Gl::read_pixels` and `pack::Readback` (laterna-base-gl `read.rs`): a plain glReadPixels into memory or
   glMapBufferRange can hang every thread on ANGLE / Metal while another context has work it has not sent (the hangs of 2026-12-21).
@@ -162,7 +162,7 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
     multiview picture from the frame rings and the snapshot, gpu_timer, `identify/` (`picture`)), `timing`, `testing/`
     (`sources`: a `TestLoader`: red, a control, a crash, a hang; `show`: a show of it; `outputs`: recording outputs);
   - `store` (adapter, implements `Store`, `TimelineStore` and `ConfigStore`, depends only on laterna-core): `-store-folder` (`show_json/`:
-    `ShowJson`, `parse`, `write`, `edit_mes`, `edit_groups`, `older`: files from before windows were outputs; `scan`: the scenes; `show_files`: the files' places, the shows beside, folders with scenes; `folder_store` + `state_file`:
+    `ShowJson`, `parse`, `write`, `edit_mes`, `add_group`, `older`: files from before windows were outputs; `scan`: the scenes; `show_files`: the files' places, the shows beside, folders with scenes; `folder_store` + `state_file`:
     `<show>/state.json`; `folder_timelines`: `<group>/<name>/timeline.json`; both written on a thread of their own (`delayed_writer`) by `write_json`, in one step);
   - `io` (adapters, implement `Output`, depend only on laterna-core + base): `-io-decklink` (shim, vendored SDK headers, the
     wizard's logic), `-io-syphon` (`ffi.rs`: the shim; `server`, `client`, `bound_surface`; vendored Syphon core). The binary's features `decklink` / `syphon` turn them on.

@@ -6,12 +6,14 @@ use std::time::{Duration, Instant};
 
 use laterna_base_gl::{self as gl, OffscreenGlContext};
 use laterna_core::api::answer::RequestId;
-use laterna_core::api::command::{Command, InternalCommand, MeCommand, MeEdit, MeId, OutputCommand, RouteAnswer, RouteRequest, ShowCommand};
+use laterna_core::api::command::{Command, InternalCommand, MeCommand, MeEdit, MeId, OutputCommand, RouteAnswer, RouteRequest};
 use laterna_core::api::handle::SwitcherHandle;
-use laterna_core::ports::{ShownWindow, Windows, WindowUse};
+use laterna_core::ports::{ConfigStore, ShownWindow, Windows, WindowUse};
+use laterna_core::show::brightness::Brightness;
 use laterna_core::show::config::DisplayId;
 use laterna_core::show::output_window::{OutputWindow, WindowId};
 use laterna_core::show::route::{OutputName, Route, Sink};
+use laterna_core::show::section::Section;
 use laterna_core::show::settings::{FullScreen, KeepAfloat};
 use parking_lot::Mutex;
 
@@ -74,11 +76,21 @@ fn ask(h: &SwitcherHandle, request: RouteRequest) -> RouteAnswer {
 }
 
 fn live(routes: Vec<Route>) -> RouteRequest {
-    RouteRequest { routes, frame_rate: None, adjust: false, restart: false }
+    RouteRequest { routes, ..Default::default() }
 }
 
 fn applied() -> RouteAnswer {
     RouteAnswer { saved: true, ..Default::default() }
+}
+
+/// ME `was` with these settings from now on (None: a new one).
+fn edit(was: Option<&str>, name: &str, width: u32) -> MeEdit {
+    MeEdit { was: was.map(|was| was.into()), name: name.into(), width: Some(width), height: Some(18), dsks: Some(2), frame_rate: None }
+}
+
+/// The operator applies what waited: the routing, for these MEs.
+fn apply(routes: Vec<Route>, mes: Vec<MeEdit>) -> RouteRequest {
+    RouteRequest { mes: Some(mes), restart: true, ..live(routes) }
 }
 
 /// A surface in place of window `id`, presented to from now on.
@@ -132,10 +144,8 @@ fn an_me_has_several_windows() {
     until_pixels(&sw, &gl, &[(2, &second), (3, &third)], "one moved", &[red, black]);
     sw.present_window(WindowId(2), second.clone());
     // A started again with another size: its window has its picture again
-    let edit = |name: &str, width: u32| MeEdit { was: Some(name.into()), name: name.into(), width: Some(width), height: Some(18), dsks: Some(2), frame_rate: None };
-    let asked = RequestId::fresh();
-    h.send(Command::Show(ShowCommand::Mes { id: asked, mes: vec![edit("A", 64), edit("B", 32)] }));
-    assert_eq!(answer(&h, asked, |s| s.answers.mes.as_ref()), Ok(()));
+    let now = h.snapshot().outputs.routes.clone();
+    assert_eq!(ask(&h, apply(now, vec![edit(Some("A"), "A", 64), edit(Some("B"), "B", 32)])), applied());
     windows.until("its new shape", |shown| shown[0].size == (64, 18));
     until_pixels(&sw, &gl, &[(2, &second)], "after the start", &[red]);
 }
@@ -248,4 +258,72 @@ fn drastic_changes_start_the_show_again() {
     assert_eq!(ask(&h, both), RouteAnswer { saved: true, restarts: true, ..Default::default() });
     assert_eq!((saved.saved().routes, saved.saved().frame_rate), (Some(moved.routes), faster.frame_rate));
     assert_eq!(sw.ending(), Some(Ending::Restart));
+}
+
+/// One ME gets another name and size, its outputs sections that fit it, and a new output elsewhere: one request, saved as one. Only
+/// that ME starts again.
+#[test]
+fn one_me_changes_with_its_sections() {
+    let _gl = gl::TEST_LOCK.lock();
+    let gl = OffscreenGlContext::new(16, 16).unwrap();
+    let windows = Arc::new(NotedWindows::default());
+    let (sw, saved) = start_with_windows(&gl, test_show().0, vec![me("A"), me("B")], windows.clone());
+    let h = sw.handle();
+    h.send(Command::Me(MeId(0), MeCommand::Program { scene: id("01-red") }));
+    until(&h, "on air", |s| s.mes[0].view.program.is_some());
+    assert_eq!(ask(&h, live(vec![of_a(window(2)), floating()])), applied());
+    let of_b = sw.mes()[1].frames.clone();
+    let wall = |section: (i32, i32)| Route { section: Some(Section::whole(section)), ..Route::program(Sink::Window(window(2)), "WALL") };
+    let routes = vec![wall((64, 18)), Route::program(Sink::Window(window(3)), "B"), floating()];
+    let mes = vec![edit(Some("A"), "WALL", 64), edit(Some("B"), "B", 32)];
+    let request = apply(routes.clone(), mes.clone());
+    let before = saved.read().unwrap();
+    assert!(ask(&h, RouteRequest { restart: false, ..request.clone() }).error.unwrap().contains("the MEs changes only"));
+    assert!(ask(&h, RouteRequest { routes: vec![of_a(window(2))], ..request.clone() }).error.unwrap().contains('A'), "its name is another then");
+    assert_eq!((saved.saved().mes, saved.read().unwrap().mes, h.snapshot().mes[0].name.clone()), (None, before.mes, "A".into()), "all as before");
+    assert_eq!(ask(&h, request), applied());
+    assert_eq!((sw.ending(), sw.mes()[0].name.as_str()), (None, "WALL"));
+    assert!(Arc::ptr_eq(&of_b, &sw.mes()[1].frames), "B goes on");
+    assert_eq!((h.snapshot().outputs.routes.clone(), saved.saved().routes, saved.saved().mes), (routes.clone(), Some(routes), Some(mes)));
+    windows.until("the new output too", |shown| shown.len() == 3 && shown[0].size == (64, 18));
+    until(&h, "on air again", |s| s.mes[0].name == "WALL" && s.mes[0].view.program.is_some());
+}
+
+/// Two MEs change, one comes, or the frame rate too: all of it is saved as one, and the show starts again once.
+#[test]
+fn more_than_one_me_starts_the_show_again() {
+    let _gl = gl::TEST_LOCK.lock();
+    let gl = OffscreenGlContext::new(16, 16).unwrap();
+    let alone = || edit(Some("A"), "WALL", 64);
+    let rate = FrameRate::per_second(25);
+    for (mes, frame_rate) in [(vec![alone(), edit(Some("B"), "B", 64)], None), (vec![alone(), edit(Some("B"), "B", 32), edit(None, "C", 32)], None), (vec![alone()], None), (vec![alone(), edit(Some("B"), "B", 32)], Some(rate))] {
+        let (sw, saved) = start_with_windows(&gl, test_show().0, vec![me("A"), me("B")], Arc::new(NotedWindows::default()));
+        let h = sw.handle();
+        let frames = sw.mes()[0].frames.clone();
+        h.send(Command::Me(MeId(0), MeCommand::Brightness { brightness: Brightness::new(0.5) }));
+        let routes = vec![Route::program(Sink::Window(window(2)), "WALL"), floating()];
+        let request = RouteRequest { frame_rate, ..apply(routes.clone(), mes.clone()) };
+        assert_eq!(ask(&h, request), RouteAnswer { saved: true, restarts: true, ..Default::default() });
+        assert_eq!((sw.ending(), Arc::ptr_eq(&frames, &sw.mes()[0].frames)), (Some(Ending::Restart), true), "nothing starts again in place");
+        assert_eq!((saved.saved().routes, saved.saved().mes, saved.saved().frame_rate), (Some(routes), Some(mes), frame_rate));
+        assert_eq!(h.snapshot().state.on_air("WALL").brightness.get(), 0.5, "what is kept of it follows its name");
+    }
+}
+
+/// An ME that does not start with its new settings runs again as it was, and nothing of the request stays.
+#[test]
+fn an_me_that_does_not_start_goes_back() {
+    let _gl = gl::TEST_LOCK.lock();
+    let gl = OffscreenGlContext::new(16, 16).unwrap();
+    let (sw, saved) = start_with_windows(&gl, test_show().0, vec![me("A")], Arc::new(NotedWindows::default()));
+    let h = sw.handle();
+    let routes = vec![of_a(window(2)), floating()];
+    assert_eq!(ask(&h, live(routes.clone())), applied());
+    let huge = apply(vec![Route::program(Sink::Window(window(2)), "WALL"), floating()], vec![edit(Some("A"), "WALL", 10_000_000)]);
+    let refused = ask(&h, huge);
+    assert!(refused.error.unwrap().contains("all is as before") && !refused.partly);
+    assert_eq!((sw.ending(), sw.mes()[0].name.as_str(), h.snapshot().outputs.routes.clone()), (None, "A", routes));
+    assert_eq!(saved.read().unwrap().mes[0].name, "A");
+    h.send(Command::Me(MeId(0), MeCommand::Program { scene: id("01-red") }));
+    until(&h, "it plays", |s| s.mes[0].view.program.is_some());
 }

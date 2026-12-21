@@ -53,7 +53,7 @@ export class ShowSetupView {
 
   /** The folders with scenes that lie beside the show's own but are not in it. */
   #unused({ unused }: ShowSetup): HTMLElement[] {
-    const add = ({ name, folder }: SceneFolder) => void this.#model.editGroups({ do: "add", name, folder });
+    const add = ({ name, folder }: SceneFolder) => void this.#model.addGroup({ name, folder });
     return unused.map((folder) => html`<div class="show-setup__line" id=${`folder-${folder.folder}`}>
       <div><b>${folder.name}</b><div class="show-setup__path">${folder.folder}/ · ${count(folder.scenes, "scene")}</div></div>
       <button class="show-setup__button" disabled=${this.#model.isBusy} onclick=${() => add(folder)}>add</button>

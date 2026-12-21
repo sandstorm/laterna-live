@@ -1,7 +1,8 @@
 import type { MeEdit } from "../../../generated/index.ts";
 import { openDialog } from "../../../hosts/dialog/dialog.ts";
 import { html } from "../../../hosts/dom/dom.ts";
-import { newMe, USUAL_DSKS } from "../model/mes/me-edits.ts";
+import { meError, newMe, USUAL_DSKS } from "../model/mes/me-edits.ts";
+import type { RoutingModel } from "../model/routing-model.ts";
 import "./me-settings.css";
 
 const SIZES: readonly [width: number, height: number][] = [
@@ -20,41 +21,38 @@ interface Inputs extends HTMLFormControlsCollection {
   readonly frameRate: HTMLInputElement;
 }
 
-/** What the dialog works with. */
-interface MeSettingsContext {
-  /** the show's MEs */
-  readonly mes: MeEdit[];
-  readonly showRate: number;
-  /** Takes these MEs instead: done (true), cancelled (false), or why it did not work. */
-  save(mes: MeEdit[]): Promise<boolean | string>;
-}
-
-/** The dialog with an ME's settings: name, size, DSKs, frame rate; also to add or remove one. */
+/** The dialog with an ME's settings: name, size, DSKs, frame rate; also to add or remove one. What it saves waits for Apply. */
 export class MeSettings {
-  readonly #context: MeSettingsContext;
-  readonly #error = html`<div class="dialog__error"></div>`;
+  readonly #model: RoutingModel;
 
-  constructor(context: MeSettingsContext) {
-    this.#context = context;
+  constructor(model: RoutingModel) {
+    this.#model = model;
   }
 
   /** For the ME called `name`; null: for a new one. */
   open(host: HTMLElement, name: string | null): void {
-    const { mes } = this.#context;
+    const { mes } = this.#model.draft;
     const now = mes.find((me) => me.name === name) ?? newMe(mes);
     const others = mes.filter((me) => me !== now);
+    const error = html`<div class="dialog__error"></div>`;
     const save = (event: SubmitEvent) => {
       event.preventDefault();
       const edited = editedMe(form.elements as Inputs, now);
-      void this.#save(dialog, name === null ? [...mes, edited] : mes.map((me) => (me === now ? edited : me)));
+      const wrong = meError(edited, others);
+      if (wrong !== null) return void (error.textContent = wrong);
+      dialog.close();
+      if (name === null) this.#model.addMe(edited);
+      else this.#model.changeMe(name, edited);
     };
-    const remove = html`<button type="button" class="dialog__button me-settings__remove" onclick=${() => void this.#save(dialog, others)}>remove ME</button>`;
+    const removeIt = () => {
+      dialog.close();
+      this.#model.removeMe(now.name);
+    };
+    const remove = html`<button type="button" class="dialog__button me-settings__remove" onclick=${removeIt}>remove ME</button>`;
     const form = html<HTMLFormElement>`<form onsubmit=${save}>
       <h3 class="dialog__title">${name === null ? "New ME" : `Settings of ${name}`}</h3>
       ${this.#fields(now)}
-      <p class="me-settings__note">An ME whose settings change starts again: its outputs are black for a moment. Adding or removing an ME restarts
-        the switcher: every output is black for some seconds. Program and preview come back, DSKs start off.</p>
-      ${this.#error}
+      ${error}
       <div class="dialog__buttons me-settings__buttons">
         ${name !== null && others.length ? remove : null}
         <button type="button" class="dialog__button" onclick=${() => dialog.close()}>cancel</button>
@@ -79,20 +77,10 @@ export class MeSettings {
       field("Height", number("height", now.height)),
       html`<div class="me-settings__sizes">${SIZES.map((size) => html`<button type="button" class="me-settings__size" onclick=${(event: Event) => setSize(event, size)}>${size[0]}×${size[1]}</button>`)}</div>`,
       field("DSKs", number("dsks", now.dsks ?? USUAL_DSKS)),
-      field("Frames per second", number("frameRate", now.frameRate, `show: ${this.#context.showRate}`)),
+      field("Frames per second", number("frameRate", now.frameRate, `show: ${this.#model.draft.frameRate}`)),
     ];
   }
 
-  /** Closes when it is done; the buttons wait for the answer. */
-  async #save(dialog: HTMLDialogElement, mes: MeEdit[]): Promise<void> {
-    const buttons = dialog.querySelectorAll("button");
-    this.#error.textContent = "";
-    for (const button of buttons) button.disabled = true;
-    const result = await this.#context.save(mes);
-    for (const button of buttons) button.disabled = false;
-    if (result === true) dialog.close();
-    else if (typeof result === "string") this.#error.textContent = result;
-  }
 }
 
 function editedMe(inputs: Inputs, now: MeEdit): MeEdit {
