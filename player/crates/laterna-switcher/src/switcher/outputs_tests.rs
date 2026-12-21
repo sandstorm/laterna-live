@@ -15,6 +15,7 @@ use laterna_core::show::output_window::{OutputWindow, WindowId};
 use laterna_core::show::route::{OutputName, Route, Sink};
 use laterna_core::show::section::Section;
 use laterna_core::show::settings::{FullScreen, KeepAfloat};
+use laterna_core::show::surface::{Surface, SurfaceId};
 use parking_lot::Mutex;
 
 use crate::clock::FrameRate;
@@ -296,10 +297,11 @@ fn one_me_changes_with_its_sections() {
     until(&h, "on air", |s| s.mes[0].view.program.is_some());
     assert_eq!(ask(&h, live(vec![of_a(window(2)), floating()])), applied());
     let of_b = sw.mes()[1].frames.clone();
-    let wall = |section: (i32, i32)| Route { section: Some(Section::whole(section)), ..Route::program(Sink::Window(window(2)), "WALL") };
+    let wall = |section: (i32, i32)| Route { section: Some(Section::whole(section)), surface: Some(SurfaceId(1)), ..Route::program(Sink::Window(window(2)), "WALL") };
     let routes = vec![wall((64, 18)), Route::program(Sink::Window(window(3)), "B"), floating()];
     let mes = vec![edit(Some("A"), "WALL", 64), edit(Some("B"), "B", 32)];
-    let request = apply(routes.clone(), mes.clone());
+    let surfaces = vec![Surface { id: SurfaceId(1), name: "Wall".into(), me: "WALL".into(), feed: Default::default() }];
+    let request = RouteRequest { surfaces: Some(surfaces.clone()), ..apply(routes.clone(), mes.clone()) };
     let before = saved.read().unwrap();
     assert!(ask(&h, RouteRequest { restart: false, ..request.clone() }).error.unwrap().contains("the MEs changes only"));
     assert!(ask(&h, RouteRequest { routes: vec![of_a(window(2))], ..request.clone() }).error.unwrap().contains('A'), "its name is another then");
@@ -308,6 +310,7 @@ fn one_me_changes_with_its_sections() {
     assert_eq!((sw.ending(), sw.mes()[0].name.as_str()), (None, "WALL"));
     assert!(Arc::ptr_eq(&of_b, &sw.mes()[1].frames), "B goes on");
     assert_eq!((h.snapshot().outputs.routes.clone(), saved.saved().routes, saved.saved().mes), (routes.clone(), Some(routes), Some(mes)));
+    assert_eq!((h.snapshot().outputs.surfaces.clone(), saved.saved().surfaces), (surfaces.clone(), Some(surfaces)));
     windows.until("the new output too", |shown| shown.len() == 3 && shown[0].size == (64, 18));
     until(&h, "on air again", |s| s.mes[0].name == "WALL" && s.mes[0].view.program.is_some());
 }

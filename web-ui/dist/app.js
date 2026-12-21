@@ -2888,8 +2888,8 @@ function distance(a, b) {
 function sceneTile({ state }, { me, scene, at, look, grab }) {
   const name = nameOf(state, scene.id);
   const badge = rowsBadge(state, me, scene);
-  const picture = scene.thumbnail ? `background-image: url("${scene.thumbnail}");` : null;
-  return html2`<div class=${classes("tile", scene.id === state.show.selected && "tile--selected", look && `tile--${look}`)} style=${picture} data-id=${scene.id} title=${name}
+  const picture2 = scene.thumbnail ? `background-image: url("${scene.thumbnail}");` : null;
+  return html2`<div class=${classes("tile", scene.id === state.show.selected && "tile--selected", look && `tile--${look}`)} style=${picture2} data-id=${scene.id} title=${name}
       data-bank=${at?.bank ?? null} data-column=${at?.column ?? null} onpointerdown=${grab}>
     <span class="tile__name">${name}</span>
     ${badge ? html2`<i class=${classes("tile__badge", badge === "off" && "tile__badge--off")}>${badge}</i>` : null}
@@ -4046,14 +4046,14 @@ var BankScroller = class {
 // src/extensions/grid/scene-button.ts
 function sceneButton(show2, { scene, row: row4 }) {
   const name = nameOf(show2.state, scene.id);
-  const picture = row4 === "pvw" ? scene.thumbnail : null;
+  const picture2 = row4 === "pvw" ? scene.thumbnail : null;
   const press = () => {
     if (isDskRow(row4)) show2.send(armed(show2, dskIndex(row4), scene.id));
     else show2.sendToMe({ do: row4 === "pgm" ? "program" : "cue", scene: scene.id });
     selectPressed(show2, scene.id);
   };
   const look = isDskRow(row4) ? "key" : row4;
-  return html2`<button class=${classes("scene-button", `scene-button--${look}`, picture && "scene-button--picture")} style=${picture ? `background-image: url("${picture}");` : null}
+  return html2`<button class=${classes("scene-button", `scene-button--${look}`, picture2 && "scene-button--picture")} style=${picture2 ? `background-image: url("${picture2}");` : null}
       title=${name} data-id=${scene.id} data-row=${row4} onclick=${press}>
     ${topLine(scene)}
     ${scene.kind === "timeline" ? timelineSign() : null}
@@ -5431,11 +5431,14 @@ function asShown(route) {
     ...route,
     name: route.name || void 0,
     multiview: route.multiview || void 0,
+    ...onSurface(route),
     ftb: route.multiview ? true : route.ftb ?? true,
     trim: isDimmed ? route.trim : void 0,
-    section: route.multiview ? void 0 : route.section,
     open: route.open !== false
   };
+}
+function onSurface({ multiview, surface, section }) {
+  return multiview || surface === void 0 ? { surface: void 0, section: void 0 } : { surface, section };
 }
 
 // src/extensions/routing/model/outputs/names.ts
@@ -5516,11 +5519,13 @@ function addMe(plan, me) {
   return { ...plan, mes: [...plan.mes, me] };
 }
 function changeMe(plan, name, changed) {
-  const follow = (route) => route.me === name ? { ...route, me: changed.name } : route;
-  return { ...plan, mes: plan.mes.map((me) => me.name === name ? changed : me), routes: plan.routes.map(follow) };
+  const follow = (each) => each.me === name ? { ...each, me: changed.name } : each;
+  const routes = plan.routes.map((route) => route.multiview ? route : follow(route));
+  return { ...plan, mes: plan.mes.map((me) => me.name === name ? changed : me), surfaces: plan.surfaces.map(follow), routes };
 }
 function removeMe(plan, name) {
-  return { ...plan, mes: plan.mes.filter((me) => me.name !== name), routes: plan.routes.filter((route) => route.multiview || route.me !== name) };
+  const routes = plan.routes.filter((route) => route.multiview || route.me !== name);
+  return { ...plan, mes: plan.mes.filter((me) => me.name !== name), surfaces: plan.surfaces.filter((surface) => surface.me !== name), routes };
 }
 function isSameMe(a, b) {
   return a.was === null ? b.was === null && a.name === b.name : a.was === b.was;
@@ -5530,7 +5535,8 @@ function onNamesOf(plan, other) {
     const me = findMe(plan, name);
     return (me && other.mes.find((there) => isSameMe(me, there))?.name) ?? name;
   };
-  return { ...plan, routes: plan.routes.map((route) => route.multiview ? route : { ...route, me: nameThere(route.me) }) };
+  const surfaces = plan.surfaces.map((surface) => ({ ...surface, me: nameThere(surface.me) }));
+  return { ...plan, surfaces, routes: plan.routes.map((route) => route.multiview ? route : { ...route, me: nameThere(route.me) }) };
 }
 function isSizeWaiting(applied2, wanted, name) {
   const me = findMe(wanted, name);
@@ -5599,16 +5605,72 @@ function freeSyphonName(plans) {
   return name;
 }
 
+// src/extensions/routing/model/plan/surfaces.ts
+function surfaceKey(id) {
+  return `surface:${id}`;
+}
+function surfaceOfKey(key) {
+  const id = /^surface:(\d+)$/.exec(key ?? "")?.[1];
+  return id === void 0 ? null : Number(id);
+}
+function findSurface({ surfaces }, id) {
+  return surfaces.find((surface) => surface.id === id);
+}
+function outputsOn({ routes }, id) {
+  return routes.filter((route) => route.surface === id);
+}
+function freeSurfaceId(plans) {
+  const ids = plans.flatMap(({ surfaces }) => surfaces.map(({ id }) => id));
+  return Math.max(0, ...ids) + 1;
+}
+function freeSurfaceName({ surfaces }) {
+  let k = surfaces.length + 1;
+  while (surfaces.some(({ name }) => name === `Surface ${k}`)) k++;
+  return `Surface ${k}`;
+}
+function addSurface(plan, surface) {
+  return { ...plan, surfaces: [...plan.surfaces, surface] };
+}
+function changeSurface(plan, id, change) {
+  const surfaces = plan.surfaces.map((surface) => surface.id === id ? { ...surface, ...change } : surface);
+  return { ...plan, surfaces, routes: normalized(plan.routes, surfaces) };
+}
+function removeSurface(plan, id) {
+  const routes = plan.routes.map((route) => route.surface === id ? { ...route, surface: void 0, section: void 0 } : route);
+  return { ...plan, surfaces: plan.surfaces.filter((surface) => surface.id !== id), routes };
+}
+function putOnSurface(plan, key, id) {
+  const surface = findSurface(plan, id);
+  if (!surface) return plan;
+  const on = (route) => {
+    const section = route.surface !== void 0 && route.me === surface.me ? route.section : void 0;
+    return { ...route, me: surface.me, feed: surface.feed, multiview: void 0, surface: id, section };
+  };
+  return { ...plan, routes: plan.routes.map((route) => outputKey(route) === key ? on(route) : route) };
+}
+function putOnSource(plan, key, { me, feed, multiview }) {
+  const on = (route) => ({ ...route, me, feed, multiview: multiview || void 0, surface: void 0, section: void 0 });
+  return { ...plan, routes: plan.routes.map((route) => outputKey(route) === key ? on(route) : route) };
+}
+function normalized(routes, surfaces) {
+  return routes.map((route) => {
+    const surface = route.multiview ? void 0 : findSurface({ surfaces }, route.surface);
+    if (!surface) return route.surface === void 0 && route.section === void 0 ? route : { ...route, surface: void 0, section: void 0 };
+    return route.me === surface.me && route.feed === surface.feed ? route : { ...route, me: surface.me, feed: surface.feed };
+  });
+}
+
 // src/extensions/routing/model/plan/changes.ts
 function changesOf(applied2, draft, info) {
   const frameRate2 = draft.frameRate === applied2.frameRate ? [] : [`show: ${applied2.frameRate} → ${draft.frameRate} fps`];
   const added = draft.mes.filter((me) => !applied2.mes.some((was) => isSameMe(was, me))).map((me) => `${me.name}: new, ${sizeOf(me)}`);
   const mes2 = applied2.mes.flatMap((was) => changesOfMe(was, draft, applied2.frameRate));
   const before = onNamesOf(applied2, draft);
-  const changed = draft.routes.flatMap((route) => outputChanges(findOutput(before, outputKey(route)), route, info));
+  const surfaces = surfaceChanges(before, draft);
+  const changed = draft.routes.flatMap((route) => outputChanges(findOutput(before, outputKey(route)), route, { info, before, draft }));
   const removed = applied2.routes.filter((route) => !findOutput(draft, outputKey(route))).map((route) => `${titleOf(route, info).name}: removed (stops sending)`);
   const order = sameOrder(applied2, draft) ? [] : ["outputs: other order"];
-  return [...frameRate2, ...mes2, ...added, ...changed, ...removed, ...order];
+  return [...frameRate2, ...mes2, ...added, ...surfaces, ...changed, ...removed, ...order];
 }
 function changesOfMe(was, draft, showRate) {
   const me = draft.mes.find((each) => isSameMe(was, each));
@@ -5616,21 +5678,40 @@ function changesOfMe(was, draft, showRate) {
   const changes = meChanges(was, me, showRate);
   return changes.length ? [`${was.name}: ${changes.join(", ")}`] : [];
 }
-function outputChanges(was, route, info) {
+function surfaceChanges(before, draft) {
+  const title = (surface) => `Surface “${surface.name}”`;
+  const changed = draft.surfaces.flatMap((surface) => {
+    const was = findSurface(before, surface.id);
+    if (!was) return [`${title(surface)}: new, on ${sourceName(surface)}`];
+    const renamed = was.name === surface.name ? [] : [`${title(was)}: called “${surface.name}”`];
+    const input = sourceName(was) === sourceName(surface) ? [] : [`${title(surface)}: ${sourceName(was)} → ${sourceName(surface)}`];
+    return [...renamed, ...input];
+  });
+  const removed = before.surfaces.filter(({ id }) => !findSurface(draft, id)).map((surface) => `${title(surface)}: removed`);
+  return [...changed, ...removed];
+}
+function outputChanges(was, route, words) {
+  const { info } = words;
   const { name } = titleOf(route, info);
-  if (!was) return [`${name}: new, shows ${shows(route, info)}`];
-  if (was.open !== route.open) return [`${name}: ${route.open ? `on, shows ${shows(route, info)}` : "off"}`];
+  const fed = (of2) => fedWith(of2, words);
+  if (!was) return [`${name}: new, shows ${shows(route, words)}`];
+  if (was.open !== route.open) return [`${name}: ${route.open ? `on, shows ${shows(route, words)}` : "off"}`];
   const renamed = was.name === route.name ? [] : [`${ownTitle(route, info).name}: ${route.name ? `called “${route.name}”` : "without a name"}`];
-  if (sameRoute({ ...was, name: void 0 }, { ...route, name: void 0 })) return renamed;
-  const sides = [fedWith, (of2) => of2.window ? placeOf2(of2.window, info) : "", signalOf, sectionOf].map((words) => [words(was), words(route)]);
+  if (sameRoute(plain2(was), plain2(route))) return renamed;
+  const sides = [fed, (of2) => of2.window ? placeOf2(of2.window, info) : "", signalOf, sectionOf].map((side) => [side(was), side(route)]);
   const changes = sides.filter(([before, after]) => before !== after).map(([before, after]) => `${before} → ${after}`);
   return [...renamed, `${name}: ${changes.join(", ") || "other settings"}`];
 }
-function shows(route, info) {
-  return `${fedWith(route)}${route.window ? `, ${placeOf2(route.window, info)}` : ""}`;
+function plain2(route) {
+  return { ...route, name: void 0, ...route.surface === void 0 ? {} : { me: "", feed: "program" } };
 }
-function fedWith(route) {
-  return `${sourceName(route)}${route.ftb ? "" : " (no FTB)"}`;
+function shows(route, words) {
+  return `${fedWith(route, words)}${route.window ? `, ${placeOf2(route.window, words.info)}` : ""}`;
+}
+function fedWith(route, { before, draft }) {
+  const surface = findSurface(draft, route.surface) ?? findSurface(before, route.surface);
+  const source = surface ? `surface “${surface.name}”` : sourceName(route);
+  return `${source}${route.ftb ? "" : " (no FTB)"}`;
 }
 function sectionOf({ section }) {
   if (!section) return "the whole picture";
@@ -5652,7 +5733,17 @@ function livePart(applied2, wanted) {
   });
   const isGoing = (route) => connector(route) !== null || goesWithItsMe(wanted, route);
   const stillUsed = applied2.routes.filter((route) => !findOutput(wanted, outputKey(route)) && isGoing(route));
-  return { mes: applied2.mes, routes: stillUsed.reduce((sofar, route) => inItsPlace(applied2, sofar, route), routes), frameRate: applied2.frameRate };
+  const live = stillUsed.reduce((sofar, route) => inItsPlace(applied2, sofar, route), routes);
+  return { mes: applied2.mes, surfaces: liveSurfaces(applied2, wanted, live), routes: live, frameRate: applied2.frameRate };
+}
+function liveSurfaces(applied2, wanted, routes) {
+  const now = wanted.surfaces.flatMap((surface) => {
+    const me = findMe(wanted, surface.me);
+    if (me?.was === null) return findSurface(applied2, surface.id) ?? [];
+    return [{ ...surface, me: me?.was ?? surface.me }];
+  });
+  const stillUsed = applied2.surfaces.filter(({ id }) => !findSurface({ surfaces: now }, id) && routes.some((route) => route.surface === id));
+  return [...now, ...stillUsed];
 }
 function inItsPlace({ routes: before }, routes, route) {
   const earlier = before.slice(0, before.indexOf(route)).map(outputKey);
@@ -5672,7 +5763,7 @@ function oneChanged(now, wanted) {
 function withMesNow(applied2, wanted, was, route) {
   if (route.multiview) return route;
   const me = findMe(wanted, route.me);
-  if (me && me.was === null) return was ? { ...route, me: was.me, feed: was.feed, multiview: was.multiview, section: was.section } : null;
+  if (me && me.was === null) return was ? { ...route, me: was.me, feed: was.feed, multiview: was.multiview, surface: was.surface, section: was.section } : null;
   const section = isSizeWaiting(applied2, wanted, route.me) ? was?.section : route.section;
   return { ...route, me: me?.was ?? route.me, section };
 }
@@ -5758,7 +5849,7 @@ function onAirMes(mes2, { routes }) {
 
 // src/extensions/routing/model/plan/applied.ts
 function appliedPlan(info) {
-  return { mes: currentMes(info), routes: info.routes.map(asShown), frameRate: info.frameRate };
+  return { mes: currentMes(info), surfaces: info.surfaces, routes: info.routes.map(asShown), frameRate: info.frameRate };
 }
 function asApplied(plan) {
   return { ...plan, mes: plan.mes.map((me) => ({ ...me, was: me.name })) };
@@ -5772,14 +5863,27 @@ function followShow(plan, before, now) {
     return was || !(route.multiview || findMe(plan, route.me)) ? [] : [route];
   });
   const isNew = (route) => !findOutput(before, outputKey(route)) && !findOutput(now, outputKey(route));
+  const surfaces = followSurfaces(plan, old, shown3);
   return {
     mes: plan.mes,
-    routes: [...kept3, ...plan.routes.filter(isNew)],
+    surfaces,
+    routes: normalized([...kept3, ...plan.routes.filter(isNew)], surfaces),
     frameRate: plan.frameRate === before.frameRate ? now.frameRate : plan.frameRate
   };
 }
+function followSurfaces(plan, before, now) {
+  const kept3 = now.surfaces.flatMap((surface) => {
+    const [was, planned] = [findSurface(before, surface.id), findSurface(plan, surface.id)];
+    if (planned) return [was ? followed(planned, was, surface) : planned];
+    return was || !findMe(plan, surface.me) ? [] : [surface];
+  });
+  const isNew = ({ id }) => !findSurface(before, id) && !findSurface(now, id);
+  return [...kept3, ...plan.surfaces.filter(isNew)];
+}
 function followRoute(planned, was, now) {
-  if (!was) return planned;
+  return was ? followed(planned, was, now) : planned;
+}
+function followed(planned, was, now) {
   const settings3 = Object.keys({ ...was, ...planned });
   const changed = settings3.filter((setting) => !sameJson(planned[setting], was[setting]));
   return { ...now, ...Object.fromEntries(changed.map((setting) => [setting, planned[setting]])) };
@@ -5966,7 +6070,7 @@ var AdjustmentSender = class {
 };
 
 // src/extensions/routing/model/routing-model.ts
-var NOTHING = { mes: [], routes: [], frameRate: 0 };
+var NOTHING = { mes: [], surfaces: [], routes: [], frameRate: 0 };
 var MOST_STEPS = 50;
 var RETRY_MS2 = 1500;
 var NOT_REACHABLE = "switcher not reachable";
@@ -6015,7 +6119,7 @@ var RoutingModel = class {
   get isRetrying() {
     return this.#retrying;
   }
-  /** The output (its key) that the next source tapped goes to. */
+  /** The output or surface (its key, `surfaceKey`) that the next source tapped goes to. */
   get selected() {
     return this.#selected;
   }
@@ -6034,7 +6138,9 @@ var RoutingModel = class {
   get message() {
     if (this.#said || !this.#info) return this.#said;
     const selected = findOutput(this.#draft, this.#selected);
-    if (selected) return `now tap the feed for ${titleOf(selected, this.#info).name}`;
+    if (selected) return `now tap a feed or a surface for ${titleOf(selected, this.#info).name}`;
+    const surface = findSurface(this.#draft, surfaceOfKey(this.#selected));
+    if (surface) return `now tap the feed for “${surface.name}”`;
     const last = this.#undo.at(-1);
     if (last) return this.waiting.length ? "" : last.what;
     return this.#info.saves ? "" : "no show.json: changes last until the switcher quits";
@@ -6094,15 +6200,37 @@ var RoutingModel = class {
     this.#changed.fire();
     await this.refresh();
   }
-  /** Chooses the output that the next source goes to; the chosen one again: none. */
+  /** Chooses the output or surface (`surfaceKey`) that the next source goes to; the chosen one again: none. */
   toggleSelected(key) {
     this.#edit(this.#draft, this.#selected === key ? null : key);
   }
-  /** The chosen output shows `source`. */
+  /** The chosen output shows `source`, off any surface; or the chosen surface takes it in, with all its outputs. */
   routeTo(source) {
+    const surface = findSurface(this.#draft, surfaceOfKey(this.#selected));
+    if (surface && !source.multiview) return this.#edit(changeSurface(this.#draft, surface.id, { me: source.me, feed: source.feed }));
+    if (surface) return this.say("a surface shows an ME's feed");
     const output = findOutput(this.#draft, this.#selected);
-    if (!output) return this.say("first tap an output (or its “route” button), then the feed");
-    this.#edit(changeOutput(this.#draft, outputKey(output), from(source)));
+    if (!output) return this.say("first tap “route” at an output or a surface, then the feed");
+    this.#edit(putOnSource(this.#draft, outputKey(output), from(source)));
+  }
+  /** The chosen output goes onto the surface. */
+  routeToSurface(id) {
+    const output = findOutput(this.#draft, this.#selected);
+    if (output) this.#edit(putOnSurface(this.#draft, outputKey(output), id));
+  }
+  /** A new surface, on `input` at once. */
+  addSurface(input) {
+    const id = freeSurfaceId([this.#applied, this.#draft]);
+    this.#edit(addSurface(this.#draft, { id, name: freeSurfaceName(this.#draft), ...input }));
+  }
+  renameSurface(id, name) {
+    const surface = findSurface(this.#draft, id);
+    if (surface && name && name !== surface.name) this.#edit(changeSurface(this.#draft, id, { name }));
+    else this.redraw();
+  }
+  /** Its outputs stay on its feed, and show all of the picture. */
+  removeSurface(id) {
+    this.#edit(removeSurface(this.#draft, id));
   }
   /** A new output: on, fading with FTB, and chosen. */
   add(sink, source) {
@@ -6127,14 +6255,9 @@ var RoutingModel = class {
   change(key, settings3) {
     this.#edit(changeOutput(this.#draft, key, settings3), this.#selected);
   }
-  /** These outputs show these sections of their ME's picture (null: all of it). */
+  /** These outputs show these sections of their ME's picture (null: all of it): one change. */
   setSections(sections) {
     this.#edit(withSections(this.#draft, sections));
-  }
-  /** The surface of `me` gets another size, and its outputs these sections of it: one change. */
-  arrange(me, size, sections) {
-    const now = findMe(this.#draft, me);
-    if (now) this.#edit(withSections(changeMe(this.#draft, me, { ...now, ...size }), sections));
   }
   addMe(me) {
     this.#edit(addMe(this.#draft, me));
@@ -6192,7 +6315,7 @@ var RoutingModel = class {
   before(route) {
     const was = this.undoPlan && findOutput(this.undoPlan, outputKey(route));
     if (!was?.open) return null;
-    return !route.open || was.me !== route.me || was.feed !== route.feed ? was : null;
+    return !route.open || was.me !== route.me || was.feed !== route.feed || was.surface !== route.surface ? was : null;
   }
   /** An output's brightness or section while it is dragged, in effect at once; a section only when its
    *  surface does not wait for another size. */
@@ -6285,10 +6408,10 @@ var RoutingModel = class {
     const answer = await this.#deliver({ routes: [...this.#applied.routes], adjust: true });
     if (!answer.ok) this.say(`not applied: ${answer.error}`);
   }
-  #request({ routes, frameRate: frameRate2, mes: mes2 }) {
+  #request({ routes, surfaces, frameRate: frameRate2, mes: mes2 }) {
     const isSameRate = frameRate2 === this.#applied.frameRate;
     const revision = this.#revision === void 0 ? {} : { revision: this.#revision };
-    return { routes: [...routes], ...isSameRate ? {} : { frameRate: frameRate2 }, ...sameJson(mes2, this.#applied.mes) ? {} : { mes: [...mes2] }, ...revision };
+    return { routes: [...routes], surfaces: [...surfaces], ...isSameRate ? {} : { frameRate: frameRate2 }, ...sameJson(mes2, this.#applied.mes) ? {} : { mes: [...mes2] }, ...revision };
   }
   #deliver(request) {
     return this.#server.send(request).catch(() => ({ ok: false, error: NOT_REACHABLE }));
@@ -6306,6 +6429,97 @@ function sourceColor({ mes: mes2 }, { me, multiview }) {
   if (multiview) return "var(--light)";
   const index = Math.max(0, mes2.findIndex(({ name }) => name === me));
   return `var(--me${index % 4})`;
+}
+
+// src/extensions/routing/surfaces/geometry/section.ts
+var CORNERS = [
+  { right: false, bottom: false },
+  { right: true, bottom: false },
+  { right: true, bottom: true },
+  { right: false, bottom: true }
+];
+var SMALLEST = 16;
+function turned({ x, y }, degrees) {
+  const angle = degrees * Math.PI / 180;
+  const [sin, cos] = [Math.sin(angle), Math.cos(angle)];
+  return { x: x * cos - y * sin, y: x * sin + y * cos };
+}
+function cornerAt(section, { right, bottom }) {
+  const way = turned({ x: (right ? 1 : -1) * section.width / 2, y: (bottom ? 1 : -1) * section.height / 2 }, section.angle);
+  return { x: section.x + way.x, y: section.y + way.y };
+}
+function boxAround(section) {
+  const corners = CORNERS.map((corner) => cornerAt(section, corner));
+  const [xs, ys] = [corners.map(({ x }) => x), corners.map(({ y }) => y)];
+  return { left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys) };
+}
+function wholeFor(surface, display) {
+  const scale = Math.max(surface.width / display.width, surface.height / display.height);
+  return { x: surface.width / 2, y: surface.height / 2, width: display.width * scale, height: display.height * scale, angle: 0 };
+}
+function movedTo2(section, { x, y }, surface) {
+  return { ...section, x: Math.min(Math.max(x, 0), surface.width), y: Math.min(Math.max(y, 0), surface.height) };
+}
+function resizedTo(section, corner, point) {
+  const opposite = cornerAt(section, { right: !corner.right, bottom: !corner.bottom });
+  const way = turned({ x: point.x - opposite.x, y: point.y - opposite.y }, -section.angle);
+  const [toRight, toBottom] = [corner.right ? way.x : -way.x, corner.bottom ? way.y : -way.y];
+  const smallest = SMALLEST / Math.min(section.width, section.height);
+  const scale = Math.max(toRight / section.width, toBottom / section.height, smallest);
+  const [width, height] = [section.width * scale, section.height * scale];
+  const toCentre = turned({ x: (corner.right ? 1 : -1) * width / 2, y: (corner.bottom ? 1 : -1) * height / 2 }, section.angle);
+  return { ...section, x: opposite.x + toCentre.x, y: opposite.y + toCentre.y, width, height };
+}
+function turnedTo(section, degrees) {
+  return { ...section, angle: (degrees % 360 + 360) % 360 };
+}
+function angleTowards(section, point) {
+  return Math.atan2(point.x - section.x, section.y - point.y) * 180 / Math.PI;
+}
+function rounded({ x, y, width, height, angle }) {
+  const degrees = Math.round(angle * 10) / 10;
+  return { x: Math.round(x * 2) / 2, y: Math.round(y * 2) / 2, width: Math.round(width), height: Math.round(height), angle: degrees === 360 ? 0 : degrees };
+}
+function pixelsPerPixel(section, display) {
+  return Math.max(section.width / display.width, section.height / display.height);
+}
+
+// src/extensions/routing/surfaces/sections-of.ts
+var COLORS = ["#ffb020", "#c58bff", "#35d6e8", "#ff8fc7", "#c6e34d", "#ff8a3d"];
+function sectionsOf(plan, info, surface) {
+  const size = pictureOf(plan, surface);
+  return outputsOn(plan, surface).map((route, k) => {
+    const display = displaySize(route, info, size);
+    const { name } = titleOf(route, info);
+    return {
+      key: outputKey(route),
+      name: route.open === false ? `${name} (off)` : name,
+      color: COLORS[k % COLORS.length],
+      section: route.section ?? wholeFor(size, display),
+      hasSection: !!route.section,
+      display
+    };
+  });
+}
+function outputColor(plan, route) {
+  if (route.surface === void 0) return null;
+  const k = outputsOn(plan, route.surface).findIndex((each) => outputKey(each) === outputKey(route));
+  return COLORS[Math.max(0, k) % COLORS.length];
+}
+function pictureOf(plan, surface) {
+  const { width, height } = findMe(plan, findSurface(plan, surface)?.me ?? "") ?? {};
+  return { width: width ?? 1920, height: height ?? 1080 };
+}
+function displaySize(route, info, picture2) {
+  const open2 = info.sizes.find(({ output }) => outputKey(output) === outputKey(route));
+  if (open2) return { width: open2.size[0], height: open2.size[1] };
+  if (route.decklink !== void 0) return sizeOfMode(parseDeckLink(route.decklink).mode);
+  if (route.syphon !== void 0) return route.section ? { width: route.section.width, height: route.section.height } : picture2;
+  return { width: 1920, height: 1080 };
+}
+function sizeOfMode(mode) {
+  const height = Number(/^\d+/.exec(mode)?.[0] ?? 1080);
+  return { width: Math.round(height * 16 / 9), height };
 }
 
 // src/extensions/routing/output-card/decklink-menus.ts
@@ -6420,11 +6634,12 @@ function outputCard(context, { info, route, order }) {
     "output-card",
     model.selected === key && "output-card--chosen",
     !route.open && "output-card--off",
-    (!was || !sameRoute(was, route)) && "output-card--changed",
+    isChanged(was, route) && "output-card--changed",
     down && "output-card--down",
     order.dragged === key && "output-card--dragged"
   );
-  return html2`<div class=${look} style=${{ "--source-color": sourceColor(model.draft, route) }} data-output=${key} onclick=${() => model.toggleSelected(key)}>
+  const color = outputColor(model.draft, route) ?? sourceColor(model.draft, route);
+  return html2`<div class=${look} style=${{ "--source-color": color }} data-output=${key} onclick=${() => model.toggleSelected(key)}>
     <span class="output-card__grip" title="Drag: order" onpointerdown=${(event) => order.drag(event, key)} onclick=${notOnTheCard}>≡</span>
     ${head(context, info, route)}
     ${down ? downBox(model, down) : null}
@@ -6455,13 +6670,20 @@ function head({ model, changes, testImage }, info, route) {
   return html2`<div class="output-card__row">
     <div class="output-card__icon">${icon}</div>
     <div class="output-card__title"><span onclick=${notOnTheCard}>${name}</span><small class="output-card__what">${what}</small></div>
-    <span class="output-card__source"><span class="output-card__dot"></span>${sourceName(route, " · ")}${noFade}</span>
+    <span class="output-card__source"><span class="output-card__dot"></span>${shownBy(model, route)}${noFade}</span>
     <button class="output-card__button" onclick=${act(() => model.toggleSelected(key))}>${model.selected === key ? "tap a feed…" : "route"}</button>
     <button class="output-card__button output-card__button--identify" title=${IDENTIFY_HINT} disabled=${!canIdentify}
       onpointerdown=${identify} onclick=${notOnTheCard} oncontextmenu=${noMenu}>IDENTIFY</button>
     <button class="output-card__button output-card__button--remove" onclick=${act(() => void changes.remove(key))}>✕ remove</button>
     ${canSwitch ? switchButton(!!route.open, act(() => void changes.switch(key, !route.open))) : null}
   </div>`;
+}
+function isChanged(was, route) {
+  return !was || !sameRoute(was, route);
+}
+function shownBy({ draft }, route) {
+  const surface = findSurface(draft, route.surface);
+  return surface ? `surface “${surface.name}”` : sourceName(route, " · ");
 }
 var IDENTIFY_HINT = "hold: this output shows a test image with its name, connection, size and frame rate; while all outputs show theirs, it flashes";
 function switchButton(isOn2, toggle2) {
@@ -6512,8 +6734,7 @@ function multiviewCard(model, error) {
 }
 function feedButton(model, source, { label, description, layers }) {
   const isUsed = model.draft.routes.some((route) => route.open && sourceKey(route) === sourceKey(source));
-  const chosen = findOutput(model.draft, model.selected);
-  const isTarget = chosen !== void 0;
+  const isTarget = findOutput(model.draft, model.selected) !== void 0 || surfaceOfKey(model.selected) !== null && !source.multiview;
   return html2`<button class=${classes("feed", isUsed && "feed--used", isTarget && "feed--target")} data-source=${sourceKey(source)} onclick=${() => model.routeTo(source)}>
     <div><b class="feed__label">${label}</b><br><small class="feed__description">${description}</small></div>
     ${layers ? layersPicture(layers) : MULTIVIEW_PICTURE()}
@@ -6524,6 +6745,57 @@ function layersPicture(layers) {
   return html2`<div class=${classes("feed__picture", isTransparent && "feed__picture--transparent")}>${layers.map((layer) => html2`<i class=${`feed__layer feed__layer--${layer}`}></i>`)}</div>`;
 }
 var MULTIVIEW_PICTURE = () => html2`<div class="feed__picture feed__picture--tiles">${[1, 2, 3, 4].map(() => html2`<i class="feed__tile"></i>`)}</div>`;
+
+// src/extensions/routing/surfaces/surface-card/surface-card.ts
+var notOnTheCard2 = (event) => event.stopPropagation();
+function surfaceCard(context, surface) {
+  const { model } = context;
+  const key = surfaceKey(surface.id);
+  const isChosen = model.selected === key;
+  const isTarget = !!findOutput(model.draft, model.selected);
+  const was = findSurface(model.applied, surface.id);
+  const look = classes(
+    "surface-card",
+    isChosen && "surface-card--chosen",
+    isTarget && "surface-card--target",
+    (!was || was.name !== surface.name || was.me !== surface.me || was.feed !== surface.feed) && "surface-card--changed"
+  );
+  const act = (does) => (event) => {
+    event.stopPropagation();
+    does();
+  };
+  const name = nameField(surface.name, "Surface", (text) => model.renameSurface(surface.id, text));
+  name.classList.add("surface-card__name");
+  const count2 = outputsOn(model.draft, surface.id).length;
+  const { width, height } = pictureOf(model.draft, surface.id);
+  return html2`<div class=${look} style=${{ "--source-color": sourceColor(model.draft, surface) }} data-surface=${surface.id} onclick=${() => model.routeToSurface(surface.id)}>
+    <div class="surface-card__row">
+      <span class="surface-card__title" onclick=${notOnTheCard2}>${name}</span>
+      <span class="surface-card__source"><span class="surface-card__dot"></span>${sourceName(surface, " · ")}</span>
+    </div>
+    ${picture(context, surface)}
+    <div class="surface-card__facts">ME ${width}×${height} · ${count2 === 1 ? "1 output" : `${count2} outputs`}</div>
+    <div class="surface-card__row">
+      <button class="surface-card__button" onclick=${act(() => context.arrange(surface.id))}>arrange</button>
+      <button class=${classes("surface-card__button", isChosen && "surface-card__button--on")} onclick=${act(() => model.toggleSelected(key))}>${isChosen ? "tap a feed…" : "route"}</button>
+      <button class="surface-card__button surface-card__button--remove" onclick=${act(() => model.removeSurface(surface.id))}>✕ remove</button>
+    </div>
+  </div>`;
+}
+function picture({ model, programPicture: programPicture2 }, surface) {
+  const { width, height } = pictureOf(model.draft, surface.id);
+  const sections = model.info ? sectionsOf(model.draft, model.info, surface.id) : [];
+  const thumbnail2 = programPicture2(surface.me);
+  const outlines = sections.map(({ section, color }) => {
+    const points = CORNERS.map((corner) => cornerAt(section, corner)).map(({ x, y }) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
+    return svg2`<polygon class="surface-card__section" points=${points} stroke=${color} fill=${color} vector-effect="non-scaling-stroke" />`;
+  });
+  return svg2`<svg class="surface-card__picture" viewBox=${`0 0 ${width} ${height}`} preserveAspectRatio="xMidYMid meet">
+    <rect class="surface-card__ground" width=${width} height=${height} />
+    ${thumbnail2 ? svg2`<image class="surface-card__thumbnail" href=${thumbnail2} width=${width} height=${height} preserveAspectRatio="xMidYMid slice" />` : null}
+    ${outlines}
+  </svg>`;
+}
 
 // src/extensions/routing/board/add-buttons.ts
 var USUAL_MODE = "1080p50";
@@ -6629,29 +6901,42 @@ var Wires = class {
     if (!this.#board.offsetWidth) return;
     const old = [];
     const now = [];
+    for (const card of this.#board.querySelectorAll("[data-surface]")) now.push(...this.#surfaceWire(card));
     for (const card of this.#board.querySelectorAll("[data-output]")) {
       const route = findOutput(this.#model.draft, card.dataset.output);
       if (!route) continue;
       const before = this.#model.before(route);
-      if (before) old.push(...this.#wire(card, before, OLD));
-      if (route.open) now.push(...this.#wire(card, route, this.#look(card, route)));
+      if (before) old.push(...this.#wire(this.#from(before), card, OLD));
+      if (route.open) now.push(...this.#wire(this.#from(route), card, this.#look(card, route)));
     }
     this.#svg.replaceChildren(...old, ...now);
   }
+  /** From the surface's feed. */
+  #surfaceWire(card) {
+    const { draft } = this.#model;
+    const surface = findSurface(draft, Number(card.dataset.surface));
+    if (!surface) return [];
+    const color = sourceColor(draft, surface);
+    return this.#wire(this.#board.querySelector(`[data-source="${CSS.escape(sourceKey(surface))}"]`), card, { color, width: 2.5, dashes: null, opacity: null });
+  }
+  /** Where the route's wire comes from: its surface's card, else its feed. */
+  #from(route) {
+    if (route.surface !== void 0) return this.#board.querySelector(`[data-surface="${route.surface}"]`);
+    return this.#board.querySelector(`[data-source="${CSS.escape(sourceKey(route))}"]`);
+  }
   #look(card, route) {
-    const color = getComputedStyle(card).getPropertyValue("--source-color");
+    const color = outputColor(this.#model.draft, route) ?? getComputedStyle(card).getPropertyValue("--source-color");
     return { color, width: this.#model.selected === card.dataset.output ? 4 : 2.5, dashes: route.ftb ? null : "6 5", opacity: null };
   }
-  /** A curve, and a dot at the output. */
-  #wire(card, route, { color, width, dashes, opacity }) {
-    const source = this.#board.querySelector(`[data-source="${CSS.escape(sourceKey(route))}"]`);
+  /** A curve, and a dot where it ends. */
+  #wire(source, card, { color, width, dashes, opacity }) {
     if (!source) return [];
     const board = this.#board.getBoundingClientRect();
     const from2 = source.getBoundingClientRect();
     const to = card.getBoundingClientRect();
     const [x1, y1] = [from2.right - board.left, from2.top + from2.height / 2 - board.top];
     const [x2, y2] = [to.left - board.left, to.top + AT_CARD - board.top];
-    const bend = Math.max(40, (x2 - x1) / 2);
+    const bend = Math.max(30, (x2 - x1) / 2);
     return [
       svg2`<path d=${`M${x1},${y1} C${x1 + bend},${y1} ${x2 - bend},${y2} ${x2},${y2}`} fill="none" stroke=${color} stroke-width=${width} opacity=${opacity} stroke-dasharray=${dashes} />`,
       svg2`<circle cx=${x2} cy=${y2} r="4" fill=${color} />`
@@ -6663,7 +6948,8 @@ var OLD = { color: "#777", width: 2, dashes: "3 5", opacity: 0.6 };
 // src/extensions/routing/board/board.ts
 var Board = class {
   #context;
-  #sources = html2`<div></div>`;
+  #sources = html2`<div class="board__column"></div>`;
+  #surfaces = html2`<div class="board__column"></div>`;
   #outputs = html2`<div class="board__outputs"></div>`;
   #add = html2`<div class="board__add"></div>`;
   #order;
@@ -6674,7 +6960,8 @@ var Board = class {
     this.#order = new OutputOrder(context.model, this.#outputs, () => this.draw());
     const board = html2`<div class="board">
       ${this.#sources}
-      <div>${this.#outputs}${this.#add}</div>
+      ${this.#surfaces}
+      <div class="board__column">${this.#outputs}${this.#add}</div>
     </div>`;
     this.#wires = new Wires(board, context.model);
     this.element = html2`<div class="routing__scroller">${board}</div>`;
@@ -6684,6 +6971,7 @@ var Board = class {
     this.element.classList.toggle("routing__scroller--empty", !info);
     if (!info) return;
     morphChildren(this.#sources, this.#sourceCards(info));
+    morphChildren(this.#surfaces, this.#surfaceCards());
     morphChildren(this.#outputs, this.#order.of(draft.routes).map((route) => outputCard(this.#context, { info, route, order: this.#order })));
     morphChildren(this.#add, addButtons(this.#context, info));
     this.#wires.drawSoon();
@@ -6695,6 +6983,386 @@ var Board = class {
     const cards = [multiviewCard(this.#context.model, info.multiviewError), ...this.#context.model.draft.mes.map((me) => meCard2(this.#context, me))];
     if (info.show) cards.push(html2`<button class="board__add-me" onclick=${() => this.#context.changes.openMeSettings(null)}>+ ME</button>`);
     return cards;
+  }
+  /** The surfaces, and one more: on the first ME's program at once (a surface always has a feed). */
+  #surfaceCards() {
+    const { model } = this.#context;
+    const first = model.draft.mes[0]?.name;
+    const add = () => first !== void 0 && model.addSurface({ me: first, feed: "program" });
+    return [
+      ...model.draft.surfaces.map((surface) => surfaceCard(this.#context, surface)),
+      html2`<button class="board__add-surface" title="one feed, several displays" onclick=${add}>+ Surface</button>`
+    ];
+  }
+};
+
+// src/extensions/routing/surfaces/geometry/arrange.ts
+function sideBySide(outputs, size) {
+  const width = outputs.reduce((sum, { display }) => sum + display.width, 0);
+  const height = Math.max(...outputs.map(({ display }) => display.height));
+  const scale = Math.min(1, size.width / width, size.height / height);
+  const sections = /* @__PURE__ */ new Map();
+  let left = (size.width - width * scale) / 2;
+  for (const { key, display } of outputs) {
+    const [w, h] = [display.width * scale, display.height * scale];
+    sections.set(key, { x: Math.round(left + w / 2), y: Math.round(size.height / 2), width: Math.round(w), height: Math.round(h), angle: 0 });
+    left += w;
+  }
+  return sections;
+}
+
+// src/extensions/routing/surfaces/inspector.ts
+var Inspector = class {
+  #options;
+  element = html2`<aside class="inspector"></aside>`;
+  constructor(options) {
+    this.#options = options;
+  }
+  draw(shown3) {
+    morphChildren(this.element, shown3 ? this.#contents(shown3) : [html2`<p class="inspector__note">Tap an output on the surface.</p>`]);
+  }
+  #contents({ key, name, section, display, hasSection }) {
+    const set = (next) => this.#options.onSet(key, rounded(next));
+    const aspect = display.width / display.height;
+    const scale = pixelsPerPixel(section, display);
+    return [
+      html2`<h2 class="inspector__name">${name}</h2>`,
+      html2`<p class="inspector__note">${display.width} × ${display.height} pixels</p>`,
+      html2`<div class="inspector__numbers">
+        ${number("X", section.x, (x) => set({ ...section, x }))}
+        ${number("Y", section.y, (y) => set({ ...section, y }))}
+        ${number("W", section.width, (width) => set({ ...section, width, height: width / aspect }), 16)}
+        ${number("H", section.height, (height) => set({ ...section, height, width: height * aspect }), 16)}
+        ${number("°", section.angle, (angle) => set(turnedTo(section, angle)))}
+      </div>`,
+      html2`<div class="inspector__buttons">
+        <button class="inspector__button" onclick=${() => set(turnedTo(section, section.angle - 90))}>↺ 90°</button>
+        <button class="inspector__button" onclick=${() => set(turnedTo(section, section.angle + 90))}>↻ 90°</button>
+        <button class="inspector__button" onclick=${() => set({ ...section, ...display })}>1:1 pixels</button>
+        <button class="inspector__button" disabled=${!hasSection} onclick=${() => this.#options.onSet(key, null)}>Whole picture</button>
+      </div>`,
+      html2`<p class=${classes("inspector__note", scale < 0.99 && "inspector__note--warning")}>${sharpness(scale)}</p>`
+    ];
+  }
+};
+function number(label, value, set, min) {
+  const change = (event) => {
+    const input = event.currentTarget;
+    const typed = input.valueAsNumber;
+    if (Number.isFinite(typed) && (min === void 0 || typed >= min)) set(typed);
+    else input.value = String(value);
+  };
+  return html2`<label class="inspector__number"><span class="inspector__label">${label}</span><input class="field inspector__input" type="number" step="any" value=${value} onchange=${change}></label>`;
+}
+function sharpness(scale) {
+  if (scale < 0.99) return `Enlarged to ${Math.round(100 / scale)} %: a little soft.`;
+  if (scale > 1.01) return `Made smaller, to ${Math.round(100 / scale)} %.`;
+  return "Pixel for pixel.";
+}
+
+// src/extensions/routing/surfaces/output-list.ts
+function outputList(outputs, chosen, onChoose) {
+  return html2`<div class="output-list">${outputs.map(({ key, name, color }) => {
+    const isChosen = key === chosen;
+    return html2`<button class=${classes("output-list__output", isChosen && "output-list__output--chosen")} style=${{ "--color": color }} aria-pressed=${String(isChosen)} onclick=${() => onChoose(key)}>${name}</button>`;
+  })}</div>`;
+}
+
+// src/extensions/routing/surfaces/program-picture.ts
+function programPicture(show2, plan, me) {
+  const { show: setup, live } = show2.state;
+  const now = findMe(plan, me)?.was ?? me;
+  const scene = live.mes.find(({ name }) => name === now)?.program?.scene;
+  return setup.scenes.find(({ id }) => id === scene)?.thumbnail ?? null;
+}
+
+// src/extensions/routing/surfaces/geometry/snap.ts
+var NEAR_DEGREES = 3;
+function linesOf(surface, others2) {
+  const boxes = others2.map(boxAround);
+  return {
+    x: [0, surface.width / 2, surface.width, ...boxes.flatMap(({ left, right }) => [left, right])],
+    y: [0, surface.height / 2, surface.height, ...boxes.flatMap(({ top, bottom }) => [top, bottom])]
+  };
+}
+function snapMoved(section, lines2, { surface, near }) {
+  const { left, right, top, bottom } = boxAround(section);
+  const x = nearest([left, section.x, right], lines2.x, near);
+  const y = nearest([top, section.y, bottom], lines2.y, near);
+  const to = movedTo2(section, { x: section.x + (x?.by ?? 0), y: section.y + (y?.by ?? 0) }, surface);
+  return { to, on: { x: x ? [x.line] : [], y: y ? [y.line] : [] } };
+}
+function snapPoint(point, lines2, near) {
+  const x = nearest([point.x], lines2.x, near);
+  const y = nearest([point.y], lines2.y, near);
+  if (x && (!y || Math.abs(x.by) <= Math.abs(y.by))) return { to: { ...point, x: x.line }, on: { x: [x.line], y: [] } };
+  if (y) return { to: { ...point, y: y.line }, on: { x: [], y: [y.line] } };
+  return { to: point, on: { x: [], y: [] } };
+}
+function snapAngle(degrees) {
+  const eighth = Math.round(degrees / 45) * 45;
+  return Math.abs(degrees - eighth) <= NEAR_DEGREES ? eighth : degrees;
+}
+function nearest(places, lines2, near) {
+  let best = null;
+  for (const line of lines2) {
+    for (const place3 of places) {
+      const by = line - place3;
+      if (Math.abs(by) <= near && (!best || Math.abs(by) < Math.abs(best.by))) best = { line, by };
+    }
+  }
+  return best;
+}
+
+// src/extensions/routing/surfaces/surface-view/section-box.ts
+var SectionBox = class {
+  #name = html2`<b class="section-box__name"></b>`;
+  element;
+  constructor({ key, onGrab, onKey, onKeyUp }) {
+    const corners = CORNERS.map((corner) => {
+      const place3 = `${corner.bottom ? "bottom" : "top"}-${corner.right ? "right" : "left"}`;
+      return html2`<i class=${classes("section-box__corner", `section-box__corner--${place3}`)} onpointerdown=${(event) => onGrab(event, corner)}></i>`;
+    });
+    this.element = html2`<div class="section-box" data-output=${key} role="group" onpointerdown=${(event) => onGrab(event, "all")} onkeydown=${onKey} onkeyup=${onKeyUp}>
+      ${this.#name}<i class="section-box__turn" title="turn it" onpointerdown=${(event) => onGrab(event, "turn")}></i>${corners}
+    </div>`;
+  }
+  draw({ name, color, section }, surface, isChosen) {
+    const { style } = this.element;
+    const share = (pixels, of2) => `${pixels / of2 * 100}%`;
+    style.left = share(section.x - section.width / 2, surface.width);
+    style.top = share(section.y - section.height / 2, surface.height);
+    style.width = share(section.width, surface.width);
+    style.height = share(section.height, surface.height);
+    style.transform = `rotate(${section.angle}deg)`;
+    style.setProperty("--color", color);
+    this.#name.textContent = name;
+    this.element.setAttribute("aria-label", `section of ${name}`);
+    this.element.tabIndex = isChosen ? 0 : -1;
+    this.element.classList.toggle("section-box--chosen", isChosen);
+  }
+};
+
+// src/extensions/routing/surfaces/surface-view/surface-view.ts
+var NEAR = 9;
+var SLOP = 3;
+var NO_LINES = { x: [], y: [] };
+var ARROWS = { ArrowLeft: { x: -1, y: 0 }, ArrowRight: { x: 1, y: 0 }, ArrowUp: { x: 0, y: -1 }, ArrowDown: { x: 0, y: 1 } };
+var SurfaceView = class {
+  #options;
+  #picture = html2`<img class="surface-view__picture" alt="" hidden>`;
+  #seen = svg2`<path fill="black"></path>`;
+  #shade = svg2`<svg class="surface-view__shade" preserveAspectRatio="none">
+    <mask id="unseen"><rect width="100%" height="100%" fill="white"></rect>${this.#seen}</mask>
+    <rect class="surface-view__unseen" width="100%" height="100%" mask="url(#unseen)"></rect>
+  </svg>`;
+  #guides = html2`<div class="surface-view__guides"></div>`;
+  element = html2`<div class="surface-view">${this.#picture}${this.#shade}${this.#guides}</div>`;
+  #boxes = /* @__PURE__ */ new Map();
+  #surface = { size: { width: 1920, height: 1080 }, picture: null, sections: [], chosen: null, snaps: true };
+  #drag = null;
+  /** a drag that moved, or arrow keys held: one step to undo when it ends */
+  #gesture = new Gesture(() => {
+    this.#drag = null;
+    this.#showGuides(NO_LINES);
+    this.#options.onDone();
+  });
+  constructor(options) {
+    this.#options = options;
+    this.element.addEventListener("pointermove", (event) => this.#pull(event));
+    for (const name of ["pointerup", "pointercancel"]) this.element.addEventListener(name, (event) => this.#letGo(event));
+  }
+  draw(surface) {
+    this.#surface = surface;
+    const { size, picture: picture2, sections, chosen } = surface;
+    this.element.style.setProperty("--aspect", String(size.width / size.height));
+    this.#picture.hidden = !picture2;
+    if (picture2 && this.#picture.getAttribute("src") !== picture2) this.#picture.src = picture2;
+    this.#shade.setAttribute("viewBox", `0 0 ${size.width} ${size.height}`);
+    this.#seen.setAttribute("d", sections.map(({ section }) => outline(section)).join(""));
+    this.#removeOthers(sections);
+    for (const shown3 of sections) this.#boxOf(shown3.key).draw(shown3, size, shown3.key === chosen);
+  }
+  #removeOthers(sections) {
+    for (const [key, box] of this.#boxes) {
+      if (sections.some((shown3) => shown3.key === key)) continue;
+      box.element.remove();
+      this.#boxes.delete(key);
+    }
+  }
+  #boxOf(key) {
+    const known = this.#boxes.get(key);
+    if (known) return known;
+    const box = new SectionBox({ key, onGrab: (event, grip) => this.#grab(event, key, grip), onKey: (event) => this.#nudge(event, key), onKeyUp: (event) => {
+      if (event.key in ARROWS) this.#gesture.ended();
+    } });
+    this.#boxes.set(key, box);
+    this.element.append(box.element);
+    return box;
+  }
+  #grab(event, key, grip) {
+    const shown3 = this.#sectionOf(key);
+    if (!shown3 || this.#drag || key !== this.#surface.chosen) return;
+    event.stopPropagation();
+    this.element.setPointerCapture(event.pointerId);
+    this.#drag = { pointer: event.pointerId, key, grip, from: this.#at(event), section: shown3.section, hasMoved: false };
+  }
+  #pull(event) {
+    const drag = this.#drag;
+    if (!drag || event.pointerId !== drag.pointer) return;
+    const at = this.#at(event);
+    const way = { x: at.x - drag.from.x, y: at.y - drag.from.y };
+    if (!drag.hasMoved && Math.hypot(way.x, way.y) < SLOP * this.#pixelsPerPixel) return;
+    drag.hasMoved = true;
+    this.#gesture.began();
+    const { to, on } = this.#pulled(drag, at, way);
+    this.#showGuides(on);
+    this.#options.onChange(drag.key, rounded(to));
+  }
+  #pulled({ key, grip, section }, at, way) {
+    const { size, sections, snaps } = this.#surface;
+    const near = NEAR * this.#pixelsPerPixel;
+    const lines2 = snaps ? linesOf(size, sections.filter((other) => other.key !== key).map((other) => other.section)) : NO_LINES;
+    if (grip === "turn") {
+      const degrees = angleTowards(section, at);
+      return { to: turnedTo(section, snaps ? snapAngle(degrees) : degrees), on: NO_LINES };
+    }
+    if (grip === "all") return snapMoved(movedTo2(section, { x: section.x + way.x, y: section.y + way.y }, size), lines2, { surface: size, near });
+    const corner = cornerAt(section, grip);
+    const { to, on } = snapPoint({ x: corner.x + way.x, y: corner.y + way.y }, lines2, near);
+    return { to: resizedTo(section, grip, to), on };
+  }
+  #letGo(event) {
+    const drag = this.#drag;
+    if (drag && event.pointerId !== drag.pointer) return;
+    this.#drag = null;
+    this.#showGuides(NO_LINES);
+    this.#gesture.ended();
+  }
+  /** The arrow keys move it by a pixel, with Shift by ten. */
+  #nudge(event, key) {
+    const way = ARROWS[event.key];
+    const shown3 = this.#sectionOf(key);
+    if (!way || !shown3) return;
+    event.preventDefault();
+    this.#gesture.began();
+    const { section } = shown3;
+    const step = event.shiftKey ? 10 : 1;
+    this.#options.onChange(key, movedTo2(section, { x: section.x + way.x * step, y: section.y + way.y * step }, this.#surface.size));
+  }
+  #sectionOf(key) {
+    return this.#surface.sections.find((shown3) => shown3.key === key);
+  }
+  /** The surface's pixels under one of the page's. */
+  get #pixelsPerPixel() {
+    return this.#surface.size.width / (this.element.clientWidth || 1);
+  }
+  #at(event) {
+    const { left, top } = this.element.getBoundingClientRect();
+    return { x: (event.clientX - left) * this.#pixelsPerPixel, y: (event.clientY - top) * this.#pixelsPerPixel };
+  }
+  /** The lines it snapped to. */
+  #showGuides({ x, y }) {
+    const { width, height } = this.#surface.size;
+    this.#guides.replaceChildren(
+      ...x.map((line) => html2`<i class="surface-view__guide surface-view__guide--upright" style=${{ left: `${line / width * 100}%` }}></i>`),
+      ...y.map((line) => html2`<i class="surface-view__guide surface-view__guide--level" style=${{ top: `${line / height * 100}%` }}></i>`)
+    );
+  }
+};
+function outline(section) {
+  return `M${CORNERS.map((corner) => cornerAt(section, corner)).map(({ x, y }) => `${x.toFixed(1)} ${y.toFixed(1)}`).join("L")}Z`;
+}
+
+// src/extensions/routing/surfaces/arrange-dialog.ts
+var ArrangeDialog = class {
+  #model;
+  #show;
+  #testImage;
+  #host;
+  #head = html2`<div class="arrange-dialog__head"></div>`;
+  #view = new SurfaceView({
+    onChange: (key, section) => this.#model.adjust(key, { section }),
+    onDone: () => this.#model.endAdjust()
+  });
+  #outputs = html2`<div></div>`;
+  #inspector = new Inspector({ onSet: (key, section) => this.#model.setSections(/* @__PURE__ */ new Map([[key, section]])) });
+  #body = html2`<div class="arrange-dialog__body">${this.#view.element}<div class="arrange-dialog__side">${this.#outputs}${this.#inspector.element}</div></div>`;
+  #none = html2`<p class="arrange-dialog__none">No output on this surface: route one to it.</p>`;
+  #dialog = null;
+  #subscriptions = null;
+  #surface = 0;
+  #chosen = null;
+  #snaps = true;
+  /** `host`: where the dialog is put. */
+  constructor(model, show2, { testImage, host }) {
+    this.#model = model;
+    this.#show = show2;
+    this.#testImage = testImage;
+    this.#host = host;
+  }
+  open(surface) {
+    this.close();
+    [this.#surface, this.#chosen] = [surface, null];
+    const dialog = openDialog(this.#host, html2`<div class="arrange-dialog__content">${this.#head}${this.#none}${this.#body}</div>`, "arrange-dialog");
+    dialog.addEventListener("close", () => this.#closed(dialog));
+    this.#dialog = dialog;
+    this.#subscriptions = Disposable.from(
+      this.#model.onDidChange(() => this.#draw()),
+      this.#testImage.onDidChange(() => this.#draw()),
+      this.#show.onDidChange(["show", "live"], () => this.#draw())
+    );
+    this.#draw();
+  }
+  close() {
+    this.#dialog?.close();
+  }
+  dispose() {
+    this.close();
+  }
+  #closed(dialog) {
+    if (this.#dialog !== dialog) return;
+    this.#dialog = null;
+    this.#subscriptions?.dispose();
+    this.#subscriptions = null;
+    if (this.#testImage.gridOf === this.#surface) this.#testImage.stopGrid();
+  }
+  #draw() {
+    const { info, draft } = this.#model;
+    const surface = findSurface(draft, this.#surface);
+    if (!surface) return this.close();
+    if (!info) return;
+    const sections = sectionsOf(draft, info, surface.id);
+    const chosen = sections.find(({ key }) => key === this.#chosen) ?? sections[0] ?? null;
+    this.#none.hidden = sections.length > 0;
+    this.#body.hidden = !sections.length;
+    this.#view.draw({ size: pictureOf(draft, surface.id), picture: programPicture(this.#show, draft, surface.me), sections, chosen: chosen?.key ?? null, snaps: this.#snaps });
+    morphChildren(this.#outputs, outputList(sections, chosen?.key ?? null, (key) => this.#choose(key)));
+    this.#inspector.draw(chosen);
+    this.#drawHead(surface, sections);
+  }
+  #drawHead(surface, sections) {
+    const { width, height } = pictureOf(this.#model.draft, surface.id);
+    const tool = (label, act, { isOn: isOn2 = false, title = "" } = {}) => html2`<button class=${classes("arrange-dialog__tool", isOn2 && "arrange-dialog__tool--on")} title=${title} aria-pressed=${String(isOn2)} onclick=${act}>${label}</button>`;
+    const placeSideBySide = () => this.#model.setSections(sideBySide(sections, { width, height }));
+    morphChildren(this.#head, [
+      html2`<h3 class="arrange-dialog__title">${surface.name}</h3>`,
+      html2`<span class="arrange-dialog__facts">${sourceName(surface)} · ME ${width}×${height}</span>`,
+      html2`<span class="arrange-dialog__space"></span>`,
+      sections.length > 1 ? tool("side by side", placeSideBySide, { title: "next to each other" }) : null,
+      tool("snap", () => this.#toggleSnaps(), { isOn: this.#snaps, title: "edges, middles, 45°" }),
+      tool("test grid", () => this.#testImage.toggleGrid(surface.id), { isOn: this.#testImage.gridOf === surface.id, title: "on the real displays" }),
+      html2`<button class="arrange-dialog__tool arrange-dialog__tool--done" onclick=${() => this.close()}>done</button>`
+    ].filter((each) => each !== null));
+  }
+  #choose(key) {
+    if (this.#chosen === key) return;
+    this.#chosen = key;
+    this.#draw();
+  }
+  #toggleSnaps() {
+    this.#snaps = !this.#snaps;
+    this.#draw();
   }
 };
 
@@ -6923,15 +7591,25 @@ var RoutingScreen = class {
   #model;
   #wizard;
   #board;
+  #arrange;
   element = html2`<section class="routing"></section>`;
   #subscriptions;
   #timer;
-  constructor(model, { testImage, changes }) {
+  /** `dialogs`: where the dialogs are put. */
+  constructor(model, show2, { testImage, changes, dialogs }) {
     this.#model = model;
     this.#wizard = new Wizard(model, this.element);
-    this.#board = new Board({ model, testImage, changes, openWizard: () => this.#wizard.open() });
+    this.#arrange = new ArrangeDialog(model, show2, { testImage, host: dialogs });
+    this.#board = new Board({
+      model,
+      testImage,
+      changes,
+      openWizard: () => this.#wizard.open(),
+      arrange: (surface) => this.#arrange.open(surface),
+      programPicture: (me) => programPicture(show2, model.draft, me)
+    });
     this.element.append(this.#board.element);
-    this.#subscriptions = Disposable.from(this.#board, model.onDidChange(() => this.#draw()));
+    this.#subscriptions = Disposable.from(this.#board, this.#arrange, model.onDidChange(() => this.#draw()), show2.onDidChange(["live"], () => this.#board.draw()));
     this.#draw();
   }
   /** It is shown: takes the routing from the show, and looks again and again. */
@@ -6946,6 +7624,7 @@ var RoutingScreen = class {
     clearInterval(this.#timer);
     this.#timer = void 0;
     this.#wizard.leave();
+    this.#arrange.close();
   }
   dispose() {
     this.stop();
@@ -7040,496 +7719,12 @@ var ShowScreen = class {
   }
 };
 
-// src/extensions/routing/surfaces-screen/geometry/section.ts
-var CORNERS = [
-  { right: false, bottom: false },
-  { right: true, bottom: false },
-  { right: true, bottom: true },
-  { right: false, bottom: true }
-];
-var SMALLEST = 16;
-function turned({ x, y }, degrees) {
-  const angle = degrees * Math.PI / 180;
-  const [sin, cos] = [Math.sin(angle), Math.cos(angle)];
-  return { x: x * cos - y * sin, y: x * sin + y * cos };
-}
-function cornerAt(section, { right, bottom }) {
-  const way = turned({ x: (right ? 1 : -1) * section.width / 2, y: (bottom ? 1 : -1) * section.height / 2 }, section.angle);
-  return { x: section.x + way.x, y: section.y + way.y };
-}
-function boxAround(section) {
-  const corners = CORNERS.map((corner) => cornerAt(section, corner));
-  const [xs, ys] = [corners.map(({ x }) => x), corners.map(({ y }) => y)];
-  return { left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys) };
-}
-function wholeFor(surface, display) {
-  const scale = Math.max(surface.width / display.width, surface.height / display.height);
-  return { x: surface.width / 2, y: surface.height / 2, width: display.width * scale, height: display.height * scale, angle: 0 };
-}
-function movedTo2(section, { x, y }, surface) {
-  return { ...section, x: Math.min(Math.max(x, 0), surface.width), y: Math.min(Math.max(y, 0), surface.height) };
-}
-function resizedTo(section, corner, point) {
-  const opposite = cornerAt(section, { right: !corner.right, bottom: !corner.bottom });
-  const way = turned({ x: point.x - opposite.x, y: point.y - opposite.y }, -section.angle);
-  const [toRight, toBottom] = [corner.right ? way.x : -way.x, corner.bottom ? way.y : -way.y];
-  const smallest = SMALLEST / Math.min(section.width, section.height);
-  const scale = Math.max(toRight / section.width, toBottom / section.height, smallest);
-  const [width, height] = [section.width * scale, section.height * scale];
-  const toCentre = turned({ x: (corner.right ? 1 : -1) * width / 2, y: (corner.bottom ? 1 : -1) * height / 2 }, section.angle);
-  return { ...section, x: opposite.x + toCentre.x, y: opposite.y + toCentre.y, width, height };
-}
-function turnedTo(section, degrees) {
-  return { ...section, angle: (degrees % 360 + 360) % 360 };
-}
-function angleTowards(section, point) {
-  return Math.atan2(point.x - section.x, section.y - point.y) * 180 / Math.PI;
-}
-function rounded({ x, y, width, height, angle }) {
-  const degrees = Math.round(angle * 10) / 10;
-  return { x: Math.round(x * 2) / 2, y: Math.round(y * 2) / 2, width: Math.round(width), height: Math.round(height), angle: degrees === 360 ? 0 : degrees };
-}
-function pixelsPerPixel(section, display) {
-  return Math.max(section.width / display.width, section.height / display.height);
-}
-
-// src/extensions/routing/surfaces-screen/geometry/arrange.ts
-function even(pixels) {
-  return pixels + pixels % 2;
-}
-function sideBySide(outputs) {
-  const height = Math.max(...outputs.map(({ display }) => display.height));
-  const sections = /* @__PURE__ */ new Map();
-  let left = 0;
-  for (const { key, display } of outputs) {
-    sections.set(key, { x: left + display.width / 2, y: height / 2, ...display, angle: 0 });
-    left += display.width;
-  }
-  return { size: { width: left, height }, sections };
-}
-function fitted(outputs) {
-  const boxes = outputs.map(({ section }) => boxAround(section));
-  const [left, top] = [Math.floor(Math.min(...boxes.map((box) => box.left)) + 0.01), Math.floor(Math.min(...boxes.map((box) => box.top)) + 0.01)];
-  const [right, bottom] = [Math.ceil(Math.max(...boxes.map((box) => box.right)) - 0.01), Math.ceil(Math.max(...boxes.map((box) => box.bottom)) - 0.01)];
-  return {
-    size: { width: even(right - left), height: even(bottom - top) },
-    sections: new Map(outputs.map(({ key, section }) => [key, { ...section, x: section.x - left, y: section.y - top }]))
-  };
-}
-
-// src/extensions/routing/surfaces-screen/inspector.ts
-var Inspector = class {
-  #options;
-  element = html2`<aside class="inspector"></aside>`;
-  constructor(options) {
-    this.#options = options;
-  }
-  draw(shown3) {
-    morphChildren(this.element, shown3 ? this.#contents(shown3) : [html2`<p class="inspector__note">Tap an output on the surface.</p>`]);
-  }
-  #contents({ key, name, section, display, hasSection }) {
-    const set = (next) => this.#options.onSet(key, rounded(next));
-    const aspect = display.width / display.height;
-    const scale = pixelsPerPixel(section, display);
-    return [
-      html2`<h2 class="inspector__name">${name}</h2>`,
-      html2`<p class="inspector__note">${display.width} × ${display.height} pixels</p>`,
-      html2`<div class="inspector__numbers">
-        ${number("X", section.x, (x) => set({ ...section, x }))}
-        ${number("Y", section.y, (y) => set({ ...section, y }))}
-        ${number("W", section.width, (width) => set({ ...section, width, height: width / aspect }), 16)}
-        ${number("H", section.height, (height) => set({ ...section, height, width: height * aspect }), 16)}
-        ${number("°", section.angle, (angle) => set(turnedTo(section, angle)))}
-      </div>`,
-      html2`<div class="inspector__buttons">
-        <button class="inspector__button" onclick=${() => set(turnedTo(section, section.angle - 90))}>↺ 90°</button>
-        <button class="inspector__button" onclick=${() => set(turnedTo(section, section.angle + 90))}>↻ 90°</button>
-        <button class="inspector__button" onclick=${() => set({ ...section, ...display })}>1:1 pixels</button>
-        <button class="inspector__button" disabled=${!hasSection} onclick=${() => this.#options.onSet(key, null)}>Whole surface</button>
-      </div>`,
-      html2`<p class=${classes("inspector__note", scale < 0.99 && "inspector__note--warning")}>${sharpness(scale)}</p>`
-    ];
-  }
-};
-function number(label, value, set, min) {
-  const change = (event) => {
-    const input = event.currentTarget;
-    const typed = input.valueAsNumber;
-    if (Number.isFinite(typed) && (min === void 0 || typed >= min)) set(typed);
-    else input.value = String(value);
-  };
-  return html2`<label class="inspector__number"><span class="inspector__label">${label}</span><input class="field inspector__input" type="number" step="any" value=${value} onchange=${change}></label>`;
-}
-function sharpness(scale) {
-  if (scale < 0.99) return `Enlarged to ${Math.round(100 / scale)} %: a little soft.`;
-  if (scale > 1.01) return `Made smaller, to ${Math.round(100 / scale)} %.`;
-  return "Pixel for pixel.";
-}
-
-// src/extensions/routing/surfaces-screen/output-list.ts
-function outputList(outputs, chosen, onChoose) {
-  return html2`<div class="output-list">${outputs.map(({ key, name, color }) => {
-    const isChosen = key === chosen;
-    return html2`<button class=${classes("output-list__output", isChosen && "output-list__output--chosen")} style=${{ "--color": color }} aria-pressed=${String(isChosen)} onclick=${() => onChoose(key)}>${name}</button>`;
-  })}</div>`;
-}
-
-// src/extensions/routing/surfaces-screen/sections-of.ts
-var COLORS = ["#ffb020", "#c58bff", "#35d6e8", "#ff8fc7", "#c6e34d", "#ff8a3d"];
-function sectionsOf(plan, info, me) {
-  const surface = surfaceOf(plan, me);
-  return plan.routes.filter((route) => !route.multiview && route.me === me).map((route, k) => {
-    const display = displaySize(route, info, surface);
-    const { name } = titleOf(route, info);
-    return {
-      key: outputKey(route),
-      name: route.open === false ? `${name} (off)` : name,
-      color: COLORS[k % COLORS.length],
-      section: route.section ?? wholeFor(surface, display),
-      hasSection: !!route.section,
-      display
-    };
-  });
-}
-function surfaceOf(plan, me) {
-  const { width, height } = findMe(plan, me) ?? {};
-  return { width: width ?? 1920, height: height ?? 1080 };
-}
-function displaySize(route, info, surface) {
-  const open2 = info.sizes.find(({ output }) => outputKey(output) === outputKey(route));
-  if (open2) return { width: open2.size[0], height: open2.size[1] };
-  if (route.decklink !== void 0) return sizeOfMode(parseDeckLink(route.decklink).mode);
-  if (route.syphon !== void 0) return route.section ? { width: route.section.width, height: route.section.height } : surface;
-  return { width: 1920, height: 1080 };
-}
-function sizeOfMode(mode) {
-  const height = Number(/^\d+/.exec(mode)?.[0] ?? 1080);
-  return { width: Math.round(height * 16 / 9), height };
-}
-
-// src/extensions/routing/surfaces-screen/geometry/snap.ts
-var NEAR_DEGREES = 3;
-function linesOf(surface, others2) {
-  const boxes = others2.map(boxAround);
-  return {
-    x: [0, surface.width / 2, surface.width, ...boxes.flatMap(({ left, right }) => [left, right])],
-    y: [0, surface.height / 2, surface.height, ...boxes.flatMap(({ top, bottom }) => [top, bottom])]
-  };
-}
-function snapMoved(section, lines2, { surface, near }) {
-  const { left, right, top, bottom } = boxAround(section);
-  const x = nearest([left, section.x, right], lines2.x, near);
-  const y = nearest([top, section.y, bottom], lines2.y, near);
-  const to = movedTo2(section, { x: section.x + (x?.by ?? 0), y: section.y + (y?.by ?? 0) }, surface);
-  return { to, on: { x: x ? [x.line] : [], y: y ? [y.line] : [] } };
-}
-function snapPoint(point, lines2, near) {
-  const x = nearest([point.x], lines2.x, near);
-  const y = nearest([point.y], lines2.y, near);
-  if (x && (!y || Math.abs(x.by) <= Math.abs(y.by))) return { to: { ...point, x: x.line }, on: { x: [x.line], y: [] } };
-  if (y) return { to: { ...point, y: y.line }, on: { x: [], y: [y.line] } };
-  return { to: point, on: { x: [], y: [] } };
-}
-function snapAngle(degrees) {
-  const eighth = Math.round(degrees / 45) * 45;
-  return Math.abs(degrees - eighth) <= NEAR_DEGREES ? eighth : degrees;
-}
-function nearest(places, lines2, near) {
-  let best = null;
-  for (const line of lines2) {
-    for (const place3 of places) {
-      const by = line - place3;
-      if (Math.abs(by) <= near && (!best || Math.abs(by) < Math.abs(best.by))) best = { line, by };
-    }
-  }
-  return best;
-}
-
-// src/extensions/routing/surfaces-screen/surface-view/section-box.ts
-var SectionBox = class {
-  #name = html2`<b class="section-box__name"></b>`;
-  element;
-  constructor({ key, onGrab, onKey, onKeyUp }) {
-    const corners = CORNERS.map((corner) => {
-      const place3 = `${corner.bottom ? "bottom" : "top"}-${corner.right ? "right" : "left"}`;
-      return html2`<i class=${classes("section-box__corner", `section-box__corner--${place3}`)} onpointerdown=${(event) => onGrab(event, corner)}></i>`;
-    });
-    this.element = html2`<div class="section-box" data-output=${key} role="group" onpointerdown=${(event) => onGrab(event, "all")} onkeydown=${onKey} onkeyup=${onKeyUp}>
-      ${this.#name}<i class="section-box__turn" title="turn it" onpointerdown=${(event) => onGrab(event, "turn")}></i>${corners}
-    </div>`;
-  }
-  draw({ name, color, section }, surface, isChosen) {
-    const { style } = this.element;
-    const share = (pixels, of2) => `${pixels / of2 * 100}%`;
-    style.left = share(section.x - section.width / 2, surface.width);
-    style.top = share(section.y - section.height / 2, surface.height);
-    style.width = share(section.width, surface.width);
-    style.height = share(section.height, surface.height);
-    style.transform = `rotate(${section.angle}deg)`;
-    style.setProperty("--color", color);
-    this.#name.textContent = name;
-    this.element.setAttribute("aria-label", `section of ${name}`);
-    this.element.tabIndex = isChosen ? 0 : -1;
-    this.element.classList.toggle("section-box--chosen", isChosen);
-  }
-};
-
-// src/extensions/routing/surfaces-screen/surface-view/surface-view.ts
-var NEAR = 9;
-var SLOP = 3;
-var NO_LINES = { x: [], y: [] };
-var ARROWS = { ArrowLeft: { x: -1, y: 0 }, ArrowRight: { x: 1, y: 0 }, ArrowUp: { x: 0, y: -1 }, ArrowDown: { x: 0, y: 1 } };
-var SurfaceView = class {
-  #options;
-  #picture = html2`<img class="surface-view__picture" alt="" hidden>`;
-  #seen = svg2`<path fill="black"></path>`;
-  #shade = svg2`<svg class="surface-view__shade" preserveAspectRatio="none">
-    <mask id="unseen"><rect width="100%" height="100%" fill="white"></rect>${this.#seen}</mask>
-    <rect class="surface-view__unseen" width="100%" height="100%" mask="url(#unseen)"></rect>
-  </svg>`;
-  #guides = html2`<div class="surface-view__guides"></div>`;
-  element = html2`<div class="surface-view">${this.#picture}${this.#shade}${this.#guides}</div>`;
-  #boxes = /* @__PURE__ */ new Map();
-  #surface = { size: { width: 1920, height: 1080 }, picture: null, sections: [], chosen: null, snaps: true };
-  #drag = null;
-  /** a drag that moved, or arrow keys held: one step to undo when it ends */
-  #gesture = new Gesture(() => {
-    this.#drag = null;
-    this.#showGuides(NO_LINES);
-    this.#options.onDone();
-  });
-  constructor(options) {
-    this.#options = options;
-    this.element.addEventListener("pointermove", (event) => this.#pull(event));
-    for (const name of ["pointerup", "pointercancel"]) this.element.addEventListener(name, (event) => this.#letGo(event));
-  }
-  draw(surface) {
-    this.#surface = surface;
-    const { size, picture, sections, chosen } = surface;
-    this.element.style.setProperty("--aspect", String(size.width / size.height));
-    this.#picture.hidden = !picture;
-    if (picture && this.#picture.getAttribute("src") !== picture) this.#picture.src = picture;
-    this.#shade.setAttribute("viewBox", `0 0 ${size.width} ${size.height}`);
-    this.#seen.setAttribute("d", sections.map(({ section }) => outline(section)).join(""));
-    this.#removeOthers(sections);
-    for (const shown3 of sections) this.#boxOf(shown3.key).draw(shown3, size, shown3.key === chosen);
-  }
-  #removeOthers(sections) {
-    for (const [key, box] of this.#boxes) {
-      if (sections.some((shown3) => shown3.key === key)) continue;
-      box.element.remove();
-      this.#boxes.delete(key);
-    }
-  }
-  #boxOf(key) {
-    const known = this.#boxes.get(key);
-    if (known) return known;
-    const box = new SectionBox({ key, onGrab: (event, grip) => this.#grab(event, key, grip), onKey: (event) => this.#nudge(event, key), onKeyUp: (event) => {
-      if (event.key in ARROWS) this.#gesture.ended();
-    } });
-    this.#boxes.set(key, box);
-    this.element.append(box.element);
-    return box;
-  }
-  #grab(event, key, grip) {
-    const shown3 = this.#sectionOf(key);
-    if (!shown3 || this.#drag || key !== this.#surface.chosen) return;
-    event.stopPropagation();
-    this.element.setPointerCapture(event.pointerId);
-    this.#drag = { pointer: event.pointerId, key, grip, from: this.#at(event), section: shown3.section, hasMoved: false };
-  }
-  #pull(event) {
-    const drag = this.#drag;
-    if (!drag || event.pointerId !== drag.pointer) return;
-    const at = this.#at(event);
-    const way = { x: at.x - drag.from.x, y: at.y - drag.from.y };
-    if (!drag.hasMoved && Math.hypot(way.x, way.y) < SLOP * this.#pixelsPerPixel) return;
-    drag.hasMoved = true;
-    this.#gesture.began();
-    const { to, on } = this.#pulled(drag, at, way);
-    this.#showGuides(on);
-    this.#options.onChange(drag.key, rounded(to));
-  }
-  #pulled({ key, grip, section }, at, way) {
-    const { size, sections, snaps } = this.#surface;
-    const near = NEAR * this.#pixelsPerPixel;
-    const lines2 = snaps ? linesOf(size, sections.filter((other) => other.key !== key).map((other) => other.section)) : NO_LINES;
-    if (grip === "turn") {
-      const degrees = angleTowards(section, at);
-      return { to: turnedTo(section, snaps ? snapAngle(degrees) : degrees), on: NO_LINES };
-    }
-    if (grip === "all") return snapMoved(movedTo2(section, { x: section.x + way.x, y: section.y + way.y }, size), lines2, { surface: size, near });
-    const corner = cornerAt(section, grip);
-    const { to, on } = snapPoint({ x: corner.x + way.x, y: corner.y + way.y }, lines2, near);
-    return { to: resizedTo(section, grip, to), on };
-  }
-  #letGo(event) {
-    const drag = this.#drag;
-    if (drag && event.pointerId !== drag.pointer) return;
-    this.#drag = null;
-    this.#showGuides(NO_LINES);
-    this.#gesture.ended();
-  }
-  /** The arrow keys move it by a pixel, with Shift by ten. */
-  #nudge(event, key) {
-    const way = ARROWS[event.key];
-    const shown3 = this.#sectionOf(key);
-    if (!way || !shown3) return;
-    event.preventDefault();
-    this.#gesture.began();
-    const { section } = shown3;
-    const step = event.shiftKey ? 10 : 1;
-    this.#options.onChange(key, movedTo2(section, { x: section.x + way.x * step, y: section.y + way.y * step }, this.#surface.size));
-  }
-  #sectionOf(key) {
-    return this.#surface.sections.find((shown3) => shown3.key === key);
-  }
-  /** The surface's pixels under one of the page's. */
-  get #pixelsPerPixel() {
-    return this.#surface.size.width / (this.element.clientWidth || 1);
-  }
-  #at(event) {
-    const { left, top } = this.element.getBoundingClientRect();
-    return { x: (event.clientX - left) * this.#pixelsPerPixel, y: (event.clientY - top) * this.#pixelsPerPixel };
-  }
-  /** The lines it snapped to. */
-  #showGuides({ x, y }) {
-    const { width, height } = this.#surface.size;
-    this.#guides.replaceChildren(
-      ...x.map((line) => html2`<i class="surface-view__guide surface-view__guide--upright" style=${{ left: `${line / width * 100}%` }}></i>`),
-      ...y.map((line) => html2`<i class="surface-view__guide surface-view__guide--level" style=${{ top: `${line / height * 100}%` }}></i>`)
-    );
-  }
-};
-function outline(section) {
-  return `M${CORNERS.map((corner) => cornerAt(section, corner)).map(({ x, y }) => `${x.toFixed(1)} ${y.toFixed(1)}`).join("L")}Z`;
-}
-
-// src/extensions/routing/surfaces-screen/surfaces-screen.ts
-var REFRESH_MS3 = 2e3;
-var SurfacesScreen = class {
-  #model;
-  #show;
-  #testImage;
-  #changes;
-  #tools = html2`<div class="surfaces__tools"></div>`;
-  #view = new SurfaceView({
-    onChange: (key, section) => this.#model.adjust(key, { section }),
-    onDone: () => this.#model.endAdjust()
-  });
-  #outputs = html2`<div></div>`;
-  #inspector = new Inspector({ onSet: (key, section) => this.#model.setSections(/* @__PURE__ */ new Map([[key, section]])) });
-  #scroller = html2`<div class="surfaces__scroller">${this.#view.element}<div class="surfaces__side">${this.#outputs}${this.#inspector.element}</div></div>`;
-  #none = html2`<p class="surfaces__none">No output shows this ME: add one in Routing.</p>`;
-  element = html2`<section class="surfaces">${this.#tools}${this.#none}${this.#scroller}</section>`;
-  #subscriptions;
-  #timer;
-  #me = null;
-  #chosen = null;
-  #snaps = true;
-  constructor(model, show2, { testImage, changes }) {
-    this.#model = model;
-    this.#show = show2;
-    this.#testImage = testImage;
-    this.#changes = changes;
-    this.#subscriptions = Disposable.from(
-      model.onDidChange(() => this.#draw()),
-      this.#testImage.onDidChange(() => this.#draw()),
-      show2.onDidChange(["show", "live"], () => this.#draw())
-    );
-  }
-  /** It is shown: takes the routing from the show, and looks again and again. */
-  start() {
-    if (this.#timer) return;
-    this.#timer = setInterval(() => void this.#model.refresh(), REFRESH_MS3);
-    void this.#model.refresh();
-    this.#draw();
-  }
-  /** Another screen is shown: no grid stays on. */
-  stop() {
-    if (!this.#timer) return;
-    clearInterval(this.#timer);
-    this.#timer = void 0;
-    this.#testImage.stopGrid();
-  }
-  dispose() {
-    this.stop();
-    this.#subscriptions.dispose();
-  }
-  #draw() {
-    const { info, draft } = this.#model;
-    if (!info || !this.#timer) return;
-    const me = this.#meOf(draft);
-    const size = surfaceOf(draft, me);
-    const sections = sectionsOf(draft, info, me);
-    const chosen = sections.find(({ key }) => key === this.#chosen) ?? sections[0] ?? null;
-    this.#none.hidden = sections.length > 0;
-    this.#scroller.hidden = !sections.length;
-    this.#view.draw({ size, picture: this.#picture(me), sections, chosen: chosen?.key ?? null, snaps: this.#snaps });
-    morphChildren(this.#outputs, outputList(sections, chosen?.key ?? null, (key) => this.#choose(key)));
-    this.#inspector.draw(chosen);
-    this.#drawTools(info, me, sections);
-  }
-  /** The chosen ME; at first the first one with a section, else the first. */
-  #meOf(draft) {
-    if (!findMe(draft, this.#me ?? "")) this.#me = draft.routes.find(({ section }) => section)?.me ?? draft.mes[0].name;
-    return this.#me;
-  }
-  /** What `me` is called in the show now. */
-  #nameNow(me) {
-    return findMe(this.#model.draft, me)?.was ?? me;
-  }
-  /** What is on program, as its thumbnail. */
-  #picture(me) {
-    const { show: show2, live } = this.#show.state;
-    const scene = live.mes.find(({ name }) => name === this.#nameNow(me))?.program?.scene;
-    return show2.scenes.find(({ id }) => id === scene)?.thumbnail ?? null;
-  }
-  #drawTools({ show: show2 }, me, sections) {
-    const { mes: mes2 } = this.#model.draft;
-    const { width, height } = surfaceOf(this.#model.draft, me);
-    const grid2 = this.#nameNow(me);
-    const tool = (label, act, { isOn: isOn2 = false, title = "" } = {}) => html2`<button class=${classes("surfaces__tool", isOn2 && "surfaces__tool--on")} title=${title} aria-pressed=${String(isOn2)} onclick=${act}>${label}</button>`;
-    const choose = (name) => () => {
-      this.#testImage.stopGrid();
-      [this.#me, this.#chosen] = [name, null];
-      this.#draw();
-    };
-    const arrange2 = (label, title, arrangement) => {
-      const place3 = () => {
-        const { size, sections: placed3 } = arrangement(sections);
-        this.#model.arrange(me, size, placed3);
-      };
-      return show2 && sections.length ? tool(label, place3, { title }) : null;
-    };
-    morphChildren(this.#tools, [
-      ...mes2.length > 1 ? mes2.map(({ name }) => tool(name, choose(name), { isOn: name === me })) : [],
-      html2`<span class="surfaces__size">${width} × ${height}</span>`,
-      show2 ? tool("size", () => this.#changes.openMeSettings(me)) : null,
-      arrange2("side by side", "each output pixel for pixel beside the other, and the surface as large as that", sideBySide),
-      arrange2("fit to outputs", "the surface as large as its sections need it", fitted),
-      html2`<span class="surfaces__space"></span>`,
-      tool("snap", () => this.#toggleSnaps(), { isOn: this.#snaps, title: "to edges, middles and eighths of a turn" }),
-      tool("test grid", () => this.#testImage.toggleGrid(grid2), { isOn: this.#testImage.gridOf === grid2, title: "over the whole surface, on the real displays" })
-    ].filter((each) => each !== null));
-  }
-  #choose(key) {
-    if (this.#chosen === key) return;
-    this.#chosen = key;
-    this.#draw();
-  }
-  #toggleSnaps() {
-    this.#snaps = !this.#snaps;
-    this.#draw();
-  }
-};
-
 // src/extensions/routing/model/outputs/test-image.ts
 function testImageRequests(routes, info, { all, held, grid: grid2 }) {
   return routes.filter((route) => route.open && (all || outputKey(route) === held || isOnGrid(route, grid2))).map((route) => ({ route, lines: [titleOf(route, info).name, connection(route, info)], flash: all && outputKey(route) === held, grid: isOnGrid(route, grid2) && outputKey(route) !== held }));
 }
-function isOnGrid(route, me) {
-  return me !== null && !route.multiview && route.me === me;
+function isOnGrid(route, surface) {
+  return surface !== null && route.surface === surface;
 }
 function connection(route, info) {
   const own = ownTitle(route, info);
@@ -7561,12 +7756,12 @@ var TestImage = class {
   toggleAll() {
     this.#set({ ...NONE, all: !this.#images.all });
   }
-  /** The ME whose outputs show the grid over its surface. */
+  /** The surface whose outputs show the grid over the ME's picture. */
   get gridOf() {
     return this.#images.grid;
   }
-  toggleGrid(me) {
-    this.#set({ ...NONE, grid: this.#images.grid === me ? null : me });
+  toggleGrid(surface) {
+    this.#set({ ...NONE, grid: this.#images.grid === surface ? null : surface });
   }
   /** The surface is not looked at any more. */
   stopGrid() {
@@ -7602,7 +7797,6 @@ var LETS_GO = ["pointerup", "pointercancel", "blur"];
 
 // src/extensions/routing/routing.ts
 var ROUTING = "routing";
-var SURFACES = "surfaces";
 var routing = {
   id: "routing",
   activate({ show: show2, window: window3, subscriptions }) {
@@ -7615,29 +7809,24 @@ var routing = {
     const dialogs = html2`<div></div>`;
     const changes = new CrucialChanges(model, show2, { host: dialogs, screen: () => window3.screen });
     const bar = new SetupBar({ model, testImage, changes });
-    const board = new RoutingScreen(model, { testImage, changes });
-    const surfaces = new SurfacesScreen(model, show2, { testImage, changes });
+    const board = new RoutingScreen(model, show2, { testImage, changes, dialogs });
     const whole = new ShowScreen(model);
     const follow = () => {
       changes.close();
       if (!window3.needsSetup) testImage.stop();
       if (window3.screen !== ROUTING) board.stop();
-      if (window3.screen !== SURFACES) surfaces.stop();
       if (window3.screen !== SHOW) whole.stop();
       if (window3.screen === ROUTING) board.start();
-      if (window3.screen === SURFACES) surfaces.start();
       if (window3.screen === SHOW) whole.start();
     };
     subscriptions.push(
       board,
-      surfaces,
       whole,
       testImage,
       bar,
       window3.addTo("setupbar", bar.element, 10),
       window3.addTo("setupbar", dialogs, 20),
-      window3.registerScreen({ id: ROUTING, title: "Routing", group: SETUP, needsSetup: true, hint: "which output shows what; the MEs", order: 20, element: board.element }),
-      window3.registerScreen({ id: SURFACES, title: "Surfaces", group: SETUP, needsSetup: true, hint: "one picture over several displays", order: 25, element: surfaces.element }),
+      window3.registerScreen({ id: ROUTING, title: "Routing", group: SETUP, needsSetup: true, hint: "which output shows what; MEs, surfaces", order: 20, element: board.element }),
       window3.addTo("show", whole.element, 10),
       window3.onDidChangeScreen(follow)
     );
@@ -9396,9 +9585,9 @@ function storingPreset(timeline2, id, { slot, params, at }) {
   if (!found2) return timeline2;
   const { clip, target } = found2;
   const values = Object.fromEntries(params.filter((param) => param.kind !== "event").map((param) => [param.name, valueOf2(timeline2, clip, param, at)]));
-  const followed = presetOf(timeline2, clip);
-  const animations2 = Object.fromEntries(Object.entries(followed?.animations ?? {}).filter(([name]) => !setsItself(clip, name)));
-  const stored = withPreset(timeline2, { scene: clip.scene, slot, preset: { ...followed, values, animations: animations2 } });
+  const followed2 = presetOf(timeline2, clip);
+  const animations2 = Object.fromEntries(Object.entries(followed2?.animations ?? {}).filter(([name]) => !setsItself(clip, name)));
+  const stored = withPreset(timeline2, { scene: clip.scene, slot, preset: { ...followed2, values, animations: animations2 } });
   return withClip(stored, target, { ...clip, preset: slot, values: {} });
 }
 function keyframeBeside(timeline2, id, name, { time, by }) {
@@ -9700,10 +9889,10 @@ function addScene(editor, window3, { anchor, target, time, x }) {
     view.select(id);
   };
   const row4 = (scene) => {
-    const { name, picture } = tileContent(show2.state, scene);
+    const { name, picture: picture2 } = tileContent(show2.state, scene);
     const slots = Object.keys(timeline2.presets[scene.id] ?? sceneToAdd(show2.state, scene.id).presets).map(Number);
     return html2`<div class="add-scene">
-      <button class="scene-tile add-scene__scene" style=${picture} onclick=${() => choose(scene.id)}>${name}</button>
+      <button class="scene-tile add-scene__scene" style=${picture2} onclick=${() => choose(scene.id)}>${name}</button>
       ${slots.map((slot) => html2`<button class="add-scene__preset" onclick=${() => choose(scene.id, slot)} aria-label=${`${name.textContent} preset ${slot}`}>${slot}</button>`)}
     </div>`;
   };
@@ -10237,8 +10426,8 @@ function clipBox(state, clip, { isSelected, isLocked, px }) {
   const scene = sceneById(state, clip.scene);
   const label = labelOf2(state, clip);
   const look = classes("clip", isSelected && "clip--selected", !scene && "clip--missing", isLocked && "clip--locked");
-  const picture = scene?.thumbnail ? { backgroundImage: `url("${scene.thumbnail}")` } : {};
-  return html2`<div class=${look} data-clip=${clip.id} title=${scene ? label : `${clip.scene}: not in the show`} style=${{ left: px(clip.start), width: px(clip.length), ...picture }}>
+  const picture2 = scene?.thumbnail ? { backgroundImage: `url("${scene.thumbnail}")` } : {};
+  return html2`<div class=${look} data-clip=${clip.id} title=${scene ? label : `${clip.scene}: not in the show`} style=${{ left: px(clip.start), width: px(clip.length), ...picture2 }}>
     ${clip.fade > 0 ? html2`<i class="clip__fade" style=${{ width: px(clip.fade) }}></i>` : null}
     ${clip.fadeOut > 0 ? html2`<i class="clip__fade clip__fade--out" style=${{ width: px(clip.fadeOut) }}></i>` : null}
     <b class="clip__name">${label}</b>

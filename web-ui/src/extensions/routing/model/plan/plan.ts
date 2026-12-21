@@ -1,12 +1,14 @@
-import type { MeEdit, Outputs } from "../../../../generated/index.ts";
+import type { MeEdit, Outputs, Surface } from "../../../../generated/index.ts";
 import { sameJson } from "../../../../core/json/json.ts";
 import { deckLinkText, ownFrameRate, parseDeckLink } from "../outputs/decklink.ts";
 import { MULTIVIEW, asShown, filledDisplay, outputKey, sourceKey, type OutputRoute, type Source } from "../outputs/output.ts";
 
-/** A routing: the MEs, the outputs with what each shows, and the show's frame rate. Never changed: a change makes another one. */
+/** A routing: the MEs, the surfaces, the outputs with what each shows, and the show's frame rate. Never changed: a change makes
+ *  another one. An output on a surface shows the surface's input (`surfaces.ts`). */
 export interface Plan {
   /** each with the name it has in the show (`was`; null: a new one) */
   readonly mes: readonly MeEdit[];
+  readonly surfaces: readonly Surface[];
   readonly routes: readonly OutputRoute[];
   readonly frameRate: number;
 }

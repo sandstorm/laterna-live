@@ -34,13 +34,13 @@ export class TestImage {
     this.#set({ ...NONE, all: !this.#images.all });
   }
 
-  /** The ME whose outputs show the grid over its surface. */
-  get gridOf(): string | null {
+  /** The surface whose outputs show the grid over the ME's picture. */
+  get gridOf(): number | null {
     return this.#images.grid;
   }
 
-  toggleGrid(me: string): void {
-    this.#set({ ...NONE, grid: this.#images.grid === me ? null : me });
+  toggleGrid(surface: number): void {
+    this.#set({ ...NONE, grid: this.#images.grid === surface ? null : surface });
   }
 
   /** The surface is not looked at any more. */

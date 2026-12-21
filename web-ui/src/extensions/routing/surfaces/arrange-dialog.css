@@ -1,0 +1,92 @@
+/* A surface arranged: a dialog nearly as large as the page; the tools over the picture, the outputs and numbers at its right */
+.arrange-dialog {
+  max-width: none;
+  width: calc(100% - 24px);
+  height: calc(100dvh - 24px);
+  max-height: none;
+  padding: 0;
+}
+
+.arrange-dialog__content {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.35;
+}
+
+.arrange-dialog__head {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.arrange-dialog__title {
+  margin: 0;
+  font-size: 18px;
+}
+
+.arrange-dialog__facts {
+  margin-left: 4px;
+  color: var(--dim);
+}
+
+.arrange-dialog__space {
+  flex: 1;
+}
+
+.arrange-dialog__tool {
+  min-height: 44px;
+  padding: 6px 14px;
+  font-weight: 700;
+}
+
+.arrange-dialog__tool--on {
+  background: var(--here);
+  color: #fff;
+  box-shadow: var(--tab);
+}
+
+.arrange-dialog__tool--done {
+  background: var(--light);
+  color: #000;
+}
+
+.arrange-dialog__body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 270px;
+  align-items: start;
+  gap: 24px;
+  /* room for sections that reach over the edge, and their handles */
+  padding: 70px 12px 70px 60px;
+  /* what the picture leaves of the page's height */
+  --surface-room: 260px;
+}
+
+.arrange-dialog__body[hidden] {
+  display: none;
+}
+
+.arrange-dialog__side {
+  display: grid;
+  gap: 10px;
+}
+
+.arrange-dialog__none {
+  margin: 0;
+  padding: 24px 12px;
+  color: var(--dim);
+}
+
+@media (width < 900px) {
+  .arrange-dialog__body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

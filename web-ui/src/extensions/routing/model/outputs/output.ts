@@ -38,9 +38,14 @@ export function asShown(route: OutputRoute): OutputRoute {
     ...route,
     name: route.name || undefined,
     multiview: route.multiview || undefined,
+    ...onSurface(route),
     ftb: route.multiview ? true : (route.ftb ?? true),
     trim: isDimmed ? route.trim : undefined,
-    section: route.multiview ? undefined : route.section,
     open: route.open !== false,
   };
+}
+
+/** Its surface and section: only an output on a surface has a section, the multiview neither. */
+function onSurface({ multiview, surface, section }: OutputRoute): Pick<OutputRoute, "surface" | "section"> {
+  return multiview || surface === undefined ? { surface: undefined, section: undefined } : { surface, section };
 }

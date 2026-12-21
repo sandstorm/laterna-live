@@ -2,16 +2,19 @@
 
 use laterna_core::api::command::{MeEdit, RouteRequest, RoutingRevision};
 use laterna_core::show::route::Route;
+use laterna_core::show::surface::Surface;
 use laterna_core::FrameRate;
 use serde::Deserialize;
 use ts_rs::TS;
 
-/// A routing (every output of the show), the show's frame rate and MEs from now on (none: as they are); `adjust`: only trims and sections changed (sent while a
+/// A routing (every output of the show and the surfaces they are on), the show's frame rate and MEs from now on (none: as they are); `adjust`: only trims and sections changed (sent while a
 /// slider moves); `restart`: the show, or an ME, may start again for it (without: a change that needs that is refused).
 #[derive(Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct RoutingRequest {
     pub routes: Vec<Route>,
+    #[ts(optional)]
+    pub surfaces: Option<Vec<Surface>>,
     #[ts(optional, as = "Option<f64>")]
     pub frame_rate: Option<FrameRate>,
     #[ts(optional)]
@@ -27,6 +30,6 @@ pub struct RoutingRequest {
 
 impl RoutingRequest {
     pub fn request(self) -> RouteRequest {
-        RouteRequest { routes: self.routes, frame_rate: self.frame_rate, mes: self.mes, adjust: self.adjust.unwrap_or(false), restart: self.restart.unwrap_or(false), revision: self.revision.map(RoutingRevision) }
+        RouteRequest { routes: self.routes, surfaces: self.surfaces, frame_rate: self.frame_rate, mes: self.mes, adjust: self.adjust.unwrap_or(false), restart: self.restart.unwrap_or(false), revision: self.revision.map(RoutingRevision) }
     }
 }

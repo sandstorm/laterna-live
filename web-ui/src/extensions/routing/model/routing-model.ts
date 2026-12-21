@@ -6,8 +6,9 @@ import { outputKey, type OutputRoute, type Source } from "./outputs/output.ts";
 import { changesOf } from "./plan/changes.ts";
 import { appliedPlan, asApplied, followShow } from "./plan/applied.ts";
 import { livePart } from "./plan/drastic.ts";
-import { addMe, changeMe, findMe, isSizeWaiting, removeMe } from "./plan/mes.ts";
+import { addMe, changeMe, isSizeWaiting, removeMe } from "./plan/mes.ts";
 import { addOutput, changeOutput, findOutput, freeWindowId, from, removeOutput, reorderOutputs, withFrameRate, type Plan } from "./plan/plan.ts";
+import { addSurface, changeSurface, findSurface, freeSurfaceId, freeSurfaceName, putOnSource, putOnSurface, removeSurface, surfaceOfKey, type SurfaceInput } from "./plan/surfaces.ts";
 import { AdjustmentSender } from "./adjustment-sender.ts";
 
 /** How the show is asked and told; a promise fails when it is not reachable. */
@@ -31,7 +32,7 @@ interface Edits {
   readonly undo: readonly UndoStep[];
 }
 
-const NOTHING: Plan = { mes: [], routes: [], frameRate: 0 };
+const NOTHING: Plan = { mes: [], surfaces: [], routes: [], frameRate: 0 };
 const MOST_STEPS = 50;
 /** How long failed outputs get to open before they are looked at (ms). */
 const RETRY_MS = 1500;
@@ -90,7 +91,7 @@ export class RoutingModel {
   get isRetrying(): boolean {
     return this.#retrying;
   }
-  /** The output (its key) that the next source tapped goes to. */
+  /** The output or surface (its key, `surfaceKey`) that the next source tapped goes to. */
   get selected(): string | null {
     return this.#selected;
   }
@@ -111,7 +112,9 @@ export class RoutingModel {
   get message(): string {
     if (this.#said || !this.#info) return this.#said;
     const selected = findOutput(this.#draft, this.#selected);
-    if (selected) return `now tap the feed for ${titleOf(selected, this.#info).name}`;
+    if (selected) return `now tap a feed or a surface for ${titleOf(selected, this.#info).name}`;
+    const surface = findSurface(this.#draft, surfaceOfKey(this.#selected));
+    if (surface) return `now tap the feed for “${surface.name}”`;
     const last = this.#undo.at(-1);
     // (what waits is said beside Apply)
     if (last) return this.waiting.length ? "" : last.what;
@@ -180,16 +183,42 @@ export class RoutingModel {
     await this.refresh();
   }
 
-  /** Chooses the output that the next source goes to; the chosen one again: none. */
+  /** Chooses the output or surface (`surfaceKey`) that the next source goes to; the chosen one again: none. */
   toggleSelected(key: string): void {
     this.#edit(this.#draft, this.#selected === key ? null : key);
   }
 
-  /** The chosen output shows `source`. */
+  /** The chosen output shows `source`, off any surface; or the chosen surface takes it in, with all its outputs. */
   routeTo(source: Source): void {
+    const surface = findSurface(this.#draft, surfaceOfKey(this.#selected));
+    if (surface && !source.multiview) return this.#edit(changeSurface(this.#draft, surface.id, { me: source.me, feed: source.feed }));
+    if (surface) return this.say("a surface shows an ME's feed");
     const output = findOutput(this.#draft, this.#selected);
-    if (!output) return this.say("first tap an output (or its “route” button), then the feed");
-    this.#edit(changeOutput(this.#draft, outputKey(output), from(source)));
+    if (!output) return this.say("first tap “route” at an output or a surface, then the feed");
+    this.#edit(putOnSource(this.#draft, outputKey(output), from(source)));
+  }
+
+  /** The chosen output goes onto the surface. */
+  routeToSurface(id: number): void {
+    const output = findOutput(this.#draft, this.#selected);
+    if (output) this.#edit(putOnSurface(this.#draft, outputKey(output), id));
+  }
+
+  /** A new surface, on `input` at once. */
+  addSurface(input: SurfaceInput): void {
+    const id = freeSurfaceId([this.#applied, this.#draft]);
+    this.#edit(addSurface(this.#draft, { id, name: freeSurfaceName(this.#draft), ...input }));
+  }
+
+  renameSurface(id: number, name: string): void {
+    const surface = findSurface(this.#draft, id);
+    if (surface && name && name !== surface.name) this.#edit(changeSurface(this.#draft, id, { name }));
+    else this.redraw();
+  }
+
+  /** Its outputs stay on its feed, and show all of the picture. */
+  removeSurface(id: number): void {
+    this.#edit(removeSurface(this.#draft, id));
   }
 
   /** A new output: on, fading with FTB, and chosen. */
@@ -221,15 +250,9 @@ export class RoutingModel {
     this.#edit(changeOutput(this.#draft, key, settings), this.#selected);
   }
 
-  /** These outputs show these sections of their ME's picture (null: all of it). */
+  /** These outputs show these sections of their ME's picture (null: all of it): one change. */
   setSections(sections: ReadonlyMap<string, Section | null>): void {
     this.#edit(withSections(this.#draft, sections));
-  }
-
-  /** The surface of `me` gets another size, and its outputs these sections of it: one change. */
-  arrange(me: string, size: Pick<MeEdit, "width" | "height">, sections: ReadonlyMap<string, Section>): void {
-    const now = findMe(this.#draft, me);
-    if (now) this.#edit(withSections(changeMe(this.#draft, me, { ...now, ...size }), sections));
   }
 
   addMe(me: MeEdit): void {
@@ -295,7 +318,7 @@ export class RoutingModel {
   before(route: OutputRoute): OutputRoute | null {
     const was = this.undoPlan && findOutput(this.undoPlan, outputKey(route));
     if (!was?.open) return null;
-    return !route.open || was.me !== route.me || was.feed !== route.feed ? was : null;
+    return !route.open || was.me !== route.me || was.feed !== route.feed || was.surface !== route.surface ? was : null;
   }
 
   /** An output's brightness or section while it is dragged, in effect at once; a section only when its
@@ -402,10 +425,10 @@ export class RoutingModel {
     if (!answer.ok) this.say(`not applied: ${answer.error}`);
   }
 
-  #request({ routes, frameRate, mes }: Plan): RoutingRequest {
+  #request({ routes, surfaces, frameRate, mes }: Plan): RoutingRequest {
     const isSameRate = frameRate === this.#applied.frameRate;
     const revision = this.#revision === undefined ? {} : { revision: this.#revision };
-    return { routes: [...routes], ...(isSameRate ? {} : { frameRate }), ...(sameJson(mes, this.#applied.mes) ? {} : { mes: [...mes] }), ...revision };
+    return { routes: [...routes], surfaces: [...surfaces], ...(isSameRate ? {} : { frameRate }), ...(sameJson(mes, this.#applied.mes) ? {} : { mes: [...mes] }), ...revision };
   }
 
   #deliver(request: RoutingRequest): Promise<RoutingReply> {

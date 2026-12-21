@@ -47,7 +47,7 @@ fn start_show(gl: &OffscreenGlContext, show: Show, mes: Vec<MeSpec>) -> (Switche
 
 /// Headless, the multiview in window 1.
 fn config(mes: Vec<MeSpec>, startup: Startup) -> Config {
-    Config { mes, reference: None, frame_rate: FrameRate::per_second(30), vsync: false, transition_rate: TransitionRate::from_secs(0.2), automix: None, startup, editor_reload: EditorReload::PreviewOnly, multiview: vec![Route::floating_multiview(WindowId(1))], window_mode: WindowMode::Headless, measure: None }
+    Config { mes, reference: None, frame_rate: FrameRate::per_second(30), vsync: false, transition_rate: TransitionRate::from_secs(0.2), automix: None, startup, editor_reload: EditorReload::PreviewOnly, multiview: vec![Route::floating_multiview(WindowId(1))], surfaces: vec![], window_mode: WindowMode::Headless, measure: None }
 }
 
 /// Recording outputs, timelines in memory.
@@ -57,7 +57,7 @@ fn ports(gl: &OffscreenGlContext, config: Option<Arc<MemoryConfig>>, windows: Ar
 
 /// ... whose multiview is in window 1.
 pub(super) fn start_with_windows(gl: &OffscreenGlContext, show: Show, mes: Vec<MeSpec>, windows: Arc<dyn WindowsPort>) -> (Switcher, Arc<MemoryConfig>) {
-    let saved = Arc::new(MemoryConfig::new(ShowConfig { mes: mes.clone(), groups: show.catalog.groups().to_vec(), frame_rate: None, reference: None, multiview: vec![Route::floating_multiview(WindowId(1))], keep_display_mode: false }));
+    let saved = Arc::new(MemoryConfig::new(ShowConfig { mes: mes.clone(), groups: show.catalog.groups().to_vec(), frame_rate: None, reference: None, multiview: vec![Route::floating_multiview(WindowId(1))], surfaces: vec![], keep_display_mode: false }));
     let switcher = Switcher::start(config(mes, Startup::Fresh), show, ports(gl, Some(saved.clone()), windows)).unwrap();
     switcher.handle().send(Command::Show(ShowCommand::SetMode { mode: ShowMode::Setup }));
     (switcher, saved)

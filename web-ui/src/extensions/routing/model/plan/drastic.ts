@@ -1,14 +1,16 @@
-import type { MeEdit } from "../../../../generated/index.ts";
+import type { MeEdit, Surface } from "../../../../generated/index.ts";
 import { sameJson } from "../../../../core/json/json.ts";
 import { filledDisplay, outputKey, type OutputRoute } from "../outputs/output.ts";
 import { findMe, isSizeWaiting } from "./mes.ts";
 import { findOutput, type Plan } from "./plan.ts";
+import { findSurface } from "./surfaces.ts";
 
 /**
  * What of `wanted` can be done while the show runs. The rest waits for Apply, as the show or an ME starts again for it: another
  * frame rate, other MEs, a DeckLink connector used, no longer used or in another mode, a full screen window on another display.
  * (The same rule as laterna-core's `Drastic`; the show refuses such a change that comes without Apply.) With an ME waits what
- * was made for it: the sections on its new size, the outputs of a new one; the outputs of a removed one go on until then.
+ * was made for it: the sections on its new size, the surfaces and outputs of a new one; the outputs of a removed one go on until
+ * then. Surfaces are never waited for themselves: another input or name is live.
  */
 export function livePart(applied: Plan, wanted: Plan): Plan {
   const routes: readonly OutputRoute[] = wanted.routes.flatMap((route) => {
@@ -18,7 +20,20 @@ export function livePart(applied: Plan, wanted: Plan): Plan {
   });
   const isGoing = (route: OutputRoute) => connector(route) !== null || goesWithItsMe(wanted, route);
   const stillUsed = applied.routes.filter((route) => !findOutput(wanted, outputKey(route)) && isGoing(route));
-  return { mes: applied.mes, routes: stillUsed.reduce((sofar, route) => inItsPlace(applied, sofar, route), routes), frameRate: applied.frameRate };
+  const live = stillUsed.reduce((sofar, route) => inItsPlace(applied, sofar, route), routes);
+  return { mes: applied.mes, surfaces: liveSurfaces(applied, wanted, live), routes: live, frameRate: applied.frameRate };
+}
+
+/** The surfaces of `wanted` on the MEs as they are now: one on a new ME waits (as it is now, if it is there); one that is to go
+ *  stays while an output that goes on is on it. */
+function liveSurfaces(applied: Plan, wanted: Plan, routes: readonly OutputRoute[]): Surface[] {
+  const now = wanted.surfaces.flatMap((surface) => {
+    const me = findMe(wanted, surface.me);
+    if (me?.was === null) return findSurface(applied, surface.id) ?? [];
+    return [{ ...surface, me: me?.was ?? surface.me }];
+  });
+  const stillUsed = applied.surfaces.filter(({ id }) => !findSurface({ surfaces: now }, id) && routes.some((route) => route.surface === id));
+  return [...now, ...stillUsed];
 }
 
 /** `routes` with `route`, after the output it comes after in `applied`. */
@@ -46,7 +61,7 @@ function oneChanged(now: readonly MeEdit[], wanted: readonly MeEdit[]): string |
 function withMesNow(applied: Plan, wanted: Plan, was: OutputRoute | undefined, route: OutputRoute): OutputRoute | null {
   if (route.multiview) return route;
   const me = findMe(wanted, route.me);
-  if (me && me.was === null) return was ? { ...route, me: was.me, feed: was.feed, multiview: was.multiview, section: was.section } : null;
+  if (me && me.was === null) return was ? { ...route, me: was.me, feed: was.feed, multiview: was.multiview, surface: was.surface, section: was.section } : null;
   const section = isSizeWaiting(applied, wanted, route.me) ? was?.section : route.section;
   return { ...route, me: me?.was ?? route.me, section };
 }

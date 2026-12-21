@@ -75,6 +75,7 @@ fn run_show(root: PathBuf, config: Option<Arc<dyn ConfigStore>>, f: &SwitcherArg
             startup: flags.startup,
             editor_reload: f.editor_reload,
             multiview: show_config.multiview,
+            surfaces: show_config.surfaces,
             window_mode: window_mode(f),
             measure,
         },
@@ -155,7 +156,7 @@ fn folder_show(folder: &Path, f: &SwitcherArgs) -> Result<ShowConfig, String> {
     }
     let group = Group { name: name.clone(), folder: folder.to_path_buf(), auto_restart: None };
     let me = MeSpec { name: MeName(name), config: MeConfig::from_flags(&flags)?, routes };
-    Ok(ShowConfig { mes: vec![me], groups: vec![group], frame_rate: None, reference: None, multiview: vec![multiview], keep_display_mode: false })
+    Ok(ShowConfig { mes: vec![me], groups: vec![group], frame_rate: None, reference: None, multiview: vec![multiview], surfaces: vec![], keep_display_mode: false })
 }
 
 /// A folder ME's settings and outputs as show.json writes them (read by MeConfig::from_flags and route::from_flags).

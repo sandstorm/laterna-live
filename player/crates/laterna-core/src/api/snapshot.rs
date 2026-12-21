@@ -22,6 +22,7 @@ use crate::ports::SourceKind;
 use crate::show::catalog::Scene;
 use crate::show::config::{Group, MeName, ShowMes};
 use crate::show::route::Route;
+use crate::show::surface::Surface;
 use crate::show::settings::{AutoRestart, EditorReload, ShowMode, WindowMode};
 use crate::show::state::{BeatSettings, PerFrame, ShowState, Values};
 
@@ -187,6 +188,8 @@ pub struct OutputsView {
     pub routes: Vec<Route>,
     /// ... and which one it is
     pub revision: RoutingRevision,
+    /// the surfaces of the routing in effect
+    pub surfaces: Vec<Surface>,
     pub multiview: MultiviewView,
     /// the displays connected now, as show.json counts them
     pub displays: Vec<String>,

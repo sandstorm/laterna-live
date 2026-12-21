@@ -15,6 +15,7 @@ use laterna_core::api::command::MeEdit;
 use laterna_core::ports::ConfigStore;
 use laterna_core::show::config::{MeName, NewGroup, ShowConfig, ShowMes};
 use laterna_core::show::route::Route;
+use laterna_core::show::surface::Surface;
 use laterna_core::FrameRate;
 
 /// `<dir>/show.json`.
@@ -44,11 +45,11 @@ impl ConfigStore for ShowJson {
     fn mes(&self) -> Option<ShowMes> {
         write::mes_summary(&self.file())
     }
-    fn save_routes(&self, routes: &[Route]) -> Result<(), String> {
-        write::save_routes(&self.file(), routes)
+    fn save_routes(&self, routes: &[Route], surfaces: &[Surface]) -> Result<(), String> {
+        write::save_routes(&self.file(), routes, surfaces)
     }
-    fn save_for_restart(&self, routes: &[Route], frame_rate: Option<FrameRate>, mes: Option<&[MeEdit]>) -> Result<Vec<(MeName, MeName)>, String> {
-        write::save_for_restart(&self.file(), routes, frame_rate, mes)
+    fn save_for_restart(&self, routes: &[Route], surfaces: &[Surface], frame_rate: Option<FrameRate>, mes: Option<&[MeEdit]>) -> Result<Vec<(MeName, MeName)>, String> {
+        write::save_for_restart(&self.file(), routes, surfaces, frame_rate, mes)
     }
     fn add_group(&self, group: &NewGroup) -> Result<(), String> {
         write::save_group(&self.file(), group)

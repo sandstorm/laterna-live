@@ -39,7 +39,7 @@ impl Desk {
 
     /// A routing request: refused, carried out while the show runs, or saved for a new start of the show, or of one ME, if it
     /// needs one and that is asked for.
-    fn route_request(&mut self, id: RequestId, mut request: RouteRequest) {
+    fn route_request(&mut self, id: RequestId, request: RouteRequest) {
         let refused = |e: String| RouteAnswer { error: Some(e), ..Default::default() };
         if self.routing.setup.running() {
             return record(&self.answers, |a| a.with_route(id, refused(SETUP_RUNS.into())));
@@ -51,6 +51,7 @@ impl Desk {
         if request.revision.is_some_and(|revision| revision != self.routing_revision) {
             return record(&self.answers, |a| a.with_route(id, RouteAnswer { stale: true, ..refused(CHANGED_ELSEWHERE.into()) }));
         }
+        let mut request = routing::resolved(request, &self.routing.surfaces.lock());
         let mes = self.mes_now();
         request.mes = request.mes.filter(|asked| *asked != mes);
         let drastic = match routing::check(&request, &self.routing.mes(), &now, self.clock.frame_rate(), self.operator.displays.len()) {
@@ -76,15 +77,15 @@ impl Desk {
                 if let Some(rate) = request.frame_rate {
                     self.set_show_frame_rate(rate);
                 }
-                self.apply_routes(Some(id), request.routes);
+                self.apply_request(id, request);
             }
-            (None, _) => self.apply_routes(Some(id), request.routes),
+            (None, _) => self.apply_request(id, request),
         }
     }
 
     /// The show starts again with this routing, frame rate and MEs, once they are saved.
     fn start_again(&self, id: RequestId, request: &RouteRequest, drastic: Drastic, config: &dyn ConfigStore) {
-        let answer = match config.save_for_restart(&request.routes, request.frame_rate, request.mes.as_deref()) {
+        let answer = match config.save_for_restart(&request.routes, request.surfaces.as_deref().unwrap_or_default(), request.frame_rate, request.mes.as_deref()) {
             Ok(renamed) => {
                 self.show.state.rename_mes(&renamed);
                 log::info!("{} changes: the show starts again", drastic.name());
@@ -99,9 +100,17 @@ impl Desk {
     /// ME `me` starts again with its new settings, then the new routing is applied to all; or all is as before.
     fn restart_me(&mut self, id: RequestId, me: usize, request: RouteRequest, config: &dyn ConfigStore) {
         match self.change_me(me, &request, config) {
-            Ok(()) => self.apply_routes(Some(id), request.routes),
+            Ok(()) => self.apply_request(id, request),
             Err(e) => record(&self.answers, |a| a.with_route(id, RouteAnswer { error: Some(e), ..Default::default() })),
         }
+    }
+
+    /// The routes and surfaces of `request` (checked) from now on.
+    fn apply_request(&mut self, id: RequestId, request: RouteRequest) {
+        if let Some(surfaces) = request.surfaces {
+            *self.routing.surfaces.lock() = surfaces;
+        }
+        self.apply_routes(Some(id), request.routes);
     }
 
     /// These routes (checked) from now on: in the snapshot at once, applied on a thread of its own (it waits for every

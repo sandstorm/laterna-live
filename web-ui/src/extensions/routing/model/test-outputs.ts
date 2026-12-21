@@ -12,6 +12,7 @@ export function testOutputs(more: Partial<Outputs> = {}): Outputs {
   return {
     mes: [{ name: "STAGE", size: [1920, 1080], dsks: 2 }, { name: "LED", size: [768, 256], dsks: 0 }],
     routes,
+    surfaces: [],
     windowMode: "windows",
     displays: ["LED wall", "Beamer"],
     frameRate: 50,

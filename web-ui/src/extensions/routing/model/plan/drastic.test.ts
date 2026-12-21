@@ -6,6 +6,7 @@ import { newMe } from "../mes/me-edits.ts";
 import { livePart, startsAlone } from "./drastic.ts";
 import { addMe, changeMe, findMe, removeMe } from "./mes.ts";
 import { addOutput, changeOutput, findOutput, removeOutput, type Plan } from "./plan.ts";
+import { addSurface, changeSurface, putOnSurface } from "./surfaces.ts";
 
 const CARD = "decklink:1";
 const plan = fullScreenOn(appliedPlan(testOutputs()), 1, 0);
@@ -74,13 +75,25 @@ describe("the MEs wait for Apply", () => {
   });
 
   it("the sections on another size, not those on the same", () => {
-    const placed = changeOutput(plan, LED, { section });
-    expect(livePart(plan, placed)).toEqual(placed);
-    waits(changeOutput(changeMe(plan, "LED", { ...led, width: 1536 }), LED, { section })).toEqual(plan);
+    const onWall = putOnSurface(addSurface(plan, { id: 1, name: "Wall", me: "LED", feed: "clean" }), LED, 1);
+    const placed = changeOutput(onWall, LED, { section });
+    expect(livePart(onWall, placed)).toEqual(placed);
+    waits(changeOutput(changeMe(onWall, "LED", { ...led, width: 1536 }), LED, { section }), onWall).toEqual(onWall);
     const renamed = changeMe(placed, "LED", { ...led, name: "WALL" });
-    expect(livePart(plan, renamed), "the size stays: live, on the name it has now").toEqual(placed);
+    expect(livePart(onWall, renamed), "the size stays: live, on the name it has now").toEqual(placed);
     const back = changeOutput(changeMe(placed, "LED", { ...led, width: 1536 }), LED, { section: undefined });
     waits(back, placed).toEqual(placed);
+  });
+
+  it("surfaces never: a new one, another feed or name is live; one on a new ME waits with it", () => {
+    const wall = addSurface(plan, { id: 1, name: "Wall", me: "LED", feed: "clean" });
+    expect(livePart(plan, wall)).toEqual(wall);
+    const onWall = putOnSurface(wall, LED, 1);
+    const other = changeSurface(onWall, 1, { name: "Floor", me: "STAGE", feed: "program" });
+    expect(livePart(onWall, other)).toEqual(other);
+    const more = addMe(onWall, newMe(plan.mes));
+    waits(changeSurface(more, 1, { me: "ME 3" }), onWall).toEqual(onWall);
+    waits(addSurface(more, { id: 2, name: "New", me: "ME 3", feed: "program" }), onWall).toEqual(onWall);
   });
 });
 

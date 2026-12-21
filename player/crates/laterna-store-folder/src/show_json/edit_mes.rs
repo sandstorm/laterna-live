@@ -1,4 +1,4 @@
-//! `edit_mes`: show.json with the MEs asked for. What else an ME has stays; its outputs and the reference
+//! `edit_mes`: show.json with the MEs asked for. What else an ME has stays; its outputs, its surfaces and the reference
 //! follow a new name; those of a removed ME go.
 
 use serde_json::{json, Map, Value};
@@ -32,6 +32,7 @@ pub(super) fn edit_mes(show: &Value, mes: &Value) -> Result<(Value, Vec<(MeName,
     let mut edited = show.clone();
     edited["mes"] = Value::Array(new_mes);
     follow_outputs(&mut edited, &old_mes, &renamings);
+    follow_surfaces(&mut edited, &renamings);
     follow_reference(&mut edited, &renamings);
     let renamed = renamings.into_iter().filter_map(|r| r.was.filter(|was| *was != r.name).map(|was| (MeName(was), MeName(r.name)))).collect();
     Ok((edited, renamed))
@@ -97,6 +98,18 @@ fn follow_outputs(show: &mut Value, old_mes: &[Value], renamings: &[Renaming]) {
     });
 }
 
+/// The surfaces on their ME's new name; those of a removed ME go.
+fn follow_surfaces(show: &mut Value, renamings: &[Renaming]) {
+    let Some(surfaces) = show["surfaces"].as_array_mut() else { return };
+    surfaces.retain_mut(|surface| match surface["me"].as_str().and_then(|me| new_name(renamings, me)) {
+        Some(name) => {
+            surface["me"] = json!(name);
+            true
+        }
+        None => false,
+    });
+}
+
 /// The reference on its ME's new name; gone with its ME.
 fn follow_reference(show: &mut Value, renamings: &[Renaming]) {
     let Some(me) = show["reference"].as_str().filter(|c| *c != "internal").map(String::from) else { return };
@@ -117,7 +130,8 @@ pub(super) mod tests {
     pub(in crate::show_json) fn me_show() -> Value {
         json!({"reference": "STAGE", "groups": [{"folder": "g"}], "mes": [
             {"name": "STAGE", "width": 1920, "height": 1080, "dsks": 2}, {"name": "LED", "width": 768, "height": 256}],
-            "outputs": [{"window": {"id": 1, "display": 1, "fullScreen": true}, "me": "STAGE"}, {"window": {"id": 2}, "multiview": true}, {"decklink": "2:1080p50:fill", "me": "STAGE"}, {"syphon": "wall", "me": "LED"}]})
+            "outputs": [{"window": {"id": 1, "display": 1, "fullScreen": true}, "me": "STAGE"}, {"window": {"id": 2}, "multiview": true}, {"decklink": "2:1080p50:fill", "me": "STAGE"}, {"syphon": "wall", "me": "LED"}],
+            "surfaces": [{"id": 1, "name": "Stage", "me": "STAGE"}, {"id": 2, "name": "Wall", "me": "LED", "feed": "clean"}]})
     }
 
     #[test]
@@ -128,6 +142,7 @@ pub(super) mod tests {
         assert_eq!(v["mes"][1], json!({"name": "WALL", "width": 512, "height": 512, "dsks": 0, "frameRate": 25}));
         assert_eq!(v["outputs"], json!([{"window": {"id": 1, "display": 1, "fullScreen": true}, "me": "MAIN"}, {"window": {"id": 2}, "multiview": true}, {"decklink": "2:1080p50:fill", "me": "MAIN"}]), "LED's went with it");
         assert_eq!((v["reference"].as_str(), renamed), (Some("MAIN"), vec![(MeName::from("STAGE"), MeName::from("MAIN"))]));
+        assert_eq!(v["surfaces"], json!([{"id": 1, "name": "Stage", "me": "MAIN"}]), "LED's went with it");
         parse(Path::new("/x"), v).unwrap();
         let (v, _) = edit_mes(&me_show(), &json!([{"was": "LED", "name": "LED", "width": 768, "height": 256}])).unwrap();
         assert!(v.get("reference").is_none(), "its ME is gone");

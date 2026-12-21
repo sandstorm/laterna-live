@@ -1,8 +1,11 @@
 import { Disposable } from "../../core/disposable/disposable.ts";
+import type { Show } from "../../core/show/show.ts";
 import { html } from "../../hosts/dom/dom.ts";
 import { Board } from "./board/board.ts";
 import type { CrucialChanges } from "./dialogs/crucial-changes.ts";
 import type { RoutingModel } from "./model/routing-model.ts";
+import { ArrangeDialog } from "./surfaces/arrange-dialog.ts";
+import { programPicture } from "./surfaces/program-picture.ts";
 import type { TestImage } from "./test-image.ts";
 import { Wizard } from "./wizard/wizard.ts";
 import "./routing.css";
@@ -10,21 +13,31 @@ import "./routing.css";
 /** How often it looks at what changes by itself (ms). */
 const REFRESH_MS = 2000;
 
-/** The screen: the board. */
+/** The screen: the board; a surface is arranged in a dialog over it. */
 export class RoutingScreen {
   readonly #model: RoutingModel;
   readonly #wizard: Wizard;
   readonly #board: Board;
+  readonly #arrange: ArrangeDialog;
   readonly element = html`<section class="routing"></section>`;
   readonly #subscriptions: Disposable;
   #timer: ReturnType<typeof setInterval> | undefined;
 
-  constructor(model: RoutingModel, { testImage, changes }: { testImage: TestImage; changes: CrucialChanges }) {
+  /** `dialogs`: where the dialogs are put. */
+  constructor(model: RoutingModel, show: Show, { testImage, changes, dialogs }: { testImage: TestImage; changes: CrucialChanges; dialogs: HTMLElement }) {
     this.#model = model;
     this.#wizard = new Wizard(model, this.element);
-    this.#board = new Board({ model, testImage, changes, openWizard: () => this.#wizard.open() });
+    this.#arrange = new ArrangeDialog(model, show, { testImage, host: dialogs });
+    this.#board = new Board({
+      model,
+      testImage,
+      changes,
+      openWizard: () => this.#wizard.open(),
+      arrange: (surface) => this.#arrange.open(surface),
+      programPicture: (me) => programPicture(show, model.draft, me),
+    });
     this.element.append(this.#board.element);
-    this.#subscriptions = Disposable.from(this.#board, model.onDidChange(() => this.#draw()));
+    this.#subscriptions = Disposable.from(this.#board, this.#arrange, model.onDidChange(() => this.#draw()), show.onDidChange(["live"], () => this.#board.draw()));
     this.#draw();
   }
 
@@ -41,6 +54,7 @@ export class RoutingScreen {
     clearInterval(this.#timer);
     this.#timer = undefined;
     this.#wizard.leave();
+    this.#arrange.close();
   }
 
   dispose(): void {

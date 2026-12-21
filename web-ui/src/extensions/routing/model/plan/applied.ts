@@ -1,13 +1,14 @@
-import type { Outputs } from "../../../../generated/index.ts";
+import type { Outputs, Surface } from "../../../../generated/index.ts";
 import { sameJson } from "../../../../core/json/json.ts";
 import { currentMes } from "../mes/me-edits.ts";
 import { asShown, outputKey, type OutputRoute } from "../outputs/output.ts";
 import { findMe, onNamesOf } from "./mes.ts";
 import { findOutput, type Plan } from "./plan.ts";
+import { findSurface, normalized } from "./surfaces.ts";
 
 /** The routing as the show has it. */
 export function appliedPlan(info: Outputs): Plan {
-  return { mes: currentMes(info), routes: info.routes.map(asShown), frameRate: info.frameRate };
+  return { mes: currentMes(info), surfaces: info.surfaces, routes: info.routes.map(asShown), frameRate: info.frameRate };
 }
 
 /** `plan` once the show has it: its MEs are those of the show. */
@@ -29,17 +30,33 @@ export function followShow(plan: Plan, before: Plan, now: Plan): Plan {
     return was || !(route.multiview || findMe(plan, route.me)) ? [] : [route];
   });
   const isNew = (route: OutputRoute) => !findOutput(before, outputKey(route)) && !findOutput(now, outputKey(route));
+  const surfaces = followSurfaces(plan, old, shown);
   return {
     mes: plan.mes,
-    routes: [...kept, ...plan.routes.filter(isNew)],
+    surfaces,
+    routes: normalized([...kept, ...plan.routes.filter(isNew)], surfaces),
     frameRate: plan.frameRate === before.frameRate ? now.frameRate : plan.frameRate,
   };
 }
 
+/** The surfaces as `followShow` has them: what `plan` changes stays, the rest follows the show. */
+function followSurfaces(plan: Plan, before: Plan, now: Plan): Surface[] {
+  const kept = now.surfaces.flatMap((surface) => {
+    const [was, planned] = [findSurface(before, surface.id), findSurface(plan, surface.id)];
+    if (planned) return [was ? followed(planned, was, surface) : planned];
+    return was || !findMe(plan, surface.me) ? [] : [surface];
+  });
+  const isNew = ({ id }: Surface) => !findSurface(before, id) && !findSurface(now, id);
+  return [...kept, ...plan.surfaces.filter(isNew)];
+}
+
 /** `now` with the settings in which `planned` differs from `was`. */
 function followRoute(planned: OutputRoute, was: OutputRoute | undefined, now: OutputRoute): OutputRoute {
-  if (!was) return planned;
-  const settings = Object.keys({ ...was, ...planned }) as (keyof OutputRoute)[];
+  return was ? followed(planned, was, now) : planned;
+}
+
+function followed<T extends object>(planned: T, was: T, now: T): T {
+  const settings = Object.keys({ ...was, ...planned }) as (keyof T)[];
   const changed = settings.filter((setting) => !sameJson(planned[setting], was[setting]));
   return { ...now, ...Object.fromEntries(changed.map((setting) => [setting, planned[setting]])) };
 }

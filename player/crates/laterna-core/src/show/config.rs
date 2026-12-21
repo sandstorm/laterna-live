@@ -9,6 +9,7 @@ use laterna_algo_frametime::FrameRate;
 
 use crate::show::route::{Route, Shown};
 use crate::show::settings::AutoRestart;
+use crate::show::surface::Surface;
 
 /// DSKs an ME can have.
 pub const MAX_DSKS: usize = 8;
@@ -51,6 +52,8 @@ pub struct ShowConfig {
     pub reference: Option<Reference>,
     /// the outputs that show the multiview
     pub multiview: Vec<Route>,
+    /// the surfaces the outputs may be on (`surface`)
+    pub surfaces: Vec<Surface>,
     /// true leaves the display of a full screen window as it is set (default, macOS: full HD at the show's frame
     /// rate while the window is open)
     pub keep_display_mode: bool,

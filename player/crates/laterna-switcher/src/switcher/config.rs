@@ -7,6 +7,7 @@ use laterna_core::ports::{ConfigStore, OutputFactory, TimelineStore, Windows};
 use laterna_core::show::automix::Automix;
 use laterna_core::show::config::{MeName, MeSpec, Reference};
 use laterna_core::show::route::Route;
+use laterna_core::show::surface::Surface;
 use laterna_core::show::settings::{EditorReload, Startup, TransitionRate, WindowMode};
 
 use crate::clock::FrameRate;
@@ -33,6 +34,8 @@ pub struct Config {
     pub editor_reload: EditorReload,
     /// the multiview's outputs
     pub multiview: Vec<Route>,
+    /// the surfaces the outputs are on
+    pub surfaces: Vec<Surface>,
     /// with windows, or without
     pub window_mode: WindowMode,
     /// every scene on air in turn, measured (`measure`); the operator's ME commands are ignored while it runs

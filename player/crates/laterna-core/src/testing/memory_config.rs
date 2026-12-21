@@ -7,11 +7,13 @@ use crate::api::command::MeEdit;
 use crate::ports::ConfigStore;
 use crate::show::config::{Group, MeConfig, MeName, MeSpec, NewGroup, ShowConfig, ShowMe, ShowMes};
 use crate::show::route::Route;
+use crate::show::surface::Surface;
 
 /// What a `MemoryConfig` was given to save.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Saved {
     pub routes: Option<Vec<Route>>,
+    pub surfaces: Option<Vec<Surface>>,
     /// the frame rate of the last `save_for_restart`
     pub frame_rate: Option<FrameRate>,
     /// the MEs of the last `save_for_restart` that had some
@@ -46,19 +48,22 @@ impl ConfigStore for MemoryConfig {
         let mes = config.mes.iter().map(|me| ShowMe { name: me.name.0.clone(), dsks: me.config.dsks, frame_rate: me.config.frame_rate }).collect();
         Some(ShowMes { frame_rate: config.frame_rate, mes })
     }
-    fn save_routes(&self, routes: &[Route]) -> Result<(), String> {
-        self.saved.lock().routes = Some(routes.to_vec());
-        self.config.lock().route(routes);
+    fn save_routes(&self, routes: &[Route], surfaces: &[Surface]) -> Result<(), String> {
+        let mut saved = self.saved.lock();
+        (saved.routes, saved.surfaces) = (Some(routes.to_vec()), Some(surfaces.to_vec()));
+        let mut config = self.config.lock();
+        config.route(routes);
+        config.surfaces = surfaces.to_vec();
         Ok(())
     }
-    fn save_for_restart(&self, routes: &[Route], frame_rate: Option<FrameRate>, mes: Option<&[MeEdit]>) -> Result<Vec<(MeName, MeName)>, String> {
+    fn save_for_restart(&self, routes: &[Route], surfaces: &[Surface], frame_rate: Option<FrameRate>, mes: Option<&[MeEdit]>) -> Result<Vec<(MeName, MeName)>, String> {
         let before = self.config.lock().clone();
         if let Some(mes) = mes {
             let edited = mes.iter().map(|me| edited_me(me, &before.mes)).collect::<Result<_, _>>()?;
             self.config.lock().mes = edited;
             self.saved.lock().mes = Some(mes.to_vec());
         }
-        self.save_routes(routes)?;
+        self.save_routes(routes, surfaces)?;
         if let Some(frame_rate) = frame_rate {
             self.saved.lock().frame_rate = Some(frame_rate);
             self.config.lock().frame_rate = Some(frame_rate);

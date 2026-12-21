@@ -9,6 +9,7 @@ use laterna_core::ports::ConfigStore;
 use laterna_core::show::config::MeName;
 use laterna_core::show::restart::Drastic;
 use laterna_core::show::route::{self, Route};
+use laterna_core::show::surface::{self, Surface};
 use parking_lot::Mutex;
 
 use crate::clock::FrameRate;
@@ -21,6 +22,8 @@ pub struct Routing {
     pub presenters: Vec<Presenter>,
     /// the routing in effect (as last asked for)
     pub routes: Mutex<Vec<Route>>,
+    /// the surfaces its routes are on
+    pub surfaces: Mutex<Vec<Surface>>,
     /// held while a routing is applied: one after the other
     pub applying: Mutex<()>,
     /// where it is saved, if anywhere
@@ -44,7 +47,9 @@ pub fn check(request: &RouteRequest, mes: &[MeName], now: &[Route], rate: FrameR
         return Err("the show's frame rate is 1 to 240".into());
     }
     let asked = request.mes.as_ref().map(|mes| mes.iter().map(|me| me.name.clone()).collect::<Vec<_>>());
-    route::check(&request.routes, asked.as_deref().unwrap_or(mes))?;
+    let mes = asked.as_deref().unwrap_or(mes);
+    route::check(&request.routes, mes)?;
+    surface::check(request.surfaces.as_deref().unwrap_or_default(), &request.routes, mes)?;
     let fills = |route: &Route| route.sink.window().filter(|_| route.open).and_then(|window| window.fills());
     for route in &request.routes {
         let Some(display) = fills(route).filter(|display| display.0 >= displays) else { continue };
@@ -56,11 +61,17 @@ pub fn check(request: &RouteRequest, mes: &[MeName], now: &[Route], rate: FrameR
     Ok(Drastic::first(now, rate, &request.routes, request.frame_rate).or(asked.map(|_| Drastic::Mes)))
 }
 
+/// `request` with the surfaces it is for (`now`: those in effect, where it names none), its routes as they have them.
+pub fn resolved(mut request: RouteRequest, now: &[Surface]) -> RouteRequest {
+    let surfaces = request.surfaces.take().unwrap_or_else(|| now.to_vec());
+    RouteRequest { routes: surface::normalized(request.routes, &surfaces), surfaces: Some(surfaces), ..request }
+}
+
 /// The routes `now` with the trims and sections of `asked`.
 pub fn adjusted(now: &[Route], asked: &[Route]) -> Vec<Route> {
     let adjust = |route: &Route| match asked.iter().find(|asked| asked.sink.is(&route.sink)) {
-        // (the multiview has no section)
-        Some(asked) => Route { trim: asked.trim, section: asked.section.filter(|_| route.me().is_some()), ..route.clone() },
+        // (only an output on a surface has a section)
+        Some(asked) => Route { trim: asked.trim, section: asked.section.filter(|_| route.surface.is_some()), ..route.clone() },
         None => route.clone(),
     };
     now.iter().map(adjust).collect()
@@ -75,9 +86,11 @@ pub fn on_new_names(routes: &[Route], renamed: &[(MeName, MeName)]) -> Vec<Route
     routes.iter().map(follow).collect()
 }
 
-/// These routes from now on, applied to the running show and saved.
+/// These routes from now on, on the surfaces there are, applied to the running show and saved.
 pub fn put_routes(routing: &Routing, routes: Vec<Route>) -> RouteAnswer {
-    if let Err(e) = route::check(&routes, &routing.mes()) {
+    let surfaces = routing.surfaces.lock().clone();
+    let routes = surface::normalized(routes, &surfaces);
+    if let Err(e) = route::check(&routes, &routing.mes()).and_then(|_| surface::check(&surfaces, &routes, &routing.mes())) {
         return RouteAnswer { error: Some(e), ..Default::default() };
     }
     *routing.routes.lock() = routes;
@@ -88,9 +101,9 @@ pub fn put_routes(routing: &Routing, routes: Vec<Route>) -> RouteAnswer {
 /// error the outputs that opened run.
 pub fn apply(routing: &Routing) -> RouteAnswer {
     let _one_at_a_time = routing.applying.lock();
-    let routes = routing.routes.lock().clone();
+    let (routes, surfaces) = (routing.routes.lock().clone(), routing.surfaces.lock().clone());
     let applied = outputs::apply_routes(&routing.presenters, &routes);
-    let saved = routing.config.as_ref().map_or(Ok(false), |config| config.save_routes(&routes).map(|_| true));
+    let saved = routing.config.as_ref().map_or(Ok(false), |config| config.save_routes(&routes, &surfaces).map(|_| true));
     match (applied, saved) {
         (Ok(()), Ok(saved)) => RouteAnswer { saved, ..Default::default() },
         (Err(e), _) | (_, Err(e)) => RouteAnswer { error: Some(e), partly: true, ..Default::default() },
@@ -106,6 +119,7 @@ pub mod tests {
     use laterna_core::show::output_window::{OutputWindow, WindowId};
     use laterna_core::show::route::Sink;
     use laterna_core::show::section::Section;
+    use laterna_core::show::surface::SurfaceId;
     use laterna_core::show::settings::FullScreen;
     use laterna_core::testing::MemoryConfig;
 
@@ -115,7 +129,7 @@ pub mod tests {
     /// The routing of one ME whose outputs are reached through `tx`.
     pub fn routing_with(me: &str, tx: Sender<OutputsCmd>) -> Routing {
         let presenters = vec![Presenter { me: Some(me.into()), commands: tx }];
-        Routing { presenters, routes: Default::default(), applying: Default::default(), config: None, wizard: None, setup: Default::default() }
+        Routing { presenters, routes: Default::default(), surfaces: Default::default(), applying: Default::default(), config: None, wizard: None, setup: Default::default() }
     }
 
     fn full_screen(id: u32, display: usize) -> Route {
@@ -148,9 +162,26 @@ pub mod tests {
         assert_eq!(on_new_names(&on("A"), &[("A".into(), "WALL".into())]), on("WALL"));
     }
 
+    /// A request's routes follow its surfaces, or those there are where it names none; a surface that is not there is refused.
+    #[test]
+    fn routes_follow_the_surfaces_asked_for() {
+        use laterna_core::show::route::{Feed, Shown};
+        use laterna_core::show::surface::Surface;
+        let surface = |feed| Surface { id: SurfaceId(1), name: "Wall".into(), me: "A".into(), feed };
+        let on = Route { surface: Some(SurfaceId(1)), section: Some(Section::whole((64, 18))), ..full_screen(1, 0) };
+        let plain = Route { section: Some(Section::whole((64, 18))), ..full_screen(2, 1) };
+        let asked = |surfaces| RouteRequest { routes: vec![on.clone(), plain.clone()], surfaces, ..Default::default() };
+        let clean = resolved(asked(Some(vec![surface(Feed::Clean)])), &[]);
+        assert_eq!((&clean.routes[0].shows, clean.routes[1].section), (&Shown::Me { me: "A".into(), feed: Feed::Clean, ftb: true }, None));
+        assert_eq!(resolved(asked(None), &[surface(Feed::Dsks)]).routes[0].shows, Shown::Me { me: "A".into(), feed: Feed::Dsks, ftb: true });
+        let check = |request: RouteRequest| check(&request, &["A".into()], &[], FrameRate::per_second(50), 2);
+        assert!(check(resolved(asked(None), &[])).unwrap_err().contains("no surface 1"));
+        assert_eq!(check(clean), Ok(None), "another feed for a surface is live");
+    }
+
     #[test]
     fn what_is_dragged_changes_nothing_else() {
-        let now = [full_screen(1, 0), full_screen(2, 1)];
+        let now = [full_screen(1, 0), Route { surface: Some(SurfaceId(1)), ..full_screen(2, 1) }];
         let section = Some(Section::whole((640, 360)));
         let asked = [Route { trim: 0.5, section, ..full_screen(2, 0) }];
         assert_eq!(adjusted(&now, &asked), [now[0].clone(), Route { trim: 0.5, section, ..now[1].clone() }]);
@@ -168,7 +199,7 @@ pub mod tests {
             }
         });
         let mut routing = routing_with("A", tx);
-        let config = Arc::new(MemoryConfig::new(ShowConfig { mes: vec![], groups: vec![], frame_rate: None, reference: None, multiview: vec![], keep_display_mode: false }));
+        let config = Arc::new(MemoryConfig::new(ShowConfig { mes: vec![], groups: vec![], frame_rate: None, reference: None, multiview: vec![], surfaces: vec![], keep_display_mode: false }));
         routing.config = Some(config.clone());
         let routes = vec![Route::program(Sink::Syphon("x".into()), "A"), Route::floating_multiview(WindowId(1))];
         assert_eq!(put_routes(&routing, routes.clone()), RouteAnswer { saved: true, ..Default::default() });

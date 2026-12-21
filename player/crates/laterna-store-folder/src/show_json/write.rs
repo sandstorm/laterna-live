@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use laterna_core::api::command::MeEdit;
 use laterna_core::show::config::{MeName, NewGroup, ShowMes};
 use laterna_core::show::route::{Route, Shown};
+use laterna_core::show::surface::Surface;
 use laterna_core::FrameRate;
 use serde_json::{json, Value};
 
@@ -42,18 +43,18 @@ pub(super) fn take_back(file: &Path) -> Result<bool, String> {
 }
 
 /// Writes the routing.
-pub(super) fn save_routes(file: &Path, routes: &[Route]) -> Result<(), String> {
+pub(super) fn save_routes(file: &Path, routes: &[Route], surfaces: &[Surface]) -> Result<(), String> {
     let mut show = read_json(file)?;
-    put_routes(&mut show, routes);
+    put_routes(&mut show, routes, surfaces);
     write_json(file, &show)
 }
 
 /// Writes the routing, the frame rate and the MEs (None: as they are) at once, if the show would start; the file before is
 /// kept as show.json.before. Returns the renamed MEs (old, new).
-pub(super) fn save_for_restart(file: &Path, routes: &[Route], frame_rate: Option<FrameRate>, mes: Option<&[MeEdit]>) -> Result<Vec<(MeName, MeName)>, String> {
+pub(super) fn save_for_restart(file: &Path, routes: &[Route], surfaces: &[Surface], frame_rate: Option<FrameRate>, mes: Option<&[MeEdit]>) -> Result<Vec<(MeName, MeName)>, String> {
     let show = read_json(file)?;
     let (mut show, renamed) = mes.map_or(Ok((show.clone(), vec![])), |mes| edit_mes(&show, &json!(mes)))?;
-    put_routes(&mut show, routes);
+    put_routes(&mut show, routes, surfaces);
     if let Some(frame_rate) = frame_rate {
         // (a whole number as one, 50, else as people write it, 59.94)
         show["frameRate"] = json!(frame_rate);
@@ -62,8 +63,8 @@ pub(super) fn save_for_restart(file: &Path, routes: &[Route], frame_rate: Option
     Ok(renamed)
 }
 
-/// The routing as "outputs", the multiview's among them; none of those: `"multiview": false`.
-fn put_routes(show: &mut Value, routes: &[Route]) {
+/// The routing as "outputs", the multiview's among them (none of those: `"multiview": false`), and its "surfaces" (none: left out).
+fn put_routes(show: &mut Value, routes: &[Route], surfaces: &[Surface]) {
     let mut outputs = serde_json::to_value(routes).unwrap_or_default();
     for output in outputs.as_array_mut().into_iter().flatten().filter_map(|output| output.as_object_mut()) {
         if output.contains_key("multiview") {
@@ -71,6 +72,11 @@ fn put_routes(show: &mut Value, routes: &[Route]) {
         }
     }
     show["outputs"] = outputs;
+    if surfaces.is_empty() {
+        show.as_object_mut().and_then(|show| show.remove("surfaces"));
+    } else {
+        show["surfaces"] = json!(surfaces);
+    }
     if routes.iter().any(|route| route.shows == Shown::Multiview) {
         show.as_object_mut().and_then(|show| show.remove("multiview"));
     } else {
@@ -115,9 +121,9 @@ mod tests {
     fn show_json_written() {
         let (_dir, file) = file_with(&me_show().to_string());
         let routes = [route(json!({"syphon": "wall", "me": "LED"})), Route::multiview(Sink::DeckLink("1:1080p50:fill".into()))];
-        save_for_restart(&file, &routes, Some(FrameRate::new(60000, 1001)), None).unwrap();
+        save_for_restart(&file, &routes, &[], Some(FrameRate::new(60000, 1001)), None).unwrap();
         assert_eq!(read_json(&file).unwrap()["frameRate"], json!(59.94), "as people write it");
-        save_for_restart(&file, &routes, Some(FrameRate::per_second(25)), None).unwrap();
+        save_for_restart(&file, &routes, &[], Some(FrameRate::per_second(25)), None).unwrap();
         let v = read_json(&file).unwrap();
         assert_eq!((v["frameRate"].clone(), v["outputs"].as_array().unwrap().len(), v["reference"].clone()), (json!(25), 2, json!("STAGE")));
         let multiview = json!({"decklink": "1:1080p50:fill", "multiview": true});
@@ -130,13 +136,15 @@ mod tests {
         let (_dir, file) = file_with(&me_show().to_string());
         let before = read_json(&file).unwrap();
         let wall: Vec<MeEdit> = serde_json::from_value(json!([{"was": "LED", "name": "WALL", "width": 1024, "height": 256}])).unwrap();
-        let on = |me: &str| [route(json!({"syphon": "wall", "me": me, "section": {"x": 512, "y": 128, "width": 1024, "height": 256, "angle": 0}}))];
-        assert!(save_for_restart(&file, &on("LED"), None, Some(&wall)).unwrap_err().contains("no ME"), "it has another name then");
+        let on = |me: &str| [route(json!({"syphon": "wall", "me": me, "surface": 1, "section": {"x": 512, "y": 128, "width": 1024, "height": 256, "angle": 0}}))];
+        let surface = |me: &str| [serde_json::from_value::<Surface>(json!({"id": 1, "name": "Wall", "me": me})).unwrap()];
+        assert!(save_for_restart(&file, &on("LED"), &surface("LED"), None, Some(&wall)).unwrap_err().contains("no ME"), "it has another name then");
         assert_eq!(read_json(&file).unwrap(), before, "nothing of it is written");
-        let renamed = save_for_restart(&file, &on("WALL"), Some(FrameRate::per_second(25)), Some(&wall)).unwrap();
+        let renamed = save_for_restart(&file, &on("WALL"), &surface("WALL"), Some(FrameRate::per_second(25)), Some(&wall)).unwrap();
         assert_eq!(renamed, [(MeName::from("LED"), MeName::from("WALL"))]);
         let v = read_json(&file).unwrap();
         assert_eq!((&v["mes"][0]["width"], &v["outputs"][0]["me"], &v["outputs"][0]["section"]["width"], &v["frameRate"]), (&json!(1024), &json!("WALL"), &json!(1024.0), &json!(25)));
+        assert_eq!(v["surfaces"], json!([{"id": 1, "name": "Wall", "me": "WALL", "feed": "program"}]));
         assert!(take_back(&file).unwrap());
         assert_eq!(read_json(&file).unwrap(), before);
         assert!(!take_back(&file).unwrap());
@@ -147,9 +155,9 @@ mod tests {
     fn saved_for_a_restart() {
         let (_dir, file) = file_with(&me_show().to_string());
         let before = read_json(&file).unwrap();
-        assert!(save_for_restart(&file, &[route(json!({"syphon": "x", "me": "NOPE"}))], None, None).unwrap_err().contains("no ME"));
+        assert!(save_for_restart(&file, &[route(json!({"syphon": "x", "me": "NOPE"}))], &[], None, None).unwrap_err().contains("no ME"));
         assert_eq!(read_json(&file).unwrap(), before);
-        save_for_restart(&file, &[], Some(FrameRate::per_second(25)), None).unwrap();
+        save_for_restart(&file, &[], &[], Some(FrameRate::per_second(25)), None).unwrap();
         assert_eq!(read_json(&file).unwrap()["frameRate"], json!(25));
         assert!(take_back(&file).unwrap());
         assert!(read_json(&file).unwrap().get("frameRate").is_none());
@@ -172,7 +180,7 @@ mod tests {
     fn routing_saved_in_show_json() {
         let (dir, file) = file_with(r#"{"mes": [{"name": "KEY", "width": 1920, "window": {"display": 1}}], "groups": [{"folder": "k"}], "multiview": {}, "alwaysOnTop": true, "x": 1}"#);
         let saved = |routes: &[Route]| {
-            save_routes(&file, routes).unwrap();
+            save_routes(&file, routes, &[]).unwrap();
             assert_eq!(crate::show_json::parse::read(dir.path()).unwrap().routes(), routes, "read as saved");
             read_json(&file).unwrap()
         };
@@ -183,5 +191,21 @@ mod tests {
         assert_eq!(v, json!({"mes": [{"name": "KEY", "width": 1920}], "groups": [{"folder": "k"}], "x": 1, "outputs": [beamer, window, multiview]}));
         assert_eq!(saved(&[])["multiview"], json!(false), "none: said, or the show would get one again");
         assert!(saved(&[Route::floating_multiview(WindowId(1))]).get("multiview").is_none());
+    }
+
+    /// The surfaces are written beside the outputs, and read as written; none: left out.
+    #[test]
+    fn surfaces_saved_in_show_json() {
+        let (dir, file) = file_with(&me_show().to_string());
+        let wall: Surface = serde_json::from_value(json!({"id": 4, "name": "Wall", "me": "LED", "feed": "clean"})).unwrap();
+        let section = json!({"x": 384.0, "y": 128.0, "width": 768.0, "height": 256.0, "angle": 0.0});
+        let routes = [route(json!({"syphon": "plain", "me": "STAGE"})), route(json!({"syphon": "wall", "me": "LED", "feed": "clean", "ftb": true, "section": section, "surface": 4}))];
+        save_routes(&file, &routes, std::slice::from_ref(&wall)).unwrap();
+        let v = read_json(&file).unwrap();
+        assert_eq!((&v["surfaces"], &v["outputs"][1]["surface"]), (&json!([{"id": 4, "name": "Wall", "me": "LED", "feed": "clean"}]), &json!(4)));
+        let read = crate::show_json::parse::read(dir.path()).unwrap();
+        assert_eq!((read.routes(), read.surfaces), (routes.to_vec(), vec![wall]));
+        save_routes(&file, &routes[..1], &[]).unwrap();
+        assert!(read_json(&file).unwrap().get("surfaces").is_none());
     }
 }

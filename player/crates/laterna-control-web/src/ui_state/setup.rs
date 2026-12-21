@@ -4,6 +4,7 @@
 use laterna_core::api::snapshot::Snapshot;
 use laterna_core::api::wizard::{WizardEnd, WizardQuestion};
 use laterna_core::show::route::Route;
+use laterna_core::show::surface::Surface;
 use laterna_core::show::settings::WindowMode;
 use laterna_core::FrameRate;
 use laterna_core::show::config::{MeName, ShowMes};
@@ -18,6 +19,8 @@ pub struct Outputs {
     pub mes: Vec<SetupMe>,
     /// the routing in effect
     pub routes: Vec<Route>,
+    /// the surfaces its outputs are on
+    pub surfaces: Vec<Surface>,
     /// with windows, or started without
     pub window_mode: WindowMode,
     /// the displays connected now
@@ -91,6 +94,7 @@ pub fn outputs(snapshot: &Snapshot, devices: Vec<Device>, syphon: bool, saves: b
     Outputs {
         mes: snapshot.mes.iter().map(|me| SetupMe { name: me.name.clone(), size: me.size, dsks: me.view.dsks.len() }).collect(),
         routes: snapshot.outputs.routes.clone(),
+        surfaces: snapshot.outputs.surfaces.clone(),
         window_mode: snapshot.window_mode,
         displays: snapshot.outputs.displays.clone(),
         frame_rate: snapshot.outputs.frame_rate,

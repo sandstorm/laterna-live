@@ -6,6 +6,7 @@ import type { OutputSize } from "./OutputSize.ts";
 import type { Route } from "./Route.ts";
 import type { SetupMe } from "./SetupMe.ts";
 import type { ShowMes } from "./ShowMes.ts";
+import type { Surface } from "./Surface.ts";
 import type { WindowMode } from "./WindowMode.ts";
 
 export type Outputs = { mes: Array<SetupMe>, 
@@ -13,6 +14,10 @@ export type Outputs = { mes: Array<SetupMe>,
  * the routing in effect
  */
 routes: Array<Route>, 
+/**
+ * the surfaces its outputs are on
+ */
+surfaces: Array<Surface>, 
 /**
  * with windows, or started without
  */

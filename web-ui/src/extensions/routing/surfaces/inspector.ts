@@ -4,7 +4,7 @@ import type { ShownSection } from "./shown-section.ts";
 import "./inspector.css";
 
 export interface InspectorOptions {
-  /** One step to undo; null: no section, the output shows all of the surface. */
+  /** One step to undo; null: no section, the output shows all of the picture. */
   onSet(key: string, section: Section | null): void;
 }
 
@@ -39,7 +39,7 @@ export class Inspector {
         <button class="inspector__button" onclick=${() => set(turnedTo(section, section.angle - 90))}>↺ 90°</button>
         <button class="inspector__button" onclick=${() => set(turnedTo(section, section.angle + 90))}>↻ 90°</button>
         <button class="inspector__button" onclick=${() => set({ ...section, ...display })}>1:1 pixels</button>
-        <button class="inspector__button" disabled=${!hasSection} onclick=${() => this.#options.onSet(key, null)}>Whole surface</button>
+        <button class="inspector__button" disabled=${!hasSection} onclick=${() => this.#options.onSet(key, null)}>Whole picture</button>
       </div>`,
       html`<p class=${classes("inspector__note", scale < 0.99 && "inspector__note--warning")}>${sharpness(scale)}</p>`,
     ];

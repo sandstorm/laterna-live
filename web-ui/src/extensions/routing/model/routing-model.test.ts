@@ -4,6 +4,7 @@ import { MULTIVIEW, outputKey } from "./outputs/output.ts";
 import { newMe } from "./mes/me-edits.ts";
 import { findMe } from "./plan/mes.ts";
 import { findOutput } from "./plan/plan.ts";
+import { surfaceKey } from "./plan/surfaces.ts";
 import { LOADED_AGAIN, RoutingModel } from "./routing-model.ts";
 import { testOutputs } from "./test-outputs.ts";
 
@@ -29,6 +30,16 @@ beforeEach(async () => {
 
 const settled = () => vi.waitFor(() => expect(model.isSending).toBe(false));
 const draftOf = (key: string) => findOutput(model.draft, key);
+
+/** A new surface on `input` with the output `key` on it, at the show: its number. */
+async function onSurface(key: string, input = { me: "LED", feed: "clean" }): Promise<number> {
+  model.addSurface(input);
+  const id = model.draft.surfaces.at(-1)!.id;
+  model.toggleSelected(key);
+  model.routeToSurface(id);
+  await settled();
+  return id;
+}
 
 describe("an edit", () => {
   it("goes to the show at once, and can be undone", async () => {
@@ -148,15 +159,19 @@ describe("the MEs", () => {
   const section = { x: 512, y: 128, width: 1024, height: 256, angle: 0 };
   const led = () => findMe(model.draft, "LED")!;
 
-  it("wait, with the sections made for another size, and go as one", async () => {
-    model.arrange("LED", { width: 1024, height: 256 }, new Map([[LED, section]]));
-    expect([draftOf(LED)!.section, model.waiting, sent, model.undoSteps]).toEqual([section, ["LED: 768×256 → 1024×256", "Syphon “Laterna”: the whole picture → 1024×256 at 512, 128"], [], 1]);
+  it("wait, with the sections made for another size, and go as one, their surfaces along", async () => {
+    await onSurface(LED);
+    const before = sent.length;
+    model.changeMe("LED", { ...led(), width: 1024 });
+    model.setSections(new Map([[LED, section]]));
+    expect([draftOf(LED)!.section, model.waiting, sent.length]).toEqual([section, ["LED: 768×256 → 1024×256", "Syphon “Laterna”: the whole picture → 1024×256 at 512, 128"], before]);
     model.changeMe("LED", { ...led(), name: "WALL" });
     model.addMe(newMe(model.draft.mes));
-    expect(sent).toEqual([]);
+    expect(sent).toHaveLength(before);
     reply = async () => ({ ok: true, restarts: true });
     await model.apply();
-    expect(sent).toMatchObject([{ restart: true, mes: [{ was: "STAGE" }, { was: "LED", name: "WALL", width: 1024 }, { was: null, name: "ME 3" }], routes: [{ me: "STAGE" }, {}, { me: "WALL", section }] }]);
+    const mes = [{ was: "STAGE" }, { was: "LED", name: "WALL", width: 1024 }, { was: null, name: "ME 3" }];
+    expect(sent.at(-1)).toMatchObject({ restart: true, mes, surfaces: [{ id: 1, me: "WALL" }], routes: [{ me: "STAGE" }, {}, { me: "WALL", section, surface: 1 }] });
     expect(model.waiting).toEqual([]);
   });
 
@@ -168,22 +183,27 @@ describe("the MEs", () => {
     expect([sent[0].mes, draftOf(LED)!.me, model.waiting]).toEqual([undefined, "WALL", ["LED: LED → WALL"]]);
   });
 
-  it("are undone and discarded without a word to the show", () => {
+  it("are undone and discarded without a word to the show", async () => {
     model.removeMe("LED");
     expect([draftOf(LED), model.waiting.length]).toEqual([undefined, 2]);
     model.undo();
     expect([draftOf(LED)!.me, model.waiting]).toEqual(["LED", []]);
-    model.arrange("LED", { width: 1024, height: 256 }, new Map([[LED, section]]));
+    await onSurface(LED);
+    const before = sent.length;
+    model.changeMe("LED", { ...led(), width: 1024 });
+    model.setSections(new Map([[LED, section]]));
     model.discard();
-    expect([led().width, draftOf(LED)!.section, model.waiting, sent]).toEqual([768, undefined, [], []]);
+    expect([led().width, draftOf(LED)!.section, model.waiting, sent.length]).toEqual([768, undefined, [], before]);
   });
 
   it("a section dragged on a size that waits, waits too; it is one step to undo", async () => {
+    await onSurface(LED);
+    const [before, steps] = [sent.length, model.undoSteps];
     model.changeMe("LED", { ...led(), width: 1024 });
     model.adjust(LED, { section });
     model.adjust(LED, { section: { ...section, x: 600 } });
     model.endAdjust();
-    expect([sent, draftOf(LED)!.section!.x, findOutput(model.applied, LED)!.section, model.undoSteps]).toEqual([[], 600, undefined, 2]);
+    expect([sent.length, draftOf(LED)!.section!.x, findOutput(model.applied, LED)!.section, model.undoSteps - steps]).toEqual([before, 600, undefined, 2]);
     model.adjust(LED, { trim: 0.5 });
     model.endAdjust();
     expect(sent.at(-1), "its brightness does not").toMatchObject({ adjust: true, routes: [{}, {}, { trim: 0.5 }] });
@@ -209,9 +229,9 @@ describe("the MEs", () => {
 describe("routing by two taps", () => {
   it("gives the chosen output the feed", async () => {
     model.routeTo({ me: "LED", feed: "clean" });
-    expect([model.message, sent.length]).toEqual(["first tap an output (or its “route” button), then the feed", 0]);
+    expect([model.message, sent.length]).toEqual(["first tap “route” at an output or a surface, then the feed", 0]);
     model.toggleSelected(CARD);
-    expect(model.message).toBe("now tap the feed for DeckLink 1");
+    expect(model.message).toBe("now tap a feed or a surface for DeckLink 1");
     model.routeTo({ me: "LED", feed: "clean" });
     await settled();
     expect([draftOf(CARD)!.me, model.selected, model.before(draftOf(CARD)!)?.me]).toEqual(["LED", null, "STAGE"]);
@@ -241,6 +261,7 @@ it("a brightness drag is one step to undo, and not sent for every value", async 
 
 it("sections go to the show, one step to undo", async () => {
   const section = { x: 960, y: 540, width: 1920, height: 1080, angle: 12.5 };
+  await onSurface(CARD, { me: "STAGE", feed: "dsks" });
   model.adjust(CARD, { section });
   model.endAdjust();
   expect(sent.at(-1)).toMatchObject({ adjust: true, routes: [{}, { section }, {}] });
@@ -276,5 +297,70 @@ describe("looking again", () => {
     info = testOutputs({ run: 2, mes: [{ name: "NEW", size: [16, 16], dsks: 0 }] });
     await model.refresh();
     expect(model.info!.mes[0].name).toBe("NEW");
+  });
+});
+
+describe("surfaces", () => {
+  const LED = "syphon:Laterna";
+  const section = { x: 384, y: 128, width: 768, height: 256, angle: 0 };
+
+  it("a new one has the feed it is given, an output tapped onto it that feed", async () => {
+    const id = await onSurface(CARD, { me: "LED", feed: "program" });
+    expect(model.draft.surfaces).toEqual([{ id, name: "Surface 1", me: "LED", feed: "program" }]);
+    expect(draftOf(CARD)).toMatchObject({ me: "LED", feed: "program", surface: id });
+    expect(sent.at(-1)!.surfaces).toEqual(model.draft.surfaces);
+    expect([model.message, model.waiting]).toEqual(["DeckLink 1: STAGE DSKS → surface “Surface 1”", []]);
+  });
+
+  it("another feed for it moves all its outputs, while the show runs", async () => {
+    const id = await onSurface(CARD);
+    model.toggleSelected(WINDOW);
+    model.routeToSurface(id);
+    await settled();
+    model.toggleSelected(surfaceKey(id));
+    expect(model.message).toBe("now tap the feed for “Surface 1”");
+    model.routeTo({ me: "STAGE", feed: "clean" });
+    await settled();
+    expect([draftOf(CARD)!.feed, draftOf(WINDOW)!.me, draftOf(WINDOW)!.feed, model.waiting]).toEqual(["clean", "STAGE", "clean", []]);
+    expect(model.message).toBe("Surface “Surface 1”: LED CLEAN → STAGE CLEAN");
+    expect(sent.at(-1)).toMatchObject({ surfaces: [{ id, me: "STAGE", feed: "clean" }], routes: [{ me: "STAGE", feed: "clean" }, { me: "STAGE", feed: "clean" }, {}] });
+  });
+
+  it("removed, its outputs stay on its feed and show all of the picture", async () => {
+    const id = await onSurface(LED);
+    model.setSections(new Map([[LED, section]]));
+    model.removeSurface(id);
+    await settled();
+    expect([model.draft.surfaces, draftOf(LED)!.surface, draftOf(LED)!.section, draftOf(LED)!.feed]).toEqual([[], undefined, undefined, "clean"]);
+    expect(model.message.split(" · ")).toEqual(["Surface “Surface 1”: removed", "Syphon “Laterna”: surface “Surface 1” (no FTB) → LED CLEAN (no FTB), 768×256 at 384, 128 → the whole picture"]);
+  });
+
+  it("an output tapped onto a feed leaves its surface, and its section", async () => {
+    await onSurface(LED);
+    model.setSections(new Map([[LED, section]]));
+    model.toggleSelected(LED);
+    model.routeTo({ me: "STAGE", feed: "program" });
+    await settled();
+    expect(draftOf(LED)).toMatchObject({ me: "STAGE", feed: "program", surface: undefined, section: undefined });
+  });
+
+  it("go with their ME, and follow its name", async () => {
+    await onSurface(LED);
+    model.changeMe("LED", { ...findMe(model.draft, "LED")!, name: "WALL" });
+    expect([model.draft.surfaces[0].me, model.waiting]).toEqual(["WALL", ["LED: LED → WALL"]]);
+    model.removeMe("WALL");
+    expect(model.draft.surfaces).toEqual([]);
+  });
+
+  it("another device's new surface is taken in, what is edited here stays", async () => {
+    const id = await onSurface(LED);
+    model.renameSurface(id, "Wall");
+    await settled();
+    model.setFrameRate(25);
+    const floor = { id: 2, name: "Floor", me: "STAGE", feed: "program" };
+    info = testOutputs({ surfaces: [...model.applied.surfaces, floor], routes: model.applied.routes.map((route) => (outputKey(route) === WINDOW ? { ...route, surface: 2 } : route)) });
+    await model.refresh();
+    expect(model.draft.surfaces.map(({ name }) => name)).toEqual(["Wall", "Floor"]);
+    expect([draftOf(WINDOW)!.surface, model.draft.frameRate]).toEqual([2, 25]);
   });
 });

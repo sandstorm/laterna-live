@@ -13,6 +13,7 @@ use serde::{Deserialize, Serialize};
 use crate::api::answer::RequestId;
 use crate::api::wizard::WizardAnswer;
 use crate::show::route::Route;
+use crate::show::surface::Surface;
 use crate::show::output_window::WindowId;
 use crate::show::settings::{EditorReload, FullScreen, ShowMode};
 use crate::show::automix::Automix;
@@ -305,6 +306,8 @@ pub enum OutputCommand {
 pub struct RouteRequest {
     /// all outputs from now on, on the names the MEs have then
     pub routes: Vec<Route>,
+    /// the surfaces from now on (None: as they are); the routes on them follow them (`surface::normalized`)
+    pub surfaces: Option<Vec<Surface>>,
     /// the show's frame rate from now on (None: as it is)
     pub frame_rate: Option<FrameRate>,
     /// the show's MEs from now on (None: as they are)

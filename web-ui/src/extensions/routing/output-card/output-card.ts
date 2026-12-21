@@ -8,7 +8,9 @@ import { ownTitle, sourceName, titleOf } from "../model/outputs/names.ts";
 import { outputKey, type OutputRoute } from "../model/outputs/output.ts";
 import { findOutput, sameRoute } from "../model/plan/plan.ts";
 import type { RoutingModel } from "../model/routing-model.ts";
+import { findSurface } from "../model/plan/surfaces.ts";
 import { sourceColor } from "../sources/source-color.ts";
+import { outputColor } from "../surfaces/sections-of.ts";
 import { deckLinkMenus } from "./decklink-menus.ts";
 import { trimControl } from "./trim-control.ts";
 import { windowMenus } from "./window-menus.ts";
@@ -23,8 +25,8 @@ interface CardOf {
   readonly order: OutputOrder;
 }
 
-/** An output's card: its grip, what it shows, IDENTIFY, remove, ON / OFF, whether it is down, its settings, its brightness. A tap on it
- *  chooses it: the next feed tapped goes to it. */
+/** An output's card: its grip, what it shows (a feed or a surface), IDENTIFY, remove, ON / OFF, whether it is down, its settings, its
+ *  brightness. A tap on it chooses it: the next feed or surface tapped goes to it. */
 export function outputCard(context: BoardContext, { info, route, order }: CardOf): HTMLElement {
   const { model } = context;
   const key = outputKey(route);
@@ -34,11 +36,12 @@ export function outputCard(context: BoardContext, { info, route, order }: CardOf
     "output-card",
     model.selected === key && "output-card--chosen",
     !route.open && "output-card--off",
-    (!was || !sameRoute(was, route)) && "output-card--changed",
+    isChanged(was, route) && "output-card--changed",
     down && "output-card--down",
     order.dragged === key && "output-card--dragged",
   );
-  return html`<div class=${look} style=${{ "--source-color": sourceColor(model.draft, route) }} data-output=${key} onclick=${() => model.toggleSelected(key)}>
+  const color = outputColor(model.draft, route) ?? sourceColor(model.draft, route);
+  return html`<div class=${look} style=${{ "--source-color": color }} data-output=${key} onclick=${() => model.toggleSelected(key)}>
     <span class="output-card__grip" title="Drag: order" onpointerdown=${(event: PointerEvent) => order.drag(event, key)} onclick=${notOnTheCard}>≡</span>
     ${head(context, info, route)}
     ${down ? downBox(model, down) : null}
@@ -73,13 +76,23 @@ function head({ model, changes, testImage }: BoardContext, info: Outputs, route:
   return html`<div class="output-card__row">
     <div class="output-card__icon">${icon}</div>
     <div class="output-card__title"><span onclick=${notOnTheCard}>${name}</span><small class="output-card__what">${what}</small></div>
-    <span class="output-card__source"><span class="output-card__dot"></span>${sourceName(route, " · ")}${noFade}</span>
+    <span class="output-card__source"><span class="output-card__dot"></span>${shownBy(model, route)}${noFade}</span>
     <button class="output-card__button" onclick=${act(() => model.toggleSelected(key))}>${model.selected === key ? "tap a feed…" : "route"}</button>
     <button class="output-card__button output-card__button--identify" title=${IDENTIFY_HINT} disabled=${!canIdentify}
       onpointerdown=${identify} onclick=${notOnTheCard} oncontextmenu=${noMenu}>IDENTIFY</button>
     <button class="output-card__button output-card__button--remove" onclick=${act(() => void changes.remove(key))}>✕ remove</button>
     ${canSwitch ? switchButton(!!route.open, act(() => void changes.switch(key, !route.open))) : null}
   </div>`;
+}
+
+function isChanged(was: OutputRoute | undefined, route: OutputRoute): boolean {
+  return !was || !sameRoute(was, route);
+}
+
+/** What it shows: "LED · PROGRAM", or the surface it is on. */
+function shownBy({ draft }: RoutingModel, route: OutputRoute): string {
+  const surface = findSurface(draft, route.surface);
+  return surface ? `surface “${surface.name}”` : sourceName(route, " · ");
 }
 
 const IDENTIFY_HINT = "hold: this output shows a test image with its name, connection, size and frame rate; while all outputs show theirs, it flashes";

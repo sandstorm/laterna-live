@@ -5,6 +5,7 @@ use std::sync::Arc;
 use laterna_core::api::command::{MeCommand, MeEdit, RouteRequest};
 use laterna_core::ports::ConfigStore;
 use laterna_core::show::config::{MeName, MeSpec};
+use laterna_core::show::surface;
 use parking_lot::Mutex;
 
 use crate::me::{self, Cmd, Frames, MeSettings};
@@ -33,7 +34,7 @@ impl Desk {
     /// routing; the others go on. Its outputs are those it had, with the sections asked for (they fit its new size): what else
     /// the routing changes is applied afterwards. If it does not start, the ME, its name and show.json are as before.
     pub(super) fn change_me(&mut self, i: usize, request: &RouteRequest, config: &dyn ConfigStore) -> Result<(), String> {
-        let renamed = config.save_for_restart(&request.routes, request.frame_rate, request.mes.as_deref())?;
+        let renamed = config.save_for_restart(&request.routes, request.surfaces.as_deref().unwrap_or_default(), request.frame_rate, request.mes.as_deref())?;
         let new = match config.read() {
             Ok(saved) => saved.mes[i].clone(),
             Err(e) => {
@@ -43,7 +44,9 @@ impl Desk {
         };
         let (old, routes) = (self.config.mes[i].clone(), self.routing.routes.lock().clone());
         self.show.state.rename_mes(&renamed);
+        let surfaces = self.routing.surfaces.lock().clone();
         *self.routing.routes.lock() = routing::adjusted(&routing::on_new_names(&routes, &renamed), &request.routes);
+        *self.routing.surfaces.lock() = request.surfaces.clone().unwrap_or_else(|| surface::on_new_names(&surfaces, &renamed));
         let name = new.name.clone();
         let started = self.rebuild(i, new);
         if let Err(e) = &started {
@@ -51,6 +54,7 @@ impl Desk {
             let _ = config.take_back();
             self.show.state.rename_mes(&back(&renamed));
             *self.routing.routes.lock() = routes;
+            *self.routing.surfaces.lock() = surfaces;
             self.restore_me(i, old);
         }
         self.show_mes = config.mes();
@@ -118,8 +122,8 @@ impl Desk {
 fn with_presenter(routing: &Routing, i: usize, me: Presenter) -> Routing {
     let mut presenters = routing.presenters.clone();
     presenters[i] = me;
-    let routes = Mutex::new(routing.routes.lock().clone());
-    Routing { presenters, routes, applying: Default::default(), config: routing.config.clone(), wizard: routing.wizard, setup: Default::default() }
+    let (routes, surfaces) = (Mutex::new(routing.routes.lock().clone()), Mutex::new(routing.surfaces.lock().clone()));
+    Routing { presenters, routes, surfaces, applying: Default::default(), config: routing.config.clone(), wizard: routing.wizard, setup: Default::default() }
 }
 
 /// Renamed MEs (old, new) the other way round.

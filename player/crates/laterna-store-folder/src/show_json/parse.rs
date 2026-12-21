@@ -6,11 +6,14 @@
 //!  "mes": [{"name": "LED", "width": 768, "height": 256}, {"name": "VIDEO", "dsks": 2}],
 //!  "outputs": [{"decklink": "0:1080p50:fillkey", "me": "VIDEO", "feed": "dsks", "name": "Beamer"},
 //!              {"window": {"id": 1, "display": 1, "fullScreen": true}, "me": "LED"},
-//!              {"window": {"id": 2, "keepAfloat": true}, "multiview": true}, ...]}
+//!              {"window": {"id": 2, "keepAfloat": true}, "multiview": true},
+//!              {"window": {"id": 3, "display": 2, "fullScreen": true}, "surface": 1, "section": {...}}, ...],
+//!  "surfaces": [{"id": 1, "name": "Wall", "me": "LED", "feed": "program"}]}
 //! ```
 //! Every ME takes any scene of any group. An ME's fields besides its name are its settings (`ME_SETTINGS`);
 //! an output is a `laterna_core::show::route::Route`. A show none of whose outputs shows the multiview gets it in a
-//! window kept afloat, unless it says `"multiview": false`.
+//! window kept afloat, unless it says `"multiview": false`. An output on a surface shows its ME and feed; a section of a file from
+//! before surfaces gets one (`surface::migrated`).
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -18,6 +21,7 @@ use std::path::Path;
 use laterna_core::show::config::{Group, MeConfig, MeName, MeSpec, Reference, ShowConfig};
 use laterna_core::show::route::{self, Route, RouteJson};
 use laterna_core::show::settings::AutoRestart;
+use laterna_core::show::surface::{self, Surface};
 use laterna_core::FrameRate;
 use serde_json::{Map, Value};
 
@@ -40,11 +44,11 @@ pub(super) fn parse(dir: &Path, json: Value) -> Result<ShowConfig, String> {
     let mes = parse_mes(json).map_err(in_file)?;
     let groups = parse_groups(dir, json).map_err(in_file)?;
     let me_names: Vec<MeName> = mes.iter().map(|me| me.name.clone()).collect();
-    let routes = parse_outputs(json, &me_names).map_err(in_file)?;
+    let (routes, surfaces) = parse_outputs(json, &me_names).map_err(in_file)?;
     let frame_rate = parse_frame_rate(json).map_err(in_file)?;
     let reference = parse_reference(json, &me_names).map_err(in_file)?;
     let keep_display_mode = json.get("keepDisplayMode").and_then(|t| t.as_bool()).unwrap_or(false);
-    let mut show = ShowConfig { mes, groups, frame_rate, reference, multiview: vec![], keep_display_mode };
+    let mut show = ShowConfig { mes, groups, frame_rate, reference, multiview: vec![], surfaces, keep_display_mode };
     show.route(&routes);
     Ok(show)
 }
@@ -101,15 +105,22 @@ fn parse_groups(dir: &Path, json: &Value) -> Result<Vec<Group>, String> {
     Ok(groups)
 }
 
-/// "outputs", checked before they go to their MEs: an output naming no ME is an error, not dropped. One without an
+/// "outputs" and "surfaces", checked before they go to their MEs: an output naming no ME is an error, not dropped. One without an
 /// "me" is the only ME's.
-fn parse_outputs(json: &Value, me_names: &[MeName]) -> Result<Vec<Route>, String> {
+fn parse_outputs(json: &Value, me_names: &[MeName]) -> Result<(Vec<Route>, Vec<Surface>), String> {
     let only_me = (me_names.len() == 1).then(|| &me_names[0]);
     let outputs = json.get("outputs").and_then(|o| o.as_array()).into_iter().flatten();
     let read = |output: &Value| serde_json::from_value::<RouteJson>(output.clone()).map_err(|e| format!("output {}: {}", output, e))?.route(only_me);
     let routes = outputs.map(read).collect::<Result<Vec<_>, _>>()?;
+    let surfaces = match json.get("surfaces") {
+        None | Some(Value::Null) => vec![],
+        Some(list) => serde_json::from_value(list.clone()).map_err(|e| format!("surfaces: {}", e))?,
+    };
+    let (routes, surfaces) = surface::migrated(routes, surfaces);
+    surface::check(&surfaces, &routes, me_names)?;
+    let routes = surface::normalized(routes, &surfaces);
     route::check(&routes, me_names)?;
-    Ok(routes)
+    Ok((routes, surfaces))
 }
 
 fn parse_frame_rate(json: &Value) -> Result<Option<FrameRate>, String> {
@@ -170,6 +181,24 @@ mod tests {
         assert_eq!(s.mes[1].config.dsks, Some(3));
         assert_eq!((led.config.frame_rate, s.mes[1].config.frame_rate), (None, Some(FrameRate::new(60000, 1001))));
         assert_eq!((s.mes[0].routes.len(), s.mes[1].routes.len()), (3, 1), "each output on its ME");
+    }
+
+    /// A section from before surfaces gets one; an output on a surface shows its feed, one beside it no section.
+    #[test]
+    fn surfaces_read() {
+        let section = r#""section": {"x": 384, "y": 128, "width": 768, "height": 256}"#;
+        let (_, s) = show(&format!(r#"{{"groups": [{{"folder": "g"}}], "mes": [{{"name": "LED"}}, {{"name": "STAGE"}}],
+            "outputs": [{{"syphon": "a", "me": "LED", {section}}}, {{"syphon": "b", "me": "STAGE", "surface": 7, {section}}}, {{"syphon": "c", "me": "LED"}}],
+            "surfaces": [{{"id": 7, "name": "Floor", "me": "LED", "feed": "clean"}}]}}"#));
+        let s = s.unwrap();
+        let names: Vec<(u32, &str)> = s.surfaces.iter().map(|surface| (surface.id.0, surface.name.as_str())).collect();
+        assert_eq!(names, [(7, "Floor"), (8, "LED")]);
+        let led: Vec<(Option<u32>, bool)> = s.mes[0].routes.iter().map(|route| (route.surface.map(|id| id.0), route.section.is_some())).collect();
+        assert_eq!(led, [(Some(8), true), (Some(7), true), (None, false)], "the surface's ME wins");
+        assert_eq!(s.mes[0].routes[1].shows, laterna_core::show::route::Shown::Me { me: "LED".into(), feed: laterna_core::show::route::Feed::Clean, ftb: true });
+        let wrong = r#"{"groups": [{"folder": "g"}], "mes": [{"name": "LED"}], "outputs": [{"syphon": "a", "surface": 2}]}"#;
+        assert!(err(wrong).contains("no surface 2"));
+        assert!(err(r#"{"groups": [{"folder": "g"}], "mes": [{"name": "LED"}], "surfaces": [{"id": 1, "name": "x", "me": "NOPE"}]}"#).contains("NOPE"));
     }
 
     /// The shapes from before: "buses", a folder per ME, an ME's own "decklink" / "syphon": refused, named.

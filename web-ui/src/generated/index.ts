@@ -120,6 +120,8 @@ export type { SoundView } from "./SoundView.ts";
 export type { SourceKind } from "./SourceKind.ts";
 export type { StageTiming } from "./StageTiming.ts";
 export type { StateParts } from "./StateParts.ts";
+export type { Surface } from "./Surface.ts";
+export type { SurfaceId } from "./SurfaceId.ts";
 export type { SurfaceView } from "./SurfaceView.ts";
 export type { Take } from "./Take.ts";
 export type { TakeLength } from "./TakeLength.ts";

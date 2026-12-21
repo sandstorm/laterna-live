@@ -86,6 +86,7 @@ impl Desk {
         OutputsView {
             routes: routing.routes.lock().clone(),
             revision: self.routing_revision,
+            surfaces: routing.surfaces.lock().clone(),
             multiview: match &self.multiview {
                 Ok(multiview) => multiview.view(),
                 Err(e) => MultiviewView { error: Some(e.clone()), ..Default::default() },
