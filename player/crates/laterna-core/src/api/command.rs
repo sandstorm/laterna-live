@@ -208,6 +208,9 @@ pub enum MeCommand {
     Cut,
     /// preview dissolves over program at the ME's rate, then they swap
     Auto,
+    /// the transition bar (T-bar) stands here: preview is mixed over program as far as it is moved from where it rests; at
+    /// its other end the two swap, and it rests there from then on
+    TransitionBar { position: crate::show::transition_bar::BarPosition },
     /// fade to black (true), or back
     FadeToBlack { on: bool },
     /// the transition rate, ±0.25 s

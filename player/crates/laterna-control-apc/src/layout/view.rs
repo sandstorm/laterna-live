@@ -78,7 +78,18 @@ impl<'a> ApcView<'a> {
                 targets[k] = Some(target);
             }
         }
-        targets[FADERS - 1] = Some(Target::Brightness(self.show.mes[self.me].view.brightness));
+        let me = &self.show.mes[self.me].view;
+        // the last fader: the transition bar, with Shift the brightness
+        targets[FADERS - 1] = Some(match self.half {
+            Half::First => Target::TransitionBar(bar_now(me.bar_rest.get(), me.transition_position)),
+            Half::Second => Target::Brightness(me.brightness),
+        });
         targets
     }
+}
+
+/// Where the transition bar stands: where it rests (0 or 1), or as far as a transition mixes from there.
+fn bar_now(rest: f64, mix: Option<f64>) -> f64 {
+    let mix = mix.unwrap_or(0.0);
+    if rest > 0.5 { 1.0 - mix } else { mix }
 }

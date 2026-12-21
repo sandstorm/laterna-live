@@ -26,8 +26,10 @@ pub struct Me {
     pub size: (i32, i32),
     pub program: Option<OnProgram>,
     pub preview: Option<OnPreview>,
-    /// an AUTO running: how far (0..1); null: none
+    /// an AUTO running or the transition bar moved: how far (0..1); null: none
     pub transition_position: Option<f64>,
+    /// where the transition bar rests (0 or 1): the next transition moves it to the other end
+    pub bar_rest: laterna_core::show::transition_bar::BarPosition,
     /// how long an AUTO takes
     pub transition_rate: TransitionRate,
     pub fade_to_black: FadeToBlack,
@@ -122,6 +124,7 @@ impl Me {
             program: view.program.as_ref().map(|program| OnProgram { scene: program.scene.clone(), render_ms: ms(program.render_time) }),
             preview: view.preview.as_ref().map(|preview| OnPreview { scene: preview.scene.clone(), render_ms: ms(preview.render_time), held: preview.held }),
             transition_position: view.transition_position,
+            bar_rest: view.bar_rest,
             transition_rate: view.transition_rate,
             fade_to_black: view.fade_to_black,
             brightness: view.brightness,

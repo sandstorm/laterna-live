@@ -17,3 +17,4 @@ pub mod section;
 pub mod settings;
 pub mod state;
 pub mod timeline;
+pub mod transition_bar;

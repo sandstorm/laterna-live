@@ -5,6 +5,7 @@ use laterna_core::api::command::{BankId, BeatCommand, Command, DskCommand, DskId
 use laterna_core::api::me_view::{DskView, MeView, OnProgram};
 use laterna_core::api::snapshot::{MeSnapshot, Param, ParamKind, ParamValue, SceneInfo, Snapshot};
 use laterna_core::show::brightness::Brightness;
+use laterna_core::show::transition_bar::BarPosition;
 use laterna_core::show::catalog::Scene;
 use laterna_core::show::state::{Role, SceneLook, ShowState};
 use serde_json::json;
@@ -144,13 +145,19 @@ fn faders_pick_up() {
     // a colour: its hue, caught where it is
     a.fader(2, 0);
     assert_eq!(a.fader(2, 64), [Command::Scene("sh/a".into(), SceneCommand::Hue { name: "tint".into(), pos: 64.0 / 127.0 })]);
-    // the master fader: the ME's brightness (1.0), caught at the top
+    // the last fader: the transition bar, which rests at the bottom: caught there
+    assert!(a.fader(8, 30).is_empty());
+    assert_eq!(a.fader(8, 0), [Command::Me(MeId(0), MeCommand::TransitionBar { position: BarPosition::START })]);
+    // with Shift: the ME's brightness (1.0), caught at the top
+    a.button(Button::Shift, true);
     assert!(a.fader(8, 30).is_empty());
     assert_eq!(a.fader(8, 127), [Command::Me(MeId(0), MeCommand::Brightness { brightness: Brightness::FULL })]);
-    // another SEL scene: its faders let go, the master stays
+    a.button(Button::Shift, false);
+    // another SEL scene: its faders let go, the last one stays the transition bar's
     a.s = selected(Some("sh/b"));
     assert!(a.fader(1, 100).is_empty(), "let go");
-    assert_eq!(a.fader(8, 100).len(), 1, "the brightness fader still holds");
+    assert!(a.fader(8, 100).is_empty(), "it was moved for the brightness: the bar (at the bottom) has to be caught again");
+    assert_eq!(a.fader(8, 0).len(), 1);
 }
 
 /// While Shift is held the pads are the bank's columns 9 to 16, as far as the ME has them.
@@ -174,7 +181,7 @@ fn shift_is_the_second_half_of_the_bank() {
     assert!(a.press(ROW_PVW, 1).is_empty(), "let go: column 2 again");
 }
 
-/// While Shift is held the faders are the scene's sliders 9 to 16; the brightness stays. Only a fader that moved
+/// While Shift is held the faders are the scene's sliders 9 to 16, the last one the brightness. Only a fader that moved
 /// meanwhile has to pick its value up again.
 #[test]
 fn shift_is_the_next_eight_sliders() {
@@ -201,7 +208,7 @@ fn the_controller_view() {
     let a = Apc { s: selected(Some("sh/a")), ..Apc::new() };
     let view = a.l.surface(&a.s, "APC mini mk2 Control").unwrap();
     assert_eq!((view.me.as_str(), view.selected.as_ref().map(SceneId::as_str)), ("LED", Some("sh/a")));
-    assert_eq!((view.faders[1].label.as_str(), view.faders[8].label.as_str()), ("level", "brightness"));
+    assert_eq!((view.faders[1].label.as_str(), view.faders[8].label.as_str()), ("level", "transition"));
     assert!(a.l.surface(&Snapshot::default(), "APC").is_none(), "no ME");
 }
 

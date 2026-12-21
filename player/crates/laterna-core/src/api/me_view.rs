@@ -17,8 +17,10 @@ use crate::show::state::OnAir;
 pub struct MeView {
     pub program: Option<OnProgram>,
     pub preview: Option<OnPreview>,
-    /// an AUTO running: how far, 0..1
+    /// an AUTO running, or the transition bar moved: how far, 0..1
     pub transition_position: Option<f64>,
+    /// where the transition bar rests: the next transition moves it to the other end
+    pub bar_rest: crate::show::transition_bar::BarPosition,
     /// how long an AUTO takes
     pub transition_rate: TransitionRate,
     pub fade_to_black: FadeToBlack,

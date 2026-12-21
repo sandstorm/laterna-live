@@ -21,6 +21,7 @@ impl Me {
             preview: self.program.pvw.as_ref().map(|s| OnPreview { scene: SceneId(s.name.clone()), render_time: s.took(), held: s.held() }),
             loading: self.program.loading.iter().map(|(s, _)| s.name.clone()).collect(),
             transition_position: t.mix(now),
+            bar_rest: t.bar_rest(),
             transition_rate: t.rate(),
             fade_to_black: FadeToBlack { level: t.ftb(), on: t.ftb_on(), rate: t.rate() },
             brightness: self.brightness,

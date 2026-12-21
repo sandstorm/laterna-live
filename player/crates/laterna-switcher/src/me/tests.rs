@@ -169,3 +169,39 @@ fn mes_share_a_source() {
     assert_eq!(rows(&a), (Some(id.clone()), Some(id.clone())), "on air and on preview");
     drop((a, b));
 }
+
+/// The transition bar mixes preview over program as far as it is moved; at its other end the two swap and it rests there, and
+/// moving it back is the next transition.
+#[test]
+fn the_transition_bar() {
+    use laterna_core::show::transition_bar::BarPosition;
+    let _gl = gl::TEST_LOCK.lock();
+    let show = test_show();
+    let scenes: Vec<SceneId> = show.catalog.scenes().iter().filter(|e| !e.name.contains("-lt-")).take(2).map(|e| SceneId(e.id.clone())).collect();
+    let gl = OffscreenGlContext::new(16, 16).unwrap();
+    let settings = MeSettings { transition_rate: Default::default(), automix: None, frame_rate: crate::clock::FrameRate::per_second(30), vsync: false, show: show.for_me(), clock: Default::default(), clock_role: crate::clock::ClockRole::Leader, reader: 0, surfaces: Default::default() };
+    let spec = MeSpec { name: "A".into(), config: MeConfig { width: Some(32), height: Some(18), ..Default::default() }, routes: vec![] };
+    let a = start(spec, gl.share_group(), settings, recording()).unwrap();
+    let bar = |position: f64| a.send(Cmd::Me(MeCommand::TransitionBar { position: BarPosition::new(position) }));
+    let wait_until = |what: &str, done: &dyn Fn(&laterna_core::api::me_view::MeView) -> bool| {
+        let until = Instant::now() + Duration::from_secs(10);
+        while !done(&a.view()) {
+            assert!(Instant::now() < until, "{what}: {:?}", a.view().transition_position);
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    };
+    a.send(Cmd::Me(MeCommand::Cue { scene: scenes[0].clone() }));
+    wait_until("cued", &|v| v.preview.as_ref().is_some_and(|p| p.scene == scenes[0]));
+    bar(0.4);
+    wait_until("mixed", &|v| v.transition_position == Some(0.4));
+    bar(1.0);
+    wait_until("taken", &|v| v.program.as_ref().is_some_and(|p| p.scene == scenes[0]) && v.transition_position.is_none());
+    assert_eq!(a.view().bar_rest, BarPosition::END, "it rests at the top now");
+    a.send(Cmd::Me(MeCommand::Cue { scene: scenes[1].clone() }));
+    wait_until("cued again", &|v| v.preview.as_ref().is_some_and(|p| p.scene == scenes[1]));
+    bar(0.75);
+    wait_until("mixed from the top", &|v| v.transition_position.is_some_and(|mix| (mix - 0.25).abs() < 1e-9));
+    bar(1.0);
+    wait_until("back up: nothing changed", &|v| v.transition_position.is_none());
+    assert!(a.view().program.as_ref().is_some_and(|p| p.scene == scenes[0]));
+}

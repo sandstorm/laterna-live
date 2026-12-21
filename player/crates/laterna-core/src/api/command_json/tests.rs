@@ -33,6 +33,7 @@ fn an_me() {
     same(r#"{"me": 0, "do": "fadeToBlack", "on": true}"#, me(MeCommand::FadeToBlack { on: true }));
     same(r#"{"me": 0, "do": "rateUp"}"#, me(MeCommand::RateUp));
     same(r#"{"me": 0, "do": "brightness", "brightness": 0.5}"#, me(MeCommand::Brightness { brightness: Brightness::new(0.5) }));
+    same(r#"{"me": 0, "do": "transitionBar", "position": 0.25}"#, me(MeCommand::TransitionBar { position: crate::show::transition_bar::BarPosition::new(0.25) }));
     let automix = Automix { gap: "2-16".parse().unwrap(), take: Take::Random };
     same(r#"{"me": 0, "do": "automix", "automix": {"gap": {"random": {"min": 2, "max": 16}}, "take": "random"}}"#, me(MeCommand::Automix { automix: Some(automix) }));
     same(r#"{"me": 0, "do": "automix", "automix": null}"#, me(MeCommand::Automix { automix: None }));

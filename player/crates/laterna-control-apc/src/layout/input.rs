@@ -5,6 +5,7 @@ use std::time::Instant;
 use laterna_core::api::command::{BankId, BeatCommand, Command, DskId, MeCommand, MeId, PresetSlot, SceneId, ShowCommand, SceneCommand};
 use laterna_core::api::snapshot::{ParamValue, Snapshot};
 use laterna_core::show::brightness::Brightness;
+use laterna_core::show::transition_bar::BarPosition;
 use laterna_core::show::state::Row;
 
 use super::grid::{Half, AUTO, CUT, DSK_AUTO, DSK_ROWS, MES, PRESET_COLS, ROW_BANK, ROW_DSK, ROW_PGM, ROW_PRESETS, ROW_PVW, ROW_SEL, TAP, preset_pad, preset_slot};
@@ -119,6 +120,7 @@ impl ApcMemory {
         match &targets[k] {
             Some(Target::Param { id, name, min, max, .. }) => vec![values(id, SceneCommand::SetValue { name: name.clone(), value: ParamValue::Float(min + hw * (max - min)) })],
             Some(Target::Hue { id, name, .. }) => vec![values(id, SceneCommand::Hue { name: name.clone(), pos: hw })],
+            Some(Target::TransitionBar(_)) => vec![v.act(MeCommand::TransitionBar { position: BarPosition::new(hw) })],
             Some(Target::Brightness(_)) => vec![v.act(MeCommand::Brightness { brightness: Brightness::new(hw as f32) })],
             None => vec![],
         }

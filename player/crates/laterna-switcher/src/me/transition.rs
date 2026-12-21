@@ -1,9 +1,11 @@
-//! AUTO and FTB as on an ATEM: AUTO dissolves PVW over PGM at the rate and then the two swap, FTB fades the program
-//! (and its keys) to black.
+//! AUTO, the transition bar and FTB as on an ATEM: AUTO dissolves PVW over PGM at the rate and then the two swap; the bar
+//! mixes as far as it is moved from where it rests, and at its other end they swap; FTB fades the program (and its keys) to
+//! black.
 
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use laterna_core::show::settings::TransitionRate;
+use laterna_core::show::transition_bar::BarPosition;
 
 /// AUTO and FTB: when the AUTO began, its rate, and how far the program has faded to black.
 #[derive(Clone, Debug, PartialEq)]
@@ -17,17 +19,52 @@ pub struct Transition {
     pub(super) ftb_on: bool,
     /// 0: none, 1: black
     pub(super) ftb: f64,
+    /// the transition bar moved: how far it mixes
+    bar: Option<f64>,
+    /// the bar rests at its end (1), not its start: it took a transition from there
+    rests_at_end: bool,
 }
 
 impl Transition {
     /// No AUTO, no FTB; AUTO and FTB take `rate`.
     pub fn new(rate: TransitionRate) -> Transition {
-        Transition { auto: None, rate, auto_rate: None, ftb_on: false, ftb: 0.0 }
+        Transition { auto: None, rate, auto_rate: None, ftb_on: false, ftb: 0.0, bar: None, rests_at_end: false }
     }
 
     /// An AUTO is running.
     pub fn running(&self) -> bool {
         self.auto.is_some()
+    }
+
+    /// An AUTO runs or the bar is moved: preview is mixed in.
+    pub fn busy(&self) -> bool {
+        self.auto.is_some() || self.bar.is_some()
+    }
+
+    /// Where the bar rests.
+    pub fn bar_rest(&self) -> BarPosition {
+        if self.rests_at_end { BarPosition::END } else { BarPosition::START }
+    }
+
+    /// How far the bar at `position` mixes: from where it rests towards the other end.
+    pub fn bar_mix(&self, position: BarPosition) -> f64 {
+        if self.rests_at_end { 1.0 - position.get() } else { position.get() }
+    }
+
+    /// The bar mixes this far (None: back where it rests).
+    pub fn set_bar(&mut self, mix: Option<f64>) {
+        self.bar = mix;
+    }
+
+    /// The bar took a transition: it rests at the other end from now on.
+    pub fn bar_took(&mut self) {
+        self.bar = None;
+        self.rests_at_end = !self.rests_at_end;
+    }
+
+    /// How far the bar mixes (None: it rests).
+    pub fn bar(&self) -> Option<f64> {
+        self.bar
     }
 
     /// How long AUTO and FTB take.
@@ -47,13 +84,17 @@ impl Transition {
 
     /// An AUTO begins at `now`, at `rate` instead of the ME's own.
     pub fn start_auto(&mut self, now: Instant, rate: Option<TransitionRate>) {
-        self.auto = Some(now);
+        // (from where the bar has mixed it to)
+        let secs = rate.unwrap_or(self.rate).secs();
+        let done = Duration::from_secs_f64(self.bar.take().unwrap_or(0.0) * secs);
+        self.auto = Some(now.checked_sub(done).unwrap_or(now));
         self.auto_rate = rate;
     }
 
-    /// The AUTO is over (the take).
+    /// The AUTO, or what the bar mixed, is over (the take).
     pub fn end_auto(&mut self) {
         self.auto = None;
+        self.bar = None;
     }
 
     /// FTB on (to black), or off again.
@@ -68,7 +109,7 @@ impl Transition {
 
     /// AUTO's mix at `now` (0..1), None without one.
     pub fn mix(&self, now: Instant) -> Option<f64> {
-        self.progress(now).map(|progress| progress.min(1.0))
+        self.progress(now).map(|progress| progress.min(1.0)).or(self.bar)
     }
 
     /// How far the AUTO is at `now`, over 1 once it is over.
@@ -85,7 +126,7 @@ impl Transition {
         match self.progress(now) {
             Some(m) if m >= 1.0 => (0.0, true),
             Some(m) => (m, false),
-            None => (0.0, false),
+            None => (self.bar.unwrap_or(0.0), false),
         }
     }
 }
@@ -98,7 +139,7 @@ mod tests {
     #[test]
     fn auto_mixes_then_takes() {
         let t0 = Instant::now();
-        let mut t = Transition { auto: Some(t0), rate: TransitionRate::from_secs(2.0), auto_rate: None, ftb_on: false, ftb: 0.0 };
+        let mut t = Transition { auto: Some(t0), ..Transition::new(TransitionRate::from_secs(2.0)) };
         assert_eq!(t.step(t0 + Duration::from_millis(500), 0.02), (0.25, false));
         assert_eq!(t.mix(t0 + Duration::from_secs(1)), Some(0.5));
         assert_eq!(t.step(t0 + Duration::from_secs(2), 0.02), (0.0, true), "over: the take");
@@ -107,10 +148,27 @@ mod tests {
         assert_eq!(Transition { auto: None, ..t }.step(t0, 0.02), (0.0, false));
     }
 
+    /// The bar mixes from where it rests; after a take it rests at the other end, and moving back mixes the next one; an
+    /// AUTO goes on from where the bar was.
+    #[test]
+    fn the_bar_mixes_from_where_it_rests() {
+        let now = Instant::now();
+        let mut t = Transition::new(TransitionRate::from_secs(2.0));
+        assert_eq!((t.bar_rest(), t.bar_mix(BarPosition::new(0.3))), (BarPosition::START, 0.3));
+        t.set_bar(Some(0.3));
+        assert_eq!((t.mix(now), t.step(now, 0.02)), (Some(0.3), (0.3, false)));
+        t.bar_took();
+        assert_eq!((t.bar_rest(), t.bar_mix(BarPosition::new(0.8)), t.mix(now)), (BarPosition::END, 0.19999999999999996, None));
+        t.set_bar(Some(0.5));
+        t.start_auto(now, None);
+        assert!((t.mix(now).unwrap() - 0.5).abs() < 1e-6, "the AUTO goes on from the bar's half");
+        assert_eq!(t.bar(), None);
+    }
+
     #[test]
     fn ftb_fades_at_the_rate() {
         let now = Instant::now();
-        let mut t = Transition { auto: None, rate: TransitionRate::from_secs(1.0), auto_rate: None, ftb_on: true, ftb: 0.0 };
+        let mut t = Transition { ftb_on: true, ..Transition::new(TransitionRate::from_secs(1.0)) };
         for _ in 0..5 {
             t.step(now, 0.1);
         }

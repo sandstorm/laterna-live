@@ -8,6 +8,7 @@ export type { Automix } from "./Automix.ts";
 export type { AutomixPicks } from "./AutomixPicks.ts";
 export type { Band } from "./Band.ts";
 export type { BankId } from "./BankId.ts";
+export type { BarPosition } from "./BarPosition.ts";
 export type { BeatCommand } from "./BeatCommand.ts";
 export type { BeatGrid } from "./BeatGrid.ts";
 export type { BeatPage } from "./BeatPage.ts";

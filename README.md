@@ -53,7 +53,7 @@ flowchart LR
   frame) or **key** (lies over it).
 - **Source**: what renders a scene: one cables patch, ISF or Shadertoy file, on its own thread. Two MEs showing the
   same scene share its source.
-- **ME**: a mix effect as on a vision mixer: a background on PGM, DSKs (downstream keys) over it, transitions, brightness.
+- **ME**: a mix effect as on a vision mixer: a background on PGM, DSKs (downstream keys) over it, transitions (CUT, AUTO, the T-bar), brightness.
 - **Feed**: a version of an ME's picture: `program` (all of it), `clean` (no DSKs), `dsk1`… (one DSK alone, on
   transparent), `dsks` (all DSKs).
 - **Output**: where a picture leaves the machine: a window (full screen on a display, or windowed), a DeckLink card, a Syphon
@@ -176,7 +176,7 @@ Plug it in; the switcher finds it (and finds it again after a replug). It follow
   the beat), CUT, AUTO; under them Shift. The page's column has the same order.
 - **Buttons over the faders** : one press after the other: that fader's value follows the beat (lit), the sound (blinks; the bass, unless
   chosen otherwise on the page), or is fixed (dark).
-- **Faders 1 to 8** move the SEL patch's sliders. The rightmost fader is the ME's brightness.
+- **Faders 1 to 8** move the SEL patch's sliders. The rightmost fader is the transition bar (T-bar: preview mixes in as far as it is moved, at its other end the take; it then rests there), with Shift the ME's brightness. The page's fader right of the desk does the same, switched by T-BAR / BRIGHT over it.
 - **Pickup:** a fader takes over only once it reaches the current value. On the control page the SEL
   patch's values are vertical faders in the same order, each with its number (blue: the APC has the value) and, until
   then, a yellow line where the APC's fader is.

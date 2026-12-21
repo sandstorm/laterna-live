@@ -170,7 +170,8 @@ impl Me {
     /// while the key is off air, loads in the background and waits at its first frame; the take puts it on air
     /// (`take_fresh`, `start_keys`). Preview shows the scene running meanwhile. Once a frame.
     pub(super) fn arm(&mut self) {
-        if self.program.transition.auto.is_none() {
+        // (not while the bar mixes: the scene on preview is already the fresh copy that goes on air)
+        if !self.program.transition.busy() {
             match self.restarts_on_take(&self.program.pvw) {
                 Some(index) => {
                     if self.program.restart_copy.want(&self.show.scenes[index].id) {

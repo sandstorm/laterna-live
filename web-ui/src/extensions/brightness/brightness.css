@@ -17,3 +17,23 @@
   color: var(--yellow);
   font-weight: 700;
 }
+
+/* what it moves: the transition bar or the brightness */
+.master-fader__jobs {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.master-fader__job {
+  min-height: 32px;
+  padding: 0 4px;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.master-fader__job--on {
+  background: var(--here);
+  color: #fff;
+  box-shadow: var(--tab);
+}

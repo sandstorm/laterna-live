@@ -5,6 +5,7 @@ use std::time::Instant;
 
 use laterna_core::api::command::{MeCommand, SceneId};
 use laterna_core::show::settings::{EditorReload, TransitionRate};
+use laterna_core::show::transition_bar::BarPosition;
 
 use crate::source::SourceThread;
 use super::me::Me;
@@ -111,6 +112,7 @@ impl Me {
             }
             MeCommand::Cut => self.cut(),
             MeCommand::Auto => self.auto(None),
+            MeCommand::TransitionBar { position } => self.move_bar(position),
             MeCommand::Dsk { dsk, .. } if dsk.index() >= self.dsks.len() => {}
             MeCommand::Dsk { dsk, command } => self.dsk(dsk.index(), command),
             MeCommand::Brightness { brightness } => self.brightness = brightness,
@@ -140,6 +142,28 @@ impl Me {
             if self.program.pvw.is_some() {
                 self.swap();
             }
+        }
+    }
+
+    /// The transition bar at `position`: preview mixes over program as far as the bar is from where it rests (the scene on
+    /// preview starting as its fresh copy when it leaves there); at its other end the take, with the tied keys, and the bar
+    /// rests there; back where it rests, nothing changed. While an AUTO runs, or without preview, it does nothing.
+    fn move_bar(&mut self, position: BarPosition) {
+        let transition = &self.program.transition;
+        if transition.running() || self.program.pvw.is_none() {
+            return;
+        }
+        let (mix, was) = (transition.bar_mix(position), transition.bar());
+        if was.is_none() && mix > 0.001 {
+            log::info!("{}: transition bar", self.name);
+            self.take_fresh();
+        }
+        if mix >= 0.999 {
+            self.program.transition.bar_took();
+            self.cut_tied();
+            self.swap();
+        } else {
+            self.program.transition.set_bar(Some(mix).filter(|mix| *mix > 0.001));
         }
     }
 

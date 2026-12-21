@@ -3638,46 +3638,71 @@ var Fader = class {
 // src/extensions/brightness/brightness.ts
 var SEND_EVERY_MS = 50;
 var APC_FADER = 9;
+var KEPT2 = "cn-master-fader";
 var brightness = {
   id: "brightness",
   activate({ show: show2, window: window3, subscriptions }) {
-    const send = brightnessSender(show2);
+    let job = kept(KEPT2) === "bright" ? "bright" : "bar";
+    const sendBright = throttled((level) => show2.sendToMe({ do: "brightness", brightness: level }));
+    const sendBar = throttled((position) => show2.sendToMe({ do: "transitionBar", position }));
     const value = html2`<span class="control__value"></span>`;
-    const write2 = (level) => {
+    const dragged2 = (level) => {
+      if (job === "bright") {
+        writeBright(level);
+        sendBright(level);
+      } else {
+        sendBar(level);
+      }
+    };
+    const fader = new Fader({ min: 0, max: 1, value: 0, onValue: dragged2 });
+    const switchTo = (next) => {
+      job = next;
+      keep(KEPT2, next);
+      draw();
+    };
+    const choice2 = (to, label, hint) => html2`<button class=${classes("master-fader__job", `master-fader__job--${to}`)} title=${hint} onclick=${() => switchTo(to)}>${label}</button>`;
+    const jobs = html2`<div class="master-fader__jobs">${choice2("bar", "T-BAR", "Transition")}${choice2("bright", "BRIGHT", "Brightness")}</div>`;
+    const element = html2`<div class="control control--vertical brightness master-fader">${jobs}${value}${fader.element}${fader.number}</div>`;
+    const writeBright = (level) => {
       value.textContent = `${Math.round(level * 100)}%`;
       element.classList.toggle("brightness--dimmed", level < 0.995);
     };
-    const dragged2 = (level) => {
-      write2(level);
-      send(level);
-    };
-    const fader = new Fader({ min: 0, max: 1, value: show2.activeMe.brightness, onValue: dragged2 });
-    const element = html2`<div class="control control--vertical brightness" title="dims everything this ME sends out (not the multiview)">
-      <b class="control__name">bright</b>${value}${fader.element}${fader.number}
-    </div>`;
-    const draw = () => {
+    function draw() {
+      const me = show2.activeMe;
+      for (const button3 of jobs.children) button3.classList.toggle("master-fader__job--on", button3.classList.contains(`master-fader__job--${job}`));
+      element.title = job === "bar" ? "" : "dims everything this ME sends out (not the multiview)";
       const { surface } = show2.state.live;
       fader.mark(surface.device ? surface.faders[APC_FADER - 1] ?? null : null, APC_FADER);
       if (fader.held) return;
-      fader.show(show2.activeMe.brightness);
-      write2(show2.activeMe.brightness);
-    };
+      if (job === "bright") {
+        fader.show(me.brightness);
+        writeBright(me.brightness);
+      } else {
+        fader.show(barNow(me));
+        value.textContent = me.transitionPosition == null ? "" : `${Math.round(me.transitionPosition * 100)}%`;
+        element.classList.remove("brightness--dimmed");
+      }
+    }
     subscriptions.push(window3.addTo("desk", element, 90), show2.onDidChange(["show", "live"], draw));
     draw();
   }
 };
-function brightnessSender(show2) {
+function barNow({ barRest, transitionPosition }) {
+  const mix = transitionPosition ?? 0;
+  return barRest > 0.5 ? 1 - mix : mix;
+}
+function throttled(send) {
   let sentAt = 0;
   let timer;
-  return (level) => {
-    const send = () => {
+  return (value) => {
+    const now = () => {
       sentAt = Date.now();
-      show2.sendToMe({ do: "brightness", brightness: level });
+      send(value);
     };
     clearTimeout(timer);
     const wait = SEND_EVERY_MS - (Date.now() - sentAt);
-    if (wait <= 0) send();
-    else timer = setTimeout(send, wait);
+    if (wait <= 0) now();
+    else timer = setTimeout(now, wait);
   };
 }
 
@@ -7828,7 +7853,7 @@ function whyEmpty(scene) {
 }
 
 // src/extensions/scene-strip/scene-strip.ts
-var KEPT2 = "cn-sel";
+var KEPT3 = "cn-sel";
 var sceneStrip = {
   id: "scene-strip",
   activate({ show: show2, window: window3, actions, controls, subscriptions }) {
@@ -7853,13 +7878,13 @@ var sceneStrip = {
   }
 };
 function selectLast(show2) {
-  const last = kept(KEPT2);
+  const last = kept(KEPT3);
   if (last && !show2.state.show.selected) selectScene(show2, last);
   else keepSelection(show2);
 }
 function keepSelection(show2) {
   const { selected } = show2.state.show;
-  if (kept(KEPT2) !== selected) keep(KEPT2, selected);
+  if (kept(KEPT3) !== selected) keep(KEPT3, selected);
 }
 
 // src/extensions/setup-mode/setup-mode.ts
@@ -8996,11 +9021,11 @@ var Player = class {
 };
 
 // src/extensions/timeline/editor/view-state.ts
-var KEPT3 = "cn-timeline";
+var KEPT4 = "cn-timeline";
 var KEPT_LOCK = "cn-timeline-songs-locked";
 var ViewState = class {
   #changed = new EventEmitter();
-  #now = { scene: kept(KEPT3), clip: null, song: null, keyframe: null, showsLanes: false, pixelsPerSecond: 20, locksSongs: kept(KEPT_LOCK) !== null, snaps: true };
+  #now = { scene: kept(KEPT4), clip: null, song: null, keyframe: null, showsLanes: false, pixelsPerSecond: 20, locksSongs: kept(KEPT_LOCK) !== null, snaps: true };
   onDidChange = this.#changed.event;
   get now() {
     return this.#now;
@@ -9013,7 +9038,7 @@ var ViewState = class {
   }
   /** Opens the timeline of `scene`; `forGood`: also the next time the page is opened. */
   open(scene, forGood) {
-    if (forGood) keep(KEPT3, scene);
+    if (forGood) keep(KEPT4, scene);
     if (scene !== this.#now.scene) this.change({ scene, clip: null, song: null, keyframe: null });
   }
   lockSongs(locksSongs) {
@@ -10706,13 +10731,13 @@ function button2(label, hint, act) {
 }
 
 // src/extensions/timeline/screen/values-panel.ts
-var KEPT4 = "cn-timeline-values";
+var KEPT5 = "cn-timeline-values";
 var USUAL = 280;
 var LOWEST2 = 90;
 var ValuesPanel = class {
   element;
   divider;
-  #height = heightFrom(kept(KEPT4));
+  #height = heightFrom(kept(KEPT5));
   constructor(...strips) {
     this.element = html2`<div class="timelines__values">${strips}</div>`;
     this.divider = divider({
@@ -10727,7 +10752,7 @@ var ValuesPanel = class {
   #set(height) {
     this.#height = height < LOWEST2 ? 0 : height;
     this.#show();
-    keep(KEPT4, String(this.#height && this.element.offsetHeight));
+    keep(KEPT5, String(this.#height && this.element.offsetHeight));
   }
   #show() {
     this.element.style.height = `${this.#height}px`;

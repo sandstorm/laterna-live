@@ -12,11 +12,13 @@ use crate::layout::Half;
 /// a fader closer than this to the value takes over
 const CATCH: f64 = 0.02;
 
-/// What a fader moves: a number or a colour's hue of the SEL scene, or the ME's brightness.
+/// What a fader moves: a number or a colour's hue of the SEL scene, the transition bar, or the ME's brightness.
 #[derive(Clone)]
 pub enum Target {
     Param { id: String, name: String, label: String, min: f64, max: f64, value: f64 },
     Hue { id: String, name: String, label: String, pos: f64 },
+    /// where the bar stands now: where it rests, or as far as it mixes from there
+    TransitionBar(f64),
     Brightness(Brightness),
 }
 
@@ -26,6 +28,7 @@ impl Target {
         match self {
             Target::Param { min, max, value, .. } => ((value - min) / (max - min)).clamp(0.0, 1.0),
             Target::Hue { pos, .. } => *pos,
+            Target::TransitionBar(position) => *position,
             Target::Brightness(b) => b.get() as f64,
         }
     }
@@ -33,6 +36,7 @@ impl Target {
     pub fn label(&self) -> String {
         match self {
             Target::Param { label, .. } | Target::Hue { label, .. } => label.clone(),
+            Target::TransitionBar(_) => "transition".into(),
             Target::Brightness(_) => "brightness".into(),
         }
     }
@@ -64,9 +68,10 @@ impl Fader {
     }
 }
 
-/// The last fader is the ME's brightness, with Shift too.
-fn half_of(k: usize, half: Half) -> Half {
-    if k == FADERS - 1 { Half::First } else { half }
+/// Which value a fader has caught: the one of the half it is in (the last fader too: the transition bar, with Shift the
+/// brightness).
+fn half_of(_k: usize, half: Half) -> Half {
+    half
 }
 
 /// The nine faders: where each is and whether it has caught its value.
