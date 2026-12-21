@@ -13,6 +13,10 @@ pub trait ShowFolder: Send + Sync {
     fn shows_beside(&self) -> Vec<PathBuf>;
     /// The show in `folder`, a path as a person types it. Err: there is none, or it would not start.
     fn find_show(&self, folder: &str) -> Result<FoundShow, String>;
+    /// A folder with sound files, a path as a person types it, as a whole path. None: there is none, or it has none.
+    fn find_song_folder(&self, folder: &str) -> Option<PathBuf>;
+    /// The sound files in `folder`, their paths from there (None: it is not there).
+    fn sound_files(&self, folder: &Path) -> Option<Vec<String>>;
     /// The show in `folder` (as `find_show` gives it) from now on: this one ends, every output closes.
     fn open_show(&self, folder: &Path);
     /// Why the last change of the show was taken back, if it was: said once more on the page.

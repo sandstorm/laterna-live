@@ -4,10 +4,12 @@ import type { AppWindow } from "../../../hosts/window/window.ts";
 import { ClipStrip } from "../clip-strip/clip-strip.ts";
 import type { Editor } from "../editor/editor.ts";
 import { SceneLibrary } from "../library/scene-library.ts";
+import { LinkedSongs, type FolderServer } from "../songs/linked/linked-songs.ts";
 import { SongLibrary } from "../songs/song-library.ts";
 import { SongStrip } from "../songs/song-strip.ts";
 import { takeDroppedFiles } from "../songs/drop-files.ts";
 import { UploadSong } from "../songs/upload-song.ts";
+import { WaitingSongs } from "../songs/waiting-songs.ts";
 import { TracksView } from "../tracks/tracks-view.ts";
 import { TimelineList } from "./timeline-list.ts";
 import { Toolbar } from "./toolbar.ts";
@@ -26,19 +28,24 @@ export class TimelinesScreen {
   readonly #strip: ClipStrip;
   readonly #tracks: TracksView;
   readonly #upload: UploadSong;
+  readonly #linked: LinkedSongs;
+  readonly #waiting: WaitingSongs;
   readonly element: HTMLElement;
   /** Drawn right now; asked for again meanwhile (drawing opens a timeline, or ends what is in hand). */
   #isDrawing = false;
   #isAskedAgain = false;
 
-  constructor(editor: Editor, window: AppWindow, controls: Controls) {
+  constructor(editor: Editor, window: AppWindow, { controls, server }: { controls: Controls; server: FolderServer }) {
     this.#editor = editor;
-    this.#upload = new UploadSong(editor, { say: (message) => window.showMessage(message), changed: () => this.draw() });
-    this.#tracks = new TracksView({ editor, window, upload: this.#upload });
+    const say = (message: string) => window.showMessage(message);
+    this.#waiting = new WaitingSongs(editor, say);
+    this.#upload = new UploadSong(editor, { say, changed: () => this.draw(), waiting: this.#waiting });
+    this.#linked = new LinkedSongs({ editor, window, waiting: this.#waiting, server });
+    this.#tracks = new TracksView({ editor, window, upload: this.#upload, linked: this.#linked, waiting: this.#waiting });
     this.#list = new TimelineList(editor, window);
     this.#toolbar = new Toolbar(editor, (factor) => this.#tracks.zoom(factor));
     this.#scenes = new SceneLibrary(editor, this.#tracks.dragScene);
-    this.#songs = new SongLibrary(editor, this.#upload, this.#tracks.dragFile);
+    this.#songs = new SongLibrary(editor, { upload: this.#upload, linked: this.#linked }, this.#tracks.dragFile);
     this.#library = html`<div class="timelines__library">${this.#songs.element}${this.#scenes.element}</div>`;
     this.#songStrip = new SongStrip(editor);
     this.#strip = new ClipStrip(editor, controls);
@@ -50,7 +57,7 @@ export class TimelinesScreen {
       upload: this.#upload,
       timeAt: (event) => this.#tracks.songTimeAt(event),
       isOpen: () => editor.view.now.scene !== null,
-      say: (message) => window.showMessage(message),
+      say,
     });
   }
 
@@ -70,7 +77,8 @@ export class TimelinesScreen {
     const { session, view } = this.#editor;
     this.#list.choose();
     session.follow(view.now.scene);
-    this.#upload.placeReady();
+    this.#waiting.placeReady();
+    this.#linked.follow();
     const isOpen = view.now.scene !== null;
     for (const element of [this.#library, this.#strip.element, this.#songStrip.element, this.#tracks.element]) element.hidden = !isOpen;
     this.#list.draw();

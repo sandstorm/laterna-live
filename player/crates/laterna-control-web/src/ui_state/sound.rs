@@ -17,15 +17,17 @@ pub struct SoundPart {
     pub settings: SoundOutputs,
     /// the devices there are, the one that is open, what is not heard and why
     pub now: SoundView,
-    /// per timeline the sound files beside it
+    /// the names of the linked folders with sound files (what is in them: GET /api/song-folders)
+    pub folders: Vec<String>,
+    /// per timeline the sound files it can use
     pub songs: BTreeMap<SceneId, Vec<SongFile>>,
 }
 
-/// A sound file in a timeline's folder.
+/// A sound file in a timeline's folder, or one of a linked folder that it uses.
 #[derive(Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct SongFile {
-    /// its name in the timeline's folder
+    /// its name in the timeline's folder; `<folder>/<path in there>`: in a linked one
     pub file: String,
     /// why it cannot be played
     pub error: Option<String>,
@@ -51,7 +53,7 @@ pub(super) fn sound(snapshot: &Snapshot) -> SoundPart {
     for view in snapshot.songs.iter() {
         songs.entry(view.scene.clone()).or_default().push(song_file(view));
     }
-    SoundPart { settings: snapshot.state.sound(), now: snapshot.sound.clone(), songs }
+    SoundPart { settings: snapshot.state.sound(), now: snapshot.sound.clone(), folders: snapshot.state.song_folders().iter().map(|(name, _)| name.to_string()).collect(), songs }
 }
 
 fn song_file(view: &SongFileView) -> SongFile {

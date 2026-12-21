@@ -10,7 +10,7 @@ import type { SoundOutputId } from "./SoundOutputId.ts";
  */
 export type Song = { id: SongId, 
 /**
- * its name in the timeline's folder
+ * its name in the timeline's folder, or `<name>/<path in there>` in a linked one (`SongFolders`)
  */
 file: string, 
 /**

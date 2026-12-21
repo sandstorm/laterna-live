@@ -20,7 +20,7 @@ pub struct SongId(pub u32);
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct Song {
     pub id: SongId,
-    /// its name in the timeline's folder
+    /// its name in the timeline's folder, or `<name>/<path in there>` in a linked one (`SongFolders`)
     pub file: String,
     /// seconds from the timeline's start
     pub start: f64,

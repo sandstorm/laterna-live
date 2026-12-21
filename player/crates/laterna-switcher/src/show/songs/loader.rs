@@ -123,6 +123,7 @@ mod tests {
     use laterna_core::show::timeline::Timeline;
     use serde_json::json;
 
+    use crate::show::songs::SongPlace;
     use crate::show::timelines::{LiveTimeline, Transport};
     use crate::testing::timeline_show;
     use super::*;
@@ -133,7 +134,7 @@ mod tests {
         let files: Vec<PathBuf> = ["tone.flac", "tone.m4a", "tone.mp3", "none.wav"].iter().map(|name| testdata.join(name)).collect();
         let show = timeline_show();
         let scene = SceneId::from("video/02-timeline");
-        show.songs.set_files([(scene.clone(), files)]);
+        show.songs.set_files([(scene.clone(), files.into_iter().filter_map(SongPlace::beside).collect())]);
         let song = |id: u32, file: &str| json!({"id": id, "file": file, "start": 10 * id, "length": 0.5, "grid": {"bpm": 120.0, "first": 0.0}});
         let timeline = Arc::new(Timeline::from_json(&json!({"version": 1, "songs": [song(1, "tone.mp3"), song(2, "tone.m4a"), song(3, "tone.flac")]})).unwrap());
         let at = |position: f64| show.timelines.set([(scene.clone(), LiveTimeline { timeline: timeline.clone(), transport: Transport::Stopped(position) })].into());

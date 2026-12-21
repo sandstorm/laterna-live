@@ -6,6 +6,7 @@ use laterna_core::api::command::{InternalCommand, MeCommand, MeId, SceneId, Show
 use laterna_core::show::config::MeName;
 use laterna_core::show::palette::{KeepsColors, Palette};
 use laterna_core::show::settings::{EditorReload, ShowMode};
+use laterna_core::show::state::SongFolders;
 
 use crate::me::{Cmd, MeHandle};
 use super::desk::{record, Desk};
@@ -91,6 +92,9 @@ impl Desk {
         self.lock_timelines();
         // (it logs why it did not)
         let _ = self.timelines.command(&id, command, self.clock.clock().seconds());
+        if self.timelines.take_new_songs() {
+            self.find_songs();
+        }
     }
 
     fn new_timeline(&self, group: &str, name: &str) -> Result<(), String> {
@@ -119,9 +123,14 @@ impl Desk {
         self.find_songs();
     }
 
-    /// The sound files beside them as they are now.
+    /// Their sound files as they are now.
     fn find_songs(&self) {
-        self.show.songs.set_files(self.timelines.songs());
+        self.show.songs.set_files(self.timelines.songs(self.show.state.shared().song_folders()));
+    }
+
+    fn set_song_folders(&self, folders: SongFolders) {
+        self.show.state.change(|state| state.clone().with_song_folders(folders));
+        self.find_songs();
     }
 
     /// The timelines on air are locked, from the moment they get there.
@@ -142,6 +151,7 @@ impl Desk {
             ShowCommand::SetLook { scene, look } => show.state.set_look(scene.as_str(), look),
             ShowCommand::Beat(beat) => show.controls.beat(beat),
             ShowCommand::SetSoundOutputs { outputs } => show.state.change(|state| state.clone().with_sound(outputs)),
+            ShowCommand::UnlinkSongFolder { name } => self.set_song_folders(show.state.shared().song_folders().without(&name)),
             ShowCommand::TestSound { output } => show.sound.test(output),
             ShowCommand::FindSoundDevices => show.sound.find_devices(),
             ShowCommand::Select { scene } => show.state.set_selected(scene),
@@ -171,6 +181,10 @@ impl Desk {
             InternalCommand::Displays(displays) => self.operator.displays = displays,
             InternalCommand::Surface(surface) => self.operator.surface = surface,
             InternalCommand::SongAdded => self.find_songs(),
+            InternalCommand::LinkSongFolder(folder) => match self.show.state.shared().song_folders().with(folder) {
+                Ok(folders) => self.set_song_folders(folders),
+                Err(e) => log::warn!("songs: {}", e),
+            },
             InternalCommand::SceneSaved(id) => self.route_saved(id.as_str()),
             InternalCommand::Live { scene, param, value } => {
                 // live in the scene's copies on every ME (on program only when saves reload it too)

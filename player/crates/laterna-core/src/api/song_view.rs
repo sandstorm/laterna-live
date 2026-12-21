@@ -9,12 +9,12 @@ use crate::api::command::SceneId;
 /// Waveform peaks a second (`SongFacts::peaks`).
 pub const PEAKS_PER_SECOND: u32 = 50;
 
-/// A sound file in a timeline's folder.
+/// A sound file in a timeline's folder, or one of a linked folder that the timeline uses.
 #[derive(Clone, PartialEq, Debug)]
 pub struct SongFileView {
     /// the timeline
     pub scene: SceneId,
-    /// its name in the timeline's folder
+    /// its name as songs have it (`Song::file`)
     pub file: String,
     pub state: SongFileState,
 }

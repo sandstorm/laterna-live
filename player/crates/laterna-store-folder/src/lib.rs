@@ -9,6 +9,7 @@ mod folder_timelines;
 mod scan;
 mod show_files;
 mod show_json;
+mod sound_files;
 mod state_file;
 mod write_json;
 
@@ -17,4 +18,5 @@ pub use folder_timelines::FolderTimelines;
 pub use scan::scan;
 pub use show_files::{config_file, folders_with_scenes, shows_beside, state_file};
 pub use show_json::ShowJson;
+pub use sound_files::sound_files;
 pub use write_json::write_json;

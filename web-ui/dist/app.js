@@ -7304,9 +7304,9 @@ var ShowSetupView = class {
   }
   /** The show there is checked, then asked about, then opened. */
   async #open(folder) {
-    const found = await this.#model.find(folder);
-    if (!found || !await confirmInterruption(this.element, openInterruption(this.#show.state, this.#model.setup.name, found))) return;
-    if (await this.#model.open(found)) this.#leaving();
+    const found2 = await this.#model.find(folder);
+    if (!found2 || !await confirmInterruption(this.element, openInterruption(this.#show.state, this.#model.setup.name, found2))) return;
+    if (await this.#model.open(found2)) this.#leaving();
   }
 };
 function row(label, content) {
@@ -7526,10 +7526,10 @@ function withTrack(timeline2, target, change) {
   return { ...timeline2, tracks: tracks.map((track) => sameTarget(track.target, target) ? changed(track) : track) };
 }
 function split(timeline2, id, time) {
-  const found = findClip(timeline2, id);
-  if (!found || time <= found.clip.start + NOTHING2 || time >= endOf(found.clip) - NOTHING2) return timeline2;
-  const second = { ...startingAt(found.clip, time), id: freshId(timeline2, id) };
-  return withClip(timeline2, found.target, second);
+  const found2 = findClip(timeline2, id);
+  if (!found2 || time <= found2.clip.start + NOTHING2 || time >= endOf(found2.clip) - NOTHING2) return timeline2;
+  const second = { ...startingAt(found2.clip, time), id: freshId(timeline2, id) };
+  return withClip(timeline2, found2.target, second);
 }
 function startingAt(clip, start) {
   const by = start - clip.start;
@@ -7646,8 +7646,8 @@ function placed2(magnet, edges, start, length) {
 
 // src/extensions/timeline/model/dragging/keyframe-drag.ts
 function withChangedClip(timeline2, id, change) {
-  const found = findClip(timeline2, id);
-  return found ? withClip(timeline2, found.target, change(found.clip)) : timeline2;
+  const found2 = findClip(timeline2, id);
+  return found2 ? withClip(timeline2, found2.target, change(found2.clip)) : timeline2;
 }
 function draggedKeyframe(before, grip, to, magnet) {
   const clip = findClip(before, grip.clip)?.clip;
@@ -8323,9 +8323,9 @@ function followingPreset(clip, name) {
   return { ...clip, values, keyframes };
 }
 function storingPreset(timeline2, id, { slot, params, at }) {
-  const found = findClip(timeline2, id);
-  if (!found) return timeline2;
-  const { clip, target } = found;
+  const found2 = findClip(timeline2, id);
+  if (!found2) return timeline2;
+  const { clip, target } = found2;
   const values = Object.fromEntries(params.filter((param) => param.kind !== "event").map((param) => [param.name, valueOf2(timeline2, clip, param, at)]));
   const followed = presetOf(timeline2, clip);
   const animations2 = Object.fromEntries(Object.entries(followed?.animations ?? {}).filter(([name]) => !setsItself(clip, name)));
@@ -8333,9 +8333,9 @@ function storingPreset(timeline2, id, { slot, params, at }) {
   return withClip(stored, target, { ...clip, preset: slot, values: {} });
 }
 function keyframeBeside(timeline2, id, name, { time, by }) {
-  const found = findClip(timeline2, id);
-  if (!found) return void 0;
-  const ofScene = clipsOn(timeline2, found.target).filter((clip) => clip.scene === found.clip.scene);
+  const found2 = findClip(timeline2, id);
+  if (!found2) return void 0;
+  const ofScene = clipsOn(timeline2, found2.target).filter((clip) => clip.scene === found2.clip.scene);
   const moments = ofScene.flatMap((clip) => keyframesOf(clip, name).filter(({ at }) => isInside(clip, at)).map(({ at }) => ({ clip: clip.id, time: clip.start + at })));
   return moments.filter((moment) => (moment.time - time) * by > 0.03).sort((a, b) => (a.time - b.time) * by)[0];
 }
@@ -8611,6 +8611,223 @@ var SceneLibrary = class {
   }
 };
 
+// src/extensions/timeline/model/dragging/clip-drag.ts
+var SHORTEST = 0.2;
+var NEW_LENGTH = 8;
+function gripOf(clip, part, time) {
+  const held = { body: clip.start, start: clip.start, end: endOf(clip), fade: clip.start + clip.fade }[part];
+  return { clip: clip.id, part, offset: time - held };
+}
+function draggedClip(before, grip, to, magnet) {
+  const found2 = findClip(before, grip.clip);
+  if (!found2) return { timeline: before, line: null };
+  const time = to.time - grip.offset;
+  const target = grip.part === "body" ? to.target ?? found2.target : found2.target;
+  const { clip, line } = moved(found2.clip, { part: grip.part, time, edges: edgesBesides(before, { clip: grip.clip }), magnet });
+  return { timeline: withClip(before, target, clip), line };
+}
+function moved(clip, { part, time, edges, magnet }) {
+  if (part === "fade") return { clip: { ...clip, fade: Math.min(clip.length, Math.max(0, time - clip.start)) }, line: null };
+  if (part === "body") {
+    const to2 = placed2(magnet, edges, time, clip.length);
+    return { clip: { ...clip, start: to2.time }, line: to2.line };
+  }
+  const to = snapped(magnet, edges, time);
+  if (part === "end") return { clip: endingAt(clip, Math.max(to.time, clip.start + SHORTEST)), line: to.line };
+  return { clip: startingAt(clip, Math.min(to.time, Math.max(clip.start, endOf(clip) - SHORTEST))), line: to.line };
+}
+function draggedScene(before, id, scene, { to, magnet }) {
+  if (!to.target) return { timeline: before, line: null };
+  const { timeline: timeline2, clip } = newClip(before, id, scene);
+  const { time, line } = placed2(magnet, edgesBesides(before, { clip: id }), to.time, clip.length);
+  return { timeline: withClip(timeline2, to.target, { ...clip, start: time }), line };
+}
+function withNewClip(before, id, scene, { time, target }) {
+  const { timeline: timeline2, clip } = newClip(before, id, scene);
+  const later = clipsOn(before, target).filter((other) => other.start > time);
+  const free = clipAt(before, target, time) ? Infinity : Math.min(Infinity, ...later.map((other) => other.start - time));
+  return withClip(timeline2, target, { ...clip, start: Math.max(0, time), length: Math.min(NEW_LENGTH, free) });
+}
+function newClip(before, id, { scene, presets, preset }) {
+  const own = before.presets[scene];
+  const slots = own ?? presets;
+  const [first] = Object.keys(slots).map(Number).sort((a, b) => a - b);
+  const slot = preset ?? first;
+  const timeline2 = own || first === void 0 ? before : { ...before, presets: { ...before.presets, [scene]: slots } };
+  return { timeline: timeline2, clip: { id, start: 0, length: NEW_LENGTH, scene, fade: 0, ...slot !== void 0 && { preset: slot } } };
+}
+
+// src/extensions/timeline/library/add-scene.ts
+var MARGIN2 = 8;
+function addScene(editor, window3, { anchor, target, time, x }) {
+  const { session, show: show2, view } = editor;
+  const { timeline: timeline2 } = session;
+  if (!timeline2) return;
+  const choose = (scene, preset) => {
+    window3.closeFlyout();
+    const now = session.timeline;
+    if (!now) return;
+    const id = freshId(now);
+    const wanted = sceneToAdd(show2.state, scene, preset);
+    session.change((before) => withNewClip(before, id, wanted, { time, target }));
+    view.select(id);
+  };
+  const row3 = (scene) => {
+    const { name, picture } = tileContent(show2.state, scene);
+    const slots = Object.keys(timeline2.presets[scene.id] ?? sceneToAdd(show2.state, scene.id).presets).map(Number);
+    return html2`<div class="add-scene">
+      <button class="scene-tile add-scene__scene" style=${picture} onclick=${() => choose(scene.id)}>${name}</button>
+      ${slots.map((slot) => html2`<button class="add-scene__preset" onclick=${() => choose(scene.id, slot)} aria-label=${`${name.textContent} preset ${slot}`}>${slot}</button>`)}
+    </div>`;
+  };
+  placeAt(window3.openFlyout(anchor, html2`<div><h4>Scene, and its presets</h4>${fittingFirst(clipScenes(show2.state), target).map(row3)}</div>`), x);
+}
+function placeAt(flyout, x) {
+  if (!flyout || x === void 0) return;
+  flyout.element.style.left = `${Math.max(MARGIN2, Math.min(innerWidth - flyout.element.offsetWidth - MARGIN2, x))}px`;
+}
+function fittingFirst(scenes, target) {
+  const fits = (scene) => scene.look.role === "key" === (target.dsk !== void 0);
+  return [...scenes.filter(fits), ...scenes.filter((scene) => !fits(scene))];
+}
+
+// src/extensions/timeline/songs/file-name.ts
+function fileName(file) {
+  return file.replace(/^.*\//, "").replace(/\.[^.]+$/, "");
+}
+
+// src/extensions/timeline/songs/linked/search.ts
+var MOST = 200;
+function found(folders, typed) {
+  const words = plain(typed).split(/\s+/).filter(Boolean);
+  const all = folders.map((folder) => ({ folder, files: (folder.files ?? []).filter((file) => words.every((word) => plain(file).includes(word))) }));
+  let room = MOST;
+  const shown3 = all.map(({ folder, files: files2 }) => {
+    const some = files2.slice(0, room);
+    room -= some.length;
+    return { folder, files: some };
+  });
+  const count2 = all.reduce((sum, { files: files2 }) => sum + files2.length, 0);
+  return { shown: shown3, more: Math.max(0, count2 - MOST) };
+}
+function plain(text) {
+  return text.normalize("NFD").replace(new RegExp("\\p{M}", "gu"), "").toLowerCase();
+}
+
+// src/extensions/timeline/songs/linked/linked-songs.ts
+var LinkedSongs = class {
+  #parts;
+  #list = html2`<div class="linked-songs__list"></div>`;
+  #search;
+  #content;
+  #folders = [];
+  /** The folders' names as they were asked about last. */
+  #asked = "";
+  #place = null;
+  constructor(parts) {
+    this.#parts = parts;
+    this.#search = html2`<input class="field linked-songs__field" type="search" placeholder="search" aria-label="search the linked folders" autocapitalize="off" autocorrect="off" spellcheck="false" oninput=${() => this.#draw()}>`;
+    const typed = html2`<input class="field linked-songs__field" placeholder="~/Music/set" aria-label="folder to link" autocapitalize="off" autocorrect="off" spellcheck="false">`;
+    const link = () => void this.#link(typed);
+    typed.addEventListener("keydown", (event) => event.key === "Enter" && link());
+    this.#content = html2`<div class="linked-songs">
+      ${this.#search}${this.#list}
+      <div class="linked-songs__link">${typed}<button class="linked-songs__button" onclick=${link}>link folder</button></div>
+    </div>`;
+  }
+  /** Whether any folder is linked. */
+  get isAny() {
+    return this.#names.length > 0;
+  }
+  open(place2) {
+    const flyout = this.#parts.window.openFlyout(place2.anchor, this.#content);
+    if (!flyout) return;
+    this.#place = place2;
+    this.#search.value = "";
+    this.#draw();
+    placeAt(flyout, place2.x);
+    const { isAny } = this;
+    void this.#load().then(() => {
+      flyout.place();
+      placeAt(flyout, place2.x);
+      if (isAny && this.#content.isConnected) this.#search.focus({ preventScroll: true });
+    });
+    flyout.onDidClose(() => this.#place = null);
+  }
+  /** After the show's state changed: a folder may have been linked or unlinked. */
+  follow() {
+    if (this.#place && this.#asked !== JSON.stringify(this.#names)) void this.#load();
+  }
+  get #names() {
+    return this.#parts.editor.show.state.sound.folders;
+  }
+  async #load() {
+    const asked = JSON.stringify(this.#names);
+    this.#asked = asked;
+    try {
+      const folders = await this.#parts.server.folders();
+      if (this.#asked !== asked) return;
+      this.#folders = folders;
+      this.#draw();
+    } catch (error) {
+      this.#say(error);
+    }
+  }
+  async #link(field) {
+    if (!field.value.trim()) return;
+    try {
+      const { ok, error } = await this.#parts.server.link(field.value);
+      if (ok) field.value = "";
+      else this.#say(error);
+    } catch (error) {
+      this.#say(error);
+    }
+  }
+  #say(error) {
+    this.#parts.window.showMessage(`linked folders: ${error instanceof Error ? error.message : error}`);
+  }
+  #draw() {
+    const { shown: shown3, more } = found(this.#folders, this.#search.value);
+    this.#search.hidden = !this.#folders.some(({ files: files2 }) => files2?.length);
+    morphChildren(this.#list, [
+      ...shown3.flatMap(({ folder, files: files2 }) => [this.#head(folder), ...files2.map((file) => this.#row(folder, file))]),
+      ...more ? [html2`<div class="linked-songs__more">+ ${more}</div>`] : []
+    ]);
+  }
+  #head(folder) {
+    const look = classes("linked-songs__head", !folder.files && "linked-songs__head--missing");
+    return html2`<div class=${look}>
+      <div class="linked-songs__folder"><b>${folder.name}</b> <span class="linked-songs__path">${folder.files ? folder.path : `not found: ${folder.path}`}</span></div>
+      <button class="linked-songs__button" aria-label=${`unlink ${folder.name}`} onclick=${() => void this.#unlink(folder)}>unlink</button>
+    </div>`;
+  }
+  #row(folder, file) {
+    const below = file.includes("/") ? file.slice(0, file.lastIndexOf("/")) : "";
+    return html2`<button class="linked-songs__row" onclick=${() => this.#choose(`${folder.name}/${file}`)}>
+      <span class="linked-songs__name">${fileName(file)}</span><span class="linked-songs__path">${below}</span>
+    </button>`;
+  }
+  #choose(file) {
+    const { editor, window: window3, waiting } = this.#parts;
+    const { scene } = editor.view.now;
+    const place2 = this.#place;
+    window3.closeFlyout();
+    if (!scene || !place2) return;
+    editor.show.send({ timeline: scene, do: "addSongFile", file });
+    if (place2.time !== null) waiting.add({ scene, files: [file], time: place2.time });
+    waiting.placeReady();
+  }
+  async #unlink(folder) {
+    if (folder.used.length && !await confirmInterruption(this.#content, this.#unlinking(folder))) return;
+    this.#parts.editor.show.send({ do: "unlinkSongFolder", name: folder.name });
+  }
+  #unlinking({ name, used }) {
+    const { show: show2, timelines } = this.#parts.editor.show.state;
+    const onAir = timelines.filter((timeline2) => timeline2.onAir).map(({ scene }) => show2.scenes.find(({ id }) => id === scene)?.name ?? scene);
+    return { question: `Unlink ${name}?`, effects: [`Its songs are no longer heard in ${used.join(", ")}.`], onAir: used.filter((timeline2) => onAir.includes(timeline2)), confirm: "unlink" };
+  }
+};
+
 // src/extensions/timeline/transport/transport.ts
 var HOLD_MS2 = 800;
 function transport(player, scene) {
@@ -8658,19 +8875,18 @@ function lockButton(player, scene) {
   return button3;
 }
 
-// src/extensions/timeline/songs/file-name.ts
-function fileName(file) {
-  return file.replace(/\.[^.]+$/, "");
-}
-
 // src/extensions/timeline/songs/song-library.ts
 var SongLibrary = class {
-  element = html2`<div class="song-library"></div>`;
+  #tiles = html2`<div class="song-library__tiles"></div>`;
+  element;
   #editor;
   #drag;
   #upload;
+  #folders;
   #from = new BuiltFrom();
-  constructor(editor, upload3, drag) {
+  constructor(editor, { upload: upload3, linked }, drag) {
+    this.#folders = html2`<button class="song-tile song-tile--upload opens" onclick=${() => linked.open({ anchor: this.#folders, time: null })}>linked folders</button>`;
+    this.element = html2`<div class="song-library">${this.#folders}${this.#tiles}</div>`;
     this.#editor = editor;
     this.#upload = upload3;
     this.#drag = drag;
@@ -8678,7 +8894,7 @@ var SongLibrary = class {
   draw() {
     const { songFiles, session } = this.#editor;
     if (!this.#from.isOutdated(JSON.stringify(songFiles), session.isEditable, this.#upload.isRunning)) return;
-    morphChildren(this.element, [this.#upload.button(), ...songFiles.map((file) => this.#tile(file))]);
+    morphChildren(this.#tiles, [this.#upload.button(), ...songFiles.map((file) => this.#tile(file))]);
   }
   #tile(file) {
     const press = (event) => {
@@ -8753,15 +8969,15 @@ var SongStrip = class {
   }
   #tempo(song, file) {
     const { grid: grid2 } = song;
-    const found = file?.beat;
-    const isFound = !!found && Math.abs(found.bpm - grid2.bpm) < 5e-3 && Math.abs(found.first - grid2.first) < 5e-4;
+    const found2 = file?.beat;
+    const isFound = !!found2 && Math.abs(found2.bpm - grid2.bpm) < 5e-3 && Math.abs(found2.first - grid2.first) < 5e-4;
     const setGrid = (change) => () => this.#setGrid(song, change);
     return [
       this.#number(grid2.bpm, 2, { label: "beats per minute", save: (bpm) => this.#setGrid(song, (now) => withTempo(now, bpm)) }),
       html2`<span class="song-strip__unit">bpm</span>`,
       button("÷ 2", "half as many beats", setGrid((now) => scaled(now, 0.5))),
       button("× 2", "twice as many beats", setGrid((now) => scaled(now, 2))),
-      ...found && !isFound ? [button(`as found: ${found.bpm.toFixed(2)}`, "the tempo and first beat found in the sound", setGrid(() => ({ ...found, pins: [] })))] : []
+      ...found2 && !isFound ? [button(`as found: ${found2.bpm.toFixed(2)}`, "the tempo and first beat found in the sound", setGrid(() => ({ ...found2, pins: [] })))] : []
     ];
   }
   #firstBeat(song) {
@@ -8857,16 +9073,11 @@ var UploadSong = class {
   element;
   /** Where the files picked next become songs; null: they only go into the folder. */
   #time = null;
-  #waiting = [];
   isRunning = false;
   constructor(editor, ports) {
     this.#editor = editor;
     this.#ports = ports;
     this.element = html2`<input type="file" accept="audio/*,.wav,.aif,.aiff,.mp3,.flac,.m4a,.aac,.ogg" multiple hidden onchange=${() => this.#picked()}>`;
-  }
-  /** Those of the open timeline that are not songs yet. */
-  get waiting() {
-    return this.#waiting.filter(({ scene }) => scene === this.#editor.view.now.scene);
   }
   button() {
     return html2`<button class="song-tile song-tile--upload" disabled=${this.isRunning} onclick=${() => this.pick(null)}>${this.isRunning ? "uploading…" : "＋ sound file"}</button>`;
@@ -8875,26 +9086,6 @@ var UploadSong = class {
   pick(time) {
     this.#time = time;
     this.element.click();
-  }
-  /** Files the show has read meanwhile become songs. */
-  placeReady() {
-    const { session, view } = this.#editor;
-    for (const batch of this.waiting) {
-      const [name, ...files2] = batch.files;
-      const file = this.#editor.songFiles.find((each) => each.file === name);
-      if (file?.error) {
-        this.#ports.say(`${name}: ${file.error}`);
-        this.#replace(batch, { ...batch, files: files2 });
-      } else if (file && isReady(file) && session.timeline && session.isEditable) {
-        const song = newSong(freshSongId(session.timeline), file, batch.time);
-        this.#replace(batch, { ...batch, files: files2, time: endOf(song) });
-        session.change((before) => withSong(before, song));
-        view.selectSong(song.id);
-      }
-    }
-  }
-  #replace(batch, by) {
-    this.#waiting = this.#waiting.map((each) => each === batch ? by : each).filter(({ files: files2 }) => files2.length);
   }
   #picked() {
     const files2 = [...this.element.files ?? []];
@@ -8912,7 +9103,7 @@ var UploadSong = class {
     } catch (error) {
       this.#ports.say(`upload: ${error instanceof Error ? error.message : error}`);
     }
-    if (time !== null && names.length) this.#waiting.push({ scene, files: names, time });
+    if (time !== null && names.length) this.#ports.waiting.add({ scene, files: names, time });
     this.#set(false);
   }
   #set(isRunning) {
@@ -8927,91 +9118,49 @@ async function upload2(scene, file) {
   return reply.value;
 }
 
-// src/extensions/timeline/model/dragging/clip-drag.ts
-var SHORTEST = 0.2;
-var NEW_LENGTH = 8;
-function gripOf(clip, part, time) {
-  const held = { body: clip.start, start: clip.start, end: endOf(clip), fade: clip.start + clip.fade }[part];
-  return { clip: clip.id, part, offset: time - held };
-}
-function draggedClip(before, grip, to, magnet) {
-  const found = findClip(before, grip.clip);
-  if (!found) return { timeline: before, line: null };
-  const time = to.time - grip.offset;
-  const target = grip.part === "body" ? to.target ?? found.target : found.target;
-  const { clip, line } = moved(found.clip, { part: grip.part, time, edges: edgesBesides(before, { clip: grip.clip }), magnet });
-  return { timeline: withClip(before, target, clip), line };
-}
-function moved(clip, { part, time, edges, magnet }) {
-  if (part === "fade") return { clip: { ...clip, fade: Math.min(clip.length, Math.max(0, time - clip.start)) }, line: null };
-  if (part === "body") {
-    const to2 = placed2(magnet, edges, time, clip.length);
-    return { clip: { ...clip, start: to2.time }, line: to2.line };
+// src/extensions/timeline/songs/waiting-songs.ts
+var WaitingSongs = class {
+  #editor;
+  #say;
+  #all = [];
+  constructor(editor, say) {
+    this.#editor = editor;
+    this.#say = say;
   }
-  const to = snapped(magnet, edges, time);
-  if (part === "end") return { clip: endingAt(clip, Math.max(to.time, clip.start + SHORTEST)), line: to.line };
-  return { clip: startingAt(clip, Math.min(to.time, Math.max(clip.start, endOf(clip) - SHORTEST))), line: to.line };
-}
-function draggedScene(before, id, scene, { to, magnet }) {
-  if (!to.target) return { timeline: before, line: null };
-  const { timeline: timeline2, clip } = newClip(before, id, scene);
-  const { time, line } = placed2(magnet, edgesBesides(before, { clip: id }), to.time, clip.length);
-  return { timeline: withClip(timeline2, to.target, { ...clip, start: time }), line };
-}
-function withNewClip(before, id, scene, { time, target }) {
-  const { timeline: timeline2, clip } = newClip(before, id, scene);
-  const later = clipsOn(before, target).filter((other) => other.start > time);
-  const free = clipAt(before, target, time) ? Infinity : Math.min(Infinity, ...later.map((other) => other.start - time));
-  return withClip(timeline2, target, { ...clip, start: Math.max(0, time), length: Math.min(NEW_LENGTH, free) });
-}
-function newClip(before, id, { scene, presets, preset }) {
-  const own = before.presets[scene];
-  const slots = own ?? presets;
-  const [first] = Object.keys(slots).map(Number).sort((a, b) => a - b);
-  const slot = preset ?? first;
-  const timeline2 = own || first === void 0 ? before : { ...before, presets: { ...before.presets, [scene]: slots } };
-  return { timeline: timeline2, clip: { id, start: 0, length: NEW_LENGTH, scene, fade: 0, ...slot !== void 0 && { preset: slot } } };
-}
-
-// src/extensions/timeline/library/add-scene.ts
-var MARGIN2 = 8;
-function addScene(editor, window3, { anchor, target, time, x }) {
-  const { session, show: show2, view } = editor;
-  const { timeline: timeline2 } = session;
-  if (!timeline2) return;
-  const choose = (scene, preset) => {
-    window3.closeFlyout();
-    const now = session.timeline;
-    if (!now) return;
-    const id = freshId(now);
-    const wanted = sceneToAdd(show2.state, scene, preset);
-    session.change((before) => withNewClip(before, id, wanted, { time, target }));
-    view.select(id);
-  };
-  const row3 = (scene) => {
-    const { name, picture } = tileContent(show2.state, scene);
-    const slots = Object.keys(timeline2.presets[scene.id] ?? sceneToAdd(show2.state, scene.id).presets).map(Number);
-    return html2`<div class="add-scene">
-      <button class="scene-tile add-scene__scene" style=${picture} onclick=${() => choose(scene.id)}>${name}</button>
-      ${slots.map((slot) => html2`<button class="add-scene__preset" onclick=${() => choose(scene.id, slot)} aria-label=${`${name.textContent} preset ${slot}`}>${slot}</button>`)}
-    </div>`;
-  };
-  placeAt(window3.openFlyout(anchor, html2`<div><h4>Scene, and its presets</h4>${fittingFirst(clipScenes(show2.state), target).map(row3)}</div>`), x);
-}
-function placeAt(flyout, x) {
-  if (!flyout || x === void 0) return;
-  flyout.element.style.left = `${Math.max(MARGIN2, Math.min(innerWidth - flyout.element.offsetWidth - MARGIN2, x))}px`;
-}
-function fittingFirst(scenes, target) {
-  const fits = (scene) => scene.look.role === "key" === (target.dsk !== void 0);
-  return [...scenes.filter(fits), ...scenes.filter((scene) => !fits(scene))];
-}
+  /** Those of the open timeline. */
+  get here() {
+    return this.#all.filter(({ scene }) => scene === this.#editor.view.now.scene);
+  }
+  add(batch) {
+    this.#all.push(batch);
+  }
+  /** Files the show has read meanwhile become songs. */
+  placeReady() {
+    const { session, view } = this.#editor;
+    for (const batch of this.here) {
+      const [name, ...files2] = batch.files;
+      const file = this.#editor.songFiles.find((each) => each.file === name);
+      if (file?.error) {
+        this.#say(`${name}: ${file.error}`);
+        this.#replace(batch, { ...batch, files: files2 });
+      } else if (file && isReady(file) && session.timeline && session.isEditable) {
+        const song = newSong(freshSongId(session.timeline), file, batch.time);
+        this.#replace(batch, { ...batch, files: files2, time: endOf(song) });
+        session.change((before) => withSong(before, song));
+        view.selectSong(song.id);
+      }
+    }
+  }
+  #replace(batch, by) {
+    this.#all = this.#all.map((each) => each === batch ? by : each).filter(({ files: files2 }) => files2.length);
+  }
+};
 
 // src/extensions/timeline/songs/add-song.ts
-function addSong({ editor, window: window3, upload: upload3 }, { anchor, time, x }) {
+function addSong({ editor, window: window3, upload: upload3, linked }, { anchor, time, x }) {
   const { session, view, songFiles } = editor;
   const files2 = songFiles.filter(isReady);
-  if (!files2.length) return upload3.pick(time);
+  if (!files2.length && !linked.isAny) return upload3.pick(time);
   const choose = (file) => {
     window3.closeFlyout();
     if (!session.timeline) return;
@@ -9023,9 +9172,14 @@ function addSong({ editor, window: window3, upload: upload3 }, { anchor, time, x
     window3.closeFlyout();
     upload3.pick(time);
   };
+  const browse = () => {
+    window3.closeFlyout();
+    linked.open({ anchor, time, x });
+  };
   const row3 = (file) => html2`<button class="song-tile song-tile--choice" onclick=${() => choose(file)}>${songTileContent(file)}</button>`;
   const another = html2`<button class="song-tile song-tile--choice song-tile--another" onclick=${pick}>＋ sound file…</button>`;
-  placeAt(window3.openFlyout(anchor, html2`<div><h4>Song</h4>${another}${files2.map(row3)}</div>`), x);
+  const folders = html2`<button class="song-tile song-tile--choice song-tile--another" onclick=${browse}>linked folders…</button>`;
+  placeAt(window3.openFlyout(anchor, html2`<div><h4>Song</h4>${another}${folders}${files2.map(row3)}</div>`), x);
 }
 
 // src/extensions/timeline/songs/wave.ts
@@ -9608,7 +9762,7 @@ var TracksView = class {
     if (!this.#pane.isDragging) this.#laneTarget = view.now.showsLanes && selected ? selected.target : null;
     const seconds = this.#seconds();
     const scenes = JSON.stringify(show2.state.show.scenes.map(({ id, thumbnail: thumbnail2, params }) => [id, thumbnail2, nameOf(show2.state, id), params.length]));
-    if (this.#from.isOutdated(session.timeline, view.now, this.#laneTarget, JSON.stringify(targets), session.isEditable, scenes, JSON.stringify(songFiles), JSON.stringify(this.#adding.upload.waiting), this.#peaks().join(), seconds)) this.#build(targets, seconds);
+    if (this.#from.isOutdated(session.timeline, view.now, this.#laneTarget, JSON.stringify(targets), session.isEditable, scenes, JSON.stringify(songFiles), JSON.stringify(this.#adding.waiting.here), this.#peaks().join(), seconds)) this.#build(targets, seconds);
     this.movePlayhead();
   }
   /** The playhead where the timeline is; while it plays the tracks scroll along. */
@@ -9657,7 +9811,7 @@ var TracksView = class {
       const wave2 = this.#waves.of({ song, peaks: file ? peaks.of(view.now.scene, file) : null, pixelsPerSecond });
       return songBox(song, { isLocked: !session.isEditable, isSelected: song.id === view.now.song, file, wave: wave2, px: (seconds) => this.#pane.px(seconds) });
     });
-    const waiting = this.#adding.upload.waiting.map(({ files: files2, time }) => html2`<div class="song-waiting" style=${`left: ${this.#pane.px(time)}`}>${fileName(files2[0])} is read…</div>`);
+    const waiting = this.#adding.waiting.here.map(({ files: files2, time }) => html2`<div class="song-waiting" style=${`left: ${this.#pane.px(time)}`}>${fileName(files2[0])} is read…</div>`);
     return html2`<div class="tracks__lane tracks__lane--songs" data-songs>${boxes}${waiting}</div>`;
   }
   /** Of which sound files the waveforms are here. */
@@ -9859,18 +10013,23 @@ var TimelinesScreen = class {
   #strip;
   #tracks;
   #upload;
+  #linked;
+  #waiting;
   element;
   /** Drawn right now; asked for again meanwhile (drawing opens a timeline, or ends what is in hand). */
   #isDrawing = false;
   #isAskedAgain = false;
-  constructor(editor, window3, controls) {
+  constructor(editor, window3, { controls, server }) {
     this.#editor = editor;
-    this.#upload = new UploadSong(editor, { say: (message) => window3.showMessage(message), changed: () => this.draw() });
-    this.#tracks = new TracksView({ editor, window: window3, upload: this.#upload });
+    const say = (message) => window3.showMessage(message);
+    this.#waiting = new WaitingSongs(editor, say);
+    this.#upload = new UploadSong(editor, { say, changed: () => this.draw(), waiting: this.#waiting });
+    this.#linked = new LinkedSongs({ editor, window: window3, waiting: this.#waiting, server });
+    this.#tracks = new TracksView({ editor, window: window3, upload: this.#upload, linked: this.#linked, waiting: this.#waiting });
     this.#list = new TimelineList(editor, window3);
     this.#toolbar = new Toolbar(editor, (factor) => this.#tracks.zoom(factor));
     this.#scenes = new SceneLibrary(editor, this.#tracks.dragScene);
-    this.#songs = new SongLibrary(editor, this.#upload, this.#tracks.dragFile);
+    this.#songs = new SongLibrary(editor, { upload: this.#upload, linked: this.#linked }, this.#tracks.dragFile);
     this.#library = html2`<div class="timelines__library">${this.#songs.element}${this.#scenes.element}</div>`;
     this.#songStrip = new SongStrip(editor);
     this.#strip = new ClipStrip(editor, controls);
@@ -9882,7 +10041,7 @@ var TimelinesScreen = class {
       upload: this.#upload,
       timeAt: (event) => this.#tracks.songTimeAt(event),
       isOpen: () => editor.view.now.scene !== null,
-      say: (message) => window3.showMessage(message)
+      say
     });
   }
   draw() {
@@ -9900,7 +10059,8 @@ var TimelinesScreen = class {
     const { session, view } = this.#editor;
     this.#list.choose();
     session.follow(view.now.scene);
-    this.#upload.placeReady();
+    this.#waiting.placeReady();
+    this.#linked.follow();
     const isOpen = view.now.scene !== null;
     for (const element of [this.#library, this.#strip.element, this.#songStrip.element, this.#tracks.element]) element.hidden = !isOpen;
     this.#list.draw();
@@ -9955,7 +10115,10 @@ var timeline = {
       nextFrame: (run) => requestAnimationFrame(run),
       say: (message) => window3.showMessage(message)
     });
-    const screen = new TimelinesScreen(editor, window3, controls);
+    const screen = new TimelinesScreen(editor, window3, {
+      controls,
+      server: { folders: () => getJson("/api/song-folders"), link: (folder) => postJson("/api/song-folders", folder) }
+    });
     const strip = new StripTransport(editor);
     const draw = () => {
       if (window3.screen === SCREEN2) screen.draw();

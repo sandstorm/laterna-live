@@ -98,6 +98,7 @@ export type { ShowSetup } from "./ShowSetup.ts";
 export type { Side } from "./Side.ts";
 export type { Song } from "./Song.ts";
 export type { SongFile } from "./SongFile.ts";
+export type { SongFolder } from "./SongFolder.ts";
 export type { SongId } from "./SongId.ts";
 export type { SongPart } from "./SongPart.ts";
 export type { SoundDevice } from "./SoundDevice.ts";

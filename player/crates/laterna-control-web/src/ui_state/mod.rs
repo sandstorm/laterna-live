@@ -8,6 +8,7 @@ mod operate;
 mod parts;
 mod setup;
 mod show_setup;
+mod song_folders;
 mod sound;
 mod timeline;
 #[cfg(test)]
@@ -20,6 +21,7 @@ pub use operate::{state, Extra, UiState};
 pub use parts::{StateJson, StateParts};
 pub use setup::{outputs, wizard, Device, Outputs, WizardState};
 pub use show_setup::{found_show, show_setup, FindShowReply, ShowSetup};
+pub use song_folders::{song_folders, SongFolder};
 pub use sound::song_facts;
 pub use timeline::{timeline_content, TimelineContent};
 

@@ -117,6 +117,9 @@ laterna --help                      # all flags (put the show folder first)
   the timeline's position and stops only at Stop, never with a cut; it plays once on however many MEs the timeline is. The clips
   follow the song's beat and levels, the same every time and wherever you scrub to. A selected song shows its tempo and first
   beat, to be corrected (÷2, ×2, 10 ms earlier or later, "at the playhead"), and which outputs its channels are heard on.
+- **Linked folders**, beside **＋ sound file** and under **+** on the songs' track: folders of music anywhere on this computer, nothing is
+  copied. Type a folder (`~/Music/set`), then search in it and tap a file. A song names its file `set/late/a.mp3`: on another computer link a
+  folder of the same name. Up to 5000 files of a folder are listed; only the chosen ones are read.
 - **Setup › Show › Sound of the songs** names the outputs ("PA L", "PA R", "Click"): each a channel of a sound device with a level, and one
   delay for all, for a wall that shows the picture late. A stereo file goes to the first two, one with n channels to the first n. All
   outputs have to be on **one device** for now. A device that is gone or has too few channels is a warning at the top right; the

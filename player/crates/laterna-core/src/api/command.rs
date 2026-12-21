@@ -3,6 +3,8 @@
 //! `InternalCommand`. A scene is always named by its id (`SceneId`), never by its place in the catalog, which a
 //! rescan changes. What only a window shell does (quit, capture the multiview, a keyboard cursor) is not a command.
 
+use std::path::PathBuf;
+
 use laterna_algo_frametime::FrameRate;
 use laterna_source::ParamValue;
 use serde::{Deserialize, Serialize};
@@ -142,6 +144,8 @@ pub enum InternalCommand {
     Surface(SurfaceView),
     /// a sound file came into a timeline's folder
     SongAdded,
+    /// the timelines may use the sound files in this folder (a whole path that was looked at)
+    LinkSongFolder(PathBuf),
     /// a scene was saved (the editor): reloaded where it runs
     SceneSaved(SceneId),
     /// a source parameter of the scene set live in the running copies, not kept (the editor: "port/<op>/<port>")
@@ -162,7 +166,7 @@ impl Command {
             },
             Command::Show(command) => match command {
                 ShowCommand::Mes { .. } | ShowCommand::Groups { .. } | ShowCommand::SetSoundOutputs { .. } | ShowCommand::TestSound { .. } => true,
-                ShowCommand::Rescan | ShowCommand::NewTimeline { .. } | ShowCommand::SetArrangement { .. } | ShowCommand::SetLook { .. } => false,
+                ShowCommand::Rescan | ShowCommand::NewTimeline { .. } | ShowCommand::UnlinkSongFolder { .. } | ShowCommand::SetArrangement { .. } | ShowCommand::SetLook { .. } => false,
                 ShowCommand::Beat(_) | ShowCommand::Select { .. } | ShowCommand::ActiveMe { .. } | ShowCommand::Bank { .. } => false,
                 ShowCommand::SetEditorReload { .. } | ShowCommand::SetMode { .. } | ShowCommand::FindSoundDevices => false,
             },
@@ -358,6 +362,8 @@ pub enum TimelineCommand {
     Seek { at: f64 },
     /// unlocked (false): edits go on air at once, until it leaves program or is locked again
     Lock { locked: bool },
+    /// a file of a linked folder (`<the folder's name>/<its path in there>`) among the timeline's sound files: it is read
+    AddSongFile { file: String },
     /// changes made together: all of them, or none if one is refused
     Edit { edits: Vec<TimelineEdit> },
 }
@@ -382,6 +388,8 @@ pub enum ShowCommand {
     SetSoundOutputs { outputs: SoundOutputs },
     /// this computer's sound devices looked for again
     FindSoundDevices,
+    /// the linked folder of sound files called `name` is no longer one; its files stay on the disk
+    UnlinkSongFolder { name: String },
     /// a short chime on this sound output
     TestSound { output: SoundOutputId },
     /// the SEL scene, whose controls a SEL strip and faders show

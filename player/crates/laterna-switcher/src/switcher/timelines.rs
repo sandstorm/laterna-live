@@ -1,15 +1,17 @@
 //! `Timelines`: the show's timelines while it runs: what is in them, where they are, and whether they can be changed. The
 //! switcher holds the one valid version of each; control surfaces send their edits and see everybody's in the snapshot.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use laterna_core::api::command::{SceneId, TimelineCommand};
 use laterna_core::api::timeline_view::TimelineView;
 use laterna_core::ports::TimelineStore;
+use laterna_core::show::state::{linked_file, SongFolders};
 use laterna_core::show::timeline::{Timeline, TimelineEdit};
 
+use crate::show::songs::SongPlace;
 use crate::show::timelines::{LiveTimeline, LiveTimelines, Transport};
 
 pub(super) struct Timelines {
@@ -17,6 +19,8 @@ pub(super) struct Timelines {
     timelines: BTreeMap<SceneId, Running>,
     /// what the sources that show them read
     live: Arc<LiveTimelines>,
+    /// one of them uses a sound file it did not use before
+    new_songs: bool,
 }
 
 /// The same refusal again within this many seconds of the last one is not logged: a drag sends an edit per frame.
@@ -47,6 +51,9 @@ impl Refusals {
 struct Running {
     file: PathBuf,
     timeline: Arc<Timeline>,
+    /// the files of linked folders that it uses, used since the show started, or that were chosen for it (an undone song is
+    /// not read again)
+    linked: BTreeSet<String>,
     revision: u64,
     refusals: Refusals,
     transport: Transport,
@@ -63,13 +70,25 @@ impl Running {
             Ok(timeline) => (timeline, None),
             Err(error) => (Timeline::default(), Some(error)),
         };
-        Running { file, timeline: Arc::new(timeline), revision: 0, refusals: Refusals::default(), transport: Transport::Stopped(position), on_air: false, unlocked: false, error }
+        Running { file, linked: linked_songs(&timeline), timeline: Arc::new(timeline), revision: 0, refusals: Refusals::default(), transport: Transport::Stopped(position), on_air: false, unlocked: false, error }
     }
 
     /// The seconds Play waits at `position`: with a song there, until the sound device can play its first beat too.
     fn lead_in(&self, position: f64) -> f64 {
         let song = self.timeline.songs.iter().any(|song| song.start < position + SOUND_LEAD && position < song.end());
         if song { SOUND_LEAD } else { 0.0 }
+    }
+
+    /// Its sound files: those beside it, and the linked ones that it has or that can still be found.
+    fn songs(&self, folders: &SongFolders, store: &dyn TimelineStore) -> Vec<SongPlace> {
+        let used = linked_songs(&self.timeline);
+        let linked = |name: &String| {
+            let (folder, below) = linked_file(name)?;
+            let folder = folders.find(folder);
+            let path = folder.and_then(|folder| store.linked_song(folder, below));
+            (folder.is_some() || used.contains(name)).then(|| SongPlace { name: name.clone(), path })
+        };
+        store.songs(&self.file).into_iter().filter_map(SongPlace::beside).chain(self.linked.iter().filter_map(linked)).collect()
     }
 
     fn has_songs(&self) -> bool {
@@ -81,9 +100,14 @@ impl Running {
     }
 }
 
+/// The files of linked folders that its songs name.
+fn linked_songs(timeline: &Timeline) -> BTreeSet<String> {
+    timeline.songs.iter().filter(|song| linked_file(&song.file).is_some()).map(|song| song.file.clone()).collect()
+}
+
 impl Timelines {
     pub(super) fn new(store: Arc<dyn TimelineStore>, live: Arc<LiveTimelines>) -> Timelines {
-        Timelines { store, timelines: BTreeMap::new(), live }
+        Timelines { store, timelines: BTreeMap::new(), live, new_songs: false }
     }
 
     /// The show's timelines are these scenes, with their files: new ones are read and stand where they were left
@@ -111,9 +135,14 @@ impl Timelines {
         self.store.create(&group.join(name).join("timeline.json"))
     }
 
-    /// The sound files beside each of them.
-    pub(super) fn songs(&self) -> Vec<(SceneId, Vec<PathBuf>)> {
-        self.timelines.iter().map(|(scene, running)| (scene.clone(), self.store.songs(&running.file))).collect()
+    /// The sound files each of them can use, with those of the linked `folders`.
+    pub(super) fn songs(&self, folders: &SongFolders) -> Vec<(SceneId, Vec<SongPlace>)> {
+        self.timelines.iter().map(|(scene, running)| (scene.clone(), running.songs(folders, &*self.store))).collect()
+    }
+
+    /// Whether one uses a sound file since the last call that it did not use before.
+    pub(super) fn take_new_songs(&mut self) -> bool {
+        std::mem::take(&mut self.new_songs)
     }
 
     /// The sources show them as they are now, from their next frame on.
@@ -169,6 +198,12 @@ impl Timelines {
             TimelineCommand::Seek { at } if at.is_finite() => running.transport = running.transport.moved(at.max(0.0), now),
             TimelineCommand::Seek { .. } => return Err("no such position".into()),
             TimelineCommand::Lock { locked } => running.unlocked = running.on_air && !locked,
+            TimelineCommand::AddSongFile { file } if linked_file(&file).is_some() => {
+                running.linked.insert(file);
+                // (also one it has: its folder may be back)
+                self.new_songs = true;
+            }
+            TimelineCommand::AddSongFile { file } => return Err(format!("{:?} is no file of a linked folder", file)),
             TimelineCommand::Edit { .. } => {}
         }
         self.show();
@@ -212,6 +247,9 @@ impl Timelines {
         if edited != *running.timeline {
             running.timeline = Arc::new(edited);
             running.revision += 1;
+            let linked = running.linked.len();
+            running.linked.append(&mut linked_songs(&running.timeline));
+            self.new_songs |= running.linked.len() > linked;
             self.store.save(&running.file, &running.timeline);
             self.show();
         }
@@ -357,6 +395,34 @@ mod tests {
         assert_eq!(fading(&t), [(second.clone(), true, false), (first.clone(), true, true)]);
         t.settle(9.5);
         assert_eq!(fading(&t), [(second, true, false), (first, false, false)]);
+    }
+
+    #[test]
+    fn files_of_linked_folders() {
+        let (mut t, store, id) = timelines();
+        let song = |id: u32, file: &str| json!({"do": "putSong", "song": {"id": id, "file": file, "start": 100 * id, "length": 60.0, "grid": {"bpm": 120.0, "first": 0.0}}});
+        let edit = |edit: serde_json::Value| serde_json::from_value::<TimelineCommand>(json!({"do": "edit", "edits": [edit]})).unwrap();
+        let folders = SongFolders::default().with("/music/set".into()).unwrap();
+        let songs = |t: &Timelines, folders: &SongFolders| {
+            let (_, songs) = t.songs(folders).into_iter().find(|(scene, _)| scene.as_str() == "g/show").unwrap();
+            songs.into_iter().map(|song| (song.name, song.path)).collect::<Vec<_>>()
+        };
+        let found = |name: &str| (name.to_string(), Some(PathBuf::from("/music").join(name)));
+        t.command(&id, TimelineCommand::AddSongFile { file: "set/a.mp3".into() }, 0.0).unwrap();
+        assert!(t.take_new_songs() && !t.take_new_songs());
+        assert!(t.command(&id, TimelineCommand::AddSongFile { file: "set/../../b.mp3".into() }, 0.0).is_err());
+        assert_eq!(songs(&t, &folders), [found("set/a.mp3")]);
+        t.command(&id, edit(song(1, "set/late/b.mp3")), 0.0).unwrap();
+        assert!(t.take_new_songs());
+        t.command(&id, edit(song(2, "set/none.mp3")), 0.0).unwrap();
+        t.command(&id, edit(json!({"do": "removeSong", "id": 1})), 0.0).unwrap();
+        assert_eq!(songs(&t, &folders), [found("set/a.mp3"), found("set/late/b.mp3"), ("set/none.mp3".into(), None)], "a removed one can come back");
+        assert_eq!(songs(&t, &SongFolders::default()), [("set/none.mp3".into(), None)], "unlinked: only what it uses, not found");
+        // started again: what its songs name
+        store.flush();
+        let mut again = Timelines::new(store, Default::default());
+        again.set_scenes([(id.clone(), PathBuf::from("g/show"))].into_iter(), &BTreeMap::new());
+        assert_eq!(songs(&again, &folders), [("set/none.mp3".into(), None)]);
     }
 
     #[test]

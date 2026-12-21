@@ -29,6 +29,8 @@ pub trait TimelineStore: Send + Sync {
     fn save(&self, file: &Path, timeline: &Timeline);
     /// The sound files beside `file`, by name: its songs name one of them.
     fn songs(&self, file: &Path) -> Vec<PathBuf>;
+    /// The sound file at `below` in the linked `folder` (None: it is not there, or not in the folder).
+    fn linked_song(&self, folder: &Path, below: &str) -> Option<PathBuf>;
     /// Returns once everything given to `save` is kept (quitting).
     fn flush(&self) {}
 }

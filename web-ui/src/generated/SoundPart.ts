@@ -14,6 +14,10 @@ settings: SoundOutputs,
  */
 now: SoundView, 
 /**
- * per timeline the sound files beside it
+ * the names of the linked folders with sound files (what is in them: GET /api/song-folders)
+ */
+folders: Array<string>, 
+/**
+ * per timeline the sound files it can use
  */
 songs: { [key in SceneId]: Array<SongFile> }, };

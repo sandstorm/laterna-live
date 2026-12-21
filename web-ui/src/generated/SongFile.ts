@@ -2,11 +2,11 @@
 import type { FoundBeat } from "./FoundBeat.ts";
 
 /**
- * A sound file in a timeline's folder.
+ * A sound file in a timeline's folder, or one of a linked folder that it uses.
  */
 export type SongFile = { 
 /**
- * its name in the timeline's folder
+ * its name in the timeline's folder; `<folder>/<path in there>`: in a linked one
  */
 file: string, 
 /**

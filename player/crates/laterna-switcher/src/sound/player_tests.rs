@@ -10,7 +10,7 @@ use parking_lot::Mutex;
 use serde_json::json;
 
 use super::*;
-use crate::show::songs::Songs;
+use crate::show::songs::{SongPlace, Songs};
 use crate::show::timelines::FADE_OUT;
 use crate::testing::timeline_show;
 
@@ -141,7 +141,7 @@ impl Stage {
 /// The loader read a.wav: it is `sound`.
 fn read(songs: &Songs, sound: SoundFile) {
     let scene = SceneId::from(SCENE);
-    songs.set_files([(scene.clone(), vec![PathBuf::from("/none/a.wav")])]);
+    songs.set_files([(scene.clone(), SongPlace::beside(PathBuf::from("/none/a.wav")).into_iter().collect())]);
     let key = (scene, "a.wav".to_string());
     let file = songs.files()[&key].clone();
     songs.change(&key, &file, |file| file.sound = Some(Arc::new(sound)));

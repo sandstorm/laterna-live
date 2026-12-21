@@ -1,6 +1,6 @@
-import type { TimelineContent } from "../../generated/index.ts";
+import type { Reply, SongFolder, TimelineContent } from "../../generated/index.ts";
 import { Disposable } from "../../core/disposable/disposable.ts";
-import { getJson } from "../../hosts/connection/connection.ts";
+import { getJson, postJson } from "../../hosts/connection/connection.ts";
 import type { Extension, ExtensionContext } from "../../hosts/extension-host/extension-host.ts";
 import { Editor } from "./editor/editor.ts";
 import { TimelinesScreen } from "./screen/timelines-screen.ts";
@@ -26,7 +26,10 @@ export const timeline: Extension = {
       nextFrame: (run) => requestAnimationFrame(run),
       say: (message) => window.showMessage(message),
     });
-    const screen = new TimelinesScreen(editor, window, controls);
+    const screen = new TimelinesScreen(editor, window, {
+      controls,
+      server: { folders: () => getJson<SongFolder[]>("/api/song-folders"), link: (folder) => postJson<Reply>("/api/song-folders", folder) },
+    });
     const strip = new StripTransport(editor);
     const draw = () => {
       if (window.screen === SCREEN) screen.draw();

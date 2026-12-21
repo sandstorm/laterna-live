@@ -20,9 +20,23 @@ use super::levels::SongLevels;
 /// A timeline and the name of a sound file beside it.
 pub(crate) type SongKey = (SceneId, String);
 
+/// A sound file a timeline can use: its name there, and where it is (None: not found).
+pub struct SongPlace {
+    pub name: String,
+    pub path: Option<PathBuf>,
+}
+
+impl SongPlace {
+    /// A file in the timeline's folder.
+    pub fn beside(path: PathBuf) -> Option<SongPlace> {
+        Some(SongPlace { name: path.file_name()?.to_string_lossy().into_owned(), path: Some(path) })
+    }
+}
+
 /// A sound file and what is known of it.
 #[derive(Clone)]
 pub(crate) struct SongFile {
+    /// (empty: it was not found)
     pub(crate) path: PathBuf,
     /// when it was written: another one is another song
     stamp: Option<SystemTime>,
@@ -43,18 +57,19 @@ pub struct Songs {
 }
 
 impl Songs {
-    /// The sound files there are beside each timeline; what is known of the ones that stayed as they were is kept.
-    pub fn set_files(&self, timelines: impl IntoIterator<Item = (SceneId, Vec<PathBuf>)>) {
+    /// The sound files each timeline can use; what is known of the ones that stayed as they were is kept.
+    pub fn set_files(&self, timelines: impl IntoIterator<Item = (SceneId, Vec<SongPlace>)>) {
         let _changing = self.changing.lock();
         let before = self.files.load();
         let mut files = Files::new();
-        for (scene, paths) in timelines {
-            for path in paths {
-                let Some(name) = path.file_name().map(|name| name.to_string_lossy().into_owned()) else { continue };
+        for (scene, places) in timelines {
+            for SongPlace { name, path } in places {
+                let state = if path.is_some() { SongFileState::Waiting } else { SongFileState::Failed("not found".into()) };
+                let path = path.unwrap_or_default();
                 let stamp = path.metadata().and_then(|data| data.modified()).ok();
                 let key = (scene.clone(), name);
                 let known = before.get(&key).filter(|file| file.path == path && file.stamp == stamp).cloned();
-                files.insert(key, known.unwrap_or(SongFile { path, stamp, state: SongFileState::Waiting, levels: None, sound: None }));
+                files.insert(key, known.unwrap_or(SongFile { path, stamp, state, levels: None, sound: None }));
             }
         }
         self.files.store(Arc::new(files));
@@ -122,7 +137,7 @@ mod tests {
         let at = now(&songs, 13.0).unwrap();
         assert_eq!((at.beat, at.bpm, at.levels, at.attack), (Some(4.0), 120.0, [0.0; 4], 0.01), "13 s: 5 s into the file, 2 s after its first bar");
         // once it was heard
-        songs.set_files([(scene.clone(), vec!["/g/show/a.wav".into()])]);
+        songs.set_files([(scene.clone(), SongPlace::beside("/g/show/a.wav".into()).into_iter().collect())]);
         let key = (scene.clone(), "a.wav".to_string());
         let sound = SoundFile::new(8000.0, 1, (0..80000).map(|i| if i >= 32000 { (i as f32 * 0.06).sin() } else { 0.0 }).collect());
         let file = songs.files()[&key].clone();
@@ -139,7 +154,7 @@ mod tests {
         let path = folder.join("a.wav");
         std::fs::write(&path, "1").unwrap();
         let (songs, scene) = (Songs::default(), SceneId::from("g/show"));
-        let set = |songs: &Songs| songs.set_files([(scene.clone(), vec![path.clone()])]);
+        let set = |songs: &Songs| songs.set_files([(scene.clone(), SongPlace::beside(path.clone()).into_iter().collect())]);
         set(&songs);
         let key = (scene.clone(), "a.wav".to_string());
         let first = songs.files()[&key].clone();

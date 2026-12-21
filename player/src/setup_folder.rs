@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use laterna_control_web::{FoundShow, ShowFiles, ShowFolder};
 use laterna_core::show::config::{Group, MeName};
-use laterna_store_folder::{config_file, folders_with_scenes, scan, shows_beside, state_file, ShowJson};
+use laterna_store_folder::{config_file, folders_with_scenes, scan, shows_beside, sound_files, state_file, ShowJson};
 
 use crate::restart;
 use crate::source_kinds::source_file;
@@ -70,6 +70,15 @@ impl ShowFolder for SetupFolder {
         }
     }
 
+    fn find_song_folder(&self, folder: &str) -> Option<PathBuf> {
+        let found = self.typed(folder).canonicalize().ok()?;
+        sound_files(&found).filter(|files| !files.is_empty()).map(|_| found)
+    }
+
+    fn sound_files(&self, folder: &Path) -> Option<Vec<String>> {
+        sound_files(folder)
+    }
+
     fn open_show(&self, folder: &Path) {
         log::info!("opening the show {}", folder.display());
         restart::open_show(folder, &self.root);
@@ -114,6 +123,9 @@ mod tests {
         assert!(here.find_show("empty").unwrap_err().contains("no scenes"));
         assert!(here.find_show("missing").is_err() && here.find_show("wrong").unwrap_err().contains("no MEs"));
         assert_eq!(here.shows_beside().len(), 4);
+        file("music/late/a.mp3", "x");
+        assert!(here.find_song_folder("music").unwrap().ends_with("music"));
+        assert_eq!((here.find_song_folder("letters"), here.find_song_folder("nothing")), (None, None), "no word of what else is there");
         let _ = std::fs::remove_dir_all(&shows);
     }
 }

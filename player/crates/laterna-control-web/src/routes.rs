@@ -6,6 +6,7 @@
 //!   GET  /api/state   the whole state, as the socket's first message (the page polls it while the socket is down)
 //!   GET  /api/timeline?scene=<scene>   what is in a timeline (asked for when the state has another revision of it)
 //!   GET  /api/song/peaks?scene=<timeline>&file=<file>   a sound file's waveform: a byte for each 1/50 s
+//!   GET  /api/song-folders   the linked folders with sound files, and what is in them; POST a path: links one
 //!   POST /api/song?scene=<timeline>&name=<file>   a sound file into the timeline's folder
 //!   POST /api/command a `Command` or a list of them, as on the socket (while that is down, and Setup)
 //!   GET|POST /api/outputs (a `RoutingRequest`), POST /api/retry, POST /api/mes (`MeEdit`s), GET|POST /api/setup (a
@@ -60,6 +61,11 @@ pub(crate) fn handle(mut request: Request, web: &Web) {
         },
         "/api/song/peaks" if !post => song_peaks(request, &url, web),
         "/api/song" if post => add_song(request, &url, web),
+        "/api/song-folders" if !post => json_response(request, &ui_state::song_folders(&web.show.snapshot(), &*web.config.folder)),
+        "/api/song-folders" if post => {
+            let named = read::<String>(&json_body(&mut request), "folder");
+            json_response(request, &Reply::of(named.and_then(|folder| web.link_song_folder(&folder))));
+        }
         "/api/command" if post => {
             let commands = messages::commands(&json_body(&mut request));
             json_response(request, &web.send(commands));

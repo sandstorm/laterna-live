@@ -68,7 +68,7 @@ export class TracksView {
     if (!this.#pane.isDragging) this.#laneTarget = view.now.showsLanes && selected ? selected.target : null;
     const seconds = this.#seconds();
     const scenes = JSON.stringify(show.state.show.scenes.map(({ id, thumbnail, params }) => [id, thumbnail, nameOf(show.state, id), params.length]));
-    if (this.#from.isOutdated(session.timeline, view.now, this.#laneTarget, JSON.stringify(targets), session.isEditable, scenes, JSON.stringify(songFiles), JSON.stringify(this.#adding.upload.waiting), this.#peaks().join(), seconds)) this.#build(targets, seconds);
+    if (this.#from.isOutdated(session.timeline, view.now, this.#laneTarget, JSON.stringify(targets), session.isEditable, scenes, JSON.stringify(songFiles), JSON.stringify(this.#adding.waiting.here), this.#peaks().join(), seconds)) this.#build(targets, seconds);
     this.movePlayhead();
   }
 
@@ -123,7 +123,7 @@ export class TracksView {
       const wave = this.#waves.of({ song, peaks: file ? peaks.of(view.now.scene!, file) : null, pixelsPerSecond });
       return songBox(song, { isLocked: !session.isEditable, isSelected: song.id === view.now.song, file, wave, px: (seconds) => this.#pane.px(seconds) });
     });
-    const waiting = this.#adding.upload.waiting.map(({ files, time }) => html`<div class="song-waiting" style=${`left: ${this.#pane.px(time)}`}>${fileName(files[0])} is read…</div>`);
+    const waiting = this.#adding.waiting.here.map(({ files, time }) => html`<div class="song-waiting" style=${`left: ${this.#pane.px(time)}`}>${fileName(files[0])} is read…</div>`);
     return html`<div class="tracks__lane tracks__lane--songs" data-songs>${boxes}${waiting}</div>`;
   }
 

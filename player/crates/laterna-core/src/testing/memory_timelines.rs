@@ -44,6 +44,10 @@ impl TimelineStore for MemoryTimelines {
     fn songs(&self, _file: &Path) -> Vec<PathBuf> {
         vec![]
     }
+    /// Every file is there, but for `none.mp3`.
+    fn linked_song(&self, folder: &Path, below: &str) -> Option<PathBuf> {
+        Some(folder.join(below)).filter(|file| !file.ends_with("none.mp3"))
+    }
     fn save(&self, file: &Path, timeline: &Timeline) {
         self.saved.lock().insert(file.to_path_buf(), timeline.clone());
     }

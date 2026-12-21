@@ -7,4 +7,4 @@ pub(crate) mod loader;
 mod songs;
 
 pub use levels::SongLevels;
-pub use songs::Songs;
+pub use songs::{SongPlace, Songs};

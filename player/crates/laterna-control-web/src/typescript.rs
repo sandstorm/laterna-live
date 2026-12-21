@@ -11,7 +11,7 @@ use laterna_core::api::command_json::CommandJson;
 use laterna_core::show::config::GroupEdit;
 
 use crate::messages::{Reply, RoutingReply, RoutingRequest, ServerMessage, UploadReply};
-use crate::ui_state::{FindShowReply, Outputs, ShowSetup, TimelineContent, UiState, WizardState};
+use crate::ui_state::{FindShowReply, Outputs, ShowSetup, SongFolder, TimelineContent, UiState, WizardState};
 
 /// Where the UI's sources import them from.
 pub fn folder() -> PathBuf {
@@ -29,6 +29,7 @@ pub fn write(dir: &Path) -> Result<(), String> {
     UiState::export_all(&cfg).map_err(wrong)?;
     ServerMessage::export_all(&cfg).map_err(wrong)?;
     TimelineContent::export_all(&cfg).map_err(wrong)?;
+    SongFolder::export_all(&cfg).map_err(wrong)?;
     Outputs::export_all(&cfg).map_err(wrong)?;
     WizardState::export_all(&cfg).map_err(wrong)?;
     ShowSetup::export_all(&cfg).map_err(wrong)?;

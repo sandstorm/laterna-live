@@ -1,23 +1,17 @@
 import type { UploadReply } from "../../../generated/index.ts";
 import { html } from "../../../hosts/dom/dom.ts";
 import type { Editor } from "../editor/editor.ts";
-import { endOf } from "../model/tracks/room.ts";
-import { freshSongId, isReady, newSong, withSong } from "../model/songs/songs.ts";
+import type { WaitingSongs } from "./waiting-songs.ts";
 
 /** Sends a sound file into the folder of the timeline `scene`; its name there. */
 export type SendSong = (scene: string, file: File) => Promise<string>;
-
-/** Sound files that become songs, one after the other from `time` on, each as soon as the show has read it. */
-export interface WaitingSongs {
-  readonly scene: string;
-  readonly files: readonly string[];
-  readonly time: number;
-}
 
 interface UploadPorts {
   say(message: string): void;
   /** What is shown of it is another now. */
   changed(): void;
+  /** Takes those that become songs. */
+  readonly waiting: WaitingSongs;
   readonly send?: SendSong;
 }
 
@@ -29,18 +23,12 @@ export class UploadSong {
   readonly element: HTMLInputElement;
   /** Where the files picked next become songs; null: they only go into the folder. */
   #time: number | null = null;
-  #waiting: WaitingSongs[] = [];
   isRunning = false;
 
   constructor(editor: Editor, ports: UploadPorts) {
     this.#editor = editor;
     this.#ports = ports;
     this.element = html<HTMLInputElement>`<input type="file" accept="audio/*,.wav,.aif,.aiff,.mp3,.flac,.m4a,.aac,.ogg" multiple hidden onchange=${() => this.#picked()}>`;
-  }
-
-  /** Those of the open timeline that are not songs yet. */
-  get waiting(): readonly WaitingSongs[] {
-    return this.#waiting.filter(({ scene }) => scene === this.#editor.view.now.scene);
   }
 
   button(): HTMLElement {
@@ -51,29 +39,6 @@ export class UploadSong {
   pick(time: number | null): void {
     this.#time = time;
     this.element.click();
-  }
-
-  /** Files the show has read meanwhile become songs. */
-  placeReady(): void {
-    const { session, view } = this.#editor;
-    for (const batch of this.waiting) {
-      const [name, ...files] = batch.files;
-      const file = this.#editor.songFiles.find((each) => each.file === name);
-      if (file?.error) {
-        this.#ports.say(`${name}: ${file.error}`);
-        this.#replace(batch, { ...batch, files });
-      } else if (file && isReady(file) && session.timeline && session.isEditable) {
-        const song = newSong(freshSongId(session.timeline), file, batch.time);
-        // (first, for a change draws, and that comes here again)
-        this.#replace(batch, { ...batch, files, time: endOf(song) });
-        session.change((before) => withSong(before, song));
-        view.selectSong(song.id);
-      }
-    }
-  }
-
-  #replace(batch: WaitingSongs, by: WaitingSongs): void {
-    this.#waiting = this.#waiting.map((each) => (each === batch ? by : each)).filter(({ files }) => files.length);
   }
 
   #picked(): void {
@@ -93,7 +58,7 @@ export class UploadSong {
     } catch (error) {
       this.#ports.say(`upload: ${error instanceof Error ? error.message : error}`);
     }
-    if (time !== null && names.length) this.#waiting.push({ scene, files: names, time });
+    if (time !== null && names.length) this.#ports.waiting.add({ scene, files: names, time });
     this.#set(false);
   }
 

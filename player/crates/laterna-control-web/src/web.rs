@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use laterna_core::api::answer::RequestId;
-use laterna_core::api::command::{Command, OutputCommand, RouteAnswer, ShowCommand, WizardRequest};
+use laterna_core::api::command::{Command, InternalCommand, OutputCommand, RouteAnswer, ShowCommand, WizardRequest};
 use laterna_core::api::handle::SwitcherHandle;
 use laterna_core::api::snapshot::Snapshot;
 use laterna_core::show::config::GroupEdit;
@@ -89,6 +89,14 @@ impl Web {
     pub(crate) fn edit_groups(&self, edit: Result<GroupEdit, String>) -> Reply {
         let ask_saved = |edit| ask::ask(&self.show, |id| Command::Show(ShowCommand::Groups { id, edit }), |s| s.answers.groups.as_ref());
         Reply::of(edit.and_then(ask_saved).and_then(|(answer, _)| answer))
+    }
+
+    /// POST /api/song-folders: the timelines may use the sound files in `folder`, a path as a person types it.
+    pub(crate) fn link_song_folder(&self, folder: &str) -> Result<(), String> {
+        let found = self.config.folder.find_song_folder(folder).ok_or("there is no folder with sound files")?;
+        self.show.snapshot().state.song_folders().with(found.clone())?;
+        self.show.send(InternalCommand::LinkSongFolder(found));
+        Ok(())
     }
 
     /// GET /api/setup: the DeckLink setup as it is; Setup is open (the setup ends when no surface shows it).

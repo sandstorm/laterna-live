@@ -14,6 +14,7 @@ export function testState(): UiState {
     sound: {
       settings: { outputs: [{ id: 1, name: "Left", device: "", channel: 1, level: 0 }, { id: 2, name: "Right", device: "", channel: 2, level: 0 }], delay: 0 },
       now: { devices: [], open: null, warnings: [] },
+      folders: [],
       songs: {},
     },
     log: [],

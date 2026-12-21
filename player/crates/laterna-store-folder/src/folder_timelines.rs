@@ -7,6 +7,7 @@ use laterna_core::show::timeline::{is_song, Timeline};
 use serde_json::Value;
 
 use crate::delayed_writer::DelayedWriter;
+use crate::sound_files::sound_file;
 use crate::write_json;
 
 /// The timelines' files, by their paths.
@@ -52,6 +53,10 @@ impl TimelineStore for FolderTimelines {
         let mut songs: Vec<PathBuf> = files.flatten().map(|entry| entry.path()).filter(|path| is_song(path) && !hidden(path) && path.is_file()).collect();
         songs.sort();
         songs
+    }
+
+    fn linked_song(&self, folder: &Path, below: &str) -> Option<PathBuf> {
+        sound_file(folder, below)
     }
 
     fn flush(&self) {

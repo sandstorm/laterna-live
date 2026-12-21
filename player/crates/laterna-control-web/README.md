@@ -51,7 +51,7 @@ outputs (windows, DeckLink cards, Syphon servers) show which ME, or the multivie
 The crate keeps no show state of its own. What it keeps is the UI's business: the PIN, the JSON last built,
 and which images an image control can choose (`images.rs`: the scene's folder and the show's `images/`, where uploads
 go). A sound file goes into its timeline's folder (`songs.rs`: a name of its own, complete or not at all); its waveform is asked
-for by itself (GET /api/song/peaks).
+for by itself (GET /api/song/peaks). What is in the linked folders is listed when somebody chooses from them (/api/song-folders).
 
 ## Input
 

@@ -20,7 +20,7 @@ fn round_trip_keeps_everything() {
         "onAir": {"LED": {"program": "g/a", "preview": null, "brightness": 0.5}},
         "selected": "g/a", "beat": {"input": "x", "channels": "1,2", "autoLevel": false, "level": 6.0, "attack": 0.5, "release": 0.25},
         "sound": {"outputs": [{"id": 3, "name": "Click", "device": "Fireface", "channel": 5, "level": -3.0}], "delay": 40.0},
-        "timelinePositions": {"g/evening": 61.5}});
+        "timelinePositions": {"g/evening": 61.5}, "songFolders": ["/music/set"]});
     let s = ShowState::from_json(&v).unwrap();
     assert_eq!(s.to_json(), v, "written as read");
     assert_eq!(ShowState::from_json(&s.to_json()).unwrap(), s);

@@ -5,21 +5,26 @@ import type { Editor } from "../editor/editor.ts";
 import { isReady } from "../model/songs/songs.ts";
 import { timeText } from "../transport/transport.ts";
 import { fileName } from "./file-name.ts";
+import type { LinkedSongs } from "./linked/linked-songs.ts";
 import type { UploadSong } from "./upload-song.ts";
 import "./song-library.css";
 
 /** Drags the sound file pressed with `down` into the tracks; `ghost` is under the pointer until it is over them. */
 export type DragFile = (down: PointerEvent, file: SongFile, ghost: HTMLElement) => void;
 
-/** The sound files beside the open timeline as tiles, to be dragged into the tracks; before them the one that brings in another file. */
+/** The sound files of the open timeline as tiles, to be dragged into the tracks; before them what brings in others. */
 export class SongLibrary {
-  readonly element = html`<div class="song-library"></div>`;
+  readonly #tiles = html`<div class="song-library__tiles"></div>`;
+  readonly element: HTMLElement;
   readonly #editor: Editor;
   readonly #drag: DragFile;
   readonly #upload: UploadSong;
+  readonly #folders: HTMLElement;
   readonly #from = new BuiltFrom();
 
-  constructor(editor: Editor, upload: UploadSong, drag: DragFile) {
+  constructor(editor: Editor, { upload, linked }: { upload: UploadSong; linked: LinkedSongs }, drag: DragFile) {
+    this.#folders = html`<button class="song-tile song-tile--upload opens" onclick=${() => linked.open({ anchor: this.#folders, time: null })}>linked folders</button>`;
+    this.element = html`<div class="song-library">${this.#folders}${this.#tiles}</div>`;
     this.#editor = editor;
     this.#upload = upload;
     this.#drag = drag;
@@ -28,7 +33,7 @@ export class SongLibrary {
   draw(): void {
     const { songFiles, session } = this.#editor;
     if (!this.#from.isOutdated(JSON.stringify(songFiles), session.isEditable, this.#upload.isRunning)) return;
-    morphChildren(this.element, [this.#upload.button(), ...songFiles.map((file) => this.#tile(file))]);
+    morphChildren(this.#tiles, [this.#upload.button(), ...songFiles.map((file) => this.#tile(file))]);
   }
 
   #tile(file: SongFile): HTMLElement {

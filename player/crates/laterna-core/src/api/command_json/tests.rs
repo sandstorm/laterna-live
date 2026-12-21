@@ -78,6 +78,7 @@ fn a_timeline() {
     same(r#"{"timeline": "shows/a", "do": "play"}"#, timeline(TimelineCommand::Play));
     same(r#"{"timeline": "shows/a", "do": "stop"}"#, timeline(TimelineCommand::Stop));
     same(r#"{"timeline": "shows/a", "do": "fadeOut"}"#, timeline(TimelineCommand::FadeOut));
+    same(r#"{"timeline": "shows/a", "do": "addSongFile", "file": "set/a.mp3"}"#, timeline(TimelineCommand::AddSongFile { file: "set/a.mp3".into() }));
     same(r#"{"timeline": "shows/a", "do": "seek", "at": 60.5}"#, timeline(TimelineCommand::Seek { at: 60.5 }));
     same(r#"{"timeline": "shows/a", "do": "lock", "locked": false}"#, timeline(TimelineCommand::Lock { locked: false }));
     same(r#"{"timeline": "shows/a", "do": "edit", "edits": [{"do": "removeClip", "id": 7}]}"#, timeline(TimelineCommand::Edit { edits: vec![TimelineEdit::RemoveClip { id: ClipId(7) }] }));

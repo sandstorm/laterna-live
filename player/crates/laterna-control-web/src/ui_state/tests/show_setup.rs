@@ -6,9 +6,11 @@ use std::sync::Arc;
 use laterna_core::api::snapshot::Snapshot;
 use laterna_core::show::catalog::Scene;
 use laterna_core::show::config::Group;
+use laterna_core::show::state::{ShowState, SongFolders};
 
 use crate::show_folder::{FoundShow, ShowFiles, ShowFolder};
 use crate::ui_state::show_setup::{show_setup, SceneFolder};
+use crate::ui_state::song_folders;
 
 struct Disk;
 
@@ -22,6 +24,12 @@ impl ShowFolder for Disk {
     fn shows_beside(&self) -> Vec<PathBuf> {
         vec!["/shows/party".into()]
     }
+    fn find_song_folder(&self, _: &str) -> Option<PathBuf> {
+        None
+    }
+    fn sound_files(&self, folder: &Path) -> Option<Vec<String>> {
+        folder.ends_with("set").then(|| vec!["late/a.mp3".into()])
+    }
     fn find_show(&self, _: &str) -> Result<FoundShow, String> {
         Err("no show".into())
     }
@@ -29,6 +37,20 @@ impl ShowFolder for Disk {
     fn note(&self) -> Option<String> {
         None
     }
+}
+
+#[test]
+fn linked_folders_of_songs() {
+    let song = serde_json::json!({"version": 1, "songs": [{"id": 1, "file": "set/late/a.mp3", "start": 0.0, "length": 9.0, "grid": {"bpm": 120.0, "first": 0.0}}]});
+    let timeline = Arc::new(laterna_core::show::timeline::Timeline::from_json(&song).unwrap());
+    let view = laterna_core::api::timeline_view::TimelineView { scene: "led/show".into(), timeline, revision: 0, refused: 0, playing: false, fading_out: false, position: 0.0, on_air: false, locked: false, error: None };
+    let folders = SongFolders::default().with("/music/set".into()).unwrap().with("/usb/gone".into()).unwrap();
+    let scenes = Arc::new(vec![Scene { id: "led/show".into(), name: "Evening".into(), group: 0, file: PathBuf::new() }]);
+    let snapshot = Snapshot { scenes, timelines: vec![view], state: Arc::new(ShowState::default().with_song_folders(folders)), ..Default::default() };
+    assert_eq!(serde_json::to_value(song_folders(&snapshot, &Disk)).unwrap(), serde_json::json!([
+        {"name": "set", "path": "/music/set", "files": ["late/a.mp3"], "used": ["Evening"]},
+        {"name": "gone", "path": "/usb/gone", "files": null, "used": []},
+    ]));
 }
 
 #[test]

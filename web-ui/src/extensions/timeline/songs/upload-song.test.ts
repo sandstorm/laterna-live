@@ -5,6 +5,7 @@ import { testState } from "../../../testing/testing.ts";
 import { Editor } from "../editor/editor.ts";
 import { takeDroppedFiles } from "./drop-files.ts";
 import { UploadSong } from "./upload-song.ts";
+import { WaitingSongs } from "./waiting-songs.ts";
 
 const SCENE = "g/show";
 
@@ -21,29 +22,30 @@ async function open() {
   editor.view.change({ scene: SCENE });
   editor.session.follow(SCENE);
   await vi.advanceTimersByTimeAsync(0);
-  const upload = new UploadSong(editor, { say: (message) => said.push(message), changed: () => {}, send: async (_, file) => file.name });
+  const waiting = new WaitingSongs(editor, (message) => said.push(message));
+  const upload = new UploadSong(editor, { say: (message) => said.push(message), changed: () => {}, waiting, send: async (_, file) => file.name });
   const files = (...songs: SongFile[]) => {
     show.receive({ sound: { ...show.state.sound, songs: { [SCENE]: songs } } });
-    upload.placeReady();
+    waiting.placeReady();
   };
   const songs = () => editor.session.timeline!.songs.map(({ file, start: at, length }) => [file, at, length]);
-  return { editor, upload, files, songs, said };
+  return { editor, upload, waiting, files, songs, said };
 }
 
 const read = (file: string, seconds: number): SongFile => ({ file, seconds, looking: false, beat: null, error: null }) as SongFile;
 const file = (name: string) => new File([], name);
 
 test("files picked for a place become songs there, one after the other, once they are read", async () => {
-  const { upload, files, songs } = await open();
+  const { upload, waiting, files, songs } = await open();
   await upload.bringIn([file("a.mp3"), file("b.mp3")], 10);
-  expect(upload.waiting).toHaveLength(1);
+  expect(waiting.here).toHaveLength(1);
   files({ ...read("a.mp3", 60), looking: true });
   expect(songs()).toEqual([]);
   files(read("a.mp3", 60));
   expect(songs()).toEqual([["a.mp3", 10, 60]]);
   files(read("a.mp3", 60), read("b.mp3", 30));
   expect(songs()).toEqual([["a.mp3", 10, 60], ["b.mp3", 70, 30]]);
-  expect(upload.waiting).toEqual([]);
+  expect(waiting.here).toEqual([]);
 });
 
 test("one that cannot be read is said, the next one takes its place", async () => {
