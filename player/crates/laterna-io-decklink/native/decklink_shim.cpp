@@ -122,14 +122,31 @@ struct DeviceWatch : IDeckLinkDeviceNotificationCallback {
         known = std::move(handles);
     }
 
-    // (at the start the driver reports every device there is: those are known)
+    // (when it is installed the driver reports every device there is: those are known. Later one that comes is always looked
+    // at anew, also one with a known handle: it was plugged out and in again, and the one kept is dead)
     HRESULT DeckLinkDeviceArrived(IDeckLink *d) override {
-        std::string handle = device_handle(d);
+        bool is_starting = std::chrono::steady_clock::now() < installed + std::chrono::seconds(2);
+        std::string handle = is_starting ? device_handle(d) : "";
         std::lock_guard<std::mutex> g(lock);
         bool is_known = false;
-        for (const std::string &k : known) is_known = is_known || k == handle;
+        for (const std::string &k : known) is_known = is_known || (is_starting && k == handle);
         if (!is_known) stale = true;
         return S_OK;
+    }
+
+    void install_now() {
+        std::lock_guard<std::mutex> g(lock);
+        installed = std::chrono::steady_clock::now();
+    }
+
+    /// An output did not open: perhaps a device kept is dead (it went and came while nobody asked). The devices are looked for
+    /// again, not more often than every 10 s: looking beside a card that plays is what is avoided.
+    void open_failed() {
+        auto now = std::chrono::steady_clock::now();
+        std::lock_guard<std::mutex> g(lock);
+        if (now < looked_after_failure + std::chrono::seconds(10)) return;
+        looked_after_failure = now;
+        stale = true;
     }
     HRESULT DeckLinkDeviceRemoved(IDeckLink *) override {
         stale = true;
@@ -149,6 +166,8 @@ struct DeviceWatch : IDeckLinkDeviceNotificationCallback {
 private:
     std::mutex lock;
     std::vector<std::string> known;
+    std::chrono::steady_clock::time_point installed{};
+    std::chrono::steady_clock::time_point looked_after_failure{};
 };
 
 struct Devices {
@@ -188,6 +207,7 @@ static void look_for_devices(Devices &all) {
     all.watch.set_known(handles);
     if (!all.discovery) {
         all.discovery = CreateDeckLinkDiscoveryInstance();
+        all.watch.install_now();
         if (all.discovery && all.discovery->InstallDeviceNotifications(&all.watch) != S_OK) {
             all.discovery->Release();
             all.discovery = nullptr;
@@ -422,6 +442,7 @@ void *cn_dl_output_open(const char *selector, const char *mode, int keying, int 
     }
     if (!o->device) {
         set_err(err, errlen, "no DeckLink device \"" + sel + "\" (" + std::to_string(devs.size()) + " found; see laterna devices decklink)");
+        all_devices().watch.open_failed();
         close_output(o);
         return nullptr;
     }
@@ -429,6 +450,7 @@ void *cn_dl_output_open(const char *selector, const char *mode, int keying, int 
     if (o->device->QueryInterface(IID_IDeckLinkOutput, (void **)&o->output) != S_OK) {
         o->output = nullptr;
         set_err(err, errlen, dev_name + ": no video output (check the device profile in Desktop Video Setup)");
+        all_devices().watch.open_failed();
         close_output(o);
         return nullptr;
     }
@@ -453,6 +475,7 @@ void *cn_dl_output_open(const char *selector, const char *mode, int keying, int 
     }
     if (!found) {
         set_err(err, errlen, dev_name + ": no output mode \"" + want + "\" (" + names + ")");
+        all_devices().watch.open_failed();
         close_output(o);
         return nullptr;
     }
@@ -471,11 +494,13 @@ void *cn_dl_output_open(const char *selector, const char *mode, int keying, int 
         if (keying) {
             set_err(err, errlen, dev_name + ": in " + want + " the card takes only YUV, and keying needs BGRA. Use an " +
                                      "interlaced or lower mode (e.g. 1080i50), or fill + key on two outputs (:fill and :key)");
+            all_devices().watch.open_failed();
             close_output(o);
             return nullptr;
         }
         if (!supports(o->output, dm, bmdFormat8BitYUV)) {
             set_err(err, errlen, dev_name + ": mode " + want + " is not supported for output (see laterna devices decklink)");
+            all_devices().watch.open_failed();
             close_output(o);
             return nullptr;
         }
@@ -487,6 +512,7 @@ void *cn_dl_output_open(const char *selector, const char *mode, int keying, int 
             o->keyer = nullptr;
             set_err(err, errlen, dev_name + std::string(": no ") + (keying == 1 ? "external" : "internal") +
                                      " keying (the device profile may need to be changed in Desktop Video Setup)");
+            all_devices().watch.open_failed();
             close_output(o);
             return nullptr;
         }
@@ -516,6 +542,7 @@ void *cn_dl_output_open(const char *selector, const char *mode, int keying, int 
     }
     if (o->output->EnableVideoOutput(dm, out_flags) != S_OK) {
         set_err(err, errlen, dev_name + ": could not enable video output (in use by another application?)");
+        all_devices().watch.open_failed();
         close_output(o);
         return nullptr;
     }
@@ -533,6 +560,7 @@ void *cn_dl_output_open(const char *selector, const char *mode, int keying, int 
         if (o->output->CreateVideoFrame((int32_t)o->width, (int32_t)o->height, row_bytes, o->format,
                                         bmdFrameFlagDefault, &f) != S_OK) {
             set_err(err, errlen, dev_name + ": could not allocate video frames");
+            all_devices().watch.open_failed();
             close_output(o);
             return nullptr;
         }
