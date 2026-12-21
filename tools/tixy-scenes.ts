@@ -24,7 +24,7 @@ const HEAD = `IN vec2 texCoord;
 UNI float resX; // hidden
 UNI float resY; // hidden
 UNI float time; // hidden
-UNI float bpm; // range 20 180
+UNI float bpm; // range 0 180
 UNI float param1; // range 0 4
 UNI float rows; // range 8 64
 UNI float square; // range 0 1

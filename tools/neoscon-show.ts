@@ -167,7 +167,7 @@ function shadertoyFrag(dir: string, fixes: [string, string][] = [], audio = fals
 UNI float resX;
 UNI float resY;
 UNI float time;
-UNI float bpm;
+UNI float bpm; // range 0 200
 ${audio ? "UNI sampler2D iChannel0;\n" : ""}{{MODULES_HEAD}}
 
 // Shadertoy's inputs; time in beats (at 60 bpm Shadertoy's own speed)
@@ -268,7 +268,7 @@ function fluidFrag(tab: string, channels: number, image = false): string {
   return `UNI float resX;
 UNI float resY;
 UNI float time;
-UNI float bpm;
+UNI float bpm; // range 0 200
 ${samplers}{{MODULES_HEAD}}
 
 #define iResolution vec3(resX, resY, 1.0)
