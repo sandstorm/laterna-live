@@ -68,10 +68,14 @@ export class StripView {
       this.#additions.push(...extras);
       return [control.element];
     };
+    // (the scene's own additions, before those of its controls join them)
     const under = this.#additions.map(({ element }) => element);
-    const elements = [...scene.params.filter(hasFader), ...scene.params.filter((param) => !hasFader(param))].flatMap(make);
+    const faders = scene.params.filter(hasFader).flatMap(make);
+    // (switches, fields, pads: in the column at the right, so that the faders have all the height)
+    const others = scene.params.filter((param) => !hasFader(param)).flatMap(make);
     const isEmpty = !under.length && scene.params.every((param) => param.name === INTENSITY);
-    this.#body.replaceChildren(html`<div class="controls scene-strip__controls">${elements}</div>`, ...under, ...(isEmpty ? [html`<p class="scene-strip__note">${whyEmpty(scene)}</p>`] : []));
+    this.#body.replaceChildren(html`<div class="controls scene-strip__controls">${faders}</div>`, ...under, ...(isEmpty ? [html`<p class="scene-strip__note">${whyEmpty(scene)}</p>`] : []));
+    this.#head.showOthers(others);
   }
 
   /** Eight of the scene's faders are the APC's, while that plays this scene: the first, or the next while its Shift is

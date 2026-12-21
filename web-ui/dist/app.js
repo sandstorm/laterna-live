@@ -7657,8 +7657,9 @@ var StripHead = class {
   #presets = html2`<div class="strip-head__presets"></div>`;
   #line = html2`<div class="strip-head__line"></div>`;
   #panel = html2`<div class="strip-head__panel"></div>`;
+  #others = html2`<div class="controls strip-head__others"></div>`;
   // (data-desk-head: the window leaves room for it)
-  element = html2`<div class="strip-head" data-desk-head>${this.#presets}${this.#line}${this.#panel}</div>`;
+  element = html2`<div class="strip-head" data-desk-head>${this.#presets}${this.#line}${this.#panel}${this.#others}</div>`;
   #slots = [];
   #scene = "";
   #builtFrom = "";
@@ -7680,6 +7681,10 @@ var StripHead = class {
     }
     const { presets } = controlsOf(state, scene.id);
     this.#slots.forEach((slot, k) => slot.classList.toggle("hold-button--full", !!presets?.[k + 1]));
+  }
+  /** The scene's controls that are no faders. */
+  showOthers(controls) {
+    this.#others.replaceChildren(...controls);
   }
   #build(scene) {
     const toggle2 = () => {
@@ -7795,9 +7800,11 @@ var StripView = class {
       return [control.element];
     };
     const under = this.#additions.map(({ element }) => element);
-    const elements = [...scene.params.filter(hasFader), ...scene.params.filter((param) => !hasFader(param))].flatMap(make);
+    const faders = scene.params.filter(hasFader).flatMap(make);
+    const others2 = scene.params.filter((param) => !hasFader(param)).flatMap(make);
     const isEmpty = !under.length && scene.params.every((param) => param.name === INTENSITY);
-    this.#body.replaceChildren(html2`<div class="controls scene-strip__controls">${elements}</div>`, ...under, ...isEmpty ? [html2`<p class="scene-strip__note">${whyEmpty(scene)}</p>`] : []);
+    this.#body.replaceChildren(html2`<div class="controls scene-strip__controls">${faders}</div>`, ...under, ...isEmpty ? [html2`<p class="scene-strip__note">${whyEmpty(scene)}</p>`] : []);
+    this.#head.showOthers(others2);
   }
   /** Eight of the scene's faders are the APC's, while that plays this scene: the first, or the next while its Shift is
    *  held. */

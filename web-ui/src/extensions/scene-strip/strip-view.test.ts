@@ -20,10 +20,11 @@ function testStrip(more: Partial<Scene>) {
   return { show, controls, view: new StripView(show, controls), sent };
 }
 
-test("the faders come first, as on the APC", () => {
+test("the faders alone under the scene, as on the APC; the other controls in the column at the right", () => {
   const { view } = testStrip({ params: [mirror, speed] });
   view.draw();
-  expect([...view.element.querySelectorAll<HTMLElement>(".control")].map((control) => control.dataset.param)).toEqual(["speed", "mirror"]);
+  const params = (where: string) => [...view.element.querySelectorAll<HTMLElement>(`${where} .control`)].map((control) => control.dataset.param);
+  expect([params(".scene-strip__controls"), params(".strip-head__others")]).toEqual([["speed"], ["mirror"]]);
 });
 
 test("the controls stay while only values change", () => {

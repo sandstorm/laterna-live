@@ -55,6 +55,14 @@
   text-decoration: none;
 }
 
+/* the scene's switches, fields and pads */
+.strip-head__others {
+  --columns: 3;
+  grid-auto-rows: auto;
+  align-content: start;
+  margin-top: 12px;
+}
+
 @media (hover: hover) {
   .strip-head__edit:hover {
     filter: brightness(1.35);

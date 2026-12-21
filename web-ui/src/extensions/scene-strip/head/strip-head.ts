@@ -9,14 +9,16 @@ import "./strip-head.css";
 
 const PRESET_SLOTS = 14;
 
-/** Right of the controls: the scene's presets with 🎲 and reset, its settings (the ⚙ opens them), and the way to the editor. */
+/** Right of the faders: the scene's presets with 🎲 and reset, its settings (the ⚙ opens them), the way to the editor, and the
+ *  controls that are no faders. */
 export class StripHead {
   readonly #show: Show;
   readonly #presets = html`<div class="strip-head__presets"></div>`;
   readonly #line = html`<div class="strip-head__line"></div>`;
   readonly #panel = html`<div class="strip-head__panel"></div>`;
+  readonly #others = html`<div class="controls strip-head__others"></div>`;
   // (data-desk-head: the window leaves room for it)
-  readonly element = html`<div class="strip-head" data-desk-head>${this.#presets}${this.#line}${this.#panel}</div>`;
+  readonly element = html`<div class="strip-head" data-desk-head>${this.#presets}${this.#line}${this.#panel}${this.#others}</div>`;
   #slots: HTMLElement[] = [];
   #scene = "";
   #builtFrom = "";
@@ -40,6 +42,11 @@ export class StripHead {
     }
     const { presets } = controlsOf(state, scene.id);
     this.#slots.forEach((slot, k) => slot.classList.toggle("hold-button--full", !!presets?.[k + 1]));
+  }
+
+  /** The scene's controls that are no faders. */
+  showOthers(controls: readonly HTMLElement[]): void {
+    this.#others.replaceChildren(...controls);
   }
 
   #build(scene: Scene): void {

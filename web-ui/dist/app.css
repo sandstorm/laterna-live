@@ -3260,6 +3260,12 @@ input.trim__slider::-moz-range-thumb {
   font-weight: 600;
   text-decoration: none;
 }
+.strip-head__others {
+  --columns: 3;
+  grid-auto-rows: auto;
+  align-content: start;
+  margin-top: 12px;
+}
 @media (hover: hover) {
   .strip-head__edit:hover {
     filter: brightness(1.35);
