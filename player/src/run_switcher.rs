@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use laterna_base_media::audio;
 use laterna_core::ports::ConfigStore;
-use laterna_core::show::config::{DisplayId, Group, MeConfig, MeName, MeSpec, OutputWindow, ShowConfig};
+use laterna_core::show::config::{DisplayId, Group, MeConfig, MeName, MeSpec, MultiviewWindow, OutputWindow, ShowConfig};
 use laterna_core::show::route;
 use laterna_core::show::settings::{AlwaysOnTop, AutoRestart, Startup, WindowMode};
 use laterna_core::FrameRate;
@@ -63,6 +63,7 @@ pub fn run(dir: PathBuf, f: &SwitcherArgs, measure: Option<Measure>) -> Result<(
             automix: f.automix.map(|gap| Automix { gap, take: f.automix_take }),
             startup: if f.fresh { Startup::Fresh } else { Startup::LastOnAir },
             editor_reload: f.editor_reload,
+            multiview: show_config.multiview,
             always_on_top: if f.no_always_on_top { AlwaysOnTop(false) } else { show_config.always_on_top.unwrap_or_default() },
             window_mode: window_mode(f),
             measure,
@@ -123,7 +124,7 @@ fn folder_show(folder: &Path, f: &SwitcherArgs) -> Result<ShowConfig, String> {
     let routes = route::from_flags(&name, &flags);
     let group = Group { name: name.clone(), folder: folder.to_path_buf(), auto_restart: None };
     let me = MeSpec { name: MeName(name), config: MeConfig::from_flags(&flags)?, routes, window };
-    Ok(ShowConfig { mes: vec![me], groups: vec![group], frame_rate: None, reference: None, always_on_top: None, keep_display_mode: false })
+    Ok(ShowConfig { mes: vec![me], groups: vec![group], frame_rate: None, reference: None, multiview: Some(MultiviewWindow::default()), always_on_top: None, keep_display_mode: false })
 }
 
 /// A folder ME's settings and outputs as show.json writes them (read by MeConfig::from_flags and route::from_flags).

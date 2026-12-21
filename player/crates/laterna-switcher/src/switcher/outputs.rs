@@ -2,16 +2,16 @@
 //! answers of those that wait for the MEs are kept by their threads (`record`) for the next snapshot.
 
 use laterna_core::api::answer::RequestId;
-use laterna_core::api::command::{Command, IdentifyRequest, MeId, OutputCommand, RouteAnswer, RouteRequest, WizardRequest, WindowCommand};
-use laterna_core::api::handle::SwitcherHandle;
-use laterna_core::api::snapshot::OutputWindowState;
+use laterna_core::api::command::{IdentifyRequest, MeId, OutputCommand, RouteAnswer, RouteRequest, WindowCommand, WindowPlace, WizardRequest};
+use laterna_core::ports::Windows;
 use laterna_core::show::config::MeName;
+use laterna_core::show::route::Sink;
 use laterna_core::show::settings::AlwaysOnTop;
 
 use crate::clock::FrameRate;
 use crate::me::{self, Cmd};
 use super::desk::{record, Desk};
-use super::routing::{self, Routing};
+use super::routing::{self, Routing, ShowWindows};
 use super::setup;
 use super::switcher::Shared;
 
@@ -26,7 +26,10 @@ impl Desk {
             OutputCommand::Identify { outputs } => self.identify(outputs),
             OutputCommand::Retry(id) => self.retry(id),
             OutputCommand::Fullscreen { me: MeId(i) } if i < me_count => self.ports.windows.window(i, WindowCommand::Fullscreen),
-            OutputCommand::ShowWindow { me: MeId(i), open, display } if i < me_count => self.ports.windows.window(i, WindowCommand::Show { open, display }),
+            OutputCommand::ShowWindow { me: MeId(i), open, display } if i < me_count => {
+                let place = display.map(WindowPlace::Display);
+                self.ports.windows.window(i, WindowCommand::Show { open, place });
+            }
             OutputCommand::Fullscreen { .. } | OutputCommand::ShowWindow { .. } => {}
             OutputCommand::SetAlwaysOnTop { on } => self.set_always_on_top(on),
             OutputCommand::DisplayRate { me: MeId(i) } if i < me_count => self.ports.windows.display_rate(i, self.mes[i].frame_rate),
@@ -54,15 +57,18 @@ impl Desk {
     pub(super) fn route(&mut self, id: RequestId, req: RouteRequest, plan: routing::Plan) {
         let before = self.windows();
         if let Some(windows) = &plan.windows {
-            for (slot, window) in self.mes.iter_mut().zip(windows) {
+            for (slot, window) in self.mes.iter_mut().zip(&windows.mes) {
                 slot.window = *window;
             }
+            *self.routing.multiview.lock() = windows.multiview;
         }
-        let (routing, show, answers, shared) = (self.routing.clone(), self.inbox.handle(), self.answers.clone(), self.shared.clone());
+        let (routing, port, answers, shared) = (self.routing.clone(), self.ports.windows.clone(), self.answers.clone(), self.shared.clone());
         std::thread::spawn(move || {
             let mut answer = routing::put_routes(&routing, &plan.routes, &plan.configs);
             if answer.error.is_none() || answer.partly {
-                show_windows(&show, plan.windows.as_deref().unwrap_or_default(), &before);
+                if let Some(windows) = &plan.windows {
+                    show_windows(&*port, windows, &before);
+                }
                 if let Some(fps) = req.frame_rate {
                     answer = set_frame_rate(&routing, &shared, fps).unwrap_or(answer);
                 }
@@ -71,13 +77,15 @@ impl Desk {
         });
     }
 
-    /// Every ME shows the test image on the outputs asked for, their lines cut to 60 characters.
+    /// Every ME, and the multiview's window, shows the test image on the outputs asked for, their lines cut to 60
+    /// characters.
     fn identify(&self, asks: Vec<IdentifyRequest>) {
         let line = |text: &String| text.chars().take(60).collect::<String>();
         let asks: Vec<IdentifyRequest> = asks.into_iter().map(|ask| IdentifyRequest { lines: ask.lines.each_ref().map(line), ..ask }).collect();
         for me in self.running_mes() {
             me.send(Cmd::Identify(asks.clone()));
         }
+        self.ports.windows.identify_multiview(asks.into_iter().find(|ask| ask.route.sink == Sink::MultiviewWindow));
     }
 
     /// Every ME tries its failed outputs again, on a thread (it waits for every ME).
@@ -92,9 +100,8 @@ impl Desk {
         });
     }
 
-    /// Every ME's output window, in the show's order.
-    fn windows(&self) -> Vec<OutputWindowState> {
-        self.mes.iter().map(|slot| slot.window).collect()
+    fn windows(&self) -> ShowWindows {
+        ShowWindows { mes: self.mes.iter().map(|slot| slot.window).collect(), multiview: *self.routing.multiview.lock() }
     }
 
     /// The window side says whether ME `i`'s output window is shown.
@@ -152,13 +159,16 @@ impl Desk {
     }
 }
 
-/// Opens or closes the output windows whose state or display a routing changed.
-fn show_windows(show: &SwitcherHandle, windows: &[OutputWindowState], before: &[OutputWindowState]) {
-    for (i, window) in windows.iter().enumerate() {
-        if (window.open, window.display) != (before[i].open, before[i].display) {
-            let display = window.display.filter(|_| window.has);
-            show.send(Command::Outputs(OutputCommand::ShowWindow { me: MeId(i), open: window.open, display }));
+/// Opens, closes or moves the windows whose state or display a routing changed.
+fn show_windows(port: &dyn Windows, windows: &ShowWindows, before: &ShowWindows) {
+    for (i, (window, was)) in windows.mes.iter().zip(&before.mes).enumerate() {
+        if (window.open, window.display) != (was.open, was.display) {
+            port.window(i, WindowCommand::Show { open: window.open, place: Some(WindowPlace::of(window.display)) });
         }
+    }
+    let (window, was) = (windows.multiview, before.multiview);
+    if (window.open, window.display) != (was.open, was.display) {
+        port.multiview(window.open, WindowPlace::of(window.display));
     }
 }
 

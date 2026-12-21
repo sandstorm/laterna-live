@@ -10,7 +10,7 @@ mod write;
 use std::path::{Path, PathBuf};
 
 use laterna_core::ports::ConfigStore;
-use laterna_core::show::config::{MeName, ShowConfig, ShowMes};
+use laterna_core::show::config::{MeName, MultiviewWindow, ShowConfig, ShowMes};
 use laterna_core::show::route::Route;
 use laterna_core::FrameRate;
 use serde_json::{Map, Value};
@@ -37,8 +37,8 @@ impl ConfigStore for ShowJson {
     fn mes(&self) -> Option<ShowMes> {
         write::mes_summary(&self.file())
     }
-    fn save_routes(&self, routes: &[Route], windows: &Map<String, Value>) -> Result<(), String> {
-        write::save_routes(&self.file(), routes, windows)
+    fn save_routes(&self, routes: &[Route], windows: &Map<String, Value>, multiview: Option<&MultiviewWindow>) -> Result<(), String> {
+        write::save_routes(&self.file(), routes, windows, multiview)
     }
     fn save_frame_rate(&self, frame_rate: FrameRate) -> Result<(), String> {
         write::save_frame_rate(&self.file(), frame_rate)

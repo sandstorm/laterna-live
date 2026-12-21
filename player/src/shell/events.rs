@@ -25,8 +25,8 @@ impl ApplicationHandler for Shell {
     }
 
     fn about_to_wait(&mut self, el: &ActiveEventLoop) {
-        let next_frame = self.live().and_then(|live| live.between_frames(el));
-        if crate::stop::asked() {
+        let next_frame = self.between_frames(el);
+        if crate::stop::asked() || self.quit_requested() {
             el.exit();
         }
         if let Some(t) = next_frame {

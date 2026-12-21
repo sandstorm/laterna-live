@@ -3,10 +3,14 @@ import type { Feed } from "./Feed.ts";
 import type { MeName } from "./MeName.ts";
 
 /**
- * An output: one feed of one ME to a sink. As JSON: `RouteJson`.
+ * An output: one feed of one ME to a sink, or the multiview to its window. As JSON: `RouteJson`.
  */
 export type Route = { decklink?: string, syphon?: string, window?: boolean, 
 /**
- * empty: left out
+ * the window shows the multiview
+ */
+multiview?: boolean, name?: string, 
+/**
+ * empty: left out, or the multiview's window
  */
 me: MeName, feed: Feed, ftb?: boolean, trim?: number, open?: boolean, };

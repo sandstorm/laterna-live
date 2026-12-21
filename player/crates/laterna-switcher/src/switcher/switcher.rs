@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 use laterna_core::api::command::{MeCommand, MeId, WindowCommand};
 use laterna_core::api::handle::{self, SwitcherHandle};
 use laterna_core::api::snapshot::OutputWindowState;
-use laterna_core::show::config::Reference;
+use laterna_core::show::config::{MultiviewWindow, Reference};
 use laterna_core::show::route::{Route, Sink};
 use laterna_core::show::settings::{Startup, WindowMode};
 use parking_lot::Mutex;
@@ -33,6 +33,7 @@ const RELEASE_WAIT: Duration = Duration::from_secs(1);
 pub struct Switcher {
     handle: SwitcherHandle,
     shared: Arc<Shared>,
+    clock: Arc<Clock>,
     /// Counts the main thread's frames (`alive`), for the watchdog.
     main_thread_frames: Arc<AtomicU64>,
     thread: Option<JoinHandle<()>>,
@@ -71,14 +72,16 @@ impl Switcher {
             *shared.measure.lock() = Some(start_measuring(asked, &config, &show, &ports, &started.infos)?);
         }
         let mes = started.slots.iter().flat_map(|slot| &slot.me).map(|me| (me.name.clone(), me.sender())).collect();
-        let routing = Arc::new(Routing { mes, routes: Mutex::new(started.routes), config: ports.config.clone(), wizard: ports.wizard, setup: Default::default() });
+        let multiview = config.multiview.as_ref().map(|window| OutputWindowState { open: window.open, has: true, display: window.display });
+        let routes = started.routes.into_iter().chain(config.multiview.iter().map(MultiviewWindow::route)).collect();
+        let routing = Arc::new(Routing { mes, routes: Mutex::new(routes), multiview: Mutex::new(multiview.unwrap_or_default()), config: ports.config.clone(), wizard: ports.wizard, setup: Default::default() });
         let (handle, inbox) = handle::pair();
         let main_thread_frames = Arc::new(AtomicU64::new(0));
         let operator = OperatorSettings { active_me: MeId(0), editor_reload: config.editor_reload, always_on_top: config.always_on_top, surface: Default::default(), displays: vec![] };
         let timelines = Timelines::new(ports.timelines.clone(), show.timelines.clone());
         let mut desk = Desk {
             show_mes: ports.config.as_ref().and_then(|config| config.mes()),
-            clock: ShowClock::new(config.frame_rate, clock, leader, clock_thread),
+            clock: ShowClock::new(config.frame_rate, clock.clone(), leader, clock_thread),
             operator,
             config,
             ports,
@@ -96,11 +99,16 @@ impl Switcher {
         desk.watch();
         desk.publish();
         let thread = std::thread::Builder::new().name("switcher".into()).spawn(move || desk.run()).map_err(|e| e.to_string())?;
-        Ok(Switcher { handle, shared, main_thread_frames, thread: Some(thread) })
+        Ok(Switcher { handle, shared, clock, main_thread_frames, thread: Some(thread) })
     }
 
     pub fn handle(&self) -> SwitcherHandle {
         self.handle.clone()
+    }
+
+    /// The show clock now, seconds.
+    pub fn show_time(&self) -> f64 {
+        self.clock.seconds()
     }
 
     /// The MEs, in the show's order (their number does not change while it runs; one may be started again with new
@@ -251,7 +259,7 @@ fn start_mes(config: &Config, show: &Show, ports: &Ports, clock: &Arc<Clock>, le
 fn start_measuring(asked: &measure::Settings, config: &Config, show: &Show, ports: &Ports, infos: &[MeInfo]) -> Result<Measure, String> {
     let me = (0..infos.len()).max_by_key(|&i| infos[i].frames.width as i64 * infos[i].frames.height as i64).unwrap_or(0);
     if config.window_mode == WindowMode::Windows && infos[me].window.is_none() {
-        ports.windows.window(me, WindowCommand::Show { open: true, display: None });
+        ports.windows.window(me, WindowCommand::Show { open: true, place: None });
     }
     let scenes: Vec<_> = show.catalog.scenes().iter().filter(|scene| !show.sources.is_timeline(scene)).cloned().collect();
     Measure::new(me, measure::Settings { each: asked.each, only: asked.only.clone() }, &scenes)

@@ -4,16 +4,18 @@
 //! {"frameRate": 50, "reference": "VIDEO" | "internal", "alwaysOnTop": false, "keepDisplayMode": false,
 //!  "groups": [{"name": "Backgrounds", "folder": "led"}, {"name": "Lower thirds", "folder": "video", "autoRestart": true}],
 //!  "mes": [{"name": "LED", "width": 768, "height": 256, "window": {"display": 1, "fullscreen": true}}, {"name": "VIDEO", "dsks": 2}],
-//!  "outputs": [{"decklink": "0:1080p50:fillkey", "me": "VIDEO", "feed": "dsks"}, ...]}
+//!  "outputs": [{"decklink": "0:1080p50:fillkey", "me": "VIDEO", "feed": "dsks", "name": "Beamer"}, ...],
+//!  "multiview": {"display": 2, "name": "Desk"}}
 //! ```
 //! Every ME takes any scene of any group. An ME's fields besides name and window are its settings (`ME_SETTINGS`);
-//! an output is a `laterna_core::show::route::Route`.
+//! an output is a `laterna_core::show::route::Route`. "multiview" is the multiview's window, fullscreen on a display or
+//! (without "display") floating; `false`: the show has none; left out: it floats.
 
 use std::collections::HashMap;
 use std::path::Path;
 
-use laterna_core::show::config::{Group, MeConfig, MeName, MeSpec, OutputWindow, Reference, ShowConfig};
-use laterna_core::show::route::{self, Route, RouteJson};
+use laterna_core::show::config::{Group, MeConfig, MeName, MeSpec, MultiviewWindow, OutputWindow, Reference, ShowConfig};
+use laterna_core::show::route::{self, Route, RouteJson, Sink};
 use laterna_core::show::settings::{AlwaysOnTop, AutoRestart};
 use laterna_core::FrameRate;
 use serde_json::{Map, Value};
@@ -41,9 +43,10 @@ pub(super) fn parse(dir: &Path, json: &Value) -> Result<ShowConfig, String> {
     }
     let frame_rate = parse_frame_rate(json).map_err(in_file)?;
     let reference = parse_reference(json, &me_names).map_err(in_file)?;
+    let multiview = parse_multiview(json).map_err(in_file)?;
     let always_on_top = json.get("alwaysOnTop").and_then(|t| t.as_bool()).map(AlwaysOnTop);
     let keep_display_mode = json.get("keepDisplayMode").and_then(|t| t.as_bool()).unwrap_or(false);
-    Ok(ShowConfig { mes, groups, frame_rate, reference, always_on_top, keep_display_mode })
+    Ok(ShowConfig { mes, groups, frame_rate, reference, multiview, always_on_top, keep_display_mode })
 }
 
 /// "mes": at least one, each with a name; their routes still empty.
@@ -110,7 +113,19 @@ fn parse_outputs(json: &Value, me_names: &[MeName]) -> Result<Vec<Route>, String
     let read = |output: &Value| serde_json::from_value::<RouteJson>(output.clone()).map_err(|e| format!("output {}: {}", output, e))?.route(only_me);
     let routes = outputs.map(read).collect::<Result<Vec<_>, _>>()?;
     route::check(&routes, me_names)?;
+    if routes.iter().any(|route| route.sink == Sink::MultiviewWindow) {
+        return Err("the multiview's window belongs to the show: \"multiview\": {\"display\": 1}, not into \"outputs\"".into());
+    }
     Ok(routes)
+}
+
+/// "multiview": its window, or false: none.
+fn parse_multiview(json: &Value) -> Result<Option<MultiviewWindow>, String> {
+    match json.get("multiview") {
+        None | Some(Value::Null) => Ok(Some(MultiviewWindow::default())),
+        Some(Value::Bool(false)) => Ok(None),
+        Some(window) => serde_json::from_value(window.clone()).map(Some).map_err(|e| format!("multiview {}: {} (or false: no multiview)", window, e)),
+    }
 }
 
 fn parse_frame_rate(json: &Value) -> Result<Option<FrameRate>, String> {
@@ -157,6 +172,7 @@ mod tests {
         let s = s.unwrap();
         assert_eq!((s.frame_rate, s.reference.clone(), s.always_on_top), (Some(FrameRate::per_second(50)), Some(Reference::parse("VIDEO")), Some(AlwaysOnTop(false))));
         assert!(!s.keep_display_mode);
+        assert_eq!(s.multiview, Some(MultiviewWindow::default()), "a file without it: it floats");
         assert_eq!(s.groups.iter().map(|g| (g.name.as_str(), g.auto_restart)).collect::<Vec<_>>(), [("Backgrounds", None), ("video", Some(AutoRestart(true)))]);
         assert_eq!(s.groups[0].folder, dir.join("led"));
         let led = &s.mes[0];
@@ -193,6 +209,8 @@ mod tests {
         assert!(err(r#"{"mes": [{"name": "A"}], "groups": [{"folder": "/etc"}]}"#).contains("a subfolder of the show"));
         assert!(err(r#"{"mes": [{"name": "A"}], "groups": [{"folder": "a"}], "reference": "B"}"#).contains("reference B"));
         assert!(err(r#"{"mes": [{"name": "A"}], "groups": [{"folder": "a"}], "outputs": [{"syphon": "x", "me": "B"}]}"#).contains("no ME"));
+        assert!(err(r#"{"mes": [{"name": "A"}], "groups": [{"folder": "a"}], "outputs": [{"window": true, "multiview": true}]}"#).contains("belongs to the show"));
+        assert!(err(r#"{"mes": [{"name": "A"}], "groups": [{"folder": "a"}], "multiview": {"dsiplay": 1}}"#).contains("multiview {\"dsiplay\":1}"));
         assert!(err(r#"{"mes": [7]}"#).contains("not an object"));
         assert!(err(r#"{"mes": [{"name": "A", "widht": 5}], "groups": [{"folder": "a"}]}"#).contains("unknown field \"widht\""));
         assert!(err(r#"{"mes": [{"name": "A", "dsks": "x"}], "groups": [{"folder": "a"}]}"#).contains("ME A: bad dsks"));

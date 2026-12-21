@@ -129,7 +129,8 @@ fn with_sender(routing: &Routing, i: usize, name: MeName, sender: std::sync::mps
     let mut mes = routing.mes.clone();
     mes[i] = (name, sender);
     let routes = Mutex::new(routing.routes.lock().clone());
-    Routing { mes, routes, config: routing.config.clone(), wizard: routing.wizard, setup: Default::default() }
+    let multiview = Mutex::new(*routing.multiview.lock());
+    Routing { mes, routes, multiview, config: routing.config.clone(), wizard: routing.wizard, setup: Default::default() }
 }
 
 /// Renamed MEs (old, new) the other way round.

@@ -40,12 +40,15 @@ impl MeOutputWindow {
         log::info!("the display's refresh rate is set in the system's settings here");
     }
 
-    /// Showing the window (`fullscreen`) would switch its display to the show's mode.
+    /// Showing the window would switch its display: `fullscreen` to the show's mode, floating back to its own.
     #[cfg(target_os = "macos")]
     pub(super) fn switches_when_shown(&self, fullscreen: bool, settings: OutputWindowSettings) -> bool {
         use winit::platform::macos::MonitorHandleExtMacOS;
         let switched = self.native.as_ref().is_some_and(|o| o.switched.is_some());
-        let display = self.display.as_ref().filter(|_| fullscreen && !settings.keep_display_mode && !switched);
+        if !fullscreen {
+            return switched;
+        }
+        let display = self.display.as_ref().filter(|_| !settings.keep_display_mode && !switched);
         display.is_some_and(|m| crate::display::would_switch(m.native_id(), crate::display::wanted_size(self.size), self.frame_rate))
     }
     #[cfg(not(target_os = "macos"))]

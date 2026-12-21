@@ -78,14 +78,14 @@ pub struct MeSnapshot {
     pub window: Option<OutputWindowState>,
 }
 
-/// An ME's output window (HDMI) as control surfaces see it.
+/// An ME's output window (HDMI), or the multiview's window, as control surfaces see it.
 #[derive(Clone, Copy, Default, PartialEq, Debug, Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct OutputWindowState {
     pub open: bool,
-    /// the ME has one (perhaps closed)
+    /// there is one (perhaps closed)
     pub has: bool,
-    /// the display it goes to (None: a window on the main one)
+    /// the display it goes to (None: a floating window)
     pub display: Option<DisplayId>,
 }
 
@@ -185,6 +185,8 @@ pub struct SoundInput {
 pub struct OutputsView {
     /// the routing in effect
     pub routes: Vec<Route>,
+    /// the multiview's window
+    pub multiview: OutputWindowState,
     /// the displays connected now, as show.json counts them
     pub displays: Vec<String>,
     /// the show's frame rate

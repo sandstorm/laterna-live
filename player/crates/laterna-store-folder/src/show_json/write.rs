@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use laterna_core::show::route::Route;
 use laterna_core::FrameRate;
-use laterna_core::show::config::{MeName, ShowMes};
+use laterna_core::show::config::{MeName, MultiviewWindow, ShowMes};
 use serde_json::{json, Map, Value};
 
 use super::edit_mes::edit_mes;
@@ -51,8 +51,8 @@ pub(super) fn save_frame_rate(file: &Path, frame_rate: FrameRate) -> Result<(), 
 }
 
 /// Writes the routing as "outputs". `windows`: the MEs whose output window changes, as show.json has it (null: none
-/// any more).
-pub(super) fn save_routes(file: &Path, routes: &[Route], windows: &Map<String, Value>) -> Result<(), String> {
+/// any more). `multiview`: the multiview's window (None: the show has none), as "multiview".
+pub(super) fn save_routes(file: &Path, routes: &[Route], windows: &Map<String, Value>, multiview: Option<&MultiviewWindow>) -> Result<(), String> {
     let mut show = read_json(file)?;
     let mes = show.get_mut("mes").and_then(|l| l.as_array_mut()).into_iter().flatten();
     for me in mes.filter_map(|me| me.as_object_mut()) {
@@ -64,6 +64,12 @@ pub(super) fn save_routes(file: &Path, routes: &[Route], windows: &Map<String, V
         }
     }
     show["outputs"] = serde_json::to_value(routes).unwrap_or_default();
+    match multiview {
+        None => show["multiview"] = json!(false),
+        // (what a show without "multiview" has)
+        Some(window) if *window == MultiviewWindow::default() => drop(show.as_object_mut().and_then(|show| show.remove("multiview"))),
+        Some(window) => show["multiview"] = json!(window),
+    }
     write_json(file, &show)
 }
 
@@ -77,6 +83,8 @@ pub(super) fn mes_summary(file: &Path) -> Option<ShowMes> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use laterna_core::show::config::DisplayId;
+    use laterna_core::show::route::OutputName;
     use crate::show_json::edit_mes::tests::me_show;
 
     /// Writing the MEs, the routing and the frame rate leaves the rest of show.json as it is.
@@ -89,14 +97,16 @@ mod tests {
         assert_eq!(read_json(&file).unwrap()["frameRate"], json!(59.94), "as people write it");
         save_frame_rate(&file, FrameRate::per_second(25)).unwrap();
         let routes = vec![serde_json::from_value::<Route>(json!({"syphon": "wall", "me": "LED"})).unwrap()];
-        save_routes(&file, &routes, &Map::from_iter([("STAGE".to_string(), Value::Null)])).unwrap();
+        save_routes(&file, &routes, &Map::from_iter([("STAGE".to_string(), Value::Null)]), Some(&MultiviewWindow { display: Some(DisplayId(1)), ..Default::default() })).unwrap();
         let v = read_json(&file).unwrap();
         assert_eq!((v["frameRate"].clone(), v["outputs"].as_array().unwrap().len(), v["reference"].clone()), (json!(25), 1, json!("STAGE")));
         assert!(v["mes"][0].get("window").is_none());
+        assert_eq!(v["multiview"], json!({"display": 1}));
         let renamed = save_mes(&file, &json!([{"was": "LED", "name": "WALL", "width": 768, "height": 256}])).unwrap();
         assert_eq!(renamed, [(MeName::from("LED"), MeName::from("WALL"))]);
         assert!(before(&file).is_file());
         assert_eq!(mes_summary(&file).unwrap().mes[0].name, "WALL");
+        assert_eq!(read_json(&file).unwrap()["multiview"], json!({"display": 1}), "the show's, whatever its MEs are");
         assert!(take_back(&file).unwrap());
         assert_eq!(mes_summary(&file).unwrap().mes[0].name, "STAGE");
         assert!(!take_back(&file).unwrap());
@@ -107,19 +117,37 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let file = dir.path().join("show.json");
         std::fs::write(&file, r#"{"mes": [{"name": "KEY", "width": 1920}], "groups": [{"folder": "k"}], "x": 1}"#).unwrap();
-        let routes = vec![serde_json::from_value::<Route>(json!({"decklink": "1:1080p50:fill", "me": "KEY", "feed": "clean", "ftb": false})).unwrap()];
-        save_routes(&file, &routes, &Map::new()).unwrap();
+        let floating = MultiviewWindow::default();
+        let routes = vec![serde_json::from_value::<Route>(json!({"decklink": "1:1080p50:fill", "name": "Beamer", "me": "KEY", "feed": "clean", "ftb": false})).unwrap()];
+        save_routes(&file, &routes, &Map::new(), Some(&floating)).unwrap();
         let v = read_json(&file).unwrap();
         assert_eq!(v["x"], 1);
         assert_eq!(v["mes"][0], json!({"name": "KEY", "width": 1920}));
-        assert_eq!(v["outputs"], json!([{"decklink": "1:1080p50:fill", "me": "KEY", "feed": "clean", "ftb": false}]));
+        assert_eq!(v["outputs"], json!([{"decklink": "1:1080p50:fill", "name": "Beamer", "me": "KEY", "feed": "clean", "ftb": false}]));
         // the output windows: one that is new or on another display, one that is gone
         let at1 = json!({"display": 1, "fullscreen": true});
-        save_routes(&file, &routes, &Map::from_iter([("KEY".to_string(), at1.clone())])).unwrap();
+        save_routes(&file, &routes, &Map::from_iter([("KEY".to_string(), at1.clone())]), Some(&floating)).unwrap();
         assert_eq!(read_json(&file).unwrap()["mes"][0]["window"], at1);
-        save_routes(&file, &routes, &Map::new()).unwrap();
+        save_routes(&file, &routes, &Map::new(), Some(&floating)).unwrap();
         assert_eq!(read_json(&file).unwrap()["mes"][0]["window"], at1, "not asked for: stays");
-        save_routes(&file, &routes, &Map::from_iter([("KEY".to_string(), Value::Null)])).unwrap();
+        save_routes(&file, &routes, &Map::from_iter([("KEY".to_string(), Value::Null)]), Some(&floating)).unwrap();
         assert!(read_json(&file).unwrap()["mes"][0].get("window").is_none());
+    }
+
+    /// "multiview": left out while it floats without a name, false when the show has none.
+    #[test]
+    fn multiview_saved_in_show_json() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("show.json");
+        std::fs::write(&file, r#"{"mes": [{"name": "A"}], "groups": [{"folder": "k"}]}"#).unwrap();
+        let named = MultiviewWindow { display: Some(DisplayId(2)), name: OutputName::new("Desk"), open: false };
+        let saved = |window: Option<&MultiviewWindow>| {
+            save_routes(&file, &[], &Map::new(), window).unwrap();
+            assert_eq!(crate::show_json::parse::read(dir.path()).unwrap().multiview.as_ref(), window, "read as saved");
+            read_json(&file).unwrap().get("multiview").cloned()
+        };
+        assert_eq!(saved(Some(&named)), Some(json!({"display": 2, "name": "Desk", "open": false})));
+        assert_eq!(saved(None), Some(json!(false)));
+        assert_eq!(saved(Some(&MultiviewWindow::default())), None);
     }
 }

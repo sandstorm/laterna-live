@@ -1,4 +1,4 @@
-//! `Identify`: the outputs of an ME that show the test image now, each with its picture; with IDENTIFY it flashes.
+//! `Identify`: the outputs of an ME (or the multiview's window) that show the test image now, each with its picture; with IDENTIFY it flashes.
 
 use std::time::{Duration, Instant};
 
@@ -31,17 +31,17 @@ struct Shown {
 #[derive(Default)]
 pub struct Identify {
     asked: Vec<IdentifyRequest>,
-    /// the frame rate in the pictures (a card in another mode has it only once it is open again)
-    rate: Option<FrameRate>,
+    /// the size of the pictures and the frame rate in them (a card in another mode has it only once it is open again)
+    format: Option<((i32, i32), FrameRate)>,
     shown: Vec<Shown>,
     until: Option<Instant>,
 }
 
 impl Identify {
-    /// These outputs of the ME show it now (none: all show their feeds again).
+    /// These outputs show it now (none: all show their feeds again).
     pub fn set(&mut self, g: &Gl, asked: Vec<IdentifyRequest>, size: (i32, i32), rate: FrameRate) -> Result<(), String> {
         self.until = Some(Instant::now() + LASTS);
-        if self.same_pictures(&asked, rate) {
+        if self.same_pictures(&asked, (size, rate)) {
             for (shown, ask) in self.shown.iter_mut().zip(&asked) {
                 shown.flash = ask.flash;
             }
@@ -52,14 +52,14 @@ impl Identify {
         for ask in &asked {
             self.shown.push(Shown::new(g, ask, size, rate)?);
         }
-        (self.asked, self.rate) = (asked, Some(rate));
+        (self.asked, self.format) = (asked, Some((size, rate)));
         Ok(())
     }
 
     /// The same pictures as now: at most which of them flash differs.
-    fn same_pictures(&self, asked: &[IdentifyRequest], rate: FrameRate) -> bool {
+    fn same_pictures(&self, asked: &[IdentifyRequest], format: ((i32, i32), FrameRate)) -> bool {
         let same = |a: &IdentifyRequest, b: &IdentifyRequest| (&a.route, &a.lines) == (&b.route, &b.lines);
-        asked.len() == self.asked.len() && asked.iter().zip(&self.asked).all(|(a, b)| same(a, b)) && Some(rate) == self.rate
+        asked.len() == self.asked.len() && asked.iter().zip(&self.asked).all(|(a, b)| same(a, b)) && self.format == Some(format)
     }
 
     pub fn clear(&mut self, g: &Gl) {
@@ -71,10 +71,8 @@ impl Identify {
     }
 
     /// Draws this frame's (`time`: the show clock's). Leaves the scissor off and no framebuffer of its own bound (`back`).
-    pub fn draw(&mut self, g: &Gl, size: (i32, i32), time: f64, rate: FrameRate, back: GLuint) {
-        if self.shown.is_empty() {
-            return;
-        }
+    pub fn draw(&mut self, g: &Gl, time: f64, rate: FrameRate, back: GLuint) {
+        let Some((size, _)) = self.format.filter(|_| !self.shown.is_empty()) else { return };
         if self.until.is_none_or(|until| Instant::now() > until) {
             return self.clear(g);
         }
@@ -88,9 +86,10 @@ impl Identify {
         }
     }
 
-    /// What this output shows instead of its feed.
-    pub fn of(&self, sink: &Sink) -> Option<GLuint> {
-        self.shown.iter().find(|shown| shown.sink == *sink).map(|shown| shown.target.fbo)
+    /// What this output shows instead of its feed, and its size.
+    pub fn of(&self, sink: &Sink) -> Option<(GLuint, (i32, i32))> {
+        let shown = self.shown.iter().find(|shown| shown.sink == *sink)?;
+        self.format.map(|(size, _)| (shown.target.fbo, size))
     }
 }
 
@@ -99,7 +98,10 @@ impl Shown {
     fn new(g: &Gl, ask: &IdentifyRequest, (w, h): (i32, i32), rate: FrameRate) -> Result<Shown, String> {
         let still = RenderTarget::new(g, w, h)?;
         let card = matches!(ask.route.sink, Sink::DeckLink(_));
-        let feed = format!("{} - {}", ask.route.me, ask.route.feed.name());
+        let feed = match ask.route.sink {
+            Sink::MultiviewWindow => "multiview".to_string(),
+            _ => format!("{} - {}", ask.route.me, ask.route.feed.name()),
+        };
         let px = picture(w as usize, h as usize, &[&ask.lines[0], &ask.lines[1], &feed, &format!("{}x{}  {} FPS", w, h, rate)], !card);
         unsafe {
             (g.BindTexture)(gl::TEXTURE_2D, still.texture);

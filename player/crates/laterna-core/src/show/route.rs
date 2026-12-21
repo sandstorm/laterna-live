@@ -1,6 +1,7 @@
 //! Routing: which output shows what. Every ME makes feeds from its program (`Feed`: all of it, without its DSKs,
 //! the DSKs alone), each with or without FTB. An output (`Sink`: a DeckLink connector or pair, a Syphon server, the ME's
-//! output window) takes one feed of one ME, as an ATEM's aux outputs do (`Route`).
+//! output window) takes one feed of one ME, as an ATEM's aux outputs do (`Route`). The multiview goes to a window of its
+//! own, on a display or floating.
 
 use std::collections::{HashMap, HashSet};
 
@@ -70,15 +71,37 @@ pub enum Sink {
     Syphon(String),
     /// the ME's output window (HDMI; opened from the multiview or show.json "window")
     Window,
+    /// the multiview's window: it shows the multiview, not a feed of an ME
+    MultiviewWindow,
 }
 
-/// An output: one feed of one ME to a sink. As JSON: `RouteJson`.
+/// What the operator calls an output: never empty, without spaces around it, at most `OutputName::LONGEST` characters.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct OutputName(String);
+
+impl OutputName {
+    /// as many as a line of the test image holds
+    pub const LONGEST: usize = 60;
+
+    /// `text` as a name, cut where it is too long. None: nothing is left of it.
+    pub fn new(text: &str) -> Option<OutputName> {
+        let cut: String = text.trim().chars().take(OutputName::LONGEST).collect();
+        Some(OutputName(cut.trim_end().to_string())).filter(|name| !name.0.is_empty())
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+/// An output: one feed of one ME to a sink, or the multiview to its window. As JSON: `RouteJson`.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 #[serde(try_from = "RouteJson", into = "RouteJson")]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(as = "RouteJson"))]
 pub struct Route {
     pub sink: Sink,
-    /// the ME by name
+    pub name: Option<OutputName>,
+    /// the ME by name (empty: the multiview's window)
     pub me: MeName,
     pub feed: Feed,
     /// fades with FTB
@@ -92,7 +115,16 @@ pub struct Route {
 impl Route {
     /// A program feed with FTB, on.
     fn program(sink: Sink, me: &str) -> Route {
-        Route { sink, me: me.into(), feed: Feed::Program, ftb: true, trim: 1.0, open: true }
+        Route { sink, name: None, me: me.into(), feed: Feed::Program, ftb: true, trim: 1.0, open: true }
+    }
+
+    /// The multiview to its window, on.
+    pub fn multiview() -> Route {
+        Route::program(Sink::MultiviewWindow, "")
+    }
+
+    pub fn with_name(self, name: Option<OutputName>) -> Route {
+        Route { name, ..self }
     }
 
     /// Open (true) or switched off, its settings kept.
@@ -113,7 +145,10 @@ impl Route {
 /// "ftb": true}`. The sink, one of: `"decklink"` (a `--decklink` spec: device, mode, fill | key | fillkey | internal),
 /// `"syphon": name` or `"window": true`. `feed`: program (default), clean, dsk1, dsk2, dsks; `ftb`: fades with FTB
 /// (default true); `trim`: its own brightness 0..1 (default 1, after the ME's; written only below 1); `open` (default
-/// true, written only when off). "me" may be left out where there is only one ME (`route`).
+/// true, written only when off); `name`: what the operator calls it (default: none). "me" may be left out where there
+/// is only one ME (`route`).
+///
+/// The multiview's window: `{"window": true, "multiview": true}`; it has no "me" and no feed.
 #[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(optional_fields))]
 pub struct RouteJson {
@@ -123,7 +158,12 @@ pub struct RouteJson {
     pub syphon: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub window: Option<bool>,
-    /// empty: left out
+    /// the window shows the multiview
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub multiview: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// empty: left out, or the multiview's window
     #[serde(default)]
     pub me: MeName,
     #[serde(default)]
@@ -139,6 +179,13 @@ impl RouteJson {
     /// The route; without "me" the ME `only_me` (the show's only one), else an error.
     pub fn route(self, only_me: Option<&MeName>) -> Result<Route, String> {
         let described = || serde_json::to_string(&self).unwrap_or_default();
+        let name = self.name.as_deref().and_then(OutputName::new);
+        if self.multiview == Some(true) {
+            if self.decklink.is_some() || self.syphon.is_some() || self.window != Some(true) {
+                return Err(format!("output {}: the multiview goes to a display or a floating window (\"window\": true), not to DeckLink or Syphon", described()));
+            }
+            return Ok(Route::multiview().with_name(name).with_open(self.open.unwrap_or(true)));
+        }
         let sink = match (&self.decklink, &self.syphon, self.window) {
             (Some(spec), None, None) => Sink::DeckLink(spec.trim().to_string()),
             (None, Some(name), None) => Sink::Syphon(name.clone()),
@@ -151,7 +198,7 @@ impl RouteJson {
             _ => return Err(format!("output {}: which \"me\"?", described())),
         };
         let trim = self.trim.filter(|t| t.is_finite()).unwrap_or(1.0).clamp(0.0, 1.0);
-        Ok(Route { sink, me, feed: self.feed, ftb: self.ftb.unwrap_or(true), trim, open: self.open.unwrap_or(true) })
+        Ok(Route { sink, name, me, feed: self.feed, ftb: self.ftb.unwrap_or(true), trim, open: self.open.unwrap_or(true) })
     }
 }
 
@@ -165,14 +212,16 @@ impl TryFrom<RouteJson> for Route {
 
 impl From<Route> for RouteJson {
     fn from(route: Route) -> RouteJson {
-        let (decklink, syphon, window) = match route.sink {
-            Sink::DeckLink(spec) => (Some(spec), None, None),
-            Sink::Syphon(name) => (None, Some(name), None),
-            Sink::Window => (None, None, Some(true)),
+        let (decklink, syphon, window) = match &route.sink {
+            Sink::DeckLink(spec) => (Some(spec.clone()), None, None),
+            Sink::Syphon(name) => (None, Some(name.clone()), None),
+            Sink::Window | Sink::MultiviewWindow => (None, None, Some(true)),
         };
+        let multiview = (route.sink == Sink::MultiviewWindow).then_some(true);
+        let name = route.name.map(|name| name.0);
         let trim = (route.trim < 1.0).then_some(route.trim);
         let open = (!route.open).then_some(false);
-        RouteJson { decklink, syphon, window, me: route.me, feed: route.feed, ftb: Some(route.ftb), trim, open }
+        RouteJson { decklink, syphon, window, multiview, name, me: route.me, feed: route.feed, ftb: Some(route.ftb), trim, open }
     }
 }
 
@@ -189,11 +238,18 @@ pub fn from_flags(me: &str, flags: &HashMap<String, String>) -> Vec<Route> {
 }
 
 /// Checks a routing against the MEs: every ME exists, no DeckLink device is used twice, no Syphon name twice,
-/// at most one window route per ME.
+/// at most one window route per ME and one of the multiview.
 pub fn check(routes: &[Route], mes: &[MeName]) -> Result<(), String> {
     let mut devices = HashSet::new();
     let mut windows = HashSet::new();
     for route in routes {
+        if route.sink == Sink::MultiviewWindow {
+            // (it has no ME)
+            if !windows.insert(route.me.clone()) {
+                return Err("the multiview has an output already (one display or floating window)".into());
+            }
+            continue;
+        }
         if !mes.contains(&route.me) {
             return Err(format!("output {}: there is no ME \"{}\" (there are: {})", describe(route), route.me, mes.iter().map(MeName::as_str).collect::<Vec<_>>().join(", ")));
         }
@@ -214,12 +270,18 @@ pub fn check(routes: &[Route], mes: &[MeName]) -> Result<(), String> {
     Ok(())
 }
 
-/// The output in words, for messages: "DeckLink 0:1080p50:fill", "LED output window".
+/// The output in words, for messages: "DeckLink 0:1080p50:fill", "LED output window"; with its name: "Beamer (DeckLink
+/// 0:1080p50:fill)".
 pub fn describe(route: &Route) -> String {
-    match &route.sink {
+    let device = match &route.sink {
         Sink::DeckLink(spec) => format!("DeckLink {}", spec),
         Sink::Syphon(name) => format!("Syphon \"{}\"", name),
         Sink::Window => format!("{} output window", route.me),
+        Sink::MultiviewWindow => "multiview window".into(),
+    };
+    match &route.name {
+        Some(name) => format!("{} ({})", name.as_str(), device),
+        None => device,
     }
 }
 
@@ -250,10 +312,40 @@ mod tests {
         assert_eq!(route(json!({"syphon": "w", "me": "LED", "trim": 3})).trim, 1.0, "clamped");
     }
 
+    /// A name is kept trimmed and at most 60 characters long; an empty one is none.
+    #[test]
+    fn outputs_have_names() {
+        let named = |name: &str| route(json!({"decklink": "0:1080p50:fill", "me": "LED", "name": name}));
+        assert_eq!(json_of(&named(" Beamer links ")), json!({"decklink": "0:1080p50:fill", "name": "Beamer links", "me": "LED", "feed": "program", "ftb": true}));
+        assert_eq!(describe(&named("Beamer")), "Beamer (DeckLink 0:1080p50:fill)");
+        assert_eq!(named(&"ü".repeat(80)).name.unwrap().as_str().chars().count(), 60);
+        assert!(json_of(&named("  ")).get("name").is_none());
+        assert_eq!(describe(&named("")), "DeckLink 0:1080p50:fill");
+    }
+
+    /// The multiview's window has no ME; there is at most one, and it is no DeckLink or Syphon output.
+    #[test]
+    fn the_multiview_as_an_output() {
+        let multiview = route(json!({"window": true, "multiview": true, "me": "", "feed": "program", "ftb": true, "open": true}));
+        assert_eq!(multiview, Route::multiview());
+        assert_eq!(json_of(&multiview), json!({"window": true, "multiview": true, "me": "", "feed": "program", "ftb": true}));
+        assert_eq!(route(json_of(&multiview)), multiview);
+        let off = multiview.clone().with_name(OutputName::new("Regie")).with_open(false);
+        assert_eq!(route(json_of(&off)), off);
+        assert_eq!(route(json!({"window": true, "multiview": false, "me": "LED"})).sink, Sink::Window);
+        for card in [json!({"decklink": "0", "multiview": true}), json!({"syphon": "x", "multiview": true}), json!({"syphon": "x", "window": true, "multiview": true})] {
+            let refused = serde_json::from_value::<Route>(card).unwrap_err().to_string();
+            assert!(refused.contains("not to DeckLink or Syphon"), "{}", refused);
+        }
+        let window = route(json!({"window": true, "me": "LED"}));
+        assert_eq!(check(&[multiview.clone(), window], &["LED".into()]), Ok(()));
+        assert!(check(&[multiview.clone(), multiview], &["LED".into()]).unwrap_err().contains("already"));
+    }
+
     #[test]
     fn parse_and_write_routes() {
         let r = route(json!({"decklink": "1:1080p50:fillkey", "me": "VIDEO", "feed": "dsks", "ftb": false}));
-        assert_eq!(r, Route { sink: Sink::DeckLink("1:1080p50:fillkey".into()), me: "VIDEO".into(), feed: Feed::Dsks, ftb: false, trim: 1.0, open: true });
+        assert_eq!(r, Route { sink: Sink::DeckLink("1:1080p50:fillkey".into()), name: None, me: "VIDEO".into(), feed: Feed::Dsks, ftb: false, trim: 1.0, open: true });
         assert_eq!(json_of(&r), json!({"decklink": "1:1080p50:fillkey", "me": "VIDEO", "feed": "dsks", "ftb": false}));
         let w = serde_json::from_value::<RouteJson>(json!({"window": true, "feed": "clean"})).unwrap().route(Some(&"LED".into())).unwrap();
         assert_eq!((&w.sink, w.me.as_str(), w.feed, w.ftb), (&Sink::Window, "LED", Feed::Clean, true));

@@ -1,15 +1,7 @@
 import type { SetupRoute } from "../../../../generated/index.ts";
 
-/** Not in the generated types yet: to go (with `& NotInRustYet`) as soon as `Route` and `SetupRoute` have these. */
-interface NotInRustYet {
-  /** what the operator calls it; left out: it has no name */
-  name?: string;
-  /** shows the multiview, not a feed of an ME (`me` is empty then) */
-  multiview?: boolean;
-}
-
-/** An output and what it shows. */
-export type OutputRoute = SetupRoute & NotInRustYet;
+/** An output and what it shows; with `multiview` it is the multiview, not a feed of an ME (`me` is empty then). */
+export type OutputRoute = SetupRoute;
 
 /** What an output can show: a feed of an ME, or the multiview. */
 export type Source = Pick<OutputRoute, "me" | "feed" | "multiview">;

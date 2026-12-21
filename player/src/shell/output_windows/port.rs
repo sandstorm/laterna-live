@@ -4,7 +4,7 @@
 use std::sync::mpsc::{Receiver, Sender};
 use std::sync::Arc;
 
-use laterna_core::api::command::WindowCommand;
+use laterna_core::api::command::{IdentifyRequest, WindowCommand, WindowPlace};
 use laterna_core::ports::Windows;
 use laterna_core::show::settings::AlwaysOnTop;
 use laterna_core::FrameRate;
@@ -14,12 +14,21 @@ use parking_lot::Mutex;
 pub(super) enum OutputWindowRequest {
     /// open, hide or fullscreen an ME's output window
     Window(usize, WindowCommand),
-    /// the multiview window above other windows, or not
-    AlwaysOnTop(AlwaysOnTop),
+    Multiview(MultiviewRequest),
     /// set the refresh rate of the display an ME's output window is on
     DisplayRate(usize, FrameRate),
     /// the ME runs at this frame rate from now on: its fullscreen display is switched to fit
     FrameRate(usize, FrameRate),
+}
+
+/// What the switcher requests of the multiview's window.
+pub(in crate::shell) enum MultiviewRequest {
+    /// open at this place, or hidden
+    Show { open: bool, place: WindowPlace },
+    /// the test image for the next moment (None: the multiview again)
+    Identify(Option<IdentifyRequest>),
+    /// above other windows while it floats, or not
+    AlwaysOnTop(AlwaysOnTop),
 }
 
 /// For each ME, the refresh rate in Hz of the display its output window is on (0: no window shown). The main thread
@@ -67,8 +76,14 @@ impl Windows for OutputWindowsPort {
     fn window(&self, me: usize, w: WindowCommand) {
         self.request(OutputWindowRequest::Window(me, w));
     }
+    fn multiview(&self, open: bool, place: WindowPlace) {
+        self.request(OutputWindowRequest::Multiview(MultiviewRequest::Show { open, place }));
+    }
+    fn identify_multiview(&self, asked: Option<IdentifyRequest>) {
+        self.request(OutputWindowRequest::Multiview(MultiviewRequest::Identify(asked)));
+    }
     fn always_on_top(&self, on_top: AlwaysOnTop) {
-        self.request(OutputWindowRequest::AlwaysOnTop(on_top));
+        self.request(OutputWindowRequest::Multiview(MultiviewRequest::AlwaysOnTop(on_top)));
     }
     fn display_rate(&self, me: usize, fps: FrameRate) {
         self.request(OutputWindowRequest::DisplayRate(me, fps));

@@ -151,7 +151,7 @@ mod tests {
     /// context's own.
     #[test]
     fn feed_keys_by_trim() {
-        let r = |trim: f64| Route { sink: Sink::Window, me: "A".into(), feed: Feed::Program, ftb: true, trim, open: true };
+        let r = |trim: f64| Route { sink: Sink::Window, name: None, me: "A".into(), feed: Feed::Program, ftb: true, trim, open: true };
         assert_eq!(feed_key(&r(1.0)), PROGRAM);
         assert_eq!(feed_key(&r(0.5)), (Feed::Program, true, 500));
         assert_eq!(feed_key(&r(0.5004)), feed_key(&r(0.5)), "steps of 1/1000");

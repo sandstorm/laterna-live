@@ -13,7 +13,7 @@ export type Outputs = { mes: Array<SetupMe>,
  */
 routes: Array<Route>, 
 /**
- * per ME: its output window; null: started without windows
+ * per ME: its output window, and under "" the multiview's; null: started without windows
  */
 windows: { [key in string]: OutputWindowState } | null, 
 /**

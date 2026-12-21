@@ -5,7 +5,7 @@ use parking_lot::Mutex;
 use serde_json::{Map, Value};
 
 use crate::ports::ConfigStore;
-use crate::show::config::{MeConfig, MeName, MeSpec, ShowConfig, ShowMe, ShowMes};
+use crate::show::config::{MeConfig, MeName, MeSpec, MultiviewWindow, ShowConfig, ShowMe, ShowMes};
 use crate::show::route::Route;
 
 /// What a `MemoryConfig` was given to save.
@@ -13,6 +13,8 @@ use crate::show::route::Route;
 pub struct Saved {
     pub routes: Option<Vec<Route>>,
     pub windows: Map<String, Value>,
+    /// the multiview's window, once a routing was saved
+    pub multiview: Option<MultiviewWindow>,
     pub frame_rate: Option<FrameRate>,
     pub mes: Option<Value>,
 }
@@ -45,10 +47,11 @@ impl ConfigStore for MemoryConfig {
         let mes = config.mes.iter().map(|me| ShowMe { name: me.name.0.clone(), dsks: me.config.dsks, frame_rate: me.config.frame_rate }).collect();
         Some(ShowMes { frame_rate: config.frame_rate, mes })
     }
-    fn save_routes(&self, routes: &[Route], windows: &Map<String, Value>) -> Result<(), String> {
+    fn save_routes(&self, routes: &[Route], windows: &Map<String, Value>, multiview: Option<&MultiviewWindow>) -> Result<(), String> {
         let mut saved = self.saved.lock();
         saved.routes = Some(routes.to_vec());
         saved.windows.extend(windows.clone());
+        saved.multiview = multiview.cloned();
         Ok(())
     }
     fn save_frame_rate(&self, frame_rate: FrameRate) -> Result<(), String> {

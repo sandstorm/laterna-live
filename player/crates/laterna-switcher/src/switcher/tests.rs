@@ -4,18 +4,19 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use laterna_base_gl::{self as gl, OffscreenGlContext};
-use laterna_core::api::command::{BankId, Command, DskCommand, DskId, MeCommand, MeEdit, MeId, OutputCommand, PresetSlot, RouteRequest, SceneId, WizardRequest, ShowCommand, SceneCommand, TimelineCommand};
+use laterna_core::api::command::{BankId, Command, DskCommand, DskId, IdentifyRequest, InternalCommand, MeCommand, MeEdit, MeId, OutputCommand, PresetSlot, RouteRequest, SceneId, WizardRequest, ShowCommand, SceneCommand, TimelineCommand, WindowCommand, WindowPlace, WindowRequest};
 use laterna_core::api::answer::{Answered, RequestId};
 use laterna_core::api::handle::SwitcherHandle;
 use laterna_core::api::snapshot::Snapshot;
-use laterna_core::ports::{ConfigStore, NoWindows};
+use laterna_core::ports::{ConfigStore, NoWindows, Windows};
 use laterna_core::show::brightness::Brightness;
-use laterna_core::show::config::{MeConfig, MeName, MeSpec, ShowConfig};
+use laterna_core::show::config::{DisplayId, MeConfig, MeName, MeSpec, MultiviewWindow, ShowConfig};
 use laterna_core::show::palette::KeepsColors;
-use laterna_core::show::route::{Feed, Route, Sink};
+use laterna_core::show::route::{Feed, OutputName, Route, Sink};
 use laterna_core::show::settings::{AlwaysOnTop, EditorReload, Startup, TransitionRate, WindowMode};
 use laterna_core::testing::{MemoryConfig, MemoryTimelines};
 use laterna_source::ParamValue;
+use parking_lot::Mutex;
 use serde_json::json;
 
 use crate::clock::FrameRate;
@@ -39,9 +40,13 @@ fn start(gl: &OffscreenGlContext) -> (Switcher, Arc<MemoryConfig>) {
 }
 
 fn start_show(gl: &OffscreenGlContext, show: Show, mes: Vec<MeSpec>) -> (Switcher, Arc<MemoryConfig>) {
-    let saved = Arc::new(MemoryConfig::new(ShowConfig { mes: mes.clone(), groups: show.catalog.groups().to_vec(), frame_rate: None, reference: None, always_on_top: None, keep_display_mode: false }));
-    let config = Config { mes, reference: None, frame_rate: FrameRate::per_second(30), vsync: false, transition_rate: TransitionRate::from_secs(0.2), automix: None, startup: Startup::Fresh, editor_reload: EditorReload::PreviewOnly, always_on_top: AlwaysOnTop(false), window_mode: WindowMode::Headless, measure: None };
-    let ports = Ports { outputs: Arc::new(recording_outputs), config: Some(saved.clone()), timelines: Arc::new(MemoryTimelines::default()), windows: Arc::new(NoWindows), wizard: None, log: |_| vec![], gl: gl.share_group() };
+    start_with_windows(gl, show, mes, Arc::new(NoWindows))
+}
+
+fn start_with_windows(gl: &OffscreenGlContext, show: Show, mes: Vec<MeSpec>, windows: Arc<dyn Windows>) -> (Switcher, Arc<MemoryConfig>) {
+    let saved = Arc::new(MemoryConfig::new(ShowConfig { mes: mes.clone(), groups: show.catalog.groups().to_vec(), frame_rate: None, reference: None, multiview: Some(MultiviewWindow::default()), always_on_top: None, keep_display_mode: false }));
+    let config = Config { mes, reference: None, frame_rate: FrameRate::per_second(30), vsync: false, transition_rate: TransitionRate::from_secs(0.2), automix: None, startup: Startup::Fresh, editor_reload: EditorReload::PreviewOnly, multiview: Some(MultiviewWindow::default()), always_on_top: AlwaysOnTop(false), window_mode: WindowMode::Headless, measure: None };
+    let ports = Ports { outputs: Arc::new(recording_outputs), config: Some(saved.clone()), timelines: Arc::new(MemoryTimelines::default()), windows, wizard: None, log: |_| vec![], gl: gl.share_group() };
     (Switcher::start(config, show, ports).unwrap(), saved)
 }
 
@@ -73,6 +78,60 @@ fn rows(s: &Snapshot) -> (Option<String>, Option<String>) {
 
 fn id(s: &str) -> SceneId {
     SceneId(format!("video/{}", s))
+}
+
+/// Notes what is asked of the multiview's window: open and where, the test image's first line.
+#[derive(Default)]
+struct NotedWindows {
+    shown: Mutex<Vec<(bool, WindowPlace)>>,
+    identified: Mutex<Vec<Option<String>>>,
+}
+
+impl Windows for NotedWindows {
+    fn window(&self, _: usize, _: WindowCommand) {}
+    fn multiview(&self, open: bool, place: WindowPlace) {
+        self.shown.lock().push((open, place));
+    }
+    fn identify_multiview(&self, asked: Option<IdentifyRequest>) {
+        self.identified.lock().push(asked.map(|ask| ask.lines[0].clone()));
+    }
+    fn always_on_top(&self, _: AlwaysOnTop) {}
+    fn display_rate(&self, _: usize, _: FrameRate) {}
+    fn frame_rate(&self, _: usize, _: FrameRate) {}
+    fn refresh_hz(&self, _: usize) -> f64 {
+        0.0
+    }
+}
+
+/// The multiview's window is an output: it goes to a display, gets a name (without moving), shows the test image and is
+/// removed, all of it kept in show.json.
+#[test]
+fn the_multiview_is_routed() {
+    let _gl = gl::TEST_LOCK.lock();
+    let gl = OffscreenGlContext::new(16, 16).unwrap();
+    let (show, _) = test_show();
+    let windows = Arc::new(NotedWindows::default());
+    let (sw, saved) = start_with_windows(&gl, show, vec![me("A")], windows.clone());
+    let h = sw.handle();
+    let snapshot = h.snapshot();
+    assert_eq!((snapshot.outputs.routes.clone(), snapshot.outputs.multiview.open), (vec![Route::multiview()], true), "it floats from the start");
+    h.send(InternalCommand::Displays(vec!["one".into(), "two".into()]));
+    let on_1 = WindowPlace::Display(DisplayId(1));
+    let route = |n: u64, routes: Vec<Route>| {
+        let windows = routes.iter().enumerate().map(|(route, _)| WindowRequest { route, open: Some(true), place: Some(on_1) }).collect();
+        h.send(Command::Outputs(OutputCommand::Route { id: RequestId(n), request: RouteRequest { routes, windows, frame_rate: None, trim: false } }));
+        assert_eq!(answer(&h, RequestId(n), |s| s.answers.route.as_ref()).error, None);
+    };
+    route(1, vec![Route::multiview()]);
+    route(2, vec![Route::multiview().with_name(OutputName::new("Desk"))]);
+    assert_eq!(*windows.shown.lock(), [(true, on_1)], "a name moves nothing");
+    assert_eq!(saved.saved().multiview, Some(MultiviewWindow { display: Some(DisplayId(1)), name: OutputName::new("Desk"), open: true }));
+    let ask = IdentifyRequest { route: Route::multiview(), lines: ["Desk".into(), "HDMI".into()], flash: true };
+    h.send(Command::Outputs(OutputCommand::Identify { outputs: vec![ask] }));
+    route(3, vec![]);
+    assert_eq!(*windows.identified.lock(), [Some("Desk".to_string())]);
+    assert_eq!(windows.shown.lock().last(), Some(&(false, WindowPlace::Floating)), "removed");
+    assert_eq!((saved.saved().multiview, h.snapshot().outputs.multiview.has), (None, false));
 }
 
 /// Before a display changes its mode every ME lets go of its window, and then goes on.
@@ -217,7 +276,7 @@ fn a_timeline_takes_its_dsk() {
     gl.release_current();
     // (GL in turns, as the program does it on ANGLE over OpenGL: draws of several threads at once get lost there)
     gl::SERIALIZE.store(true, std::sync::atomic::Ordering::Relaxed);
-    let route = Route { sink: Sink::Syphon("timeline-dsk".into()), me: "A".into(), feed: Feed::Dsk(DskId(0)), ftb: true, trim: 1.0, open: true };
+    let route = Route { sink: Sink::Syphon("timeline-dsk".into()), name: None, me: "A".into(), feed: Feed::Dsk(DskId(0)), ftb: true, trim: 1.0, open: true };
     let (sw, _) = start_show(&gl, timeline_show(), vec![MeSpec { routes: vec![route], ..me("A") }]);
     let h = sw.handle();
     // red and alpha of the DSK's feed

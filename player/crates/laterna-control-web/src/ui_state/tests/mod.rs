@@ -115,7 +115,8 @@ fn busy_show() -> Snapshot {
         always_on_top: AlwaysOnTop(true),
         window_mode: WindowMode::Windows,
         outputs: OutputsView {
-            routes: vec![route(json!({"syphon": "wall", "me": "LED", "feed": "clean"})), route(json!({"window": true, "me": "LED", "on": false}))],
+            multiview: OutputWindowState { open: true, has: true, display: None },
+            routes: vec![route(json!({"window": true, "multiview": true, "name": "Desk"})), route(json!({"syphon": "wall", "me": "LED", "feed": "clean"})), route(json!({"window": true, "me": "LED", "on": false}))],
             displays: vec!["Built-in".into(), "LG".into()],
             frame_rate: FrameRate::new(60000, 1001),
             show_mes: Some(serde_json::from_value(json!({"frameRate": 50, "mes": [{"name": "LED", "dsks": 2, "frameRate": null}, {"name": "STAGE", "dsks": null, "frameRate": "60000/1001"}]})).unwrap()),
@@ -144,6 +145,14 @@ fn state_lists_mes_and_tally() {
     assert_eq!(serde_json::to_value(state(&Snapshot::default(), &x)).unwrap()["show"]["scenes"], json!([]));
     let t = timing(&TimeWindowStats { fps: 50.0, mean: Times([ms(1); STAGES]), ..Default::default() }, FrameRate::per_second(50));
     assert_eq!((t.period_ms, t.work, t.stages[0].name.as_str()), (20.0, 6.0, "clock"), "waiting (clock, display, pace) left out");
+}
+
+/// The multiview's window among the outputs: its route without an ME, its window under the empty name.
+#[test]
+fn setup_lists_the_multiview() {
+    let v = serde_json::to_value(outputs(&busy_show(), vec![], false, true, 1)).unwrap();
+    assert_eq!(v["routes"][0], json!({"window": true, "multiview": true, "name": "Desk", "me": "", "feed": "program", "ftb": true}));
+    assert_eq!(v["windows"], json!({"": {"open": true, "has": true, "display": null}, "LED": {"open": true, "has": true, "display": 1}}));
 }
 
 #[test]

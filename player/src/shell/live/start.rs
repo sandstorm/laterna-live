@@ -6,6 +6,7 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use laterna_base_gl::{self as gl, OffscreenGlContext, WindowSurface};
+use laterna_core::api::command::WindowPlace;
 use laterna_core::ports::{NoWindows, Windows};
 use laterna_switcher::switcher::{self, Switcher};
 use winit::dpi::LogicalSize;
@@ -22,9 +23,12 @@ impl Live {
     /// With windows: the multiview window and a GL context for it, then the show started (`start`).
     pub(in crate::shell) fn start_windowed(start: Start, opts: &Options, el: &ActiveEventLoop) -> Result<Live, String> {
         let on_top = start.switcher.always_on_top.0;
+        // (without a multiview the window is there too, hidden: it can be asked for while the show runs)
+        let shown = start.switcher.multiview.as_ref().is_some_and(|window| window.open);
         let attrs = Window::default_attributes()
             .with_title("Laterna Live — multiview")
             .with_inner_size(LogicalSize::new(960.0, 540.0))
+            .with_visible(shown)
             .with_window_level(if on_top { WindowLevel::AlwaysOnTop } else { WindowLevel::Normal });
         // no title bar: the picture fills the window, which still moves (drag anywhere) and resizes (edges)
         #[cfg(target_os = "macos")]
@@ -59,12 +63,16 @@ impl Live {
             Some(_) => port,
             None => Arc::new(NoWindows),
         };
+        let (multiview_window, on_top) = (config.multiview.clone(), config.always_on_top);
         let ports = switcher::Ports { outputs: opts.outputs.clone(), config: opts.config.clone(), timelines: Arc::new(laterna_store_folder::FolderTimelines::new()), windows, wizard: opts.wizard, log: crate::logger::last, gl: gl.share_group() };
         let switcher = Switcher::start(config, show, ports)?;
         let mes = switcher.mes();
         let settings = OutputWindowSettings { vsync: opts.vsync, keep_display_mode: opts.keep_display_mode };
         let output_windows = el.map(|el| OutputWindows::new(port_end, &mes, el, settings));
-        let multiview = MultiviewWindow::new(&gl, &mes, mv_window, opts.screenshots.clone())?;
+        let mut multiview = MultiviewWindow::new(&gl, &mes, mv_window, on_top, opts.screenshots.clone())?;
+        if let (Some(el), Some(window)) = (el, multiview_window) {
+            multiview.show(window.open, WindowPlace::of(window.display), el);
+        }
         let s = surfaces(&switcher);
         crate::restart::started();
         Ok(Live { workers: s.workers, switcher, output_windows, multiview, gl, keyboard: Keyboard::default(), web_ui: s.web_ui, started_at: Instant::now() })

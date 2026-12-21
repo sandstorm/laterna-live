@@ -166,13 +166,16 @@ Plug it in; the switcher finds it (and finds it again after a replug). It follow
    {"name": "LED",   "width": 768,  "height": 256,  "window": {"display": 1, "fullscreen": true}},
    {"name": "STAGE", "width": 1920, "height": 1080, "dsks": 2}],
  "outputs": [
-   {"decklink": "0:1080p50:fill",    "me": "STAGE", "feed": "clean"},
-   {"decklink": "1:1080p50:fillkey", "me": "STAGE", "feed": "dsks", "ftb": false}]}
+   {"decklink": "0:1080p50:fill",    "me": "STAGE", "feed": "clean", "name": "Beamer"},
+   {"decklink": "1:1080p50:fillkey", "me": "STAGE", "feed": "dsks", "ftb": false}],
+ "multiview": {"display": 2, "name": "Desk"}}
 ```
 
 The feeds are `program`, `clean` (without DSKs), `dsks` and `dsk1`, `dsk2`, …. An output is `decklink` (device,
 mode, `fill` | `key` | `fillkey`), `syphon` or `window`. `"trim": 0.8` dims one output (after the ME's
-brightness). Use `laterna devices` to find devices.
+brightness); `"name"` is what you call it (at most 60 characters).
+`multiview` is the multiview's window: fullscreen on a `display`, without one a floating window (as without
+`multiview`); `false`: no multiview. Use `laterna devices` to find devices.
 
 ### state.json
 

@@ -9,7 +9,7 @@ use laterna_core::api::command::IdentifyRequest;
 use laterna_core::api::me_view::RetryIn;
 use laterna_core::ports::{Output, OutputError};
 use laterna_core::show::config::{MeConfig, MeName, MeSpec};
-use laterna_core::show::route::{Feed, Route, Sink};
+use laterna_core::show::route::{Feed, OutputName, Route, Sink};
 use laterna_core::testing::{capture_log, log_lines};
 use parking_lot::Mutex;
 
@@ -55,7 +55,7 @@ impl Output for Failing {
 #[test]
 fn an_me_survives_failing_outputs() {
     let _gl = gl::TEST_LOCK.lock();
-    let route = |sink| Route { sink, me: "A".into(), feed: Feed::Program, ftb: true, trim: 1.0, open: true };
+    let route = |sink| Route { sink, name: None, me: "A".into(), feed: Feed::Program, ftb: true, trim: 1.0, open: true };
     let gl = OffscreenGlContext::new(16, 16).unwrap();
     for name in ["fails", "panics"] {
         let dir = format!("failing-{}", name);
@@ -99,6 +99,40 @@ fn an_me_survives_failing_outputs() {
     }
 }
 
+/// Another name for an output: the output goes on, opened once.
+#[test]
+fn a_name_does_not_reopen_an_output() {
+    let _gl = gl::TEST_LOCK.lock();
+    let gl = OffscreenGlContext::new(16, 16).unwrap();
+    let opened = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let count = opened.clone();
+    let make = move |routes: &[Route]| {
+        count.fetch_add(routes.len(), Ordering::SeqCst);
+        if routes.iter().any(|r| r.sink == Sink::Syphon("missing".into())) {
+            return Err(OutputError::GiveUp("no such output".into()));
+        }
+        Ok(routes.iter().map(|_| Box::new(Card(false)) as Box<dyn Output>).collect())
+    };
+    let route = |sink: &str| Route { sink: Sink::Syphon(sink.into()), name: None, me: "A".into(), feed: Feed::Program, ftb: true, trim: 1.0, open: true };
+    let config = MeConfig { width: Some(32), height: Some(18), ..Default::default() };
+    let settings = MeSettings { transition_rate: Default::default(), automix: None, frame_rate: FrameRate::per_second(30), vsync: false, show: test_show().for_me(), clock: Default::default(), clock_role: crate::clock::ClockRole::Leader, reader: 0 };
+    let a = start(MeSpec { name: "A".into(), config, routes: vec![route("named")], window: None }, gl.share_group(), settings, Arc::new(make)).unwrap();
+    let named = |sink: &str, name: &str| route(sink).with_name(OutputName::new(name));
+    let mes = vec![(MeName::from("A"), a.sender())];
+    apply_routes(&mes, &[named("named", "Beamer")]).unwrap();
+    assert_eq!(opened.load(Ordering::SeqCst), 1);
+    // one that is down keeps its error, under its new name
+    let _ = apply_routes(&mes, &[named("named", "Beamer"), route("missing")]);
+    let tried = opened.load(Ordering::SeqCst);
+    let _ = apply_routes(&mes, &[named("named", "Wall"), named("missing", "Stream")]);
+    let end = Instant::now() + Duration::from_secs(5);
+    while a.view().down.first().map(|(route, _)| route.clone()) != Some(named("missing", "Stream")) {
+        assert!(Instant::now() < end, "{:?}", a.view().down);
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert_eq!(opened.load(Ordering::SeqCst), tried, "nothing opened for a name");
+}
+
 /// Test cards, by device: "gone" does not open while GONE, "bad" fails once (its third frame after BREAK).
 static GONE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 static BREAK: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -128,7 +162,7 @@ fn cards(routes: &[Route]) -> Result<Vec<Box<dyn Output>>, OutputError> {
 #[test]
 fn failed_cards_come_back_by_themselves() {
     let _gl = gl::TEST_LOCK.lock();
-    let route = |sink: &str, feed| Route { sink: Sink::DeckLink(sink.into()), me: "A".into(), feed, ftb: true, trim: 1.0, open: true };
+    let route = |sink: &str, feed| Route { sink: Sink::DeckLink(sink.into()), name: None, me: "A".into(), feed, ftb: true, trim: 1.0, open: true };
     let routes = vec![route("good:1080p50:fill", Feed::Dsks), route("bad:1080p50:key", Feed::Dsks)];
     let gl = OffscreenGlContext::new(16, 16).unwrap();
     let config = MeConfig { width: Some(32), height: Some(18), ..Default::default() };
@@ -183,7 +217,7 @@ fn reroute_moves_outputs_between_mes() {
     let _gl = gl::TEST_LOCK.lock();
     let show = test_show();
     let clock = Arc::new(Clock::default());
-    let route = |name: &str, me: &str, feed| Route { sink: Sink::Syphon(format!("reroute-{}", name)), me: me.into(), feed, ftb: true, trim: 1.0, open: true };
+    let route = |name: &str, me: &str, feed| Route { sink: Sink::Syphon(format!("reroute-{}", name)), name: None, me: me.into(), feed, ftb: true, trim: 1.0, open: true };
     let gl = OffscreenGlContext::new(16, 16).unwrap();
     capture_log();
     let config = MeConfig { width: Some(32), height: Some(18), ..Default::default() };

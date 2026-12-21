@@ -92,12 +92,16 @@ fn stays(r: &Route, result: &WizardResult) -> bool {
     !result.switched && !used
 }
 
-/// The show's routing with the wizard's outputs, which show the chosen feed of the chosen ME.
+/// The show's routing with the wizard's outputs, which show the chosen feed of the chosen ME. An output on a device the
+/// show used already keeps its name.
 fn new_routes(old: &[Route], chosen: &Chosen) -> Result<Vec<Route>, String> {
     let feed = Feed::parse(&chosen.feed)?;
     let mut routes: Vec<Route> = old.iter().filter(|r| stays(r, &chosen.result)).cloned().collect();
     for output in &chosen.result.outputs {
-        routes.push(Route { sink: Sink::DeckLink(output.decklink.clone()), me: chosen.me.clone(), feed, ftb: true, trim: 1.0, open: true });
+        let sink = Sink::DeckLink(output.decklink.clone());
+        let on_device = |r: &&Route| !chosen.result.switched && r.decklink_device() == output.decklink.split(':').next();
+        let name = old.iter().find(on_device).and_then(|r| r.name.clone());
+        routes.push(Route { sink, name, me: chosen.me.clone(), feed, ftb: true, trim: 1.0, open: true });
     }
     Ok(routes)
 }

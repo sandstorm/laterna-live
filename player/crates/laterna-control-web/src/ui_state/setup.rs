@@ -20,7 +20,7 @@ pub struct Outputs {
     pub mes: Vec<SetupMe>,
     /// the routing in effect
     pub routes: Vec<Route>,
-    /// per ME: its output window; null: started without windows
+    /// per ME: its output window, and under "" the multiview's; null: started without windows
     pub windows: Option<BTreeMap<String, OutputWindowState>>,
     /// the displays connected now
     pub displays: Vec<String>,
@@ -81,7 +81,7 @@ pub fn outputs(snapshot: &Snapshot, devices: Vec<Device>, syphon: bool, saves: b
     Outputs {
         mes: snapshot.mes.iter().map(|me| SetupMe { name: me.name.clone(), size: me.size, dsks: me.view.dsks.len() }).collect(),
         routes: snapshot.outputs.routes.clone(),
-        windows: (snapshot.window_mode == WindowMode::Windows).then(|| snapshot.mes.iter().filter_map(|me| Some((me.name.0.clone(), me.window?))).collect()),
+        windows: (snapshot.window_mode == WindowMode::Windows).then(|| windows(snapshot)),
         displays: snapshot.outputs.displays.clone(),
         frame_rate: snapshot.outputs.frame_rate,
         show: snapshot.outputs.show_mes.clone(),
@@ -92,6 +92,12 @@ pub fn outputs(snapshot: &Snapshot, devices: Vec<Device>, syphon: bool, saves: b
         syphon,
         saves,
     }
+}
+
+/// The windows by the name of the ME they belong to: the multiview's route names none.
+fn windows(snapshot: &Snapshot) -> BTreeMap<String, OutputWindowState> {
+    let mes = snapshot.mes.iter().filter_map(|me| Some((me.name.0.clone(), me.window?)));
+    mes.chain([(String::new(), snapshot.outputs.multiview)]).collect()
 }
 
 /// The DeckLink setup of the snapshot (`error`: what the request could not do).

@@ -3,7 +3,7 @@
 
 use laterna_algo_frametime::FrameRate;
 
-use crate::api::command::WindowCommand;
+use crate::api::command::{IdentifyRequest, WindowCommand, WindowPlace};
 use crate::show::settings::AlwaysOnTop;
 
 /// Waits for a display's refreshes without GL (a swap that waits for them holds the lock every context of the share
@@ -24,7 +24,11 @@ pub type OpenRefreshes = fn(display: u32) -> Option<Box<dyn DisplayRefreshes>>;
 pub trait Windows: Send + Sync {
     /// ME `me`'s output window opened, hidden or moved (`WindowCommand`).
     fn window(&self, me: usize, w: WindowCommand);
-    /// The multiview window floats above the others, or not.
+    /// The multiview's window open at `place`, or hidden (the show goes on without it).
+    fn multiview(&self, open: bool, place: WindowPlace);
+    /// The multiview's window shows the test image for the next moment (None: the multiview again).
+    fn identify_multiview(&self, asked: Option<IdentifyRequest>);
+    /// The multiview's window stays above the others while it floats, or not.
     fn always_on_top(&self, on_top: AlwaysOnTop);
     /// The display of ME `me`'s output window to a refresh rate that fits `fps`.
     fn display_rate(&self, me: usize, fps: FrameRate);
@@ -39,6 +43,8 @@ pub struct NoWindows;
 
 impl Windows for NoWindows {
     fn window(&self, _: usize, _: WindowCommand) {}
+    fn multiview(&self, _: bool, _: WindowPlace) {}
+    fn identify_multiview(&self, _: Option<IdentifyRequest>) {}
     fn always_on_top(&self, _: AlwaysOnTop) {}
     fn display_rate(&self, _: usize, _: FrameRate) {}
     fn frame_rate(&self, _: usize, _: FrameRate) {}

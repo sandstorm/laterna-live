@@ -50,7 +50,7 @@ use laterna_core::show::brightness::Brightness;
 use laterna_store_folder::{scan, FolderStore, ShowJson};
 
 let root = std::path::PathBuf::from("my-show");
-// show.json, checked: MEs, groups, outputs, frame rate, clock.
+// show.json, checked: MEs, groups, outputs, the multiview's window, frame rate, clock.
 let config = ShowJson::new(&root).read()?;
 // The scenes: subfolders of the groups that hold a patch.json (any test of a folder will do).
 let scenes = scan(&root, &config.groups, |dir| Some(dir.join("patch.json")).filter(|f| f.is_file()))?;

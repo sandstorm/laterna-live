@@ -80,17 +80,24 @@ impl Live {
             w.track();
         }
         let s = handle.snapshot();
-        let multiview = self.multiview.draw(&self.gl, &s, keys.screenshot);
+        let multiview = self.multiview.draw(&self.gl, &s, self.switcher.show_time(), keys.screenshot);
         quit.judge(&s, multiview);
     }
 
     /// Between frames (with the event loop): the switcher's window requests carried out, the multiview's next frame
-    /// asked for. Returns when to wake for that frame (`None`: no multiview window).
-    pub(in crate::shell) fn between_frames(&mut self, el: &ActiveEventLoop) -> Option<Instant> {
-        if let Some(on_top) = self.output_windows.as_mut().and_then(|w| w.follow(&self.switcher, &self.gl, el)) {
-            self.multiview.set_on_top(on_top);
+    /// asked for (its window hidden: the main thread's frame runs here, so the show goes on without a multiview).
+    /// Returns when to wake for the next (`None`: no multiview window).
+    pub(in crate::shell) fn between_frames(&mut self, el: &ActiveEventLoop, quit: &mut Quit) -> Option<Instant> {
+        if let Some(windows) = &mut self.output_windows {
+            for request in windows.follow(&self.switcher, &self.gl, el) {
+                self.multiview.follow(request, &self.gl, el);
+            }
         }
-        self.multiview.pace()
+        let pace = self.multiview.pace()?;
+        if pace.due {
+            self.frame(quit);
+        }
+        Some(pace.next)
     }
 
     /// Opens scene `id` in the editor, in the browser on this machine.

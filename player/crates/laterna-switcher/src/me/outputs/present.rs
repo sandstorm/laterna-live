@@ -12,8 +12,8 @@ impl Me {
     /// Each output its feed (or the test image).
     pub(in crate::me) fn present_outputs(&mut self) {
         let outputs = &mut self.outputs;
-        outputs.identify.draw(&self.gl.gl, (self.width, self.height), self.pacing.tick().seconds(), self.pacing.frame_rate(), self.gl.fbo);
-        let fbos: Vec<_> = outputs.list.iter().map(|(r, _)| outputs.identify.of(&r.sink).unwrap_or_else(|| self.feeds.fbo(feed_key(r), self.gl.fbo))).collect();
+        outputs.identify.draw(&self.gl.gl, self.pacing.tick().seconds(), self.pacing.frame_rate(), self.gl.fbo);
+        let fbos: Vec<_> = outputs.list.iter().map(|(r, _)| outputs.identify.of(&r.sink).map(|(fbo, _)| fbo).unwrap_or_else(|| self.feeds.fbo(feed_key(r), self.gl.fbo))).collect();
         let mut failed = vec![];
         for (i, ((_, output), fbo)) in outputs.list.iter_mut().zip(fbos).enumerate() {
             if let Err(e) = output.present(&self.gl, fbo, self.age.frames) {
@@ -43,7 +43,7 @@ impl Me {
     /// The output window (HDMI): with vsync (unless DeckLink clocks the ME) the swap paces the ME.
     /// A window that fails is tried again every second.
     pub(in crate::me) fn present_window(&mut self) {
-        let fbo = self.outputs.identify.of(&Sink::Window).unwrap_or_else(|| self.feeds.fbo(self.feeds.window, self.gl.fbo));
+        let fbo = self.outputs.identify.of(&Sink::Window).map(|(fbo, _)| fbo).unwrap_or_else(|| self.feeds.fbo(self.feeds.window, self.gl.fbo));
         let Some(window) = self.outputs.window.clone() else { return };
         let (width, height) = window.size();
         if width == 0 || height == 0 || self.outputs.window_down.as_ref().is_some_and(|(_, again)| Instant::now() < *again) {

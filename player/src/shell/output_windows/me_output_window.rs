@@ -59,6 +59,11 @@ impl MeOutputWindow {
         MeOutputWindow { name: m.name.clone(), size: (m.frames.width, m.frames.height), frame_rate: m.frame_rate, display, fullscreen, native: None }
     }
 
+    /// The window is shown fullscreen.
+    pub(super) fn is_fullscreen(&self) -> bool {
+        self.visible().is_some_and(|o| o.window.fullscreen().is_some())
+    }
+
     /// The window, if it is shown.
     pub(super) fn visible(&self) -> Option<&NativeWindow> {
         self.native.as_ref().filter(|o| o.visible)
@@ -91,7 +96,7 @@ impl MeOutputWindow {
         let _ = give_back;
     }
 
-    /// Shows the window of ME `me` (the first time: creates it), fullscreen on its display or not.
+    /// Shows the window of ME `me` (the first time: creates it), fullscreen on its display or floating.
     pub(super) fn show(&mut self, me: usize, fullscreen: bool, el: &ActiveEventLoop, gl: &OffscreenGlContext, switcher: &Switcher, settings: OutputWindowSettings) -> Result<(), String> {
         #[allow(unused_mut)]
         let mut said: Vec<String> = vec![];
@@ -116,6 +121,13 @@ impl MeOutputWindow {
         }
         if fullscreen {
             o.window.set_fullscreen(Some(Fullscreen::Borderless(self.display.clone())));
+        } else if o.window.fullscreen().is_some() {
+            // back to a floating window: its display gets its own mode back
+            o.window.set_fullscreen(None);
+            #[cfg(target_os = "macos")]
+            if !settings.keep_display_mode {
+                drop(o.switched.take());
+            }
         }
         o.window.set_cursor_visible(!fullscreen);
         let size = o.window.inner_size();

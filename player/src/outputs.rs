@@ -39,7 +39,7 @@ pub fn me_outputs(routes: &[laterna_core::show::route::Route]) -> Result<Vec<Box
                 #[cfg(not(all(target_os = "macos", feature = "syphon")))]
                 return Err(OutputError::GiveUp(format!("syphon {}: Syphon needs macOS and the \"syphon\" feature", name)));
             }
-            Sink::Window => return Err(OutputError::GiveUp("a window is not opened as an output".into())),
+            Sink::Window | Sink::MultiviewWindow => return Err(OutputError::GiveUp("a window is not opened as an output".into())),
         }
     }
     Ok(out.into_iter().map(|o| o.expect("every route opened")).collect())

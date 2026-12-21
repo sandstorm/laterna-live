@@ -252,7 +252,7 @@ pub enum OutputCommand {
     Fullscreen { me: MeId },
     /// the ME's output window open (on this display from now on, fullscreen; None: where it is) or hidden
     ShowWindow { me: MeId, open: bool, display: Option<DisplayId> },
-    /// the multiview window floats above other windows, or not
+    /// the multiview window stays above other windows while it floats, or not
     SetAlwaysOnTop { on: AlwaysOnTop },
     /// the display of the ME's output window gets a refresh rate that fits the show
     DisplayRate { me: MeId },
@@ -264,20 +264,41 @@ pub enum OutputCommand {
     Setup { id: RequestId, request: WizardRequest },
 }
 
+/// Where a window is: fullscreen on a display, or floating on the computer's desktop.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum WindowPlace {
+    Floating,
+    Display(DisplayId),
+}
+
+impl WindowPlace {
+    /// As JSON and the snapshot have it: a display, or none for a floating window.
+    pub fn of(display: Option<DisplayId>) -> WindowPlace {
+        display.map_or(WindowPlace::Floating, WindowPlace::Display)
+    }
+
+    pub fn display(self) -> Option<DisplayId> {
+        match self {
+            WindowPlace::Floating => None,
+            WindowPlace::Display(display) => Some(display),
+        }
+    }
+}
+
 /// What the `Windows` port is asked to do with an ME's output window.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum WindowCommand {
     /// open, fullscreen on its display
     Fullscreen,
-    /// open (on this display from now on, fullscreen) or hide
-    Show { open: bool, display: Option<DisplayId> },
+    /// open or hide; `place`: there from now on (None: where it is)
+    Show { open: bool, place: Option<WindowPlace> },
 }
 
 /// What a routing request asks for.
 #[derive(Clone, PartialEq, Debug)]
 pub struct RouteRequest {
     pub routes: Vec<Route>,
-    /// per output window in `routes` (by index): open or not, and on which display (None: as it is)
+    /// per window in `routes` (by index): open or not, and where (None: as it is)
     pub windows: Vec<WindowRequest>,
     /// the show's frame rate from now on, saved too
     pub frame_rate: Option<FrameRate>,
@@ -290,7 +311,7 @@ pub struct WindowRequest {
     /// the route's index
     pub route: usize,
     pub open: Option<bool>,
-    pub display: Option<DisplayId>,
+    pub place: Option<WindowPlace>,
 }
 
 /// How a routing went: applied (and saved), refused, or applied in part (the outputs that opened run).

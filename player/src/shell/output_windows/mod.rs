@@ -9,9 +9,8 @@ mod me_output_window;
 mod port;
 
 use laterna_base_gl::OffscreenGlContext;
-use laterna_core::api::command::{InternalCommand, MeId, WindowCommand};
+use laterna_core::api::command::{InternalCommand, MeId, WindowCommand, WindowPlace};
 use laterna_core::show::config::OutputWindow;
-use laterna_core::show::settings::AlwaysOnTop;
 use laterna_switcher::switcher::{MeInfo, Switcher};
 use winit::event_loop::ActiveEventLoop;
 use winit::window::WindowId;
@@ -20,7 +19,7 @@ use displays::Displays;
 use me_output_window::MeOutputWindow;
 pub(super) use me_output_window::OutputWindowSettings;
 use port::{OutputWindowRequest, PortEnd};
-pub(super) use port::OutputWindowsPort;
+pub(super) use port::{MultiviewRequest, OutputWindowsPort};
 
 /// The ME output windows, the switcher's requests of them, the displays plugged in and their refresh rates.
 pub(super) struct OutputWindows {
@@ -74,25 +73,32 @@ impl OutputWindows {
     }
 
     /// Carries out what the switcher requested meanwhile and the windows waiting to open or hide; tells the switcher
-    /// the displays plugged in when they change. Returns the multiview window's `AlwaysOnTop`, when one was requested.
-    pub(super) fn follow(&mut self, switcher: &Switcher, gl: &OffscreenGlContext, el: &ActiveEventLoop) -> Option<AlwaysOnTop> {
-        let mut on_top = None;
+    /// the displays plugged in when they change. Returns what was requested of the multiview's window.
+    pub(super) fn follow(&mut self, switcher: &Switcher, gl: &OffscreenGlContext, el: &ActiveEventLoop) -> Vec<MultiviewRequest> {
+        let mut multiview = vec![];
         let requests: Vec<OutputWindowRequest> = self.port.requests.try_iter().collect();
         for r in requests {
             match r {
                 OutputWindowRequest::Window(i, WindowCommand::Fullscreen) => self.pending.push(PendingShow { me: i, open: true, fullscreen: true }),
-                OutputWindowRequest::Window(i, WindowCommand::Show { open, display }) => {
+                OutputWindowRequest::Window(i, WindowCommand::Show { open, place }) => {
                     let Some(w) = self.windows.get_mut(i) else { continue };
-                    if let Some(m) = display.and_then(|d| el.available_monitors().nth(d.0)) {
-                        // to another display: closed first (that one gets its mode back)
-                        if w.display.as_ref() != Some(&m) && w.visible().is_some() {
-                            self.pending.push(PendingShow { me: i, open: false, fullscreen: false });
+                    match place {
+                        Some(WindowPlace::Display(display)) => {
+                            if let Some(m) = el.available_monitors().nth(display.0) {
+                                // to another display: closed first (that one gets its mode back)
+                                if w.display.as_ref() != Some(&m) && w.visible().is_some() {
+                                    self.pending.push(PendingShow { me: i, open: false, fullscreen: false });
+                                }
+                                (w.display, w.fullscreen) = (Some(m), true);
+                            }
                         }
-                        (w.display, w.fullscreen) = (Some(m), true);
+                        Some(WindowPlace::Floating) => w.fullscreen = false,
+                        // (perhaps made fullscreen by hand)
+                        None => w.fullscreen |= w.is_fullscreen(),
                     }
                     self.pending.push(PendingShow { me: i, open, fullscreen: w.fullscreen });
                 }
-                OutputWindowRequest::AlwaysOnTop(on) => on_top = Some(on),
+                OutputWindowRequest::Multiview(request) => multiview.push(request),
                 OutputWindowRequest::DisplayRate(i, fps) => {
                     if self.windows.get(i).is_some_and(|w| w.visible().is_some()) {
                         self.while_released(switcher, |windows| windows[i].set_display_rate(fps));
@@ -136,7 +142,7 @@ impl OutputWindows {
         if self.displays.check_due() {
             self.windows.iter().for_each(MeOutputWindow::check_display);
         }
-        on_top
+        multiview
     }
 
     /// Runs `change`, which switches a display's mode, while no ME presents to a window; not at all when one does not

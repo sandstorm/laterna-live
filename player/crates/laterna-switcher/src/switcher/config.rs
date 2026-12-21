@@ -5,7 +5,7 @@ use std::sync::Arc;
 use laterna_base_gl::ShareGroup;
 use laterna_core::ports::{ConfigStore, OutputFactory, TimelineStore, Windows};
 use laterna_core::show::automix::Automix;
-use laterna_core::show::config::{MeName, MeSpec, OutputWindow, Reference};
+use laterna_core::show::config::{MeName, MeSpec, MultiviewWindow, OutputWindow, Reference};
 use laterna_core::show::settings::{AlwaysOnTop, EditorReload, Startup, TransitionRate, WindowMode};
 
 use crate::clock::FrameRate;
@@ -30,7 +30,9 @@ pub struct Config {
     pub startup: Startup,
     /// a scene saved in the editor reloads on preview only, or on program too
     pub editor_reload: EditorReload,
-    /// the multiview window floats above other windows
+    /// the multiview's window (None: the show has none)
+    pub multiview: Option<MultiviewWindow>,
+    /// the multiview window stays above other windows while it floats
     pub always_on_top: AlwaysOnTop,
     /// with windows (the multiview, output windows), or without
     pub window_mode: WindowMode,

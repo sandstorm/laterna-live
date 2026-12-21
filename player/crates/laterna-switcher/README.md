@@ -103,6 +103,7 @@ fn main() -> Result<(), String> {
         automix: None,
         startup: Startup::Fresh,
         editor_reload: EditorReload::PreviewOnly,
+        multiview: None,
         always_on_top: AlwaysOnTop(false),
         window_mode: WindowMode::Headless,
         measure: None,

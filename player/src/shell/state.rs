@@ -44,10 +44,10 @@ impl Shell {
         };
     }
 
-    /// The show, if it runs.
-    pub(super) fn live(&mut self) -> Option<&mut Live> {
+    /// Between the event loop's events (`Live::between_frames`), if the show runs.
+    pub(super) fn between_frames(&mut self, el: &winit::event_loop::ActiveEventLoop) -> Option<std::time::Instant> {
         match &mut self.phase {
-            Phase::Running(live) => Some(live),
+            Phase::Running(live) => live.between_frames(el, &mut self.quit),
             _ => None,
         }
     }

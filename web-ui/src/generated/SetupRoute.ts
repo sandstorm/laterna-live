@@ -4,10 +4,15 @@ import type { Feed } from "./Feed.ts";
 import type { MeName } from "./MeName.ts";
 
 /**
- * A route as Setup sends it: a `Route`'s JSON, for an output window with its display.
+ * A route as Setup sends it: a `Route`'s JSON, for a window (of an ME, of the multiview) with its display: null: it
+ * floats; left out: it stays where it is.
  */
 export type SetupRoute = { display?: DisplayId | null, decklink?: string, syphon?: string, window?: boolean, 
 /**
- * empty: left out
+ * the window shows the multiview
+ */
+multiview?: boolean, name?: string, 
+/**
+ * empty: left out, or the multiview's window
  */
 me: MeName, feed: Feed, ftb?: boolean, trim?: number, open?: boolean, };

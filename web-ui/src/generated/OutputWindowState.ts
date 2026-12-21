@@ -2,14 +2,14 @@
 import type { DisplayId } from "./DisplayId.ts";
 
 /**
- * An ME's output window (HDMI) as control surfaces see it.
+ * An ME's output window (HDMI), or the multiview's window, as control surfaces see it.
  */
 export type OutputWindowState = { open: boolean, 
 /**
- * the ME has one (perhaps closed)
+ * there is one (perhaps closed)
  */
 has: boolean, 
 /**
- * the display it goes to (None: a window on the main one)
+ * the display it goes to (None: a floating window)
  */
 display: DisplayId | null, };

@@ -82,6 +82,7 @@ impl Desk {
         let routing = &self.routing;
         OutputsView {
             routes: routing.routes.lock().clone(),
+            multiview: *routing.multiview.lock(),
             displays: self.operator.displays.clone(),
             frame_rate: self.clock.frame_rate(),
             show_mes: self.show_mes.clone(),
