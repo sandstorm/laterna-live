@@ -10,16 +10,22 @@ use std::time::{Duration, Instant};
 
 use laterna_algo_audio_beat::{Net, MEMORY};
 use laterna_algo_audio_levels::{AutoGain, Levels, Meter};
-use laterna_base_media::audio;
+use laterna_base_media::audio::{self, Feed};
 use laterna_core::api::snapshot::Loudness;
 use laterna_switcher::show::beat::{Beat, Settings};
 
 /// Seconds between two looks for the tempo.
 const LOOK: f64 = 1.0;
 
-/// For audio::select.
-fn spec(s: &Settings) -> Option<String> {
+/// How long the music player counts as heard after its song: songs that follow each other do not leave the scenes without it
+/// in between.
+const MUSIC_GOES_ON: Duration = Duration::from_secs(3);
+
+/// For audio::select. Without an input chosen, what the music player plays while it plays (`hears_music`): one sound for
+/// everything that listens.
+fn spec(s: &Settings, hears_music: bool) -> Option<String> {
     match (s.input.as_str(), s.channels.as_str()) {
+        ("", _) if hears_music => Some(Settings::MUSIC_PLAYER.to_string()),
         ("", _) => None,
         (d, "") => Some(d.to_string()),
         (d, c) => Some(format!("{}:{}", d, c)),
@@ -82,13 +88,22 @@ fn run(beat: &Beat, stop: &AtomicBool, sounds: SyncSender<Heard>) {
     let (mut heard, mut asked) = (0, Instant::now());
     // when there was something to hear
     let mut sound = Instant::now();
+    let mut music_heard: Option<Instant> = None;
+    // the music player as an input
+    let mut music = beat.music_sound(Feed::RATE).map(|sound| (sound, Feed::new(Settings::MUSIC_PLAYER)));
     while !stop.load(Ordering::Relaxed) {
         std::thread::sleep(Duration::from_millis(5));
+        if let Some((sound, feed)) = &mut music {
+            feed.write(&sound.next());
+        }
         let (settings, look) = beat.wanted();
         if look {
             beat.set_devices(audio::devices());
         }
-        let want = spec(&settings);
+        if beat.hears_music() {
+            music_heard = Some(Instant::now());
+        }
+        let want = spec(&settings, music_heard.is_some_and(|at| at.elapsed() < MUSIC_GOES_ON));
         if want != open || (want.is_some() && input.is_none() && Instant::now() >= again) {
             let r = audio::select(want.as_deref());
             beat.opened(r.as_ref().err().cloned());
@@ -144,7 +159,8 @@ mod tests {
     #[test]
     fn the_input_by_name_and_channels() {
         let s = Settings::default().with(&SoundSettings { input: Some("Mic".into()), channels: Some("1-2".into()), ..Default::default() });
-        assert_eq!(spec(&s).as_deref(), Some("Mic:1-2"));
-        assert_eq!(spec(&Settings::default()), None);
+        assert_eq!(spec(&s, true).as_deref(), Some("Mic:1-2"));
+        assert_eq!(spec(&Settings::default(), false), None);
+        assert_eq!(spec(&Settings::default(), true).as_deref(), Some(Settings::MUSIC_PLAYER), "the music while it plays");
     }
 }

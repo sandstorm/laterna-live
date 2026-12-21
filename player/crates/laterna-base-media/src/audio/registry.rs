@@ -43,6 +43,11 @@ fn opened<'a>(all: &'a mut HashMap<String, Arc<AudioIn>>, spec: &str) -> Result<
     Ok(&all[spec])
 }
 
+/// `input` is the one for `spec` from now on.
+pub(super) fn keep(spec: &str, input: Arc<AudioIn>) {
+    OPENED.lock().get_or_insert_with(HashMap::new).insert(spec.to_string(), input);
+}
+
 /// Every reader listens to this device from now on, also those already reading; None: each to its own again. Returns it.
 pub fn select(spec: Option<&str>) -> Result<Option<Arc<AudioIn>>, String> {
     let mut all = OPENED.lock();

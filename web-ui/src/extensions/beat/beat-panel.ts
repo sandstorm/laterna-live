@@ -1,6 +1,6 @@
 import type { BeatCommand, BeatPage } from "../../generated/index.ts";
 import { html } from "../../hosts/dom/dom.ts";
-import { channelOptions, inputOptions, soundProblem, tempoInWords, type Option } from "./model/beat-words.ts";
+import { channelOptions, inputOptions, MUSIC_PLAYER, soundProblem, tempoInWords, type Option } from "./model/beat-words.ts";
 import { levelRow, timeRow, type SendBeat } from "./sound-rows.ts";
 import "./beat-panel.css";
 
@@ -91,6 +91,7 @@ function inputMenus(send: SendBeat) {
     offered = offers;
     setOptions(input, inputOptions(beat), beat.input);
     setOptions(channels, channelOptions(beat), beat.channels);
+    channels.disabled = beat.input === MUSIC_PLAYER;
   };
   return { elements: ["input", input, "channels", channels], show };
 }

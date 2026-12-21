@@ -8,7 +8,7 @@ use crate::clock::Tick;
 /// A difference more than this (seconds) beside is a jump of the show clock, not a late thread.
 const JUMP: f64 = 0.2;
 
-pub(super) struct ShowTime {
+pub(crate) struct ShowTime {
     epoch: Instant,
     last: Option<u64>,
     /// the show clock minus the wall clock since `epoch`, seconds
@@ -16,12 +16,12 @@ pub(super) struct ShowTime {
 }
 
 impl ShowTime {
-    pub(super) fn new(epoch: Instant) -> ShowTime {
+    pub(crate) fn new(epoch: Instant) -> ShowTime {
         ShowTime { epoch, last: None, offset: 0.0 }
     }
 
     /// The show clock's seconds at `now`; `tick`: its last one, which came at `at`.
-    pub(super) fn at(&mut self, now: Instant, tick: Tick, at: Instant) -> f64 {
+    pub(crate) fn at(&mut self, now: Instant, tick: Tick, at: Instant) -> f64 {
         if self.last != Some(tick.n) {
             let measured = tick.seconds() - self.since_epoch(at);
             let smooth = self.last.is_some() && (measured - self.offset).abs() < JUMP;

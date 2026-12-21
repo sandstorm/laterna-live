@@ -978,6 +978,20 @@ input[type=range]::-moz-range-thumb {
   font-size: 19px;
   letter-spacing: .04em;
 }
+.tap-button--holding {
+  background:
+    linear-gradient(
+      to top,
+      var(--here) 0 100%,
+      transparent 0) no-repeat;
+  background-size: 100% 0;
+  animation: tap-button-fills 0.6s linear forwards;
+}
+@keyframes tap-button-fills {
+  to {
+    background-size: 100% 100%;
+  }
+}
 
 /* src/hosts/fader/fader.css */
 .fader {

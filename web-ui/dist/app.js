@@ -2169,9 +2169,9 @@ function animationText(animation) {
 function inMode(mode, before, param, value) {
   if (mode === "fixed") return null;
   const isColor2 = param.kind === "color";
-  const kept2 = before ? { from: before.from, to: before.to, soft: before.soft } : { ...startingEnds(param, value), soft: false };
-  if (mode === "beat") return { mode, curve: isColor2 ? "randomColor" : "sine", beats: isColor2 ? 1 : 4, ...kept2 };
-  return { mode, band: "bass", each: isColor2 ? "randomColor" : "level", ...kept2 };
+  const kept3 = before ? { from: before.from, to: before.to, soft: before.soft } : { ...startingEnds(param, value), soft: false };
+  if (mode === "beat") return { mode, curve: isColor2 ? "randomColor" : "sine", beats: isColor2 ? 1 : 4, ...kept3 };
+  return { mode, band: "bass", each: isColor2 ? "randomColor" : "level", ...kept3 };
 }
 function steps(animation) {
   if (animation.mode === "audio") return animation.each !== "level";
@@ -2768,8 +2768,8 @@ function bankName(state, me, n, bank) {
 function setVisible(show2, me, { row: row4, scene, visible }) {
   const { arrangement } = show2.state.show;
   const own = arrangement.banks[me.name];
-  const kept2 = { ...own, cols: columnCount(show2.state, me), slots: sceneIdsInBanks(show2.state, me) };
-  const banks = own?.slots ? arrangement.banks : { ...arrangement.banks, [me.name]: kept2 };
+  const kept3 = { ...own, cols: columnCount(show2.state, me), slots: sceneIdsInBanks(show2.state, me) };
+  const banks = own?.slots ? arrangement.banks : { ...arrangement.banks, [me.name]: kept3 };
   const buttons2 = { ...arrangement.buttons[me.name] };
   for (const each of isDskRow(row4) ? [row4] : ["pvw", "pgm"]) buttons2[each] = { ...buttons2[each], [scene.id]: visible };
   saveArrangement(show2, { ...arrangement, banks, buttons: { ...arrangement.buttons, [me.name]: buttons2 } });
@@ -2818,8 +2818,8 @@ function withReset(state, me) {
   const { arrangement, scenes } = state.show;
   const shown3 = Object.entries(arrangement.buttons[me.name] ?? {}).map(([row4, ids]) => [row4, Object.fromEntries(Object.entries(ids).filter(([, visible]) => visible))]);
   const own = Object.fromEntries(shown3);
-  const kept2 = { ...arrangement, buttons: { ...arrangement.buttons, [me.name]: own } };
-  const hidden = scenes.filter((scene) => !rowsOf(me).some((row4) => isVisible(kept2, me, row4, scene)));
+  const kept3 = { ...arrangement, buttons: { ...arrangement.buttons, [me.name]: own } };
+  const hidden = scenes.filter((scene) => !rowsOf(me).some((row4) => isVisible(kept3, me, row4, scene)));
   const again = Object.fromEntries(hidden.map((scene) => [scene.id, true]));
   const buttons2 = hidden.length ? { ...own, pvw: { ...own.pvw, ...again }, pgm: { ...own.pgm, ...again } } : own;
   const cols = COLUMN_COUNTS.find((count2) => count2 >= columnCount(state, me) && count2 * BANKS >= scenes.length) ?? COLUMN_COUNTS.at(-1);
@@ -2867,12 +2867,12 @@ function gapByMovingLast(slots, n) {
   return last;
 }
 function movedScenes(old, now, { from: from2, to }) {
-  const free = placesOf(now).filter((place2) => !samePlace(place2, to));
-  return placesOf(old).filter((place2) => !samePlace(place2, from2)).map(({ id, ...place2 }) => {
-    const nearest2 = free.filter((each) => each.id === id).sort((a, b) => distance(a, place2) - distance(b, place2))[0];
-    if (!nearest2) return { from: place2, to: null };
+  const free = placesOf(now).filter((place3) => !samePlace(place3, to));
+  return placesOf(old).filter((place3) => !samePlace(place3, from2)).map(({ id, ...place3 }) => {
+    const nearest2 = free.filter((each) => each.id === id).sort((a, b) => distance(a, place3) - distance(b, place3))[0];
+    if (!nearest2) return { from: place3, to: null };
     free.splice(free.indexOf(nearest2), 1);
-    return { from: place2, to: { bank: nearest2.bank, column: nearest2.column } };
+    return { from: place3, to: { bank: nearest2.bank, column: nearest2.column } };
   });
 }
 function placesOf(slots) {
@@ -2974,7 +2974,7 @@ var TileDrag = class {
   /** (the rows count thrice) */
   #nearestPlace(x, y) {
     const distance2 = ({ rect }) => Math.hypot(x - (rect.left + rect.right) / 2, 3 * (y - (rect.top + rect.bottom) / 2));
-    const { bank, column } = this.#places.reduce((best, place2) => distance2(place2) < distance2(best) ? place2 : best);
+    const { bank, column } = this.#places.reduce((best, place3) => distance2(place3) < distance2(best) ? place3 : best);
     return { bank, column };
   }
   /** Shows what a drop here would make of it: the hole where it goes, every other tile moved to its place. */
@@ -2998,7 +2998,7 @@ var TileDrag = class {
     tile.style.transform = goal ? `translate(${goal.left - rect.left}px, ${goal.top - rect.top}px)` : "";
   }
   #onPage(at) {
-    return this.#places.find((place2) => samePlace(place2, at));
+    return this.#places.find((place3) => samePlace(place3, at));
   }
 };
 
@@ -3295,11 +3295,13 @@ function silentVideo() {
 }
 
 // src/extensions/beat/model/beat-words.ts
+var MUSIC_PLAYER = "@music";
 function tempoInWords(beat2) {
   if (beat2.fromSong) return "from the song";
   if (!beat2.auto) return "set by hand (TAP or typed): “auto” follows the sound again";
   if (!beat2.input) return "choose a sound input below, or TAP";
   if (hearsNothing(beat2)) return "no sound to follow";
+  if (beat2.input === MUSIC_PLAYER) return "from the music player's songs";
   if (beat2.bpm == null) return "listening: the first tempo takes about 4 seconds of music";
   if (beat2.confidence < 0.15) return "keeps the tempo: no clear beat right now";
   return `follows the sound (${Math.round(beat2.confidence * 100)} % sure)`;
@@ -3313,8 +3315,8 @@ function soundProblem(beat2) {
   return `“${beat2.input}” is silent: is something playing into it? macOS must also allow the terminal the microphone (System Settings › Privacy & Security › Microphone).`;
 }
 function inputOptions(beat2) {
-  const options = [["", "none"], ...beat2.devices.map((device) => [device.name, device.name])];
-  const isThere = beat2.devices.some((device) => device.name === beat2.input);
+  const options = [["", "none"], [MUSIC_PLAYER, "Music player"], ...beat2.devices.map((device) => [device.name, device.name])];
+  const isThere = beat2.input === MUSIC_PLAYER || beat2.devices.some((device) => device.name === beat2.input);
   return beat2.input && !isThere ? [...options, [beat2.input, `${beat2.input} (not there)`]] : options;
 }
 function channelOptions(beat2) {
@@ -3465,6 +3467,7 @@ function inputMenus(send) {
     offered = offers;
     setOptions(input, inputOptions(beat2), beat2.input);
     setOptions(channels, channelOptions(beat2), beat2.channels);
+    channels.disabled = beat2.input === MUSIC_PLAYER;
   };
   return { elements: ["input", input, "channels", channels], show: show2 };
 }
@@ -3508,8 +3511,8 @@ var beat = {
       flyout.place();
     };
     button3.element.onclick = open2;
-    const tap = html2`<button class="side-button tap-button" title="tap along: sets the tempo (from 4 taps on it turns auto off)">TAP</button>`;
-    onPress(tap, () => show2.send({ do: "tap" }));
+    const tap = html2`<button class="side-button tap-button" title="Tap: tempo · hold: auto">TAP</button>`;
+    tapButton(tap, { tap: () => show2.send({ do: "tap" }), hold: () => show2.send({ do: "autoTempo", on: true }) });
     const draw = () => {
       button3.show(show2.state.live.beat);
       drawPanel();
@@ -3518,6 +3521,24 @@ var beat = {
     draw();
   }
 };
+var HOLD_MS2 = 600;
+function tapButton(button3, act) {
+  let timer;
+  const letGo = () => {
+    clearTimeout(timer);
+    button3.classList.remove("tap-button--holding");
+  };
+  onPress(button3, act.tap);
+  button3.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0) return;
+    button3.classList.add("tap-button--holding");
+    timer = setTimeout(() => {
+      letGo();
+      act.hold();
+    }, HOLD_MS2);
+  });
+  for (const name of ["pointerup", "pointercancel", "pointerleave"]) button3.addEventListener(name, letGo);
+}
 function beatButton() {
   const levels = html2`<span class="beat-button__levels"><i class="beat-button__level"></i><i class="beat-button__level"></i><i class="beat-button__level"></i></span>`;
   const dots = Array.from({ length: 4 }, () => html2`<i class="beat-button__dot"></i>`);
@@ -3779,7 +3800,7 @@ var ColorPicker = class {
     const colors2 = target.scene.params.filter(isColor);
     this.#others = colors2.filter(({ name }) => name !== param.name);
     this.#disc = new ColorDisc(colors2, param, {
-      onTurn: (place2) => this.#change(hsvAt(place2, this.#now)),
+      onTurn: (place3) => this.#change(hsvAt(place3, this.#now)),
       onHold: (held) => this.#hold(held),
       onPick: pick
     });
@@ -3870,15 +3891,15 @@ var colors = {
   }
 };
 function open({ show: show2, window: window3 }, { param, target, anchor }) {
-  const place2 = html2`<div></div>`;
+  const place3 = html2`<div></div>`;
   let picker = null;
   const pick = (next) => {
     picker?.dispose();
     picker = new ColorPicker(next, target, pick);
-    place2.replaceChildren(picker.element);
+    place3.replaceChildren(picker.element);
   };
   pick(param);
-  const flyout = window3.openFlyout(anchor, place2);
+  const flyout = window3.openFlyout(anchor, place3);
   if (!flyout) return;
   const follow = () => {
     if (target.isShown?.() === false || !hasColor(target, param)) flyout.close();
@@ -3934,9 +3955,9 @@ var BankScroller = class {
       return;
     }
     const { name, bank } = this.#show.activeMe;
-    const place2 = `${name} ${this.#stride()}`;
-    if (place2 !== this.#placed) {
-      this.#placed = place2;
+    const place3 = `${name} ${this.#stride()}`;
+    if (place3 !== this.#placed) {
+      this.#placed = place3;
       this.#swiped = false;
       element.scrollLeft = bank * this.#stride();
     }
@@ -5583,8 +5604,8 @@ function livePart(applied2, wanted) {
 }
 function inItsPlace({ routes: before }, routes, route) {
   const earlier = before.slice(0, before.indexOf(route)).map(outputKey);
-  const place2 = routes.findLastIndex((each) => earlier.includes(outputKey(each))) + 1;
-  return [...routes.slice(0, place2), route, ...routes.slice(place2)];
+  const place3 = routes.findLastIndex((each) => earlier.includes(outputKey(each))) + 1;
+  return [...routes.slice(0, place3), route, ...routes.slice(place3)];
 }
 function startsAlone(applied2, wanted) {
   const isSameOtherwise = wanted.frameRate === applied2.frameRate && sameJson(connectors(applied2), connectors(wanted));
@@ -5692,7 +5713,7 @@ function asApplied(plan) {
 }
 function followShow(plan, before, now) {
   const [old, shown3] = [onNamesOf(before, plan), onNamesOf(now, plan)];
-  const kept2 = shown3.routes.flatMap((route) => {
+  const kept3 = shown3.routes.flatMap((route) => {
     const was = findOutput(old, outputKey(route));
     const planned = findOutput(plan, outputKey(route));
     if (planned) return [followRoute(planned, was, route)];
@@ -5701,7 +5722,7 @@ function followShow(plan, before, now) {
   const isNew = (route) => !findOutput(before, outputKey(route)) && !findOutput(now, outputKey(route));
   return {
     mes: plan.mes,
-    routes: [...kept2, ...plan.routes.filter(isNew)],
+    routes: [...kept3, ...plan.routes.filter(isNew)],
     frameRate: plan.frameRate === before.frameRate ? now.frameRate : plan.frameRate
   };
 }
@@ -6460,9 +6481,9 @@ var OutputOrder = class {
     const others2 = this.#model.draft.routes.map(outputKey).filter((each) => each !== key);
     followPointer(down, this.#cards, {
       move: ({ clientY }) => {
-        const place2 = this.#placeAt(clientY, key);
+        const place3 = this.#placeAt(clientY, key);
         this.dragged = key;
-        this.#keys = [...others2.slice(0, place2), key, ...others2.slice(place2)];
+        this.#keys = [...others2.slice(0, place3), key, ...others2.slice(place3)];
         this.#redraw();
       },
       done: ({ isKept }) => {
@@ -7107,8 +7128,8 @@ function snapAngle(degrees) {
 function nearest(places, lines2, near) {
   let best = null;
   for (const line of lines2) {
-    for (const place2 of places) {
-      const by = line - place2;
+    for (const place3 of places) {
+      const by = line - place3;
       if (Math.abs(by) <= near && (!best || Math.abs(by) < Math.abs(best.by))) best = { line, by };
     }
   }
@@ -7121,8 +7142,8 @@ var SectionBox = class {
   element;
   constructor({ key, onGrab, onKey, onKeyUp }) {
     const corners = CORNERS.map((corner) => {
-      const place2 = `${corner.bottom ? "bottom" : "top"}-${corner.right ? "right" : "left"}`;
-      return html2`<i class=${classes("section-box__corner", `section-box__corner--${place2}`)} onpointerdown=${(event) => onGrab(event, corner)}></i>`;
+      const place3 = `${corner.bottom ? "bottom" : "top"}-${corner.right ? "right" : "left"}`;
+      return html2`<i class=${classes("section-box__corner", `section-box__corner--${place3}`)} onpointerdown=${(event) => onGrab(event, corner)}></i>`;
     });
     this.element = html2`<div class="section-box" data-output=${key} role="group" onpointerdown=${(event) => onGrab(event, "all")} onkeydown=${onKey} onkeyup=${onKeyUp}>
       ${this.#name}<i class="section-box__turn" title="turn it" onpointerdown=${(event) => onGrab(event, "turn")}></i>${corners}
@@ -7357,11 +7378,11 @@ var SurfacesScreen = class {
       this.#draw();
     };
     const arrange2 = (label, title, arrangement) => {
-      const place2 = () => {
+      const place3 = () => {
         const { size, sections: placed3 } = arrangement(sections);
         this.#model.arrange(me, size, placed3);
       };
-      return show2 && sections.length ? tool(label, place2, { title }) : null;
+      return show2 && sections.length ? tool(label, place3, { title }) : null;
     };
     morphChildren(this.#tools, [
       ...mes2.length > 1 ? mes2.map(({ name }) => tool(name, choose(name), { isOn: name === me })) : [],
@@ -9519,14 +9540,14 @@ var LinkedSongs = class {
     this.#folders = new LinkedFolders({ show: editor.show, server, choose: (file) => this.#choose(file), say: (message) => window3.showMessage(message) });
     this.#content = html2`<div class="linked-songs">${this.#folders.element}</div>`;
   }
-  open(place2) {
-    const flyout = this.#parts.window.openFlyout(place2.anchor, this.#content);
+  open(place3) {
+    const flyout = this.#parts.window.openFlyout(place3.anchor, this.#content);
     if (!flyout) return;
-    this.#place = place2;
-    placeAt(flyout, place2.x);
+    this.#place = place3;
+    placeAt(flyout, place3.x);
     void this.#folders.open().then(() => {
       flyout.place();
-      placeAt(flyout, place2.x);
+      placeAt(flyout, place3.x);
       this.#folders.focusSearch();
     });
     flyout.onDidClose(() => this.#place = null);
@@ -9538,11 +9559,11 @@ var LinkedSongs = class {
   #choose(file) {
     const { editor, window: window3, waiting } = this.#parts;
     const { scene } = editor.view.now;
-    const place2 = this.#place;
+    const place3 = this.#place;
     window3.closeFlyout();
-    if (!scene || !place2) return;
+    if (!scene || !place3) return;
     editor.show.send({ timeline: scene, do: "addSongFile", file });
-    waiting.add({ scene, files: [file], time: place2.time });
+    waiting.add({ scene, files: [file], time: place3.time });
     waiting.placeReady();
   }
 };
@@ -9570,7 +9591,7 @@ function toggled(heard, channel, output) {
 }
 
 // src/extensions/timeline/transport/transport.ts
-var HOLD_MS2 = 800;
+var HOLD_MS3 = 800;
 function transport(player, scene) {
   const play = html2`<button class="transport__button transport__button--play" aria-label="Play or stop" title="play / stop (Space)"></button>`;
   onPress(play, () => player.playOrStop(scene));
@@ -9609,7 +9630,7 @@ function lockButton(player, scene) {
   const press = () => {
     if (!player.stateOf(scene)?.locked) return player.lock(scene, true);
     button3.classList.add("transport__button--holding");
-    holding = setTimeout(open2, HOLD_MS2);
+    holding = setTimeout(open2, HOLD_MS3);
   };
   const noMenu = (event) => event.preventDefault();
   const button3 = html2`<button class="transport__button transport__button--lock" onpointerdown=${press} onpointerup=${letGo} onpointerleave=${letGo} onpointercancel=${letGo} oncontextmenu=${noMenu}></button>`;
@@ -9950,8 +9971,8 @@ function bandOf(param, way) {
     const to = Math.min(length, keyframes[k + 1]?.at ?? length);
     if (to <= from2) return [];
     const look = classes("value-lane__piece", param.kind === "bool" && keyframe.value === true && "value-lane__piece--on", jumps(param) && "value-lane__piece--jumps");
-    const place2 = { left: `${from2 / length * 100}%`, width: `${(to - from2) / length * 100}%`, paddingLeft: k === 0 && keyframe.at > 0 ? `calc(${(keyframe.at / length * way.width).toFixed(1)}px + 12px)` : "12px" };
-    return [html2`<span class=${look} style=${place2}>${textOf(param, keyframe.value)}</span>`];
+    const place3 = { left: `${from2 / length * 100}%`, width: `${(to - from2) / length * 100}%`, paddingLeft: k === 0 && keyframe.at > 0 ? `calc(${(keyframe.at / length * way.width).toFixed(1)}px + 12px)` : "12px" };
+    return [html2`<span class=${look} style=${place3}>${textOf(param, keyframe.value)}</span>`];
   });
 }
 function gradient({ keyframes, length }) {
@@ -10044,6 +10065,38 @@ function labelOf2(state, clip) {
 function keyframeMoments(clip) {
   const moments = Object.values(clip.keyframes ?? {}).flatMap((keyframes) => keyframes.map(({ at }) => at.toFixed(2)));
   return [...new Set(moments)].map(Number).filter((at) => isInside(clip, at));
+}
+
+// src/extensions/timeline/tracks/kept-rows.ts
+function showRows(content, rows) {
+  const known = /* @__PURE__ */ new Map();
+  for (const element of content.querySelectorAll("[data-clip], [data-song], [data-lane], [data-songs], .tracks__ruler")) known.set(keyOf(element), element);
+  place2(content, rows.map((row4) => kept2(known, row4)));
+}
+function keyOf({ dataset, classList }) {
+  if (dataset.clip !== void 0) return `clip ${dataset.clip}`;
+  if (dataset.song !== void 0) return `song ${dataset.song}`;
+  if (dataset.lane !== void 0) return `lane ${dataset.lane}`;
+  if (dataset.songs !== void 0) return "songs";
+  return classList.contains("tracks__ruler") ? "ruler" : null;
+}
+function kept2(known, next) {
+  const old = known.get(keyOf(next) ?? "");
+  const element = old ?? next;
+  if (old && old !== next) {
+    for (const { name, value } of next.attributes) if (old.getAttribute(name) !== value) old.setAttribute(name, value);
+  }
+  const isTrack = next.dataset.lane !== void 0 || next.dataset.songs !== void 0;
+  if (isTrack) place2(element, [...next.children].map((child) => kept2(known, child)));
+  else if (element.innerHTML !== next.innerHTML) element.replaceChildren(...next.childNodes);
+  return element;
+}
+function place2(parent, children) {
+  const wanted = new Set(children);
+  for (const child of [...parent.childNodes]) if (!wanted.has(child)) child.remove();
+  children.forEach((child, k) => {
+    if (parent.childNodes[k] !== child) parent.insertBefore(child, parent.childNodes[k] ?? null);
+  });
 }
 
 // src/extensions/timeline/tracks/ruler.ts
@@ -10428,7 +10481,7 @@ var TracksView = class {
     heads.replaceChildren(html2`<div class="tracks__ruler"></div>`, this.#songsHead(), ...targets.flatMap((target, k) => [this.#head(target), ...k === lanesAt ? lanes.heads : []]));
     content.style.width = this.#pane.px(seconds);
     const rows = targets.flatMap((target, k) => [this.#lane(target, k), ...k === lanesAt ? lanes.lanes : []]);
-    content.replaceChildren(ruler(seconds, this.#pane.pixelsPerSecond), this.#songsLane(), ...rows, ...this.#pane.overlays);
+    showRows(content, [ruler(seconds, this.#pane.pixelsPerSecond), this.#songsLane(), ...rows, ...this.#pane.overlays]);
   }
   #songsHead() {
     const { isRunning: isRunning2 } = this.#adding.upload;

@@ -75,6 +75,11 @@ impl Tempo {
         self.factor = 1.0;
     }
 
+    /// Another beat from now on, not set by hand: what TAP, ×2 / ÷2 and `resync` then change.
+    pub fn go_on_from(&mut self, grid: Grid) {
+        self.grid = Some(grid);
+    }
+
     /// The network's estimate at `now` (None: nothing heard).
     pub fn heard(&mut self, estimate: Option<Estimate>, now: f64) {
         self.confidence = estimate.map_or(0.0, |e| e.confidence);

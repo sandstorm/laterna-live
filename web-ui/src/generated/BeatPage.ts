@@ -39,7 +39,7 @@ silent: boolean,
  */
 loudness: Loudness | null, 
 /**
- * a device's name ("": none)
+ * a device's name ("": none), or `BeatSettings::MUSIC_PLAYER`
  */
 input: string, 
 /**

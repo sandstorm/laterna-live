@@ -21,6 +21,7 @@ use crate::show::songs::loader::Loader;
 use crate::show::Show;
 use player::Player;
 
+pub(crate) use show_time::ShowTime;
 pub use status::SoundStatus;
 
 /// Reads and plays the show's songs until dropped.

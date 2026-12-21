@@ -26,8 +26,8 @@ export const beat: Extension = {
       flyout.place();
     };
     button.element.onclick = open;
-    const tap = html`<button class="side-button tap-button" title="tap along: sets the tempo (from 4 taps on it turns auto off)">TAP</button>`;
-    onPress(tap, () => show.send({ do: "tap" }));
+    const tap = html`<button class="side-button tap-button" title="Tap: tempo · hold: auto">TAP</button>`;
+    tapButton(tap, { tap: () => show.send({ do: "tap" }), hold: () => show.send({ do: "autoTempo", on: true }) });
     const draw = () => {
       button.show(show.state.live.beat);
       drawPanel();
@@ -36,6 +36,29 @@ export const beat: Extension = {
     draw();
   },
 };
+
+/** How long TAP is held for "auto" (ms). */
+const HOLD_MS = 600;
+
+/** A tap counts when the finger comes down (the tempo is in that moment); held, the tempo follows the sound again. */
+function tapButton(button: HTMLElement, act: { tap: () => void; hold: () => void }): void {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const letGo = () => {
+    clearTimeout(timer);
+    button.classList.remove("tap-button--holding");
+  };
+  onPress(button, act.tap);
+  // (only a finger or the mouse holds it)
+  button.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0) return;
+    button.classList.add("tap-button--holding");
+    timer = setTimeout(() => {
+      letGo();
+      act.hold();
+    }, HOLD_MS);
+  });
+  for (const name of ["pointerup", "pointercancel", "pointerleave"]) button.addEventListener(name, letGo);
+}
 
 /** Bass, mid and highs, small; the four dots of the bar, lit one after the other; the tempo. */
 function beatButton() {

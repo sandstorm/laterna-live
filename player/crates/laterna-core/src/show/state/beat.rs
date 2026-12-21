@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 #[serde(default)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct BeatSettings {
-    /// a device's name ("": none)
+    /// a device's name ("": none), or `BeatSettings::MUSIC_PLAYER`
     pub input: String,
     /// "1", "1,2", "3-4" ("": all)
     pub channels: String,
@@ -54,6 +54,13 @@ impl Default for BeatSettings {
 }
 
 impl BeatSettings {
+    /// The input that is no device: what the music player plays.
+    pub const MUSIC_PLAYER: &str = "@music";
+
+    pub fn hears_music_player(&self) -> bool {
+        self.input == BeatSettings::MUSIC_PLAYER
+    }
+
     /// `self` with the `changes` (channels that are not a list of numbers: all; level within -20..=40, evened out
     /// -12..=12;
     /// seconds within 0.001..=5).

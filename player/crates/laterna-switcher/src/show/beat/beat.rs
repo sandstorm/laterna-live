@@ -3,14 +3,17 @@
 use std::sync::Arc;
 use std::time::Instant;
 
-use laterna_algo_audio_beat::{Estimate, Tempo};
+use laterna_algo_audio_beat::{Estimate, Grid, Tempo};
 use laterna_core::api::command::BeatCommand;
 use laterna_core::api::snapshot::{BeatPage, BeatView, Loudness, SoundInput};
+use laterna_core::show::state::MusicSongId;
 use parking_lot::Mutex;
 
 use crate::show::music::LiveMusic;
 use crate::show::songs::Songs;
 use crate::show::timelines::LiveTimelines;
+use super::by_hand::ByHand;
+use super::music_sound::MusicSound;
 
 /// Chosen by command, kept in the show's state ("beat").
 pub use laterna_core::show::state::BeatSettings as Settings;
@@ -18,6 +21,8 @@ pub use laterna_core::show::state::BeatSettings as Settings;
 struct State {
     settings: Settings,
     tempo: Tempo,
+    /// over the tempo of the music player's song
+    by_hand: Option<ByHand>,
     levels: [f32; 4],
     /// per band: how often it hit, and when last (`Beat::time`)
     hits: [(i64, f64); 4],
@@ -54,8 +59,8 @@ impl State {
 /// which turns the detection off until "auto"; ×2 / ÷2 and RESYNC (now is the one) correct either. Without a clear
 /// beat the last tempo goes on. The levels (bass, mid, high, all) are 0..1 of the loudest of the last seconds.
 ///
-/// While the music player plays, all of it is that of its song instead: what the input hears waits until the music ends. A
-/// song without a clear beat has the input's tempo.
+/// While the music player plays, all of it is that of its song instead, unless a device is chosen as the input. A song without a
+/// clear beat has the input's tempo. What is set by hand over a song's tempo holds until the next song (`ByHand`).
 pub struct Beat {
     epoch: Instant,
     state: Mutex<State>,
@@ -63,6 +68,7 @@ pub struct Beat {
 }
 
 /// Where the beat of the music player's song comes from.
+#[derive(Clone)]
 pub struct MusicBeat {
     pub clock: Arc<LiveTimelines>,
     pub music: Arc<LiveMusic>,
@@ -70,10 +76,11 @@ pub struct MusicBeat {
 }
 
 impl MusicBeat {
-    /// The beat and the sound of the song that is heard when the show clock is at `show_time` (None: no music plays).
-    fn now(&self, show_time: f64, settings: &Settings) -> Option<Now> {
+    /// The song that is heard when the show clock is at `show_time`, its beat and its sound (None: no music plays).
+    fn now(&self, show_time: f64, settings: &Settings) -> Option<(MusicSongId, Now)> {
         let run = self.music.heard(show_time)?;
-        self.songs.music_now(&run, run.position(show_time), settings.attack, settings.release)
+        let now = self.songs.music_now(&run, run.position(show_time), settings.attack, settings.release)?;
+        Some((run.song, now))
     }
 }
 
@@ -92,7 +99,7 @@ pub struct Now {
 
 impl Beat {
     pub fn new(settings: Settings) -> Beat {
-        Beat { epoch: Instant::now(), state: Mutex::new(State { settings, tempo: Tempo::default(), levels: [0.0; 4], hits: [(0, 0.0); 4], devices: vec![], look: true, error: None, silent: false, loudness: None }), music: None }
+        Beat { epoch: Instant::now(), state: Mutex::new(State { settings, tempo: Tempo::default(), by_hand: None, levels: [0.0; 4], hits: [(0, 0.0); 4], devices: vec![], look: true, error: None, silent: false, loudness: None }), music: None }
     }
 
     /// ... that follows the music player while it plays.
@@ -114,28 +121,53 @@ impl Beat {
     pub fn at(&self, show_time: f64, t: f64) -> Now {
         let state = self.state.lock();
         let input = state.heard(t);
-        match self.music.as_ref().and_then(|music| music.now(show_time, &state.settings)) {
-            Some(Now { beat: None, levels, hits, .. }) => Now { levels, hits, ..input },
-            Some(song) => song,
-            None => input,
+        let Some((song, now)) = self.song(show_time, &state) else { return input };
+        if let Some(grid) = state.by_hand.as_ref().filter(|by_hand| by_hand.is_over(song)).and_then(ByHand::grid) {
+            return Now { beat: Some(grid.beat(t)), bpm: grid.bpm(), ..now };
+        }
+        match now.beat {
+            Some(_) => now,
+            None => Now { levels: now.levels, hits: now.hits, ..input },
         }
     }
 
-    /// The music player's song is heard.
-    fn follows_music(&self) -> bool {
-        self.music.as_ref().is_some_and(|music| music.music.heard(music.clock.seconds()).is_some())
+    /// The music player's song, if it counts: no device is chosen instead.
+    fn song(&self, show_time: f64, state: &State) -> Option<(MusicSongId, Now)> {
+        let hears_device = !state.settings.input.is_empty() && !state.settings.hears_music_player();
+        self.music.as_ref().filter(|_| !hears_device)?.now(show_time, &state.settings)
+    }
+
+    fn song_now(&self, state: &State) -> Option<(MusicSongId, Now)> {
+        self.song(self.music.as_ref()?.clock.seconds(), state)
+    }
+
+    /// The music player's song is heard now, and counts (no device is chosen instead).
+    pub fn hears_music(&self) -> bool {
+        let state = self.state.lock();
+        self.song_now(&state).is_some()
+    }
+
+    /// What the music player plays, as an input of `rate` samples a second. None: there is no player.
+    pub fn music_sound(&self, rate: f64) -> Option<MusicSound> {
+        Some(MusicSound::new(self.music.clone()?, rate))
     }
 
     /// There is something to show.
     pub fn on(&self) -> bool {
         let state = self.state.lock();
-        state.tempo.grid().is_some() || !state.settings.input.is_empty() || self.follows_music()
+        state.tempo.grid().is_some() || !state.settings.input.is_empty() || self.song_now(&state).is_some()
     }
 
     /// A command; new settings are returned, to be kept.
     pub fn command(&self, command: BeatCommand) -> Option<Settings> {
         let now = self.time();
         let mut state = self.state.lock();
+        let is_of_tempo = !matches!(command, BeatCommand::FindInputs | BeatCommand::Sound(_));
+        if let Some((song, own)) = self.song_now(&state).filter(|_| is_of_tempo).and_then(|(song, sound)| Some((song, Grid::new(sound.bpm, now, sound.beat?)))) {
+            let by_hand = state.by_hand.take().filter(|by_hand| by_hand.is_over(song));
+            state.by_hand.insert(by_hand.unwrap_or_else(|| ByHand::over(song))).command(&command, now, own);
+            return None;
+        }
         match command {
             BeatCommand::Tap => state.tempo.tap(now),
             BeatCommand::Resync => state.tempo.resync(now),
@@ -160,14 +192,16 @@ impl Beat {
 
     /// Everything about the tempo and the sound, for control surfaces that show it all.
     pub fn page(&self) -> BeatPage {
-        let (now, from_song) = (self.now(), self.follows_music());
+        let now = self.now();
         let state = self.state.lock();
+        let song = self.song_now(&state).filter(|(_, sound)| sound.beat.is_some());
+        let is_by_hand = song.is_some_and(|(song, _)| state.by_hand.as_ref().is_some_and(|by_hand| by_hand.is_over(song) && by_hand.grid().is_some()));
         BeatPage {
             settings: state.settings.clone(),
             bpm: now.beat.map(|_| now.bpm),
             beat: now.beat,
-            from_song,
-            auto: state.tempo.auto(),
+            from_song: song.is_some() && !is_by_hand,
+            auto: if song.is_some() { !is_by_hand } else { state.tempo.auto() },
             confidence: state.tempo.confidence(),
             levels: now.levels,
             devices: state.devices.iter().map(|(name, channels)| SoundInput { name: name.clone(), channels: *channels }).collect(),
@@ -219,7 +253,8 @@ impl Beat {
         let now = self.time();
         let mut state = self.state.lock();
         state.levels = levels;
-        state.silent = silent;
+        // (the player stands still: nothing is wrong)
+        state.silent = silent && !state.settings.hears_music_player();
         for (hit, new) in state.hits.iter_mut().zip(new_hits).filter(|(_, new)| *new != 0) {
             *hit = (hit.0 + new, now);
         }

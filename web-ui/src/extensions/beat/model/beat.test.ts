@@ -24,11 +24,13 @@ test("what the tempo follows, in words", () => {
   expect(tempoInWords(beat({ auto: false }))).toContain("set by hand");
   expect(tempoInWords(beat({ silent: true }))).toBe("no sound to follow");
   expect(tempoInWords(beat({ input: "", silent: true }))).toContain("choose a sound input");
+  expect(tempoInWords(beat({ input: "@music" }))).toBe("from the music player's songs");
   expect(tempoInWords(beat({ bpm: null }))).toContain("listening");
 });
 
 test("the input and the channels that are set stay a choice", () => {
   expect(inputOptions(beat({ input: "Desk" })).at(-1)).toEqual(["Desk", "Desk (not there)"]);
+  expect(inputOptions(beat({ input: "@music" })).map(([, label]) => label)).toEqual(["none", "Music player", "Mic"]);
   expect(channelOptions(beat()).map(([value]) => value)).toEqual(["", "1", "2", "3", "1-2"]);
   expect(channelOptions(beat({ channels: "3-4" })).at(-1)).toEqual(["3-4", "3-4"]);
 });
