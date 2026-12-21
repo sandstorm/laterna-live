@@ -231,8 +231,9 @@ impl Pacing {
             self.swap_delay.swapped(waited, refresh);
         }
         if result.is_err() {
-            // no swap paces the next frame
+            // neither the swap nor the refresh paces the next frame: the system clock does
             self.swap_took = Duration::ZERO;
+            self.waited_for_refresh = false;
         }
         result
     }

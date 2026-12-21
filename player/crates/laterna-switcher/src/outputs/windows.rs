@@ -112,14 +112,51 @@ impl Windows {
         self.list.iter().filter_map(|window| Some((&window.route, window.surface.as_ref()?)))
     }
 
-    /// The window whose display may set the thread's pace: the first full screen one, else the first.
+    /// The window whose display may set the thread's pace: the first full screen one, else the first; only one that is
+    /// presented to now, else a window that failed or has no area would leave the thread without a pace.
     pub fn pacing(&self) -> Option<&Arc<OutSurface>> {
         let fills = |route: &Route| route.sink.window().is_some_and(|window| window.fills().is_some());
-        let full_screen = self.shown().find(|(route, _)| fills(route));
-        full_screen.or_else(|| self.shown().next()).map(|(_, surface)| surface)
+        let due = || self.list.iter().filter(|window| window.due().is_some()).filter_map(|window| Some((&window.route, window.surface.as_ref()?)));
+        let full_screen = due().find(|(route, _)| fills(route));
+        full_screen.or_else(|| due().next()).map(|(_, surface)| surface)
     }
 
     pub(super) fn down(&self) -> impl Iterator<Item = (Route, String)> + '_ {
         self.list.iter().filter_map(|window| Some((window.route.clone(), window.down.as_ref()?.0.clone())))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use laterna_base_gl as gl;
+    use laterna_core::show::config::DisplayId;
+    use laterna_core::show::output_window::{OutputWindow, WindowId};
+    use laterna_core::show::route::Sink;
+    use laterna_core::show::settings::FullScreen;
+
+    use super::*;
+
+    /// A window that failed, or has no area, does not set the pace: the next one does, or none (the system clock).
+    #[test]
+    fn only_a_window_presented_to_sets_the_pace() {
+        let _gl = gl::TEST_LOCK.lock();
+        let gl = OffscreenGlContext::new(16, 16).unwrap();
+        let surfaces = Arc::new(Surfaces::default());
+        let mut sized = vec![];
+        for id in [1, 2] {
+            let surface = Arc::new(OutSurface::new(gl.create_offscreen_surface((32, 18)).unwrap(), None));
+            surface.set_size(32, 18);
+            surfaces.put(WindowId(id), surface.clone());
+            sized.push(surface);
+        }
+        let full_screen = OutputWindow { display: Some(DisplayId(0)), full_screen: FullScreen(true), ..OutputWindow::new(WindowId(1)) };
+        let routes = [Route::program(Sink::Window(OutputWindow::new(WindowId(2))), "A"), Route::program(Sink::Window(full_screen), "A")];
+        let mut windows = Windows::new(surfaces, &routes);
+        let pacing = |windows: &Windows| windows.pacing().map(Arc::as_ptr);
+        assert_eq!(pacing(&windows), Some(Arc::as_ptr(&sized[0])), "the full screen one");
+        windows.list[1].presented(Err("lost".into()));
+        assert_eq!(pacing(&windows), Some(Arc::as_ptr(&sized[1])), "the other while it waits");
+        sized[1].set_size(0, 0);
+        assert_eq!(pacing(&windows), None);
     }
 }
