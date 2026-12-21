@@ -6659,23 +6659,29 @@ var routing = {
 // src/extensions/scene-strip/model/settings.ts
 var CAPS = [0, 30, 15, 10, 5, 2, 1];
 var RESOLUTIONS = [[1, "full"], [2, "half"], [4, "quarter"]];
-function settingsOf(scene) {
+function settingsOf(scene, group) {
   const { look } = scene;
-  return [restart(scene), ...look.role === "key" ? [] : [automix2(look)], ...frameRate(look), ...resolution(look)];
+  return [restart(scene, group), ...look.role === "key" ? [] : [automix2(look)], ...frameRate(look), ...resolution(look)];
+}
+function changedSettings(scene, group) {
+  return settingsOf(scene, group).filter(({ chosen, usual }) => chosen !== usual);
 }
 function lookNamed(scene, name) {
   return withField(scene.look, "name", name && name !== scene.name ? name : void 0);
 }
-function restart(scene) {
+function restart(scene, group) {
   const restarts = restartOf(scene);
+  const usually = scene.look.autoRestart === void 0 ? restarts : group?.autoRestart ?? scene.look.role === "key";
+  const chosen = (value) => withField(scene.look, "autoRestart", value === usually ? void 0 : value);
   return {
     title: "on take",
     hint: restarts ? "runs on preview; at the take a fresh copy starts from its first frame" : "goes on air as it runs on preview",
     choices: [
-      { label: "restart", look: withField(scene.look, "autoRestart", true) },
-      { label: "keep running", look: withField(scene.look, "autoRestart", false) }
+      { label: "restart", look: chosen(true) },
+      { label: "keep running", look: chosen(false) }
     ],
-    chosen: restarts ? 0 : 1
+    chosen: restarts ? 0 : 1,
+    usual: usually ? 0 : 1
   };
 }
 function automix2(look) {
@@ -6686,7 +6692,8 @@ function automix2(look) {
       { label: "may pick it", look: withField(look, "automix", void 0) },
       { label: "leaves it out", look: withField(look, "automix", false) }
     ],
-    chosen: look.automix ?? true ? 0 : 1
+    chosen: look.automix ?? true ? 0 : 1,
+    usual: 0
   };
 }
 function frameRate(look) {
@@ -6697,7 +6704,8 @@ function frameRate(look) {
   const rate = {
     title: "frame rate",
     choices: rates.map((fps) => ({ label: fps ? `${fps}/s` : "every frame", look: capped(fps, cap?.blend ?? true) })),
-    chosen: rates.indexOf(now)
+    chosen: rates.indexOf(now),
+    usual: 0
   };
   if (!cap) return [rate];
   const between2 = {
@@ -6706,7 +6714,8 @@ function frameRate(look) {
       { label: "crossfade", look: capped(cap.fps, true) },
       { label: "hold", look: capped(cap.fps, false) }
     ],
-    chosen: cap.blend ? 0 : 1
+    chosen: cap.blend ? 0 : 1,
+    usual: 0
   };
   return [rate, between2];
 }
@@ -6717,7 +6726,8 @@ function resolution(look) {
     title: "resolution",
     hint: "a change reloads the patch",
     choices: RESOLUTIONS.map(([div, label]) => ({ label, look: scaled2(div, scale?.dither ?? false) })),
-    chosen: RESOLUTIONS.findIndex(([div]) => div === (scale?.div ?? 1))
+    chosen: RESOLUTIONS.findIndex(([div]) => div === (scale?.div ?? 1)),
+    usual: 0
   };
   if (!scale) return [size];
   const dither = {
@@ -6727,7 +6737,8 @@ function resolution(look) {
       { label: "off", look: scaled2(scale.div, false) },
       { label: "noise", look: scaled2(scale.div, true) }
     ],
-    chosen: scale.dither ? 1 : 0
+    chosen: scale.dither ? 1 : 0,
+    usual: 0
   };
   return [size, dither];
 }
@@ -6739,8 +6750,8 @@ function withField(look, field, value) {
 }
 
 // src/extensions/scene-strip/head/scene-settings.ts
-function settingsLine(scene, isOpen, toggle) {
-  const texts = settingsOf(scene).map(({ title, hint, choices, chosen }) => html2`<span class="scene-settings__item" title=${hint ?? null}>${title}<b>${choices[chosen]?.label ?? ""}</b></span>`);
+function settingsLine({ scene, group }, isOpen, toggle) {
+  const texts = changedSettings(scene, group).map(({ title, hint, choices, chosen }) => html2`<span class="scene-settings__item scene-settings__item--changed" title=${hint ?? null}>${title}<b>${choices[chosen]?.label ?? ""}</b></span>`);
   return html2`<div class="scene-settings">
     <button class=${classes("scene-settings__gear", isOpen && "scene-settings__gear--on")} title="change its name, the rows it is on, restart on take, automix, frame rate, resolution" onclick=${toggle}>⚙</button>
     ${texts}
@@ -6753,7 +6764,7 @@ function settingsPanel(show2, scene) {
   return html2`<div class="scene-settings scene-settings--panel">
     <label class="scene-settings__item">name${name}</label>
     <span class="scene-settings__item">on ${me.name} as${rowButtons(show2, me, scene)}</span>
-    ${settingsOf(scene).map((setting) => menu2(show2, scene, setting))}
+    ${settingsOf(scene, show2.state.show.groups[scene.group]).map((setting) => menu2(show2, scene, setting))}
   </div>`;
 }
 function menu2(show2, scene, { title, hint, choices, chosen }) {
@@ -6795,7 +6806,7 @@ var StripHead = class {
       this.#buildPresets(scene.id);
     }
     const me = this.#show.activeMe;
-    const from2 = sortedJson([scene.id, scene.name, scene.kind, scene.look, scene.edit, restartOf(scene), state.show.arrangement, me.name, me.dsks.length, this.#settingsOpen]);
+    const from2 = sortedJson([scene.id, scene.name, scene.kind, scene.look, scene.edit, restartOf(scene), state.show.groups[scene.group], state.show.arrangement, me.name, me.dsks.length, this.#settingsOpen]);
     if (from2 !== this.#builtFrom) {
       this.#builtFrom = from2;
       this.#build(scene);
@@ -6810,7 +6821,7 @@ var StripHead = class {
       this.draw(scene);
     };
     const name = html2`<b class="strip-head__title">${nameOf(this.#show.state, scene.id)}</b>`;
-    morphChildren(this.#line, [name, html2`<span class="strip-head__kind">${scene.kind}</span>`, settingsLine(scene, this.#settingsOpen, toggle)]);
+    morphChildren(this.#line, [name, html2`<span class="strip-head__kind">${scene.kind}</span>`, settingsLine({ scene, group: this.#show.state.show.groups[scene.group] }, this.#settingsOpen, toggle)]);
     const edit = scene.edit ? html2`<a class="strip-head__edit" href=${scene.edit} target="_blank">edit ↗</a>` : null;
     morphChildren(this.#more, fragment`${edit}${this.#settingsOpen ? settingsPanel(this.#show, scene) : null}`);
   }
@@ -9434,7 +9445,13 @@ function followPointer(down, holder, drag) {
     listening.abort();
     drag.done({ isDrag, isKept: event.type === "pointerup" });
   };
+  const onSecondFinger = (event) => {
+    if (event.pointerType !== "touch" || event.pointerId === down.pointerId) return;
+    listening.abort();
+    drag.done({ isDrag: true, isKept: false });
+  };
   const { signal } = listening;
+  addEventListener("pointerdown", onSecondFinger, { signal, capture: true });
   addEventListener("pointermove", onMove, { signal });
   addEventListener("pointerup", onEnd, { signal });
   addEventListener("pointercancel", onEnd, { signal });
@@ -9453,7 +9470,7 @@ var TrackGestures = class {
     this.#window = adding.window;
     this.#pane = pane;
     this.#lanes = lanes;
-    pane.content.addEventListener("pointerdown", (event) => event.button === 0 && this.#press(event, event.target));
+    pane.content.addEventListener("pointerdown", (event) => event.button === 0 && event.isPrimary && this.#press(event, event.target));
     pane.content.addEventListener("click", (event) => this.#click(event.target));
     pane.content.addEventListener("dblclick", (event) => this.#doubleClick(event, event.target));
   }
@@ -9708,26 +9725,62 @@ var TrackPane = class {
 };
 
 // src/extensions/timeline/tracks/zoom-gestures.ts
-function followZoomGestures(box, { scale, zoomTo }) {
-  const inBox = (clientX) => clientX - box.getBoundingClientRect().left;
+function followZoomGestures(box, ruler2, zoomed) {
+  followWheel(box, ruler2, zoomed);
+  followTouches(box, zoomed);
+  followTrackpad(box, zoomed);
+}
+var inBox = (box, clientX) => clientX - box.getBoundingClientRect().left;
+function followWheel(box, ruler2, { scale, zoomTo }) {
   const onWheel = (event) => {
-    if (!event.ctrlKey && !event.metaKey) return;
+    const isUpOrDown = Math.abs(event.deltaY) > Math.abs(event.deltaX);
+    const isOnRuler = isUpOrDown && !!event.target.closest(ruler2);
+    if (!event.ctrlKey && !event.metaKey && !isOnRuler) return;
     event.preventDefault();
-    zoomTo(scale() * Math.exp(-event.deltaY * 0.01), inBox(event.clientX));
-  };
-  let pinch = null;
-  const onTouch = ({ touches }) => {
-    pinch = touches.length === 2 ? { apart: apart(touches), scale: scale() } : null;
-  };
-  const onPinch = (event) => {
-    const { touches } = event;
-    if (!pinch || touches.length !== 2) return;
-    event.preventDefault();
-    zoomTo(pinch.scale * apart(touches) / pinch.apart, inBox((touches[0].clientX + touches[1].clientX) / 2));
+    zoomTo(scale() * Math.exp(-event.deltaY * 0.01), inBox(box, event.clientX));
   };
   box.addEventListener("wheel", onWheel, { passive: false });
-  box.addEventListener("touchstart", onTouch, { passive: true });
-  box.addEventListener("touchmove", onPinch, { passive: false });
+}
+function followTouches(box, { scale, zoomTo }) {
+  let pinching = null;
+  const end = () => {
+    pinching?.abort();
+    pinching = null;
+    box.style.overflowX = "";
+  };
+  const onStart = ({ touches }) => {
+    end();
+    if (touches.length !== 2) return;
+    pinching = new AbortController();
+    const { signal } = pinching;
+    const from2 = { apart: Math.max(1, apart(touches)), scale: scale() };
+    const onMove = (event) => {
+      if (event.touches.length !== 2) return;
+      if (event.cancelable) event.preventDefault();
+      const [a, b] = event.touches;
+      zoomTo(from2.scale * apart(event.touches) / from2.apart, inBox(box, (a.clientX + b.clientX) / 2));
+    };
+    box.style.overflowX = "hidden";
+    for (const { target } of touches) {
+      target.addEventListener("touchmove", onMove, { passive: false, signal });
+      target.addEventListener("touchend", end, { signal });
+      target.addEventListener("touchcancel", end, { signal });
+    }
+  };
+  box.addEventListener("touchstart", onStart, { passive: true });
+}
+function followTrackpad(box, { scale, zoomTo }) {
+  let from2 = 1;
+  const hasTouches = "ontouchstart" in window;
+  const onGesture = (event) => {
+    event.preventDefault();
+    if (hasTouches) return;
+    const { type, scale: factor, clientX } = event;
+    if (type === "gesturestart") from2 = scale();
+    else zoomTo(from2 * factor, inBox(box, clientX));
+  };
+  box.addEventListener("gesturestart", onGesture);
+  box.addEventListener("gesturechange", onGesture);
 }
 function apart([a, b]) {
   return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
@@ -9754,7 +9807,7 @@ var TracksView = class {
     this.#pane = new TrackPane(editor);
     this.#lanes = new ValueLanes(editor, this.#pane);
     this.#gestures = new TrackGestures({ adding, pane: this.#pane, lanes: this.#lanes });
-    followZoomGestures(this.#pane.scroller, {
+    followZoomGestures(this.#pane.scroller, ".tracks__ruler", {
       scale: () => this.#pane.pixelsPerSecond,
       zoomTo: (scale, x) => this.#zoomTo(scale, x)
     });

@@ -43,7 +43,7 @@ export class TracksView {
     this.#pane = new TrackPane(editor);
     this.#lanes = new ValueLanes(editor, this.#pane);
     this.#gestures = new TrackGestures({ adding, pane: this.#pane, lanes: this.#lanes });
-    followZoomGestures(this.#pane.scroller, {
+    followZoomGestures(this.#pane.scroller, ".tracks__ruler", {
       scale: () => this.#pane.pixelsPerSecond,
       zoomTo: (scale, x) => this.#zoomTo(scale, x),
     });

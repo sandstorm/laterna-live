@@ -40,7 +40,7 @@ export class TrackGestures {
     this.#window = adding.window;
     this.#pane = pane;
     this.#lanes = lanes;
-    pane.content.addEventListener("pointerdown", (event) => event.button === 0 && this.#press(event, event.target as HTMLElement));
+    pane.content.addEventListener("pointerdown", (event) => event.button === 0 && event.isPrimary && this.#press(event, event.target as HTMLElement));
     pane.content.addEventListener("click", (event) => this.#click(event.target as HTMLElement));
     pane.content.addEventListener("dblclick", (event) => this.#doubleClick(event, event.target as HTMLElement));
   }

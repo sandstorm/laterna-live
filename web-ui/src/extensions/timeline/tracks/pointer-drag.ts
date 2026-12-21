@@ -4,7 +4,8 @@ const CLICK_PX = 4;
 /** What a drag does. */
 export interface PointerDrag {
   move(event: PointerEvent): void;
-  /** The pointer is let go. `isDrag` false: it was a click; `isKept` false: the system took the pointer away. */
+  /** The pointer is let go. `isDrag` false: it was a click; `isKept` false: the system took the pointer away, or a second finger
+   *  came to zoom. */
   done(end: { isDrag: boolean; isKept: boolean }): void;
 }
 
@@ -27,7 +28,13 @@ export function followPointer(down: PointerEvent, holder: HTMLElement, drag: Poi
     listening.abort();
     drag.done({ isDrag, isKept: event.type === "pointerup" });
   };
+  const onSecondFinger = (event: PointerEvent) => {
+    if (event.pointerType !== "touch" || event.pointerId === down.pointerId) return;
+    listening.abort();
+    drag.done({ isDrag: true, isKept: false });
+  };
   const { signal } = listening;
+  addEventListener("pointerdown", onSecondFinger, { signal, capture: true });
   addEventListener("pointermove", onMove, { signal });
   addEventListener("pointerup", onEnd, { signal });
   addEventListener("pointercancel", onEnd, { signal });
