@@ -1,17 +1,16 @@
 import type { Outputs, Reply, RoutingReply } from "../../generated/index.ts";
 import { getJson, postJson } from "../../hosts/connection/connection.ts";
 import type { Extension } from "../../hosts/extension-host/extension-host.ts";
-import { SETUP } from "../../hosts/window/window.ts";
+import { SETUP, SHOW } from "../../hosts/window/window.ts";
 import { RoutingModel } from "./model/routing-model.ts";
 import { RoutingScreen } from "./routing-screen.ts";
 import { ShowScreen } from "./show-screen/show-screen.ts";
 
 const ROUTING = "routing";
-const SHOW = "show";
 
 /**
- * Two screens of Setup on one model. "Routing": the MEs with their feeds and the multiview at the left, the outputs at the
- * right, wires between. "Show": what holds for the whole show. A change is live at once.
+ * Two parts of Setup on one model. The screen "Routing": the MEs with their feeds and the multiview at the left, the outputs at the
+ * right, wires between. On the screen "Show" the frame rate of all. A change is live at once.
  */
 export const routing: Extension = {
   id: "routing",
@@ -33,7 +32,7 @@ export const routing: Extension = {
       board,
       whole,
       window.registerScreen({ id: ROUTING, title: "Routing", group: SETUP, hint: "which output shows what; the MEs", order: 20, element: board.element }),
-      window.registerScreen({ id: SHOW, title: "Show", group: SETUP, hint: "the frame rate of the whole show", order: 30, element: whole.element }),
+      window.addTo("show", whole.element, 10),
       window.onDidChangeScreen(follow),
     );
     follow();

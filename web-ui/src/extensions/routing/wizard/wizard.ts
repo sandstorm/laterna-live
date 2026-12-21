@@ -1,7 +1,7 @@
 import type { WizardAnswer, WizardRequest, WizardState } from "../../../generated/index.ts";
 import { getJson, postJson } from "../../../hosts/connection/connection.ts";
 import { html } from "../../../hosts/dom/dom.ts";
-import { openDialog } from "../dialogs/dialog.ts";
+import { openDialog } from "../../../hosts/dialog/dialog.ts";
 import { NOT_REACHABLE, type RoutingModel } from "../model/routing-model.ts";
 import { cardsOffAir, endPage, firstPage, questionPage, waitingPage, type WizardActions } from "./pages.ts";
 import { ResultPage } from "./result-page.ts";

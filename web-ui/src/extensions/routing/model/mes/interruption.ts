@@ -1,3 +1,4 @@
+import type { Interruption } from "../../../../core/interruption/interruption.ts";
 import type { MeEdit, Outputs } from "../../../../generated/index.ts";
 import { ownFrameRate } from "../outputs/decklink.ts";
 import { displayName, titleOf } from "../outputs/names.ts";
@@ -5,17 +6,6 @@ import { isFloating, type OutputRoute } from "../outputs/output.ts";
 import { restartedDeckLinks } from "../plan/changes.ts";
 import type { Plan } from "../plan/plan.ts";
 import { meChanges } from "./me-edits.ts";
-
-/** A change that interrupts the show, as it is asked about before it is sent. */
-export interface Interruption {
-  readonly question: string;
-  /** what happens, a sentence each */
-  readonly effects: readonly string[];
-  /** the interrupted MEs that are on air now */
-  readonly onAir: readonly string[];
-  /** what the button says that does it */
-  readonly confirm: string;
-}
 
 /** The show as it is, for what a change interrupts. */
 export interface Situation {

@@ -1910,15 +1910,15 @@ function indexOrNull(index) {
 var alarms = {
   id: "alarms",
   activate({ show: show2, window: window3, subscriptions }) {
-    const count = html2`<b class="alarm__count"></b>`;
+    const count2 = html2`<b class="alarm__count"></b>`;
     const first = html2`<span class="alarm__text"></span>`;
-    const button2 = html2`<button class="alarm opens" hidden onclick=${() => window3.openFlyout(button2, panel)}>${count}${first}</button>`;
+    const button2 = html2`<button class="alarm opens" hidden onclick=${() => window3.openFlyout(button2, panel)}>${count2}${first}</button>`;
     const panel = html2`<div class="alarm-panel"></div>`;
     const retry = new Retry(window3, () => draw());
     const draw = () => {
       const lines2 = alarmLines(show2.state);
       button2.hidden = lines2.length === 0;
-      count.textContent = lines2.length > 1 ? `${lines2.length}` : "";
+      count2.textContent = lines2.length > 1 ? `${lines2.length}` : "";
       first.textContent = lines2[0] ?? "";
       if (!lines2.length && panel.isConnected) window3.closeFlyout();
       morphChildren(panel, [html2`<div>${lines2.map((line) => html2`<div class="alarm-panel__line">${line}</div>`)}</div>`, ...remedies(show2, retry)]);
@@ -2333,17 +2333,17 @@ var apc = {
 function rowsOf(me) {
   return [...me.dsks.map((_, k) => `dsk${k + 1}`), "pgm", "pvw"];
 }
-function isDskRow(row) {
-  return row.startsWith("dsk");
+function isDskRow(row2) {
+  return row2.startsWith("dsk");
 }
-function dskIndex(row) {
-  return Number(row.slice(3)) - 1;
+function dskIndex(row2) {
+  return Number(row2.slice(3)) - 1;
 }
-function rowLabel(row) {
-  return isDskRow(row) ? `DSK ${row.slice(3)}` : row.toUpperCase();
+function rowLabel(row2) {
+  return isDskRow(row2) ? `DSK ${row2.slice(3)}` : row2.toUpperCase();
 }
-function isVisible(arrangement, me, row, scene) {
-  const settingRow = row === "pgm" ? "pvw" : row;
+function isVisible(arrangement, me, row2, scene) {
+  const settingRow = row2 === "pgm" ? "pvw" : row2;
   const own = arrangement.buttons[me.name]?.[settingRow]?.[scene.id];
   const forAll = arrangement.buttons["*"]?.[settingRow]?.[scene.id];
   return own ?? forAll ?? isDskRow(settingRow) === (scene.look.role === "key");
@@ -2553,11 +2553,11 @@ var ScreenTabs = class {
     for (const [id, tab] of this.#tabs) mark(tab, id === screen);
     let hasRow = false;
     for (const group of this.#groups.values()) {
-      const shown2 = group.screens.some(({ id }) => id === screen);
-      if (shown2) group.last = screen;
-      hasRow ||= shown2;
-      mark(group.tab, shown2);
-      group.row.hidden = !shown2;
+      const shown3 = group.screens.some(({ id }) => id === screen);
+      if (shown3) group.last = screen;
+      hasRow ||= shown3;
+      mark(group.tab, shown3);
+      group.row.hidden = !shown3;
     }
     this.ofGroup.hidden = !hasRow;
   }
@@ -2589,15 +2589,16 @@ var ScreenTabs = class {
     group.row.remove();
   }
 };
-function mark(tab, shown2) {
-  tab.classList.toggle("topbar__tab--shown", shown2 && tab.classList.contains("topbar__tab"));
-  tab.classList.toggle("subtabs__tab--shown", shown2 && tab.classList.contains("subtabs__tab"));
-  tab.setAttribute("aria-pressed", String(shown2));
+function mark(tab, shown3) {
+  tab.classList.toggle("topbar__tab--shown", shown3 && tab.classList.contains("topbar__tab"));
+  tab.classList.toggle("subtabs__tab--shown", shown3 && tab.classList.contains("subtabs__tab"));
+  tab.setAttribute("aria-pressed", String(shown3));
 }
 
 // src/hosts/window/window.ts
 var SETUP = { id: "setup", title: "Setup", order: 30 };
 var LIVE = "live";
+var SHOW = "show";
 var MESSAGE_MS = 1e4;
 var AppWindow = class {
   #flyouts = new Flyouts();
@@ -2608,6 +2609,7 @@ var AppWindow = class {
   #menuOpened = new EventEmitter();
   #sign;
   #menu = html2`<div class="menu"></div>`;
+  #ofShow = html2`<section class="window__show"></section>`;
   #topbar;
   #body = html2`<main class="window__screens"></main>`;
   #message = html2`<div class="window__message" role="status"></div>`;
@@ -2621,6 +2623,7 @@ var AppWindow = class {
     this.#topbar = html2`<header class="topbar">${this.#sign}${this.#tabs.top}</header>`;
     root.replaceChildren(this.#topbar, this.#tabs.ofGroup, this.#body, this.#message, this.#offline);
     this.registerScreen({ id: LIVE, title: "Live", order: 0, element: this.#live.element, takesShowKeys: true });
+    this.registerScreen({ id: SHOW, title: "Show", group: SETUP, hint: "frame rate, folders of scenes, another show, a tablet", order: 30, element: this.#ofShow });
     document.addEventListener("focusout", () => scrollTo(0, 0));
   }
   get screen() {
@@ -2693,6 +2696,7 @@ var AppWindow = class {
   }
   #areaElement(area) {
     if (area === "topbar") return this.#topbar;
+    if (area === "show") return this.#ofShow;
     return area === "menu" ? this.#menu : this.#live[area];
   }
   #drawScreens() {
@@ -2730,13 +2734,13 @@ function groupsIn(state, bank) {
 function bankName(state, me, n, bank) {
   return state.show.arrangement.banks[me.name]?.names?.[n] || groupsIn(state, bank);
 }
-function setVisible(show2, me, { row, scene, visible }) {
+function setVisible(show2, me, { row: row2, scene, visible }) {
   const { arrangement } = show2.state.show;
   const own = arrangement.banks[me.name];
   const kept2 = { ...own, cols: columnCount(show2.state, me), slots: sceneIdsInBanks(show2.state, me) };
   const banks = own?.slots ? arrangement.banks : { ...arrangement.banks, [me.name]: kept2 };
   const buttons2 = { ...arrangement.buttons[me.name] };
-  for (const each of isDskRow(row) ? [row] : ["pvw", "pgm"]) buttons2[each] = { ...buttons2[each], [scene.id]: visible };
+  for (const each of isDskRow(row2) ? [row2] : ["pvw", "pgm"]) buttons2[each] = { ...buttons2[each], [scene.id]: visible };
   saveArrangement(show2, { ...arrangement, banks, buttons: { ...arrangement.buttons, [me.name]: buttons2 } });
 }
 function ownBanks(state, me) {
@@ -2746,7 +2750,7 @@ function ownBanks(state, me) {
 }
 function banksByGroup(state, me, cols) {
   const { arrangement, scenes, groups } = state.show;
-  const hasButton = (i) => rowsOf(me).some((row) => isVisible(arrangement, me, row, scenes[i]));
+  const hasButton = (i) => rowsOf(me).some((row2) => isVisible(arrangement, me, row2, scenes[i]));
   const placed3 = groups.flatMap((_, group) => columnsInOrder(state, group)).filter(hasButton);
   return Array.from({ length: BANKS }, (_, k) => placed3.slice(k * cols, (k + 1) * cols));
 }
@@ -2781,21 +2785,21 @@ function withBankName(state, me, n, name) {
 }
 function withReset(state, me) {
   const { arrangement, scenes } = state.show;
-  const shown2 = Object.entries(arrangement.buttons[me.name] ?? {}).map(([row, ids]) => [row, Object.fromEntries(Object.entries(ids).filter(([, visible]) => visible))]);
-  const own = Object.fromEntries(shown2);
+  const shown3 = Object.entries(arrangement.buttons[me.name] ?? {}).map(([row2, ids]) => [row2, Object.fromEntries(Object.entries(ids).filter(([, visible]) => visible))]);
+  const own = Object.fromEntries(shown3);
   const kept2 = { ...arrangement, buttons: { ...arrangement.buttons, [me.name]: own } };
-  const hidden = scenes.filter((scene) => !rowsOf(me).some((row) => isVisible(kept2, me, row, scene)));
+  const hidden = scenes.filter((scene) => !rowsOf(me).some((row2) => isVisible(kept2, me, row2, scene)));
   const again = Object.fromEntries(hidden.map((scene) => [scene.id, true]));
   const buttons2 = hidden.length ? { ...own, pvw: { ...own.pvw, ...again }, pgm: { ...own.pgm, ...again } } : own;
-  const cols = COLUMN_COUNTS.find((count) => count >= columnCount(state, me) && count * BANKS >= scenes.length) ?? COLUMN_COUNTS.at(-1);
+  const cols = COLUMN_COUNTS.find((count2) => count2 >= columnCount(state, me) && count2 * BANKS >= scenes.length) ?? COLUMN_COUNTS.at(-1);
   const { slots: _dropped, ...rest } = arrangement.banks[me.name] ?? {};
   return { ...withBanks(state, me, { ...rest, cols }), buttons: { ...arrangement.buttons, [me.name]: buttons2 } };
 }
 function rowsBadge(state, me, scene) {
-  const on = ["pvw", ...rowsOf(me).filter(isDskRow)].filter((row) => isVisible(state.show.arrangement, me, row, scene));
+  const on = ["pvw", ...rowsOf(me).filter(isDskRow)].filter((row2) => isVisible(state.show.arrangement, me, row2, scene));
   if (!on.length) return "off";
   if (on.length === 1 && on[0] === "pvw") return "";
-  return on.map((row) => row === "pvw" ? "PGM" : `K${row.slice(3)}`).join(" ");
+  return on.map((row2) => row2 === "pvw" ? "PGM" : `K${row2.slice(3)}`).join(" ");
 }
 function withBanks({ show: { arrangement } }, me, banks) {
   return { ...arrangement, banks: { ...arrangement.banks, [me.name]: banks } };
@@ -2993,22 +2997,22 @@ var ArrangeView = class {
   /** The line above the banks: the ME, the number of columns and what they hide; the rows of the selected scene. */
   #tools(me) {
     const { state } = this.#show;
-    const columns = COLUMN_COUNTS.map((count) => [count, `${count}`]);
+    const columns = COLUMN_COUNTS.map((count2) => [count2, `${count2}`]);
     const selected = selectedScene(state);
     return html2`<div class="arrange__tools">
       <span>banks of <b class="arrange__me">${me.name}</b></span>
       <span>columns</span>
-      ${segmented(columns, columnCount(state, me), (count) => saveArrangement(this.#show, withColumns(this.#show.state, me, count)))}
+      ${segmented(columns, columnCount(state, me), (count2) => saveArrangement(this.#show, withColumns(this.#show.state, me, count2)))}
       <span>${columnsNote(state, me)}</span>
       ${selected ? html2`<div class="arrange__rows"><b class="arrange__selected">${nameOf(state, selected.id)}</b>${this.#rowButtons(me, selected)}</div>` : null}
     </div>`;
   }
   /** The rows of the ME a scene can have a button on, to switch them. */
   #rowButtons(me, scene) {
-    return ["pvw", ...rowsOf(me).filter(isDskRow)].map((row) => {
-      const isOn = isVisible(this.#show.state.show.arrangement, me, row, scene);
-      const toggle = () => setVisible(this.#show, me, { row, scene, visible: !isOn });
-      return html2`<button class=${classes("arrange__row-button", isOn && "arrange__row-button--on")} onclick=${toggle}>${row === "pvw" ? "PGM / PVW" : rowLabel(row)}</button>`;
+    return ["pvw", ...rowsOf(me).filter(isDskRow)].map((row2) => {
+      const isOn = isVisible(this.#show.state.show.arrangement, me, row2, scene);
+      const toggle = () => setVisible(this.#show, me, { row: row2, scene, visible: !isOn });
+      return html2`<button class=${classes("arrange__row-button", isOn && "arrange__row-button--on")} onclick=${toggle}>${row2 === "pvw" ? "PGM / PVW" : rowLabel(row2)}</button>`;
     });
   }
   /** A bank: a button that shows it, its name, its places. */
@@ -3282,10 +3286,10 @@ function inputOptions(beat2) {
   return beat2.input && !isThere ? [...options, [beat2.input, `${beat2.input} (not there)`]] : options;
 }
 function channelOptions(beat2) {
-  const count = beat2.devices.find((device) => device.name === beat2.input)?.channels ?? 0;
+  const count2 = beat2.devices.find((device) => device.name === beat2.input)?.channels ?? 0;
   const options = [["", "all"]];
-  for (let k = 1; k <= count; k++) options.push([`${k}`, `${k}`]);
-  for (let k = 1; k < count; k += 2) options.push([`${k}-${k + 1}`, `${k} + ${k + 1}`]);
+  for (let k = 1; k <= count2; k++) options.push([`${k}`, `${k}`]);
+  for (let k = 1; k < count2; k += 2) options.push([`${k}-${k + 1}`, `${k} + ${k + 1}`]);
   return options.some(([value]) => value === beat2.channels) ? options : [...options, [beat2.channels, beat2.channels]];
 }
 function decibels(level) {
@@ -3961,20 +3965,20 @@ var BankScroller = class {
 
 // src/extensions/grid/scene-button.ts
 function sceneButton(show2, place2) {
-  const { scene, row } = place2;
+  const { scene, row: row2 } = place2;
   const name = nameOf(show2.state, scene.id);
-  const picture = row === "pvw" ? scene.thumbnail : null;
+  const picture = row2 === "pvw" ? scene.thumbnail : null;
   const press = () => {
-    if (isDskRow(row)) show2.send(armed(show2, dskIndex(row), scene.id));
-    else show2.sendToMe({ do: row === "pgm" ? "program" : "cue", scene: scene.id });
+    if (isDskRow(row2)) show2.send(armed(show2, dskIndex(row2), scene.id));
+    else show2.sendToMe({ do: row2 === "pgm" ? "program" : "cue", scene: scene.id });
     selectPressed(show2, scene.id);
   };
-  const look = isDskRow(row) ? "key" : row;
+  const look = isDskRow(row2) ? "key" : row2;
   return html2`<button class=${classes("scene-button", `scene-button--${look}`, picture && "scene-button--picture")} style=${picture ? `background-image: url("${picture}");` : null}
-      title=${name} data-id=${scene.id} data-row=${row} onclick=${press}>
+      title=${name} data-id=${scene.id} data-row=${row2} onclick=${press}>
     ${topLine(place2)}
-    ${row !== "pgm" ? html2`<span class="scene-button__name">${name}</span>` : null}
-    ${isDskRow(row) ? halves(show2, scene, dskIndex(row)) : null}
+    ${row2 !== "pgm" ? html2`<span class="scene-button__name">${name}</span>` : null}
+    ${isDskRow(row2) ? halves(show2, scene, dskIndex(row2)) : null}
   </button>`;
 }
 function selButton(show2, scene) {
@@ -3983,9 +3987,9 @@ function selButton(show2, scene) {
     SEL<span class="sel-button__cost"></span><i class="sel-button__share"></i>
   </button>`;
 }
-function topLine({ scene, row, number }) {
+function topLine({ scene, row: row2, number }) {
   const { frameRateCap: cap, renderScale: scale } = scene.look;
-  const key = isDskRow(row) || number < 1 || number > 9 ? null : row === "pgm" ? `⌃${number}` : `${number}`;
+  const key = isDskRow(row2) || number < 1 || number > 9 ? null : row2 === "pgm" ? `⌃${number}` : `${number}`;
   return html2`<span class="scene-button__top">
     ${key}
     ${scene.note ? html2`<i class="scene-button__note" title=${scene.note}></i>` : null}
@@ -4033,19 +4037,19 @@ var GridView = class {
   build() {
     const { state, activeMe } = this.#show;
     const banks = banksOf(state, activeMe);
-    const count = columnCount(state, activeMe);
-    document.documentElement.style.setProperty("--columns", String(count));
-    const columns = { gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))` };
+    const count2 = columnCount(state, activeMe);
+    document.documentElement.style.setProperty("--columns", String(count2));
+    const columns = { gridTemplateColumns: `repeat(${count2}, minmax(0, 1fr))` };
     const heights = ["42px", ...lines(activeMe).map((line) => line === null ? GAP_ROW : isDskRow(line) ? DSK_ROW : SCENE_ROW)].join(" ");
     this.#labels.style.gridTemplateRows = `34px 5px ${heights}`;
     morphChildren(this.#labels, labels(activeMe));
     Object.assign(this.#head.style, columns);
-    morphChildren(this.#head, [...this.#bankButtons(activeMe, banks, count), html2`<div class="grid__rule grid__rule--all"></div>`]);
+    morphChildren(this.#head, [...this.#bankButtons(activeMe, banks, count2), html2`<div class="grid__rule grid__rule--all"></div>`]);
     morphChildren(this.#pages, banks.map((bank) => html2`<div class="grid__columns grid__page" style=${{ ...columns, gridTemplateRows: heights }}>${this.#cells(activeMe, bank)}</div>`));
   }
   /** As many bank buttons as there are columns. */
-  #bankButtons(me, banks, count) {
-    return Array.from({ length: count }, (_, k) => {
+  #bankButtons(me, banks, count2) {
+    return Array.from({ length: count2 }, (_, k) => {
       if (k >= BANKS) return html2`<div></div>`;
       const name = bankName(this.#show.state, me, k, banks[k]);
       return html2`<button class=${classes("bank-button", !name && "bank-button--empty")} title=${name} onclick=${() => showBank(this.#show, k)}>
@@ -4058,21 +4062,21 @@ var GridView = class {
     const { arrangement, scenes } = this.#show.state.show;
     const numbered = numberedScenes(this.#show.state, me, bank);
     const cells = bank.map((i) => i === null ? html2`<div></div>` : selButton(this.#show, scenes[i]));
-    for (const row of lines(me)) {
+    for (const row2 of lines(me)) {
       for (const i of bank) {
-        if (row === null) cells.push(html2`<div></div>`);
-        else if (i === null || !isVisible(arrangement, me, row, scenes[i])) cells.push(html2`<div class="grid__cell"><div class="grid__empty"></div></div>`);
-        else cells.push(html2`<div class="grid__cell">${sceneButton(this.#show, { scene: scenes[i], row, number: numbered.indexOf(i) + 1 })}</div>`);
+        if (row2 === null) cells.push(html2`<div></div>`);
+        else if (i === null || !isVisible(arrangement, me, row2, scenes[i])) cells.push(html2`<div class="grid__cell"><div class="grid__empty"></div></div>`);
+        else cells.push(html2`<div class="grid__cell">${sceneButton(this.#show, { scene: scenes[i], row: row2, number: numbered.indexOf(i) + 1 })}</div>`);
       }
     }
     return cells;
   }
 };
 function lines(me) {
-  return rowsOf(me).flatMap((row) => row === "pgm" && me.dsks.length ? [null, row] : [row]);
+  return rowsOf(me).flatMap((row2) => row2 === "pgm" && me.dsks.length ? [null, row2] : [row2]);
 }
 function labels(me) {
-  const rows = lines(me).map((row) => row === null ? html2`<div></div>` : html2`<div class="grid__label" data-stretches>${rowLabel(row)}</div>`);
+  const rows = lines(me).map((row2) => row2 === null ? html2`<div></div>` : html2`<div class="grid__label" data-stretches>${rowLabel(row2)}</div>`);
   return [html2`<div class="grid__label">BANK</div>`, html2`<div class="grid__rule"></div>`, html2`<div class="grid__label grid__label--sel">SEL</div>`, ...rows];
 }
 
@@ -4102,12 +4106,12 @@ function showTally(grid2, show2) {
   const me = show2.activeMe;
   for (const button2 of grid2.querySelectorAll(".sel-button")) showSel(button2, show2, me);
   for (const button2 of grid2.querySelectorAll(".scene-button")) {
-    const { id, row } = button2.dataset;
-    if (row === "pgm") button2.classList.toggle("scene-button--on", id === me.program?.scene);
-    else if (row === "pvw") {
+    const { id, row: row2 } = button2.dataset;
+    if (row2 === "pgm") button2.classList.toggle("scene-button--on", id === me.program?.scene);
+    else if (row2 === "pvw") {
       button2.classList.toggle("scene-button--on", id === me.preview?.scene);
       button2.classList.toggle("scene-button--mixing", me.transitionPosition != null);
-    } else showDsk(button2, me, dskIndex(row));
+    } else showDsk(button2, me, dskIndex(row2));
   }
 }
 function showSel(button2, { state }, me) {
@@ -5311,6 +5315,33 @@ var Board = class {
   }
 };
 
+// src/hosts/dialog/dialog.ts
+function openDialog(host, content, name = "") {
+  const dialog = html2`<dialog class=${`dialog ${name}`.trim()}>${content}</dialog>`;
+  dialog.addEventListener("close", () => dialog.remove());
+  host.append(dialog);
+  dialog.showModal();
+  return dialog;
+}
+function confirmInterruption(host, { question, effects, onAir, confirm }) {
+  return new Promise((answer) => {
+    const yes = () => {
+      answer(true);
+      dialog.close();
+    };
+    const dialog = openDialog(host, html2`<div>
+      <h3 class="dialog__title">${question}</h3>
+      ${onAir.length ? html2`<p class="dialog__on-air">ON AIR NOW: ${onAir.join(", ")}</p>` : null}
+      <ul class="dialog__effects">${effects.map((effect) => html2`<li class="dialog__effect">${effect}</li>`)}</ul>
+      <div class="dialog__buttons">
+        <button class="dialog__button" autofocus onclick=${() => dialog.close()}>Cancel</button>
+        <button class="dialog__button dialog__button--go" onclick=${yes}>${confirm}</button>
+      </div>
+    </div>`);
+    dialog.addEventListener("close", () => answer(false));
+  });
+}
+
 // src/extensions/routing/model/mes/interruption.ts
 function frameRateInterruption({ info, applied: applied2, onAir }, next) {
   const rate = `${next.frameRate} fps`;
@@ -5386,35 +5417,6 @@ function list(names) {
 function onAirMes(mes2, { routes }) {
   const hasPicture = (me) => (me.program !== null || me.dsks.some(({ onAir }) => onAir)) && !me.fadeToBlack?.on;
   return mes2.filter((me) => hasPicture(me) && routes.some((route) => route.me === me.name && route.open)).map(({ name }) => name);
-}
-
-// src/extensions/routing/dialogs/dialog.ts
-function openDialog(host, content, name = "") {
-  const dialog = html2`<dialog class=${`dialog ${name}`.trim()}>${content}</dialog>`;
-  dialog.addEventListener("close", () => dialog.remove());
-  host.append(dialog);
-  dialog.showModal();
-  return dialog;
-}
-
-// src/extensions/routing/dialogs/confirm.ts
-function confirmInterruption(host, { question, effects, onAir, confirm }) {
-  return new Promise((answer) => {
-    const yes = () => {
-      answer(true);
-      dialog.close();
-    };
-    const dialog = openDialog(host, html2`<div>
-      <h3 class="dialog__title">${question}</h3>
-      ${onAir.length ? html2`<p class="dialog__on-air">ON AIR NOW: ${onAir.join(", ")}</p>` : null}
-      <ul class="dialog__effects">${effects.map((effect) => html2`<li class="dialog__effect">${effect}</li>`)}</ul>
-      <div class="dialog__buttons">
-        <button class="dialog__button" autofocus onclick=${() => dialog.close()}>Cancel</button>
-        <button class="dialog__button dialog__button--go" onclick=${yes}>${confirm}</button>
-      </div>
-    </div>`);
-    dialog.addEventListener("close", () => answer(false));
-  });
 }
 
 // src/extensions/routing/dialogs/me-settings.ts
@@ -5960,7 +5962,6 @@ var ShowScreen = class {
 
 // src/extensions/routing/routing.ts
 var ROUTING = "routing";
-var SHOW = "show";
 var routing = {
   id: "routing",
   activate({ show: show2, window: window3, subscriptions }) {
@@ -5980,7 +5981,7 @@ var routing = {
       board,
       whole,
       window3.registerScreen({ id: ROUTING, title: "Routing", group: SETUP, hint: "which output shows what; the MEs", order: 20, element: board.element }),
-      window3.registerScreen({ id: SHOW, title: "Show", group: SETUP, hint: "the frame rate of the whole show", order: 30, element: whole.element }),
+      window3.addTo("show", whole.element, 10),
       window3.onDidChangeScreen(follow)
     );
     follow();
@@ -6093,10 +6094,10 @@ function menu2(show2, scene, { title, hint, choices, chosen }) {
   return html2`<label class="scene-settings__item" title=${hint ?? null}>${title}<select class="scene-settings__menu" onchange=${choose}>${options}</select></label>`;
 }
 function rowButtons(show2, me, scene) {
-  return ["pvw", ...rowsOf(me).filter(isDskRow)].map((row) => {
-    const visible = isVisible(show2.state.show.arrangement, me, row, scene);
-    const flip = () => setVisible(show2, me, { row, scene, visible: !visible });
-    return html2`<button class=${classes("scene-settings__row", visible && "scene-settings__row--on")} onclick=${flip}>${row === "pvw" ? "PGM / PVW" : rowLabel(row)}</button>`;
+  return ["pvw", ...rowsOf(me).filter(isDskRow)].map((row2) => {
+    const visible = isVisible(show2.state.show.arrangement, me, row2, scene);
+    const flip = () => setVisible(show2, me, { row: row2, scene, visible: !visible });
+    return html2`<button class=${classes("scene-settings__row", visible && "scene-settings__row--on")} onclick=${flip}>${row2 === "pvw" ? "PGM / PVW" : rowLabel(row2)}</button>`;
   });
 }
 
@@ -6228,7 +6229,7 @@ var StripView = class {
       this.#builtFrom = from2;
       this.#build(scene);
     }
-    for (const shown2 of [...this.#shown, ...this.#additions]) shown2.sync();
+    for (const shown3 of [...this.#shown, ...this.#additions]) shown3.sync();
     this.#markFaders(scene, this.#show.state.live.surface);
     return isNew;
   }
@@ -6393,6 +6394,237 @@ function log({ show: show2, window: window3, subscriptions }) {
   subscriptions.push(window3.addTo("menu", view.element, 70), show2.onDidChange(["log"], draw), window3.onDidOpenMenu(() => view.scrollToEnd()));
   draw();
 }
+
+// src/extensions/show-setup/model/show-setup-model.ts
+var NOT_REACHABLE2 = "the switcher is not reachable";
+var ShowSetupModel = class {
+  #server;
+  #changed = new EventEmitter();
+  #setup = null;
+  #message = "";
+  #isBusy = false;
+  constructor(server) {
+    this.#server = server;
+  }
+  /** Null: not known yet. */
+  get setup() {
+    return this.#setup;
+  }
+  /** What happened last. */
+  get message() {
+    return this.#message;
+  }
+  /** Something was sent and is not answered yet. */
+  get isBusy() {
+    return this.#isBusy;
+  }
+  onDidChange = this.#changed.event;
+  async load() {
+    try {
+      this.#setup = await this.#server.load();
+      this.#message = "";
+    } catch {
+      this.#message = NOT_REACHABLE2;
+    }
+    this.#changed.fire();
+  }
+  /** True: done, and the folders are loaded again. */
+  async editGroups(edit) {
+    const { ok } = await this.#ask(() => this.#server.editGroups(edit), failed);
+    if (ok) await this.load();
+    return ok;
+  }
+  /** The show in `folder` if it can be opened; else the message says why not. */
+  async find(folder) {
+    return (await this.#ask(() => this.#server.find(folder), (error) => ({ show: null, error }))).show;
+  }
+  /** The switcher ends and starts again with the show; the connection loads the page anew then. */
+  async open({ name, folder }) {
+    const { ok } = await this.#ask(() => this.#server.open(folder), failed);
+    if (ok) this.#say(`${name} opens; this page comes back by itself. If it does not, look at the computer.`);
+    return ok;
+  }
+  /** One question at a time; its error becomes the message. */
+  async #ask(ask, unreachable) {
+    this.#isBusy = true;
+    this.#say("");
+    const reply = await ask().catch(() => unreachable(NOT_REACHABLE2));
+    this.#isBusy = false;
+    this.#say(reply.error ?? "");
+    return reply;
+  }
+  #say(message) {
+    this.#message = message;
+    this.#changed.fire();
+  }
+};
+function failed(error) {
+  return { ok: false, error };
+}
+
+// src/extensions/show-setup/model/interruptions.ts
+function openInterruption(state, current, { name, mes: mes2, scenes }) {
+  return {
+    question: `Open ${name} instead of ${current}?`,
+    effects: [
+      "The switcher starts again: every output of every ME is black for some seconds, and this page waits for it.",
+      `${name} has ${count(mes2.length, "ME")} (${mes2.join(", ")}) and ${count(scenes, "scene")}. It opens as it was left.`,
+      `If it does not start, ${current} comes back by itself.`
+    ],
+    onAir: state.live.mes.filter((me) => shown2(me).length > 0).map(({ name: me }) => me),
+    confirm: `open ${name}`
+  };
+}
+function removeInterruption(state, folder) {
+  const group = state.show.groups.findIndex(({ name }) => name === folder.name);
+  const goes = new Map(state.show.scenes.filter((scene) => scene.group === group).map((scene) => [scene.id, scene.look.name ?? scene.name]));
+  const onAir = state.live.mes.map((me) => ({ me: me.name, scenes: shown2(me).filter((scene) => goes.has(scene)).map((scene) => goes.get(scene)) })).filter(({ scenes }) => scenes.length);
+  return {
+    question: `Take ${folder.name} out of the show?`,
+    effects: [
+      `Its ${count(folder.scenes, "scene")} can no longer be chosen.`,
+      ...onAir.map(({ me, scenes }) => `${me} shows ${scenes.join(", ")}: on air until something else is taken, then it is gone.`),
+      ...state.timelines.length ? ["Timelines with these scenes are black where they come."] : [],
+      `Nothing is deleted: ${folder.folder} stays on the disk with all that is set, and can be added again.`
+    ],
+    onAir: onAir.map(({ me }) => me),
+    confirm: "take out"
+  };
+}
+function shown2({ program, dsks: dsks2, fadeToBlack }) {
+  if (fadeToBlack?.on) return [];
+  return [program?.scene, ...dsks2.filter(({ onAir }) => onAir).map(({ source }) => source)].filter((scene) => typeof scene === "string");
+}
+function count(number, what) {
+  return `${number} ${what}${number === 1 ? "" : "s"}`;
+}
+
+// src/extensions/show-setup/tablet.ts
+function tablet({ qrCode, addresses }) {
+  if (!addresses.length) {
+    return html2`<p class="show-setup__hint">Only this computer reaches the page: it is in no network, or the switcher was started for this computer only (<code>--web 127.0.0.1:…</code>).</p>`;
+  }
+  const [first, ...others2] = addresses;
+  return html2`<div class="show-setup__tablet">
+    ${qrCode ? html2`<img class="show-setup__code" alt=${`QR code of ${first}`} src=${`data:image/svg+xml,${encodeURIComponent(qrCode)}`}>` : null}
+    <div>
+      <p class="show-setup__hint">Point the tablet's camera at the code, in the same network as this computer. Or type:</p>
+      <p class="show-setup__path">${first}</p>
+      ${others2.length ? html2`<p class="show-setup__hint">If the tablet does not find that name: <span class="show-setup__path">${others2.join(", ")}</span></p>` : null}
+      <p class="show-setup__hint">Then Share › Add to Home Screen: it opens like an app, over the whole screen.</p>
+      <p class="show-setup__hint">The PIN is in the address: whoever has it can run the show.</p>
+    </div>
+  </div>`;
+}
+
+// src/extensions/show-setup/show-setup-view.ts
+var ShowSetupView = class {
+  #model;
+  #show;
+  #rows = html2`<div></div>`;
+  element = html2`<div class="show-setup">${this.#rows}</div>`;
+  #subscription;
+  /** Called before the switcher starts again with another show. */
+  #leaving;
+  constructor(model, show2, leaving) {
+    this.#model = model;
+    this.#show = show2;
+    this.#leaving = leaving;
+    this.#subscription = model.onDidChange(() => this.#draw());
+  }
+  /** No question stays over the page. */
+  closeDialogs() {
+    for (const dialog of this.element.querySelectorAll("dialog")) dialog.close();
+  }
+  dispose() {
+    this.closeDialogs();
+    this.#subscription.dispose();
+  }
+  #draw() {
+    const { setup, message } = this.#model;
+    const said = html2`<div class="show-setup__message" role="status">${message}</div>`;
+    if (!setup) return morphChildren(this.#rows, said);
+    morphChildren(this.#rows, [
+      ...setup.note ? [html2`<p class="show-setup__note">${setup.note}</p>`] : [],
+      row("Scenes", this.#folders(setup)),
+      row("Files", files(setup)),
+      row("Another show", this.#shows(setup)),
+      row("Pair a tablet", [tablet(setup)]),
+      said
+    ]);
+  }
+  #folders({ groups, unused, configFile }) {
+    const line = (folder, action) => html2`<div class="show-setup__line" id=${`folder-${folder.folder}`}>
+      <div><b>${folder.name}</b><div class="show-setup__path">${folder.folder} · ${count(folder.scenes, "scene")}</div></div>${action}
+    </div>`;
+    const button2 = (label, act) => html2`<button class="show-setup__button" disabled=${this.#model.isBusy} onclick=${() => void act()}>${label}</button>`;
+    const inShow = groups.map((group) => line(group, configFile && groups.length > 1 ? button2("take out…", () => this.#remove(group)) : null));
+    if (!configFile) return [...inShow, html2`<p class="show-setup__hint">A folder without show.json is a show of one ME: its folders cannot be changed here.</p>`];
+    if (!unused.length) return [...inShow, html2`<p class="show-setup__hint">A folder with scenes that is put into the show's folder can be added here.</p>`];
+    const addable = unused.map((folder) => line(folder, button2("add", () => this.#model.editGroups({ do: "add", name: folder.name, folder: folder.folder }))));
+    return [...inShow, html2`<h4 class="show-setup__subtitle">Not in the show</h4>`, ...addable];
+  }
+  #shows({ shows: shows2 }) {
+    const button2 = (label, act) => html2`<button class="show-setup__button" disabled=${this.#model.isBusy} onclick=${act}>${label}</button>`;
+    const line = ({ name, folder }) => html2`<div class="show-setup__line" id=${`show-${folder}`}>
+      <div><b>${name}</b><div class="show-setup__path">${folder}</div></div>${button2("open…", () => void this.#open(folder))}
+    </div>`;
+    const openTyped = () => {
+      const { value } = this.element.querySelector(".show-setup__folder");
+      if (value.trim()) void this.#open(value);
+    };
+    const onEnter = (event) => {
+      if (event.key === "Enter") openTyped();
+    };
+    const field = html2`<div class="show-setup__line" id="typed-show">
+      <input class="field show-setup__folder" placeholder="or its folder: ~/shows/party" aria-label="folder of another show" autocapitalize="off" autocorrect="off" spellcheck="false" onkeydown=${onEnter}>${button2("open…", openTyped)}
+    </div>`;
+    return [...shows2.map(line), field];
+  }
+  async #remove(folder) {
+    if (await confirmInterruption(this.element, removeInterruption(this.#show.state, folder))) await this.#model.editGroups({ do: "remove", folder: folder.folder });
+  }
+  /** The show there is checked, then asked about, then opened. */
+  async #open(folder) {
+    const found = await this.#model.find(folder);
+    if (!found || !await confirmInterruption(this.element, openInterruption(this.#show.state, this.#model.setup.name, found))) return;
+    if (await this.#model.open(found)) this.#leaving();
+  }
+};
+function row(label, content) {
+  return html2`<section class="show-setup__row"><h3 class="show-setup__label">${label}</h3><div>${content}</div></section>`;
+}
+function files({ folder, configFile, stateFile, logFile }) {
+  const list2 = [
+    ["Show", folder],
+    ["MEs, outputs, folders", configFile],
+    ["Looks, presets, order", stateFile],
+    ["Log", logFile]
+  ];
+  return [html2`<dl class="show-setup__files">${list2.map(([what, path]) => path ? html2`<div class="show-setup__file"><dt>${what}</dt><dd class="show-setup__path">${path}</dd></div>` : null)}</dl>`];
+}
+
+// src/extensions/show-setup/show-setup.ts
+var showSetup = {
+  id: "show-setup",
+  activate({ show: show2, window: window3, subscriptions }) {
+    const model = new ShowSetupModel({
+      load: () => getJson("/api/show"),
+      editGroups: (edit) => postJson("/api/show/groups", edit),
+      find: (folder) => postJson("/api/show/find", folder),
+      open: (folder) => postJson("/api/show/open", folder)
+    });
+    const address = location.pathname + location.search;
+    const view = new ShowSetupView(model, show2, () => history.replaceState(null, "", `${address}#${SHOW}`));
+    if (location.hash === `#${SHOW}`) history.replaceState(null, "", address);
+    const follow = () => {
+      if (window3.screen === SHOW) void model.load();
+      else view.closeDialogs();
+    };
+    subscriptions.push(view, window3.addTo("show", view.element, 20), window3.onDidChangeScreen(follow));
+    follow();
+  }
+};
 
 // src/extensions/timeline/model/tracks/tracks.ts
 var ROUNDING = 1e-7;
@@ -7448,7 +7680,7 @@ function addScene(editor, window3, { anchor, target, time, x }) {
     session.change((before) => withNewClip(before, id, wanted, { time, target }));
     view.select(id);
   };
-  const row = (scene) => {
+  const row2 = (scene) => {
     const { name, picture } = tileContent(show2.state, scene);
     const slots = Object.keys(timeline2.presets[scene.id] ?? sceneToAdd(show2.state, scene.id).presets).map(Number);
     return html2`<div class="add-scene">
@@ -7456,7 +7688,7 @@ function addScene(editor, window3, { anchor, target, time, x }) {
       ${slots.map((slot) => html2`<button class="add-scene__preset" onclick=${() => choose(scene.id, slot)} aria-label=${`${name.textContent} preset ${slot}`}>${slot}</button>`)}
     </div>`;
   };
-  const flyout = window3.openFlyout(anchor, html2`<div><h4>Scene, and its presets</h4>${fittingFirst(clipScenes(show2.state), target).map(row)}</div>`);
+  const flyout = window3.openFlyout(anchor, html2`<div><h4>Scene, and its presets</h4>${fittingFirst(clipScenes(show2.state), target).map(row2)}</div>`);
   if (!flyout || x === void 0) return;
   flyout.element.style.left = `${Math.max(MARGIN2, Math.min(innerWidth - flyout.element.offsetWidth - MARGIN2, x))}px`;
 }
@@ -8249,8 +8481,8 @@ var StripTransport = class {
   /** The time goes on between two states. */
   tick() {
     const { show: show2, player } = this.#editor;
-    const shown2 = this.#shown;
-    if (shown2 && show2.state.show.selected === shown2.scene && player.stateOf(shown2.scene)?.playing) shown2.sync();
+    const shown3 = this.#shown;
+    if (shown3 && show2.state.show.selected === shown3.scene && player.stateOf(shown3.scene)?.playing) shown3.sync();
   }
 };
 
@@ -8397,7 +8629,8 @@ var extensions = [
   awake,
   arrange,
   timeline,
-  routing
+  routing,
+  showSetup
 ];
 
 // src/hosts/actions/actions.ts
@@ -8471,17 +8704,17 @@ function colorControl(param, target, { extras, openPicker }) {
 
 // src/hosts/controls/button-controls.ts
 function switchControl(param, target, extras) {
-  let shown2 = false;
+  let shown3 = false;
   const show2 = (on) => {
-    shown2 = on;
+    shown3 = on;
     button2.classList.toggle("toggle--on", on);
     button2.setAttribute("aria-pressed", String(on));
     button2.textContent = on ? "on" : "off";
   };
   const flip = () => {
     if (target.isMoved(param)) return;
-    show2(!shown2);
-    target.set(param, shown2);
+    show2(!shown3);
+    target.set(param, shown3);
   };
   const button2 = html2`<button class="toggle control__button" onclick=${flip}></button>`;
   return { element: controlBox(param, button2, { extras }), param, fader: null, sync: () => show2(!!target.valueOf(param)) };

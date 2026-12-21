@@ -80,6 +80,7 @@ laterna --help                      # all flags (put the show folder first)
 ### The control page
 
 - **On an iPad:** Safari, Share, *Add to Home Screen*. It then opens without Safari's bars, with the PIN.
+  The address as a QR code: **Setup › Show**, *Pair a tablet*. On the Mac itself: **Open UI** (⌘O) in the program's menu.
 - **The top bar:** Laterna's sign (the menu), the screens **Live**, **Timelines** and **Setup** (with **Scenes**, **Routing** and **Show** under it), the **ME** button (every ME's program and preview, how
   it plays), sound and tempo. A small chevron on a button means: a tap opens its settings, and changes nothing yet.
 - **What is wrong now** (a failed output, a crashed patch, no sound) shows red at the right of the top bar; a tap shows all of it and what helps.
@@ -98,6 +99,9 @@ laterna --help                      # all flags (put the show folder first)
   own colours and presets stay, and come back when it is switched off. Keys have their own colours always.
 - **Setup › Scenes** shows every bank of the ME at once: drag patches into place, name banks, show or hide buttons. The selected patch's restart on take, frame rate and resolution
   show under the grid; its **⚙** changes them.
+- **Setup › Show** has what holds for the whole show: its frame rate; its folders of scenes (add one, take one out, while it plays: what is on air
+  goes on, nothing on the disk is deleted); where its files are; **another show** (asks first: the switcher starts again with it, every output is black for some
+  seconds; if it does not start, this one comes back); and the QR code for a tablet.
 - A show started again has its last program, preview and SEL patch (program is **on air at once**; keys and FTB are off).
   `--fresh` starts black.
 - **The menu** also shows each ME's last minute as two sparklines: **dropped frames** (smooth: none in the last 10 seconds; and why the
