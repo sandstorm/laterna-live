@@ -2,7 +2,8 @@
 
 use std::sync::Arc;
 
-use laterna_core::api::command::{InternalCommand, MeCommand, MeId, SceneId, ShowCommand, SceneCommand};
+use laterna_core::api::command::{InternalCommand, MeCommand, MeId, SceneId, ShowCommand, SceneCommand, TimelineCommand};
+use laterna_core::ports::SourceKind;
 use laterna_core::show::config::MeName;
 use laterna_core::show::palette::{KeepsColors, Palette};
 use laterna_core::show::settings::EditorReload;
@@ -85,11 +86,35 @@ impl Desk {
         }
     }
 
+    pub(super) fn timeline_command(&mut self, id: SceneId, command: TimelineCommand) {
+        // (what a command before this one brought on air counts)
+        self.lock_timelines();
+        if let Err(e) = self.timelines.command(&id, command, self.clock.clock().seconds()) {
+            log::warn!("timeline {}: {}", id.as_str(), e);
+        }
+    }
+
+    /// The show's timelines as the catalog has them now.
+    pub(super) fn find_timelines(&mut self) {
+        let (scenes, loader) = (self.show.catalog.scenes(), self.show.sources.loader());
+        let timelines = scenes.iter().filter(|scene| loader.kind(&scene.file) == SourceKind::Timeline);
+        self.timelines.set_scenes(timelines.map(|scene| (SceneId(scene.id.clone()), scene.file.clone())));
+    }
+
+    /// The timelines on air are locked, from the moment they get there.
+    pub(super) fn lock_timelines(&mut self) {
+        let views: Vec<_> = self.running_mes().map(|me| me.view()).collect();
+        self.timelines.set_on_air(|scene| views.iter().any(|view| view.shows(scene)));
+    }
+
     pub(super) fn show_command(&mut self, command: ShowCommand) {
         let show = self.show.clone();
         match command {
             ShowCommand::Rescan => match show.catalog.rescan() {
-                Ok(count) => log::info!("rescan: {} scenes", count),
+                Ok(count) => {
+                    log::info!("rescan: {} scenes", count);
+                    self.find_timelines();
+                }
                 Err(e) => log::warn!("rescan: {}", e),
             },
             ShowCommand::SetArrangement { arrangement } => show.state.set_arrangement(arrangement),

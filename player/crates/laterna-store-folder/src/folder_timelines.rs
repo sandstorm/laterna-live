@@ -1,0 +1,86 @@
+//! `FolderTimelines`: laterna-core's `TimelineStore` with a `timeline.json` in each timeline's folder.
+
+use std::path::Path;
+
+use laterna_core::ports::TimelineStore;
+use laterna_core::show::timeline::Timeline;
+use serde_json::Value;
+
+use crate::delayed_writer::DelayedWriter;
+
+/// The timelines' files, by their paths.
+pub struct FolderTimelines {
+    writer: DelayedWriter<Timeline>,
+}
+
+impl FolderTimelines {
+    #[allow(clippy::new_without_default)] // (it starts a thread)
+    pub fn new() -> FolderTimelines {
+        FolderTimelines { writer: DelayedWriter::start("timelines", Timeline::to_json) }
+    }
+}
+
+impl TimelineStore for FolderTimelines {
+    /// An empty file, or `{}`, is an empty timeline: one can be made by hand.
+    fn load(&self, file: &Path) -> Result<Timeline, String> {
+        let text = std::fs::read_to_string(file).map_err(|e| format!("{}: {}", file.display(), e))?;
+        if text.trim().is_empty() {
+            return Ok(Timeline::default());
+        }
+        let json: Value = serde_json::from_str(&text).map_err(|e| format!("{}: {}", file.display(), e))?;
+        if json.as_object().is_some_and(|fields| fields.is_empty()) {
+            return Ok(Timeline::default());
+        }
+        Timeline::from_json(&json).map_err(|e| format!("{}: {}", file.display(), e))
+    }
+
+    fn save(&self, file: &Path, timeline: &Timeline) {
+        self.writer.save(file.to_path_buf(), timeline.clone());
+    }
+
+    fn flush(&self) {
+        self.writer.flush();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use laterna_core::show::timeline::TimelineEdit;
+    use serde_json::json;
+
+    fn with_clip(start: f64) -> Timeline {
+        let edits: Vec<TimelineEdit> = serde_json::from_value(json!([{"do": "putClip", "target": {"me": "A"}, "clip": {"id": 1, "start": start, "length": 8, "scene": "g/a"}}])).unwrap();
+        Timeline::default().edited(edits)
+    }
+
+    #[test]
+    fn two_timelines_kept() {
+        let root = tempfile::tempdir().unwrap();
+        let (a, b) = (root.path().join("a.json"), root.path().join("b.json"));
+        let store = FolderTimelines::new();
+        store.save(&a, &with_clip(0.0));
+        store.save(&b, &with_clip(1.0));
+        store.save(&a, &with_clip(2.0));
+        store.flush();
+        assert_eq!((store.load(&a), store.load(&b)), (Ok(with_clip(2.0)), Ok(with_clip(1.0))));
+        store.save(&b, &with_clip(3.0));
+        drop(store);
+        assert_eq!(FolderTimelines::new().load(&b), Ok(with_clip(3.0)), "dropping it writes what is left");
+    }
+
+    #[test]
+    fn empty_and_broken_files() {
+        let root = tempfile::tempdir().unwrap();
+        let file = root.path().join("timeline.json");
+        let store = FolderTimelines::new();
+        let load = |text: &str| {
+            std::fs::write(&file, text).unwrap();
+            store.load(&file)
+        };
+        assert_eq!((load(""), load("{}")), (Ok(Timeline::default()), Ok(Timeline::default())));
+        assert!(load("{\"version\": 1, ").unwrap_err().contains("timeline.json"));
+        assert!(load("{\"version\": 9}").unwrap_err().contains("version 9"));
+        assert!(store.load(&root.path().join("none.json")).is_err());
+    }
+}

@@ -18,7 +18,7 @@ pub fn open(root: PathBuf, groups: Vec<Group>, auto_restart_all: AutoRestart, en
     let catalog = Catalog::new(root.clone(), groups, Box::new(|root: &Path, groups: &[Group]| laterna_store_folder::scan(root, groups, crate::source_kinds::source_file)))?;
     if catalog.scenes().is_empty() {
         let folders: Vec<String> = catalog.groups().iter().map(|g| g.folder.display().to_string()).collect();
-        return Err(format!("{}: no subfolders with a patch.json, image.glsl or *.fs", folders.join(", ")));
+        return Err(format!("{}: no subfolders with a patch.json, image.glsl, timeline.json or *.fs", folders.join(", ")));
     }
     let store = FolderStore::open(root);
     Show::with(catalog, Box::new(store), Arc::new(SourceKinds::new(env)), auto_restart_all)

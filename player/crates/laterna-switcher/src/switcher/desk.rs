@@ -1,5 +1,5 @@
 //! The command loop's side (`Desk`): everything it carries out commands on, in parts (`MeSlot`, `ShowClock`,
-//! `OperatorSettings`, `Watchdog`), and its rounds.
+//! `Timelines`, `OperatorSettings`, `Watchdog`), and its rounds.
 
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
@@ -21,6 +21,7 @@ use super::operator::OperatorSettings;
 use super::routing::Routing;
 use super::show_clock::ShowClock;
 use super::switcher::Shared;
+use super::timelines::Timelines;
 use super::watchdog::Watchdog;
 
 /// How often the snapshot is published at least (the control surfaces' pace).
@@ -40,6 +41,8 @@ pub(super) struct Desk {
     pub(super) mes: Vec<MeSlot>,
     /// The show clock: its frame rate, who advances it.
     pub(super) clock: ShowClock,
+    /// The show's timelines: what is in them, where they are, their locks.
+    pub(super) timelines: Timelines,
     /// The routes in effect and the MEs' command channels, shared with the threads that apply routings and run the
     /// DeckLink setup. Made anew when an ME starts again.
     pub(super) routing: Arc<Routing>,
@@ -86,6 +89,7 @@ impl Desk {
                 self.set_show_frame_rate(fps);
             }
             self.measure_step();
+            self.lock_timelines();
             self.wait_for_colors();
             self.keep_on_air();
             // shader folders reload like a save in the editor
@@ -130,6 +134,7 @@ impl Desk {
     pub(super) fn close(&mut self) {
         self.watchdog.stop();
         self.show.state.flush();
+        self.timelines.flush();
         log::info!("quitting: closing the outputs");
         self.mes.clear();
         log::info!("outputs closed");
@@ -140,6 +145,7 @@ impl Desk {
         match command {
             Command::Me(MeId(me), command) => self.me_command(me, command),
             Command::Scene(id, command) => self.values(id, command),
+            Command::Timeline(id, command) => self.timeline_command(id, command),
             Command::Outputs(command) => self.outputs_command(command),
             Command::Show(command) => self.show_command(command),
         }

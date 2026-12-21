@@ -9,7 +9,7 @@ use laterna_base_gl::OffscreenGlContext;
 use laterna_source::{Param, Source};
 use serde::Serialize;
 
-/// What a scene's source is. As JSON: "cables", "isf", "shadertoy".
+/// What a scene's source is. As JSON: "cables", "isf", "shadertoy", "timeline".
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(rename_all = "camelCase"))]
@@ -21,6 +21,8 @@ pub enum SourceKind {
     Isf,
     /// Shadertoy code
     Shadertoy,
+    /// a timeline of other scenes (`show::timeline`): the switcher plays it, no loader loads it
+    Timeline,
 }
 
 pub trait SourceLoader: Send + Sync {

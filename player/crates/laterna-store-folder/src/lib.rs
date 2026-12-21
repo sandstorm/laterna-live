@@ -1,14 +1,18 @@
 //! A show as a folder: `show.json` read, checked and partly written back (`ShowJson`), the scenes found in the group
-//! folders (`scan`), the show's state kept in `<show>/state.json` (`FolderStore`). The only place that knows these
+//! folders (`scan`), the show's state kept in `<show>/state.json` (`FolderStore`), its timelines in
+//! `<group>/<name>/timeline.json` (`FolderTimelines`). The only place that knows these
 //! file names; every file is written whole (`write_json`), so no reader ever sees half of one.
 
+mod delayed_writer;
 mod folder_store;
+mod folder_timelines;
 mod scan;
 mod show_json;
 mod state_file;
 mod write_json;
 
 pub use folder_store::FolderStore;
+pub use folder_timelines::FolderTimelines;
 pub use scan::scan;
 pub use show_json::ShowJson;
 pub use write_json::write_json;

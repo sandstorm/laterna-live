@@ -87,6 +87,11 @@ impl Clock {
         s.tick
     }
 
+    /// The show's time now, in seconds: the last tick's.
+    pub fn seconds(&self) -> f64 {
+        self.state.lock().tick.seconds()
+    }
+
     pub fn now(&self) -> u64 {
         self.state.lock().tick.n
     }

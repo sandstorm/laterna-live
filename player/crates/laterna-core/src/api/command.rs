@@ -16,6 +16,7 @@ use crate::show::brightness::Brightness;
 use crate::show::color_wheel::Harmony;
 use crate::show::config::{DisplayId, MeName};
 use crate::show::state::{Animation, Arrangement, SceneLook, SoundSettings};
+use crate::show::timeline::TimelineEdit;
 
 /// A scene by its id: its folder below the show root (`Scene::id`). As JSON: the id as text.
 #[derive(Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Debug, Serialize, Deserialize)]
@@ -122,6 +123,8 @@ impl TempoScale {
 pub enum Command {
     Me(MeId, MeCommand),
     Scene(SceneId, SceneCommand),
+    /// the timeline that is this scene
+    Timeline(SceneId, TimelineCommand),
     Outputs(OutputCommand),
     Show(ShowCommand),
 }
@@ -324,6 +327,24 @@ pub enum WizardRequest {
     /// the answer to question `n`
     Answer { n: u64, answer: WizardAnswer },
     Cancel,
+}
+
+/// What a timeline does: it plays with the show clock from `Play` to `Stop`, on air or not; a cut neither starts nor
+/// stops it. On program it is locked: edits are refused, from every surface, until it is unlocked.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+#[serde(tag = "do", rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub enum TimelineCommand {
+    /// from where it stands
+    Play,
+    /// stands where it is
+    Stop,
+    /// to `at` seconds from its start, playing or standing as before
+    Seek { at: f64 },
+    /// unlocked (false): edits go on air at once, until it leaves program or is locked again
+    Lock { locked: bool },
+    /// changes made together: all of them, or none if one is refused
+    Edit { edits: Vec<TimelineEdit> },
 }
 
 /// The show as a whole.

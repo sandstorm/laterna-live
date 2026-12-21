@@ -1,5 +1,6 @@
 //! What a show folder can hold and how it becomes a source: a cables patch (`patch.json`), an ISF shader
-//! (`<name>.fs`) or Shadertoy code (`image.glsl`). Used by the switcher's source threads and by laterna-render (which
+//! (`<name>.fs`) or Shadertoy code (`image.glsl`); or a timeline of other scenes (`timeline.json`), which the switcher
+//! plays itself. Used by the switcher's source threads and by laterna-render (which
 //! includes this file).
 
 use laterna_source_cables::Patch;
@@ -19,21 +20,24 @@ pub enum Kind {
     Isf,
     /// Shadertoy code (`image.glsl`)
     Shadertoy,
+    /// a timeline (`timeline.json`)
+    Timeline,
 }
 
 impl Kind {
     pub fn of(file: &std::path::Path) -> Kind {
         match file.file_name().and_then(|n| n.to_str()) {
             Some("image.glsl") => Kind::Shadertoy,
+            Some("timeline.json") => Kind::Timeline,
             Some(n) if n.ends_with(".fs") => Kind::Isf,
             _ => Kind::Cables,
         }
     }
 }
 
-/// The file a folder shows: its `patch.json`, else `image.glsl`, else its first `*.fs` (by name).
+/// The file a folder shows: its `patch.json`, else `image.glsl`, else `timeline.json`, else its first `*.fs` (by name).
 pub fn source_file(dir: &std::path::Path) -> Option<std::path::PathBuf> {
-    for n in ["patch.json", "image.glsl"] {
+    for n in ["patch.json", "image.glsl", "timeline.json"] {
         if dir.join(n).is_file() {
             return Some(dir.join(n));
         }
@@ -43,10 +47,10 @@ pub fn source_file(dir: &std::path::Path) -> Option<std::path::PathBuf> {
     fs.into_iter().next()
 }
 
-/// When the source last changed: a cables patch's file; a shader's newest file in its folder (its .vs, pictures).
+/// When the source last changed: a cables patch's or a timeline's file; a shader's newest file in its folder (its .vs, pictures).
 pub fn stamp(file: &std::path::Path) -> Option<std::time::SystemTime> {
     let mtime = |p: &std::path::Path| std::fs::metadata(p).and_then(|m| m.modified()).ok();
-    if Kind::of(file) == Kind::Cables {
+    if matches!(Kind::of(file), Kind::Cables | Kind::Timeline) {
         return mtime(file);
     }
     let dir = file.parent()?;
@@ -60,5 +64,6 @@ pub fn open(ctx: &OffscreenGlContext, file: &str, env: Env) -> Result<Box<dyn So
         Kind::Cables => Box::new(Patch::load(ctx, file, None, CLOCK_BASE, env)?.0),
         Kind::Isf => Box::new(laterna_source_isf::Isf::load(ctx, path, env)?),
         Kind::Shadertoy => Box::new(laterna_source_shadertoy::load(ctx, path, env)?),
+        Kind::Timeline => return Err("a timeline: not shown yet".into()),
     })
 }

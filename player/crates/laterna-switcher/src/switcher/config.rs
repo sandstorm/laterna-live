@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use laterna_base_gl::ShareGroup;
-use laterna_core::ports::{ConfigStore, OutputFactory, Windows};
+use laterna_core::ports::{ConfigStore, OutputFactory, TimelineStore, Windows};
 use laterna_core::show::automix::Automix;
 use laterna_core::show::config::{MeName, MeSpec, OutputWindow, Reference};
 use laterna_core::show::settings::{AlwaysOnTop, EditorReload, Startup, TransitionRate, WindowMode};
@@ -43,6 +43,8 @@ pub struct Ports {
     pub outputs: Arc<dyn OutputFactory>,
     /// where the routing, the frame rate and the MEs are saved (None: changes last until the end)
     pub config: Option<Arc<dyn ConfigStore>>,
+    /// where the show's timelines are kept
+    pub timelines: Arc<dyn TimelineStore>,
     pub windows: Arc<dyn Windows>,
     /// the DeckLink setup (None: there is none)
     pub wizard: Option<Wizard>,

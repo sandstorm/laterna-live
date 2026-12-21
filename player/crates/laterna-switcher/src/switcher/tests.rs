@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use laterna_base_gl::{self as gl, OffscreenGlContext};
-use laterna_core::api::command::{BankId, Command, DskCommand, DskId, MeCommand, MeEdit, MeId, OutputCommand, PresetSlot, RouteRequest, SceneId, WizardRequest, ShowCommand, SceneCommand};
+use laterna_core::api::command::{BankId, Command, DskCommand, DskId, MeCommand, MeEdit, MeId, OutputCommand, PresetSlot, RouteRequest, SceneId, WizardRequest, ShowCommand, SceneCommand, TimelineCommand};
 use laterna_core::api::answer::{Answered, RequestId};
 use laterna_core::api::handle::SwitcherHandle;
 use laterna_core::api::snapshot::Snapshot;
@@ -14,13 +14,13 @@ use laterna_core::show::config::{MeConfig, MeName, MeSpec, ShowConfig};
 use laterna_core::show::palette::KeepsColors;
 use laterna_core::show::route::Route;
 use laterna_core::show::settings::{AlwaysOnTop, EditorReload, Startup, TransitionRate, WindowMode};
-use laterna_core::testing::MemoryConfig;
+use laterna_core::testing::{MemoryConfig, MemoryTimelines};
 use laterna_source::ParamValue;
 use serde_json::json;
 
 use crate::clock::FrameRate;
 use crate::show::Show;
-use crate::testing::{pair_show, read_pixel, recording_outputs, test_show};
+use crate::testing::{pair_show, read_pixel, recording_outputs, test_show, timeline_show};
 use super::{Config, Ending, Ports, Switcher};
 
 fn me(name: &str) -> MeSpec {
@@ -41,7 +41,7 @@ fn start(gl: &OffscreenGlContext) -> (Switcher, Arc<MemoryConfig>) {
 fn start_show(gl: &OffscreenGlContext, show: Show, mes: Vec<MeSpec>) -> (Switcher, Arc<MemoryConfig>) {
     let saved = Arc::new(MemoryConfig::new(ShowConfig { mes: mes.clone(), groups: show.catalog.groups().to_vec(), frame_rate: None, reference: None, always_on_top: None, keep_display_mode: false }));
     let config = Config { mes, reference: None, frame_rate: FrameRate::per_second(30), vsync: false, transition_rate: TransitionRate::from_secs(0.2), automix: None, startup: Startup::Fresh, editor_reload: EditorReload::PreviewOnly, always_on_top: AlwaysOnTop(false), window_mode: WindowMode::Headless, measure: None };
-    let ports = Ports { outputs: Arc::new(recording_outputs), config: Some(saved.clone()), windows: Arc::new(NoWindows), wizard: None, log: |_| vec![], gl: gl.share_group() };
+    let ports = Ports { outputs: Arc::new(recording_outputs), config: Some(saved.clone()), timelines: Arc::new(MemoryTimelines::default()), windows: Arc::new(NoWindows), wizard: None, log: |_| vec![], gl: gl.share_group() };
     (Switcher::start(config, show, ports).unwrap(), saved)
 }
 
@@ -126,6 +126,42 @@ fn values_and_presets() {
     until(&h, "set again", |s| level(s) == Some(ParamValue::Float(0.9)));
     h.send(Command::Scene(glow.clone(), SceneCommand::RecallPreset { slot: PresetSlot(1) }));
     until(&h, "recalled", |s| level(s) == Some(ParamValue::Float(0.5)));
+}
+
+/// A timeline is edited and played by commands; cut to program it plays on, locked: edits are refused until it is
+/// unlocked, or off air again.
+#[test]
+fn a_timeline_on_air_is_locked() {
+    let _gl = gl::TEST_LOCK.lock();
+    let gl = OffscreenGlContext::new(16, 16).unwrap();
+    let (sw, _) = start_show(&gl, timeline_show(), vec![me("A")]);
+    let h = sw.handle();
+    let send = |command| h.send(Command::Timeline(id("02-timeline"), command));
+    let clip = |n: u32| {
+        let edits = json!([{"do": "putClip", "target": {"me": "A"}, "clip": {"id": n, "start": n * 10, "length": 5, "scene": "video/01-red"}}]);
+        send(TimelineCommand::Edit { edits: serde_json::from_value(edits).unwrap() })
+    };
+    let clips = |s: &Snapshot| s.timelines[0].timeline.tracks.first().map_or(0, |track| track.clips.len());
+    clip(1);
+    until(&h, "edited", |s| s.timelines.len() == 1 && clips(s) == 1);
+    send(TimelineCommand::Seek { at: 60.0 });
+    send(TimelineCommand::Play);
+    until(&h, "plays", |s| s.timelines[0].playing && s.timelines[0].position > 60.1);
+    assert!(!h.snapshot().timelines[0].locked, "off air");
+    let to_program = |scene| {
+        h.send(Command::Me(MeId(0), MeCommand::Program { scene: id(scene) }));
+        until(&h, "on program", |s| rows(s).0 == Some(format!("video/{}", scene)));
+    };
+    to_program("02-timeline");
+    until(&h, "locked", |s| s.timelines[0].on_air && s.timelines[0].locked);
+    clip(2);
+    send(TimelineCommand::Lock { locked: false });
+    clip(3);
+    until(&h, "unlocked", |s| !s.timelines[0].locked && s.timelines[0].revision == 2);
+    assert_eq!(clips(&h.snapshot()), 2, "the one while it was locked is not there");
+    to_program("01-red");
+    until(&h, "off air", |s| !s.timelines[0].on_air);
+    assert!(h.snapshot().timelines[0].playing, "a cut does not stop it");
 }
 
 /// Another number of MEs is saved, and the switcher asks to start again with them; the show's frame rate is the

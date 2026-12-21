@@ -4,12 +4,13 @@
 //!   {"me": 0, "do": "cue", "scene": "led/x"}                          an ME          MeCommand
 //!   {"me": 0, "dsk": 1, "do": "arm", "scene": "lt/a", "armed": true}  one of its DSKs DskCommand
 //!   {"scene": "led/x", "do": "setValue", "name": "speed", "value": 0.5}  a scene     SceneCommand
+//!   {"timeline": "shows/a", "do": "seek", "at": 60.0}                a timeline  TimelineCommand
 //!   {"do": "showWindow", "me": 0, "open": true, "display": null}       the outputs   OutputCommand
 //!   {"do": "tap"}                                                      the tempo     BeatCommand
 //!   {"do": "select", "scene": "led/x"}                                 the show      ShowCommand
 //! ```
 //!
-//! Each family is an enum tagged by "do"; a name belongs to one family only (the DSK's, picked by "dsk", aside), so
+//! Each family is an enum tagged by "do"; a name belongs to one family only (the DSK's and the timeline's, picked by "dsk" and "timeline", aside), so
 //! "do" says which family reads the rest.
 
 use serde::de::{DeserializeOwned, Error as _};
@@ -25,6 +26,7 @@ impl Serialize for Command {
             Command::Me(me, MeCommand::Dsk { dsk, command }) => with_target(&[("me", json!(me)), ("dsk", json!(dsk))], command),
             Command::Me(me, command) => with_target(&[("me", json!(me))], command),
             Command::Scene(scene, command) => with_target(&[("scene", json!(scene))], command),
+            Command::Timeline(scene, command) => with_target(&[("timeline", json!(scene))], command),
             Command::Outputs(command) => with_target(&[], command),
             Command::Show(ShowCommand::Beat(command)) => with_target(&[], command),
             Command::Show(command) => with_target(&[], command),
@@ -47,6 +49,10 @@ impl<'de> Deserialize<'de> for Command {
         if v.get("dsk").is_some() {
             let command = serde_json::from_value(v.clone()).map_err(wrong)?;
             return Ok(Command::Me(target(&v, "me")?, MeCommand::Dsk { dsk: target(&v, "dsk")?, command }));
+        }
+        if v.get("timeline").is_some() {
+            let command = serde_json::from_value(v.clone()).map_err(wrong)?;
+            return Ok(Command::Timeline(target(&v, "timeline")?, command));
         }
         if let Some(command) = family::<MeCommand>(&v) {
             return Ok(Command::Me(target(&v, "me")?, command.map_err(wrong)?));
@@ -85,7 +91,7 @@ fn family<T: DeserializeOwned>(v: &Value) -> Option<Result<T, serde_json::Error>
 }
 
 #[cfg(feature = "ts")]
-use crate::api::command::{DskCommand, DskId, MeId, SceneCommand, SceneId};
+use crate::api::command::{DskCommand, DskId, MeId, SceneCommand, SceneId, TimelineCommand};
 
 /// The TypeScript type of `Command`'s JSON (only for the bindings).
 #[cfg(feature = "ts")]
@@ -107,6 +113,11 @@ pub enum CommandJson {
         scene: SceneId,
         #[ts(flatten)]
         command: SceneCommand,
+    },
+    Timeline {
+        timeline: SceneId,
+        #[ts(flatten)]
+        command: TimelineCommand,
     },
     Outputs(OutputCommand),
     Beat(BeatCommand),

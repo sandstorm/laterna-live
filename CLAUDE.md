@@ -119,18 +119,18 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
   - `core`: `laterna-core`, the centre, the show as data and its ports (no threads of its own, no GL calls, no
     files, sockets, devices or windows): `show/` (`config::ShowConfig`, `catalog::Catalog` of `Scene`s,
     `state::ShowState` of parts (`Arrangement`, `SceneLook`, `SceneControls`, `MeOnAir`) with its JSON, state.json v4 (control values typed: `ParamValue`, `Animation`) and `state::State` that owns it while the show runs, `banks`, `route`, `hue`,
-    `costs`, `timeline::Timeline`: songs and tracks of clips, what they show at a moment; not played yet), `api/` (`command::Command` in, scenes by `SceneId`, its JSON in `command_json` (`{"me": 0, "do": "cue", "scene": …}`); `InternalCommand`: what only the show's own parts send; `snapshot::Snapshot` out with its plain views
+    `costs`, `timeline::Timeline`: songs and tracks of clips, what they show at a moment; no picture yet), `api/` (`command::Command` in, scenes by `SceneId`, its JSON in `command_json` (`{"me": 0, "do": "cue", "scene": …}`); `InternalCommand`: what only the show's own parts send; `snapshot::Snapshot` out with its plain views
     (`me_view::MeView`, `BeatView`, …); `answer`: a command that has an answer carries a `RequestId`, its answer comes out in
     `Snapshot::answers`, the latest per kind; `wizard`: the DeckLink setup's question in the snapshot, `WizardView`;
     `handle::SwitcherHandle`: send never blocks, the snapshot is swapped whole; no reply channels), `ports/`
     (`SourceLoader`: scenes to `Source`; `OutputFactory` + `Output`, `OutputError`: retry, reopen, give up;
-    `retire_on_thread`; `DisplayRefreshes`; `Store`: the state; `ConfigStore`: show.json; `Windows`: output windows,
-    answered by `InternalCommand::WindowShown` / `Displays`), `testing/` (`MemoryStore`, `MemoryConfig`,
+    `retire_on_thread`; `DisplayRefreshes`; `Store`: the state; `TimelineStore`: the timelines; `ConfigStore`: show.json; `Windows`: output windows,
+    answered by `InternalCommand::WindowShown` / `Displays`), `testing/` (`MemoryStore`, `MemoryTimelines`, `MemoryConfig`,
     `capture_log`). `laterna_core::FrameRate` is laterna-algo-frametime's. It uses laterna-base-gl only for the types in
     the ports' signatures;
     `laterna-switcher` (core + base + algo), the engine that plays a show: `switcher/` (`Switcher::start(Config,
     Show, Ports)`; `desk`: the one thread that carries out every `Command` and publishes the `Snapshot`, its parts `me_slot` (`MeSlot`:
-    an ME, its frame rate, its output window), `show_clock` (`ShowClock`), `operator` (`OperatorSettings`); `commands`,
+    an ME, its frame rate, its output window), `show_clock` (`ShowClock`), `timelines` (`Timelines`: the valid version of each, its position on the show clock, locked while on program), `operator` (`OperatorSettings`); `commands`,
     `outputs`, `mes`, `publish`; `routing`, `setup/` (the DeckLink wizard's run), `measure/` (`run`, `table`), `watchdog` (`Watchdog`: the
     loop's rounds, the main thread's frames, `WatchdogThread`)), `show/`
     (`Show`: catalog, state, sources, costs, `controls/`, `beat/`), `clock` (the show clock), `source/` (a scene on
@@ -141,9 +141,9 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
     off, the backgrounds it had last)), `render/` (`mixer/`, `multiview`: the
     multiview picture from the frame rings and the snapshot, gpu_timer, `identify/` (`picture`)), `timing`, `testing/`
     (`sources`: a `TestLoader`: red, a control, a crash, a hang; `show`: a show of it; `outputs`: recording outputs);
-  - `store` (adapter, implements `Store` and `ConfigStore`, depends only on laterna-core): `-store-folder` (`show_json/`:
+  - `store` (adapter, implements `Store`, `TimelineStore` and `ConfigStore`, depends only on laterna-core): `-store-folder` (`show_json/`:
     `ShowJson`, `parse`, `write`, `edit_mes`, `startable`; `scan`: the scenes; `folder_store` + `state_file`:
-    `<show>/state.json`, written on its own thread by `write_json`, in one step);
+    `<show>/state.json`; `folder_timelines`: `<group>/<name>/timeline.json`; both written on a thread of their own (`delayed_writer`) by `write_json`, in one step);
   - `io` (adapters, implement `Output`, depend only on laterna-core + base): `-io-decklink` (shim, vendored SDK headers, the
     wizard's logic), `-io-syphon` (`ffi.rs`: the shim; `server`, `client`, `bound_surface`; vendored Syphon core). The binary's features `decklink` / `syphon` turn them on.
   - `control` (adapters, send `Command`s and read the `Snapshot`, depend only on laterna-core + base / algo, never on

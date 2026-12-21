@@ -1,5 +1,7 @@
 //! The ports where a show is kept: `Store` for its state between runs (`testing::MemoryStore` keeps it in memory),
-//! `ConfigStore` for its configuration (MEs, groups, routing, frame rate).
+//! `TimelineStore` for its timelines (`testing::MemoryTimelines`), `ConfigStore` for its configuration (MEs, groups, routing, frame rate).
+
+use std::path::Path;
 
 use laterna_algo_frametime::FrameRate;
 use serde_json::{Map, Value};
@@ -7,12 +9,22 @@ use serde_json::{Map, Value};
 use crate::show::config::{MeName, ShowConfig, ShowMes};
 use crate::show::route::Route;
 use crate::show::state::ShowState;
+use crate::show::timeline::Timeline;
 
 pub trait Store: Send + Sync {
     /// The state as last kept (nothing kept yet: the default).
     fn load(&self) -> Result<ShowState, String>;
     /// Keeps `state`. Returns at once: the writing happens elsewhere, later, never in the caller's frame.
     fn save(&self, state: &ShowState);
+    /// Returns once everything given to `save` is kept (quitting).
+    fn flush(&self) {}
+}
+
+/// The show's timelines, each in the file its scene shows (`Scene::file`).
+pub trait TimelineStore: Send + Sync {
+    fn load(&self, file: &Path) -> Result<Timeline, String>;
+    /// Keeps `timeline` as `file`. Returns at once, as `Store::save` does.
+    fn save(&self, file: &Path, timeline: &Timeline);
     /// Returns once everything given to `save` is kept (quitting).
     fn flush(&self) {}
 }

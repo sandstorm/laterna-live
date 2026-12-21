@@ -66,6 +66,13 @@ impl MeView {
         (self.loading.is_empty() && on_air != OnAir::default()).then_some(on_air)
     }
 
+    /// Whether `scene` can be seen on this ME's outputs: on program, coming there with a transition, or on a DSK.
+    pub fn shows(&self, scene: &SceneId) -> bool {
+        let program = self.program.as_ref().is_some_and(|program| program.scene == *scene);
+        let coming = self.transition_position.is_some() && self.preview.as_ref().is_some_and(|preview| preview.scene == *scene);
+        program || coming || self.dsks.iter().any(|dsk| dsk.shows() && dsk.source.as_ref() == Some(scene))
+    }
+
     /// What the scene on air and this ME use of a frame (None: not measured yet). `cost`: the scene's; `cap`: its
     /// frame rate cap (0: none); `gpu`: the part of the GPU's time that everything running takes.
     pub fn load(&self, cost: &Cost, cap: f32, gpu: f32) -> Option<Load> {
@@ -182,6 +189,18 @@ impl DskView {
 mod tests {
     use super::*;
     use laterna_algo_frametime::{Times, STAGES};
+
+    #[test]
+    fn what_can_be_seen() {
+        let preview = Some(OnPreview { scene: "g/a".into(), render_time: Duration::ZERO, held: false });
+        let view = MeView { preview, ..Default::default() };
+        assert!(!view.shows(&"g/a".into()), "only on preview");
+        assert!(MeView { transition_position: Some(0.0), ..view }.shows(&"g/a".into()), "an AUTO running");
+        let program = Some(OnProgram { scene: "g/a".into(), render_time: Duration::ZERO });
+        assert!(MeView { program, ..Default::default() }.shows(&"g/a".into()));
+        let dsk = |on_air| MeView { dsks: vec![DskView { source: Some("g/a".into()), on_air, ..Default::default() }], ..Default::default() };
+        assert_eq!([dsk(true).shows(&"g/a".into()), dsk(false).shows(&"g/a".into())], [true, false]);
+    }
 
     #[test]
     fn load_of_the_scene_on_air() {

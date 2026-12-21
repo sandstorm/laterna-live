@@ -14,6 +14,7 @@ pub use laterna_source::{Param, ParamKind, ParamValue};
 use crate::api::answer::Answers;
 use crate::api::command::{BankId, MeId, SurfaceView};
 use crate::api::me_view::MeView;
+use crate::api::timeline_view::TimelineView;
 use crate::api::wizard::WizardView;
 use crate::ports::SourceKind;
 use crate::show::catalog::Scene;
@@ -36,6 +37,8 @@ pub struct Snapshot {
     /// what the MEs read in every frame (frame rate caps, render scales, restart on take)
     pub per_frame: Arc<PerFrame>,
     pub beat: BeatView,
+    /// the scenes that are timelines
+    pub timelines: Vec<TimelineView>,
     /// the last lines of the log
     pub log: Vec<String>,
     /// a scene saved in the editor reloads on preview only, or on program too

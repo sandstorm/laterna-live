@@ -16,6 +16,7 @@ mod routing;
 pub mod setup;
 mod show_clock;
 mod switcher;
+mod timelines;
 mod watchdog;
 #[cfg(test)]
 mod tests;

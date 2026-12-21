@@ -30,6 +30,9 @@ pub fn times() -> Vec<f64> {
     std::mem::take(&mut *TIMES_SEEN.lock())
 }
 
+/// A timeline (in its place: red).
+pub const TIMELINE: &str = "timeline.json";
+
 /// Loads the test sources by file name (a scene's file is `<its folder>/<source>`); a folder found by `find` shows RED.
 pub struct TestLoader;
 
@@ -37,8 +40,8 @@ impl SourceLoader for TestLoader {
     fn find(&self, dir: &Path) -> Option<PathBuf> {
         Some(dir.join(RED))
     }
-    fn kind(&self, _file: &Path) -> SourceKind {
-        SourceKind::Cables
+    fn kind(&self, file: &Path) -> SourceKind {
+        if file.ends_with(TIMELINE) { SourceKind::Timeline } else { SourceKind::Cables }
     }
     fn stamp(&self, _file: &Path) -> Option<SystemTime> {
         None
@@ -48,7 +51,7 @@ impl SourceLoader for TestLoader {
     }
     fn load(&self, context: &OffscreenGlContext, file: &Path) -> Result<Box<dyn Source>, String> {
         Ok(match file.file_name().and_then(|name| name.to_str()).unwrap_or("") {
-            RED => Box::new(Fill { gl: context.gl, level: 1.0, params: vec![], numbers: vec![] }),
+            RED | TIMELINE => Box::new(Fill { gl: context.gl, level: 1.0, params: vec![], numbers: vec![] }),
             GLOW => Box::new(Fill { gl: context.gl, level: 0.0, params: glow_params(), numbers: vec![] }),
             PAIR => Box::new(Pair { gl: context.gl, second: [0.0, 0.5, 0.0, 1.0] }),
             CRASH => Box::new(Crash { gl: context.gl, frames: 0 }),

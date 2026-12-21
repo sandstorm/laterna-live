@@ -59,7 +59,7 @@ impl Live {
             Some(_) => port,
             None => Arc::new(NoWindows),
         };
-        let ports = switcher::Ports { outputs: opts.outputs.clone(), config: opts.config.clone(), windows, wizard: opts.wizard, log: crate::logger::last, gl: gl.share_group() };
+        let ports = switcher::Ports { outputs: opts.outputs.clone(), config: opts.config.clone(), timelines: Arc::new(laterna_store_folder::FolderTimelines::new()), windows, wizard: opts.wizard, log: crate::logger::last, gl: gl.share_group() };
         let switcher = Switcher::start(config, show, ports)?;
         let mes = switcher.mes();
         let settings = OutputWindowSettings { vsync: opts.vsync, keep_display_mode: opts.keep_display_mode };

@@ -9,6 +9,7 @@ use crate::show::color_wheel::Harmony;
 use crate::show::config::DisplayId;
 use crate::show::settings::{AlwaysOnTop, EditorReload};
 use crate::show::state::{Arrangement, SceneLook, SoundSettings};
+use crate::show::timeline::{ClipId, TimelineEdit};
 use laterna_source::ParamValue;
 
 /// `text` reads as `command`, and `command` writes the same JSON.
@@ -70,6 +71,17 @@ fn a_scene() {
     same(r#"{"scene": "led/x", "do": "randomize"}"#, scene(SceneCommand::Randomize));
     assert!(refused(r#"{"scene": "led/x", "do": "setValue", "name": "speed", "value": {"x": 1}}"#).starts_with("setValue:"));
     assert!(refused(r#"{"scene": "led/x", "do": "setAnimation", "name": "speed", "animation": {"mode": "beat"}}"#).contains("missing field `curve`"));
+}
+
+#[test]
+fn a_timeline() {
+    let timeline = |c| Command::Timeline("shows/a".into(), c);
+    same(r#"{"timeline": "shows/a", "do": "play"}"#, timeline(TimelineCommand::Play));
+    same(r#"{"timeline": "shows/a", "do": "stop"}"#, timeline(TimelineCommand::Stop));
+    same(r#"{"timeline": "shows/a", "do": "seek", "at": 60.5}"#, timeline(TimelineCommand::Seek { at: 60.5 }));
+    same(r#"{"timeline": "shows/a", "do": "lock", "locked": false}"#, timeline(TimelineCommand::Lock { locked: false }));
+    same(r#"{"timeline": "shows/a", "do": "edit", "edits": [{"do": "removeClip", "id": 7}]}"#, timeline(TimelineCommand::Edit { edits: vec![TimelineEdit::RemoveClip { id: ClipId(7) }] }));
+    assert!(refused(r#"{"timeline": "shows/a", "do": "cut"}"#).contains("unknown variant"));
 }
 
 #[test]

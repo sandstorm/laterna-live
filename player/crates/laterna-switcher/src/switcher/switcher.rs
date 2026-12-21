@@ -24,6 +24,7 @@ use super::operator::OperatorSettings;
 use super::show_clock::ShowClock;
 use super::measure::{self, Measure};
 use super::routing::Routing;
+use super::timelines::Timelines;
 use super::watchdog::Watchdog;
 
 pub struct Switcher {
@@ -70,6 +71,7 @@ impl Switcher {
         let (handle, inbox) = handle::pair();
         let main_thread_frames = Arc::new(AtomicU64::new(0));
         let operator = OperatorSettings { active_me: MeId(0), editor_reload: config.editor_reload, always_on_top: config.always_on_top, surface: Default::default(), displays: vec![] };
+        let timelines = Timelines::new(ports.timelines.clone());
         let mut desk = Desk {
             show_mes: ports.config.as_ref().and_then(|config| config.mes()),
             clock: ShowClock::new(config.frame_rate, clock, leader, clock_thread),
@@ -84,7 +86,9 @@ impl Switcher {
             published: Instant::now(),
             shared: shared.clone(),
             watchdog: Watchdog::new(main_thread_frames.clone()),
+            timelines,
         };
+        desk.find_timelines();
         desk.watch();
         desk.publish();
         let thread = std::thread::Builder::new().name("switcher".into()).spawn(move || desk.run()).map_err(|e| e.to_string())?;

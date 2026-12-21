@@ -29,6 +29,7 @@ impl SourceLoader for SourceKinds {
             Kind::Cables => SourceKind::Cables,
             Kind::Isf => SourceKind::Isf,
             Kind::Shadertoy => SourceKind::Shadertoy,
+            Kind::Timeline => SourceKind::Timeline,
         }
     }
     fn stamp(&self, file: &Path) -> Option<SystemTime> {
@@ -38,7 +39,7 @@ impl SourceLoader for SourceKinds {
         (Kind::of(file) == Kind::Isf).then(|| laterna_source_isf::file_params(file).unwrap_or_default())
     }
     fn watched(&self, file: &Path) -> bool {
-        Kind::of(file) != Kind::Cables
+        matches!(Kind::of(file), Kind::Isf | Kind::Shadertoy)
     }
     fn load(&self, ctx: &OffscreenGlContext, file: &Path) -> Result<Box<dyn Source>, String> {
         open(ctx, &file.to_string_lossy(), self.env)
