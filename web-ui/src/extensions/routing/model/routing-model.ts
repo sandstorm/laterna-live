@@ -1,11 +1,12 @@
 import { EventEmitter } from "../../../core/event-emitter/event-emitter.ts";
 import { sameJson } from "../../../core/json/json.ts";
-import type { Outputs, Reply, RoutingReply, RoutingRequest } from "../../../generated/index.ts";
+import type { Outputs, OutputWindow, Reply, RoutingReply, RoutingRequest } from "../../../generated/index.ts";
 import { titleOf } from "./outputs/names.ts";
 import { outputKey, type OutputRoute, type Source } from "./outputs/output.ts";
 import { changesOf } from "./plan/changes.ts";
-import { addOutput, changeOutput, findOutput, from, removeOutput, whyNot, withFrameRate, type Plan } from "./plan/plan.ts";
-import { appliedPlan, followWindows } from "./plan/windows.ts";
+import { appliedPlan, followShow } from "./plan/applied.ts";
+import { livePart } from "./plan/drastic.ts";
+import { addOutput, changeOutput, findOutput, freeWindowId, from, removeOutput, withFrameRate, type Plan } from "./plan/plan.ts";
 import { TrimSender } from "./trim-sender.ts";
 
 /** How the show is asked and told; a promise fails when it is not reachable. */
@@ -16,11 +17,17 @@ export interface RoutingServer {
   retry(): Promise<Reply>;
 }
 
-/** The routing before a change, to go back to. */
+/** The routing as it was edited before a change, to go back to. */
 interface UndoStep {
   readonly plan: Plan;
   /** what the change was, in words */
   readonly what: string;
+}
+
+/** What was edited, and how to go back. */
+interface Edits {
+  readonly draft: Plan;
+  readonly undo: readonly UndoStep[];
 }
 
 const NOTHING: Plan = { routes: [], frameRate: 0 };
@@ -30,8 +37,9 @@ const RETRY_MS = 1500;
 export const NOT_REACHABLE = "switcher not reachable";
 
 /**
- * The routing: as the show has it (`applied`) and as it is edited here (`draft`). An edit goes to the show at once, one at
- * a time; what is edited meanwhile goes after it. A refused one is taken back.
+ * The routing: as the show has it (`applied`) and as it is edited here (`draft`). What can be done while the show runs goes to
+ * it at once, one edit at a time; what is edited meanwhile goes after it, a refused one is taken back. What the show has to
+ * start again for (`livePart`) waits for `apply` or `discard`.
  */
 export class RoutingModel {
   readonly #server: RoutingServer;
@@ -43,9 +51,11 @@ export class RoutingModel {
   #undo: readonly UndoStep[] = [];
   #selected: string | null = null;
   #said = "";
+  /** the last change was an undo: what it says */
+  #undone: string | null = null;
   #retrying = false;
-  /** what the change to be sent next takes back; null: it is a new one */
-  #undoing: string | null = null;
+  /** the edits up to which the show has said yes: a refusal goes back to them */
+  #accepted: Edits = { draft: NOTHING, undo: [] };
   #sending: Promise<void> | null = null;
   /** changes sent so far: an answer from before the last one is old */
   #sends = 0;
@@ -86,20 +96,31 @@ export class RoutingModel {
     return this.#undo.at(-1)?.plan ?? null;
   }
 
+  /** What waits for `apply`, in words. */
+  get waiting(): string[] {
+    return this.#info ? changesOf(livePart(this.#applied, this.#draft), this.#draft, this.#info) : [];
+  }
+
   /** What to do next, what was said, or what the last change was. */
   get message(): string {
     if (this.#said || !this.#info) return this.#said;
     const selected = findOutput(this.#draft, this.#selected);
     if (selected) return `now tap the feed for ${titleOf(selected, this.#info).name}`;
     const last = this.#undo.at(-1);
-    if (last) return last.what;
-    return this.#info.saves ? "every change is live at once and saved in show.json" : "every change is live at once (no show.json: until the switcher quits)";
+    // (what waits is said beside Apply)
+    if (last) return this.waiting.length ? "" : last.what;
+    return this.#info.saves ? "changes are live at once and saved in show.json; what restarts the show waits for Apply" : "changes are live at once (no show.json: until the switcher quits)";
   }
 
   /** Says `text` until the next edit. */
   say(text: string): void {
     if (text === this.#said) return;
     this.#said = text;
+    this.#changed.fire();
+  }
+
+  /** Draws again what someone typed or chose, but that is not to be. */
+  redraw(): void {
     this.#changed.fire();
   }
 
@@ -113,25 +134,25 @@ export class RoutingModel {
     this.#info = now;
     this.#applied = this.#draft = appliedPlan(now);
     this.#undo = [];
-    this.#selected = this.#undoing = null;
+    this.#acceptAll();
+    this.#selected = null;
     this.#said = "";
     this.#changed.fire();
   }
 
-  /** Looks at what changes by itself: outputs that are down, windows opened at the computer, displays, devices. */
+  /** Looks at what changes by itself: outputs that are down, windows opened at the computer, another device's changes, displays,
+   *  devices. */
   async refresh(): Promise<void> {
     if (!this.#info) return this.load();
-    if (this.#sending) return;
+    if (this.#sending || this.#dragged !== null) return;
     const sends = this.#sends;
     const now = await this.#server.load().catch(() => null);
     if (!now || this.#isOld(sends)) return;
     // (the MEs were started again, perhaps from another device)
     if (now.run !== this.#info.run) return this.load();
-    const windows = followWindows(this.#applied, this.#draft, now);
-    const isSame = windows.applied === this.#applied && windows.draft === this.#draft && sameJson(now, this.#info);
+    const isSame = sameJson(now, this.#info);
     this.#info = now;
-    this.#applied = windows.applied;
-    this.#draft = windows.draft;
+    this.#follow(appliedPlan(now));
     if (!isSame) this.#changed.fire();
   }
 
@@ -160,15 +181,18 @@ export class RoutingModel {
   routeTo(source: Source): void {
     const output = findOutput(this.#draft, this.#selected);
     if (!output) return this.say("first tap an output (or its “route” button), then the feed");
-    const refused = whyNot(this.#draft, output, source);
-    if (refused) this.say(refused);
-    else this.#edit(changeOutput(this.#draft, outputKey(output), from(source)));
+    this.#edit(changeOutput(this.#draft, outputKey(output), from(source)));
   }
 
   /** A new output: on, fading with FTB, and chosen. */
-  add(sink: Pick<OutputRoute, "window" | "display" | "decklink" | "syphon">, source: Source): void {
+  add(sink: Pick<OutputRoute, "decklink" | "syphon" | "window">, source: Source): void {
     const route: OutputRoute = { ...sink, ...from(source), ftb: true, open: true };
     this.#edit(addOutput(this.#draft, route), outputKey(route));
+  }
+
+  /** A new window, on this display. */
+  addWindow(window: Omit<OutputWindow, "id">, source: Source): void {
+    this.add({ window: { id: freeWindowId(this.#draft), ...window } }, source);
   }
 
   remove(key: string): void {
@@ -180,7 +204,7 @@ export class RoutingModel {
     this.#edit(changeOutput(this.#draft, key, { open }));
   }
 
-  change(key: string, settings: Pick<OutputRoute, "display" | "decklink" | "ftb" | "name">): void {
+  change(key: string, settings: Pick<OutputRoute, "window" | "decklink" | "ftb" | "name">): void {
     this.#edit(changeOutput(this.#draft, key, settings), this.#selected);
   }
 
@@ -193,8 +217,34 @@ export class RoutingModel {
     const step = this.#undo.at(-1);
     if (!step) return;
     this.#undo = this.#undo.slice(0, -1);
-    this.#undoing = step.what;
-    this.#edit(step.plan);
+    this.#draft = step.plan;
+    this.#selected = null;
+    this.#said = this.#undone = `undone: ${step.what}`;
+    this.#sendChanges();
+    this.#changed.fire();
+  }
+
+  /** What waits is applied: the show starts again for it. The answer says whether it does. */
+  async apply(): Promise<RoutingReply> {
+    await this.#sending;
+    const next = this.#draft;
+    const work = this.#deliver({ ...this.#request(next), restart: true });
+    this.#sending = work.then(() => {});
+    const answer = await work;
+    this.#sending = null;
+    this.#sends++;
+    if (answer.ok || answer.partly) {
+      this.#applied = next;
+      this.#acceptAll();
+    }
+    this.#said = answer.ok ? "applied" : `${answer.partly ? "applied in part" : "not applied"}: ${answer.error}`;
+    this.#changed.fire();
+    return answer;
+  }
+
+  /** What waits is not wanted any more. */
+  discard(): void {
+    this.#edit(livePart(this.#applied, this.#draft));
   }
 
   /** What this output showed before the last change (undo goes back to it), if that is something else. */
@@ -208,7 +258,7 @@ export class RoutingModel {
   trim(key: string, trim: number): void {
     const route = findOutput(this.#applied, key);
     const isFirst = this.#dragged !== key;
-    if (isFirst && route && this.#info) this.#remember({ plan: this.#applied, what: `${titleOf(route, this.#info).name}: brightness` });
+    if (isFirst && route && this.#info) this.#remember({ plan: this.#draft, what: `${titleOf(route, this.#info).name}: brightness` });
     this.#dragged = key;
     this.#draft = changeOutput(this.#draft, key, { trim });
     this.#applied = changeOutput(this.#applied, key, { trim });
@@ -219,6 +269,7 @@ export class RoutingModel {
   /** Let go: the next drag is another step to undo. */
   endTrim(): void {
     this.#dragged = null;
+    this.#acceptAll();
     this.#trims.now();
   }
 
@@ -228,34 +279,34 @@ export class RoutingModel {
   }
 
   #edit(draft: Plan, selected: string | null = null): void {
+    const changes = this.#info ? changesOf(this.#draft, draft, this.#info) : [];
+    if (changes.length) this.#remember({ plan: this.#draft, what: changes.join(" · ") });
     this.#draft = draft;
     this.#selected = selected;
     this.#said = "";
+    this.#undone = null;
     this.#sendChanges();
     this.#changed.fire();
   }
 
   #sendChanges(): void {
     if (this.#sending || !this.#info) return;
-    const changes = changesOf(this.#applied, this.#draft, this.#info);
-    if (changes.length) this.#sending = this.#send(changes.join(" · "));
-    // (an undo that changes nothing: the next change is a new one)
-    else this.#undoing = null;
+    const next = livePart(this.#applied, this.#draft);
+    const changes = changesOf(this.#applied, next, this.#info);
+    if (changes.length) this.#sending = this.#send(next, changes.join(" · "));
+    else this.#acceptAll();
   }
 
-  async #send(what: string): Promise<void> {
-    const before = this.#applied;
-    const next = this.#draft;
-    const undoing = this.#undoing;
-    this.#undoing = null;
-    const frameRate = next.frameRate === before.frameRate ? {} : { frameRate: next.frameRate };
-    const answer = await this.#deliver({ routes: [...next.routes], ...frameRate });
+  async #send(next: Plan, what: string): Promise<void> {
+    const edits: Edits = { draft: this.#draft, undo: this.#undo };
+    const answer = await this.#deliver(this.#request(next));
     if (answer.ok || answer.partly) {
       this.#applied = next;
-      if (undoing === null) this.#remember({ plan: before, what });
-      this.#sayDone(undoing === null ? what : `undone: ${undoing}`, answer);
+      this.#accepted = edits;
+      this.#sayDone(what, answer);
     } else {
-      this.#draft = before;
+      this.#draft = this.#accepted.draft;
+      this.#undo = this.#accepted.undo;
       this.#selected = null;
       this.#said = `not changed: ${answer.error}`;
     }
@@ -268,12 +319,31 @@ export class RoutingModel {
   #sayDone(what: string, answer: RoutingReply): void {
     if (!answer.ok) this.#said = `${what} · in part: ${answer.error}`;
     // (an output chosen meanwhile: what to do next is said instead)
-    else if (this.#selected === null) this.#said = what;
+    else if (this.#selected === null) this.#said = this.#undone ?? what;
+  }
+
+  #acceptAll(): void {
+    this.#accepted = { draft: this.#draft, undo: this.#undo };
+  }
+
+  /** The show went to `now` by itself: what is edited here, and what undo goes back to, goes along. */
+  #follow(now: Plan): void {
+    const before = this.#applied;
+    if (sameJson(before, now)) return;
+    this.#draft = followShow(this.#draft, before, now);
+    this.#undo = this.#undo.map((step) => ({ ...step, plan: followShow(step.plan, before, now) }));
+    this.#applied = now;
+    this.#acceptAll();
   }
 
   async #sendTrims(): Promise<void> {
+    this.#sends++;
     const answer = await this.#deliver({ routes: [...this.#applied.routes], trim: true });
     if (!answer.ok) this.say(`brightness not applied: ${answer.error}`);
+  }
+
+  #request({ routes, frameRate }: Plan): RoutingRequest {
+    return { routes: [...routes], ...(frameRate === this.#applied.frameRate ? {} : { frameRate }) };
   }
 
   #deliver(request: RoutingRequest): Promise<RoutingReply> {

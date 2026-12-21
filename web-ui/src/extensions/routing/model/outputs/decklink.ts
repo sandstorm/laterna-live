@@ -65,15 +65,16 @@ export interface Note {
   readonly wrong: boolean;
 }
 
-/** Of a DeckLink output: a signal that does not go with its feed, a mode that is not the ME's frame rate or size. */
+/** Of a DeckLink output: a signal that does not go with its feed, a mode that is not the frame rate or size of what it shows. */
 export function deckLinkNotes(route: OutputRoute, info: Outputs, showRate: number): Note[] {
   const { mode, signal } = parseDeckLink(route.decklink ?? "");
   const notes = signalNotes(signal, route.feed).map((text) => ({ text, wrong: false }));
   const rate = modeRate(mode);
   const expected = ownFrameRate(info, route.me) ?? showRate;
-  if (rate !== null && rate !== expected) notes.push({ text: `runs at ${rate} fps, and ${route.me} with it; the show is at ${expected}`, wrong: false });
+  const follows = route.multiview ? "" : `, and ${route.me} with it`;
+  if (rate !== null && rate !== expected) notes.push({ text: `runs at ${rate} fps${follows}; the show is at ${expected}`, wrong: false });
   const me = info.mes.find(({ name }) => name === route.me);
-  if (me && !fitsHeight(mode, me.size[1])) notes.push({ text: `the mode may not fit: ${me.name} is ${me.size[0]}×${me.size[1]}`, wrong: true });
+  if (me && !fitsHeight(mode, me.size[1])) notes.push({ text: `${me.name} is ${me.size[0]}×${me.size[1]}: scaled to the mode, with black bars where it does not fill it`, wrong: false });
   return notes;
 }
 

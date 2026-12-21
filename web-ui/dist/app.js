@@ -4553,9 +4553,10 @@ function deckLinkNotes(route, info, showRate) {
   const notes = signalNotes(signal, route.feed).map((text) => ({ text, wrong: false }));
   const rate = modeRate(mode);
   const expected = ownFrameRate(info, route.me) ?? showRate;
-  if (rate !== null && rate !== expected) notes.push({ text: `runs at ${rate} fps, and ${route.me} with it; the show is at ${expected}`, wrong: false });
+  const follows = route.multiview ? "" : `, and ${route.me} with it`;
+  if (rate !== null && rate !== expected) notes.push({ text: `runs at ${rate} fps${follows}; the show is at ${expected}`, wrong: false });
   const me = info.mes.find(({ name }) => name === route.me);
-  if (me && !fitsHeight(mode, me.size[1])) notes.push({ text: `the mode may not fit: ${me.name} is ${me.size[0]}×${me.size[1]}`, wrong: true });
+  if (me && !fitsHeight(mode, me.size[1])) notes.push({ text: `${me.name} is ${me.size[0]}×${me.size[1]}: scaled to the mode, with black bars where it does not fill it`, wrong: false });
   return notes;
 }
 function signalNotes(signal, feed) {
@@ -4597,12 +4598,26 @@ function sourceKey({ me, feed, multiview }) {
   return multiview ? "multiview" : `${me}/${feed}`;
 }
 function outputKey(route) {
-  if (route.window) return route.multiview ? "multiview" : `window:${route.me}`;
+  if (route.window) return `window:${route.window.id}`;
   if (route.decklink !== void 0) return `decklink:${route.decklink.split(":")[0]}`;
   return `syphon:${route.syphon}`;
 }
-function isFloating(route) {
-  return !!route.window && (route.display === null || route.display === void 0);
+function displayOf(window3) {
+  return window3.display ?? 0;
+}
+function filledDisplay({ window: window3 }) {
+  return window3?.fullScreen ? displayOf(window3) : null;
+}
+function asShown(route) {
+  const isDimmed = !route.multiview && (route.trim ?? 1) < 1;
+  return {
+    ...route,
+    name: route.name || void 0,
+    multiview: route.multiview || void 0,
+    ftb: route.multiview ? true : route.ftb ?? true,
+    trim: isDimmed ? route.trim : void 0,
+    open: route.open !== false
+  };
 }
 
 // src/extensions/routing/model/outputs/names.ts
@@ -4611,19 +4626,20 @@ function titleOf(route, info) {
   return route.name ? { icon: own.icon, name: route.name, what: `${own.name} · ${own.what}` } : own;
 }
 function ownTitle(route, info) {
-  if (route.window) {
-    const shows2 = route.multiview ? "Multiview" : route.me;
-    if (isFloating(route)) return { icon: "WIN", name: `Floating window ${shows2}`, what: "a window on the main display" };
-    return { icon: "HDMI", name: `HDMI ${shows2}`, what: displayName(route.display, info) };
-  }
+  if (route.window) return { icon: route.window.fullScreen ? "HDMI" : "WIN", name: `Window ${route.window.id}`, what: placeOf2(route.window, info) };
   if (route.decklink !== void 0) {
     const { device } = parseDeckLink(route.decklink);
     return { icon: "SDI", name: `DeckLink ${device}`, what: info.devices.find(({ id }) => id === device)?.name ?? `device ${device} (not found now)` };
   }
   return { icon: "SY", name: `Syphon “${route.syphon}”`, what: "for other apps on this Mac" };
 }
+function placeOf2(window3, info) {
+  const display = displayName(displayOf(window3), info);
+  if (window3.fullScreen) return `full screen on ${display}`;
+  return `windowed on ${display}${window3.keepAfloat ? ", kept afloat" : ""}`;
+}
 function displayName(display, info) {
-  return info.displays[display] ?? `display ${display} (not connected now)`;
+  return info.displays[display] ?? `display ${display + 1} (not connected now)`;
 }
 function sourceName({ me, feed, multiview }, between2 = " ") {
   return multiview ? "Multiview" : `${me}${between2}${feedLabel(feed)}`;
@@ -4634,10 +4650,10 @@ function findOutput(plan, key) {
   return plan.routes.find((route) => outputKey(route) === key);
 }
 function addOutput(plan, route) {
-  return { ...plan, routes: [...plan.routes, route] };
+  return { ...plan, routes: [...plan.routes, asShown(route)] };
 }
 function changeOutput(plan, key, change) {
-  return { ...plan, routes: plan.routes.map((route) => outputKey(route) === key ? { ...route, ...change } : route) };
+  return { ...plan, routes: plan.routes.map((route) => outputKey(route) === key ? asShown({ ...route, ...change }) : route) };
 }
 function removeOutput(plan, key) {
   return { ...plan, routes: plan.routes.filter((route) => outputKey(route) !== key) };
@@ -4656,21 +4672,22 @@ function atRate(route, rate, info) {
   const mode = size && modes.find((each) => each === size + rate);
   return mode ? { ...route, decklink: deckLinkText({ ...spec, mode }) } : route;
 }
-function whyNot(plan, output, source) {
-  if (!output.window) return source.multiview ? "the multiview goes to a display or a floating window, not to DeckLink or Syphon" : null;
-  const key = outputKey({ ...output, ...from(source) });
-  if (key === outputKey(output) || !findOutput(plan, key)) return null;
-  return source.multiview ? "the multiview has an output already (one display or floating window)" : `${source.me} has an HDMI output or a floating window already (one per ME)`;
-}
 function from({ me, feed, multiview }) {
   return { me, feed, multiview: multiview || void 0 };
 }
-function sourceWithoutWindow(plan, info) {
+function sourceOfNewWindow({ routes }, info) {
   const programs = info.mes.map(({ name }) => ({ me: name, feed: "program" }));
-  return [...programs, MULTIVIEW].find((source) => !findOutput(plan, outputKey({ window: true, ...source })));
+  const isShown = (source) => routes.some((route) => route.window && sourceKey(route) === sourceKey(source));
+  return [...programs, MULTIVIEW].find((source) => !isShown(source)) ?? programs[0] ?? MULTIVIEW;
 }
-function freeDisplays(plan, info, key) {
-  const taken = plan.routes.filter((route) => route.window && route.open && outputKey(route) !== key).map(({ display }) => display);
+function freeWindowId({ routes }) {
+  let id = 1;
+  while (routes.some(({ window: window3 }) => window3?.id === id)) id++;
+  return id;
+}
+function freeDisplays(plans, info, key) {
+  const others2 = plans.flatMap(({ routes }) => routes).filter((route) => route.open && outputKey(route) !== key);
+  const taken = others2.map(filledDisplay);
   return info.displays.map((_, display) => display).filter((display) => !taken.includes(display));
 }
 function freeSyphonName({ routes }) {
@@ -4684,12 +4701,7 @@ function changesOf(applied2, draft, info) {
   const frameRate2 = draft.frameRate === applied2.frameRate ? [] : [`show: ${applied2.frameRate} → ${draft.frameRate} fps`];
   const changed = draft.routes.flatMap((route) => outputChanges(findOutput(applied2, outputKey(route)), route, info));
   const removed = applied2.routes.filter((route) => !findOutput(draft, outputKey(route))).map((route) => `${titleOf(route, info).name}: removed (stops sending)`);
-  const restarts = restartedDeckLinks(applied2, draft, info).map((me) => `the DeckLink outputs of ${me} restart: black for about a second`);
-  return [...frameRate2, ...changed, ...removed, ...restarts];
-}
-function restartedDeckLinks(applied2, draft, info) {
-  const deckLinksOf = ({ routes }, me) => routes.filter((route) => route.me === me && route.open && route.decklink !== void 0).map(({ decklink }) => decklink).sort().join("|");
-  return info.mes.map(({ name }) => name).filter((me) => deckLinksOf(applied2, me) !== "" && deckLinksOf(applied2, me) !== deckLinksOf(draft, me));
+  return [...frameRate2, ...changed, ...removed];
 }
 function outputChanges(was, route, info) {
   const { name } = titleOf(route, info);
@@ -4697,54 +4709,62 @@ function outputChanges(was, route, info) {
   if (was.open !== route.open) return [`${name}: ${route.open ? `on, shows ${shows(route, info)}` : "off"}`];
   const renamed = was.name === route.name ? [] : [`${ownTitle(route, info).name}: ${route.name ? `called “${route.name}”` : "without a name"}`];
   if (sameRoute({ ...was, name: void 0 }, { ...route, name: void 0 })) return renamed;
-  return [...renamed, `${name}: ${shows(was, info)} → ${shows(route, info)}${signalChange(was, route)}`];
+  const sides = [fedWith, (of) => of.window ? placeOf2(of.window, info) : "", signalOf].map((words) => [words(was), words(route)]);
+  const changes = sides.filter(([before, after]) => before !== after).map(([before, after]) => `${before} → ${after}`);
+  return [...renamed, `${name}: ${changes.join(", ") || "other settings"}`];
 }
 function shows(route, info) {
-  const where = !route.window ? "" : isFloating(route) ? " in a floating window" : ` on ${displayName(route.display, info)}`;
-  return `${sourceName(route)}${where}${route.ftb || route.multiview ? "" : " (no FTB)"}`;
+  return `${fedWith(route)}${route.window ? `, ${placeOf2(route.window, info)}` : ""}`;
 }
-function signalChange(was, route) {
-  if (route.decklink === void 0 || was.decklink === route.decklink) return "";
-  const signal = (text = "") => {
-    const spec = parseDeckLink(text);
-    return `${spec.signal} ${spec.mode}`;
-  };
-  return ` (${signal(was.decklink)} → ${signal(route.decklink)})`;
+function fedWith(route) {
+  return `${sourceName(route)}${route.ftb ? "" : " (no FTB)"}`;
+}
+function signalOf({ decklink }) {
+  if (decklink === void 0) return "";
+  const { mode, signal } = parseDeckLink(decklink);
+  return `${mode} ${signal}`;
 }
 
-// src/extensions/routing/model/plan/windows.ts
+// src/extensions/routing/model/plan/applied.ts
 function appliedPlan(info) {
-  const routes = info.routes.map((route) => {
-    if (!route.window) return { ...route, open: route.open !== false };
-    const window3 = windowOf(info, route);
-    return { ...route, me: route.me ?? "", open: !!window3?.open, display: window3?.display ?? null };
+  return { routes: info.routes.map(asShown), frameRate: info.frameRate };
+}
+function followShow(plan, before, now) {
+  const kept2 = now.routes.flatMap((route) => {
+    const was = findOutput(before, outputKey(route));
+    const planned = findOutput(plan, outputKey(route));
+    if (planned) return [followRoute(planned, was, route)];
+    return was ? [] : [route];
   });
-  return withRoutes({ routes, frameRate: info.frameRate }, windowRoutes(info, (window3) => window3.has));
+  const isNew = (route) => !findOutput(before, outputKey(route)) && !findOutput(now, outputKey(route));
+  return {
+    routes: [...kept2, ...plan.routes.filter(isNew)],
+    frameRate: plan.frameRate === before.frameRate ? now.frameRate : plan.frameRate
+  };
 }
-function followWindows(applied2, draft, info) {
-  const opened = windowRoutes(info, (window3) => window3.open).filter((route) => !findOutput(applied2, outputKey(route)));
-  const now = { applied: withRoutes(applied2, opened), draft: withRoutes(draft, opened) };
-  for (const route of applied2.routes) {
-    const open2 = !!windowOf(info, route)?.open;
-    if (!route.window || route.open === open2) continue;
-    const key = outputKey(route);
-    now.applied = changeOutput(now.applied, key, { open: open2 });
-    if (findOutput(draft, key)?.open === route.open) now.draft = changeOutput(now.draft, key, { open: open2 });
-  }
-  return now;
+function followRoute(planned, was, now) {
+  if (!was) return planned;
+  const settings3 = Object.keys({ ...was, ...planned });
+  const changed = settings3.filter((setting) => !sameJson(planned[setting], was[setting]));
+  return { ...now, ...Object.fromEntries(changed.map((setting) => [setting, planned[setting]])) };
 }
-function windowOf(info, { me }) {
-  return info.windows?.[me ?? ""];
+
+// src/extensions/routing/model/plan/drastic.ts
+function livePart(applied2, wanted) {
+  const routes = wanted.routes.flatMap((route) => livePartOf(findOutput(applied2, outputKey(route)), route));
+  const stillUsed = applied2.routes.filter((route) => connector(route) !== null && !findOutput(wanted, outputKey(route)));
+  return { routes: [...routes, ...stillUsed], frameRate: applied2.frameRate };
 }
-function windowRoutes(info, which) {
-  const sources = [...info.mes.map(({ name }) => ({ me: name, feed: "program" })), MULTIVIEW];
-  return sources.flatMap((source) => {
-    const window3 = windowOf(info, source);
-    return window3 && which(window3) ? [{ window: true, ...source, ftb: true, open: window3.open, display: window3.display }] : [];
-  });
+function livePartOf(was, route) {
+  if (connector(route) !== (was ? connector(was) : null)) return was ? [{ ...route, decklink: was.decklink, open: was.open }] : [];
+  return [was && movesFullScreen(was, route) ? { ...route, window: { ...route.window, display: was.window.display } } : route];
 }
-function withRoutes(plan, routes) {
-  return routes.filter((route) => !findOutput(plan, outputKey(route))).reduce(addOutput, plan);
+function connector({ decklink, open: open2 }) {
+  return open2 && decklink !== void 0 ? decklink : null;
+}
+function movesFullScreen(was, route) {
+  const [from2, to] = [filledDisplay(was), filledDisplay(route)];
+  return !!was.open && !!route.open && from2 !== null && to !== null && from2 !== to;
 }
 
 // src/extensions/routing/model/trim-sender.ts
@@ -4784,9 +4804,11 @@ var RoutingModel = class {
   #undo = [];
   #selected = null;
   #said = "";
+  /** the last change was an undo: what it says */
+  #undone = null;
   #retrying = false;
-  /** what the change to be sent next takes back; null: it is a new one */
-  #undoing = null;
+  /** the edits up to which the show has said yes: a refusal goes back to them */
+  #accepted = { draft: NOTHING, undo: [] };
   #sending = null;
   /** changes sent so far: an answer from before the last one is old */
   #sends = 0;
@@ -4823,19 +4845,27 @@ var RoutingModel = class {
   get undoPlan() {
     return this.#undo.at(-1)?.plan ?? null;
   }
+  /** What waits for `apply`, in words. */
+  get waiting() {
+    return this.#info ? changesOf(livePart(this.#applied, this.#draft), this.#draft, this.#info) : [];
+  }
   /** What to do next, what was said, or what the last change was. */
   get message() {
     if (this.#said || !this.#info) return this.#said;
     const selected = findOutput(this.#draft, this.#selected);
     if (selected) return `now tap the feed for ${titleOf(selected, this.#info).name}`;
     const last = this.#undo.at(-1);
-    if (last) return last.what;
-    return this.#info.saves ? "every change is live at once and saved in show.json" : "every change is live at once (no show.json: until the switcher quits)";
+    if (last) return this.waiting.length ? "" : last.what;
+    return this.#info.saves ? "changes are live at once and saved in show.json; what restarts the show waits for Apply" : "changes are live at once (no show.json: until the switcher quits)";
   }
   /** Says `text` until the next edit. */
   say(text) {
     if (text === this.#said) return;
     this.#said = text;
+    this.#changed.fire();
+  }
+  /** Draws again what someone typed or chose, but that is not to be. */
+  redraw() {
     this.#changed.fire();
   }
   /** Takes the routing from the show (again), and forgets what could be undone. */
@@ -4848,23 +4878,23 @@ var RoutingModel = class {
     this.#info = now;
     this.#applied = this.#draft = appliedPlan(now);
     this.#undo = [];
-    this.#selected = this.#undoing = null;
+    this.#acceptAll();
+    this.#selected = null;
     this.#said = "";
     this.#changed.fire();
   }
-  /** Looks at what changes by itself: outputs that are down, windows opened at the computer, displays, devices. */
+  /** Looks at what changes by itself: outputs that are down, windows opened at the computer, another device's changes, displays,
+   *  devices. */
   async refresh() {
     if (!this.#info) return this.load();
-    if (this.#sending) return;
+    if (this.#sending || this.#dragged !== null) return;
     const sends = this.#sends;
     const now = await this.#server.load().catch(() => null);
     if (!now || this.#isOld(sends)) return;
     if (now.run !== this.#info.run) return this.load();
-    const windows = followWindows(this.#applied, this.#draft, now);
-    const isSame2 = windows.applied === this.#applied && windows.draft === this.#draft && sameJson(now, this.#info);
+    const isSame2 = sameJson(now, this.#info);
     this.#info = now;
-    this.#applied = windows.applied;
-    this.#draft = windows.draft;
+    this.#follow(appliedPlan(now));
     if (!isSame2) this.#changed.fire();
   }
   /** Why an output is down; undefined: it is not. */
@@ -4889,14 +4919,16 @@ var RoutingModel = class {
   routeTo(source) {
     const output = findOutput(this.#draft, this.#selected);
     if (!output) return this.say("first tap an output (or its “route” button), then the feed");
-    const refused = whyNot(this.#draft, output, source);
-    if (refused) this.say(refused);
-    else this.#edit(changeOutput(this.#draft, outputKey(output), from(source)));
+    this.#edit(changeOutput(this.#draft, outputKey(output), from(source)));
   }
   /** A new output: on, fading with FTB, and chosen. */
   add(sink, source) {
     const route = { ...sink, ...from(source), ftb: true, open: true };
     this.#edit(addOutput(this.#draft, route), outputKey(route));
+  }
+  /** A new window, on this display. */
+  addWindow(window3, source) {
+    this.add({ window: { id: freeWindowId(this.#draft), ...window3 } }, source);
   }
   remove(key) {
     this.#edit(removeOutput(this.#draft, key));
@@ -4916,8 +4948,33 @@ var RoutingModel = class {
     const step = this.#undo.at(-1);
     if (!step) return;
     this.#undo = this.#undo.slice(0, -1);
-    this.#undoing = step.what;
-    this.#edit(step.plan);
+    this.#draft = step.plan;
+    this.#selected = null;
+    this.#said = this.#undone = `undone: ${step.what}`;
+    this.#sendChanges();
+    this.#changed.fire();
+  }
+  /** What waits is applied: the show starts again for it. The answer says whether it does. */
+  async apply() {
+    await this.#sending;
+    const next = this.#draft;
+    const work = this.#deliver({ ...this.#request(next), restart: true });
+    this.#sending = work.then(() => {
+    });
+    const answer = await work;
+    this.#sending = null;
+    this.#sends++;
+    if (answer.ok || answer.partly) {
+      this.#applied = next;
+      this.#acceptAll();
+    }
+    this.#said = answer.ok ? "applied" : `${answer.partly ? "applied in part" : "not applied"}: ${answer.error}`;
+    this.#changed.fire();
+    return answer;
+  }
+  /** What waits is not wanted any more. */
+  discard() {
+    this.#edit(livePart(this.#applied, this.#draft));
   }
   /** What this output showed before the last change (undo goes back to it), if that is something else. */
   before(route) {
@@ -4929,7 +4986,7 @@ var RoutingModel = class {
   trim(key, trim) {
     const route = findOutput(this.#applied, key);
     const isFirst = this.#dragged !== key;
-    if (isFirst && route && this.#info) this.#remember({ plan: this.#applied, what: `${titleOf(route, this.#info).name}: brightness` });
+    if (isFirst && route && this.#info) this.#remember({ plan: this.#draft, what: `${titleOf(route, this.#info).name}: brightness` });
     this.#dragged = key;
     this.#draft = changeOutput(this.#draft, key, { trim });
     this.#applied = changeOutput(this.#applied, key, { trim });
@@ -4939,6 +4996,7 @@ var RoutingModel = class {
   /** Let go: the next drag is another step to undo. */
   endTrim() {
     this.#dragged = null;
+    this.#acceptAll();
     this.#trims.now();
   }
   /** Whether something was sent since there were `sends`, or is on its way. */
@@ -4946,31 +5004,32 @@ var RoutingModel = class {
     return this.#sending !== null || sends !== this.#sends;
   }
   #edit(draft, selected = null) {
+    const changes = this.#info ? changesOf(this.#draft, draft, this.#info) : [];
+    if (changes.length) this.#remember({ plan: this.#draft, what: changes.join(" · ") });
     this.#draft = draft;
     this.#selected = selected;
     this.#said = "";
+    this.#undone = null;
     this.#sendChanges();
     this.#changed.fire();
   }
   #sendChanges() {
     if (this.#sending || !this.#info) return;
-    const changes = changesOf(this.#applied, this.#draft, this.#info);
-    if (changes.length) this.#sending = this.#send(changes.join(" · "));
-    else this.#undoing = null;
+    const next = livePart(this.#applied, this.#draft);
+    const changes = changesOf(this.#applied, next, this.#info);
+    if (changes.length) this.#sending = this.#send(next, changes.join(" · "));
+    else this.#acceptAll();
   }
-  async #send(what) {
-    const before = this.#applied;
-    const next = this.#draft;
-    const undoing = this.#undoing;
-    this.#undoing = null;
-    const frameRate2 = next.frameRate === before.frameRate ? {} : { frameRate: next.frameRate };
-    const answer = await this.#deliver({ routes: [...next.routes], ...frameRate2 });
+  async #send(next, what) {
+    const edits2 = { draft: this.#draft, undo: this.#undo };
+    const answer = await this.#deliver(this.#request(next));
     if (answer.ok || answer.partly) {
       this.#applied = next;
-      if (undoing === null) this.#remember({ plan: before, what });
-      this.#sayDone(undoing === null ? what : `undone: ${undoing}`, answer);
+      this.#accepted = edits2;
+      this.#sayDone(what, answer);
     } else {
-      this.#draft = before;
+      this.#draft = this.#accepted.draft;
+      this.#undo = this.#accepted.undo;
       this.#selected = null;
       this.#said = `not changed: ${answer.error}`;
     }
@@ -4981,11 +5040,27 @@ var RoutingModel = class {
   }
   #sayDone(what, answer) {
     if (!answer.ok) this.#said = `${what} · in part: ${answer.error}`;
-    else if (this.#selected === null) this.#said = what;
+    else if (this.#selected === null) this.#said = this.#undone ?? what;
+  }
+  #acceptAll() {
+    this.#accepted = { draft: this.#draft, undo: this.#undo };
+  }
+  /** The show went to `now` by itself: what is edited here, and what undo goes back to, goes along. */
+  #follow(now) {
+    const before = this.#applied;
+    if (sameJson(before, now)) return;
+    this.#draft = followShow(this.#draft, before, now);
+    this.#undo = this.#undo.map((step) => ({ ...step, plan: followShow(step.plan, before, now) }));
+    this.#applied = now;
+    this.#acceptAll();
   }
   async #sendTrims() {
+    this.#sends++;
     const answer = await this.#deliver({ routes: [...this.#applied.routes], trim: true });
     if (!answer.ok) this.say(`brightness not applied: ${answer.error}`);
+  }
+  #request({ routes, frameRate: frameRate2 }) {
+    return { routes: [...routes], ...frameRate2 === this.#applied.frameRate ? {} : { frameRate: frameRate2 } };
   }
   #deliver(request) {
     return this.#server.send(request).catch(() => ({ ok: false, error: NOT_REACHABLE }));
@@ -4994,6 +5069,19 @@ var RoutingModel = class {
     this.#undo = [...this.#undo, step].slice(-MOST_STEPS);
   }
 };
+
+// src/extensions/routing/apply-bar/apply-bar.ts
+function applyBar(model, changes) {
+  const { waiting } = model;
+  if (!waiting.length) return [];
+  return [
+    html2`<div class="apply-bar">
+    <span class="apply-bar__changes"><b>Not applied yet:</b> ${waiting.join(" · ")}</span>
+    <button class="apply-bar__button" onclick=${() => model.discard()}>Discard</button>
+    <button class="apply-bar__button apply-bar__button--apply" title="the show starts again; asks first" onclick=${() => void changes.apply()}>Apply…</button>
+  </div>`
+  ];
+}
 
 // src/extensions/routing/sources/source-color.ts
 function sourceColor(info, { me, multiview }) {
@@ -5039,6 +5127,40 @@ function shown(brightness2) {
   return `${Math.round(brightness2 * 100)}%`;
 }
 
+// src/extensions/routing/output-card/window-menus.ts
+var FULL_SCREEN = "full";
+var WINDOWED = "windowed";
+function windowMenus({ model, changes }, info, route) {
+  const window3 = route.window;
+  const key = outputKey(route);
+  const free = freeDisplays([model.applied, model.draft], info, key);
+  const change = (changed) => void changes.changeWindow(key, { ...window3, ...changed });
+  const setFullScreen = (fullScreen) => {
+    const now = displayOf(window3);
+    change({ fullScreen, display: !fullScreen || free.includes(now) ? window3.display : free[0] });
+  };
+  const mode = html2`<select class="routing__select output-card__menu" onchange=${(event) => setFullScreen(valueOf(event) === FULL_SCREEN)}>
+    <option value=${FULL_SCREEN} selected=${window3.fullScreen} disabled=${!window3.fullScreen && !free.length}>Full screen</option>
+    <option value=${WINDOWED} selected=${!window3.fullScreen}>Windowed</option>
+  </select>`;
+  return [displayMenu(info, { window: window3, free, choose: (display) => change({ display }) }), mode, ...window3.fullScreen ? [] : [afloatBox(window3, change)]];
+}
+function displayMenu(info, { window: window3, free, choose }) {
+  const now = displayOf(window3);
+  const possible = window3.fullScreen ? free : info.displays.map((_, display) => display);
+  const displays = possible.includes(now) ? possible : [...possible, now];
+  return html2`<select class="routing__select output-card__menu" onchange=${(event) => choose(Number(valueOf(event)))}>
+    ${displays.map((display) => html2`<option value=${display} selected=${display === now}>${displayName(display, info)}</option>`)}
+  </select>`;
+}
+function afloatBox(window3, change) {
+  const set = (event) => change({ keepAfloat: event.target.checked });
+  return html2`<label class="output-card__option" title="above all other windows"><input class="output-card__checkbox" type="checkbox" checked=${window3.keepAfloat} onchange=${set}>Keep afloat</label>`;
+}
+function valueOf(event) {
+  return event.target.value;
+}
+
 // src/extensions/routing/output-card/output-card.ts
 var notOnTheCard = (event) => event.stopPropagation();
 function outputCard(context, info, route) {
@@ -5056,12 +5178,12 @@ function outputCard(context, info, route) {
   return html2`<div class=${look} style=${{ "--source-color": sourceColor(info, route) }} data-output=${key} onclick=${() => model.toggleSelected(key)}>
     ${head(context, info, route)}
     ${down ? downBox(model, down) : null}
-    <div class="output-card__settings" onclick=${notOnTheCard}>${settings2(model, info, route)}</div>
+    <div class="output-card__settings" onclick=${notOnTheCard}>${settings2(context, info, route)}</div>
     ${route.multiview ? null : fading(model, route)}
     ${route.decklink === void 0 ? null : deckLinkFacts(model, info, route)}
   </div>`;
 }
-function head({ model, testImage }, info, route) {
+function head({ model, changes, testImage }, info, route) {
   const key = outputKey(route);
   const { icon, what } = titleOf(route, info);
   const rename = (name2) => model.change(key, { name: name2 || void 0 });
@@ -5077,17 +5199,18 @@ function head({ model, testImage }, info, route) {
     testImage.hold(key);
   };
   const noMenu = (event) => event.preventDefault();
-  const canSwitch = !route.window || info.windows;
-  const noFade = route.ftb || route.multiview ? "" : " · no FTB";
+  const canSwitch = !route.window || info.windowMode === "windows";
+  const canIdentify = findOutput(model.applied, key)?.open && !model.errorOf(key);
+  const noFade = route.ftb ? "" : " · no FTB";
   return html2`<div class="output-card__row">
     <div class="output-card__icon">${icon}</div>
     <div class="output-card__title"><span onclick=${notOnTheCard}>${name}</span><small class="output-card__what">${what}</small></div>
     <span class="output-card__source"><span class="output-card__dot"></span>${sourceName(route, " · ")}${noFade}</span>
     <button class="output-card__button" onclick=${act(() => model.toggleSelected(key))}>${model.selected === key ? "tap a feed…" : "route"}</button>
-    <button class="output-card__button output-card__button--identify" title=${IDENTIFY_HINT} disabled=${!route.open || !!model.errorOf(key)}
+    <button class="output-card__button output-card__button--identify" title=${IDENTIFY_HINT} disabled=${!canIdentify}
       onpointerdown=${identify} onclick=${notOnTheCard} oncontextmenu=${noMenu}>IDENTIFY</button>
-    <button class="output-card__button output-card__button--remove" onclick=${act(() => model.remove(key))}>✕ remove</button>
-    ${canSwitch ? switchButton(!!route.open, act(() => model.switch(key, !route.open))) : null}
+    <button class="output-card__button output-card__button--remove" onclick=${act(() => void changes.remove(key))}>✕ remove</button>
+    ${canSwitch ? switchButton(!!route.open, act(() => void changes.switch(key, !route.open))) : null}
   </div>`;
 }
 var IDENTIFY_HINT = "hold: this output shows a test image with its name, connection, size and frame rate; while all outputs show theirs, it flashes";
@@ -5104,25 +5227,9 @@ function downBox(model, error) {
     <button class="output-card__retry" title="an ME's DeckLink outputs restart together: black for about a second" disabled=${model.isRetrying} onclick=${retry}>try now</button>
   </div>`;
 }
-function settings2(model, info, route) {
-  const key = outputKey(route);
-  const menus = route.decklink === void 0 ? [] : deckLinkMenus(model, info, { key, spec: parseDeckLink(route.decklink) });
-  if (route.window && info.windows) menus.push(displayMenu(model, info, route));
-  return menus;
-}
-function displayMenu(model, info, route) {
-  const key = outputKey(route);
-  const free = freeDisplays(model.draft, info, key);
-  const isGone = !isFloating(route) && !info.displays[route.display];
-  const displays = isGone ? [...free, route.display] : free;
-  const choose = (event) => {
-    const { value } = event.target;
-    model.change(key, { display: value === "" ? null : Number(value) });
-  };
-  return html2`<select class="routing__select output-card__menu" onchange=${choose}>
-    <option value="" selected=${isFloating(route)}>Floating window</option>
-    ${displays.map((display) => html2`<option value=${display} selected=${display === route.display}>${displayName(display, info)}</option>`)}
-  </select>`;
+function settings2(context, info, route) {
+  if (route.decklink !== void 0) return deckLinkMenus(context.model, info, { key: outputKey(route), spec: parseDeckLink(route.decklink) });
+  return route.window && info.windowMode === "windows" ? windowMenus(context, info, route) : [];
 }
 function fading(model, route) {
   const setFtb = (event) => model.change(outputKey(route), { ftb: event.target.checked });
@@ -5166,14 +5273,16 @@ function meCard2({ model, changes }, info, me) {
     <div class="source-card__feeds">${feedsOf(me.dsks ?? USUAL_DSKS).map((feed) => feedButton(model, { me: me.name, feed: feed.id }, feed))}</div>
   </div>`;
 }
-function multiviewCard(model) {
+function multiviewCard(model, error) {
   const label = { label: "MULTIVIEW", description: "every ME's program and preview", layers: null };
-  return html2`<div class="source-card source-card--multiview"><div class="source-card__feeds source-card__feeds--alone">${feedButton(model, MULTIVIEW, label)}</div></div>`;
+  return html2`<div class="source-card source-card--multiview"><div class="source-card__feeds source-card__feeds--alone">${feedButton(model, MULTIVIEW, label)}</div>
+    ${error ? html2`<div class="source-card__error">cannot be drawn: ${error}</div>` : null}
+  </div>`;
 }
 function feedButton(model, source, { label, description, layers }) {
   const isUsed = model.draft.routes.some((route) => route.open && sourceKey(route) === sourceKey(source));
   const chosen = findOutput(model.draft, model.selected);
-  const isTarget = chosen && (chosen.window || !source.multiview);
+  const isTarget = chosen !== void 0;
   return html2`<button class=${classes("feed", isUsed && "feed--used", isTarget && "feed--target")} data-source=${sourceKey(source)} onclick=${() => model.routeTo(source)}>
     <div><b class="feed__label">${label}</b><br><small class="feed__description">${description}</small></div>
     ${layers ? layersPicture(layers) : MULTIVIEW_PICTURE()}
@@ -5201,11 +5310,12 @@ function deckLinkButtons(model, info) {
   return info.devices.filter(({ id }) => !used.includes(id)).map((device) => addButton(`+ DeckLink ${device.id}: ${device.name}`, null, () => model.add({ decklink: `${device.id}:${mode(device)}:fill` }, firstProgram(info))));
 }
 function windowButtons(model, info) {
-  const source = info.windows && sourceWithoutWindow(model.draft, info);
-  if (!source) return [];
+  if (info.windowMode === "headless") return [];
+  const source = sourceOfNewWindow(model.draft, info);
   const hint = `shows ${sourceName(source)} (another feed: route it)`;
-  const displays = freeDisplays(model.draft, info).map((display) => addButton(`+ HDMI: ${info.displays[display]}`, hint, () => model.add({ window: true, display }, source)));
-  return [...displays, addButton("+ Floating window", hint, () => model.add({ window: true, display: null }, source))];
+  const windowed = { fullScreen: false, keepAfloat: !!source.multiview };
+  const fill = (display) => addButton(`+ Full screen: ${displayName(display, info)}`, hint, () => model.addWindow({ display, fullScreen: true, keepAfloat: false }, source));
+  return [addButton("+ Window", hint, () => model.addWindow(windowed, source)), ...freeDisplays([model.applied, model.draft], info).map(fill)];
 }
 function firstProgram(info) {
   return { me: info.mes[0]?.name ?? "", feed: "program" };
@@ -5249,8 +5359,7 @@ var Wires = class {
   }
   #look(card, route) {
     const color = getComputedStyle(card).getPropertyValue("--source-color");
-    const fades = route.ftb || route.multiview;
-    return { color, width: this.#model.selected === card.dataset.output ? 4 : 2.5, dashes: fades ? null : "6 5", opacity: null };
+    return { color, width: this.#model.selected === card.dataset.output ? 4 : 2.5, dashes: route.ftb ? null : "6 5", opacity: null };
   }
   /** A curve, and a dot at the output. */
   #wire(card, route, { color, width, dashes, opacity }) {
@@ -5302,8 +5411,7 @@ var Board = class {
     this.#wires.dispose();
   }
   #sourceCards(info) {
-    const cards = info.windows ? [multiviewCard(this.#context.model)] : [];
-    cards.push(...info.mes.map((me) => meCard2(this.#context, info, me)));
+    const cards = [multiviewCard(this.#context.model, info.multiviewError), ...info.mes.map((me) => meCard2(this.#context, info, me))];
     if (info.show) cards.push(html2`<button class="board__add-me" onclick=${() => this.#context.changes.openMeSettings(null)}>+ ME</button>`);
     return cards;
   }
@@ -5337,27 +5445,35 @@ function confirmInterruption(host, { question, effects, onAir, confirm }) {
 }
 
 // src/extensions/routing/model/mes/interruption.ts
-function frameRateInterruption({ info, applied: applied2, onAir }, next) {
-  const rate = `${next.frameRate} fps`;
-  const own = info.mes.map(({ name }) => name).filter((me) => ownFrameRate(info, me) !== null);
-  const following = info.mes.map(({ name }) => name).filter((me) => !own.includes(me));
-  const restarted = restartedDeckLinks(applied2, next, info);
-  const isOnCard = (me) => applied2.routes.some((route) => route.me === me && route.open && route.decklink !== void 0);
-  const kept2 = following.filter((me) => isOnCard(me) && !restarted.includes(me));
-  const paced = following.filter((me) => !kept2.includes(me));
-  const displays = applied2.routes.filter((route) => following.includes(route.me) && isFullscreen(route)).map(({ display }) => displayName(display, info));
-  const effects = [
-    paced.length && `${list(paced)}: ${rate} from then on, without a restart.`,
-    restarted.length && `${list(restarted)}: the DeckLink outputs restart in the new mode, black for about a second.`,
-    displays.length && `${list(displays)}: a fullscreen display switches to a mode for ${rate} if it has one, black for a moment.`,
-    kept2.length && `${list(kept2)}: still at the rate of the DeckLink card.`,
-    own.length && `${list(own)}: not touched (a frame rate of its own).`
-  ];
+function applyInterruption({ info, applied: applied2, onAir }, wanted) {
+  const changes = changesOf(livePart(applied2, wanted), wanted, info).map((change) => `${change}.`);
+  if (!info.saves) return { question: "Apply this while the show runs?", effects: [...changes, "The outputs that change are black for a moment."], onAir, confirm: "apply" };
   return {
-    question: `Change the show from ${applied2.frameRate} to ${rate}?`,
-    effects: effects.filter((effect) => typeof effect === "string"),
-    onAir: onAir.filter((me) => following.includes(me)),
-    confirm: `change to ${rate}`
+    question: "Apply this and start the show again?",
+    effects: [
+      ...changes,
+      "Everything is closed in order and opened anew: every output of every ME is black for some seconds, and this page waits for it.",
+      "Program and preview come back, all DSKs start off.",
+      "If the show does not start so, it goes back to how it is now."
+    ],
+    onAir,
+    confirm: "apply and restart"
+  };
+}
+function offAirInterruption({ info, applied: applied2, onAir }, wanted) {
+  const next = livePart(applied2, wanted);
+  const stops = (route) => {
+    const then = findOutput(next, outputKey(route));
+    return !then?.open || filledDisplay(route) !== null && filledDisplay(then) === null;
+  };
+  const lost = applied2.routes.filter((route) => route.open && onAir.includes(route.me) && stops(route));
+  if (!lost.length) return null;
+  const names = list(lost.map((route) => titleOf(route, info).name));
+  return {
+    question: `Take ${names} off air?`,
+    effects: lost.map((route) => `${titleOf(route, info).name} (${titleOf(route, info).what}) no longer shows ${sourceName(route)}.`),
+    onAir: onAir.filter((me) => lost.some((route) => route.me === me)),
+    confirm: "take it off air"
   };
 }
 function mesInterruption(situation, before, after) {
@@ -5399,9 +5515,6 @@ function processRestart({ info, applied: applied2, onAir }, before, after) {
 function blackOutputs({ info, applied: applied2 }, me) {
   const outputs = applied2.routes.filter((route) => route.me === me && route.open).map((route) => titleOf(route, info).name);
   return outputs.length ? `black for a moment on ${outputs.join(", ")}` : "it has no output that is on";
-}
-function isFullscreen(route) {
-  return !!route.window && !!route.open && !isFloating(route);
 }
 function list(names) {
   return names.length < 2 ? names.join() : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
@@ -5498,25 +5611,44 @@ function numberOf(input) {
 // src/extensions/routing/dialogs/crucial-changes.ts
 var LOOK_MS = 700;
 var LONGEST_START_MS = 6e4;
-var HERE = "#routing";
 var CrucialChanges = class {
   #model;
   #show;
   #host;
-  /** `host`: where the dialogs are put. */
-  constructor(model, show2, host) {
+  #screen;
+  /** `host`: where the dialogs are put; `screen`: the page opens on it again when a restart loads it anew. */
+  constructor(model, show2, { host, screen }) {
     this.#model = model;
     this.#show = show2;
     this.#host = host;
+    this.#screen = screen;
   }
-  async setFrameRate(rate) {
-    const { info, draft } = this.#model;
-    if (info && await this.#mayRunAt(withFrameRate(draft, rate, info))) this.#model.setFrameRate(rate);
+  /** What waits is applied, and the show starts again for it. */
+  async apply() {
+    const situation = this.#situation();
+    const { draft } = this.#model;
+    if (!situation || !await confirmInterruption(this.#host, applyInterruption(situation, draft))) return;
+    const { restarts } = await this.#model.apply();
+    if (!restarts) return;
+    await this.#waitForStart(situation.info.run);
+    const { info } = this.#model;
+    if (info && sameJson(appliedPlan(info), situation.applied)) this.#model.say("the show did not start with this change: it is as before again");
   }
-  /** Back to before the last change; that may be another frame rate. */
+  async remove(key) {
+    if (await this.#mayBecome(removeOutput(this.#model.draft, key))) this.#model.remove(key);
+  }
+  async switch(key, open2) {
+    if (await this.#mayBecome(changeOutput(this.#model.draft, key, { open: open2 }))) this.#model.switch(key, open2);
+  }
+  /** The window with `key` is like this from now on. */
+  async changeWindow(key, window3) {
+    if (await this.#mayBecome(changeOutput(this.#model.draft, key, { window: window3 }))) this.#model.change(key, { window: window3 });
+    else this.#model.redraw();
+  }
+  /** Back to before the last change. */
   async undo() {
     const { undoPlan } = this.#model;
-    if (undoPlan && await this.#mayRunAt(undoPlan)) this.#model.undo();
+    if (undoPlan && await this.#mayBecome(undoPlan)) this.#model.undo();
   }
   /** The settings of `me`, or of a new one (null). */
   openMeSettings(me) {
@@ -5529,11 +5661,12 @@ var CrucialChanges = class {
   close() {
     for (const dialog of this.#host.querySelectorAll("dialog")) dialog.close();
   }
-  async #mayRunAt(next) {
+  /** Asks when that takes something off air. */
+  async #mayBecome(next) {
     const situation = this.#situation();
     if (!situation) return false;
-    if (next.frameRate === situation.applied.frameRate) return true;
-    return confirmInterruption(this.#host, frameRateInterruption(situation, next));
+    const interruption = offAirInterruption(situation, next);
+    return !interruption || confirmInterruption(this.#host, interruption);
   }
   /** These MEs from now on. The answer: done (true), cancelled (false), or why not. */
   async #saveMes(mes2) {
@@ -5554,7 +5687,7 @@ var CrucialChanges = class {
   /** Until the show is there with another run than `run`; then the page goes on with that one. */
   async #waitForStart(run) {
     const address = location.pathname + location.search;
-    history.replaceState(null, "", address + HERE);
+    history.replaceState(null, "", `${address}#${this.#screen}`);
     const since = Date.now();
     const isAnother = async () => {
       const now = await getJson("/api/outputs").catch(() => null);
@@ -5623,8 +5756,8 @@ var TestImage = class {
     this.#changed.fire();
   }
   #ask() {
-    const { info, draft } = this.#model;
-    if (info) this.#show.send({ do: "identify", outputs: testImageRequests(draft.routes, info, this.#images) });
+    const { info, applied: applied2 } = this.#model;
+    if (info) this.#show.send({ do: "identify", outputs: testImageRequests(applied2.routes, info, this.#images) });
   }
 };
 var LETS_GO = ["pointerup", "pointercancel", "blur"];
@@ -5640,7 +5773,7 @@ function cardPicture({ labels: labels2, below, current, clock }) {
 
 // src/extensions/routing/wizard/pages.ts
 function cardsOffAir({ routes }, info) {
-  return routes.filter(({ decklink }) => decklink !== void 0).map((route) => `${titleOf(route, info).name} (${route.me})`);
+  return routes.filter(({ decklink }) => decklink !== void 0).map((route) => `${titleOf(route, info).name} (${sourceName(route)})`);
 }
 function firstPage({ isSimulated, offAir }, start, cancel) {
   return html2`<div>
@@ -5863,7 +5996,7 @@ var RoutingScreen = class {
   constructor(model, show2) {
     this.#model = model;
     this.#testImage = new TestImage(model, show2);
-    this.#changes = new CrucialChanges(model, show2, this.element);
+    this.#changes = new CrucialChanges(model, show2, { host: this.element, screen: "routing" });
     this.#wizard = new Wizard(model, this.element);
     this.#board = new Board({ model, testImage: this.#testImage, changes: this.#changes, openWizard: () => this.#wizard.open() });
     this.element.append(this.#board.element, this.#bar);
@@ -5874,7 +6007,7 @@ var RoutingScreen = class {
   start() {
     if (this.#timer) return;
     this.#timer = setInterval(() => void this.#model.refresh(), REFRESH_MS);
-    void this.#model.load();
+    void this.#model.refresh();
   }
   /** Another screen is shown: no test image stays on, no dialog over the page. */
   stop() {
@@ -5900,6 +6033,7 @@ var RoutingScreen = class {
     morphChildren(this.#bar, [
       html2`<button class=${classes("routing__bar-button", isOnAll && "routing__bar-button--on")} aria-pressed=${String(isOnAll)} onclick=${() => this.#testImage.toggleAll()}>Test image on all outputs</button>`,
       html2`<div class="routing__message" role="status">${message}</div>`,
+      ...applyBar(this.#model, this.#changes),
       html2`<button class="routing__bar-button routing__undo" disabled=${undoSteps === 0} onclick=${() => void this.#changes.undo()}>${undoSteps > 1 ? `undo (${undoSteps})` : "undo"}</button>`
     ]);
   }
@@ -5910,7 +6044,8 @@ var FRAME_RATES = [23.98, 24, 25, 29.97, 30, 50, 59.94, 60];
 var ShowScreen = class {
   #model;
   #changes;
-  #frameRate = html2`<select class="routing__select" onchange=${() => void this.#chooseFrameRate()}></select>`;
+  #frameRate = html2`<select class="routing__select" onchange=${() => this.#model.setFrameRate(Number(this.#frameRate.value))}></select>`;
+  #apply = html2`<div></div>`;
   #message = html2`<div class="show-screen__message" role="status"></div>`;
   element;
   #subscription;
@@ -5918,14 +6053,15 @@ var ShowScreen = class {
     this.#model = model;
     this.element = html2`<section class="show-screen">
       <label class="show-screen__row"><span class="show-screen__label">Frame rate</span>${this.#frameRate}</label>
+      ${this.#apply}
       ${this.#message}
     </section>`;
-    this.#changes = new CrucialChanges(model, show2, this.element);
+    this.#changes = new CrucialChanges(model, show2, { host: this.element, screen: SHOW });
     this.#subscription = model.onDidChange(() => this.#draw());
   }
   /** It is shown: takes what the show has. */
   start() {
-    void this.#model.load();
+    void this.#model.refresh();
   }
   /** Another screen is shown: no dialog over the page. */
   stop() {
@@ -5939,6 +6075,7 @@ var ShowScreen = class {
     const { info, message } = this.#model;
     this.#message.textContent = message;
     this.#frameRate.disabled = !info;
+    morphChildren(this.#apply, applyBar(this.#model, this.#changes));
     if (info) this.#drawFrameRate();
   }
   /** The usual rates and the show's own. */
@@ -5947,10 +6084,6 @@ var ShowScreen = class {
     const rates = [.../* @__PURE__ */ new Set([...FRAME_RATES, now])].sort((a, b) => a - b);
     morphChildren(this.#frameRate, rates.map((rate) => html2`<option value=${rate}>${rate} fps</option>`));
     this.#frameRate.value = String(now);
-  }
-  async #chooseFrameRate() {
-    await this.#changes.setFrameRate(Number(this.#frameRate.value));
-    this.#drawFrameRate();
   }
 };
 
@@ -6391,21 +6524,18 @@ function dsks({ show: show2, window: window3, subscriptions }) {
 }
 function switches({ show: show2, window: window3, subscriptions }) {
   const reload = html2`<button class="toggle" onclick=${() => show2.send({ do: "setEditorReload", reload: show2.state.show.editorReload === "program" ? "preview" : "program" })}>reload on air after save</button>`;
-  const onTop = html2`<button class="toggle" onclick=${() => show2.send({ do: "setAlwaysOnTop", on: !show2.state.show.alwaysOnTop })}>multiview on top</button>`;
   const draw = () => {
-    const { editor, scenes, editorReload, alwaysOnTop, windowMode } = show2.state.show;
+    const { editor, scenes, editorReload } = show2.state.show;
     reload.hidden = !editor && scenes.every((scene) => scene.kind === "cables");
     reload.classList.toggle("toggle--on", editorReload === "program");
-    onTop.hidden = windowMode === "headless";
-    onTop.classList.toggle("toggle--on", alwaysOnTop);
   };
-  subscriptions.push(window3.addTo("menu", reload, 50), window3.addTo("menu", onTop, 50), show2.onDidChange(["show"], draw));
+  subscriptions.push(window3.addTo("menu", reload, 50), show2.onDidChange(["show"], draw));
   draw();
 }
 function windowButtons2({ show: show2, window: window3, actions, subscriptions }) {
   const things = [
-    { label: "output window", key: "o", action: "show-menu.outputWindow", act: () => show2.send({ do: "showWindow", me: show2.state.show.activeMe, open: !show2.activeMe.windowOpen, display: null }) },
-    { label: "fullscreen", key: "f", action: "show-menu.fullscreen", act: () => show2.send({ do: "fullscreen", me: show2.state.show.activeMe }) },
+    { label: "output window", key: "o", action: "show-menu.outputWindow", act: () => show2.send({ do: "showWindow", me: show2.state.show.activeMe, open: !show2.activeMe.windowOpen }) },
+    { label: "full screen", key: "f", action: "show-menu.fullscreen", act: () => show2.send({ do: "fullscreen", me: show2.state.show.activeMe, on: !(show2.activeMe.windowOpen && show2.activeMe.windowFullScreen) }) },
     { label: "rescan", key: "s", action: "show-menu.rescan", act: () => show2.send({ do: "rescan" }) }
   ];
   const buttons2 = things.map(({ label, action }) => html2`<button class="menu-pair__button" onclick=${() => actions.run(action)}>${label}</button>`);
@@ -7616,7 +7746,7 @@ function presetOf(timeline2, clip) {
 function setsItself(clip, name) {
   return clip.values?.[name] !== void 0 || keyframesOf(clip, name).length > 0;
 }
-function valueOf(timeline2, clip, param, at) {
+function valueOf2(timeline2, clip, param, at) {
   const keyframes = keyframesOf(clip, param.name);
   if (keyframes.length) return keyedValue(keyframes, at, jumps(param));
   return clip.values?.[param.name] ?? presetOf(timeline2, clip)?.values[param.name] ?? param.default;
@@ -7633,7 +7763,7 @@ function storingPreset(timeline2, id, { slot, params, at }) {
   const found = findClip(timeline2, id);
   if (!found) return timeline2;
   const { clip, target } = found;
-  const values = Object.fromEntries(params.filter((param) => param.kind !== "event").map((param) => [param.name, valueOf(timeline2, clip, param, at)]));
+  const values = Object.fromEntries(params.filter((param) => param.kind !== "event").map((param) => [param.name, valueOf2(timeline2, clip, param, at)]));
   const followed = presetOf(timeline2, clip);
   const animations2 = Object.fromEntries(Object.entries(followed?.animations ?? {}).filter(([name]) => !setsItself(clip, name)));
   const stored = withPreset(timeline2, { scene: clip.scene, slot, preset: { ...followed, values, animations: animations2 } });
@@ -7686,7 +7816,7 @@ var ClipTarget = class {
     const { timeline: timeline2 } = this.#editor.session;
     const clip = this.#clip;
     if (!timeline2 || !clip) return param.default;
-    return valueOf(timeline2, clip, param, this.#heldAt(param) ?? this.at);
+    return valueOf2(timeline2, clip, param, this.#heldAt(param) ?? this.at);
   }
   /** (A value that moves has its keyframes in the clip: with the playhead beside it there is none to change.) */
   isMoved(param) {
@@ -7761,7 +7891,7 @@ function setOrRemove(editor, target, param) {
   if (!timeline2 || !clip || !target.isAtPlayhead) return;
   const { at } = target;
   const isThere = !!keyframeAt(clip, param.name, at);
-  const value = valueOf(timeline2, clip, param, at);
+  const value = valueOf2(timeline2, clip, param, at);
   target.change((now) => isThere ? withoutKeyframe(now, param.name, at) : withKeyframe(now, param.name, at, value));
   if (editor.view.now.showsLanes) editor.view.change({ keyframe: isThere ? null : { name: param.name, at } });
 }
@@ -8391,7 +8521,7 @@ var ValueLanes = class {
     const { selected, session, playhead } = this.#editor;
     if (!selected || !session.timeline) return;
     const at = Math.min(selected.clip.length, Math.max(0, playhead - selected.clip.start));
-    for (const { param, text } of this.#shown) text.textContent = textOf(param, valueOf(session.timeline, selected.clip, param, at));
+    for (const { param, text } of this.#shown) text.textContent = textOf(param, valueOf2(session.timeline, selected.clip, param, at));
   }
   /** What the value of `keyframe`, pressed at `fromY`, is with the pointer at `y`; undefined: it is no number, and stays. */
   valueDrag(name, keyframe, fromY) {
@@ -8676,7 +8806,7 @@ var TrackGestures = class {
     if (!selected || !param || !session.timeline || !session.isEditable) return;
     const { clip } = selected;
     const at = Math.min(clip.length, Math.max(0, time - clip.start));
-    const value = valueOf(session.timeline, clip, param, at);
+    const value = valueOf2(session.timeline, clip, param, at);
     session.change((before) => withChangedClip(before, clip.id, (now) => withKeyframe(now, name, at, value)));
     view.change({ keyframe: { name, at } });
   }

@@ -5,7 +5,7 @@ import { findOutput } from "./plan/plan.ts";
 import { RoutingModel } from "./routing-model.ts";
 import { testOutputs } from "./test-outputs.ts";
 
-const STAGE = "window:STAGE";
+const WINDOW = "window:1";
 const CARD = "decklink:1";
 
 let info: Outputs;
@@ -30,42 +30,73 @@ const draftOf = (key: string) => findOutput(model.draft, key);
 
 describe("an edit", () => {
   it("goes to the show at once, and can be undone", async () => {
-    model.change(STAGE, { name: "Beamer" });
+    model.change(WINDOW, { name: "Beamer" });
     await settled();
-    expect(sent[0].routes[0]).toMatchObject({ window: true, me: "STAGE", name: "Beamer" });
-    expect([model.message, model.undoSteps]).toEqual(["Floating window STAGE: called “Beamer”", 1]);
+    expect(sent[0].routes[0]).toMatchObject({ window: { id: 1 }, me: "STAGE", name: "Beamer" });
+    expect([model.message, model.undoSteps]).toEqual(["Window 1: called “Beamer”", 1]);
     model.undo();
     await settled();
-    expect(draftOf(STAGE)!.name).toBeUndefined();
-    expect([model.message, model.undoSteps, sent.length]).toEqual(["undone: Floating window STAGE: called “Beamer”", 0, 2]);
+    expect(draftOf(WINDOW)!.name).toBeUndefined();
+    expect([model.message, model.undoSteps, sent.length]).toEqual(["undone: Window 1: called “Beamer”", 0, 2]);
   });
 
   it("is taken back when it is refused, or nobody answers", async () => {
     reply = async () => ({ ok: false, error: "no such display" });
-    model.change(STAGE, { display: 7 });
+    model.change(WINDOW, { name: "Beamer" });
     await settled();
-    expect([draftOf(STAGE)!.display, model.message, model.undoSteps]).toEqual([null, "not changed: no such display", 0]);
+    expect([draftOf(WINDOW)!.name, model.message, model.undoSteps]).toEqual([undefined, "not changed: no such display", 0]);
     reply = () => Promise.reject(new Error());
-    model.remove(STAGE);
+    model.remove(WINDOW);
     await settled();
-    expect([!!draftOf(STAGE), model.message]).toEqual([true, "not changed: switcher not reachable"]);
+    expect([!!draftOf(WINDOW), model.message]).toEqual([true, "not changed: switcher not reachable"]);
   });
 
   it("made while another is on its way goes after it", async () => {
-    model.switch(CARD, false);
-    model.change(STAGE, { ftb: false });
+    model.change(CARD, { name: "Keyer" });
+    model.change(WINDOW, { ftb: false });
     expect(sent).toHaveLength(1);
     await vi.waitFor(() => expect(sent).toHaveLength(2));
     await settled();
-    expect([sent[1].routes[0].ftb, sent[1].routes[1].open, model.undoSteps]).toEqual([false, false, 2]);
+    expect([sent[1].routes[0].ftb, sent[1].routes[1].name, model.undoSteps]).toEqual([false, "Keyer", 2]);
+  });
+});
+
+describe("what the show starts again for", () => {
+  it("waits, while other edits go on", async () => {
+    model.setFrameRate(25);
+    model.change(WINDOW, { name: "Beamer" });
+    await settled();
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ routes: [{ name: "Beamer" }, { decklink: "1:1080p50:fillkey" }, {}] });
+    expect(sent[0].frameRate).toBeUndefined();
+    expect(model.waiting).toEqual(["show: 50 → 25 fps", "DeckLink 1: 1080p50 fillkey → 1080p25 fillkey"]);
   });
 
-  it("sends the frame rate only when that changes", async () => {
-    model.switch(CARD, false);
-    await settled();
+  it("goes with Apply, as one", async () => {
+    reply = async () => ({ ok: true, restarts: true });
     model.setFrameRate(25);
+    expect((await model.apply()).restarts).toBe(true);
+    expect(sent).toMatchObject([{ frameRate: 25, restart: true, routes: [{}, { decklink: "1:1080p25:fillkey" }, {}] }]);
+    expect(model.waiting).toEqual([]);
+  });
+
+  it("still waits when it is refused, and when another edit is", async () => {
+    reply = async () => ({ ok: false, error: "no" });
+    model.switch(CARD, false);
+    await model.apply();
+    expect([model.message, model.waiting]).toEqual(["not applied: no", ["DeckLink 1: off"]]);
+    model.change(WINDOW, { name: "Beamer" });
     await settled();
-    expect(sent.map(({ frameRate }) => frameRate)).toEqual([undefined, 25]);
+    expect([draftOf(WINDOW)!.name, model.waiting, model.undoSteps]).toEqual([undefined, ["DeckLink 1: off"], 1]);
+  });
+
+  it("is discarded, or undone, without a word to the show", () => {
+    model.remove(CARD);
+    model.discard();
+    expect([!!draftOf(CARD), model.waiting]).toEqual([true, []]);
+    model.setFrameRate(25);
+    model.undo();
+    expect([model.draft.frameRate, model.waiting, sent.length]).toEqual([50, [], 0]);
   });
 });
 
@@ -75,18 +106,18 @@ describe("routing by two taps", () => {
     expect([model.message, sent.length]).toEqual(["first tap an output (or its “route” button), then the feed", 0]);
     model.toggleSelected(CARD);
     expect(model.message).toBe("now tap the feed for DeckLink 1");
-    model.routeTo(MULTIVIEW);
-    expect([model.message.slice(0, 32), sent.length]).toEqual(["the multiview goes to a display ", 0]);
     model.routeTo({ me: "LED", feed: "clean" });
     await settled();
     expect([draftOf(CARD)!.me, model.selected, model.before(draftOf(CARD)!)?.me]).toEqual(["LED", null, "STAGE"]);
   });
 
-  it("puts the multiview on a window in place of an ME", async () => {
-    model.toggleSelected(STAGE);
-    model.routeTo(MULTIVIEW);
-    await settled();
-    expect(sent[0].routes[0]).toMatchObject({ window: true, multiview: true, me: "" });
+  it("puts the multiview on several outputs, a card too", async () => {
+    for (const key of [WINDOW, CARD]) {
+      model.toggleSelected(key);
+      model.routeTo(MULTIVIEW);
+      await settled();
+    }
+    expect(sent[1].routes).toMatchObject([{ window: { id: 1 }, multiview: true, me: "" }, { decklink: "1:1080p50:fillkey", multiview: true, me: "" }, {}]);
   });
 });
 
@@ -103,6 +134,17 @@ it("a brightness drag is one step to undo, and not sent for every value", async 
 });
 
 describe("looking again", () => {
+  it("follows a window closed at the computer, also where undo goes back to", async () => {
+    model.setFrameRate(25);
+    model.change(CARD, { name: "Keyer" });
+    await settled();
+    info = testOutputs({ routes: model.applied.routes.map((route) => (route.window ? { ...route, open: false } : route)) });
+    await model.refresh();
+    expect([draftOf(WINDOW)!.open, model.waiting.length]).toEqual([false, 2]);
+    model.undo();
+    expect(sent.at(-1)!.routes[0].open).toBe(false);
+  });
+
   it("draws only when something changed, and loads another run anew", async () => {
     const drawn = vi.fn();
     model.onDidChange(drawn);

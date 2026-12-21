@@ -6,7 +6,7 @@ export function testState(): UiState {
   return {
     show: {
       build: "b", groups: [{ name: "g" }], scenes, arrangement: { order: [], buttons: {}, banks: {} }, selected: null, activeMe: 0,
-      editor: false, setupOffAir: false, mode: "setup", editorReload: "preview", alwaysOnTop: false, windowMode: "windows",
+      editor: false, setupOffAir: false, mode: "setup", editorReload: "preview", windowMode: "windows",
     },
     controls: {},
     live: { mes: [testMe("STAGE")], beat: {}, surface: { device: null, me: "STAGE", bank: 0, firstColumn: 0, selected: null, faders: [] }, scenes: {} },
@@ -29,6 +29,6 @@ export function testMe(name: string, more: Partial<Me> = {}): Me {
   const dsk = { source: null, onAir: false, level: 0, tie: false, rate: 1 };
   return {
     name, size: [1920, 1080], program: { scene: "g/s0" }, preview: { scene: "g/s1" }, transitionPosition: null, transitionRate: 1, brightness: 1, automix: null,
-    keepsColors: "off", bank: 0, windowOpen: false, measuredFps: 50, error: null, warnings: [], loading: [], down: [], displayFit: null, timing: null, dsks: [dsk, dsk], ...more,
+    keepsColors: "off", bank: 0, windowOpen: false, windowFullScreen: false, measuredFps: 50, error: null, warnings: [], loading: [], down: [], displayFit: null, timing: null, dsks: [dsk, dsk], ...more,
   } as unknown as Me;
 }

@@ -46,8 +46,7 @@ export class Wires {
 
   #look(card: HTMLElement, route: OutputRoute): WireLook {
     const color = getComputedStyle(card).getPropertyValue("--source-color");
-    const fades = route.ftb || route.multiview;
-    return { color, width: this.#model.selected === card.dataset.output ? 4 : 2.5, dashes: fades ? null : "6 5", opacity: null };
+    return { color, width: this.#model.selected === card.dataset.output ? 4 : 2.5, dashes: route.ftb ? null : "6 5", opacity: null };
   }
 
   /** A curve, and a dot at the output. */

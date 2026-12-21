@@ -21,17 +21,18 @@ export function meCard({ model, changes }: BoardContext, info: Outputs, me: Setu
 }
 
 /** The multiview's card: it is one source, without feeds. */
-export function multiviewCard(model: RoutingModel): HTMLElement {
+export function multiviewCard(model: RoutingModel, error: string | null): HTMLElement {
   const label = { label: "MULTIVIEW", description: "every ME's program and preview", layers: null };
-  return html`<div class="source-card source-card--multiview"><div class="source-card__feeds source-card__feeds--alone">${feedButton(model, MULTIVIEW, label)}</div></div>`;
+  return html`<div class="source-card source-card--multiview"><div class="source-card__feeds source-card__feeds--alone">${feedButton(model, MULTIVIEW, label)}</div>
+    ${error ? html`<div class="source-card__error">cannot be drawn: ${error}</div>` : null}
+  </div>`;
 }
 
 /** Tapped, the chosen output shows it. */
 function feedButton(model: RoutingModel, source: Source, { label, description, layers }: Pick<FeedInfo, "label" | "description"> & { layers: FeedInfo["layers"] | null }): HTMLElement {
   const isUsed = model.draft.routes.some((route) => route.open && sourceKey(route) === sourceKey(source));
   const chosen = findOutput(model.draft, model.selected);
-  // (the multiview goes to windows only)
-  const isTarget = chosen && (chosen.window || !source.multiview);
+  const isTarget = chosen !== undefined;
   return html`<button class=${classes("feed", isUsed && "feed--used", isTarget && "feed--target")} data-source=${sourceKey(source)} onclick=${() => model.routeTo(source)}>
     <div><b class="feed__label">${label}</b><br><small class="feed__description">${description}</small></div>
     ${layers ? layersPicture(layers) : MULTIVIEW_PICTURE()}

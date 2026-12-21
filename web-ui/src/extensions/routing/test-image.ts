@@ -57,8 +57,8 @@ export class TestImage {
   }
 
   #ask(): void {
-    const { info, draft } = this.#model;
-    if (info) this.#show.send({ do: "identify", outputs: testImageRequests(draft.routes, info, this.#images) });
+    const { info, applied } = this.#model;
+    if (info) this.#show.send({ do: "identify", outputs: testImageRequests(applied.routes, info, this.#images) });
   }
 }
 

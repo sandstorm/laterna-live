@@ -1,16 +1,16 @@
 import type { Device, Outputs } from "../../../generated/index.ts";
 import { html } from "../../../hosts/dom/dom.ts";
 import { parseDeckLink } from "../model/outputs/decklink.ts";
-import { sourceName } from "../model/outputs/names.ts";
+import { displayName, sourceName } from "../model/outputs/names.ts";
 import type { Source } from "../model/outputs/output.ts";
-import { freeDisplays, freeSyphonName, sourceWithoutWindow } from "../model/plan/plan.ts";
+import { freeDisplays, freeSyphonName, sourceOfNewWindow } from "../model/plan/plan.ts";
 import type { RoutingModel } from "../model/routing-model.ts";
 import type { BoardContext } from "./board.ts";
 
 /** The mode a new output gets, if the card has it. */
 const USUAL_MODE = "1080p50";
 
-/** The buttons for a new output: displays and a floating window, each DeckLink device not used yet, Syphon, the wizard. */
+/** The buttons for a new output: a window, or one that fills a free display, each DeckLink device not used yet, Syphon, the wizard. */
 export function addButtons({ model, openWizard }: BoardContext, info: Outputs): HTMLElement[] {
   const buttons = [...deckLinkButtons(model, info), ...windowButtons(model, info)];
   const program = firstProgram(info);
@@ -28,13 +28,14 @@ function deckLinkButtons(model: RoutingModel, info: Outputs): HTMLElement[] {
     .map((device) => addButton(`+ DeckLink ${device.id}: ${device.name}`, null, () => model.add({ decklink: `${device.id}:${mode(device)}:fill` }, firstProgram(info))));
 }
 
-/** One window per ME and one for the multiview: a new one shows the first of them that has none. */
+/** A new window on the main display, and one that fills each display no other does. */
 function windowButtons(model: RoutingModel, info: Outputs): HTMLElement[] {
-  const source = info.windows && sourceWithoutWindow(model.draft, info);
-  if (!source) return [];
+  if (info.windowMode === "headless") return [];
+  const source = sourceOfNewWindow(model.draft, info);
   const hint = `shows ${sourceName(source)} (another feed: route it)`;
-  const displays = freeDisplays(model.draft, info).map((display) => addButton(`+ HDMI: ${info.displays[display]}`, hint, () => model.add({ window: true, display }, source)));
-  return [...displays, addButton("+ Floating window", hint, () => model.add({ window: true, display: null }, source))];
+  const windowed = { fullScreen: false, keepAfloat: !!source.multiview };
+  const fill = (display: number) => addButton(`+ Full screen: ${displayName(display, info)}`, hint, () => model.addWindow({ display, fullScreen: true, keepAfloat: false }, source));
+  return [addButton("+ Window", hint, () => model.addWindow(windowed, source)), ...freeDisplays([model.applied, model.draft], info).map(fill)];
 }
 
 function firstProgram(info: Outputs): Source {

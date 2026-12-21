@@ -1,10 +1,10 @@
 import type { Interruption } from "../../../../core/interruption/interruption.ts";
 import type { MeEdit, Outputs } from "../../../../generated/index.ts";
-import { ownFrameRate } from "../outputs/decklink.ts";
-import { displayName, titleOf } from "../outputs/names.ts";
-import { isFloating, type OutputRoute } from "../outputs/output.ts";
-import { restartedDeckLinks } from "../plan/changes.ts";
-import type { Plan } from "../plan/plan.ts";
+import { sourceName, titleOf } from "../outputs/names.ts";
+import { filledDisplay, outputKey, type OutputRoute } from "../outputs/output.ts";
+import { changesOf } from "../plan/changes.ts";
+import { livePart } from "../plan/drastic.ts";
+import { findOutput, type Plan } from "../plan/plan.ts";
 import { meChanges } from "./me-edits.ts";
 
 /** The show as it is, for what a change interrupts. */
@@ -15,29 +15,39 @@ export interface Situation {
   readonly onAir: readonly string[];
 }
 
-/** Another frame rate for the show (laterna-switcher's `set_show_frame_rate`): no ME starts again, but those without a rate
- *  of their own change pace, their DeckLink outputs may open again and their displays switch. */
-export function frameRateInterruption({ info, applied, onAir }: Situation, next: Plan): Interruption {
-  const rate = `${next.frameRate} fps`;
-  const own = info.mes.map(({ name }) => name).filter((me) => ownFrameRate(info, me) !== null);
-  const following = info.mes.map(({ name }) => name).filter((me) => !own.includes(me));
-  const restarted = restartedDeckLinks(applied, next, info);
-  const isOnCard = (me: string) => applied.routes.some((route) => route.me === me && route.open && route.decklink !== undefined);
-  const kept = following.filter((me) => isOnCard(me) && !restarted.includes(me));
-  const paced = following.filter((me) => !kept.includes(me));
-  const displays = applied.routes.filter((route) => following.includes(route.me) && isFullscreen(route)).map(({ display }) => displayName(display!, info));
-  const effects = [
-    paced.length && `${list(paced)}: ${rate} from then on, without a restart.`,
-    restarted.length && `${list(restarted)}: the DeckLink outputs restart in the new mode, black for about a second.`,
-    displays.length && `${list(displays)}: a fullscreen display switches to a mode for ${rate} if it has one, black for a moment.`,
-    kept.length && `${list(kept)}: still at the rate of the DeckLink card.`,
-    own.length && `${list(own)}: not touched (a frame rate of its own).`,
-  ];
+/** Everything that waits in `wanted` (`livePart`), applied: the show starts again for it. */
+export function applyInterruption({ info, applied, onAir }: Situation, wanted: Plan): Interruption {
+  const changes = changesOf(livePart(applied, wanted), wanted, info).map((change) => `${change}.`);
+  // (without a show.json there is nothing to start again from)
+  if (!info.saves) return { question: "Apply this while the show runs?", effects: [...changes, "The outputs that change are black for a moment."], onAir, confirm: "apply" };
   return {
-    question: `Change the show from ${applied.frameRate} to ${rate}?`,
-    effects: effects.filter((effect) => typeof effect === "string"),
-    onAir: onAir.filter((me) => following.includes(me)),
-    confirm: `change to ${rate}`,
+    question: "Apply this and start the show again?",
+    effects: [
+      ...changes,
+      "Everything is closed in order and opened anew: every output of every ME is black for some seconds, and this page waits for it.",
+      "Program and preview come back, all DSKs start off.",
+      "If the show does not start so, it goes back to how it is now.",
+    ],
+    onAir,
+    confirm: "apply and restart",
+  };
+}
+
+/** Outputs that would stop showing an ME that is on air, at once: removed, off, or no longer full screen. Null: none. */
+export function offAirInterruption({ info, applied, onAir }: Situation, wanted: Plan): Interruption | null {
+  const next = livePart(applied, wanted);
+  const stops = (route: OutputRoute) => {
+    const then = findOutput(next, outputKey(route));
+    return !then?.open || (filledDisplay(route) !== null && filledDisplay(then) === null);
+  };
+  const lost = applied.routes.filter((route) => route.open && onAir.includes(route.me) && stops(route));
+  if (!lost.length) return null;
+  const names = list(lost.map((route) => titleOf(route, info).name));
+  return {
+    question: `Take ${names} off air?`,
+    effects: lost.map((route) => `${titleOf(route, info).name} (${titleOf(route, info).what}) no longer shows ${sourceName(route)}.`),
+    onAir: onAir.filter((me) => lost.some((route) => route.me === me)),
+    confirm: "take it off air",
   };
 }
 
@@ -84,10 +94,6 @@ function processRestart({ info, applied, onAir }: Situation, before: readonly Me
 function blackOutputs({ info, applied }: Situation, me: string): string {
   const outputs = applied.routes.filter((route) => route.me === me && route.open).map((route) => titleOf(route, info).name);
   return outputs.length ? `black for a moment on ${outputs.join(", ")}` : "it has no output that is on";
-}
-
-function isFullscreen(route: OutputRoute): boolean {
-  return !!route.window && !!route.open && !isFloating(route);
 }
 
 /** "A", "A and B", "A, B and C". */

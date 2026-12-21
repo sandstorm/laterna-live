@@ -1,6 +1,6 @@
 import type { Outputs, WizardAnswer, WizardItem, WizardScreen } from "../../../generated/index.ts";
 import { classes, html } from "../../../hosts/dom/dom.ts";
-import { titleOf } from "../model/outputs/names.ts";
+import { sourceName, titleOf } from "../model/outputs/names.ts";
 import type { Plan } from "../model/plan/plan.ts";
 import { cardPicture } from "./card-picture.ts";
 
@@ -13,7 +13,7 @@ export interface WizardActions {
 
 /** The outputs the wizard takes the card from. */
 export function cardsOffAir({ routes }: Plan, info: Outputs): string[] {
-  return routes.filter(({ decklink }) => decklink !== undefined).map((route) => `${titleOf(route, info).name} (${route.me})`);
+  return routes.filter(({ decklink }) => decklink !== undefined).map((route) => `${titleOf(route, info).name} (${sourceName(route)})`);
 }
 
 export function firstPage({ isSimulated, offAir }: { isSimulated: boolean; offAir: string[] }, start: () => void, cancel: () => void): HTMLElement {

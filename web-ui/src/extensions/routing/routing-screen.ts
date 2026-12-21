@@ -1,6 +1,7 @@
 import { Disposable } from "../../core/disposable/disposable.ts";
 import type { Show } from "../../core/show/show.ts";
 import { classes, html, morphChildren } from "../../hosts/dom/dom.ts";
+import { applyBar } from "./apply-bar/apply-bar.ts";
 import { Board } from "./board/board.ts";
 import { CrucialChanges } from "./dialogs/crucial-changes.ts";
 import type { RoutingModel } from "./model/routing-model.ts";
@@ -11,7 +12,7 @@ import "./routing.css";
 /** How often it looks at what changes by itself (ms). */
 const REFRESH_MS = 2000;
 
-/** The screen: the board, and the bar under it (test image, what was changed, undo). */
+/** The screen: the board, and the bar under it (test image, what was changed, what waits for Apply, undo). */
 export class RoutingScreen {
   readonly #model: RoutingModel;
   readonly #testImage: TestImage;
@@ -26,7 +27,7 @@ export class RoutingScreen {
   constructor(model: RoutingModel, show: Show) {
     this.#model = model;
     this.#testImage = new TestImage(model, show);
-    this.#changes = new CrucialChanges(model, show, this.element);
+    this.#changes = new CrucialChanges(model, show, { host: this.element, screen: "routing" });
     this.#wizard = new Wizard(model, this.element);
     this.#board = new Board({ model, testImage: this.#testImage, changes: this.#changes, openWizard: () => this.#wizard.open() });
     this.element.append(this.#board.element, this.#bar);
@@ -38,7 +39,7 @@ export class RoutingScreen {
   start(): void {
     if (this.#timer) return;
     this.#timer = setInterval(() => void this.#model.refresh(), REFRESH_MS);
-    void this.#model.load();
+    void this.#model.refresh();
   }
 
   /** Another screen is shown: no test image stays on, no dialog over the page. */
@@ -69,6 +70,7 @@ export class RoutingScreen {
     morphChildren(this.#bar, [
       html`<button class=${classes("routing__bar-button", isOnAll && "routing__bar-button--on")} aria-pressed=${String(isOnAll)} onclick=${() => this.#testImage.toggleAll()}>Test image on all outputs</button>`,
       html`<div class="routing__message" role="status">${message}</div>`,
+      ...applyBar(this.#model, this.#changes),
       html`<button class="routing__bar-button routing__undo" disabled=${undoSteps === 0} onclick=${() => void this.#changes.undo()}>${undoSteps > 1 ? `undo (${undoSteps})` : "undo"}</button>`,
     ]);
   }

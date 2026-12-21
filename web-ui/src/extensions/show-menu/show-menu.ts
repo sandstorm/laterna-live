@@ -34,23 +34,21 @@ function dsks({ show, window, subscriptions }: ExtensionContext): void {
 /** What is on or off: marked while it is on. */
 function switches({ show, window, subscriptions }: ExtensionContext): void {
   const reload = html`<button class="toggle" onclick=${() => show.send({ do: "setEditorReload", reload: show.state.show.editorReload === "program" ? "preview" : "program" })}>reload on air after save</button>`;
-  const onTop = html`<button class="toggle" onclick=${() => show.send({ do: "setAlwaysOnTop", on: !show.state.show.alwaysOnTop })}>multiview on top</button>`;
   const draw = () => {
-    const { editor, scenes, editorReload, alwaysOnTop, windowMode } = show.state.show;
+    const { editor, scenes, editorReload } = show.state.show;
     reload.hidden = !editor && scenes.every((scene) => scene.kind === "cables");
     reload.classList.toggle("toggle--on", editorReload === "program");
-    onTop.hidden = windowMode === "headless";
-    onTop.classList.toggle("toggle--on", alwaysOnTop);
   };
-  subscriptions.push(window.addTo("menu", reload, 50), window.addTo("menu", onTop, 50), show.onDidChange(["show"], draw));
+  subscriptions.push(window.addTo("menu", reload, 50), show.onDidChange(["show"], draw));
   draw();
 }
 
-/** The active ME's output window opened or hidden, and fullscreen on its display; the show's folder read again. With keys. */
+/** The active ME's first window opened or closed, and full screen on its display or windowed; the show's folder read again. With
+ *  keys. */
 function windowButtons({ show, window, actions, subscriptions }: ExtensionContext): void {
   const things = [
-    { label: "output window", key: "o", action: "show-menu.outputWindow", act: () => show.send({ do: "showWindow", me: show.state.show.activeMe, open: !show.activeMe.windowOpen, display: null }) },
-    { label: "fullscreen", key: "f", action: "show-menu.fullscreen", act: () => show.send({ do: "fullscreen", me: show.state.show.activeMe }) },
+    { label: "output window", key: "o", action: "show-menu.outputWindow", act: () => show.send({ do: "showWindow", me: show.state.show.activeMe, open: !show.activeMe.windowOpen }) },
+    { label: "full screen", key: "f", action: "show-menu.fullscreen", act: () => show.send({ do: "fullscreen", me: show.state.show.activeMe, on: !(show.activeMe.windowOpen && show.activeMe.windowFullScreen) }) },
     { label: "rescan", key: "s", action: "show-menu.rescan", act: () => show.send({ do: "rescan" }) },
   ];
   const buttons = things.map(({ label, action }) => html`<button class="menu-pair__button" onclick=${() => actions.run(action)}>${label}</button>`);
