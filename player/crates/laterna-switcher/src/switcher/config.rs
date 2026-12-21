@@ -5,8 +5,9 @@ use std::sync::Arc;
 use laterna_base_gl::ShareGroup;
 use laterna_core::ports::{ConfigStore, OutputFactory, TimelineStore, Windows};
 use laterna_core::show::automix::Automix;
-use laterna_core::show::config::{MeName, MeSpec, MultiviewWindow, OutputWindow, Reference};
-use laterna_core::show::settings::{AlwaysOnTop, EditorReload, Startup, TransitionRate, WindowMode};
+use laterna_core::show::config::{MeName, MeSpec, Reference};
+use laterna_core::show::route::Route;
+use laterna_core::show::settings::{EditorReload, Startup, TransitionRate, WindowMode};
 
 use crate::clock::FrameRate;
 use crate::me::Frames;
@@ -20,7 +21,7 @@ pub struct Config {
     pub reference: Option<Reference>,
     /// the show's frame rate (the internal clock, the MEs without one of their own)
     pub frame_rate: FrameRate,
-    /// swaps of the output windows wait for the display
+    /// swaps of an ME's pacing window wait for the display
     pub vsync: bool,
     /// how long an AUTO, an FTB or a DSK's fade takes at the start
     pub transition_rate: TransitionRate,
@@ -30,11 +31,9 @@ pub struct Config {
     pub startup: Startup,
     /// a scene saved in the editor reloads on preview only, or on program too
     pub editor_reload: EditorReload,
-    /// the multiview's window (None: the show has none)
-    pub multiview: Option<MultiviewWindow>,
-    /// the multiview window stays above other windows while it floats
-    pub always_on_top: AlwaysOnTop,
-    /// with windows (the multiview, output windows), or without
+    /// the multiview's outputs
+    pub multiview: Vec<Route>,
+    /// with windows, or without
     pub window_mode: WindowMode,
     /// every scene on air in turn, measured (`measure`); the operator's ME commands are ignored while it runs
     pub measure: Option<measure::Settings>,
@@ -52,7 +51,7 @@ pub struct Ports {
     pub wizard: Option<Wizard>,
     /// the log's newest lines, for the snapshot
     pub log: fn(usize) -> Vec<String>,
-    /// the MEs share their frames' textures with this group (the multiview's context)
+    /// every context of the show is made in this group; the windows' surfaces belong to it
     pub gl: ShareGroup,
 }
 
@@ -61,12 +60,6 @@ pub struct Ports {
 pub struct MeInfo {
     pub name: MeName,
     pub frames: Arc<Frames>,
-    /// its output window as configured
-    pub window: Option<OutputWindow>,
-    /// its output window opens at the start
-    pub window_open: bool,
-    /// its frame rate at the start
-    pub frame_rate: FrameRate,
 }
 
 /// Why the switcher wants to end.
@@ -74,6 +67,6 @@ pub struct MeInfo {
 pub enum Ending {
     /// the measuring run is done
     Measured,
-    /// another number of MEs: start again with them
+    /// the show's setup changed in a way that needs a new start (another number of MEs, `Drastic`): it is saved
     Restart,
 }

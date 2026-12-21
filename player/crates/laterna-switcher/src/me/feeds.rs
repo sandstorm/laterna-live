@@ -6,7 +6,7 @@
 use std::collections::HashMap;
 
 use laterna_base_gl::{GLuint, Gl, RenderTarget};
-use laterna_core::show::route::{Feed, Route, Sink};
+use laterna_core::show::route::{Feed, Route, Shown};
 
 use crate::render::mixer::Mixer;
 
@@ -24,43 +24,29 @@ pub struct KeyLayer {
 /// trim steps: 1/1000
 const TRIM_STEPS: u16 = 1000;
 
+/// The feed an output of an ME takes.
 pub fn feed_key(r: &Route) -> FeedKey {
-    (r.feed, r.ftb, (r.trim.clamp(0.0, 1.0) * TRIM_STEPS as f64).round() as u16)
+    let (feed, ftb) = match &r.shows {
+        Shown::Me { feed, ftb, .. } => (*feed, *ftb),
+        // (an ME has no such output: it is the multiview thread's)
+        Shown::Multiview => (Feed::Program, true),
+    };
+    (feed, ftb, (r.trim.clamp(0.0, 1.0) * TRIM_STEPS as f64).round() as u16)
 }
 
 /// The program feed with FTB, untrimmed: it lives in the context's framebuffer.
 pub const PROGRAM: FeedKey = (Feed::Program, true, TRIM_STEPS);
 
-/// The feeds besides PROGRAM, made when an output needs one, and what the output window shows.
+/// The feeds besides PROGRAM, made when an output needs one.
+#[derive(Default)]
 pub struct Feeds {
     targets: HashMap<FeedKey, RenderTarget>,
-    pub window: FeedKey,
 }
 
 impl Feeds {
-    pub fn new(routes: &[Route]) -> Feeds {
-        let mut f = Feeds { targets: HashMap::new(), window: PROGRAM };
-        f.route_window(routes);
-        f
-    }
-
-    /// The output window's feed, from the ME's routes.
-    pub fn route_window(&mut self, routes: &[Route]) {
-        self.window = routes.iter().find(|r| r.sink == Sink::Window).map(feed_key).unwrap_or(PROGRAM);
-    }
-
-    /// The feeds `routes` and (if it is shown) the window take.
-    fn used<'a>(&self, routes: impl Iterator<Item = &'a Route>, window: bool) -> Vec<FeedKey> {
-        let mut v: Vec<FeedKey> = routes.map(feed_key).collect();
-        if window {
-            v.push(self.window);
-        }
-        v
-    }
-
-    /// The framebuffers of the feeds used, made when first taken.
-    pub fn make<'a>(&mut self, g: &Gl, routes: impl Iterator<Item = &'a Route>, window: bool, (w, h): (i32, i32)) -> Result<(), String> {
-        for k in self.used(routes, window) {
+    /// The framebuffers of the feeds `routes` take, made when first taken.
+    pub fn make<'a>(&mut self, g: &Gl, routes: impl Iterator<Item = &'a Route>, (w, h): (i32, i32)) -> Result<(), String> {
+        for k in routes.map(feed_key) {
             if k != PROGRAM && !self.targets.contains_key(&k) {
                 self.targets.insert(k, RenderTarget::new(g, w, h)?);
             }
@@ -68,9 +54,9 @@ impl Feeds {
         Ok(())
     }
 
-    /// Lets go of the framebuffers no feed takes any more.
-    pub fn drop_unused<'a>(&mut self, g: &Gl, routes: impl Iterator<Item = &'a Route>, window: bool) {
-        let used = self.used(routes, window);
+    /// Lets go of the framebuffers of the feeds none of `routes` takes any more.
+    pub fn drop_unused<'a>(&mut self, g: &Gl, routes: impl Iterator<Item = &'a Route>) {
+        let used: Vec<FeedKey> = routes.map(feed_key).collect();
         for k in self.targets.keys().copied().filter(|k| !used.contains(k)).collect::<Vec<_>>() {
             if let Some(t) = self.targets.remove(&k) {
                 t.delete(g);
@@ -151,7 +137,7 @@ mod tests {
     /// context's own.
     #[test]
     fn feed_keys_by_trim() {
-        let r = |trim: f64| Route { sink: Sink::Window, name: None, me: "A".into(), feed: Feed::Program, ftb: true, trim, open: true };
+        let r = |trim: f64| Route { trim, ..Route::program(laterna_core::show::route::Sink::Syphon("x".into()), "A") };
         assert_eq!(feed_key(&r(1.0)), PROGRAM);
         assert_eq!(feed_key(&r(0.5)), (Feed::Program, true, 500));
         assert_eq!(feed_key(&r(0.5004)), feed_key(&r(0.5)), "steps of 1/1000");

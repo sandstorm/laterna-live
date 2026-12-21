@@ -1,0 +1,251 @@
+//! The switcher's outputs, tested on a running show: windows (surfaces without a window stand in for them), the
+//! multiview on several outputs, what a routing changes at once and what it needs a new start for.
+
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use laterna_base_gl::{self as gl, OffscreenGlContext};
+use laterna_core::api::answer::RequestId;
+use laterna_core::api::command::{Command, InternalCommand, MeCommand, MeEdit, MeId, OutputCommand, RouteAnswer, RouteRequest, ShowCommand};
+use laterna_core::api::handle::SwitcherHandle;
+use laterna_core::ports::{ShownWindow, Windows, WindowUse};
+use laterna_core::show::config::DisplayId;
+use laterna_core::show::output_window::{OutputWindow, WindowId};
+use laterna_core::show::route::{OutputName, Route, Sink};
+use laterna_core::show::settings::{FullScreen, KeepAfloat};
+use parking_lot::Mutex;
+
+use crate::clock::FrameRate;
+use crate::outputs::OutSurface;
+use crate::testing::{recorded, test_show, CARD_SIZE};
+use super::tests::{answer, id, me, start_with_windows, until};
+use super::{Ending, Switcher};
+
+/// Notes the windows the show wants open.
+#[derive(Default)]
+struct NotedWindows(Mutex<Vec<ShownWindow>>);
+
+impl NotedWindows {
+    fn now(&self) -> Vec<ShownWindow> {
+        self.0.lock().clone()
+    }
+
+    fn until(&self, what: &str, ok: impl Fn(&[ShownWindow]) -> bool) {
+        let end = Instant::now() + Duration::from_secs(20);
+        while !ok(&self.now()) {
+            assert!(Instant::now() < end, "{}: {:?}", what, self.now());
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    }
+}
+
+impl Windows for NotedWindows {
+    fn show(&self, windows: Vec<ShownWindow>) {
+        *self.0.lock() = windows;
+    }
+    fn display_rate(&self, _: WindowId, _: FrameRate) {}
+    fn refresh_hz(&self, _: WindowId) -> f64 {
+        0.0
+    }
+}
+
+fn window(id: u32) -> OutputWindow {
+    OutputWindow::new(WindowId(id))
+}
+
+/// Window `id` full screen on `display`.
+fn full(id: u32, display: usize) -> OutputWindow {
+    OutputWindow { display: Some(DisplayId(display)), full_screen: FullScreen(true), ..window(id) }
+}
+
+fn of_a(window: OutputWindow) -> Route {
+    Route::program(Sink::Window(window), "A")
+}
+
+/// The multiview as the show starts with it.
+fn floating() -> Route {
+    Route::floating_multiview(WindowId(1))
+}
+
+fn ask(h: &SwitcherHandle, request: RouteRequest) -> RouteAnswer {
+    let ask = RequestId::fresh();
+    h.send(Command::Outputs(OutputCommand::Route { id: ask, request }));
+    answer(h, ask, |s| s.answers.route.as_ref())
+}
+
+fn live(routes: Vec<Route>) -> RouteRequest {
+    RouteRequest { routes, frame_rate: None, trim: false, restart: false }
+}
+
+fn applied() -> RouteAnswer {
+    RouteAnswer { saved: true, ..Default::default() }
+}
+
+/// A surface in place of window `id`, presented to from now on.
+fn open_window(sw: &Switcher, gl: &OffscreenGlContext, id: u32) -> Arc<OutSurface> {
+    let surface = Arc::new(OutSurface::new(gl.create_offscreen_surface((32, 18)).unwrap(), None));
+    surface.set_size(32, 18);
+    sw.present_window(WindowId(id), surface.clone());
+    surface
+}
+
+/// The windows' pixels in the middle, once `wanted`: they are let go for each look, and given back.
+fn until_pixels(sw: &Switcher, gl: &OffscreenGlContext, windows: &[(u32, &Arc<OutSurface>)], what: &str, wanted: &[[u8; 3]]) {
+    let ids: Vec<WindowId> = windows.iter().map(|(id, _)| WindowId(*id)).collect();
+    let end = Instant::now() + Duration::from_secs(20);
+    loop {
+        assert!(sw.release_windows(&ids), "let go");
+        let seen: Vec<[u8; 3]> = windows.iter().map(|(_, surface)| gl.read_offscreen_surface(&surface.surface, (16, 9))).map(|[r, g, b, _]| [r, g, b]).collect();
+        if seen == wanted {
+            return;
+        }
+        assert!(Instant::now() < end, "{}: {:?}, not {:?}", what, seen, wanted);
+        windows.iter().for_each(|(id, surface)| sw.present_window(WindowId(*id), (*surface).clone()));
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
+/// An ME presents to both its windows; one moves to another ME, the other stays when the ME is started again.
+#[test]
+fn an_me_has_several_windows() {
+    let _gl = gl::TEST_LOCK.lock();
+    let gl = OffscreenGlContext::new(16, 16).unwrap();
+    let windows = Arc::new(NotedWindows::default());
+    let (sw, saved) = start_with_windows(&gl, test_show().0, vec![me("A"), me("B")], windows.clone());
+    let h = sw.handle();
+    h.send(Command::Me(MeId(0), MeCommand::Program { scene: id("01-red") }));
+    until(&h, "on air", |s| s.mes[0].view.program.is_some());
+    let routes = vec![of_a(window(2)), of_a(window(3)).with_name(OutputName::new("Wall")), floating()];
+    assert_eq!(ask(&h, live(routes.clone())), applied());
+    assert_eq!(saved.saved().routes, Some(routes.clone()));
+    windows.until("three", |shown| shown.len() == 3);
+    let shown = windows.now();
+    assert_eq!([shown[0].title.as_str(), shown[1].title.as_str()], ["Laterna Live — A window 2", "Laterna Live — Wall"]);
+    assert_eq!((shown[0].size, shown[0].shows, shown[2].shows), ((32, 18), WindowUse::Program, WindowUse::Multiview));
+    let (second, third) = (open_window(&sw, &gl, 2), open_window(&sw, &gl, 3));
+    let (red, black) = ([255, 0, 0], [0, 0, 0]);
+    until_pixels(&sw, &gl, &[(2, &second), (3, &third)], "both", &[red, red]);
+    sw.present_window(WindowId(2), second.clone());
+    sw.present_window(WindowId(3), third.clone());
+    // window 3 to B, which shows nothing
+    assert_eq!(ask(&h, live(vec![of_a(window(2)), Route::program(Sink::Window(window(3)), "B"), floating()])), applied());
+    until_pixels(&sw, &gl, &[(2, &second), (3, &third)], "one moved", &[red, black]);
+    sw.present_window(WindowId(2), second.clone());
+    // A started again with another size: its window has its picture again
+    let edit = |name: &str, width: u32| MeEdit { was: Some(name.into()), name: name.into(), width: Some(width), height: Some(18), dsks: Some(2), frame_rate: None };
+    let asked = RequestId::fresh();
+    h.send(Command::Show(ShowCommand::Mes { id: asked, mes: vec![edit("A", 64), edit("B", 32)] }));
+    assert_eq!(answer(&h, asked, |s| s.answers.mes.as_ref()), Ok(()));
+    windows.until("its new shape", |shown| shown[0].size == (64, 18));
+    until_pixels(&sw, &gl, &[(2, &second)], "after the start", &[red]);
+}
+
+/// Before a display changes its mode every thread lets go of the windows, and then goes on; windows nobody has are
+/// not waited for.
+#[test]
+fn windows_are_let_go() {
+    let _gl = gl::TEST_LOCK.lock();
+    let gl = OffscreenGlContext::new(16, 16).unwrap();
+    let (sw, _) = start_with_windows(&gl, test_show().0, vec![me("A"), me("B")], Arc::new(NotedWindows::default()));
+    let h = sw.handle();
+    assert_eq!(ask(&h, live(vec![of_a(window(2)), floating()])), applied());
+    let (multiview, of_me) = (open_window(&sw, &gl, 1), open_window(&sw, &gl, 2));
+    std::thread::sleep(Duration::from_millis(200));
+    assert!(sw.release_windows(&[WindowId(1), WindowId(2)]), "all answered");
+    assert_eq!((Arc::strong_count(&multiview), Arc::strong_count(&of_me)), (1, 1), "nobody holds them");
+    assert!(sw.release_windows(&[WindowId(7)]));
+    h.send(Command::Me(MeId(0), MeCommand::Cue { scene: id("01-red") }));
+    until(&h, "cued afterwards", |s| s.mes[0].view.preview.is_some());
+}
+
+/// The multiview goes to a Syphon server and, letterboxed to its size, to a card, beside its window; it can be captured
+/// without any of them.
+#[test]
+fn the_multiview_goes_to_several_outputs() {
+    let _gl = gl::TEST_LOCK.lock();
+    let gl = OffscreenGlContext::new(16, 16).unwrap();
+    let (sw, _) = start_with_windows(&gl, test_show().0, vec![me("A")], Arc::new(NotedWindows::default()));
+    let h = sw.handle();
+    let card = Route::multiview(Sink::DeckLink("multiview-card:1080p50:fill".into()));
+    let request = RouteRequest { restart: false, ..live(vec![floating(), card.clone(), Route::multiview(Sink::Syphon("multiview".into()))]) };
+    assert!(ask(&h, request.clone()).error.unwrap().contains("a DeckLink output changes only when the show starts again"));
+    assert!(recorded("multiview").is_empty(), "nothing of it was done");
+    // (as the show has it after its new start)
+    assert_eq!(crate::outputs::apply_routes(&sw.presenters(), &request.routes), Ok(()));
+    let end = Instant::now() + Duration::from_secs(20);
+    while recorded("multiview").is_empty() || recorded("multiview-card:1080p50:fill").is_empty() {
+        assert!(Instant::now() < end, "no frames");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    let captured = sw.capture_multiview().recv_timeout(Duration::from_secs(10)).unwrap();
+    assert_eq!(captured.rgba.len(), (captured.width * captured.height * 4) as usize);
+    assert_eq!(recorded("multiview").last().unwrap().1.len(), captured.rgba.len(), "Syphon: at its own size");
+    let on_card = recorded("multiview-card:1080p50:fill").last().unwrap().1.clone();
+    assert_eq!(on_card.len(), (CARD_SIZE.0 * CARD_SIZE.1 * 4) as usize);
+    let pixel = |x: i32, y: i32| -> [u8; 4] { on_card[((y * CARD_SIZE.0 + x) * 4) as usize..][..4].try_into().unwrap() };
+    // one ME: wider than the card, so the bars are above and below
+    let height = CARD_SIZE.0 * captured.height as i32 / captured.width as i32;
+    let bar = (CARD_SIZE.1 - height) / 2;
+    assert!(bar > 1, "{} {}", captured.width, captured.height);
+    let black = [0, 0, 0, 255];
+    let row = |y: i32| (0..CARD_SIZE.0).map(|x| pixel(x, y)).collect::<Vec<_>>();
+    assert!((0..bar - 1).chain(CARD_SIZE.1 - bar + 1..CARD_SIZE.1).all(|y| row(y).iter().all(|pixel| *pixel == black)), "bars");
+    assert_ne!(pixel(0, CARD_SIZE.1 / 2), black, "the ME's stripe at the left edge");
+    assert!(h.snapshot().outputs.multiview.down.is_empty());
+}
+
+/// The windows' own commands are changes of the routing: closed, open, full screen, a new one.
+#[test]
+fn keys_act_on_an_mes_first_window() {
+    let _gl = gl::TEST_LOCK.lock();
+    let gl = OffscreenGlContext::new(16, 16).unwrap();
+    let windows = Arc::new(NotedWindows::default());
+    let (sw, saved) = start_with_windows(&gl, test_show().0, vec![me("A")], windows.clone());
+    let h = sw.handle();
+    windows.until("the multiview", |shown| shown.len() == 1 && shown[0].window.keep_afloat == KeepAfloat(true));
+    h.send(InternalCommand::Displays(vec!["one".into(), "two".into()]));
+    let show = |open| h.send(Command::Outputs(OutputCommand::ShowWindow { me: MeId(0), open }));
+    let full_screen = |on| h.send(Command::Outputs(OutputCommand::Fullscreen { me: MeId(0), on: FullScreen(on) }));
+    let has = |what: &str, wanted: &[OutputWindow]| windows.until(what, |shown| shown.iter().map(|shown| shown.window).collect::<Vec<_>>() == wanted);
+    let multiview = *floating().sink.window().unwrap();
+    show(false);
+    full_screen(true);
+    has("a new one, on the free display", &[multiview, full(2, 1)]);
+    full_screen(false);
+    has("windowed on it", &[multiview, OutputWindow { full_screen: FullScreen(false), ..full(2, 1) }]);
+    show(false);
+    has("closed", &[multiview]);
+    full_screen(true);
+    has("open again", &[multiview, full(2, 1)]);
+    h.send(InternalCommand::WindowClosed(WindowId(2)));
+    h.send(InternalCommand::WindowClosed(WindowId(1)));
+    has("both closed by hand", &[]);
+    until(&h, "kept, switched off", |s| s.outputs.routes == [floating().with_open(false), of_a(full(2, 1)).with_open(false)]);
+    let end = Instant::now() + Duration::from_secs(20);
+    while saved.saved().routes.as_ref() != Some(&h.snapshot().outputs.routes) {
+        assert!(Instant::now() < end, "saved: {:?}", saved.saved().routes);
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
+/// What needs a new start is refused, until the operator asks for that: then it is saved and the show ends to start again.
+#[test]
+fn drastic_changes_start_the_show_again() {
+    let _gl = gl::TEST_LOCK.lock();
+    let gl = OffscreenGlContext::new(16, 16).unwrap();
+    let (sw, saved) = start_with_windows(&gl, test_show().0, vec![me("A")], Arc::new(NotedWindows::default()));
+    let h = sw.handle();
+    h.send(InternalCommand::Displays(vec!["one".into(), "two".into()]));
+    assert_eq!(ask(&h, live(vec![of_a(full(2, 1)), floating()])), applied(), "a new full screen window: at once");
+    let moved = live(vec![of_a(full(2, 0)), floating()]);
+    assert!(ask(&h, moved.clone()).error.unwrap().contains("the display of a full screen window changes only"));
+    let faster = RouteRequest { frame_rate: Some(FrameRate::per_second(25)), ..live(vec![of_a(full(2, 1)), floating()]) };
+    assert!(ask(&h, faster.clone()).error.unwrap().contains("the show's frame rate changes only"));
+    let clash = live(vec![of_a(full(2, 1)), Route::multiview(Sink::Window(full(1, 1)))]);
+    assert!(ask(&h, clash).error.unwrap().contains("display 2 already shows A window 2"));
+    assert_eq!((sw.ending(), h.snapshot().outputs.routes.clone()), (None, vec![of_a(full(2, 1)), floating()]), "all as before");
+    let both = RouteRequest { restart: true, frame_rate: faster.frame_rate, ..moved.clone() };
+    assert_eq!(ask(&h, both), RouteAnswer { saved: true, restarts: true, ..Default::default() });
+    assert_eq!((saved.saved().routes, saved.saved().frame_rate), (Some(moved.routes), faster.frame_rate));
+    assert_eq!(sw.ending(), Some(Ending::Restart));
+}

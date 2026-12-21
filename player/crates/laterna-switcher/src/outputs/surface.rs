@@ -1,15 +1,38 @@
-//! `OutSurface`: an ME's output window, made on the window system's thread and presented by the ME's.
+//! `OutSurface`: a window of the show, made on the window system's thread and presented to by the thread whose picture it
+//! shows. `Surfaces`: those that are open now.
 
+use std::collections::HashMap;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use laterna_base_gl::WindowSurface;
 use laterna_core::ports::OpenRefreshes;
+use laterna_core::show::output_window::WindowId;
 use parking_lot::Mutex;
 
 use crate::clock::FrameRate;
 
-/// An ME's output window (HDMI): made on the thread that owns the windows, presented by the ME thread, so the
-/// program reaches the display at the ME's pace whatever that thread does.
+/// The surfaces of the show's open windows. The window system's thread puts them here and takes them away, then tells the
+/// presenting threads to look (`OutputsCmd::Windows`).
+#[derive(Default)]
+pub struct Surfaces(Mutex<HashMap<WindowId, Arc<OutSurface>>>);
+
+impl Surfaces {
+    pub(super) fn get(&self, window: WindowId) -> Option<Arc<OutSurface>> {
+        self.0.lock().get(&window).cloned()
+    }
+
+    pub(crate) fn put(&self, window: WindowId, surface: Arc<OutSurface>) {
+        self.0.lock().insert(window, surface);
+    }
+
+    pub(crate) fn remove(&self, windows: &[WindowId]) {
+        self.0.lock().retain(|window, _| !windows.contains(window));
+    }
+}
+
+/// A window of the show: made on the thread that owns the windows, presented to by an ME's thread or the multiview's, so
+/// the picture reaches the display at that one's pace whatever the windows' thread does.
 pub struct OutSurface {
     pub surface: WindowSurface,
     /// the window's size in pixels (w << 32 | h), kept current by the windows' thread
@@ -39,7 +62,7 @@ impl OutSurface {
         self.display.store(id, Ordering::Relaxed);
     }
     /// Its display and how to wait for that one's refreshes, if both are known.
-    pub(in crate::me) fn refreshes(&self) -> Option<(u32, OpenRefreshes)> {
+    pub(crate) fn refreshes(&self) -> Option<(u32, OpenRefreshes)> {
         let id = self.display.load(Ordering::Relaxed);
         self.open_refreshes.filter(|_| id != 0).map(|o| (id, o))
     }
@@ -61,7 +84,7 @@ impl OutSurface {
         self.refresh_mhz.load(Ordering::Relaxed) as f64 / 1000.0
     }
     /// Swaps at every n-th refresh, so a 120 Hz display shows a 60 fps ME without rendering twice as often.
-    pub(in crate::me) fn interval(&self, rate: FrameRate) -> i32 {
+    pub(crate) fn interval(&self, rate: FrameRate) -> i32 {
         let hz = self.hz();
         if hz <= 0.0 {
             return 1;
@@ -71,7 +94,7 @@ impl OutSurface {
     pub fn set_size(&self, w: u32, h: u32) {
         self.size.store((w as u64) << 32 | h as u64, Ordering::Relaxed);
     }
-    pub(in crate::me) fn size(&self) -> (i32, i32) {
+    pub(crate) fn size(&self) -> (i32, i32) {
         let v = self.size.load(Ordering::Relaxed);
         ((v >> 32) as i32, (v & 0xffff_ffff) as i32)
     }

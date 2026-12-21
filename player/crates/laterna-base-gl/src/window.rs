@@ -31,6 +31,35 @@ impl OffscreenGlContext {
         }
     }
 
+    /// A surface of `size` like a window's, without a window: for tests of what is presented to windows.
+    pub fn create_offscreen_surface(&self, (width, height): (i32, i32)) -> Result<WindowSurface, String> {
+        type CreatePbufferSurface = unsafe extern "C" fn(*mut c_void, *mut c_void, *const c_int) -> *mut c_void;
+        const EGL_HEIGHT: c_int = 0x3056;
+        const EGL_WIDTH: c_int = 0x3057;
+        let egl = &self.egl;
+        let surface = unsafe {
+            let create: CreatePbufferSurface = std::mem::transmute(egl.function("eglCreatePbufferSurface"));
+            create(egl.dpy, egl.config, [EGL_WIDTH, width, EGL_HEIGHT, height, EGL_NONE].as_ptr())
+        };
+        if surface.is_null() {
+            return Err(format!("eglCreatePbufferSurface failed (0x{:x})", unsafe { (egl.error)() }));
+        }
+        Ok(WindowSurface { surface })
+    }
+
+    /// The pixel at `x`, `y` of a `create_offscreen_surface` that no other thread presents to now (RGBA).
+    pub fn read_offscreen_surface(&self, surface: &WindowSurface, (x, y): (i32, i32)) -> [u8; 4] {
+        let egl = &self.egl;
+        unsafe {
+            (egl.make_current)(egl.dpy, surface.surface, surface.surface, egl.ctx);
+            (self.gl.BindFramebuffer)(crate::FRAMEBUFFER, 0);
+        }
+        let pixel = self.gl.read_pixels([x, y, 1, 1]);
+        self.bind_default();
+        self.make_current_surfaceless();
+        [pixel[0], pixel[1], pixel[2], pixel[3]]
+    }
+
     /// Shows `picture` in the window's `size` pixels (`Gl::show_picture`) and swaps; makes the window's surface current
     /// first, so several windows can share the context. `interval`: the surface's swap interval (0: no vsync, n: every
     /// n-th display refresh).

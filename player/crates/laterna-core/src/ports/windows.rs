@@ -18,11 +18,21 @@ pub trait DisplayRefreshes {
 /// possible.
 pub type OpenRefreshes = fn(display: u32) -> Option<Box<dyn DisplayRefreshes>>;
 
+/// What a window is for.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum WindowUse {
+    /// an ME's picture, for an audience: a display it fills is switched to a mode that fits
+    Program,
+    /// the multiview, for the operator: without a title bar, and its display keeps its mode
+    Multiview,
+}
+
 /// A window as the show wants it.
 #[derive(Clone, PartialEq, Debug)]
 pub struct ShownWindow {
     pub window: OutputWindow,
     pub title: String,
+    pub shows: WindowUse,
     /// the size of what it shows: the window's shape, and the mode a display it fills is switched to
     pub size: (i32, i32),
     pub frame_rate: FrameRate,

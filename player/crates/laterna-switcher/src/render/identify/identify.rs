@@ -1,10 +1,10 @@
-//! `Identify`: the outputs of an ME (or the multiview's window) that show the test image now, each with its picture; with IDENTIFY it flashes.
+//! `Identify`: the outputs of an ME (or of the multiview) that show the test image now, each with its picture; with IDENTIFY it flashes.
 
 use std::time::{Duration, Instant};
 
-use laterna_base_gl::{self as gl, GLuint, Gl, RenderTarget};
+use laterna_base_gl::{self as gl, GLuint, Gl, Picture, RenderTarget};
 use laterna_core::api::command::IdentifyRequest;
-use laterna_core::show::route::Sink;
+use laterna_core::show::route::{Shown as Source, Sink};
 
 use crate::clock::FrameRate;
 use super::picture::{moving, picture};
@@ -86,10 +86,10 @@ impl Identify {
         }
     }
 
-    /// What this output shows instead of its feed, and its size.
-    pub fn of(&self, sink: &Sink) -> Option<(GLuint, (i32, i32))> {
-        let shown = self.shown.iter().find(|shown| shown.sink == *sink)?;
-        self.format.map(|(size, _)| (shown.target.fbo, size))
+    /// What this output shows instead of its picture.
+    pub fn of(&self, sink: &Sink) -> Option<Picture> {
+        let shown = self.shown.iter().find(|shown| shown.sink.is(sink))?;
+        self.format.map(|(size, _)| Picture::whole(shown.target.fbo, size))
     }
 }
 
@@ -98,9 +98,9 @@ impl Shown {
     fn new(g: &Gl, ask: &IdentifyRequest, (w, h): (i32, i32), rate: FrameRate) -> Result<Shown, String> {
         let still = RenderTarget::new(g, w, h)?;
         let card = matches!(ask.route.sink, Sink::DeckLink(_));
-        let feed = match ask.route.sink {
-            Sink::MultiviewWindow => "multiview".to_string(),
-            _ => format!("{} - {}", ask.route.me, ask.route.feed.name()),
+        let feed = match &ask.route.shows {
+            Source::Multiview => "multiview".to_string(),
+            Source::Me { me, feed, .. } => format!("{} - {}", me, feed.name()),
         };
         let px = picture(w as usize, h as usize, &[&ask.lines[0], &ask.lines[1], &feed, &format!("{}x{}  {} FPS", w, h, rate)], !card);
         unsafe {

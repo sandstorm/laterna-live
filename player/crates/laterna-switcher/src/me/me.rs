@@ -7,12 +7,12 @@ use std::time::Instant;
 use arc_swap::ArcSwap;
 use laterna_base_gl::{self as gl, GLuint, OffscreenGlContext, ShareGroup};
 use laterna_core::api::me_view::MeView;
-use laterna_core::ports::OutputFactory;
 use laterna_core::show::brightness::Brightness;
 use laterna_core::show::catalog::Scene;
 use laterna_core::show::config::{MeConfig, MeName, MeSpec};
 use laterna_core::show::state::PerFrame;
 
+use crate::outputs::Outputs;
 use crate::render::mixer::Mixer;
 use crate::show::MeParts;
 use crate::source::SourceThread;
@@ -22,19 +22,15 @@ use super::handle::MeSettings;
 use super::health::Health;
 use super::me_automix::MeAutomix;
 use super::multiview_tiles::MultiviewTiles;
-use super::outputs::MeOutputs;
 use super::pacing::Pacing;
 use super::program::{Dest, Program};
 use super::timeline_keys::TimelineKey;
 
-/// An ME's frame size: its "width" / "height", else the size its outputs need (a DeckLink mode), else 1920x1080.
-fn frame_size(config: &MeConfig, mut needed: impl Iterator<Item = (i32, i32)>) -> Result<(i32, i32), String> {
-    let first = needed.next();
-    if let Some(other) = needed.find(|size| Some(*size) != first) {
-        return Err(format!("outputs need different frame sizes: {:?} and {:?}", first.unwrap(), other));
-    }
-    let (width, height) = first.unwrap_or((1920, 1080));
-    Ok((config.width.unwrap_or(width), config.height.unwrap_or(height)))
+/// An ME's frame size: its "width" / "height", else that of its first output with a size of its own (a DeckLink mode),
+/// else 1920x1080. The outputs scale what they get, so none of them needs it.
+fn frame_size(config: &MeConfig, mut of_outputs: impl Iterator<Item = (i32, i32)>) -> (i32, i32) {
+    let (width, height) = of_outputs.next().unwrap_or((1920, 1080));
+    (config.width.unwrap_or(width), config.height.unwrap_or(height))
 }
 
 /// Frames in a row an ME may crash in before it stops.
@@ -61,8 +57,8 @@ pub(super) struct Me {
     pub(super) mixer: Mixer,
     /// The framebuffers of the feeds the outputs show (program, clean feed, keys), composed each frame (feeds.rs).
     pub(super) feeds: Feeds,
-    /// The outputs (DeckLink, Syphon, the output window), their routes, those down and their retries (outputs/).
-    pub(super) outputs: MeOutputs,
+    /// The outputs (DeckLink, Syphon, windows), their routes, those down and their retries (crate::outputs).
+    pub(super) outputs: Outputs,
     /// Crashes, drops, stage times; the last second's statistics for the view (health.rs).
     pub(super) health: Health,
     /// The ME's clock: its ticks, frame rate, waiting for the display or the outputs (pacing.rs).
@@ -116,11 +112,8 @@ pub(super) struct Age {
 }
 
 impl Me {
-    pub(super) fn new(spec: MeSpec, group: ShareGroup, settings: MeSettings, make_outputs: Arc<dyn OutputFactory>, views: Arc<ArcSwap<MeView>>) -> Result<Me, String> {
-        // the outputs first: a DeckLink mode decides the frame size
-        let outputs = MeOutputs::open(spec.name.as_str(), &spec.routes, make_outputs);
-        let feeds = Feeds::new(&spec.routes);
-        let (width, height) = frame_size(&spec.config, outputs.sizes())?;
+    pub(super) fn new(spec: MeSpec, group: ShareGroup, settings: MeSettings, outputs: Outputs, views: Arc<ArcSwap<MeView>>) -> Result<Me, String> {
+        let (width, height) = frame_size(&spec.config, outputs.sizes());
         let gl = OffscreenGlContext::new_shared(&group, width, height)?;
         let mixer = Mixer::new(&gl.gl)?;
         let health = Health::new(&gl);
@@ -136,7 +129,7 @@ impl Me {
             show: MeShow::new(settings.show),
             multiview,
             mixer,
-            feeds,
+            feeds: Feeds::default(),
             outputs,
             health,
             pacing,

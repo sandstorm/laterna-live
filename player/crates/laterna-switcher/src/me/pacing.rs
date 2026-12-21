@@ -1,6 +1,6 @@
 //! When an ME renders its next frame. The leader ME advances the show clock at the start of each frame, a follower
 //! waits for the clock's next tick. The leader's frames are paced by a DeckLink card's clock (its present blocks),
-//! by the output window's display (its swap waits for the refresh, or the display link does), or by the system clock
+//! by the display of one of its windows (`Windows::pacing`: its swap waits for the refresh, or the display link does), or by the system clock
 //! at the frame rate. Where the display's refreshes are known, those that came without a new picture are the frames
 //! missed.
 
@@ -8,12 +8,12 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use laterna_algo_frametime::SwapDelay;
-use laterna_base_gl::{self as gl, GLuint, OffscreenGlContext};
+use laterna_base_gl::{self as gl, OffscreenGlContext, Picture};
 use laterna_core::api::me_view::{DisplayFit, Fit};
 use laterna_core::ports::DisplayRefreshes;
 
 use crate::clock::{Clock, ClockRole, FrameTime, FrameRate, Tick};
-use super::outputs::OutSurface;
+use crate::outputs::OutSurface;
 
 /// When the ME's next frame is due, and what paced the last one.
 pub struct Pacing {
@@ -197,7 +197,7 @@ impl Pacing {
         self.target_rate = rate.or(kept_card.then_some(self.target_rate)).unwrap_or(self.show_rate);
     }
 
-    /// The output window was shown or hidden: what was known of its display is not.
+    /// Another window paces the ME, or none: what was known of the display is not.
     pub fn window_changed(&mut self) {
         self.waited_for_refresh = false;
         self.swap_delay = SwapDelay::default();
@@ -205,10 +205,10 @@ impl Pacing {
         self.display_link_retry_at = None;
     }
 
-    /// Presents framebuffer `fbo` (`size`) in the output window. The display's refresh is waited for first where
+    /// Presents `picture` in the output window. The display's refresh is waited for first where
     /// that is possible; the swap (which would hold ANGLE's lock while it waits, and so every scene) then finds a free
     /// buffer.
-    pub fn swap(&mut self, gl: &OffscreenGlContext, window: &OutSurface, fbo: GLuint, (width, height): (i32, i32)) -> Result<(), String> {
+    pub fn swap(&mut self, gl: &OffscreenGlContext, window: &OutSurface, picture: &Picture) -> Result<(), String> {
         let started = Instant::now();
         self.waited_for_refresh = self.vsync && !self.clocked && self.wait_refresh(window);
         if self.waited_for_refresh && !self.swap_delay.delay().is_zero() {
@@ -216,8 +216,7 @@ impl Pacing {
         }
         let swap_started = Instant::now();
         let interval = if !self.vsync || self.clocked { 0 } else if self.waited_for_refresh { 1 } else { window.interval(self.target_rate) };
-        let (window_width, window_height) = window.size();
-        let result = gl.present_from(&window.surface, window_width, window_height, fbo, width, height, Some(interval));
+        let result = gl.present(&window.surface, window.size(), picture, interval);
         self.swap_took = started.elapsed();
         if self.waited_for_refresh {
             let waited = swap_started.elapsed();

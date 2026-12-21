@@ -39,7 +39,7 @@ impl Me {
     /// Where the last second's drops came from (see `drop_cause`).
     /// `second`: the last second's frame times. The cause is worked out only when frames dropped.
     pub(super) fn drop_cause(&self, second: &TimeWindowStats) -> impl FnOnce(&Health) -> String {
-        let window = self.outputs.window.as_deref();
+        let window = self.outputs.windows().pacing().map(|window| &**window);
         let pace = self.pacing.pace(window);
         let keys_on_air = self.dsks.iter().filter(|key| key.state.level() > 0.0).filter_map(|key| key.src.as_ref());
         let on_air: Vec<(String, Option<Cost>)> = self.program.pgm.iter().chain(keys_on_air).map(|source| (source.name.clone(), source.cost())).collect();

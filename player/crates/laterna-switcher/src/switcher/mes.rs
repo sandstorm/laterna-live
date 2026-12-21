@@ -7,14 +7,16 @@ use laterna_core::ports::ConfigStore;
 use laterna_core::show::config::{MeName, MeSpec};
 use parking_lot::Mutex;
 
-use crate::me::{self, Cmd, MeSettings};
+use crate::me::{self, Cmd, Frames, MeSettings};
+use crate::multiview;
+use crate::outputs::Presenter;
 use super::config::{Ending, MeInfo};
 use super::desk::Desk;
 use super::routing::{self, Routing};
 
 impl Desk {
     /// The show's MEs from now on, saved first. Another number of MEs starts the switcher again (`Ending::Restart`);
-    /// otherwise each ME whose name, size, keys, frame rate or window changed is started again in place, with its
+    /// otherwise each ME whose name, size, keys or frame rate changed is started again in place, with its
     /// routes, and the others go on. If one does not start, the MEs and show.json are as before.
     pub(super) fn set_mes(&mut self, mes: &[MeEdit]) -> Result<(), String> {
         let renamed = routing::save_mes(&self.routing, &self.show.state, mes)?;
@@ -41,7 +43,7 @@ impl Desk {
     /// go back to how they were.
     fn rebuild_changed(&mut self, new: &[MeSpec], renamed: &[(MeName, MeName)], config: &dyn ConfigStore) -> Result<(), String> {
         let old = self.config.mes.clone();
-        let settings = |spec: &MeSpec| (spec.name.clone(), spec.config.clone(), spec.window.clone());
+        let settings = |spec: &MeSpec| (spec.name.clone(), spec.config.clone());
         let changed: Vec<usize> = (0..new.len()).filter(|&i| settings(&old[i]) != settings(&new[i])).collect();
         for (k, &i) in changed.iter().enumerate() {
             if let Err(e) = self.rebuild(i, new[i].clone()) {
@@ -69,8 +71,8 @@ impl Desk {
     /// The routes in effect follow renamed MEs (old name, new name).
     pub(super) fn rename_routes(&self, renamed: &[(MeName, MeName)]) {
         for route in self.routing.routes.lock().iter_mut() {
-            if let Some((_, new)) = renamed.iter().find(|(old, _)| *old == route.me) {
-                route.me = new.clone();
+            if let Some((_, new)) = renamed.iter().find(|(old, _)| route.shows_me(old.as_str())) {
+                *route = route.clone().with_me(new);
             }
         }
     }
@@ -78,9 +80,7 @@ impl Desk {
     /// ME `i` stops and starts again as `spec`: its outputs closed first (a DeckLink card is free then). Err: it is
     /// stopped (its slot without a thread).
     pub(super) fn rebuild(&mut self, i: usize, spec: MeSpec) -> Result<(), String> {
-        if let Some(me) = self.mes[i].me.take() {
-            me.send(Cmd::Window(None));
-        }
+        drop(self.mes[i].me.take());
         self.watchdog.stop();
         let started = self.start_me(i, spec);
         self.watch();
@@ -88,23 +88,24 @@ impl Desk {
     }
 
     /// ME `i` (stopped) starts as `spec`, with the routes in effect: its program and preview as they were, keys off.
-    /// The window side is told (`Switcher::rebuilt`).
+    /// The multiview gets its new frames.
     pub(super) fn start_me(&mut self, i: usize, mut spec: MeSpec) -> Result<(), String> {
-        spec.routes = self.routing.routes.lock().iter().filter(|r| r.me == spec.name).cloned().collect();
+        spec.routes = self.routing.routes.lock().iter().filter(|r| r.shows_me(spec.name.as_str())).cloned().collect();
         let settings = self.me_settings(i, &spec);
         let (fps, own_frame_rate, name) = (settings.frame_rate, spec.config.frame_rate.is_some(), spec.name.clone());
         let handle = me::start(spec.clone(), self.ports.gl, settings, self.ports.outputs.clone())?;
         handle.send(Cmd::Me(MeCommand::Brightness { brightness: self.show.state.brightness(&handle.name) }));
         let slot = &mut self.mes[i];
-        slot.window.has |= handle.window.is_some();
-        slot.window.display = slot.window.display.or(handle.window.and_then(|w| w.display));
-        let info = MeInfo { name: handle.name.clone(), frames: handle.frames.clone(), window: handle.window, window_open: slot.window.open, frame_rate: fps };
+        let info = MeInfo { name: handle.name.clone(), frames: handle.frames.clone() };
         (slot.frame_rate, slot.own_frame_rate) = (fps, own_frame_rate);
         self.config.mes[i] = spec;
-        self.routing = Arc::new(with_sender(&self.routing, i, name.clone(), handle.sender()));
+        self.routing = Arc::new(with_presenter(&self.routing, i, handle.presenter()));
         self.shared.mes.lock()[i] = info;
-        self.shared.senders.lock()[i] = handle.sender();
-        self.shared.rebuilt.lock().push(i);
+        *self.shared.presenters.lock() = self.routing.presenters.clone();
+        if let Ok(multiview) = &self.multiview {
+            let frames: Vec<Arc<Frames>> = self.shared.mes.lock().iter().map(|me| me.frames.clone()).collect();
+            multiview.send(multiview::Cmd::Frames(frames));
+        }
         self.mes[i].me = Some(handle);
         log::info!("ME {}: started again with its new settings", name);
         Ok(())
@@ -120,17 +121,17 @@ impl Desk {
             clock: self.clock.clock().clone(),
             clock_role: self.clock.role(i),
             reader: i,
+            surfaces: self.shared.surfaces.clone(),
         }
     }
 }
 
-/// `routing` with ME `i`'s name and command channel replaced; the setup starts from nothing.
-fn with_sender(routing: &Routing, i: usize, name: MeName, sender: std::sync::mpsc::Sender<Cmd>) -> Routing {
-    let mut mes = routing.mes.clone();
-    mes[i] = (name, sender);
+/// `routing` with ME `i` replaced; the setup starts from nothing.
+fn with_presenter(routing: &Routing, i: usize, me: Presenter) -> Routing {
+    let mut presenters = routing.presenters.clone();
+    presenters[i] = me;
     let routes = Mutex::new(routing.routes.lock().clone());
-    let multiview = Mutex::new(*routing.multiview.lock());
-    Routing { mes, routes, multiview, config: routing.config.clone(), wizard: routing.wizard, setup: Default::default() }
+    Routing { presenters, routes, applying: Default::default(), config: routing.config.clone(), wizard: routing.wizard, setup: Default::default() }
 }
 
 /// Renamed MEs (old, new) the other way round.

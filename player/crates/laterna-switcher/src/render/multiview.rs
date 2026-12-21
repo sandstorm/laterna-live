@@ -52,11 +52,9 @@ struct Row {
 }
 
 impl Multiview {
-    /// The multiview of these MEs' frames (textures shared with `ctx`).
+    /// The multiview of these MEs' frames (textures shared with `ctx`). With the GL turn held.
     pub fn new(ctx: &OffscreenGlContext, frames: Vec<Arc<Frames>>) -> Result<Multiview, String> {
-        let h: i32 = frames.iter().map(|f| tile_h(f.width, f.height)).sum();
-        let size = (STRIPE + 2 * TILE_W + BRIGHT_W, h.max(1) + BEAT_H);
-        let _turn = ctx.turn();
+        let size = rows_size(frames.iter().map(|f| (f.width, f.height)));
         let mut mes = vec![];
         for f in frames {
             let read = f.textures.iter().map(|&(pgm, pvw)| Ok((wrap_texture(&ctx.gl, pgm)?, wrap_texture(&ctx.gl, pvw)?))).collect::<Result<_, String>>()?;
@@ -243,6 +241,12 @@ impl Multiview {
             full.target.delete(g);
         }
     }
+}
+
+/// The size of the multiview's rows, for MEs of these sizes.
+pub fn rows_size(mes: impl Iterator<Item = (i32, i32)>) -> (i32, i32) {
+    let height: i32 = mes.map(|(w, h)| tile_h(w, h)).sum();
+    (STRIPE + 2 * TILE_W + BRIGHT_W, height.max(1) + BEAT_H)
 }
 
 /// The MEs with a timeline on preview, unless a transition takes it on air.

@@ -8,11 +8,13 @@ use std::time::{Duration, Instant};
 use laterna_core::api::answer::Answers;
 use laterna_core::api::command::{Command, Inbound, MeId};
 use laterna_core::api::handle::CommandInbox;
+use laterna_core::ports::ShownWindow;
 use laterna_core::show::settings::WindowMode;
 use parking_lot::Mutex;
 use laterna_core::show::config::ShowMes;
 
 use crate::me::{Cmd, MeHandle};
+use crate::multiview::MultiviewHandle;
 use crate::show::Show;
 use super::config::{Config, Ending, Ports};
 use super::me_slot::MeSlot;
@@ -37,16 +39,21 @@ pub(super) struct Desk {
     pub(super) show: Show,
     /// Commands in, snapshots out.
     pub(super) inbox: CommandInbox,
-    /// The MEs, in the show's order. Field order = drop order: the MEs before the clock they may wait for.
+    /// The multiview's thread, or why it did not start. Field order = drop order: it reads the MEs' frames, so it ends
+    /// before them, and they before the clock they may wait for.
+    pub(super) multiview: Result<MultiviewHandle, String>,
+    /// The MEs, in the show's order.
     pub(super) mes: Vec<MeSlot>,
     /// The show clock: its frame rate, who advances it.
     pub(super) clock: ShowClock,
     /// The show's timelines: what is in them, where they are, their locks.
     pub(super) timelines: Timelines,
-    /// The routes in effect and the MEs' command channels, shared with the threads that apply routings and run the
+    /// The routes in effect and the threads that present, shared with the threads that apply routings and run the
     /// DeckLink setup. Made anew when an ME starts again.
     pub(super) routing: Arc<Routing>,
-    /// The settings around the MEs (active ME, editor reload, always on top), the controller, the displays.
+    /// The open windows as the `Windows` port was last asked to show them (`follow_windows`).
+    pub(super) windows: Vec<ShownWindow>,
+    /// The settings around the MEs (active ME, editor reload), the controller, the displays.
     pub(super) operator: OperatorSettings,
     /// The MEs as show.json has them, for Setup to edit (`OutputsView::show_mes`). `None` without a show.json.
     /// Read at the start and after the MEs were saved.
@@ -75,19 +82,17 @@ impl Desk {
     /// Watches the running MEs, this loop and (with windows) the main thread from now on.
     pub(super) fn watch(&mut self) {
         let windows = self.config.window_mode == WindowMode::Windows;
-        self.watchdog.watch(self.mes.iter().filter_map(|slot| slot.me.as_ref()), windows);
+        let multiview = self.multiview.as_ref().ok().map(MultiviewHandle::mark);
+        self.watchdog.watch(self.mes.iter().filter_map(|slot| slot.me.as_ref()), multiview, windows);
     }
 
-    /// The loop: commands, the show's frame rate, a measuring run's step, what is on air kept, shader folders
+    /// The loop: commands, the windows, a measuring run's step, what is on air kept, shader folders
     /// reloaded, the snapshot published; until the `Switcher` is dropped.
     pub(super) fn run(&mut self) {
         while !self.shared.quit.load(Ordering::Relaxed) {
             self.watchdog.round();
             let asked = self.carry_out_commands();
-            let fps = self.shared.show_frame_rate.lock().take();
-            if let Some(fps) = fps {
-                self.set_show_frame_rate(fps);
-            }
+            self.follow_windows();
             self.measure_step();
             self.lock_timelines();
             self.wait_for_colors();
@@ -129,13 +134,14 @@ impl Desk {
         }
     }
 
-    /// The watchdog first; the state written; the MEs' outputs closed; the clock last (an ME that follows it waits
+    /// The watchdog first; the state written; the multiview's and the MEs' outputs closed; the clock last (an ME that follows it waits
     /// for its ticks).
     pub(super) fn close(&mut self) {
         self.watchdog.stop();
         self.show.state.flush();
         self.timelines.flush();
         log::info!("quitting: closing the outputs");
+        self.multiview = Err("the show ends".into());
         self.mes.clear();
         log::info!("outputs closed");
         self.clock.stop();

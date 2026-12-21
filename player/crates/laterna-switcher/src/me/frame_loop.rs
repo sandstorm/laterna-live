@@ -12,7 +12,6 @@ use laterna_core::api::me_view::MeView;
 use crate::source::{catch, SourceThread};
 use super::handle::Cmd;
 use super::me::{MAX_CRASHES, Me, Textures};
-use super::outputs::OutSurface;
 
 impl Me {
     /// The frame loop: pace → commands → program → keys → compose → present → publish, until told to quit.
@@ -29,7 +28,7 @@ impl Me {
                 Ok(false) => {}
                 Err(e) => self.crash(e),
             }
-            let (dt, missed) = self.pacing.since_last(self.outputs.window.as_deref());
+            let (dt, missed) = self.pacing.since_last(self.outputs.windows().pacing().map(|window| &**window));
             let late = self.age.frames > 0 && missed > 0 && self.age.started_at.elapsed().as_secs_f64() > 1.0;
             self.health.late(late, missed);
             let result = self.frame_or_crash(dt);
@@ -39,7 +38,7 @@ impl Me {
                 break;
             }
             self.publish_view();
-            self.pacing.wait(self.outputs.window.as_deref());
+            self.pacing.wait(self.outputs.windows().pacing().map(|window| &**window));
             self.health.mark(Stage::Pace);
             self.end_frame(dt, late);
         }
@@ -66,6 +65,10 @@ impl Me {
     /// The ME stops for `error`: its view says so; the thread (and its frames) stay until its handle is dropped.
     fn stop(&mut self, error: String, received: &Receiver<Cmd>) {
         log::warn!("{}: stopped: {}", self.name, error);
+        {
+            let _turn = self.gl.turn();
+            self.outputs.stop(&self.gl);
+        }
         self.views.store(Arc::new(MeView { error: Some(error), ..(*self.views.load_full()).clone() }));
         for command in received.iter() {
             if matches!(command, Cmd::Quit) {
@@ -74,7 +77,7 @@ impl Me {
         }
     }
 
-    /// One frame, in the stages the timing shows: transitions, sources, compose, outputs, window, multiview.
+    /// One frame, in the stages the timing shows: transitions, sources, compose, outputs, windows, multiview.
     pub(super) fn frame(&mut self, dt: Duration) -> Result<(), String> {
         let mix = self.advance(dt);
         self.health.mark(Stage::Commands);
@@ -89,7 +92,7 @@ impl Me {
         self.present_outputs();
         self.health.mark(Stage::Outputs);
         self.health.gpu_end(1);
-        self.present_window();
+        self.present_windows();
         self.health.mark(Stage::Window);
         self.health.gpu_begin(2);
         self.multiview(&textures);
@@ -113,38 +116,14 @@ impl Me {
                 Cmd::Saved { scene, reload } => self.reload_saved(&scene, reload),
                 Cmd::Edit { scene, param, value, reload } => self.edit_value(&scene, &param, value, reload),
                 Cmd::FrameRate(fps) => self.pacing.set_frame_rate(fps),
-                Cmd::Window(window) => self.set_window(window),
-                Cmd::ReleaseWindow(released) => {
-                    self.set_window(None);
-                    let _ = released.send(());
-                }
-                Cmd::Route(routes, phase, ack) => {
-                    let _ = ack.send(self.reroute(&routes, phase));
-                }
-                Cmd::Identify(asked) => {
-                    let mine = asked.into_iter().filter(|ask| ask.route.me == self.name).collect();
-                    if let Err(e) = self.outputs.identify.set(&self.gl.gl, mine, (self.width, self.height), self.pacing.frame_rate()) {
-                        log::warn!("{}: test image: {}", self.name, e);
-                    }
-                }
                 Cmd::Quit => return true,
             }
         }
-        self.retry_step();
+        self.outputs_step();
         if let Some(command) = self.automix_step() {
             self.act(command);
         }
         false
-    }
-
-    /// Presents to `window` from now on (None: to none).
-    fn set_window(&mut self, window: Option<Arc<OutSurface>>) {
-        if window.is_none() {
-            // the window's surface is no longer this context's
-            self.gl.make_current_surfaceless();
-        }
-        self.outputs.set_window(window);
-        self.pacing.window_changed();
     }
 
     /// The transitions one frame on: AUTO (its mix; the take once it ends), the keys' fades, FTB.
@@ -171,8 +150,7 @@ impl Me {
         let pvw = self.program.pvw.as_ref().filter(|_| auto);
         let keys = self.dsks.iter().filter(|key| key.state.level() > 0.0).filter_map(|key| key.src.as_ref());
         self.health.count_missed(self.program.pgm.iter().chain(pvw).chain(keys));
-        let window = self.outputs.window.is_some();
-        self.feeds.make(&self.gl.gl, self.outputs.routes(), window, (self.width, self.height))?;
+        self.feeds.make(&self.gl.gl, self.outputs.routes(), (self.width, self.height))?;
         let (g, reader) = (&self.gl.gl, self.reader);
         let acquire = |source: &Option<Arc<SourceThread>>| source.as_ref().and_then(|source| source.acquire(g, reader));
         let timeline_keys = self.timeline_keys.iter().map(|key| key.source.acquire(g, reader)).collect();

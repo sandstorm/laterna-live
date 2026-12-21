@@ -8,7 +8,7 @@ use laterna_core::show::route::{describe, Route};
 use parking_lot::Mutex;
 use serde_json::{json, Value};
 
-use crate::me::{Cmd, RoutePhase};
+use crate::outputs::{OutputsCmd, RoutePhase};
 use crate::switcher::routing::Routing;
 use crate::switcher::routing::tests::routing_with;
 use super::wizard::{start, Wizard};
@@ -20,7 +20,7 @@ fn show(wizard: Wizard) -> (Arc<Routing>, Arc<Mutex<Vec<String>>>) {
     let g = got.clone();
     std::thread::spawn(move || {
         while let Ok(c) = rx.recv() {
-            if let Cmd::Route(routes, phase, ack) = c {
+            if let OutputsCmd::Route(routes, phase, ack) = c {
                 if matches!(phase, RoutePhase::Open) {
                     g.lock().push(routes.iter().map(describe).collect::<Vec<_>>().join(", "));
                 }

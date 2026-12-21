@@ -13,7 +13,7 @@ impl Me {
     pub(super) fn publish_view(&mut self) {
         let warnings = self.warnings();
         let now = Instant::now();
-        let window = self.outputs.window.as_deref();
+        let window = self.outputs.windows().pacing().map(|window| &**window);
         let t = &self.program.transition;
         let LastSecond { timing, drops } = self.health.last_second().clone();
         self.views.store(Arc::new(MeView {
@@ -35,8 +35,8 @@ impl Me {
             clocked: self.pacing.clocked(),
             error: None,
             warnings,
-            down: self.outputs.down.iter().map(|(r, e)| (r.clone(), e.to_string())).collect(),
-            retry_in: self.outputs.reopen.retry_in(),
+            down: self.outputs.down(),
+            retry_in: self.outputs.retry_in(),
             dsks: self.dsks.iter().map(|d| DskView { source: d.src.as_ref().map(|s| SceneId(s.name.clone())), on_air: d.state.on(), level: d.state.level(), tie: d.state.tie(), rate: d.state.rate() }).collect(),
         }));
     }

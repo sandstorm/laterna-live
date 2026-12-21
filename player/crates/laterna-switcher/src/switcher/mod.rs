@@ -1,6 +1,6 @@
 //! The switcher: a show's MEs, its clock and the one loop (`desk`) that carries out every `Command` and publishes the
 //! `Snapshot` (`publish`). `Switcher::start` starts them; dropping it ends it all. Routings and the DeckLink setup
-//! wait for every ME, so they run on threads of their own (`routing`, `setup`) and leave their answers for the next
+//! wait for every presenting thread, so they run on threads of their own (`routing`, `setup`) and leave their answers for the next
 //! snapshot. The `watchdog` says when the MEs, the loop or the window side stop.
 
 mod commands;
@@ -19,6 +19,9 @@ mod show_clock;
 mod switcher;
 mod timelines;
 mod watchdog;
+mod windows;
+#[cfg(test)]
+mod outputs_tests;
 #[cfg(test)]
 mod tests;
 

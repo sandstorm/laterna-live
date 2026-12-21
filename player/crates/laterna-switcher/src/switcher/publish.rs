@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use laterna_core::api::command::BankId;
-use laterna_core::api::snapshot::{MeSnapshot, OutputsView, SceneInfo, Snapshot};
+use laterna_core::api::snapshot::{MeSnapshot, MultiviewView, OutputsView, SceneInfo, Snapshot};
 use laterna_core::show::catalog::Scene;
 use laterna_core::show::state::{PerFrame, ShowState};
 
@@ -27,7 +27,6 @@ impl Desk {
             timelines: self.timelines.views(self.clock.clock().seconds()),
             log: (self.ports.log)(40),
             editor_reload: self.operator.editor_reload,
-            always_on_top: self.operator.always_on_top,
             window_mode: self.config.window_mode,
             outputs: self.outputs_view(),
             surface: self.operator.surface.clone(),
@@ -72,7 +71,6 @@ impl Desk {
                 size: (me.frames.width, me.frames.height),
                 view: me.view(),
                 bank: BankId(self.show.state.bank(&me.name) as u8),
-                window: Some(slot.window),
             })
         };
         self.mes.iter().filter_map(snapshot).collect()
@@ -82,7 +80,10 @@ impl Desk {
         let routing = &self.routing;
         OutputsView {
             routes: routing.routes.lock().clone(),
-            multiview: *routing.multiview.lock(),
+            multiview: match &self.multiview {
+                Ok(multiview) => multiview.view(),
+                Err(e) => MultiviewView { error: Some(e.clone()), ..Default::default() },
+            },
             displays: self.operator.displays.clone(),
             frame_rate: self.clock.frame_rate(),
             show_mes: self.show_mes.clone(),

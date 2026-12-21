@@ -1,121 +1,121 @@
-//! Commands for the outputs: routing, identify, retry, windows, the show's frame rate, the DeckLink setup. The
-//! answers of those that wait for the MEs are kept by their threads (`record`) for the next snapshot.
+//! Commands for the outputs: routing, identify, retry, the show's frame rate, the DeckLink setup. The
+//! answers of those that wait for the presenting threads are kept by their own threads (`record`) for the next snapshot.
 
 use laterna_core::api::answer::RequestId;
-use laterna_core::api::command::{IdentifyRequest, MeId, OutputCommand, RouteAnswer, RouteRequest, WindowCommand, WindowPlace, WizardRequest};
-use laterna_core::ports::Windows;
-use laterna_core::show::config::MeName;
-use laterna_core::show::route::Sink;
-use laterna_core::show::settings::AlwaysOnTop;
+use laterna_core::api::command::{IdentifyRequest, MeId, OutputCommand, RouteAnswer, RouteRequest, WizardRequest};
+use laterna_core::show::restart::Drastic;
+use laterna_core::show::route::Route;
 
 use crate::clock::FrameRate;
-use crate::me::{self, Cmd};
+use crate::me::Cmd;
+use crate::multiview;
+use crate::outputs::{self, OutputsCmd};
+use super::config::Ending;
 use super::desk::{record, Desk};
-use super::routing::{self, Routing, ShowWindows};
+use super::routing;
 use super::setup;
-use super::switcher::Shared;
 
 /// What a routing or retry gets while the setup has the cards.
-const SETUP_RUNS: &str = "the DeckLink setup is running";
+pub(super) const SETUP_RUNS: &str = "the DeckLink setup is running";
 
 impl Desk {
     pub(super) fn outputs_command(&mut self, command: OutputCommand) {
-        let me_count = self.mes.len();
         match command {
             OutputCommand::Route { id, request } => self.route_request(id, request),
             OutputCommand::Identify { outputs } => self.identify(outputs),
             OutputCommand::Retry(id) => self.retry(id),
-            OutputCommand::Fullscreen { me: MeId(i) } if i < me_count => self.ports.windows.window(i, WindowCommand::Fullscreen),
-            OutputCommand::ShowWindow { me: MeId(i), open, display } if i < me_count => {
-                let place = display.map(WindowPlace::Display);
-                self.ports.windows.window(i, WindowCommand::Show { open, place });
+            OutputCommand::Fullscreen { me, on } => self.full_screen(me, on),
+            OutputCommand::ShowWindow { me, open } => self.show_window(me, open),
+            OutputCommand::DisplayRate { me } => {
+                if let (Some(window), Some(slot)) = (self.window_of(me), self.mes.get(me.index())) {
+                    self.ports.windows.display_rate(window.id, slot.frame_rate);
+                }
             }
-            OutputCommand::Fullscreen { .. } | OutputCommand::ShowWindow { .. } => {}
-            OutputCommand::SetAlwaysOnTop { on } => self.set_always_on_top(on),
-            OutputCommand::DisplayRate { me: MeId(i) } if i < me_count => self.ports.windows.display_rate(i, self.mes[i].frame_rate),
-            OutputCommand::ShowRate { me: MeId(i) } if i < me_count => self.show_rate(i),
-            OutputCommand::DisplayRate { .. } | OutputCommand::ShowRate { .. } => {}
+            OutputCommand::ShowRate { me } => self.show_rate(me),
             OutputCommand::Setup { id, request } => self.setup(id, request),
         }
     }
 
-    /// A routing request: refused while the setup runs or when `routing::plan` finds it wrong, else carried out.
-    fn route_request(&mut self, id: RequestId, req: RouteRequest) {
-        let refused = |e: &str| RouteAnswer { error: Some(e.to_string()), ..Default::default() };
+    /// A routing request: refused, carried out while the show runs, or saved for a new start of the show if it needs one
+    /// and that is asked for.
+    fn route_request(&mut self, id: RequestId, request: RouteRequest) {
+        let refused = |e: String| RouteAnswer { error: Some(e), ..Default::default() };
         if self.routing.setup.running() {
-            return record(&self.answers, |a| a.with_route(id, refused(SETUP_RUNS)));
+            return record(&self.answers, |a| a.with_route(id, refused(SETUP_RUNS.into())));
         }
-        let names: Vec<MeName> = self.routing.mes.iter().map(|(name, _)| name.clone()).collect();
-        match routing::plan(&req, &names, &self.windows(), self.operator.displays.len()) {
-            Ok(plan) => self.route(id, req, plan),
-            Err(e) => record(&self.answers, |a| a.with_route(id, refused(&e))),
+        let now = self.routing.routes.lock().clone();
+        if request.trim {
+            return self.apply_routes(Some(id), routing::with_trims(&now, &request.routes));
+        }
+        let drastic = match routing::check(&request, &self.routing.mes(), &now, self.clock.frame_rate(), self.operator.displays.len()) {
+            Ok(drastic) => drastic,
+            Err(e) => return record(&self.answers, |a| a.with_route(id, refused(e))),
+        };
+        match (drastic, &self.routing.config) {
+            (Some(drastic), _) if !request.restart => {
+                let e = format!("{} changes only when the show starts again", drastic.name());
+                record(&self.answers, |a| a.with_route(id, refused(e)));
+            }
+            (Some(drastic), Some(_)) => self.start_again(id, &request, drastic),
+            // without a show.json there is nothing to start again from: it is changed as well as that goes while it runs
+            (Some(_), None) => {
+                if let Some(rate) = request.frame_rate {
+                    self.set_show_frame_rate(rate);
+                }
+                self.apply_routes(Some(id), request.routes);
+            }
+            (None, _) => self.apply_routes(Some(id), request.routes),
         }
     }
 
-    /// A routing request: the windows as planned at once (what the next snapshot shows), applied on a
-    /// thread of its own (it waits for every ME), then the windows opened or closed and the frame rate set.
-    pub(super) fn route(&mut self, id: RequestId, req: RouteRequest, plan: routing::Plan) {
-        let before = self.windows();
-        if let Some(windows) = &plan.windows {
-            for (slot, window) in self.mes.iter_mut().zip(&windows.mes) {
-                slot.window = *window;
+    /// The show starts again with this routing and frame rate, once they are saved.
+    fn start_again(&self, id: RequestId, request: &RouteRequest, drastic: Drastic) {
+        let saved = self.routing.config.as_ref().map_or(Ok(()), |config| config.save_for_restart(&request.routes, request.frame_rate));
+        let answer = match saved {
+            Ok(()) => {
+                log::info!("{} changes: the show starts again", drastic.name());
+                *self.shared.ending.lock() = Some(Ending::Restart);
+                RouteAnswer { saved: true, restarts: true, ..Default::default() }
             }
-            *self.routing.multiview.lock() = windows.multiview;
-        }
-        let (routing, port, answers, shared) = (self.routing.clone(), self.ports.windows.clone(), self.answers.clone(), self.shared.clone());
+            Err(e) => RouteAnswer { error: Some(e), ..Default::default() },
+        };
+        record(&self.answers, |a| a.with_route(id, answer));
+    }
+
+    /// These routes (checked) from now on: in the snapshot at once, applied on a thread of its own (it waits for every
+    /// presenting thread). `id`: who waits for the answer.
+    pub(super) fn apply_routes(&mut self, id: Option<RequestId>, routes: Vec<Route>) {
+        *self.routing.routes.lock() = routes;
+        let (routing, answers) = (self.routing.clone(), self.answers.clone());
         std::thread::spawn(move || {
-            let mut answer = routing::put_routes(&routing, &plan.routes, &plan.configs);
-            if answer.error.is_none() || answer.partly {
-                if let Some(windows) = &plan.windows {
-                    show_windows(&*port, windows, &before);
-                }
-                if let Some(fps) = req.frame_rate {
-                    answer = set_frame_rate(&routing, &shared, fps).unwrap_or(answer);
-                }
+            let answer = routing::apply(&routing);
+            match id {
+                Some(id) => record(&answers, |a| a.with_route(id, answer)),
+                None => answer.error.iter().for_each(|e| log::warn!("routing: {}", e)),
             }
-            record(&answers, |a| a.with_route(id, answer));
         });
     }
 
-    /// Every ME, and the multiview's window, shows the test image on the outputs asked for, their lines cut to 60
+    /// Every presenting thread shows the test image on those of its outputs that are asked for, their lines cut to 60
     /// characters.
     fn identify(&self, asks: Vec<IdentifyRequest>) {
         let line = |text: &String| text.chars().take(60).collect::<String>();
         let asks: Vec<IdentifyRequest> = asks.into_iter().map(|ask| IdentifyRequest { lines: ask.lines.each_ref().map(line), ..ask }).collect();
-        for me in self.running_mes() {
-            me.send(Cmd::Identify(asks.clone()));
+        for presenter in &self.routing.presenters {
+            let _ = presenter.commands.send(OutputsCmd::Identify(asks.clone()));
         }
-        self.ports.windows.identify_multiview(asks.into_iter().find(|ask| ask.route.sink == Sink::MultiviewWindow));
     }
 
-    /// Every ME tries its failed outputs again, on a thread (it waits for every ME).
+    /// Every failed output is tried again, on a thread (it waits for every presenting thread).
     fn retry(&self, id: RequestId) {
         let (routing, answers) = (self.routing.clone(), self.answers.clone());
         if routing.setup.running() {
             return record(&answers, |a| a.with_retry(id, Err(SETUP_RUNS.into())));
         }
         std::thread::spawn(move || {
-            let result = me::retry_outputs(&routing.mes);
+            let result = outputs::retry_outputs(&routing.presenters);
             record(&answers, |a| a.with_retry(id, result));
         });
-    }
-
-    fn windows(&self) -> ShowWindows {
-        ShowWindows { mes: self.mes.iter().map(|slot| slot.window).collect(), multiview: *self.routing.multiview.lock() }
-    }
-
-    /// The window side says whether ME `i`'s output window is shown.
-    pub(super) fn window_shown(&mut self, i: usize, open: bool) {
-        if let Some(window) = self.mes.get_mut(i).map(|slot| &mut slot.window) {
-            window.open = open;
-            window.has |= open;
-        }
-    }
-
-    fn set_always_on_top(&mut self, on_top: AlwaysOnTop) {
-        self.operator.always_on_top = on_top;
-        self.ports.windows.always_on_top(on_top);
-        log::info!("{}", if on_top.0 { "multiview: always on top" } else { "multiview: normal window" });
     }
 
     /// A step of the DeckLink setup, on a thread (an answer to the wizard waits for its next question).
@@ -128,53 +128,35 @@ impl Desk {
     }
 
     /// The show runs at this rate from now on: its internal clock, the MEs without a rate of their own (one with a
-    /// DeckLink card keeps the card's), and the displays their output windows are fullscreen on.
-    pub(super) fn set_show_frame_rate(&mut self, fps: FrameRate) {
-        self.clock.set_frame_rate(fps);
-        log::info!("the show runs at {} fps", fps);
-        for (i, slot) in self.mes.iter_mut().enumerate().filter(|(_, slot)| !slot.own_frame_rate) {
-            slot.frame_rate = fps;
+    /// DeckLink card keeps the card's), the multiview.
+    fn set_show_frame_rate(&mut self, rate: FrameRate) {
+        self.clock.set_frame_rate(rate);
+        log::info!("the show runs at {} fps", rate);
+        for slot in self.mes.iter_mut().filter(|slot| !slot.own_frame_rate) {
+            slot.frame_rate = rate;
             if let Some(me) = &slot.me {
-                me.send(Cmd::FrameRate(fps));
+                me.send(Cmd::FrameRate(rate));
             }
-            self.ports.windows.frame_rate(i, fps);
+        }
+        if let Ok(multiview) = &self.multiview {
+            multiview.send(multiview::Cmd::FrameRate(rate));
         }
     }
 
-    /// The show runs at the refresh rate of ME `i`'s output display until it ends.
-    pub(super) fn show_rate(&mut self, i: usize) {
-        let Some(hz) = FrameRate::from_fps(self.ports.windows.refresh_hz(i)).filter(|r| r.fps() >= 1.0) else { return };
+    /// The show runs at the refresh rate of the display ME `me`'s first window is on, until it ends.
+    fn show_rate(&mut self, me: MeId) {
+        let hz = self.window_of(me).map_or(0.0, |window| self.ports.windows.refresh_hz(window.id));
+        let Some(rate) = FrameRate::from_fps(hz).filter(|rate| rate.fps() >= 1.0) else { return };
         if self.clock.internal() {
             return log::info!("the show has an internal clock: its frame rate is set in Setup");
         }
-        self.clock.set_frame_rate(hz);
-        // an ME with a DeckLink card keeps the card's rate
-        for slot in &mut self.mes {
-            slot.frame_rate = hz;
+        self.set_show_frame_rate(rate);
+        // (until it ends: those with a rate of their own too)
+        for slot in self.mes.iter_mut().filter(|slot| slot.own_frame_rate) {
+            slot.frame_rate = rate;
             if let Some(me) = &slot.me {
-                me.send(Cmd::FrameRate(hz));
+                me.send(Cmd::FrameRate(rate));
             }
         }
-        log::info!("the show runs at {} fps until it ends", hz);
     }
-}
-
-/// Opens, closes or moves the windows whose state or display a routing changed.
-fn show_windows(port: &dyn Windows, windows: &ShowWindows, before: &ShowWindows) {
-    for (i, (window, was)) in windows.mes.iter().zip(&before.mes).enumerate() {
-        if (window.open, window.display) != (was.open, was.display) {
-            port.window(i, WindowCommand::Show { open: window.open, place: Some(WindowPlace::of(window.display)) });
-        }
-    }
-    let (window, was) = (windows.multiview, before.multiview);
-    if (window.open, window.display) != (was.open, was.display) {
-        port.multiview(window.open, WindowPlace::of(window.display));
-    }
-}
-
-/// A routing's frame rate: set (by the loop, in its next round), and saved; the answer when saving fails.
-fn set_frame_rate(routing: &Routing, shared: &Shared, fps: FrameRate) -> Option<RouteAnswer> {
-    *shared.show_frame_rate.lock() = Some(fps);
-    let error = routing::save_frame_rate(routing, fps).err()?;
-    Some(RouteAnswer { error: Some(error), partly: true, saved: false })
 }

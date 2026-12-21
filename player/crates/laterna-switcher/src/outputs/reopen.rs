@@ -1,5 +1,5 @@
-//! Opening an ME's failed outputs again by itself (`Me::retry_step`): when the next try is due, and the thread that
-//! opens DeckLink cards (a card takes a second or more to open or close; the ME goes on meanwhile).
+//! Opening a thread's failed outputs again by itself (`Outputs::retry_step`): when the next try is due, and the thread that
+//! opens DeckLink cards (a card takes a second or more to open or close; the thread goes on meanwhile).
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -11,11 +11,11 @@ use laterna_core::show::route::Route;
 /// Between two tries.
 const WAIT: Duration = Duration::from_secs(3);
 /// An output that fails again within this time after it was opened: the wait doubles each time, up to MAX_WAIT (every
-/// failure costs the ME a moment, and opening one card restarts the ME's others).
+/// failure costs the thread a moment, and opening one card restarts its others).
 const STABLE: Duration = Duration::from_secs(60);
 const MAX_WAIT: Duration = Duration::from_secs(60);
 
-/// DeckLink outputs on their way between an ME's thread and the one that opens and closes them.
+/// DeckLink outputs on their way between the presenting thread and the one that opens and closes them.
 pub struct Cards(pub Vec<Box<dyn Output>>);
 // only DeckLink outputs without GL objects (just opened, or after `close`), which may change threads
 unsafe impl Send for Cards {}
@@ -23,7 +23,7 @@ unsafe impl Send for Cards {}
 /// What an attempt on the thread came to.
 pub struct Attempt {
     pub routes: Vec<Route>,
-    /// only tried whether the failed ones open; the ME's other cards are still on air
+    /// only tried whether the failed ones open; the thread's other cards are still on air
     pub probe: bool,
     pub opened: Result<Cards, OutputError>,
 }
@@ -103,7 +103,7 @@ impl Reopen {
         Some(Attempt { routes: j.routes, probe: j.probe, opened })
     }
 
-    /// Waits for an attempt that is running and closes what it opened (the routing changes, the ME ends).
+    /// Waits for an attempt that is running and closes what it opened (the routing changes, the thread ends).
     pub fn settle(&mut self) {
         if let Some(j) = self.job.take() {
             let _ = j.thread.join();

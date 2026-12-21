@@ -63,11 +63,11 @@ impl Seen {
     }
 }
 
-/// What the switcher has watched: the MEs, its own command loop and the main thread, by a thread of its own.
+/// What the switcher has watched: the MEs, the multiview, its own command loop and the main thread, by a thread of its own.
 pub(super) struct Watchdog {
     /// Counts the command loop's rounds (`round`); a loop that stops counting hangs.
     desk_rounds: Arc<AtomicU64>,
-    /// Counts the main thread's frames (`Switcher::alive`); watched only with windows (the multiview).
+    /// Counts the main thread's frames (`Switcher::alive`); watched only with windows.
     main_thread_frames: Arc<AtomicU64>,
     /// The thread. `None` before `watch`, while an ME starts again (`stop` … `watch`), and once closing.
     thread: Option<WatchdogThread>,
@@ -84,13 +84,14 @@ impl Watchdog {
         self.desk_rounds.fetch_add(0x100, Ordering::Relaxed);
     }
 
-    /// Watches these MEs, the command loop and (`windows`) the main thread from now on.
-    pub(super) fn watch<'a>(&mut self, mes: impl Iterator<Item = &'a MeHandle>, windows: bool) {
+    /// Watches these MEs, the multiview (its mark), the command loop and (`windows`) the main thread from now on.
+    pub(super) fn watch<'a>(&mut self, mes: impl Iterator<Item = &'a MeHandle>, multiview: Option<Arc<AtomicU64>>, windows: bool) {
         self.thread = None;
         let mut watched: Vec<Watched> = mes.map(|me| Watched { name: me.name.clone(), mark: me.frames.mark.clone(), view: Some(me.views.clone()) }).collect();
         watched.push(Watched { name: "commands".into(), mark: self.desk_rounds.clone(), view: None });
+        watched.extend(multiview.map(|mark| Watched { name: "multiview".into(), mark, view: None }));
         if windows {
-            watched.push(Watched { name: "multiview".into(), mark: self.main_thread_frames.clone(), view: None });
+            watched.push(Watched { name: "the windows".into(), mark: self.main_thread_frames.clone(), view: None });
         }
         self.thread = Some(start(watched));
     }

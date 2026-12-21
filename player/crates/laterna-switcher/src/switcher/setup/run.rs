@@ -5,10 +5,10 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 
 use laterna_core::api::wizard::{WizardAnswer, WizardQuestion, WizardResult};
 use laterna_core::show::config::MeName;
-use laterna_core::show::route::{describe, Feed, Route, Sink};
+use laterna_core::show::route::{describe, Feed, Route, Shown, Sink};
 use serde_json::Value;
 
-use crate::me;
+use crate::outputs;
 use crate::switcher::routing::{put_routes, Routing};
 use super::wizard::Wizard;
 
@@ -46,7 +46,7 @@ fn cards_off_air(routing: &Routing, old: &[Route]) {
     log::info!("DeckLink setup: the DeckLink outputs are off air until it ends");
     let others: Vec<Route> = old.iter().filter(|r| !is_card(r)).cloned().collect();
     // an output that does not open has nothing to do with the cards
-    let _ = me::apply_routes(&routing.mes, &others);
+    let _ = outputs::apply_routes(&routing.presenters, &others);
 }
 
 /// One question to the surfaces and its answer. What it asks at the end also says which outputs of the show go; the
@@ -54,7 +54,7 @@ fn cards_off_air(routing: &Routing, old: &[Route]) {
 fn ask(routing: &Routing, old: &[Route], simulate: bool, question: Value, chosen: &mut Option<Chosen>) -> Result<Value, String> {
     let mut question: WizardQuestion = serde_json::from_value(question).map_err(|e| format!("a question the setup does not know: {}", e))?;
     if let WizardQuestion::Result { result } = &mut question {
-        result.replaces = old.iter().filter(|o| !stays(o, result)).map(|o| format!("{} ({} {})", describe(o), o.me, o.feed.name())).collect();
+        result.replaces = old.iter().filter(|o| !stays(o, result)).map(|o| format!("{} ({})", describe(o), shown(&o.shows))).collect();
         result.simulated = simulate;
     }
     let answer = routing.setup.ask(question.clone())?;
@@ -66,7 +66,7 @@ fn ask(routing: &Routing, old: &[Route], simulate: bool, question: Value, chosen
 
 /// The wizard's outputs on air and saved; what the setup ends with.
 fn apply(routing: &Routing, old: &[Route], chosen: &Chosen) -> Result<String, String> {
-    let answer = put_routes(routing, &new_routes(old, chosen)?, &Default::default());
+    let answer = put_routes(routing, new_routes(old, chosen)?);
     let error = answer.error.clone().unwrap_or_default();
     match (answer.error.is_none(), answer.partly) {
         (true, _) => Ok(if answer.saved { "outputs on air, saved".to_string() } else { "outputs on air".to_string() }),
@@ -77,9 +77,17 @@ fn apply(routing: &Routing, old: &[Route], chosen: &Chosen) -> Result<String, St
 
 /// The routing from before back, after `error`.
 fn restore(routing: &Routing, old: &[Route], error: String) -> String {
-    match me::apply_routes(&routing.mes, old) {
+    match outputs::apply_routes(&routing.presenters, old) {
         Ok(()) => format!("{}; the outputs from before are back", error),
         Err(again) => format!("{}; the outputs from before: {}", error, again),
+    }
+}
+
+/// What an output shows, in words.
+fn shown(shows: &Shown) -> String {
+    match shows {
+        Shown::Me { me, feed, .. } => format!("{} {}", me, feed.name()),
+        Shown::Multiview => "multiview".into(),
     }
 }
 
@@ -101,7 +109,7 @@ fn new_routes(old: &[Route], chosen: &Chosen) -> Result<Vec<Route>, String> {
         let sink = Sink::DeckLink(output.decklink.clone());
         let on_device = |r: &&Route| !chosen.result.switched && r.decklink_device() == output.decklink.split(':').next();
         let name = old.iter().find(on_device).and_then(|r| r.name.clone());
-        routes.push(Route { sink, name, me: chosen.me.clone(), feed, ftb: true, trim: 1.0, open: true });
+        routes.push(Route { sink, name, shows: Shown::Me { me: chosen.me.clone(), feed, ftb: true }, trim: 1.0, open: true });
     }
     Ok(routes)
 }

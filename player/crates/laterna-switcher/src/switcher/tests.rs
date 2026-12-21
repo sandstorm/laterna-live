@@ -4,19 +4,19 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use laterna_base_gl::{self as gl, OffscreenGlContext};
-use laterna_core::api::command::{BankId, Command, DskCommand, DskId, IdentifyRequest, InternalCommand, MeCommand, MeEdit, MeId, OutputCommand, PresetSlot, RouteRequest, SceneId, WizardRequest, ShowCommand, SceneCommand, TimelineCommand, WindowCommand, WindowPlace, WindowRequest};
+use laterna_core::api::command::{BankId, Command, DskCommand, DskId, MeCommand, MeEdit, MeId, OutputCommand, PresetSlot, RouteRequest, SceneId, WizardRequest, ShowCommand, SceneCommand, TimelineCommand};
 use laterna_core::api::answer::{Answered, RequestId};
 use laterna_core::api::handle::SwitcherHandle;
 use laterna_core::api::snapshot::Snapshot;
-use laterna_core::ports::{ConfigStore, NoWindows, Windows};
+use laterna_core::ports::{ConfigStore, NoWindows, Windows as WindowsPort};
 use laterna_core::show::brightness::Brightness;
-use laterna_core::show::config::{DisplayId, MeConfig, MeName, MeSpec, MultiviewWindow, ShowConfig};
+use laterna_core::show::config::{MeConfig, MeName, MeSpec, ShowConfig};
 use laterna_core::show::palette::KeepsColors;
-use laterna_core::show::route::{Feed, OutputName, Route, Sink};
-use laterna_core::show::settings::{AlwaysOnTop, EditorReload, Startup, TransitionRate, WindowMode};
+use laterna_core::show::output_window::WindowId;
+use laterna_core::show::route::{Feed, Route, Shown, Sink};
+use laterna_core::show::settings::{EditorReload, Startup, TransitionRate, WindowMode};
 use laterna_core::testing::{MemoryConfig, MemoryTimelines};
 use laterna_source::ParamValue;
-use parking_lot::Mutex;
 use serde_json::json;
 
 use crate::clock::FrameRate;
@@ -24,8 +24,8 @@ use crate::show::Show;
 use crate::testing::{pair_show, read_pixel, recorded, recording_outputs, test_show, timeline_show};
 use super::{Config, Ending, Ports, Switcher};
 
-fn me(name: &str) -> MeSpec {
-    MeSpec { name: name.into(), config: MeConfig { width: Some(32), height: Some(18), dsks: Some(2), ..Default::default() }, routes: vec![], window: None }
+pub(super) fn me(name: &str) -> MeSpec {
+    MeSpec { name: name.into(), config: MeConfig { width: Some(32), height: Some(18), dsks: Some(2), ..Default::default() }, routes: vec![] }
 }
 
 /// An ME as Setup saves it.
@@ -43,15 +43,16 @@ fn start_show(gl: &OffscreenGlContext, show: Show, mes: Vec<MeSpec>) -> (Switche
     start_with_windows(gl, show, mes, Arc::new(NoWindows))
 }
 
-fn start_with_windows(gl: &OffscreenGlContext, show: Show, mes: Vec<MeSpec>, windows: Arc<dyn Windows>) -> (Switcher, Arc<MemoryConfig>) {
-    let saved = Arc::new(MemoryConfig::new(ShowConfig { mes: mes.clone(), groups: show.catalog.groups().to_vec(), frame_rate: None, reference: None, multiview: Some(MultiviewWindow::default()), always_on_top: None, keep_display_mode: false }));
-    let config = Config { mes, reference: None, frame_rate: FrameRate::per_second(30), vsync: false, transition_rate: TransitionRate::from_secs(0.2), automix: None, startup: Startup::Fresh, editor_reload: EditorReload::PreviewOnly, multiview: Some(MultiviewWindow::default()), always_on_top: AlwaysOnTop(false), window_mode: WindowMode::Headless, measure: None };
+/// ... whose multiview is in window 1.
+pub(super) fn start_with_windows(gl: &OffscreenGlContext, show: Show, mes: Vec<MeSpec>, windows: Arc<dyn WindowsPort>) -> (Switcher, Arc<MemoryConfig>) {
+    let saved = Arc::new(MemoryConfig::new(ShowConfig { mes: mes.clone(), groups: show.catalog.groups().to_vec(), frame_rate: None, reference: None, multiview: vec![Route::floating_multiview(WindowId(1))], keep_display_mode: false }));
+    let config = Config { mes, reference: None, frame_rate: FrameRate::per_second(30), vsync: false, transition_rate: TransitionRate::from_secs(0.2), automix: None, startup: Startup::Fresh, editor_reload: EditorReload::PreviewOnly, multiview: vec![Route::floating_multiview(WindowId(1))], window_mode: WindowMode::Headless, measure: None };
     let ports = Ports { outputs: Arc::new(recording_outputs), config: Some(saved.clone()), timelines: Arc::new(MemoryTimelines::default()), windows, wizard: None, log: |_| vec![], gl: gl.share_group() };
     (Switcher::start(config, show, ports).unwrap(), saved)
 }
 
 /// Waits (20 s at most) until the snapshot shows `ok`.
-fn until(h: &SwitcherHandle, what: &str, ok: impl Fn(&Snapshot) -> bool) {
+pub(super) fn until(h: &SwitcherHandle, what: &str, ok: impl Fn(&Snapshot) -> bool) {
     let end = Instant::now() + Duration::from_secs(20);
     while !ok(&h.snapshot()) {
         assert!(Instant::now() < end, "{}: {:?}", what, h.snapshot().mes[0].view);
@@ -60,7 +61,7 @@ fn until(h: &SwitcherHandle, what: &str, ok: impl Fn(&Snapshot) -> bool) {
 }
 
 /// Waits (20 s at most) until the snapshot answers request `id`, and returns the answer.
-fn answer<T: Clone>(h: &SwitcherHandle, id: RequestId, kind: impl Fn(&Snapshot) -> Option<&Answered<T>>) -> T {
+pub(super) fn answer<T: Clone>(h: &SwitcherHandle, id: RequestId, kind: impl Fn(&Snapshot) -> Option<&Answered<T>>) -> T {
     let end = Instant::now() + Duration::from_secs(20);
     loop {
         if let Some(a) = kind(&h.snapshot()).filter(|a| a.id == id) {
@@ -76,76 +77,8 @@ fn rows(s: &Snapshot) -> (Option<String>, Option<String>) {
     (v.program.as_ref().map(|p| p.scene.0.clone()), v.preview.as_ref().map(|p| p.scene.0.clone()))
 }
 
-fn id(s: &str) -> SceneId {
+pub(super) fn id(s: &str) -> SceneId {
     SceneId(format!("video/{}", s))
-}
-
-/// Notes what is asked of the multiview's window: open and where, the test image's first line.
-#[derive(Default)]
-struct NotedWindows {
-    shown: Mutex<Vec<(bool, WindowPlace)>>,
-    identified: Mutex<Vec<Option<String>>>,
-}
-
-impl Windows for NotedWindows {
-    fn window(&self, _: usize, _: WindowCommand) {}
-    fn multiview(&self, open: bool, place: WindowPlace) {
-        self.shown.lock().push((open, place));
-    }
-    fn identify_multiview(&self, asked: Option<IdentifyRequest>) {
-        self.identified.lock().push(asked.map(|ask| ask.lines[0].clone()));
-    }
-    fn always_on_top(&self, _: AlwaysOnTop) {}
-    fn display_rate(&self, _: usize, _: FrameRate) {}
-    fn frame_rate(&self, _: usize, _: FrameRate) {}
-    fn refresh_hz(&self, _: usize) -> f64 {
-        0.0
-    }
-}
-
-/// The multiview's window is an output: it goes to a display, gets a name (without moving), shows the test image and is
-/// removed, all of it kept in show.json.
-#[test]
-fn the_multiview_is_routed() {
-    let _gl = gl::TEST_LOCK.lock();
-    let gl = OffscreenGlContext::new(16, 16).unwrap();
-    let (show, _) = test_show();
-    let windows = Arc::new(NotedWindows::default());
-    let (sw, saved) = start_with_windows(&gl, show, vec![me("A")], windows.clone());
-    let h = sw.handle();
-    let snapshot = h.snapshot();
-    assert_eq!((snapshot.outputs.routes.clone(), snapshot.outputs.multiview.open), (vec![Route::multiview()], true), "it floats from the start");
-    h.send(InternalCommand::Displays(vec!["one".into(), "two".into()]));
-    let on_1 = WindowPlace::Display(DisplayId(1));
-    let route = |n: u64, routes: Vec<Route>| {
-        let windows = routes.iter().enumerate().map(|(route, _)| WindowRequest { route, open: Some(true), place: Some(on_1) }).collect();
-        h.send(Command::Outputs(OutputCommand::Route { id: RequestId(n), request: RouteRequest { routes, windows, frame_rate: None, trim: false } }));
-        assert_eq!(answer(&h, RequestId(n), |s| s.answers.route.as_ref()).error, None);
-    };
-    route(1, vec![Route::multiview()]);
-    route(2, vec![Route::multiview().with_name(OutputName::new("Desk"))]);
-    assert_eq!(*windows.shown.lock(), [(true, on_1)], "a name moves nothing");
-    assert_eq!(saved.saved().multiview, Some(MultiviewWindow { display: Some(DisplayId(1)), name: OutputName::new("Desk"), open: true }));
-    let ask = IdentifyRequest { route: Route::multiview(), lines: ["Desk".into(), "HDMI".into()], flash: true };
-    h.send(Command::Outputs(OutputCommand::Identify { outputs: vec![ask] }));
-    route(3, vec![]);
-    assert_eq!(*windows.identified.lock(), [Some("Desk".to_string())]);
-    assert_eq!(windows.shown.lock().last(), Some(&(false, WindowPlace::Floating)), "removed");
-    assert_eq!((saved.saved().multiview, h.snapshot().outputs.multiview.has), (None, false));
-}
-
-/// Before a display changes its mode every ME lets go of its window, and then goes on.
-#[test]
-fn mes_let_go_of_their_windows() {
-    let _gl = gl::TEST_LOCK.lock();
-    let gl = OffscreenGlContext::new(16, 16).unwrap();
-    let (show, _) = test_show();
-    let (sw, _) = start_show(&gl, show, vec![me("A"), me("B")]);
-    assert!(sw.release_windows(&[0, 1]), "both answered");
-    assert!(sw.release_windows(&[7]), "no such ME: nothing to wait for");
-    let h = sw.handle();
-    h.send(Command::Me(MeId(0), MeCommand::Cue { scene: id("01-red") }));
-    until(&h, "cued afterwards", |s| rows(s).1.is_some());
 }
 
 /// Cue, CUT and AUTO as on an ATEM: after a take the old program sits on preview.
@@ -276,7 +209,7 @@ fn a_timeline_takes_its_dsk() {
     gl.release_current();
     // (GL in turns, as the program does it on ANGLE over OpenGL: draws of several threads at once get lost there)
     gl::SERIALIZE.store(true, std::sync::atomic::Ordering::Relaxed);
-    let route = Route { sink: Sink::Syphon("timeline-dsk".into()), name: None, me: "A".into(), feed: Feed::Dsk(DskId(0)), ftb: true, trim: 1.0, open: true };
+    let route = Route { shows: Shown::Me { me: "A".into(), feed: Feed::Dsk(DskId(0)), ftb: true }, ..Route::program(Sink::Syphon("timeline-dsk".into()), "A") };
     let (sw, _) = start_show(&gl, timeline_show(), vec![MeSpec { routes: vec![route], ..me("A") }]);
     let h = sw.handle();
     // red and alpha of the DSK's feed
@@ -309,8 +242,7 @@ fn a_timeline_takes_its_dsk() {
     gl::SERIALIZE.store(false, std::sync::atomic::Ordering::Relaxed);
 }
 
-/// Another number of MEs is saved, and the switcher asks to start again with them; the show's frame rate is the
-/// snapshot's.
+/// Another number of MEs is saved, and the switcher asks to start again with them.
 #[test]
 fn another_number_of_mes_restarts_it() {
     let _gl = gl::TEST_LOCK.lock();
@@ -318,17 +250,12 @@ fn another_number_of_mes_restarts_it() {
     let (sw, saved) = start(&gl);
     let h = sw.handle();
     assert!(h.snapshot().outputs.show_mes.is_some());
-    let ask = RequestId::fresh();
-    h.send(Command::Outputs(OutputCommand::Route { id: ask, request: RouteRequest { routes: vec![], windows: vec![], frame_rate: Some(FrameRate::per_second(25)), trim: false } }));
-    until(&h, "fps", |s| s.outputs.frame_rate == FrameRate::per_second(25));
-    assert_eq!(sw.ending(), None);
     let mes = vec![edit(Some("A"), "A", 32, 18, None), edit(None, "B", 32, 18, None)];
     let ask = RequestId::fresh();
     h.send(Command::Show(ShowCommand::Mes { id: ask, mes: mes.clone() }));
     assert_eq!(answer(&h, ask, |s| s.answers.mes.as_ref()), Ok(()));
     assert_eq!(saved.saved().mes, Some(json!(mes)));
     assert_eq!(sw.ending(), Some(Ending::Restart));
-    assert!(sw.rebuilt().is_empty());
 }
 
 /// The same number of MEs with other settings: the ME is started again in place (a new name, size and keys), what
@@ -341,7 +268,7 @@ fn changed_mes_are_rebuilt_in_place() {
     let h = sw.handle();
     let route = serde_json::from_value::<Route>(json!({"syphon": "rebuilt-a", "me": "A"})).unwrap();
     let ask = RequestId::fresh();
-    h.send(Command::Outputs(OutputCommand::Route { id: ask, request: RouteRequest { routes: vec![route], windows: vec![], frame_rate: None, trim: false } }));
+    h.send(Command::Outputs(OutputCommand::Route { id: ask, request: RouteRequest { routes: vec![route], frame_rate: None, trim: false, restart: false } }));
     assert_eq!(answer(&h, ask, |s| s.answers.route.as_ref()).error, None);
     h.send(Command::Me(MeId(0), MeCommand::Brightness { brightness: Brightness::new(0.5) }));
     h.send(Command::Me(MeId(0), MeCommand::Cue { scene: id("01-red") }));
@@ -352,24 +279,23 @@ fn changed_mes_are_rebuilt_in_place() {
     h.send(Command::Show(ShowCommand::Mes { id: ask, mes: mes }));
     assert_eq!(answer(&h, ask, |s| s.answers.mes.as_ref()), Ok(()));
     assert_eq!(sw.ending(), None, "no restart");
-    assert_eq!(sw.rebuilt(), [0]);
-    assert!(sw.rebuilt().is_empty(), "said once");
     let me = &sw.mes()[0];
     assert_eq!((me.name.as_str(), me.frames.width, me.frames.height), ("WALL", 48, 16));
     assert!(!Arc::ptr_eq(&frames, &me.frames), "new frames");
     until(&h, "rebuilt", |s| s.mes[0].name == "WALL" && s.mes[0].size == (48, 16) && s.mes[0].view.dsks.len() == 1 && rows(s).1 == Some("video/01-red".into()));
     let s = h.snapshot();
-    assert_eq!(s.outputs.routes[0].me, "WALL", "the route follows the name");
+    assert!(s.outputs.routes[0].shows_me("WALL"), "the route follows the name");
     assert_eq!((s.state.on_air("WALL").brightness.get(), s.state.on_air("A").brightness.get()), (0.5, 1.0));
     assert_eq!(saved.read().unwrap().mes[0].name, "WALL");
     // it runs: cut what came back on preview
     h.send(Command::Me(MeId(0), MeCommand::Cut));
     until(&h, "cut", |s| rows(s).0 == Some("video/01-red".into()));
     // the same settings again: nothing is started again
+    let frames = sw.mes()[0].frames.clone();
     let ask = RequestId::fresh();
     h.send(Command::Show(ShowCommand::Mes { id: ask, mes: vec![edit(Some("WALL"), "WALL", 48, 16, Some(1))] }));
     assert_eq!(answer(&h, ask, |s| s.answers.mes.as_ref()), Ok(()));
-    assert!(sw.rebuilt().is_empty());
+    assert!(Arc::ptr_eq(&frames, &sw.mes()[0].frames));
 }
 
 /// Answers come out in the snapshot: every handle sees the same one, the latest per kind.
@@ -380,7 +306,7 @@ fn every_handle_sees_the_answer() {
     let (sw, _) = start(&gl);
     let (h, other) = (sw.handle(), sw.handle());
     let refused = RequestId::fresh();
-    h.send(Command::Outputs(OutputCommand::Route { id: refused, request: RouteRequest { routes: vec![], windows: vec![], frame_rate: Some(FrameRate::per_second(500)), trim: false } }));
+    h.send(Command::Outputs(OutputCommand::Route { id: refused, request: RouteRequest { routes: vec![], frame_rate: Some(FrameRate::per_second(500)), trim: false, restart: false } }));
     let mine = answer(&h, refused, |s| s.answers.route.as_ref());
     assert!(mine.error.as_ref().is_some_and(|e| e.contains("1 to 240")), "{:?}", mine);
     assert_eq!(answer(&other, refused, |s| s.answers.route.as_ref()), mine);

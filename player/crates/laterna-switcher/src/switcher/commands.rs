@@ -151,7 +151,7 @@ impl Desk {
     /// What the show's own parts send: the windows' reports, a hardware surface, the editor.
     pub(super) fn internal_command(&mut self, command: InternalCommand) {
         match command {
-            InternalCommand::WindowShown(MeId(i), open) => self.window_shown(i, open),
+            InternalCommand::WindowClosed(window) => self.window_closed(window),
             InternalCommand::Displays(displays) => self.operator.displays = displays,
             InternalCommand::Surface(surface) => self.operator.surface = surface,
             InternalCommand::SceneSaved(id) => self.route_saved(id.as_str()),
