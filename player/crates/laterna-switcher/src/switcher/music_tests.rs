@@ -112,6 +112,22 @@ fn stops_after_the_song() {
     assert_eq!(stage.now(101.0), (2, 0, false, 3), "ready at the next one");
 }
 
+/// A linked folder becomes the playlist while one of its songs plays: that one goes on.
+#[test]
+fn a_folder_is_the_playlist() {
+    let mut stage = Stage::new();
+    stage.at(0.0, MusicCommand::PlayMusic);
+    let files = |names: [&str; 2]| names.map(|name| format!("set/{name}.mp3")).to_vec();
+    stage.at(1.0, MusicCommand::PlayFolder { folder: "set".into(), files: files(["a", "d"]) });
+    let state = stage.show.state.shared();
+    let songs: Vec<&str> = state.music().songs().iter().map(|song| song.file.as_str()).collect();
+    assert_eq!((songs, state.music().folder()), (vec!["set/a.mp3", "set/d.mp3"], Some("set")));
+    assert_eq!(stage.show.music.now().runs.len(), 1, "it plays on");
+    for wrong in [MusicCommand::PlayFolder { folder: "set".into(), files: vec!["other/a.mp3".into()] }, MusicCommand::PlayFolder { folder: "set".into(), files: vec![] }] {
+        assert!(stage.player.command(wrong, 1.0, None).is_err());
+    }
+}
+
 /// While music plays a tap only says what comes next; "next" crosses over to it.
 #[test]
 fn a_chosen_song_comes_next() {

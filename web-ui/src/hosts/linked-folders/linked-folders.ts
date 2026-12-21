@@ -24,6 +24,8 @@ interface FolderPorts {
   readonly server: FolderServer;
   /** `file`: `<folder>/<path in there>`. */
   choose(file: string): void;
+  /** A whole folder can be the playlist: the one that is (null: none), and another one; also called for a folder just linked. */
+  readonly playlist?: { current(): string | null; choose(folder: SongFolder): void };
   say(message: string): void;
 }
 
@@ -34,6 +36,8 @@ export class LinkedFolders {
   readonly #search: HTMLInputElement;
   readonly element: HTMLElement;
   #folders: SongFolder[] = [];
+  /** The folders there were when one was linked here: the new one becomes the playlist. */
+  #before: readonly string[] | null = null;
   /** The folders' names as they were asked about last. */
   #asked = "";
 
@@ -67,7 +71,9 @@ export class LinkedFolders {
 
   /** After the show's state changed: a folder may have been linked or unlinked. */
   follow(): void {
-    if (this.element.isConnected && this.#asked !== JSON.stringify(this.#names)) void this.#load();
+    if (!this.element.isConnected) return;
+    if (this.#asked === JSON.stringify(this.#names)) this.#draw();
+    else void this.#load();
   }
 
   get #names(): string[] {
@@ -82,19 +88,33 @@ export class LinkedFolders {
       // (another answer is on its way)
       if (this.#asked !== asked) return;
       this.#folders = folders;
+      this.#playLinked();
       this.#draw();
     } catch (error) {
       this.#say(error);
     }
   }
 
+  #playLinked(): void {
+    const before = this.#before;
+    const linked = before && this.#folders.find(({ name }) => !before.includes(name));
+    if (!linked) return;
+    this.#before = null;
+    if (linked.files?.length) this.#ports.playlist?.choose(linked);
+  }
+
   async #link(field: HTMLInputElement): Promise<void> {
     if (!field.value.trim()) return;
+    this.#before = [...this.#names];
     try {
       const { ok, error } = await this.#ports.server.link(field.value);
       if (ok) field.value = "";
-      else this.#say(error);
+      else {
+        this.#before = null;
+        this.#say(error);
+      }
     } catch (error) {
+      this.#before = null;
       this.#say(error);
     }
   }
@@ -116,8 +136,16 @@ export class LinkedFolders {
     const look = classes("linked-folders__head", !folder.files && "linked-folders__head--missing");
     return html`<div class=${look}>
       <div class="linked-folders__folder"><b>${folder.name}</b> <span class="linked-folders__path">${folder.files ? folder.path : `not found: ${folder.path}`}</span></div>
+      ${this.#playlistButton(folder)}
       <button class="linked-folders__button" aria-label=${`unlink ${folder.name}`} onclick=${() => void this.#unlink(folder)}>unlink</button>
     </div>`;
+  }
+
+  #playlistButton(folder: SongFolder): HTMLElement | null {
+    const { playlist } = this.#ports;
+    if (!playlist || !folder.files?.length) return null;
+    const isIt = playlist.current() === folder.name;
+    return html<HTMLElement>`<button class=${classes("linked-folders__button", isIt && "linked-folders__button--on")} aria-pressed=${String(isIt)} onclick=${() => playlist.choose(folder)}>Playlist</button>`;
   }
 
   #row(folder: SongFolder, file: string): HTMLElement {

@@ -220,7 +220,7 @@ fn the_music_player() {
     assert_eq!(sent_first["music"], json!({"songs": [
         {"id": 1, "file": "a.mp3", "error": null, "seconds": 200.5, "gain": -4.0},
         {"id": 2, "file": "set/b.mp3", "error": "not found", "seconds": null, "gain": null}],
-        "current": 1, "next": 1, "state": "playing", "position": 4.0, "volume": 0.8, "afterSong": "keepGoing", "matchLoudness": true, "outputs": [1, 2], "heldBy": null}));
+        "current": 1, "next": 1, "state": "playing", "position": 4.0, "volume": 0.8, "afterSong": "keepGoing", "matchLoudness": true, "outputs": [1, 2], "heldBy": null, "folder": null}));
     assert!(sent_first["sound"].is_null(), "no timeline's files");
     assert_eq!(sent(&at(10.0, 4.0), &at(10.0, 5.0)), Value::Null);
     assert_eq!(sent(&at(10.0, 4.0), &at(-50.0, 65.0))["music"]["position"], 65.0);

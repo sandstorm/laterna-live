@@ -42,6 +42,8 @@ pub enum AfterSong {
 #[serde(default, rename_all = "camelCase")]
 pub struct Music {
     songs: Vec<MusicSong>,
+    /// the linked folder whose files the playlist is (None: put together by hand)
+    folder: Option<String>,
     /// the song it plays or stands at (None: the playlist is empty)
     current: Option<MusicSongId>,
     /// seconds in that song
@@ -56,13 +58,17 @@ pub struct Music {
 
 impl Default for Music {
     fn default() -> Music {
-        Music { songs: vec![], current: None, position: 0.0, volume: 0.8, after_song: AfterSong::KeepGoing, match_loudness: true, outputs: None }
+        Music { songs: vec![], folder: None, current: None, position: 0.0, volume: 0.8, after_song: AfterSong::KeepGoing, match_loudness: true, outputs: None }
     }
 }
 
 impl Music {
     pub fn songs(&self) -> &[MusicSong] {
         &self.songs
+    }
+
+    pub fn folder(&self) -> Option<&str> {
+        self.folder.as_deref()
     }
 
     pub fn find(&self, id: MusicSongId) -> Option<&MusicSong> {
@@ -104,19 +110,32 @@ impl Music {
         self.songs[first..].iter().chain(&self.songs[..first])
     }
 
-    /// With `files` at the end of the playlist. An empty one stands at the first of them.
-    pub fn with_files(mut self, files: impl IntoIterator<Item = String>) -> Music {
+    /// With `files` at the end of the playlist, which is put together by hand from now on. An empty one stands at the first of them.
+    pub fn with_files(self, files: impl IntoIterator<Item = String>) -> Music {
+        Music { folder: None, ..self }.with_more(files)
+    }
+
+    /// The playlist is the linked folder `folder` with these `files`. Songs of it that were there stay in their order; of the
+    /// others only `playing` stays.
+    pub fn with_folder(mut self, folder: String, files: Vec<String>, playing: Option<MusicSongId>) -> Music {
+        self.songs.retain(|song| Some(song.id) == playing || files.contains(&song.file));
+        let there: BTreeSet<String> = self.songs.iter().map(|song| song.file.clone()).collect();
+        let new: Vec<String> = files.into_iter().filter(|file| !there.contains(file)).collect();
+        Music { folder: Some(folder), ..self }.with_more(new)
+    }
+
+    fn with_more(mut self, files: impl IntoIterator<Item = String>) -> Music {
         let free = self.songs.iter().map(|song| song.id.0).max().map_or(1, |last| last.saturating_add(1));
         self.songs.extend(files.into_iter().zip(free..).map(|(file, id)| MusicSong { id: MusicSongId(id), file }));
         self.cleaned()
     }
 
-    /// Without the song `id`; if it stands there, at the next one from now on.
+    /// Without the song `id` (the playlist is put together by hand then); if it stands there, at the next one from now on.
     pub fn without(self, id: MusicSongId) -> Music {
         let next = self.after(Some(id)).map(|song| song.id).find(|next| *next != id);
         let moved = if self.current == Some(id) { self.at(next, 0.0) } else { self };
         let songs = moved.songs.into_iter().filter(|song| song.id != id).collect();
-        Music { songs, ..moved }.cleaned()
+        Music { songs, folder: None, ..moved }.cleaned()
     }
 
     /// The song `id` moved before the song `before` (None: to the end).
@@ -195,6 +214,16 @@ mod tests {
         assert_eq!((at_c.clone().without(C).current, at_c.without(C).position), (Some(A), 0.0));
         let empty = three().without(A).without(B).without(C);
         assert_eq!((empty.current, empty.songs.len()), (None, 0));
+    }
+
+    #[test]
+    fn a_folder_is_the_playlist() {
+        let of = |names: &[&str]| names.iter().map(|name| format!("{name}.mp3")).collect::<Vec<_>>();
+        let music = three().with_moved(C, Some(A)).with_folder("set".into(), of(&["a", "c", "d"]), None);
+        assert_eq!((files(&music), music.folder(), music.find(A).is_some()), ("cad".into(), Some("set"), true));
+        assert_eq!(files(&three().with_folder("set".into(), of(&["x", "y"]), Some(B))), "bxy", "the one that plays stays");
+        assert_eq!(music.clone().with_files(of(&["e"])).folder(), None);
+        assert_eq!(music.without(A).folder(), None);
     }
 
     #[test]

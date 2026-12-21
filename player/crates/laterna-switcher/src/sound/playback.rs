@@ -134,6 +134,28 @@ mod tests {
         }
     }
 
+    /// Songs of every rate played over their end into themselves again, always a little off the clock: nothing is read that is not there.
+    #[test]
+    fn over_the_end_and_again() {
+        for (song_rate, channels) in [(44100.0, 2), (48000.0, 1), (96000.0, 2), (22050.0, 3)] {
+            for device_rate in [44100.0, 48000.0, 192000.0] {
+                let seconds = 0.777;
+                let sound = Arc::new(SoundFile::new(song_rate, channels, vec![0.5; (song_rate * seconds) as usize * channels]));
+                let mut playback = Playback::new(device_rate, 2);
+                let block = playback.block();
+                let mut now: f64 = 0.0;
+                for k in 0..(6.0 / block) as usize {
+                    now += block * (1.0 + 0.004 * (k as f64 / 50.0).sin());
+                    let turn = (now / seconds).floor();
+                    let of = |turn: f64| Wanted { run: run(1, turn * seconds), sound: sound.clone(), at: now - turn * seconds, gains: vec![0.5; channels * 2] };
+                    let ends_in_block = now + block > (turn + 1.0) * seconds;
+                    let heard = playback.render(std::iter::once(of(turn)).chain(ends_in_block.then(|| of(turn + 1.0))).collect());
+                    assert!(heard.iter().all(|sample| sample.is_finite() && sample.abs() < 4.0), "{song_rate} {device_rate} {now}");
+                }
+            }
+        }
+    }
+
     /// Played, sought, stopped, another song, a jump of the clock: a tone never steps more than a tone does.
     #[test]
     fn no_clicks() {

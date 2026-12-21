@@ -29,6 +29,7 @@ export const musicPlayer: Extension = {
       if (!flyout) return;
       draw();
       flyout.place();
+      void adding.readFolder();
     });
     const tick = () => {
       const { music } = show.state;

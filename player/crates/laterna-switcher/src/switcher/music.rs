@@ -84,6 +84,7 @@ impl MusicPlayer {
             }
             MusicCommand::SeekMusic { at } => self.seek(at, now),
             MusicCommand::AddSongs { files } => self.add(files),
+            MusicCommand::PlayFolder { folder, files } => self.play_folder(folder, files),
             MusicCommand::DropSong { song } => self.drop_song(song),
             MusicCommand::MoveSong { song, before } => self.set(|music| music.with_moved(song, before)),
             MusicCommand::SetMusicVolume { volume } => self.set(|music| music.with_volume(volume)),
@@ -181,6 +182,20 @@ impl MusicPlayer {
             return Err(format!("{:?} is no file of a linked folder or of the show's music", wrong));
         }
         self.state.change_music(|music| music.with_files(files));
+        Ok(Did::Files)
+    }
+
+    fn play_folder(&mut self, folder: String, files: Vec<String>) -> Result<Did, String> {
+        if files.is_empty() {
+            return Err(format!("there is no song in {folder}"));
+        }
+        if let Some(wrong) = files.iter().find(|file| linked_file(file).is_none_or(|(of, _)| of != folder)) {
+            return Err(format!("{wrong:?} is no file of the linked folder {folder}"));
+        }
+        let playing = self.playing.as_ref().map(|run| run.song);
+        self.state.change_music(|music| music.with_folder(folder, files, playing));
+        let music = self.music();
+        self.starts = self.starts.filter(|start| music.find(start.song).is_some());
         Ok(Did::Files)
     }
 

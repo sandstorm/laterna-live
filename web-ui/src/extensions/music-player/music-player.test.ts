@@ -94,6 +94,30 @@ test("files dropped on it are sent and join the playlist", async () => {
   expect(said).toEqual(["not a sound file: notes.txt"]);
 });
 
+test("a folder that is linked becomes the playlist, and is read again", async () => {
+  const start = testState();
+  const sent: Command[] = [];
+  const show = new Show(start, { deliver: (commands) => sent.push(...commands), nextFrame: (run) => run() });
+  const folder = (files: string[]) => ({ name: "set", path: "/music/set", files, used: [] });
+  let files = ["a.mp3", "b.mp3"];
+  const server = { folders: async () => (show.state.sound.folders.length ? [folder(files)] : []), link: async () => ({ ok: true }) };
+  const adding = new AddSongs({ show, server, say: vi.fn() });
+  document.body.append(adding.element);
+  adding.toggle();
+  adding.element.querySelector<HTMLInputElement>("[aria-label='folder to link']")!.value = "~/set";
+  [...adding.element.querySelectorAll("button")].find((each) => each.textContent === "link folder")!.click();
+  show.receive({ sound: { ...show.state.sound, folders: ["set"] } });
+  adding.follow();
+  const play = (...names: string[]): Command => ({ do: "playFolder", folder: "set", files: names });
+  await vi.waitFor(() => expect(sent).toEqual([play("set/a.mp3", "set/b.mp3")]));
+  show.receive({ music: { ...show.state.music, folder: "set", songs: songs.slice(0, 2) } });
+  await adding.readFolder();
+  expect(sent).toHaveLength(1);
+  files = ["a.mp3", "b.mp3", "new.mp3"];
+  await adding.readFolder();
+  expect(sent[1]).toEqual(play("set/a.mp3", "set/b.mp3", "set/new.mp3"));
+});
+
 test("the top bar has the time left", () => {
   const button = new MusicButton(() => {}, () => {});
   const music: MusicPart = { ...testState().music, songs, current: 1, state: "playing" };

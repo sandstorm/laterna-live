@@ -1883,6 +1883,10 @@ input[type=range]::-moz-range-thumb {
   min-height: 44px;
   padding: 0 12px;
 }
+.linked-folders__button--on {
+  background: var(--here);
+  box-shadow: var(--tab);
+}
 .linked-folders__row {
   display: flex;
   align-items: baseline;
@@ -2117,6 +2121,12 @@ input[type=range]::-moz-range-thumb {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.music-panel__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .music-panel__time {
   flex: none;
   color: var(--dim);
@@ -2198,20 +2208,26 @@ input[type=range]::-moz-range-thumb {
   height: 44px;
   padding: 0 14px;
 }
-.music-panel__list {
-  max-height: min(560px, calc(100dvh - 90px));
+.music-panel .playlist {
+  max-height: min(500px, calc(100dvh - 150px));
+}
+.music-panel--adding .music-panel__player {
+  display: none;
 }
 .music-panel--takes-files .music-panel__list {
   outline: 2px solid var(--light);
 }
 .add-songs {
   display: flex;
-  flex: 0 1 auto;
+  box-sizing: border-box;
   flex-direction: column;
   gap: 8px;
-  max-height: 60%;
+  height: min(554px, calc(100dvh - 96px));
   padding: 8px;
   background: var(--panel);
+}
+.add-songs[hidden] {
+  display: none;
 }
 .add-songs__upload {
   flex: none;
@@ -2220,8 +2236,8 @@ input[type=range]::-moz-range-thumb {
   .music-panel {
     grid-template-columns: 1fr;
   }
-  .music-panel__list {
-    max-height: none;
+  .add-songs {
+    height: 50dvh;
   }
 }
 

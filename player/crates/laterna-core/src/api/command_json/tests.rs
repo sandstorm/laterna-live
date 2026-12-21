@@ -82,6 +82,7 @@ fn the_music() {
     same(r#"{"do": "nextSong"}"#, music(MusicCommand::NextSong));
     same(r#"{"do": "chooseSong", "song": 1}"#, music(MusicCommand::ChooseSong { song: one }));
     same(r#"{"do": "seekMusic", "at": 60.5}"#, music(MusicCommand::SeekMusic { at: 60.5 }));
+    same(r#"{"do": "playFolder", "folder": "set", "files": ["set/a.mp3"]}"#, music(MusicCommand::PlayFolder { folder: "set".into(), files: vec!["set/a.mp3".into()] }));
     same(r#"{"do": "addSongs", "files": ["set/a.mp3"]}"#, music(MusicCommand::AddSongs { files: vec!["set/a.mp3".into()] }));
     same(r#"{"do": "dropSong", "song": 1}"#, music(MusicCommand::DropSong { song: one }));
     same(r#"{"do": "moveSong", "song": 1, "before": 2}"#, music(MusicCommand::MoveSong { song: one, before: Some(two) }));

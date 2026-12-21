@@ -395,6 +395,8 @@ pub enum MusicCommand {
     SeekMusic { at: f64 },
     /// sound files (`MusicSong::file`) at the end of the playlist
     AddSongs { files: Vec<String> },
+    /// the playlist is the linked folder `folder` from now on: its sound `files` (`MusicSong::file`), whichever there are now
+    PlayFolder { folder: String, files: Vec<String> },
     /// out of the playlist (its file stays); not the one that plays
     DropSong { song: MusicSongId },
     /// before the song `before` (None: to the end)

@@ -4632,6 +4632,8 @@ var LinkedFolders = class {
   #search;
   element;
   #folders = [];
+  /** The folders there were when one was linked here: the new one becomes the playlist. */
+  #before = null;
   /** The folders' names as they were asked about last. */
   #asked = "";
   constructor(ports) {
@@ -4660,7 +4662,9 @@ var LinkedFolders = class {
   }
   /** After the show's state changed: a folder may have been linked or unlinked. */
   follow() {
-    if (this.element.isConnected && this.#asked !== JSON.stringify(this.#names)) void this.#load();
+    if (!this.element.isConnected) return;
+    if (this.#asked === JSON.stringify(this.#names)) this.#draw();
+    else void this.#load();
   }
   get #names() {
     return this.#ports.show.state.sound.folders;
@@ -4672,18 +4676,31 @@ var LinkedFolders = class {
       const folders = await this.#ports.server.folders();
       if (this.#asked !== asked) return;
       this.#folders = folders;
+      this.#playLinked();
       this.#draw();
     } catch (error) {
       this.#say(error);
     }
   }
+  #playLinked() {
+    const before = this.#before;
+    const linked = before && this.#folders.find(({ name }) => !before.includes(name));
+    if (!linked) return;
+    this.#before = null;
+    if (linked.files?.length) this.#ports.playlist?.choose(linked);
+  }
   async #link(field) {
     if (!field.value.trim()) return;
+    this.#before = [...this.#names];
     try {
       const { ok, error } = await this.#ports.server.link(field.value);
       if (ok) field.value = "";
-      else this.#say(error);
+      else {
+        this.#before = null;
+        this.#say(error);
+      }
     } catch (error) {
+      this.#before = null;
       this.#say(error);
     }
   }
@@ -4702,8 +4719,15 @@ var LinkedFolders = class {
     const look = classes("linked-folders__head", !folder.files && "linked-folders__head--missing");
     return html2`<div class=${look}>
       <div class="linked-folders__folder"><b>${folder.name}</b> <span class="linked-folders__path">${folder.files ? folder.path : `not found: ${folder.path}`}</span></div>
+      ${this.#playlistButton(folder)}
       <button class="linked-folders__button" aria-label=${`unlink ${folder.name}`} onclick=${() => void this.#unlink(folder)}>unlink</button>
     </div>`;
+  }
+  #playlistButton(folder) {
+    const { playlist } = this.#ports;
+    if (!playlist || !folder.files?.length) return null;
+    const isIt = playlist.current() === folder.name;
+    return html2`<button class=${classes("linked-folders__button", isIt && "linked-folders__button--on")} aria-pressed=${String(isIt)} onclick=${() => playlist.choose(folder)}>Playlist</button>`;
   }
   #row(folder, file) {
     const below = file.includes("/") ? file.slice(0, file.lastIndexOf("/")) : "";
@@ -4775,7 +4799,7 @@ var AddSongs = class {
   element;
   constructor(ports) {
     this.#ports = ports;
-    this.#folders = new LinkedFolders({ ...ports, choose: (file) => this.#add([file]) });
+    this.#folders = new LinkedFolders({ ...ports, choose: (file) => this.#add([file]), playlist: { current: () => ports.show.state.music.folder, choose: (folder) => this.#play(folder) } });
     const picker = soundFilePicker((files2) => void this.upload(files2));
     this.#button = html2`<button class="add-songs__upload" onclick=${() => picker.click()}>upload</button>`;
     this.element = html2`<div class="add-songs" hidden>${this.#button}${picker}${this.#folders.element}</div>`;
@@ -4787,6 +4811,19 @@ var AddSongs = class {
   toggle() {
     this.element.hidden = !this.element.hidden;
     if (!this.element.hidden) void this.#folders.open().then(() => this.#folders.focusSearch());
+  }
+  /** The folder that is the playlist read again: files that came join it, those that are gone leave. */
+  async readFolder() {
+    const { folder: name, songs } = this.#ports.show.state.music;
+    if (name === null) return;
+    try {
+      const folder = (await this.#ports.server.folders()).find((each) => each.name === name);
+      if (!folder?.files?.length || this.#ports.show.state.music.folder !== name) return;
+      const sorted = (files2) => JSON.stringify([...files2].sort());
+      if (sorted(filesOf(folder)) !== sorted(songs.map(({ file }) => file))) this.#play(folder);
+    } catch (error) {
+      this.#ports.say(`linked folders: ${error instanceof Error ? error.message : error}`);
+    }
   }
   /** After the show's state changed. */
   follow() {
@@ -4804,10 +4841,16 @@ var AddSongs = class {
     this.#button.disabled = false;
     this.#button.textContent = "upload";
   }
+  #play(folder) {
+    this.#ports.show.send({ do: "playFolder", folder: folder.name, files: filesOf(folder) });
+  }
   #add(files2) {
     this.#ports.show.send({ do: "addSongs", files: files2 });
   }
 };
+function filesOf({ name, files: files2 }) {
+  return (files2 ?? []).map((file) => `${name}/${file}`);
+}
 
 // src/extensions/music-player/model/music-clock.ts
 function isRunning({ state }) {
@@ -5054,6 +5097,7 @@ var MusicPanel = class {
   #held = html2`<div class="music-panel__held"></div>`;
   #volume;
   #settings = html2`<div class="music-panel__settings"></div>`;
+  #name = html2`<h4 class="music-panel__name"></h4>`;
   #add;
   #playlist;
   element;
@@ -5066,17 +5110,20 @@ var MusicPanel = class {
     this.#playlist = new PlaylistView(send);
     const toggle2 = () => {
       adding.toggle();
-      this.#add.classList.toggle("opens--open", !adding.element.hidden);
+      const isOpen = !adding.element.hidden;
+      this.#add.classList.toggle("opens--open", isOpen);
+      this.element.classList.toggle("music-panel--adding", isOpen);
     };
     this.#add = html2`<button class="music-panel__add opens" onclick=${toggle2}>＋ song</button>`;
     this.element = html2`<div class="music-panel">
+      ${adding.element}
       <section class="music-panel__player">
         <div class="music-panel__song">${this.#title}${this.#time}</div>
         ${this.#wave.element}${this.#transport}${this.#held}${this.#volume.element}${this.#settings}
       </section>
       <section class="music-panel__list">
-        <div class="music-panel__head"><h4>Playlist</h4>${this.#add}</div>
-        ${adding.element}${this.#playlist.element}
+        <div class="music-panel__head">${this.#name}${this.#add}</div>
+        ${this.#playlist.element}
       </section>
     </div>`;
     onSoundFilesDropped(this.element, {
@@ -5095,6 +5142,7 @@ var MusicPanel = class {
     morphChildren(this.#transport, this.#buttons(music));
     this.#volume.show(music.volume);
     morphChildren(this.#settings, this.#rows(state));
+    this.#name.textContent = music.folder ? `Playlist: ${music.folder}` : "Playlist";
     this.#adding.follow();
     this.#playlist.draw(music);
   }
@@ -5172,6 +5220,7 @@ var musicPlayer = {
       if (!flyout) return;
       draw();
       flyout.place();
+      void adding.readFolder();
     });
     const tick = () => {
       const { music } = show2.state;

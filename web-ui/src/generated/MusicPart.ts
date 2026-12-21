@@ -8,6 +8,10 @@ import type { SoundOutputId } from "./SoundOutputId.ts";
 
 export type MusicPart = { songs: Array<MusicSong>, 
 /**
+ * the linked folder that is the playlist; null: put together by hand
+ */
+folder: string | null, 
+/**
  * the song that plays, or that it stands at
  */
 current: MusicSongId | null, 

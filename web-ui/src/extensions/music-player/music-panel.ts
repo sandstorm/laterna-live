@@ -33,6 +33,7 @@ export class MusicPanel {
   readonly #held = html`<div class="music-panel__held"></div>`;
   readonly #volume: ReturnType<typeof volumeRow>;
   readonly #settings = html`<div class="music-panel__settings"></div>`;
+  readonly #name = html`<h4 class="music-panel__name"></h4>`;
   readonly #add: HTMLElement;
   readonly #playlist: PlaylistView;
   readonly element: HTMLElement;
@@ -46,17 +47,20 @@ export class MusicPanel {
     this.#playlist = new PlaylistView(send);
     const toggle = () => {
       adding.toggle();
-      this.#add.classList.toggle("opens--open", !adding.element.hidden);
+      const isOpen = !adding.element.hidden;
+      this.#add.classList.toggle("opens--open", isOpen);
+      this.element.classList.toggle("music-panel--adding", isOpen);
     };
     this.#add = html`<button class="music-panel__add opens" onclick=${toggle}>＋ song</button>`;
     this.element = html`<div class="music-panel">
+      ${adding.element}
       <section class="music-panel__player">
         <div class="music-panel__song">${this.#title}${this.#time}</div>
         ${this.#wave.element}${this.#transport}${this.#held}${this.#volume.element}${this.#settings}
       </section>
       <section class="music-panel__list">
-        <div class="music-panel__head"><h4>Playlist</h4>${this.#add}</div>
-        ${adding.element}${this.#playlist.element}
+        <div class="music-panel__head">${this.#name}${this.#add}</div>
+        ${this.#playlist.element}
       </section>
     </div>`;
     onSoundFilesDropped(this.element, {
@@ -76,6 +80,7 @@ export class MusicPanel {
     morphChildren(this.#transport, this.#buttons(music));
     this.#volume.show(music.volume);
     morphChildren(this.#settings, this.#rows(state));
+    this.#name.textContent = music.folder ? `Playlist: ${music.folder}` : "Playlist";
     this.#adding.follow();
     this.#playlist.draw(music);
   }

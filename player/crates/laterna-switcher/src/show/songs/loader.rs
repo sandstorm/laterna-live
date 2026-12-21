@@ -4,7 +4,7 @@
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use laterna_algo_audio_beat::Net;
 use laterna_base_media::audio::{Loudness, SoundFile};
@@ -16,6 +16,9 @@ use super::songs::{SongFile, SongKey};
 
 /// Between two looks at what is to be done.
 const IDLE: Duration = Duration::from_millis(100);
+/// After a song that is not needed soon, it rests this many times as long as that one took: a folder of hundreds is read beside a
+/// show that needs the computer.
+const REST: u32 = 3;
 
 pub(crate) struct Loader {
     show: Show,
@@ -29,21 +32,34 @@ impl Loader {
     }
 
     pub(crate) fn run(&mut self, stop: &AtomicBool) {
+        let mut rests_until = Instant::now();
         while !stop.load(Ordering::Relaxed) {
-            if !self.step() {
+            let started = Instant::now();
+            let ahead = started >= rests_until;
+            let did = self.read_next(ahead);
+            if did && ahead {
+                rests_until = Instant::now() + started.elapsed() * REST;
+            }
+            if !did {
                 std::thread::sleep(IDLE);
             }
         }
     }
 
     /// Does the most urgent thing; false: there was nothing to do.
+    #[cfg(test)]
     pub(crate) fn step(&mut self) -> bool {
+        self.read_next(true)
+    }
+
+    /// ... `ahead`: also songs that are not needed soon.
+    fn read_next(&mut self, ahead: bool) -> bool {
         self.smooth();
         let wanted = self.wanted();
         self.let_go(&wanted);
         let files = self.show.songs.files();
         let missing = wanted.iter().filter_map(|key| files.get_key_value(key)).find(|(_, file)| file.sound.is_none() && !file.failed());
-        let Some((key, file)) = missing.or_else(|| files.iter().find(|(_, file)| file.state == SongFileState::Waiting)) else { return false };
+        let Some((key, file)) = missing.or_else(|| files.iter().find(|(_, file)| ahead && file.state == SongFileState::Waiting)) else { return false };
         self.read(key, file, wanted.contains(key));
         true
     }

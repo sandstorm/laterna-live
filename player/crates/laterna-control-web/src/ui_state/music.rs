@@ -12,6 +12,8 @@ use ts_rs::TS;
 #[serde(rename_all = "camelCase")]
 pub struct MusicPart {
     pub songs: Vec<MusicSong>,
+    /// the linked folder that is the playlist; null: put together by hand
+    pub folder: Option<String>,
     /// the song that plays, or that it stands at
     pub current: Option<MusicSongId>,
     /// the song after it
@@ -76,6 +78,7 @@ pub(super) fn music(snapshot: &Snapshot) -> MusicPart {
     };
     MusicPart {
         songs: music.songs().iter().map(|song| self::song(snapshot, song)).collect(),
+        folder: music.folder().map(String::from),
         current: music.current().map(|song| song.id),
         next: now.next,
         state,
