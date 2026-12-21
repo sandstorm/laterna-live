@@ -73,20 +73,28 @@ pub fn current(id: u32) -> Option<Mode> {
     CGDisplay::new(id).display_mode().map(|m| mode(&m))
 }
 
-/// Switches the display to the show's mode; None: it has that mode already, has none that fits, or is the
-/// operator's.
-pub fn switch(id: u32, size: (u64, u64), fps: FrameRate) -> Result<Option<Switched>, String> {
+/// The mode the display has and the show's; None: it has that mode already, has none that fits, or is the operator's.
+fn to_switch(id: u32, size: (u64, u64), fps: FrameRate) -> Option<(CGDisplayMode, CGDisplayMode)> {
     let d = CGDisplay::new(id);
-    let Some(was) = d.display_mode() else { return Ok(None) };
+    let was = d.display_mode()?;
     if own(&d) || d.is_in_mirror_set() {
-        return Ok(None);
+        return None;
     }
-    let modes: Vec<CGDisplayMode> = modes(id).into_iter().filter(|m| m.io_flags() & INTERLACED == 0).collect();
-    let Some(to) = pick(&modes.iter().map(mode).collect::<Vec<_>>(), size, fps).map(|i| &modes[i]) else { return Ok(None) };
-    if mode(to) == mode(&was) {
-        return Ok(None);
-    }
-    set(id, to)?;
+    let mut modes: Vec<CGDisplayMode> = modes(id).into_iter().filter(|m| m.io_flags() & INTERLACED == 0).collect();
+    let to = modes.swap_remove(pick(&modes.iter().map(mode).collect::<Vec<_>>(), size, fps)?);
+    (mode(&to) != mode(&was)).then_some((was, to))
+}
+
+/// `switch` would change the display's mode.
+pub fn would_switch(id: u32, size: (u64, u64), fps: FrameRate) -> bool {
+    to_switch(id, size, fps).is_some()
+}
+
+/// Switches the display to the show's mode; None: nothing to switch (`to_switch`). No ME may present to a window
+/// meanwhile (`Switcher::release_windows`).
+pub fn switch(id: u32, size: (u64, u64), fps: FrameRate) -> Result<Option<Switched>, String> {
+    let Some((was, to)) = to_switch(id, size, fps) else { return Ok(None) };
+    set(id, &to)?;
     Ok(Some(Switched { id, was }))
 }
 

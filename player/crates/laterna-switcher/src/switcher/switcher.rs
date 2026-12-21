@@ -2,9 +2,9 @@
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::mpsc::Sender;
+use std::sync::mpsc::{RecvTimeoutError, Sender};
 use std::thread::JoinHandle;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use laterna_core::api::command::{MeCommand, MeId, WindowCommand};
 use laterna_core::api::handle::{self, SwitcherHandle};
@@ -26,6 +26,9 @@ use super::measure::{self, Measure};
 use super::routing::Routing;
 use super::timelines::Timelines;
 use super::watchdog::Watchdog;
+
+/// How long an ME may take to let go of its window (a frame, unless it hangs).
+const RELEASE_WAIT: Duration = Duration::from_secs(1);
 
 pub struct Switcher {
     handle: SwitcherHandle,
@@ -117,6 +120,23 @@ impl Switcher {
         if let Some(sender) = self.shared.senders.lock().get(me) {
             let _ = sender.send(Cmd::Window(surface));
         }
+    }
+
+    /// The MEs `which` stop presenting to their windows; returns once they have. False: one did not answer in time (it
+    /// may still hold its window). Before a display's mode changes: an ME that presents meanwhile can block, and with it
+    /// every thread that uses GL and the window system.
+    pub fn release_windows(&self, which: &[usize]) -> bool {
+        let waiting: Vec<_> = {
+            let senders = self.shared.senders.lock();
+            let release = |me: &usize| {
+                let (released, answer) = std::sync::mpsc::channel();
+                // (an ME that has ended holds no window)
+                senders.get(*me)?.send(Cmd::ReleaseWindow(released)).ok().map(|()| answer)
+            };
+            which.iter().filter_map(release).collect()
+        };
+        let until = Instant::now() + RELEASE_WAIT;
+        waiting.iter().all(|answer| answer.recv_timeout(until.saturating_duration_since(Instant::now())) != Err(RecvTimeoutError::Timeout))
     }
 
     /// The window side got through another frame (the watchdog says when it no longer does).

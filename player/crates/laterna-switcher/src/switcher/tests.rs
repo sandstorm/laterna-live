@@ -75,6 +75,20 @@ fn id(s: &str) -> SceneId {
     SceneId(format!("video/{}", s))
 }
 
+/// Before a display changes its mode every ME lets go of its window, and then goes on.
+#[test]
+fn mes_let_go_of_their_windows() {
+    let _gl = gl::TEST_LOCK.lock();
+    let gl = OffscreenGlContext::new(16, 16).unwrap();
+    let (show, _) = test_show();
+    let (sw, _) = start_show(&gl, show, vec![me("A"), me("B")]);
+    assert!(sw.release_windows(&[0, 1]), "both answered");
+    assert!(sw.release_windows(&[7]), "no such ME: nothing to wait for");
+    let h = sw.handle();
+    h.send(Command::Me(MeId(0), MeCommand::Cue { scene: id("01-red") }));
+    until(&h, "cued afterwards", |s| rows(s).1.is_some());
+}
+
 /// Cue, CUT and AUTO as on an ATEM: after a take the old program sits on preview.
 #[test]
 fn cue_cut_auto() {

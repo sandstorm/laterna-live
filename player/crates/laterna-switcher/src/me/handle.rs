@@ -46,6 +46,8 @@ pub enum Cmd {
     Edit { scene: String, param: String, value: laterna_source::ParamValue, reload: EditorReload },
     /// the output window shown (presented by the ME from now on) or hidden (None)
     Window(Option<Arc<OutSurface>>),
+    /// the output window let go; answers once the ME no longer touches it nor its display
+    ReleaseWindow(Sender<()>),
     /// another frame rate (an output with a clock keeps its own)
     FrameRate(FrameRate),
     /// a new routing (all MEs' routes; the ME takes its own), one step of apply_routes; answers when done

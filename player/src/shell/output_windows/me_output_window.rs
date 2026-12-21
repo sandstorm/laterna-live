@@ -75,16 +75,20 @@ impl MeOutputWindow {
         }
     }
 
-    /// Hides the window (of ME `me`); the ME stops presenting.
-    pub(super) fn hide(&mut self, me: usize, switcher: &Switcher) {
+    /// Hides the window; its ME has let go of it (`Switcher::release_windows`). `give_back`: its display gets its own
+    /// mode back (not while an ME may still present).
+    pub(super) fn hide(&mut self, give_back: bool) {
         let Some(o) = &mut self.native else { return };
-        switcher.present_window(me, None);
         o.window.set_fullscreen(None);
         o.window.set_visible(false);
         o.visible = false;
         o.surface.set_advice(None);
         #[cfg(target_os = "macos")]
-        drop(o.switched.take());
+        if give_back {
+            drop(o.switched.take());
+        }
+        #[cfg(not(target_os = "macos"))]
+        let _ = give_back;
     }
 
     /// Shows the window of ME `me` (the first time: creates it), fullscreen on its display or not.
