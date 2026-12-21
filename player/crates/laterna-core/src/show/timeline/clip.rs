@@ -17,7 +17,7 @@ use super::{is_length, is_moment};
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct ClipId(pub u32);
 
-/// A scene with a preset, from `start` for `length` seconds. It follows its preset when that is stored anew; `values`
+/// A scene with one of the timeline's presets, from `start` for `length` seconds. It follows its preset when that changes; `values`
 /// and `keyframes` are the clip's own and stay. Its JSON: `{"id": 1, "start": 6.5, "length": 8, "scene": "led/x",
 /// "preset": 2, "fade": 1, "values": {name: value}, "keyframes": {name: [{"at", "value", "ease"}]}}`, empty fields left
 /// out.
@@ -71,7 +71,7 @@ impl Clip {
     /// How the scene with the controls `params` is set at `time`: the defaults, over them the preset (`stored`: what is
     /// in the clip's slot), over that the clip's values, over that its keyframes. The beat and the sound move what the
     /// clip does not set itself. A value that does not fit its control is left out.
-    pub fn look(&self, params: &[Param], stored: Option<&Preset>, time: f64) -> ClipLook {
+    pub(super) fn look(&self, params: &[Param], stored: Option<&Preset>, time: f64) -> ClipLook {
         let at = time - self.start;
         let value = |param: &Param| {
             let steps = matches!(param.kind, ParamKind::Choice { .. });

@@ -1,18 +1,21 @@
 //! `Timeline`: the songs and tracks as one value, and its JSON (`timeline.json` in the scene's folder).
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
+use laterna_source::Param;
 use serde_json::Value;
 
-use super::clip::Clip;
+use crate::api::command::{PresetSlot, SceneId};
+use crate::show::state::{Preset, PRESETS};
+use super::clip::{Clip, ClipLook};
 use super::song::Song;
 use super::track::{Track, TrackTarget};
 
 /// The format's version, written into every file; a file of another version is not read.
 const VERSION: u32 = 1;
 
-/// Songs one after the other, and the tracks. Control surfaces edit it as a whole.
+/// Songs one after the other, the tracks, and the presets its clips follow.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct Timeline {
@@ -21,11 +24,14 @@ pub struct Timeline {
     pub songs: Vec<Song>,
     #[serde(default)]
     pub tracks: Vec<Track>,
+    /// per scene the timeline's own presets, by slot; the scene's (`SceneControls`) are others
+    #[serde(default)]
+    pub presets: BTreeMap<SceneId, BTreeMap<PresetSlot, Preset>>,
 }
 
 impl Default for Timeline {
     fn default() -> Timeline {
-        Timeline { version: VERSION, songs: vec![], tracks: vec![] }
+        Timeline { version: VERSION, songs: vec![], tracks: vec![], presets: BTreeMap::new() }
     }
 }
 
@@ -46,6 +52,16 @@ impl Timeline {
     /// The track of `target` (None: nothing on it).
     pub fn track(&self, target: &TrackTarget) -> Option<&Track> {
         self.tracks.iter().find(|track| track.target == *target)
+    }
+
+    /// The preset `clip` follows (None: it has none, or the slot is empty).
+    pub fn preset_of(&self, clip: &Clip) -> Option<&Preset> {
+        self.presets.get(&clip.scene)?.get(&clip.preset?)
+    }
+
+    /// How the scene of `clip`, with the controls `params`, is set at `time`.
+    pub fn look(&self, clip: &Clip, params: &[Param], time: f64) -> ClipLook {
+        clip.look(params, self.preset_of(clip), time)
     }
 
     /// The song that plays at `time`.
@@ -79,7 +95,9 @@ impl Timeline {
             .filter(|track| targets.insert(track.target.clone()))
             .map(|track| Track { clips: track.clips.into_iter().filter(&mut once).collect(), ..track }.cleaned())
             .collect();
-        Timeline { version: VERSION, songs, tracks }
+        let slots = |slots: BTreeMap<PresetSlot, Preset>| slots.into_iter().filter(|(slot, _)| (1..=PRESETS).contains(&slot.number())).collect::<BTreeMap<_, _>>();
+        let presets = self.presets.into_iter().map(|(scene, of_scene)| (scene, slots(of_scene))).filter(|(_, of_scene)| !of_scene.is_empty()).collect();
+        Timeline { version: VERSION, songs, tracks, presets }
     }
 }
 
@@ -97,7 +115,8 @@ mod tests {
             "tracks": [
                 {"target": {"me": "STAGE"}, "clips": [{"id": 1, "start": 0.0, "length": 8.0, "scene": "led/a", "preset": 2, "fade": 0.0}]},
                 {"target": {"me": "STAGE", "dsk": 0}, "clips": [{"id": 2, "start": 1.0, "length": 2.0, "scene": "lt/a", "fade": 0.5, "values": {"text": "Neos"}}]},
-            ]})
+            ],
+            "presets": {"led/a": {"2": {"values": {"speed": 2.0}}}}})
     }
 
     #[test]
@@ -127,5 +146,7 @@ mod tests {
         let timeline = Timeline::from_json(&v).unwrap();
         assert_eq!(timeline.songs[0].length, 94.0, "until the next song");
         assert_eq!((timeline.tracks.len(), timeline.tracks[1].clips.len()), (2, 1), "one track per target, every number once");
+        v["presets"]["led/a"] = json!({"99": {"values": {}}});
+        assert!(Timeline::from_json(&v).unwrap().presets.is_empty(), "slots 1 to 14");
     }
 }
