@@ -210,6 +210,11 @@ description = "Offline render to ProRes 4444 with alpha, e.g. mise run render:pr
 depends = ["laterna:build"]
 run = "node tools/render-prores.ts"
 
+[tasks."audio:strength"]
+description = "How strongly each scene reacts to sound and the audio gain that evens them out, e.g. mise r audio:strength -- --sound club.wav --sound-start 60 [--write] [<scene folders>]"
+depends = ["laterna:build"]
+run = "node tools/audio-strength.ts"
+
 [tasks."corpus:ops"]
 description = "Per op: how many corpus patches use it and whether the native player supports it (static, no browser); --json for JSON"
 depends = ["corpus:fetch", "laterna:build"]

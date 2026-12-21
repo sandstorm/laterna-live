@@ -282,7 +282,12 @@ measures some of them. The patches really go out on the show's outputs: not duri
 laterna devices [decklink|syphon|audio]                               # what is connected
 mise run render:prores -- --patch p.json --out clip.mov --seconds 10   # ProRes 4444 with alpha, for HyperDeck
 mise run editor:setup                                                  # once, for the edit links
+mise run audio:strength -- --sound club.wav --sound-start 60 [--write]  # how strongly each scene reacts to sound; the gain that evens them out
 ```
+
+Scenes react to the same sound very differently. `audio:strength` renders every scene that hears sound with a sound file
+at several levels and without, and suggests a gain per scene; `--write` keeps it in state.json (`"audioGain"` in the
+scene's look), which the switcher applies before the scene's "audio" fader. Quit the show before writing.
 
 ## How close to cables is it?
 
