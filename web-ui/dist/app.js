@@ -156,95 +156,96 @@ var Show = class {
   }
 };
 
-// src/core/arrangement/arrangement.ts
-function rowsOf(me) {
-  return [...me.dsks.map((_, k) => `dsk${k + 1}`), "pgm", "pvw"];
-}
-function isDskRow(row) {
-  return row.startsWith("dsk");
-}
-function dskIndex(row) {
-  return Number(row.slice(3)) - 1;
-}
-function rowLabel(row) {
-  return isDskRow(row) ? `DSK ${row.slice(3)}` : row.toUpperCase();
-}
-function isVisible(arrangement, me, row, scene) {
-  const settingRow = row === "pgm" ? "pvw" : row;
-  const own = arrangement.buttons[me.name]?.[settingRow]?.[scene.id];
-  const forAll = arrangement.buttons["*"]?.[settingRow]?.[scene.id];
-  return own ?? forAll ?? isDskRow(settingRow) === (scene.look.role === "key");
-}
-function columnsInOrder(state, group) {
-  const { scenes, arrangement } = state.show;
-  const indexOf = new Map(scenes.map((scene, i) => [scene.id, i]));
-  const ordered = new Set(arrangement.order.flatMap((id) => indexOf.get(id) ?? []));
-  scenes.forEach((_, i) => ordered.add(i));
-  return [...ordered].filter((i) => group === void 0 || scenes[i].group === group);
-}
-
-// src/core/banks/banks.ts
-var BANKS = 8;
-function columnCount(state, me) {
-  return state.show.arrangement.banks[me.name]?.cols ?? 8;
-}
-function banksOf(state, me) {
-  const cols = columnCount(state, me);
-  const filled = ownBanks(state, me) ?? banksByGroup(state, me, cols);
-  return Array.from({ length: BANKS }, (_, k) => Array.from({ length: cols }, (_2, c) => filled[k]?.[c] ?? null));
-}
-function numberedScenes(state, me, bank) {
-  const { arrangement, scenes } = state.show;
-  return bank.filter((i) => i !== null && isVisible(arrangement, me, "pvw", scenes[i]));
-}
-function showBank(show2, n) {
-  if (n < 0 || n >= BANKS) return;
-  show2.change(bankOfMe(show2.activeMe.name), n, { do: "bank", me: show2.state.show.activeMe, bank: n });
-}
-function groupsIn(state, bank) {
-  const { scenes, groups } = state.show;
-  const names = bank.flatMap((i) => i === null ? [] : groups[scenes[i].group]?.name ?? []);
-  return [...new Set(names)].join(", ");
-}
-function bankName(state, me, n, bank) {
-  return state.show.arrangement.banks[me.name]?.names?.[n] || groupsIn(state, bank);
-}
-function ownBanks(state, me) {
-  const indexOf = new Map(state.show.scenes.map((scene, i) => [scene.id, i]));
-  const slots = state.show.arrangement.banks[me.name]?.slots;
-  return slots?.map((bank) => bank.map((id) => id === null ? null : indexOf.get(id) ?? null));
-}
-function banksByGroup(state, me, cols) {
-  const { arrangement, scenes, groups } = state.show;
-  const hasButton = (i) => rowsOf(me).some((row) => isVisible(arrangement, me, row, scenes[i]));
-  const placed = groups.flatMap((_, group) => columnsInOrder(state, group)).filter(hasButton);
-  return Array.from({ length: BANKS }, (_, k) => placed.slice(k * cols, (k + 1) * cols));
-}
-var bankOfMe = (name) => ({
-  key: `bank ${name}`,
-  of: (state) => state.live.mes.find((me) => me.name === name)?.bank ?? 0,
-  with: (state, bank) => {
-    const mes = state.live.mes.map((me) => me.name === name ? { ...me, bank } : me);
-    return { ...state, live: { ...state.live, mes } };
+// src/hosts/connection/connection.ts
+var POLL_MS = 500;
+var Connection = class {
+  #page = document.documentElement.dataset;
+  #listener;
+  #socket = null;
+  #failures = 0;
+  #polling = false;
+  constructor(listener) {
+    this.#listener = listener;
   }
-});
-
-// src/core/scenes/scenes.ts
-function sceneById(state, id) {
-  return state.show.scenes.find((scene) => scene.id === id);
-}
-function nameOf(state, id) {
-  const scene = sceneById(state, id);
-  return scene?.look.name || scene?.name || id;
-}
-function selectScene(show2, id) {
-  show2.change(SELECTED, id, { do: "select", scene: id });
-}
-var SELECTED = {
-  key: "selected",
-  of: (state) => state.show.selected,
-  with: (state, selected) => ({ ...state, show: { ...state.show, selected } })
+  start() {
+    void this.#poll();
+    this.#connect();
+    setInterval(() => void this.#poll(), POLL_MS);
+  }
+  /** Sends the commands, to be carried out in this order. */
+  send(commands) {
+    const body = JSON.stringify(commands.length === 1 ? commands[0] : commands);
+    if (this.#isOpen()) this.#socket.send(body);
+    else void this.#post(body);
+  }
+  #isOpen() {
+    return this.#socket?.readyState === WebSocket.OPEN;
+  }
+  #connect() {
+    const pin = document.cookie.match(/(?:^|; )cnpin=([^;]*)/)?.[1] ?? "";
+    let opening;
+    try {
+      opening = new WebSocket(`ws://${location.hostname}:${this.#page.wsPort}/?pin=${encodeURIComponent(pin)}`);
+    } catch {
+      setTimeout(() => this.#connect(), 2e3);
+      return;
+    }
+    opening.onopen = () => {
+      this.#socket = opening;
+      this.#failures = 0;
+      this.#listener.onOnline(true);
+    };
+    opening.onmessage = (event) => this.#take(JSON.parse(event.data));
+    opening.onclose = () => this.#closed(opening);
+  }
+  #closed(socket) {
+    if (this.#socket === socket) this.#socket = null;
+    if (++this.#failures >= 3) void reloadIfServed();
+    setTimeout(() => this.#connect(), 1e3);
+  }
+  #take(message) {
+    if (message.type === "reply") {
+      if (message.error) this.#listener.onError(message.error);
+      return;
+    }
+    const build = message.parts.show?.build;
+    if (build && build !== this.#page.build) location.reload();
+    else this.#listener.onState(message.parts);
+  }
+  async #post(body) {
+    try {
+      await fetch("/api/command", { method: "POST", headers: { "Content-Type": "application/json" }, body });
+      await this.#poll();
+    } catch {
+    }
+  }
+  async #poll() {
+    if (this.#polling || this.#isOpen()) return;
+    this.#polling = true;
+    try {
+      const response = await fetch("/api/state", { cache: "no-store" });
+      if (response.status === 403) location.reload();
+      const message = await response.json();
+      this.#listener.onOnline(true);
+      this.#take(message);
+    } catch {
+      this.#listener.onOnline(false);
+    }
+    this.#polling = false;
+  }
 };
+async function postJson(url, body) {
+  const response = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  return await response.json();
+}
+async function getJson(url) {
+  const response = await fetch(url, { cache: "no-store" });
+  return await response.json();
+}
+async function reloadIfServed() {
+  const response = await fetch("/", { cache: "no-store" }).catch(() => null);
+  if (response?.ok) location.reload();
+}
 
 // node_modules/htl/dist/index.js
 function renderHtml(string) {
@@ -257,15 +258,15 @@ function renderSvg(string) {
   g.innerHTML = string;
   return g;
 }
-var html = Object.assign(hypertext(renderHtml, (fragment) => {
-  if (fragment.firstChild === null)
+var html = Object.assign(hypertext(renderHtml, (fragment2) => {
+  if (fragment2.firstChild === null)
     return null;
-  if (fragment.firstChild === fragment.lastChild)
-    return fragment.removeChild(fragment.firstChild);
+  if (fragment2.firstChild === fragment2.lastChild)
+    return fragment2.removeChild(fragment2.firstChild);
   const span = document.createElement("span");
-  span.appendChild(fragment);
+  span.appendChild(fragment2);
   return span;
-}), { fragment: hypertext(renderHtml, (fragment) => fragment) });
+}), { fragment: hypertext(renderHtml, (fragment2) => fragment2) });
 var svg = Object.assign(hypertext(renderSvg, (g) => {
   if (g.firstChild === null)
     return null;
@@ -273,10 +274,10 @@ var svg = Object.assign(hypertext(renderSvg, (g) => {
     return g.removeChild(g.firstChild);
   return g;
 }), { fragment: hypertext(renderSvg, (g) => {
-  const fragment = document.createDocumentFragment();
+  const fragment2 = document.createDocumentFragment();
   while (g.firstChild)
-    fragment.appendChild(g.firstChild);
-  return fragment;
+    fragment2.appendChild(g.firstChild);
+  return fragment2;
 }) });
 var CODE_TAB = 9;
 var CODE_LF = 10;
@@ -1819,6 +1820,9 @@ var Idiomorph = (function() {
 function html2(strings, ...values) {
   return html(compact(strings), ...values);
 }
+function fragment(strings, ...values) {
+  return html.fragment(compact(strings), ...values);
+}
 function svg2(strings, ...values) {
   return svg(compact(strings), ...values);
 }
@@ -1873,6 +1877,1654 @@ function withoutLineBreaks(text) {
   return text.replace(/>\n\s*/g, ">").replace(/\n\s*</g, "<").replace(/\n\s*/g, " ");
 }
 
+// src/extensions/alarms/model/alarms.ts
+function alarmLines(state) {
+  const { mes: mes2, beat: beat2 } = state.live;
+  const black = mes2[fadedToBlack(state) ?? -1];
+  const problems = mes2.flatMap((me) => [...me.error ? [`stopped: ${me.error}`] : [], ...me.warnings].map((problem) => `${me.name}: ${problem}`));
+  const deaf = beat2.input && (beat2.error || beat2.silent);
+  return [
+    ...black ? [`${black.name} is faded to black (FTB)`] : [],
+    ...state.show.setupOffAir ? ["the DeckLink wizard is running (Routing): the DeckLink outputs are off air until it ends"] : [],
+    ...problems,
+    ...deaf ? [`no sound from “${beat2.input}”`] : []
+  ];
+}
+function fadedToBlack(state) {
+  return indexOrNull(state.live.mes.findIndex((me) => me.fadeToBlack.on || me.fadeToBlack.level > 0));
+}
+function wrongRate(state) {
+  const index = state.live.mes.findIndex((me2) => me2.displayFit);
+  const me = state.live.mes[index];
+  return me?.displayFit ? { me: index, fps: Number(me.frameRate.toFixed(2)), hz: Math.round(me.displayFit.hz) } : null;
+}
+function secondsToRetry(state) {
+  const waits = state.live.mes.filter((me) => me.down.length).map((me) => me.retryIn === "now" ? 0 : me.retryIn.after);
+  return waits.length ? Math.min(...waits) : null;
+}
+function indexOrNull(index) {
+  return index < 0 ? null : index;
+}
+
+// src/extensions/alarms/alarms.ts
+var alarms = {
+  id: "alarms",
+  activate({ show: show2, window: window3, subscriptions }) {
+    const count = html2`<b class="alarm__count"></b>`;
+    const first = html2`<span class="alarm__text"></span>`;
+    const button2 = html2`<button class="alarm opens" hidden onclick=${() => window3.openFlyout(button2, panel)}>${count}${first}</button>`;
+    const panel = html2`<div class="alarm-panel"></div>`;
+    const retry = new Retry(window3, () => draw());
+    const draw = () => {
+      const lines2 = alarmLines(show2.state);
+      button2.hidden = lines2.length === 0;
+      count.textContent = lines2.length > 1 ? `${lines2.length}` : "";
+      first.textContent = lines2[0] ?? "";
+      if (!lines2.length && panel.isConnected) window3.closeFlyout();
+      morphChildren(panel, [html2`<div>${lines2.map((line) => html2`<div class="alarm-panel__line">${line}</div>`)}</div>`, ...remedies(show2, retry)]);
+    };
+    subscriptions.push(window3.addTo("topbar", button2, 90), show2.onDidChange(["show", "live"], draw));
+    draw();
+  }
+};
+function remedies(show2, retry) {
+  const black = fadedToBlack(show2.state);
+  const rate = wrongRate(show2.state);
+  const seconds = secondsToRetry(show2.state);
+  const button2 = (text, hint, act) => html2`<button class="alarm-panel__button" title=${hint} onclick=${act}>${text}</button>`;
+  const retryButton = button2("try now", "an ME's DeckLink outputs restart together: black for about a second", () => void retry.now());
+  retryButton.disabled = retry.running;
+  return [
+    ...black === null ? [] : [button2("fade up", null, () => show2.send({ me: black, do: "fadeToBlack", on: false }))],
+    ...rate === null ? [] : [
+      button2(`display → ${rate.fps} Hz`, "the output display goes black for a moment", () => show2.send({ do: "displayRate", me: rate.me })),
+      button2(`show → ${rate.hz} fps`, 'until the switcher ends; for good: "frameRate" in show.json', () => show2.send({ do: "showRate", me: rate.me }))
+    ],
+    ...seconds === null ? [] : [html2`<span class="alarm-panel__countdown">${seconds > 0 ? `trying again in ${seconds} s` : "trying again now…"}</span>`, retryButton]
+  ];
+}
+var Retry = class {
+  #window;
+  #changed;
+  /** They are being tried (the button waits). */
+  running = false;
+  constructor(window3, changed) {
+    this.#window = window3;
+    this.#changed = changed;
+  }
+  async now() {
+    this.#set(true);
+    try {
+      const answer = await postJson("/api/retry", null);
+      if (!answer.ok) this.#window.showMessage(`not tried: ${answer.error}`);
+    } catch {
+      this.#window.showMessage("switcher not reachable");
+    }
+    this.#set(false);
+  }
+  #set(running) {
+    this.running = running;
+    this.#changed();
+  }
+};
+
+// src/core/params/params.ts
+var INTENSITY = "@audio";
+function isRanged(param) {
+  return param.kind === "float" && param.min !== null && param.max !== null && param.max > param.min;
+}
+function hasFader(param) {
+  return isRanged(param) || param.kind === "color";
+}
+
+// src/core/scenes/scenes.ts
+function sceneById(state, id) {
+  return state.show.scenes.find((scene) => scene.id === id);
+}
+function nameOf(state, id) {
+  const scene = sceneById(state, id);
+  return scene?.look.name || scene?.name || id;
+}
+function restartOf(scene) {
+  return scene.look.autoRestart ?? scene.autoRestart;
+}
+function saveLook(show2, scene, look) {
+  show2.change(lookIn(scene.id), look, { do: "setLook", scene: scene.id, look });
+}
+function selectedScene(state) {
+  return sceneById(state, state.show.selected);
+}
+function selectScene(show2, id) {
+  show2.change(SELECTED, id, { do: "select", scene: id });
+}
+function controlsOf(state, id) {
+  return state.controls[id] ?? {};
+}
+function valueNow(state, id, param) {
+  return state.live.scenes[id]?.animationValues?.[param.name] ?? controlsOf(state, id).values?.[param.name] ?? param.default;
+}
+function setValue(show2, id, name, value) {
+  show2.sendSoon(`${id}
+${name}`, { scene: id, do: "setValue", name, value });
+}
+function sendToScene(show2, scene, command) {
+  show2.send({ scene, ...command });
+}
+function isOnAir(state, id) {
+  return state.live.mes.some((me) => {
+    const mixingIn = me.transitionPosition != null && me.preview?.scene === id;
+    return mixingIn || me.program?.scene === id || me.dsks.some((dsk) => dsk.source === id && dsk.level > 0);
+  });
+}
+var SELECTED = {
+  key: "selected",
+  of: (state) => state.show.selected,
+  with: (state, selected) => ({ ...state, show: { ...state.show, selected } })
+};
+var lookIn = (id) => ({
+  key: `look ${id}`,
+  of: (state) => sceneById(state, id)?.look,
+  with: (state, look) => {
+    const scenes = state.show.scenes.map((scene) => scene.id === id && look ? { ...scene, look } : scene);
+    return { ...state, show: { ...state.show, scenes } };
+  }
+});
+
+// src/core/values/values.ts
+function clamp01(x) {
+  return Math.min(1, Math.max(0, x));
+}
+function toHex(color) {
+  const channel = (k) => Math.round(clamp01(color?.[k] ?? 0) * 255).toString(16).padStart(2, "0");
+  return `#${channel(0)}${channel(1)}${channel(2)}`;
+}
+function fromHex(hex, alpha = 1) {
+  const channel = (at) => parseInt(hex.slice(at, at + 2), 16) / 255;
+  return [channel(1), channel(3), channel(5), alpha];
+}
+function isLight(color) {
+  return 0.299 * color[0] + 0.587 * color[1] + 0.114 * color[2] > 0.55;
+}
+function percent(x) {
+  return `${Math.round(x * 100)} %`;
+}
+function formatValue(value) {
+  const size = Math.abs(value);
+  return value.toFixed(size >= 100 ? 0 : size >= 10 ? 1 : 2);
+}
+
+// src/hosts/widgets/widgets.ts
+function segmented(choices, chosen, choose) {
+  const buttons2 = choices.map(([value, label, hint]) => {
+    const isChosen = value === chosen;
+    return html2`<button class=${classes("segmented__button", isChosen && "segmented__button--chosen")} title=${hint ?? null} aria-pressed=${String(isChosen)} onclick=${() => choose(value)}>${label}</button>`;
+  });
+  return html2`<div class="segmented">${buttons2}</div>`;
+}
+function stepper(value, steps2) {
+  return html2`<div class="stepper">
+    <button class="stepper__button" onclick=${steps2.less}>−</button>
+    <div class="stepper__value">${value}</div>
+    <button class="stepper__button" onclick=${steps2.more}>+</button>
+  </div>`;
+}
+function numberInput(range, value, onValue) {
+  const { min, max } = range;
+  const changed = (event) => {
+    const input = event.target;
+    fillTrack(input);
+    const typed = parseFloat(input.value);
+    if (Number.isFinite(typed)) onValue(typed);
+  };
+  if (min === null || max === null || max <= min) return html2`<input class="field" type="number" step="any" value=${value} oninput=${changed}>`;
+  const slider = html2`<input type="range" min=${min} max=${max} step=${(max - min) / 1e3} value=${value} oninput=${changed}>`;
+  fillTrack(slider);
+  return slider;
+}
+function fillTrack(slider) {
+  if (slider.type !== "range") return;
+  const min = Number(slider.min);
+  const share = clamp01((Number(slider.value) - min) / (Number(slider.max) - min)) || 0;
+  slider.style.setProperty("--p", String(share));
+}
+function nameField(value, usual, save) {
+  const leaveOnEnter = (event) => {
+    if (event.key === "Enter") event.target.blur();
+  };
+  const changed = (event) => {
+    const name = event.target.value.trim();
+    setTimeout(() => save(name), 250);
+  };
+  return html2`<input class="field name-field" type="text" maxlength="60" placeholder=${usual} value=${value} enterkeyhint="done" onkeydown=${leaveOnEnter} onchange=${changed}>`;
+}
+function onPress(button2, act) {
+  button2.addEventListener("pointerdown", (event) => {
+    if (event.button === 0) act();
+  });
+  button2.addEventListener("click", (event) => {
+    if (event.detail === 0) act();
+  });
+}
+var HOLD_MS = 600;
+function holdButton(label, act) {
+  let timer;
+  const letGo = () => {
+    clearTimeout(timer);
+    timer = void 0;
+    button2.classList.remove("hold-button--holding");
+  };
+  const hold = () => {
+    letGo();
+    act.hold();
+    button2.classList.add("hold-button--stored");
+    setTimeout(() => button2.classList.remove("hold-button--stored"), 300);
+  };
+  const press = (event) => {
+    event.preventDefault();
+    button2.classList.add("hold-button--holding");
+    timer = setTimeout(hold, HOLD_MS);
+  };
+  const release = () => {
+    const tapped = timer !== void 0;
+    letGo();
+    if (tapped) act.tap();
+  };
+  const noMenu = (event) => event.preventDefault();
+  const button2 = html2`<button class="hold-button" title="tap: recall · hold: store" onpointerdown=${press} onpointerup=${release} onpointerleave=${letGo} onpointercancel=${letGo} oncontextmenu=${noMenu}>${label}</button>`;
+  return button2;
+}
+
+// src/extensions/animations/model/animation.ts
+var MODES = [["fixed", "fixed"], ["beat", "♩ beat"], ["audio", "≋ audio"]];
+var BEATS = [[0.25, "1/4"], [0.5, "1/2"], [1, "1"], [2, "2"], [4, "4"], [8, "8"], [16, "16"]];
+var BANDS = [["bass", "bass"], ["mid", "mid"], ["high", "high"], ["all", "all"]];
+var CURVES = [
+  ["sine", "sine"],
+  ["triangle", "triangle"],
+  ["square", "on / off"],
+  ["up", "ramp up"],
+  ["down", "ramp down"],
+  ["hit", "hit"],
+  ["random", "random value"],
+  ["randomCurve", "random curve"]
+];
+function curvesFor(param) {
+  if (param.kind !== "color") return CURVES;
+  return [...CURVES.map(([curve2, label]) => [curve2, curve2 === "random" ? "random between" : label]), ["randomColor", "any colour"]];
+}
+function movesFor(param) {
+  const isColor2 = param.kind === "color";
+  const moves = [["level", "with the level"], ["switch", "hit: switch"], ["random", isColor2 ? "hit: random between" : "hit: random"]];
+  return isColor2 ? [...moves, ["randomColor", "hit: any colour"]] : moves;
+}
+function animationText(animation) {
+  if (animation.mode === "beat") {
+    const curve2 = animation.curve === "randomColor" ? "any colour" : labelOf(CURVES, animation.curve);
+    return `♩ ${curve2} · ${labelOf(BEATS, animation.beats)}`;
+  }
+  const hits = animation.each === "level" ? "" : animation.each === "switch" ? " · switch" : " · random";
+  return `≋ ${animation.band}${hits}`;
+}
+function inMode(mode, before, param, value) {
+  if (mode === "fixed") return null;
+  const isColor2 = param.kind === "color";
+  const kept2 = before ? { from: before.from, to: before.to, soft: before.soft } : { ...startingEnds(param, value), soft: false };
+  if (mode === "beat") return { mode, curve: isColor2 ? "randomColor" : "sine", beats: isColor2 ? 1 : 4, ...kept2 };
+  return { mode, band: "bass", each: isColor2 ? "randomColor" : "level", ...kept2 };
+}
+function steps(animation) {
+  if (animation.mode === "audio") return animation.each !== "level";
+  return animation.curve === "random" || animation.curve === "randomColor";
+}
+function hasEnds(animation) {
+  return (animation.mode === "beat" ? animation.curve : animation.each) !== "randomColor";
+}
+function startingEnds(param, value) {
+  if (param.kind === "color") return colorEnds(value);
+  const from2 = Number(value) || 0;
+  const range = param.kind === "float" ? param : { min: null, max: null };
+  const min = range.min ?? Math.min(0, from2);
+  const max = range.max ?? (Math.max(from2 * 2, 0) || 1);
+  return { from: from2, to: max - from2 >= from2 - min ? max : min };
+}
+function colorEnds(value) {
+  const color = Array.isArray(value) ? value : [];
+  const [red, green, blue] = [0, 1, 2].map((k) => color[k] ?? 0);
+  const alpha = color[3] ?? 1;
+  return { from: [red, green, blue, alpha], to: [1 - red, 1 - green, 1 - blue, alpha] };
+}
+function labelOf(options, value) {
+  return options.find(([each]) => each === value)?.[1] ?? String(value);
+}
+
+// src/extensions/animations/animation-editor.ts
+var AnimationEditor = class {
+  element = html2`<div class="animation-editor"></div>`;
+  #edited;
+  #animation;
+  constructor(edited) {
+    this.#edited = edited;
+    this.#animation = edited.animation;
+    this.#draw();
+  }
+  #draw() {
+    const { param, value } = this.#edited;
+    const animation = this.#animation;
+    const setMode = (mode) => this.#choose(inMode(mode, this.#animation, param, value));
+    this.element.replaceChildren(fragment`<h4>${param.label}</h4>${segmented(MODES, animation?.mode ?? "fixed", setMode)}${animation ? this.#choices(animation) : null}`);
+  }
+  #choices(animation) {
+    const jumps2 = steps(animation);
+    return fragment`${animation.mode === "beat" ? this.#beatChoices(animation) : this.#soundChoices(animation)}
+      ${jumps2 ? this.#row("change", [[false, "hard"], [true, "soft"]], animation.soft, (soft) => ({ ...animation, soft })) : null}
+      ${hasEnds(animation) ? fragment`<h4>between</h4><div class="animation-editor__ends">${this.#end("from")}${this.#end("to")}</div>` : null}`;
+  }
+  #beatChoices(animation) {
+    return fragment`${this.#row("curve", curvesFor(this.#edited.param), animation.curve, (curve2) => ({ ...animation, curve: curve2 }))}
+      ${this.#row("beats", BEATS, animation.beats, (beats) => ({ ...animation, beats }))}`;
+  }
+  #soundChoices(animation) {
+    return fragment`${this.#row("sound", BANDS, animation.band, (band) => ({ ...animation, band }))}
+      ${this.#row("it moves", movesFor(this.#edited.param), animation.each, (each) => ({ ...animation, each }))}`;
+  }
+  /** A title and a row of buttons; `chosenAs`: the animation with that choice. */
+  #row(title, options, chosen, chosenAs) {
+    return fragment`<h4>${title}</h4>${segmented(options, chosen, (value) => this.#choose(withEndsOf(chosenAs(value), this.#animation)))}`;
+  }
+  #end(end) {
+    const now = this.#animation[end];
+    return Array.isArray(now) ? this.#colorEnd(end, now) : this.#numberEnd(end, now);
+  }
+  #colorEnd(end, color) {
+    const picked = (event) => this.#setEnd(end, fromHex(event.target.value, color[3]));
+    return fragment`<span>${end}</span><input class="animation-editor__color" type="color" value=${toHex(color)} oninput=${picked}>`;
+  }
+  #numberEnd(end, value) {
+    const { param } = this.#edited;
+    const label = html2`<span>${end} ${formatValue(value)}</span>`;
+    const input = numberInput(param.kind === "float" ? param : { min: null, max: null }, value, (value2) => {
+      label.textContent = `${end} ${formatValue(value2)}`;
+      this.#setEnd(end, value2);
+    });
+    input.classList.add("animation-editor__number");
+    return fragment`${label}${input}`;
+  }
+  #setEnd(end, value) {
+    this.#animation = { ...this.#animation, [end]: value };
+    this.#edited.onChange(this.#animation);
+  }
+  #choose(animation) {
+    this.#animation = animation;
+    this.#edited.onChange(animation);
+    this.#draw();
+    this.#edited.onDraw();
+  }
+};
+function withEndsOf(animation, now) {
+  return now ? { ...animation, from: now.from, to: now.to } : animation;
+}
+
+// src/extensions/animations/animations.ts
+var animations = {
+  id: "animations",
+  activate({ show: show2, window: window3, controls, subscriptions }) {
+    subscriptions.push(
+      controls.registerControlExtra((scene, param) => {
+        if (param.name === INTENSITY) return { element: html2`<span class="animation-button__intensity">intensity</span>`, sync: () => {
+        } };
+        return param.kind === "float" || param.kind === "color" ? animationButton({ show: show2, window: window3 }, scene, param) : null;
+      })
+    );
+  }
+};
+function animationButton({ show: show2, window: window3 }, scene, param) {
+  const isWide = hasFader(param);
+  const still = isWide ? "♩ beat" : "♩";
+  const button2 = html2`<button class=${classes("animation-button opens", isWide && "animation-button--wide")} title="fixed, or follow the beat or the sound"
+    onclick=${() => openEditor({ show: show2, window: window3 }, { scene, param, button: button2 })}>${still}</button>`;
+  const sync = () => {
+    const animation = animationOf(show2, scene, param);
+    const text = animation ? animationText(animation) : still;
+    if (button2.textContent !== text) button2.textContent = text;
+    button2.classList.toggle("animation-button--on", !!animation);
+  };
+  return { element: button2, sync };
+}
+function openEditor({ show: show2, window: window3 }, { scene, param, button: button2 }) {
+  const editor = new AnimationEditor({
+    param,
+    animation: animationOf(show2, scene, param),
+    value: controlsOf(show2.state, scene.id).values?.[param.name] ?? param.default,
+    // (at most once a frame: an end is dragged)
+    onChange: (animation) => show2.sendSoon(`${scene.id}
+${param.name}
+animation`, { scene: scene.id, do: "setAnimation", name: param.name, animation }),
+    onDraw: () => flyout?.place()
+  });
+  const flyout = window3.openFlyout(button2, editor.element);
+  if (flyout) closeWithScene(show2, scene.id, flyout);
+}
+function closeWithScene(show2, scene, flyout) {
+  const following = show2.onDidChange(["show"], () => {
+    if (show2.state.show.selected !== scene) flyout.close();
+  });
+  flyout.onDidClose(() => following.dispose());
+}
+function animationOf(show2, scene, param) {
+  return controlsOf(show2.state, scene.id).animations?.[param.name] ?? null;
+}
+
+// src/extensions/apc/apc.ts
+var apc = {
+  id: "apc",
+  activate({ show: show2, window: window3, subscriptions }) {
+    const line = html2`<div class="apc" hidden></div>`;
+    const draw = () => {
+      const { device, me, bank } = show2.state.live.surface;
+      line.hidden = !device;
+      line.textContent = `APC · ${me} · bank ${bank + 1}`;
+    };
+    subscriptions.push(window3.addTo("menu", line, 40), show2.onDidChange(["live"], draw));
+    draw();
+  }
+};
+
+// src/core/arrangement/arrangement.ts
+function rowsOf(me) {
+  return [...me.dsks.map((_, k) => `dsk${k + 1}`), "pgm", "pvw"];
+}
+function isDskRow(row) {
+  return row.startsWith("dsk");
+}
+function dskIndex(row) {
+  return Number(row.slice(3)) - 1;
+}
+function rowLabel(row) {
+  return isDskRow(row) ? `DSK ${row.slice(3)}` : row.toUpperCase();
+}
+function isVisible(arrangement, me, row, scene) {
+  const settingRow = row === "pgm" ? "pvw" : row;
+  const own = arrangement.buttons[me.name]?.[settingRow]?.[scene.id];
+  const forAll = arrangement.buttons["*"]?.[settingRow]?.[scene.id];
+  return own ?? forAll ?? isDskRow(settingRow) === (scene.look.role === "key");
+}
+function columnsInOrder(state, group) {
+  const { scenes, arrangement } = state.show;
+  const indexOf = new Map(scenes.map((scene, i) => [scene.id, i]));
+  const ordered = new Set(arrangement.order.flatMap((id) => indexOf.get(id) ?? []));
+  scenes.forEach((_, i) => ordered.add(i));
+  return [...ordered].filter((i) => group === void 0 || scenes[i].group === group);
+}
+function saveArrangement(show2, next) {
+  const { scenes } = show2.state.show;
+  const order = next.order.length ? next.order : columnsInOrder(show2.state).map((i) => scenes[i].id);
+  const arrangement = { ...next, order };
+  show2.change(ARRANGEMENT, arrangement, { do: "setArrangement", arrangement });
+}
+var ARRANGEMENT = {
+  key: "arrangement",
+  of: (state) => state.show.arrangement,
+  with: (state, arrangement) => ({ ...state, show: { ...state.show, arrangement } })
+};
+
+// src/core/banks/banks.ts
+var BANKS = 8;
+function columnCount(state, me) {
+  return state.show.arrangement.banks[me.name]?.cols ?? 8;
+}
+function banksOf(state, me) {
+  const cols = columnCount(state, me);
+  const filled = ownBanks(state, me) ?? banksByGroup(state, me, cols);
+  return Array.from({ length: BANKS }, (_, k) => Array.from({ length: cols }, (_2, c) => filled[k]?.[c] ?? null));
+}
+function sceneIdsInBanks(state, me) {
+  return banksOf(state, me).map((bank) => bank.map((i) => i === null ? null : state.show.scenes[i].id));
+}
+function numberedScenes(state, me, bank) {
+  const { arrangement, scenes } = state.show;
+  return bank.filter((i) => i !== null && isVisible(arrangement, me, "pvw", scenes[i]));
+}
+function showBank(show2, n) {
+  if (n < 0 || n >= BANKS) return;
+  show2.change(bankOfMe(show2.activeMe.name), n, { do: "bank", me: show2.state.show.activeMe, bank: n });
+}
+function groupsIn(state, bank) {
+  const { scenes, groups } = state.show;
+  const names = bank.flatMap((i) => i === null ? [] : groups[scenes[i].group]?.name ?? []);
+  return [...new Set(names)].join(", ");
+}
+function bankName(state, me, n, bank) {
+  return state.show.arrangement.banks[me.name]?.names?.[n] || groupsIn(state, bank);
+}
+function setVisible(show2, me, { row, scene, visible }) {
+  const { arrangement } = show2.state.show;
+  const own = arrangement.banks[me.name];
+  const kept2 = { ...own, cols: columnCount(show2.state, me), slots: sceneIdsInBanks(show2.state, me) };
+  const banks = own?.slots ? arrangement.banks : { ...arrangement.banks, [me.name]: kept2 };
+  const buttons2 = { ...arrangement.buttons[me.name] };
+  for (const each of isDskRow(row) ? [row] : ["pvw", "pgm"]) buttons2[each] = { ...buttons2[each], [scene.id]: visible };
+  saveArrangement(show2, { ...arrangement, banks, buttons: { ...arrangement.buttons, [me.name]: buttons2 } });
+}
+function ownBanks(state, me) {
+  const indexOf = new Map(state.show.scenes.map((scene, i) => [scene.id, i]));
+  const slots = state.show.arrangement.banks[me.name]?.slots;
+  return slots?.map((bank) => bank.map((id) => id === null ? null : indexOf.get(id) ?? null));
+}
+function banksByGroup(state, me, cols) {
+  const { arrangement, scenes, groups } = state.show;
+  const hasButton = (i) => rowsOf(me).some((row) => isVisible(arrangement, me, row, scenes[i]));
+  const placed3 = groups.flatMap((_, group) => columnsInOrder(state, group)).filter(hasButton);
+  return Array.from({ length: BANKS }, (_, k) => placed3.slice(k * cols, (k + 1) * cols));
+}
+var bankOfMe = (name) => ({
+  key: `bank ${name}`,
+  of: (state) => state.live.mes.find((me) => me.name === name)?.bank ?? 0,
+  with: (state, bank) => {
+    const mes2 = state.live.mes.map((me) => me.name === name ? { ...me, bank } : me);
+    return { ...state, live: { ...state.live, mes: mes2 } };
+  }
+});
+
+// src/extensions/arrange/model/arrange-edits.ts
+var COLUMN_COUNTS = [8, 10, 12, 16];
+function withSlots(state, me, slots, cols = columnCount(state, me)) {
+  const own = state.show.arrangement.banks[me.name];
+  const all = slots.map((bank, k) => [...bank, ...(own?.slots?.[k] ?? []).slice(bank.length)]);
+  return withBanks(state, me, { ...own, cols, slots: all });
+}
+function withColumns(state, me, cols) {
+  return withSlots(state, me, sceneIdsInBanks(state, me), cols);
+}
+function scenesBeyond(state, me) {
+  const ids = new Set(state.show.scenes.map((scene) => scene.id));
+  const hidden = (state.show.arrangement.banks[me.name]?.slots ?? []).flatMap((bank) => bank.slice(columnCount(state, me)));
+  return hidden.filter((id) => id !== null && ids.has(id)).length;
+}
+function withBankName(state, me, n, name) {
+  const own = state.show.arrangement.banks[me.name];
+  const names = Array.from({ length: BANKS }, (_, k) => k === n ? name : own?.names?.[k] ?? "");
+  return withBanks(state, me, { ...own, cols: columnCount(state, me), names });
+}
+function withReset(state, me) {
+  const { arrangement, scenes } = state.show;
+  const shown2 = Object.entries(arrangement.buttons[me.name] ?? {}).map(([row, ids]) => [row, Object.fromEntries(Object.entries(ids).filter(([, visible]) => visible))]);
+  const own = Object.fromEntries(shown2);
+  const kept2 = { ...arrangement, buttons: { ...arrangement.buttons, [me.name]: own } };
+  const hidden = scenes.filter((scene) => !rowsOf(me).some((row) => isVisible(kept2, me, row, scene)));
+  const again = Object.fromEntries(hidden.map((scene) => [scene.id, true]));
+  const buttons2 = hidden.length ? { ...own, pvw: { ...own.pvw, ...again }, pgm: { ...own.pgm, ...again } } : own;
+  const cols = COLUMN_COUNTS.find((count) => count >= columnCount(state, me) && count * BANKS >= scenes.length) ?? COLUMN_COUNTS.at(-1);
+  const { slots: _dropped, ...rest } = arrangement.banks[me.name] ?? {};
+  return { ...withBanks(state, me, { ...rest, cols }), buttons: { ...arrangement.buttons, [me.name]: buttons2 } };
+}
+function rowsBadge(state, me, scene) {
+  const on = ["pvw", ...rowsOf(me).filter(isDskRow)].filter((row) => isVisible(state.show.arrangement, me, row, scene));
+  if (!on.length) return "off";
+  if (on.length === 1 && on[0] === "pvw") return "";
+  return on.map((row) => row === "pvw" ? "PGM" : `K${row.slice(3)}`).join(" ");
+}
+function withBanks({ show: { arrangement } }, me, banks) {
+  return { ...arrangement, banks: { ...arrangement.banks, [me.name]: banks } };
+}
+
+// src/extensions/arrange/model/slots.ts
+function samePlace(a, b) {
+  return a === b || !!a && !!b && a.bank === b.bank && a.column === b.column;
+}
+function placed(old, { id, from: from2, to }) {
+  const slots = old.map((bank2) => [...bank2]);
+  if (from2) slots[from2.bank][from2.column] = null;
+  if (!to) return slots;
+  const bank = slots[to.bank];
+  if (bank[to.column] !== null) {
+    const gap = from2?.bank === to.bank ? from2.column : nearestGap(bank, to.column) ?? gapByMovingLast(slots, to.bank);
+    if (gap === null) return null;
+    bank.splice(gap, 1);
+    bank.splice(to.column, 0, null);
+  }
+  bank[to.column] = id;
+  return slots;
+}
+function nearestGap(bank, column) {
+  const after = bank.indexOf(null, column);
+  const gap = after < 0 ? bank.lastIndexOf(null, column) : after;
+  return gap < 0 ? null : gap;
+}
+function gapByMovingLast(slots, n) {
+  const next = [...slots.slice(n + 1), ...slots.slice(0, n)].find((bank) => bank.includes(null));
+  if (!next) return null;
+  const last = slots[n].length - 1;
+  next[next.indexOf(null)] = slots[n][last];
+  return last;
+}
+function movedScenes(old, now, { from: from2, to }) {
+  const free = placesOf(now).filter((place2) => !samePlace(place2, to));
+  return placesOf(old).filter((place2) => !samePlace(place2, from2)).map(({ id, ...place2 }) => {
+    const nearest = free.filter((each) => each.id === id).sort((a, b) => distance(a, place2) - distance(b, place2))[0];
+    if (!nearest) return { from: place2, to: null };
+    free.splice(free.indexOf(nearest), 1);
+    return { from: place2, to: { bank: nearest.bank, column: nearest.column } };
+  });
+}
+function placesOf(slots) {
+  return slots.flatMap((scenes, bank) => scenes.flatMap((id, column) => id === null ? [] : [{ id, bank, column }]));
+}
+function distance(a, b) {
+  return Math.abs(a.bank - b.bank) * 100 + Math.abs(a.column - b.column);
+}
+
+// src/extensions/arrange/tile.ts
+function sceneTile({ state }, { me, scene, at, look, grab }) {
+  const name = nameOf(state, scene.id);
+  const badge = rowsBadge(state, me, scene);
+  const picture = scene.thumbnail ? `background-image: url("${scene.thumbnail}");` : null;
+  return html2`<div class=${classes("tile", scene.id === state.show.selected && "tile--selected", look && `tile--${look}`)} style=${picture} data-id=${scene.id} title=${name}
+      data-bank=${at?.bank ?? null} data-column=${at?.column ?? null} onpointerdown=${grab}>
+    <span class="tile__name">${name}</span>
+    ${badge ? html2`<i class=${classes("tile__badge", badge === "off" && "tile__badge--off")}>${badge}</i>` : null}
+  </div>`;
+}
+function freeTile(at, look, put) {
+  return html2`<div class=${classes("tile tile--free", look && `tile--${look}`)} data-bank=${at.bank} data-column=${at.column} onclick=${put}></div>`;
+}
+
+// src/extensions/arrange/tile-drag.ts
+var DRAG_FROM = 8;
+var TileDrag = class {
+  #options;
+  #tile;
+  #start;
+  #startRect;
+  #startScroll;
+  #places;
+  #hole = html2`<div class="tile-hole" hidden></div>`;
+  #listening = new AbortController();
+  /** the tile under the pointer; null: not moved far enough yet */
+  #ghost = null;
+  #target;
+  /** `event`: the press on the tile. */
+  constructor(event, options) {
+    event.preventDefault();
+    this.#options = options;
+    this.#start = event;
+    this.#tile = event.currentTarget;
+    this.#startRect = this.#tile.getBoundingClientRect();
+    this.#startScroll = options.screen.scrollTop;
+    this.#places = [...options.screen.querySelectorAll("[data-bank]")].map((tile) => ({
+      tile,
+      bank: Number(tile.dataset.bank),
+      column: Number(tile.dataset.column),
+      rect: tile.getBoundingClientRect()
+    }));
+    const follow = (type, act) => document.addEventListener(type, (each) => each.pointerId === event.pointerId && act(each), { signal: this.#listening.signal });
+    follow("pointermove", (each) => this.#move(each));
+    follow("pointerup", () => this.#end(true));
+    follow("pointercancel", () => this.#end(false));
+  }
+  #move(pointer) {
+    const [dx, dy] = [pointer.clientX - this.#start.clientX, pointer.clientY - this.#start.clientY];
+    if (!this.#ghost && Math.hypot(dx, dy) < DRAG_FROM) return;
+    this.#ghost ??= this.#lift();
+    Object.assign(this.#ghost.style, { left: `${this.#startRect.left + dx}px`, top: `${this.#startRect.top + dy}px` });
+    const target = this.#targetAt(pointer);
+    if (samePlace(target, this.#target)) return;
+    this.#target = target;
+    this.#preview();
+  }
+  #lift() {
+    const ghost = this.#tile.cloneNode(true);
+    ghost.classList.add("tile--ghost");
+    ghost.style.width = `${this.#startRect.width}px`;
+    document.body.append(this.#hole, ghost);
+    document.body.classList.add("dragging-tile");
+    return ghost;
+  }
+  #end(letGo) {
+    this.#listening.abort();
+    document.body.classList.remove("dragging-tile");
+    this.#options.stock.classList.remove("arrange__stock--over");
+    this.#ghost?.remove();
+    this.#hole.remove();
+    const { id, from: from2 } = this.#options;
+    if (letGo && !this.#ghost) this.#options.tapped();
+    if (letGo && this.#ghost && this.#target !== void 0) this.#options.dropped({ id, from: from2, to: this.#target });
+    this.#options.ended();
+  }
+  /** How far the screen was scrolled since the drag began. */
+  #scrolled() {
+    return this.#options.screen.scrollTop - this.#startScroll;
+  }
+  #targetAt({ clientX: x, clientY }) {
+    const y = clientY + this.#scrolled();
+    const [first, last] = [this.#places[0].rect, this.#places.at(-1).rect];
+    if (y >= first.top - 8 && y <= last.bottom + 4 && x >= first.left - 8 && x <= last.right + 8) return this.#nearestPlace(x, y);
+    const below = this.#options.stock.getBoundingClientRect();
+    const isOverStock = x >= below.left && x <= below.right && clientY >= below.top && clientY <= below.bottom;
+    return this.#options.from && isOverStock ? null : void 0;
+  }
+  /** (the rows count thrice) */
+  #nearestPlace(x, y) {
+    const distance2 = ({ rect }) => Math.hypot(x - (rect.left + rect.right) / 2, 3 * (y - (rect.top + rect.bottom) / 2));
+    const { bank, column } = this.#places.reduce((best, place2) => distance2(place2) < distance2(best) ? place2 : best);
+    return { bank, column };
+  }
+  /** Shows what a drop here would make of it: the hole where it goes, every other tile moved to its place. */
+  #preview() {
+    const { slots, id, from: from2, stock } = this.#options;
+    const to = this.#target;
+    const move = { id, from: from2, to: to ?? null };
+    const after = to === void 0 ? slots : placed(slots, move);
+    stock.classList.toggle("arrange__stock--over", to === null);
+    this.#showHole(after && to ? this.#onPage(to).rect : null);
+    if (from2) this.#onPage(from2).tile.style.opacity = to === void 0 ? "" : "0";
+    for (const moved2 of movedScenes(slots, after ?? slots, after ? move : { ...move, to: null })) this.#shift(moved2.from, moved2.to);
+  }
+  #showHole(rect) {
+    this.#hole.hidden = !rect;
+    if (rect) Object.assign(this.#hole.style, { left: `${rect.left}px`, top: `${rect.top - this.#scrolled()}px`, width: `${rect.width}px`, height: `${rect.height}px` });
+  }
+  #shift(from2, to) {
+    const { tile, rect } = this.#onPage(from2);
+    const goal = to && this.#onPage(to).rect;
+    tile.style.transform = goal ? `translate(${goal.left - rect.left}px, ${goal.top - rect.top}px)` : "";
+  }
+  #onPage(at) {
+    return this.#places.find((place2) => samePlace(place2, at));
+  }
+};
+
+// src/extensions/arrange/arrange-view.ts
+var APC_COLUMNS = 8;
+var ArrangeView = class {
+  element = html2`<div class="arrange"></div>`;
+  #show;
+  #reset;
+  #dragEnded;
+  #drag = null;
+  /** `reset`: builds the RESET button. `dragEnded`: the tiles were moved about, it has to be drawn again. */
+  constructor(show2, { reset, dragEnded }) {
+    this.#show = show2;
+    this.#reset = reset;
+    this.#dragEnded = dragEnded;
+  }
+  /** A tile is in hand, or a bank's name is being typed: it must not be drawn now. */
+  get isBusy() {
+    return this.#drag !== null || this.element.contains(document.activeElement) && document.activeElement instanceof HTMLInputElement;
+  }
+  draw() {
+    const { state, activeMe } = this.#show;
+    const banks = banksOf(state, activeMe);
+    morphChildren(this.element, [this.#tools(activeMe), ...banks.map((bank, n) => this.#bankRow(activeMe, bank, n)), this.#gallery(activeMe, new Set(banks.flat()))]);
+  }
+  /** The line above the banks: the ME, the number of columns and what they hide; the rows of the selected scene. */
+  #tools(me) {
+    const { state } = this.#show;
+    const columns = COLUMN_COUNTS.map((count) => [count, `${count}`]);
+    const selected = selectedScene(state);
+    return html2`<div class="arrange__tools">
+      <span>banks of <b class="arrange__me">${me.name}</b></span>
+      <span>columns</span>
+      ${segmented(columns, columnCount(state, me), (count) => saveArrangement(this.#show, withColumns(this.#show.state, me, count)))}
+      <span>${columnsNote(state, me)}</span>
+      ${selected ? html2`<div class="arrange__rows"><b class="arrange__selected">${nameOf(state, selected.id)}</b>${this.#rowButtons(me, selected)}</div>` : null}
+    </div>`;
+  }
+  /** The rows of the ME a scene can have a button on, to switch them. */
+  #rowButtons(me, scene) {
+    return ["pvw", ...rowsOf(me).filter(isDskRow)].map((row) => {
+      const isOn = isVisible(this.#show.state.show.arrangement, me, row, scene);
+      const toggle = () => setVisible(this.#show, me, { row, scene, visible: !isOn });
+      return html2`<button class=${classes("arrange__row-button", isOn && "arrange__row-button--on")} onclick=${toggle}>${row === "pvw" ? "PGM / PVW" : rowLabel(row)}</button>`;
+    });
+  }
+  /** A bank: a button that shows it, its name, its places. */
+  #bankRow(me, bank, n) {
+    const { state } = this.#show;
+    const name = state.show.arrangement.banks[me.name]?.names?.[n] ?? "";
+    const rename = (next) => saveArrangement(this.#show, withBankName(this.#show.state, me, n, next));
+    const places = bank.map((scene, column) => this.#place(me, scene, { bank: n, column }, column === APC_COLUMNS - 1 && bank.length > APC_COLUMNS));
+    return html2`<div class="bank-row" style=${{ gridTemplateColumns: `34px minmax(90px, 1.4fr) repeat(${bank.length}, minmax(0, 1fr))` }}>
+      <button class=${classes("bank-row__show", n === me.bank && "bank-row__show--shown")} title="show this bank" onclick=${() => showBank(this.#show, n)}>${n + 1}</button>
+      ${nameField(name, groupsIn(state, bank) || "name", rename)}
+      ${places}
+    </div>`;
+  }
+  #place(me, index, at, isApcEnd) {
+    const look = isApcEnd && "apc-end";
+    if (index !== null) return this.#tile(me, this.#show.state.show.scenes[index], { at, look });
+    return freeTile(at, look, () => {
+      const id = this.#show.state.show.selected;
+      if (id) this.#put(me, { id, from: null, to: at });
+    });
+  }
+  #tile(me, scene, { at, look }) {
+    return sceneTile(this.#show, { me, scene, at, look, grab: (event) => this.#grab(event, me, scene.id, at) });
+  }
+  /** All scenes, group by group (those in a bank dimmed), and RESET. */
+  #gallery(me, inBanks) {
+    const { state } = this.#show;
+    const stock = state.show.groups.flatMap((group, g) => {
+      const scenes = columnsInOrder(state, g);
+      if (!scenes.length) return [];
+      const tiles = scenes.map((i) => this.#tile(me, state.show.scenes[i], { at: null, look: inBanks.has(i) && "in-banks" }));
+      return [html2`<h5 class="arrange__group">${group.name}</h5>`, ...tiles];
+    });
+    return html2`<div class="arrange__gallery"><div class="arrange__stock">${stock}</div>${this.#reset()}</div>`;
+  }
+  #grab(event, me, id, from2) {
+    if (this.#drag || event.button !== 0) return;
+    this.#drag = new TileDrag(event, {
+      screen: this.element,
+      stock: this.element.querySelector(".arrange__stock"),
+      slots: sceneIdsInBanks(this.#show.state, me),
+      id,
+      from: from2,
+      tapped: () => selectScene(this.#show, id),
+      dropped: (move) => this.#put(me, move),
+      ended: () => {
+        this.#drag = null;
+        this.#dragEnded();
+      }
+    });
+  }
+  /** (where there is no place for it, nothing changes) */
+  #put(me, move) {
+    const { state } = this.#show;
+    const slots = placed(sceneIdsInBanks(state, me), move);
+    if (slots) saveArrangement(this.#show, withSlots(state, me, slots));
+  }
+};
+function columnsNote(state, me) {
+  const beyond = scenesBeyond(state, me);
+  if (beyond) return `${beyond} ${beyond === 1 ? "patch" : "patches"} further right not shown: more columns bring them back`;
+  return columnCount(state, me) > APC_COLUMNS ? `the APC has the first ${APC_COLUMNS} (up to the light line)` : "";
+}
+
+// src/extensions/arrange/arrange.ts
+var SCREEN = "edit";
+var ASKS_MS = 4e3;
+var arrange = {
+  id: "arrange",
+  activate({ show: show2, window: window3, subscriptions }) {
+    const reset = new ResetButton(show2, () => draw());
+    let drawnFrom = "";
+    const draw = () => {
+      if (window3.screen !== SCREEN || view.isBusy) return;
+      const from2 = whatItIsDrawnFrom(show2, reset.asks);
+      if (from2 === drawnFrom) return;
+      drawnFrom = from2;
+      view.draw();
+    };
+    const drawAgain = () => {
+      drawnFrom = "";
+      draw();
+    };
+    const view = new ArrangeView(show2, { reset: () => reset.build(), dragEnded: drawAgain });
+    view.element.addEventListener("focusout", () => setTimeout(draw, 300));
+    subscriptions.push(
+      window3.registerScreen({ id: SCREEN, title: "Edit", hint: "every bank at once: scenes dragged into place, banks named", order: 10, element: view.element, takesShowKeys: true }),
+      show2.onDidChange(["show", "live"], draw),
+      window3.onDidChangeScreen(draw),
+      new Disposable(() => reset.dispose())
+    );
+    draw();
+  }
+};
+var ResetButton = class {
+  #show;
+  #changed;
+  #forgets;
+  /** It was tapped once: a second tap resets. */
+  asks = false;
+  constructor(show2, changed) {
+    this.#show = show2;
+    this.#changed = changed;
+  }
+  build() {
+    const { name } = this.#show.activeMe;
+    return this.asks ? html2`<button class="arrange__reset arrange__reset--sure" onclick=${() => this.#press()}>REALLY RESET?<small class="arrange__reset-note">the banks of ${name} are arranged anew, group by group</small></button>` : html2`<button class="arrange__reset" onclick=${() => this.#press()}>RESET<small class="arrange__reset-note">put ALL patches into the banks</small></button>`;
+  }
+  dispose() {
+    clearTimeout(this.#forgets);
+  }
+  #press() {
+    clearTimeout(this.#forgets);
+    if (this.asks) saveArrangement(this.#show, withReset(this.#show.state, this.#show.activeMe));
+    else this.#forgets = setTimeout(() => this.#ask(false), ASKS_MS);
+    this.#ask(!this.asks);
+  }
+  #ask(asks) {
+    this.asks = asks;
+    this.#changed();
+  }
+};
+function whatItIsDrawnFrom({ state, activeMe }, resetAsks) {
+  const { arrangement, groups, selected, activeMe: index, scenes } = state.show;
+  const looks = scenes.map((scene) => [scene.id, scene.name, scene.thumbnail, scene.look, scene.group]);
+  return sortedJson([index, activeMe.name, activeMe.bank, activeMe.dsks.length, resetAsks, selected, arrangement, groups, looks]);
+}
+
+// src/extensions/automix/model/gaps.ts
+var GAPS = [null, { every: 4 }, { every: 8 }, { every: 16 }, { every: 32 }, { random: { min: 4, max: 16 } }];
+function sameGap(a, b) {
+  return beatsOf(a) === beatsOf(b);
+}
+function beatsOf(gap) {
+  if (!gap) return "off";
+  return "every" in gap ? `${gap.every}` : `${gap.random.min}–${gap.random.max}`;
+}
+var LastTakes = class {
+  #takes = /* @__PURE__ */ new Map();
+  remember(me, automix3) {
+    if (automix3) this.#takes.set(me, automix3.take);
+  }
+  /** The automix of `me` with another gap (null: off). */
+  withGap(me, gap) {
+    return gap && { gap, take: this.#takes.get(me) ?? "auto" };
+  }
+};
+
+// src/extensions/automix/automix.ts
+var automix = {
+  id: "automix",
+  activate({ show: show2, window: window3, actions, subscriptions }) {
+    const beats = html2`<small class="side-button__note"></small>`;
+    const hint = "another scene by itself, on the beat: how often, and with CUT or AUTO (key D)";
+    const button2 = html2`<button class="side-button opens" title=${hint} onclick=${() => actions.run("automix.open")}>AUTOMIX${beats}</button>`;
+    const panel = html2`<div></div>`;
+    const lastTakes = new LastTakes();
+    let drawnFrom;
+    const draw = () => {
+      const { name, automix: now } = show2.activeMe;
+      lastTakes.remember(name, now);
+      if (drawnFrom !== void 0 && sameJson(drawnFrom, now)) return;
+      drawnFrom = now;
+      button2.classList.toggle("side-button--on", now !== null);
+      beats.textContent = now ? `${beatsOf(now.gap)} beats` : "off";
+      morphChildren(panel, settings(show2, lastTakes));
+    };
+    subscriptions.push(
+      window3.addTo("side", button2, 30),
+      show2.onDidChange(["show", "live"], draw),
+      actions.register("automix.open", () => window3.openFlyout(button2, panel)),
+      actions.registerKey({ key: "d", action: "automix.open", when: () => window3.takesShowKeys })
+    );
+    draw();
+  }
+};
+var TAKES = [["cut", "CUT"], ["auto", "AUTO"], ["random", "CUT or AUTO"]];
+function settings(show2, lastTakes) {
+  const now = show2.activeMe.automix;
+  const run = (next) => show2.sendToMe({ do: "automix", automix: next });
+  const gaps = GAPS.map((gap) => [gap, gap && "random" in gap ? `${beatsOf(gap)} random` : beatsOf(gap)]);
+  const chosen = GAPS.find((gap) => sameGap(gap, now?.gap ?? null));
+  const takes = segmented(TAKES, now?.take ?? null, (take) => {
+    const running = show2.activeMe.automix;
+    if (running && take) run({ ...running, take });
+  });
+  for (const button2 of takes.querySelectorAll("button")) button2.disabled = !now;
+  return fragment`
+    <h4>Another scene by itself, every … beats</h4>${segmented(gaps, chosen, (gap) => run(lastTakes.withGap(show2.activeMe.name, gap ?? null)))}
+    <h4>Taken with</h4>${takes}
+  `;
+}
+
+// src/extensions/awake/silent-video.ts
+var SILENT_VIDEO = "data:video/mp4;base64,AAAAIGZ0eXBpc29tAAACAGlzb21pc28yYXZjMW1wNDEAAAjBbW9vdgAAAGxtdmhkAAAAAAAAAAAAAAAAAAAfQAACcQAAAQAAAQAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwAAAtN0cmFrAAAAXHRraGQAAAADAAAAAAAAAAAAAAABAAAAAAACcQAAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAAEAAAABAAAAAAAAkZWR0cwAAABxlbHN0AAAAAAAAAAEAAnEAAAAAAAABAAAAAAJLbWRpYQAAACBtZGhkAAAAAAAAAAAAAAAAAABAAAAFAABVxAAAAAAALWhkbHIAAAAAAAAAAHZpZGUAAAAAAAAAAAAAAABWaWRlb0hhbmRsZXIAAAAB9m1pbmYAAAAUdm1oZAAAAAEAAAAAAAAAAAAAACRkaW5mAAAAHGRyZWYAAAAAAAAAAQAAAAx1cmwgAAAAAQAAAbZzdGJsAAAAunN0c2QAAAAAAAAAAQAAAKphdmMxAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAEAAQABIAAAASAAAAAAAAAABFExhdmM2My4xLjEwMSBsaWJ4MjY0AAAAAAAAAAAAAAAAGP//AAAAMGF2Y0MBQsAK/+EAF2dCwArZBCbARAAAAwAEAAADAAg8SJkgAQAGaMuAZSyAAAAAEHBhc3AAAAABAAAAAQAAABRidHJ0AAAAAAAAAVIAAAAAAAAAGHN0dHMAAAAAAAAAAQAAABQAAEAAAAAAFHN0c3MAAAAAAAAAAQAAAAEAAAAoc3RzYwAAAAAAAAACAAAAAQAAAAoAAAABAAAAAgAAAAEAAAABAAAAZHN0c3oAAAAAAAAAAAAAABQAAAKPAAAACgAAAAsAAAAKAAAACgAAAAoAAAAKAAAACgAAAAoAAAAKAAAACgAAAAoAAAAKAAAACgAAAAoAAAAKAAAACgAAAAoAAAAKAAAACgAAADxzdGNvAAAAAAAAAAsAAAo8AAANKgAADVAAAA16AAANpAAADc4AAA34AAAOHgAADkgAAA5yAAAOnAAABRl0cmFrAAAAXHRraGQAAAADAAAAAAAAAAAAAAACAAAAAAACcQAAAAAAAAAAAAAAAAEBAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAkZWR0cwAAABxlbHN0AAAAAAAAAAEAAnEAAAAEAAABAAAAAASRbWRpYQAAACBtZGhkAAAAAAAAAAAAAAAAAAAfQAACdQBVxAAAAAAALWhkbHIAAAAAAAAAAHNvdW4AAAAAAAAAAAAAAABTb3VuZEhhbmRsZXIAAAAEPG1pbmYAAAAQc21oZAAAAAAAAAAAAAAAJGRpbmYAAAAcZHJlZgAAAAAAAAABAAAADHVybCAAAAABAAAEAHN0YmwAAAB+c3RzZAAAAAAAAAABAAAAbm1wNGEAAAAAAAAAAQAAAAAAAAAAAAEAEAAAAAAfQAAAAAAANmVzZHMAAAAAA4CAgCUAAgAEgICAF0AVAAAAAAAfQAAAAQEFgICABRWIVuUABoCAgAECAAAAFGJ0cnQAAAAAAAAfQAAAAQEAAAAgc3R0cwAAAAAAAAACAAAAnQAABAAAAAABAAABAAAAAFhzdHNjAAAAAAAAAAYAAAABAAAATwAAAAEAAAACAAAAAQAAAAEAAAADAAAABwAAAAEAAAAEAAAACAAAAAEAAAAIAAAABwAAAAEAAAAJAAAACAAAAAEAAAKMc3RzegAAAAAAAAAAAAAAngAAABMAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAAQHN0Y28AAAAAAAAADAAACPEAAA0mAAANNAAADVoAAA2EAAANrgAADdgAAA4CAAAOKAAADlIAAA58AAAOpgAAABpzZ3BkAQAAAHJvbGwAAAACAAAAAf//AAAAHHNiZ3AAAAAAcm9sbAAAAAEAAACeAAAAAQAAAGF1ZHRhAAAAWW1ldGEAAAAAAAAAIWhkbHIAAAAAAAAAAG1kaXJhcHBsAAAAAAAAAAAAAAAALGlsc3QAAAAkqXRvbwAAABxkYXRhAAAAAQAAAABMYXZmNjMuMS4xMDEAAAAIZnJlZQAABd1tZGF03ABMYXZjNjMuMS4xMDEAAjBADgEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcBGCAHARggBwAAAnAGBf//bNxF6b3m2Ui3lizYINkj7u94MjY0IC0gY29yZSAxNjUgcjMyMjIgYjM1NjA1YSAtIEguMjY0L01QRUctNCBBVkMgY29kZWMgLSBDb3B5bGVmdCAyMDAzLTIwMjUgLSBodHRwOi8vd3d3LnZpZGVvbGFuLm9yZy94MjY0Lmh0bWwgLSBvcHRpb25zOiBjYWJhYz0wIHJlZj0zIGRlYmxvY2s9MTowOjAgYW5hbHlzZT0weDE6MHgxMTEgbWU9aGV4IHN1Ym1lPTcgcHN5PTEgcHN5X3JkPTEuMDA6MC4wMCBtaXhlZF9yZWY9MSBtZV9yYW5nZT0xNiBjaHJvbWFfbWU9MSB0cmVsbGlzPTEgOHg4ZGN0PTAgY3FtPTAgZGVhZHpvbmU9MjEsMTEgZmFzdF9wc2tpcD0xIGNocm9tYV9xcF9vZmZzZXQ9LTIgdGhyZWFkcz0yIGxvb2thaGVhZF90aHJlYWRzPTEgc2xpY2VkX3RocmVhZHM9MCBucj0wIGRlY2ltYXRlPTEgaW50ZXJsYWNlZD0wIGJsdXJheV9jb21wYXQ9MCBjb25zdHJhaW5lZF9pbnRyYT0wIGJmcmFtZXM9MCB3ZWlnaHRwPTAga2V5aW50PTI1MCBrZXlpbnRfbWluPTEgc2NlbmVjdXQ9NDAgaW50cmFfcmVmcmVzaD0wIHJjX2xvb2thaGVhZD00MCByYz1jcmYgbWJ0cmVlPTEgY3JmPTUxLjAgcWNvbXA9MC42MCBxcG1pbj0wIHFwbWF4PTY5IHFwc3RlcD00IGlwX3JhdGlvPTEuNDAgYXE9MToxLjAwAIAAAAAXZYiEBfyYoAAhfycnJ1111111111114AAAAAGQZo4C/hGAAAAB0GaVAL+EYAAAAAGQZpgF/CMAAAABkGagBfwjAAAAAZBmqAX8IwAAAAGQZrAF/CMAAAABkGa4BfwjAAAAAZBmwAX8IwAAAAGQZsgF/CMARggBwAAAAZBm0AX8IwBGCAHARggBwEYIAcBGCAHARggBwEYIAcBGCAHAAAABkGbYBfwjAEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcBGCAHAAAABkGbgBfwjAEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcBGCAHAAAABkGboBfwjAEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcBGCAHAAAABkGbwBfwjAEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcBGCAHAAAABkGb4BfwjAEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcAAAAGQZoAF/CMARggBwEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcAAAAGQZogF/CMARggBwEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcAAAAGQZpAFvCMARggBwEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcAAAAGQZpgFfCMARggBwEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAc=";
+
+// src/extensions/awake/awake.ts
+var awake = {
+  id: "awake",
+  activate({ subscriptions }) {
+    const keeper = new DisplayKeeper();
+    const keep2 = () => void keeper.keepOn();
+    document.addEventListener("pointerup", keep2);
+    document.addEventListener("visibilitychange", keep2);
+    subscriptions.push(
+      keeper,
+      new Disposable(() => {
+        document.removeEventListener("pointerup", keep2);
+        document.removeEventListener("visibilitychange", keep2);
+      })
+    );
+  }
+};
+var DisplayKeeper = class {
+  #lock = null;
+  #video = null;
+  async keepOn() {
+    if (document.visibilityState === "hidden") return;
+    if (await this.#locked()) return;
+    if (matchMedia("(pointer: coarse)").matches) this.#play();
+  }
+  dispose() {
+    void this.#lock?.release();
+    this.#video?.remove();
+  }
+  /** Whether the wake lock holds the display on; asks for it. (Left out where the page is not served over https.) */
+  async #locked() {
+    const wakeLock = navigator.wakeLock;
+    if (!wakeLock) return false;
+    if (this.#lock && !this.#lock.released) return true;
+    try {
+      this.#lock = await wakeLock.request("screen");
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  #play() {
+    this.#video ??= silentVideo();
+    if (this.#video.paused) this.#video.play().catch(() => {
+    });
+  }
+};
+function silentVideo() {
+  const video = html2`<video class="awake-video" playsinline loop disableremoteplayback src=${SILENT_VIDEO}></video>`;
+  document.body.append(video);
+  return video;
+}
+
+// src/extensions/beat/model/beat-words.ts
+function tempoInWords(beat2) {
+  if (!beat2.auto) return "set by hand (TAP or typed): “auto” follows the sound again";
+  if (!beat2.input) return "choose a sound input below, or TAP";
+  if (hearsNothing(beat2)) return "no sound to follow";
+  if (beat2.bpm == null) return "listening: the first tempo takes about 4 seconds of music";
+  if (beat2.confidence < 0.15) return "keeps the tempo: no clear beat right now";
+  return `follows the sound (${Math.round(beat2.confidence * 100)} % sure)`;
+}
+function hearsNothing(beat2) {
+  return !!beat2.input && (!!beat2.error || beat2.silent);
+}
+function soundProblem(beat2) {
+  if (beat2.error) return beat2.error;
+  if (!beat2.silent) return "";
+  return `“${beat2.input}” is silent: is something playing into it? macOS must also allow the terminal the microphone (System Settings › Privacy & Security › Microphone).`;
+}
+function inputOptions(beat2) {
+  const options = [["", "none"], ...beat2.devices.map((device) => [device.name, device.name])];
+  const isThere = beat2.devices.some((device) => device.name === beat2.input);
+  return beat2.input && !isThere ? [...options, [beat2.input, `${beat2.input} (not there)`]] : options;
+}
+function channelOptions(beat2) {
+  const count = beat2.devices.find((device) => device.name === beat2.input)?.channels ?? 0;
+  const options = [["", "all"]];
+  for (let k = 1; k <= count; k++) options.push([`${k}`, `${k}`]);
+  for (let k = 1; k < count; k += 2) options.push([`${k}-${k + 1}`, `${k} + ${k + 1}`]);
+  return options.some(([value]) => value === beat2.channels) ? options : [...options, [beat2.channels, beat2.channels]];
+}
+function decibels(level) {
+  return `${level > 0 ? "+" : ""}${Math.round(level)} dB`;
+}
+
+// src/extensions/beat/sound-rows.ts
+var LEVEL_HINT = "how loud every scene hears the input: set it once at the sound check (a scene's own “audio” is how strongly that scene reacts)";
+var AUTO_HINT = "evens out the loudness of the input: a quiet microphone and a loud desk look alike; the slider then corrects it";
+function levelRow(send) {
+  const slide = () => {
+    value.textContent = decibels(Number(range.value));
+    fillTrack(range);
+    send({ do: "sound", level: Number(range.value) });
+  };
+  const range = html2`<input class="beat-panel__slider" type="range" min="-20" max="40" step="1" title=${LEVEL_HINT} oninput=${slide}>`;
+  const value = html2`<b class="beat-panel__value"></b>`;
+  let evenedOut = false;
+  const toggleAuto = () => {
+    range.blur();
+    send({ do: "sound", autoLevel: !evenedOut });
+  };
+  const auto = html2`<button class="beat-panel__auto-level" title=${AUTO_HINT} onclick=${toggleAuto}>auto</button>`;
+  const heard = heardMeter();
+  const show2 = (beat2) => {
+    evenedOut = beat2.autoLevel;
+    auto.classList.toggle("beat-panel__auto-level--on", evenedOut);
+    value.textContent = decibels(beat2.level);
+    heard.show(beat2);
+    if (document.activeElement === range) return;
+    [range.min, range.max] = evenedOut ? ["-12", "12"] : ["-20", "40"];
+    range.value = String(beat2.level);
+    fillTrack(range);
+  };
+  return { elements: ["level", html2`<span class="beat-panel__level">${range}${auto}</span>`, value, ...heard.elements], show: show2 };
+}
+function heardMeter() {
+  const bar = html2`<i class="beat-panel__meter-bar"></i>`;
+  const meter = html2`<span class="beat-panel__meter">${bar}</span>`;
+  const value = html2`<b class="beat-panel__value"></b>`;
+  const show2 = ({ loudness, autoLevel }) => {
+    bar.style.width = `${loudness ? 100 * (loudness.peak + 60) / 60 : 0}%`;
+    bar.className = classes("beat-panel__meter-bar", loudness && meterColor(loudness));
+    value.textContent = !loudness ? "–" : loudness.clipping ? "too loud" : `${Math.round(loudness.peak)} dB`;
+    meter.title = `how loud the scenes hear the input${autoLevel && loudness ? ` (evened out: ${decibels(loudness.gain)})` : ""}`;
+  };
+  return { elements: [html2`<span>heard</span>`, meter, value], show: show2 };
+}
+function meterColor({ clipping, peak }) {
+  if (clipping) return "beat-panel__meter-bar--clipping";
+  return peak > -3 && "beat-panel__meter-bar--hot";
+}
+function timeRow(send, { name, hint, longest }) {
+  const milliseconds = (seconds) => `${Math.round(seconds * 1e3)} ms`;
+  const slide = () => {
+    const seconds = Math.max(1e-3, longest * Number(range.value) ** 3);
+    value.textContent = milliseconds(seconds);
+    fillTrack(range);
+    send(name === "attack" ? { do: "sound", attack: seconds } : { do: "sound", release: seconds });
+  };
+  const range = html2`<input class="beat-panel__slider" type="range" min="0" max="1" step="0.005" title=${hint} oninput=${slide}>`;
+  const value = html2`<b class="beat-panel__value"></b>`;
+  const show2 = (beat2) => {
+    value.textContent = milliseconds(beat2[name]);
+    if (document.activeElement === range) return;
+    range.value = String(Math.cbrt(beat2[name] / longest));
+    fillTrack(range);
+  };
+  return { elements: [name, range, value], show: show2 };
+}
+
+// src/extensions/beat/beat-panel.ts
+var BANDS2 = ["bass", "mid", "high", "all"];
+var BeatPanel = class {
+  element;
+  #parts;
+  constructor(send) {
+    const tempo = tempoRow(send);
+    const says = textLine("beat-panel__says", tempoInWords);
+    const levels = levelBars();
+    const inputs = inputMenus(send);
+    const level = levelRow(send);
+    const attack = timeRow(send, { name: "attack", hint: "how fast animated values go up", longest: 1 });
+    const release = timeRow(send, { name: "release", hint: "how fast they go down again", longest: 3 });
+    const problem = textLine("beat-panel__problem", soundProblem);
+    this.#parts = [tempo, says, levels, inputs, level, attack, release, problem];
+    this.element = html2`<div class="beat-panel">
+      <h4>Tempo</h4>
+      ${tempo.element}${says.element}
+      <h4>Sound</h4>
+      ${levels.element}
+      <div class="beat-panel__sound">${inputs.elements}${level.elements}${attack.elements}${release.elements}</div>
+      ${problem.element}
+    </div>`;
+  }
+  show(beat2) {
+    for (const part of this.#parts) part.show(beat2);
+  }
+};
+function tempoRow(send) {
+  const typed = () => {
+    if (Number(bpm.value) >= 20) send({ do: "bpm", bpm: Number(bpm.value) });
+    bpm.blur();
+  };
+  const bpm = html2`<input class="beat-panel__bpm" type="number" min="20" max="400" step="any" inputmode="decimal"
+    title="the tempo, beats a minute (a typed one turns auto off)" onchange=${typed}>`;
+  const button2 = (text, hint, command) => html2`<button class="beat-panel__tempo-button" title=${hint} onclick=${() => send(command())}>${text}</button>`;
+  let follows = false;
+  const auto = button2("auto", "the tempo follows the sound", () => ({ do: "autoTempo", on: !follows }));
+  const element = html2`<div class="beat-panel__tempo">
+    ${bpm}
+    ${button2("÷2", "half the tempo", () => ({ do: "scale", scale: "half" }))}
+    ${button2("×2", "twice the tempo", () => ({ do: "scale", scale: "double" }))}
+    ${button2("1 = now", "now is the one (beat 1)", () => ({ do: "resync" }))}
+    ${auto}
+  </div>`;
+  const show2 = (beat2) => {
+    follows = beat2.auto;
+    auto.classList.toggle("beat-panel__tempo-button--on", follows);
+    if (document.activeElement !== bpm) bpm.value = beat2.bpm == null ? "" : beat2.bpm.toFixed(1);
+  };
+  return { element, show: show2 };
+}
+function textLine(name, text) {
+  const element = html2`<div class=${name}></div>`;
+  return { element, show: (beat2) => void (element.textContent = text(beat2)) };
+}
+function levelBars() {
+  const bars = BANDS2.map(() => html2`<i class="beat-panel__band-level"></i>`);
+  const element = html2`<div class="beat-panel__bands">${BANDS2.map((band, k) => html2`<span class="beat-panel__band">${bars[k]}<b class="beat-panel__band-name">${band}</b></span>`)}</div>`;
+  const show2 = (beat2) => bars.forEach((bar, k) => bar.style.height = `${Math.round(beat2.levels[k] * 100)}%`);
+  return { element, show: show2 };
+}
+function inputMenus(send) {
+  const input = html2`<select class="beat-panel__menu" onchange=${() => send({ do: "sound", input: input.value, channels: "" })}></select>`;
+  const channels = html2`<select class="beat-panel__menu" onchange=${() => send({ do: "sound", channels: channels.value })}></select>`;
+  let offered = "";
+  const show2 = (beat2) => {
+    const offers = JSON.stringify([beat2.devices, beat2.input, beat2.channels]);
+    if (offers === offered) return;
+    offered = offers;
+    setOptions(input, inputOptions(beat2), beat2.input);
+    setOptions(channels, channelOptions(beat2), beat2.channels);
+  };
+  return { elements: ["input", input, "channels", channels], show: show2 };
+}
+function setOptions(menu3, options, chosen) {
+  menu3.replaceChildren(...options.map(([value, label]) => html2`<option value=${value}>${label}</option>`));
+  menu3.value = chosen;
+}
+
+// src/extensions/beat/model/beat-clock.ts
+var LIT = 0.6;
+var BeatClock = class {
+  #told = null;
+  /** What the show says at `now` (ms). */
+  tell({ beat: beat2, bpm }, now) {
+    this.#told = beat2 == null || bpm == null ? null : { beat: beat2, bpm, at: now };
+  }
+  /** The beat of the bar (0..3) that is lit at `now` (ms); null: none, between two beats or without a tempo. */
+  litBeat(now) {
+    if (!this.#told) return null;
+    const { beat: beat2, bpm, at } = this.#told;
+    const current = beat2 + (now - at) / 6e4 * bpm;
+    if (current - Math.floor(current) >= LIT) return null;
+    return Math.floor((current % 4 + 4) % 4);
+  }
+};
+
+// src/extensions/beat/beat.ts
+var beat = {
+  id: "beat",
+  activate({ show: show2, window: window3, subscriptions }) {
+    const button2 = beatButton();
+    const panel = new BeatPanel((command) => show2.send(command));
+    const drawPanel = () => {
+      if (panel.element.isConnected) panel.show(show2.state.live.beat);
+    };
+    const open2 = () => {
+      const flyout = window3.openFlyout(button2.element, panel.element);
+      if (!flyout) return;
+      show2.send({ do: "findInputs" });
+      drawPanel();
+      flyout.place();
+    };
+    button2.element.onclick = open2;
+    const tap = html2`<button class="side-button" title="tap along: sets the tempo (from 4 taps on it turns auto off)">TAP</button>`;
+    onPress(tap, () => show2.send({ do: "tap" }));
+    const draw = () => {
+      button2.show(show2.state.live.beat);
+      drawPanel();
+    };
+    subscriptions.push(window3.addTo("topbar", button2.element, 20), window3.addTo("side", tap, 20), show2.onDidChange(["live"], draw), button2);
+    draw();
+  }
+};
+function beatButton() {
+  const levels = html2`<span class="beat-button__levels"><i class="beat-button__level"></i><i class="beat-button__level"></i><i class="beat-button__level"></i></span>`;
+  const dots = Array.from({ length: 4 }, () => html2`<i class="beat-button__dot"></i>`);
+  const tempo = html2`<span class="beat-button__tempo"></span>`;
+  const element = html2`<button class="beat-button opens" title="tempo, sound input, level, attack and release">
+    ${levels}<span class="beat-button__dots">${dots}</span>${tempo}<small class="beat-button__unit">BPM</small>
+  </button>`;
+  const clock = new BeatClock();
+  const show2 = (now) => {
+    clock.tell(now, performance.now());
+    tempo.textContent = now.bpm == null ? "–" : now.bpm.toFixed(1);
+    tempo.classList.toggle("beat-button__tempo--deaf", now.auto && hearsNothing(now));
+    [...levels.children].forEach((bar, k) => bar.style.height = `${Math.round(now.levels[k] * 100)}%`);
+  };
+  let frame = 0;
+  const tick = () => {
+    const lit = clock.litBeat(performance.now());
+    dots.forEach((dot2, k) => dot2.classList.toggle("beat-button__dot--lit", k === lit));
+    frame = requestAnimationFrame(tick);
+  };
+  tick();
+  return { element, show: show2, dispose: () => cancelAnimationFrame(frame) };
+}
+
+// src/hosts/fader/fader.ts
+var CAP = 24;
+var Fader = class {
+  element;
+  /** Under it: which fader of the APC moves it. */
+  number = html2`<span class="fader-number"></span>`;
+  #hardware = html2`<i class="fader__hardware" hidden></i>`;
+  #options;
+  #position = 0;
+  #drag = null;
+  #disabled = false;
+  constructor(options) {
+    this.#options = options;
+    this.element = html2`<div class=${classes("fader", options.look && `fader--${options.look}`)} tabindex="0" role="slider"
+        onpointerdown=${(event) => this.#grab(event)} onpointermove=${(event) => this.#move(event)}
+        onpointerup=${() => this.#letGo()} onpointercancel=${() => this.#letGo()} onkeydown=${(event) => this.#nudge(event)}>
+      <i class="fader__fill"></i>${this.#hardware}<i class="fader__cap"></i>
+    </div>`;
+    this.show(options.value);
+  }
+  /** It is in hand: what the show says does not move it. */
+  get held() {
+    return this.#drag !== null;
+  }
+  show(value) {
+    const { min, max } = this.#options;
+    this.#position = clamp01((value - min) / (max - min)) || 0;
+    this.element.style.setProperty("--p", String(this.#position));
+  }
+  /** It does not move (the beat or the sound does). */
+  setDisabled(disabled) {
+    this.#disabled = disabled;
+    this.element.classList.toggle("fader--off", disabled);
+  }
+  /** Fader `n` of the APC moves it (null: none): where that is until it has picked up the value. */
+  mark(hardware, n) {
+    this.#hardware.hidden = hardware?.hardware == null || hardware.pickedUp;
+    this.#hardware.style.setProperty("--hardware", String(hardware?.hardware ?? 0));
+    this.number.textContent = hardware ? `fader ${n}` : "";
+    this.number.classList.toggle("fader-number--picked-up", !!hardware?.pickedUp);
+  }
+  #moveTo(position) {
+    const { min, max } = this.#options;
+    this.show(min + clamp01(position) * (max - min));
+    this.#options.onValue(min + this.#position * (max - min));
+  }
+  #grab(event) {
+    if (this.#disabled) return;
+    this.element.setPointerCapture(event.pointerId);
+    this.#drag = { y: event.clientY, position: this.#position };
+    this.#options.onHold?.(true);
+  }
+  #move(event) {
+    if (!this.#drag || event.clientY === this.#drag.y) return;
+    this.#moveTo(this.#drag.position + (this.#drag.y - event.clientY) / (this.element.clientHeight - CAP));
+  }
+  #letGo() {
+    if (!this.#drag) return;
+    this.#drag = null;
+    this.#options.onHold?.(false);
+  }
+  /** The arrow keys move it by a hundredth. */
+  #nudge(event) {
+    const step = event.key === "ArrowUp" ? 0.01 : event.key === "ArrowDown" ? -0.01 : 0;
+    if (!step || this.#disabled) return;
+    event.preventDefault();
+    this.#moveTo(this.#position + step);
+  }
+};
+
+// src/extensions/brightness/brightness.ts
+var SEND_EVERY_MS = 50;
+var APC_FADER = 9;
+var brightness = {
+  id: "brightness",
+  activate({ show: show2, window: window3, subscriptions }) {
+    const send = brightnessSender(show2);
+    const value = html2`<span class="control__value"></span>`;
+    const write2 = (level) => {
+      value.textContent = `${Math.round(level * 100)}%`;
+      element.classList.toggle("brightness--dimmed", level < 0.995);
+    };
+    const dragged = (level) => {
+      write2(level);
+      send(level);
+    };
+    const fader = new Fader({ min: 0, max: 1, value: show2.activeMe.brightness, onValue: dragged });
+    const element = html2`<div class="control control--vertical brightness" title="dims everything this ME sends out (not the multiview)">
+      <b class="control__name">bright</b>${value}${fader.element}${fader.number}
+    </div>`;
+    const draw = () => {
+      const { surface } = show2.state.live;
+      fader.mark(surface.device ? surface.faders[APC_FADER - 1] ?? null : null, APC_FADER);
+      if (fader.held) return;
+      fader.show(show2.activeMe.brightness);
+      write2(show2.activeMe.brightness);
+    };
+    subscriptions.push(window3.addTo("desk", element, 90), show2.onDidChange(["show", "live"], draw));
+    draw();
+  }
+};
+function brightnessSender(show2) {
+  let sentAt = 0;
+  let timer;
+  return (level) => {
+    const send = () => {
+      sentAt = Date.now();
+      show2.sendToMe({ do: "brightness", brightness: level });
+    };
+    clearTimeout(timer);
+    const wait = SEND_EVERY_MS - (Date.now() - sentAt);
+    if (wait <= 0) send();
+    else timer = setTimeout(send, wait);
+  };
+}
+
+// src/extensions/colors/model/color-wheel.ts
+var HARMONIES = [
+  [null, "free", "each colour on its own"],
+  ["similar", "similar", "neighbours on the wheel"],
+  ["monochrome", "one hue", "all in the hue of colA"],
+  ["complementary", "opposite", "colB opposite colA"],
+  ["splitComplementary", "split", "colB and colC beside the opposite of colA"],
+  ["triad", "triad", "a third of the wheel apart"]
+];
+var RADIUS = 0.45;
+function hsvOf([red, green, blue]) {
+  const bright = Math.max(red, green, blue);
+  const range = bright - Math.min(red, green, blue);
+  if (range < 1e-6) return { hue: 0, strong: 0, bright };
+  const sixth = bright === red ? ((green - blue) / range + 6) % 6 : bright === green ? (blue - red) / range + 2 : (red - green) / range + 4;
+  return { hue: sixth / 6, strong: range / bright, bright };
+}
+function colorOf({ hue, strong, bright }, alpha) {
+  const channel = (n) => {
+    const k = (n + hue * 6) % 6;
+    return bright - bright * strong * clamp01(Math.min(k, 4 - k));
+  };
+  return [channel(5), channel(3), channel(1), alpha];
+}
+function hsvAfter(before, color) {
+  const next = hsvOf(color);
+  return { hue: next.strong ? next.hue : before.hue, strong: next.bright ? next.strong : before.strong, bright: next.bright };
+}
+function placeOf({ hue, strong }) {
+  const angle = hue * 2 * Math.PI;
+  return { x: 0.5 + RADIUS * strong * Math.sin(angle), y: 0.5 - RADIUS * strong * Math.cos(angle) };
+}
+function hsvAt({ x, y }, before) {
+  const [right, up] = [x - 0.5, 0.5 - y];
+  const hue = (Math.atan2(right, up) / (2 * Math.PI) + 1) % 1;
+  return { hue, strong: Math.min(1, Math.hypot(right, up) / RADIUS), bright: before.bright < 0.02 ? 1 : before.bright };
+}
+function typedHex(text) {
+  const hex = text.trim().replace(/^#?/, "#");
+  return /^#[0-9a-f]{6}$/i.test(hex) ? hex : null;
+}
+function canConnect(colors2) {
+  const roles = colors2.filter(({ label }) => /^(colA|colB|colC|colBg)$/.test(label));
+  return roles.length > 1 && roles.some(({ label }) => label === "colA");
+}
+function isColor(param) {
+  return param.kind === "color";
+}
+
+// src/extensions/colors/color-disc.ts
+var ColorDisc = class {
+  element;
+  #dots;
+  #disabled = false;
+  constructor(colors2, picked, handlers) {
+    this.#dots = new Map(colors2.map((color) => [color.name, dot(color, color.name === picked.name ? null : handlers.onPick)]));
+    this.element = html2`<div class="color-disc">${[...this.#dots.values()]}</div>`;
+    this.#follow(handlers);
+  }
+  /** Puts the dot of the colour `name` where `color` is. */
+  place(name, hsv, color) {
+    const { style } = this.#dots.get(name);
+    const { x, y } = placeOf(hsv);
+    style.left = `${x * 100}%`;
+    style.top = `${y * 100}%`;
+    style.background = toHex(color);
+  }
+  setDisabled(disabled) {
+    this.#disabled = disabled;
+    this.element.classList.toggle("color-disc--off", disabled);
+  }
+  #follow({ onTurn, onHold }) {
+    const disc = this.element;
+    const turn = (event) => {
+      const at = disc.getBoundingClientRect();
+      onTurn({ x: (event.clientX - at.left) / at.width, y: (event.clientY - at.top) / at.height });
+    };
+    disc.onpointerdown = (event) => {
+      if (this.#disabled) return;
+      disc.setPointerCapture(event.pointerId);
+      onHold(true);
+      turn(event);
+    };
+    disc.onpointermove = (event) => {
+      if (disc.hasPointerCapture(event.pointerId)) turn(event);
+    };
+    disc.onpointerup = disc.onpointercancel = () => onHold(false);
+  }
+};
+function dot(color, pick) {
+  const press = (event) => {
+    event.stopPropagation();
+    pick?.(color);
+  };
+  const name = color.label.replace(/^col(?=.)/, "");
+  return html2`<button class=${classes("color-disc__dot", !pick && "color-disc__dot--picked")} title=${color.label} onpointerdown=${press}>${name}</button>`;
+}
+
+// src/extensions/colors/color-picker.ts
+var ColorPicker = class {
+  element;
+  #param;
+  #target;
+  #others;
+  #disc;
+  #bright = html2`<input class="color-picker__input" type="range" min="0" max="1" step="0.005">`;
+  #hex = html2`<input class="color-picker__input color-picker__hex" type="text" maxlength="7" spellcheck="false" autocomplete="off">`;
+  #note = html2`<span class="color-picker__note"></span>`;
+  #moved = html2`<p class="color-picker__moved"></p>`;
+  #harmonies;
+  #now = { hue: 0, strong: 0, bright: 1 };
+  #alpha = 1;
+  /** In hand: what the target says does not move it. */
+  #held = false;
+  /** `pick`: another colour of the scene is wanted instead. */
+  constructor(param, target, pick) {
+    this.#param = param;
+    this.#target = target;
+    const colors2 = target.scene.params.filter(isColor);
+    this.#others = colors2.filter(({ name }) => name !== param.name);
+    this.#disc = new ColorDisc(colors2, param, {
+      onTurn: (place2) => this.#change(hsvAt(place2, this.#now)),
+      onHold: (held) => this.#hold(held),
+      onPick: pick
+    });
+    this.#followInputs();
+    this.#harmonies = target.harmony && canConnect(colors2) ? harmonyButtons(target.harmony) : [];
+    this.element = html2`<div class="color-picker">
+      <h4>${param.label}${this.#note}</h4>
+      <div class="color-picker__row">${this.#disc.element}<div class="color-picker__side">
+        <span>brightness</span>${this.#bright}<span>colour</span>${this.#hex}${this.#moved}
+      </div></div>
+      ${this.#harmonies.length ? html2`<div class="color-picker__together"><h4>Colours together</h4><div class="segmented color-picker__harmonies">${this.#harmonies}</div></div>` : null}
+    </div>`;
+    this.sync();
+  }
+  /** Shows what the target has now; the colour in hand stays. */
+  sync() {
+    const { harmony, movedNote } = this.#target;
+    for (const other of this.#others) {
+      const color2 = this.#colorOf(other);
+      this.#disc.place(other.name, hsvOf(color2), color2);
+    }
+    const isMoved = this.#target.isMoved(this.#param);
+    this.#disc.setDisabled(isMoved);
+    this.#bright.disabled = this.#hex.disabled = isMoved;
+    this.#moved.textContent = isMoved ? movedNote ?? "" : "";
+    this.#note.textContent = harmony?.note?.() ?? "";
+    this.#harmonies.forEach((button2, k) => button2.classList.toggle("segmented__button--chosen", HARMONIES[k][0] === harmony?.now()));
+    if (this.#held) return;
+    const color = this.#colorOf(this.#param);
+    this.#now = hsvAfter(this.#now, color);
+    this.#alpha = color[3] ?? 1;
+    this.#showNow(color);
+  }
+  /** Lets go of what is in hand: it is closed, or shows another colour. */
+  dispose() {
+    this.#hold(false);
+  }
+  #colorOf(param) {
+    const value = this.#target.valueOf(param);
+    return Array.isArray(value) ? value : [0, 0, 0, 1];
+  }
+  #hold(held) {
+    if (held === this.#held) return;
+    this.#held = held;
+    this.#target.hold?.(this.#param, held);
+  }
+  /** Changed by hand: shown and set. */
+  #change(next) {
+    const color = colorOf(next, this.#alpha);
+    this.#now = next;
+    this.#showNow(color);
+    this.#target.set(this.#param, color);
+  }
+  /** Shows the colour `color`, which `#now` is on the wheel. */
+  #showNow(color) {
+    this.#disc.place(this.#param.name, this.#now, color);
+    if (document.activeElement !== this.#hex) this.#hex.value = toHex(color);
+    this.#bright.value = String(this.#now.bright);
+    fillTrack(this.#bright);
+  }
+  #followInputs() {
+    const [bright, hex] = [this.#bright, this.#hex];
+    bright.onpointerdown = () => this.#hold(true);
+    bright.onpointerup = bright.onpointercancel = () => this.#hold(false);
+    bright.oninput = () => this.#change({ ...this.#now, bright: Number(bright.value) });
+    hex.onchange = () => {
+      const typed = typedHex(hex.value);
+      if (typed) this.#change(hsvOf(fromHex(typed)));
+      hex.blur();
+      this.#showNow(colorOf(this.#now, this.#alpha));
+    };
+  }
+};
+function harmonyButtons(harmony) {
+  return HARMONIES.map(([each, label, hint]) => html2`<button class="segmented__button" title=${hint} onclick=${() => harmony.choose(each)}>${label}</button>`);
+}
+
+// src/extensions/colors/colors.ts
+var PARTS = ["show", "controls", "live", "timelines"];
+var colors = {
+  id: "colors",
+  activate({ show: show2, window: window3, controls, subscriptions }) {
+    subscriptions.push(
+      controls.registerColorPicker((param, target, anchor) => {
+        if (isColor(param)) open({ show: show2, window: window3 }, { param, target, anchor });
+      })
+    );
+  }
+};
+function open({ show: show2, window: window3 }, { param, target, anchor }) {
+  const place2 = html2`<div></div>`;
+  let picker = null;
+  const pick = (next) => {
+    picker?.dispose();
+    picker = new ColorPicker(next, target, pick);
+    place2.replaceChildren(picker.element);
+  };
+  pick(param);
+  const flyout = window3.openFlyout(anchor, place2);
+  if (!flyout) return;
+  const follow = () => {
+    if (target.isShown?.() === false || !hasColor(target, param)) flyout.close();
+    else picker?.sync();
+  };
+  const following = Disposable.from(show2.onDidChange(PARTS, follow), target.onDidChange?.(follow) ?? new Disposable(() => {
+  }));
+  flyout.onDidClose(() => {
+    following.dispose();
+    picker?.dispose();
+  });
+}
+function hasColor(target, { name }) {
+  return target.scene.params.some((param) => param.name === name);
+}
+
 // src/hosts/window/flyouts.ts
 var MARGIN = 8;
 var GAP = 6;
@@ -1880,6 +3532,7 @@ var Flyouts = class {
   #open = null;
   constructor() {
     document.addEventListener("pointerdown", (event) => this.#onPress(event.target), true);
+    document.addEventListener("keydown", (event) => this.#onKey(event), true);
   }
   get isOpen() {
     return this.#open !== null;
@@ -1899,19 +3552,28 @@ var Flyouts = class {
     return flyout;
   }
   close() {
-    const open = this.#open;
-    if (!open) return;
+    const open2 = this.#open;
+    if (!open2) return;
     this.#open = null;
-    open.anchor.classList.remove("opens--open");
-    open.flyout.element.remove();
-    open.closed.fire();
+    open2.anchor.classList.remove("opens--open");
+    open2.flyout.element.remove();
+    open2.closed.fire();
   }
   #onPress(target) {
     if (!this.#open) return;
     const { flyout, anchor } = this.#open;
     if (!flyout.element.contains(target) && !anchor.contains(target)) this.close();
   }
+  /** Escape closes it, and does nothing else then. */
+  #onKey(event) {
+    if (!this.#open || event.key !== "Escape" || isField(event.target)) return;
+    event.stopPropagation();
+    this.close();
+  }
 };
+function isField(target) {
+  return target instanceof HTMLElement && ["INPUT", "SELECT", "TEXTAREA"].includes(target.tagName);
+}
 function place(element, at) {
   const { offsetWidth: width, offsetHeight: height } = element;
   const left = at.left < innerWidth / 2 ? at.left : at.right - width;
@@ -1920,25 +3582,6 @@ function place(element, at) {
   const above = at.top - GAP - height;
   const lowest = innerHeight - MARGIN - height;
   element.style.top = `${below <= lowest ? below : above >= MARGIN ? above : Math.max(MARGIN, lowest)}px`;
-}
-
-// src/core/values/values.ts
-function clamp01(x) {
-  return Math.min(1, Math.max(0, x));
-}
-function toHex(color) {
-  const channel = (k) => Math.round(clamp01(color?.[k] ?? 0) * 255).toString(16).padStart(2, "0");
-  return `#${channel(0)}${channel(1)}${channel(2)}`;
-}
-function isLight(color) {
-  return 0.299 * color[0] + 0.587 * color[1] + 0.114 * color[2] > 0.55;
-}
-function percent(x) {
-  return `${Math.round(x * 100)} %`;
-}
-function formatValue(value) {
-  const size = Math.abs(value);
-  return value.toFixed(size >= 100 ? 0 : size >= 10 ? 1 : 2);
 }
 
 // src/hosts/device-storage/device-storage.ts
@@ -2005,22 +3648,22 @@ var LiveScreen = class {
     const fader = item?.querySelector(".fader");
     const box = fader?.parentElement;
     if (!fader || !box) return 0;
-    const head = item.querySelector("[data-desk-head]")?.offsetHeight ?? 0;
-    return head + box.offsetHeight - fader.offsetHeight + LOWEST_FADER + DESK_FRAME;
+    const head2 = item.querySelector("[data-desk-head]")?.offsetHeight ?? 0;
+    return head2 + box.offsetHeight - fader.offsetHeight + LOWEST_FADER + DESK_FRAME;
   }
   #followDivider() {
     const bar = this.#divider;
-    let from = null;
+    let from2 = null;
     bar.onpointerdown = (event) => {
       bar.setPointerCapture(event.pointerId);
-      from = { y: event.clientY, rows: this.#shown, perRow: this.#stretchable() };
+      from2 = { y: event.clientY, rows: this.#shown, perRow: this.#stretchable() };
       bar.classList.add("live__divider--held");
     };
     bar.onpointermove = (event) => {
-      if (from) this.#want(from.rows + (event.clientY - from.y) / from.perRow);
+      if (from2) this.#want(from2.rows + (event.clientY - from2.y) / from2.perRow);
     };
     bar.onpointerup = bar.onpointercancel = () => {
-      from = null;
+      from2 = null;
       bar.classList.remove("live__divider--held");
     };
     bar.ondblclick = () => this.#want(1);
@@ -2041,6 +3684,8 @@ var AppWindow = class {
   #live = new LiveScreen();
   #screens = /* @__PURE__ */ new Map();
   #screenChanged = new EventEmitter();
+  #menuOpened = new EventEmitter();
+  #sign;
   #menu = html2`<div class="menu"></div>`;
   #tabs = html2`<div class="topbar__tabs"></div>`;
   #topbar;
@@ -2052,17 +3697,23 @@ var AppWindow = class {
   /** `screen`: the one shown first. */
   constructor(root, screen) {
     this.#screen = screen;
-    const sign = html2`<button class="topbar__sign opens" aria-label="menu" title="editor, times, windows, log" onclick=${() => this.openFlyout(sign, this.#menu)}>${LOGO()}</button>`;
-    this.#topbar = html2`<header class="topbar">${sign}${this.#tabs}</header>`;
+    this.#sign = html2`<button class="topbar__sign opens" aria-label="menu" title="editor, times, windows, log" onclick=${() => this.openMenu()}>${LOGO()}</button>`;
+    this.#topbar = html2`<header class="topbar">${this.#sign}${this.#tabs}</header>`;
     root.replaceChildren(this.#topbar, this.#body, this.#message, this.#offline);
-    this.registerScreen({ id: LIVE, title: "Live", order: 0, element: this.#live.element });
+    this.registerScreen({ id: LIVE, title: "Live", order: 0, element: this.#live.element, takesShowKeys: true });
     document.addEventListener("focusout", () => scrollTo(0, 0));
   }
   get screen() {
     return this.#screen;
   }
+  /** Whether the keys that play the show mean that on the screen shown now. */
+  get takesShowKeys() {
+    return this.#screens.get(this.#screen)?.screen.takesShowKeys ?? false;
+  }
   /** After another screen is shown. */
   onDidChangeScreen = this.#screenChanged.event;
+  /** After the menu was opened: what is drawn only while it is seen draws itself then. */
+  onDidOpenMenu = this.#menuOpened.event;
   registerScreen(screen) {
     const tab = html2`<button class="topbar__tab" title=${screen.hint ?? null} onclick=${() => this.showScreen(screen.id)}>${screen.title}</button>`;
     this.#screens.set(screen.id, { screen, tab });
@@ -2094,6 +3745,13 @@ var AppWindow = class {
   openFlyout(anchor, content) {
     return this.#flyouts.open(anchor, content);
   }
+  /** The menu (Laterna's sign); open already, it closes. */
+  openMenu() {
+    const flyout = this.openFlyout(this.#sign, this.#menu);
+    if (!flyout) return;
+    this.#menuOpened.fire();
+    flyout.place();
+  }
   /** Whether one is open. */
   get hasFlyout() {
     return this.#flyouts.isOpen;
@@ -2120,10 +3778,10 @@ var AppWindow = class {
   }
   #drawScreens() {
     for (const [id, { screen, tab }] of this.#screens) {
-      const shown = id === this.#screen;
-      screen.element.hidden = !shown;
-      tab.classList.toggle("topbar__tab--shown", shown);
-      tab.setAttribute("aria-pressed", String(shown));
+      const shown2 = id === this.#screen;
+      screen.element.hidden = !shown2;
+      tab.classList.toggle("topbar__tab--shown", shown2);
+      tab.setAttribute("aria-pressed", String(shown2));
     }
   }
 };
@@ -2149,9 +3807,9 @@ var BankScroller = class {
   /** the operator swiped it, and it has not come to rest */
   #swiped = false;
   /** `element` has a child per bank, `head` a button per bank. */
-  constructor(element, head, show2) {
+  constructor(element, head2, show2) {
     this.#element = element;
-    this.#head = head;
+    this.#head = head2;
     this.#show = show2;
     for (const type of ["touchstart", "touchmove", "touchend", "touchcancel"]) element.addEventListener(type, (event) => this.#onTouch(event), { passive: true });
     element.addEventListener("wheel", (event) => this.#onWheel(event), { passive: true });
@@ -2193,7 +3851,7 @@ var BankScroller = class {
     return Math.min(this.#element.children.length - 1, Math.max(0, at));
   }
   #light(bank) {
-    this.#head.querySelectorAll(".bank-button").forEach((button, k) => button.classList.toggle("bank-button--shown", k === bank));
+    this.#head.querySelectorAll(".bank-button").forEach((button2, k) => button2.classList.toggle("bank-button--shown", k === bank));
   }
   #onTouch(event) {
     this.#touched = event.touches.length > 0;
@@ -2293,7 +3951,6 @@ function selectPressed(show2, id) {
 var DSK_ROW = "calc(48px * var(--rows, 1))";
 var SCENE_ROW = "calc(76px * var(--rows, 1))";
 var GAP_ROW = "4px";
-var COLUMN = 78;
 var GridView = class {
   #show;
   #labels = html2`<div class="grid__labels"></div>`;
@@ -2310,7 +3967,7 @@ var GridView = class {
     const banks = banksOf(state, activeMe);
     const count = columnCount(state, activeMe);
     document.documentElement.style.setProperty("--columns", String(count));
-    const columns = { gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))`, minWidth: `${count * COLUMN - 6}px` };
+    const columns = { gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))` };
     const heights = ["42px", ...lines(activeMe).map((line) => line === null ? GAP_ROW : isDskRow(line) ? DSK_ROW : SCENE_ROW)].join(" ");
     this.#labels.style.gridTemplateRows = `34px 5px ${heights}`;
     morphChildren(this.#labels, labels(activeMe));
@@ -2375,42 +4032,42 @@ function frameMs(cost) {
 // src/extensions/grid/tally.ts
 function showTally(grid2, show2) {
   const me = show2.activeMe;
-  for (const button of grid2.querySelectorAll(".sel-button")) showSel(button, show2, me);
-  for (const button of grid2.querySelectorAll(".scene-button")) {
-    const { id, row } = button.dataset;
-    if (row === "pgm") button.classList.toggle("scene-button--on", id === me.program?.scene);
+  for (const button2 of grid2.querySelectorAll(".sel-button")) showSel(button2, show2, me);
+  for (const button2 of grid2.querySelectorAll(".scene-button")) {
+    const { id, row } = button2.dataset;
+    if (row === "pgm") button2.classList.toggle("scene-button--on", id === me.program?.scene);
     else if (row === "pvw") {
-      button.classList.toggle("scene-button--on", id === me.preview?.scene);
-      button.classList.toggle("scene-button--mixing", me.transitionPosition != null);
-    } else showDsk(button, me, dskIndex(row));
+      button2.classList.toggle("scene-button--on", id === me.preview?.scene);
+      button2.classList.toggle("scene-button--mixing", me.transitionPosition != null);
+    } else showDsk(button2, me, dskIndex(row));
   }
 }
-function showSel(button, { state }, me) {
-  const id = button.dataset.id;
-  button.classList.toggle("sel-button--on", id === state.show.selected);
+function showSel(button2, { state }, me) {
+  const id = button2.dataset.id;
+  button2.classList.toggle("sel-button--on", id === state.show.selected);
   const cost = costOn(me, state.live.scenes[id]?.cost, sceneById(state, id)?.look.frameRateCap);
-  showCost(button, cost ?? { share: 0, short: "", inWords: "" });
+  showCost(button2, cost ?? { share: 0, short: "", inWords: "" });
 }
-function showCost(button, { share, short, inWords }) {
-  const text = button.querySelector(".sel-button__cost");
-  const bar = button.querySelector(".sel-button__share");
+function showCost(button2, { share, short, inWords: inWords2 }) {
+  const text = button2.querySelector(".sel-button__cost");
+  const bar = button2.querySelector(".sel-button__share");
   text.textContent = short;
-  text.title = inWords;
+  text.title = inWords2;
   bar.style.setProperty("--share", String(Math.min(1, share)));
   bar.classList.toggle("sel-button__share--warm", share > 0.4 && share <= 0.75);
   bar.classList.toggle("sel-button__share--hot", share > 0.75);
 }
-function showDsk(button, me, index) {
+function showDsk(button2, me, index) {
   const dsk = me.dsks[index];
-  const current = dsk?.source === button.dataset.id && (dsk.tie || dsk.onAir || dsk.level > 0);
+  const current = dsk?.source === button2.dataset.id && (dsk.tie || dsk.onAir || dsk.level > 0);
   const onAir = current && dsk.level > 0;
-  button.classList.toggle("scene-button--on", current);
-  button.classList.toggle("scene-button--air", onAir);
-  button.classList.toggle("scene-button--armed", current && dsk.tie);
-  if (current) writeHalves(button, { armed: dsk.tie, onAir });
+  button2.classList.toggle("scene-button--on", current);
+  button2.classList.toggle("scene-button--air", onAir);
+  button2.classList.toggle("scene-button--armed", current && dsk.tie);
+  if (current) writeHalves(button2, { armed: dsk.tie, onAir });
 }
-function writeHalves(button, { armed: armed2, onAir }) {
-  const [secondary, primary] = button.querySelectorAll(".scene-button__half");
+function writeHalves(button2, { armed: armed2, onAir }) {
+  const [secondary, primary] = button2.querySelectorAll(".scene-button__half");
   write(secondary, armed2 ? "✕ disarm" : "off with take", armed2 ? "✕" : "take");
   write(primary, onAir ? "OFF" : "TO PGM", onAir ? "OFF" : "PGM");
 }
@@ -2422,33 +4079,33 @@ function write(half, text, short) {
 // src/extensions/grid/grid.ts
 var grid = {
   id: "grid",
-  activate({ show: show2, window: window2, actions, subscriptions }) {
+  activate({ show: show2, window: window3, actions, subscriptions }) {
     const view = new GridView(show2);
     let builtFrom = "";
     const draw = () => {
-      const from = whatItIsBuiltFrom(show2);
-      if (from !== builtFrom) {
-        builtFrom = from;
+      const from2 = whatItIsBuiltFrom(show2);
+      if (from2 !== builtFrom) {
+        builtFrom = from2;
         view.build();
-        window2.fitRows();
+        window3.fitRows();
       }
       showTally(view.element, show2);
       view.banks.follow();
     };
     subscriptions.push(
-      window2.addTo("grid", view.element, 0),
+      window3.addTo("grid", view.element, 0),
       show2.onDidChange(["show", "live"], draw),
-      window2.onDidChangeScreen(draw),
+      window3.onDidChangeScreen(draw),
       actions.register("grid.cueNumber", (n) => cueNumber(show2, n, "cue")),
       actions.register("grid.takeNumber", (n) => cueNumber(show2, n, "program")),
       actions.register("grid.nextBank", (by) => showBank(show2, show2.activeMe.bank + by)),
-      ...keys({ window: window2, actions })
+      ...keys({ window: window3, actions })
     );
     draw();
   }
 };
-function keys({ window: window2, actions }) {
-  const when = () => window2.screen === LIVE || window2.screen === "edit";
+function keys({ window: window3, actions }) {
+  const when = () => window3.screen === LIVE || window3.screen === "edit";
   const numbers = Array.from({ length: 9 }, (_, i) => i + 1);
   return [
     ...numbers.map((n) => actions.registerKey({ key: `${n}`, action: "grid.cueNumber", args: [n], when })),
@@ -2470,8 +4127,4169 @@ function whatItIsBuiltFrom({ state, activeMe }) {
   return sortedJson([state.show.activeMe, activeMe.dsks.length, state.show.arrangement, state.show.groups, scenes]);
 }
 
+// src/extensions/health/sparkline.ts
+function sparkline({ title, hint, marks, value, note }) {
+  return html2`<div class="sparkline" title=${hint}>
+    <span class="sparkline__title">${title}</span>
+    <svg class="sparkline__marks" viewBox="0 0 240 30">${marks}</svg>
+    <span class="sparkline__value">${value}<small class="sparkline__note">${note}</small></span>
+  </div>`;
+}
+function withTip(mark, tip) {
+  mark.append(svg2`<title>${tip}</title>`);
+  return mark;
+}
+function secondsAgo(seconds) {
+  return seconds ? `${seconds} s ago` : "now";
+}
+
+// src/extensions/health/dropped-frames.ts
+var FEW = "#e8c547";
+var MANY = "#ff6a60";
+var HINT = "a dropped frame: the display had no new picture, the one before it stayed for one more. Smooth: none in the last 10 seconds";
+function droppedFrames(me) {
+  const { recent, dropped, paceMs } = me.health;
+  const full = Math.max(1, 200 / (paceMs || 20));
+  const bars = recent.flatMap((drops, i) => {
+    if (!drops) return [];
+    const height = Math.max(6, Math.min(1, drops / full) * 28);
+    const bar = svg2`<rect x=${i * 4} width="3" y=${30 - height} height=${height} rx="1" fill=${drops < full / 2 ? FEW : MANY} />`;
+    return [withTip(bar, `${secondsAgo(59 - i)}: ${drops} dropped`)];
+  });
+  return sparkline({
+    title: "Dropped frames · last minute",
+    hint: HINT,
+    marks: [svg2`<line x1="0" x2="240" y1="29" y2="29" stroke="#3a3a3a" />`, ...bars],
+    value: verdict(me),
+    note: dropped ? `${dropped} dropped` : "none dropped"
+  });
+}
+function verdict({ error, health: health2, displayFit }) {
+  if (error) return "✕ stopped";
+  if (health2.smooth) return "✓ smooth";
+  const droppedLately = health2.recent.slice(-10).some((drops) => drops > 0);
+  return displayFit?.fit === "uneven" && !droppedLately ? "✕ uneven" : "✕ stutters";
+}
+
+// src/extensions/health/model/load-history.ts
+var SECONDS = 60;
+var GAP2 = 4;
+var LoadHistory = class {
+  #byMe = /* @__PURE__ */ new Map();
+  /** Records the load of `me` in `second`, once. */
+  record(me, second) {
+    const past = this.lastMinute(me.name, second);
+    const { headroom, load } = me.health;
+    if (headroom != null && past.at(-1)?.second !== second) {
+      const { air, preview } = me.gpuParts;
+      past.push({ second, used: 1 - headroom, gpu: [air, preview, Math.max(0, (load?.gpu ?? 0) - air - preview)] });
+    }
+    this.#byMe.set(me.name, past);
+  }
+  /** The seconds of the last minute that were recorded, the oldest first. */
+  lastMinute(me, now) {
+    return (this.#byMe.get(me) ?? []).filter(({ second }) => now - second < SECONDS);
+  }
+};
+function recentMean(past) {
+  const last = past.slice(-5);
+  if (!last.length) return null;
+  const mean = (of) => last.reduce((sum, second) => sum + of(second), 0) / last.length;
+  return { used: mean((second) => second.used), gpu: [mean(({ gpu }) => gpu[0]), mean(({ gpu }) => gpu[1]), mean(({ gpu }) => gpu[2])] };
+}
+function beyondGpu(past) {
+  const stretches = [];
+  for (const each of past) {
+    const gpu = each.gpu.reduce((sum, part) => sum + part, 0);
+    if (each.used <= gpu + 0.02) continue;
+    const before = stretches.at(-1)?.at(-1);
+    if (before && each.second - before.second < GAP2) stretches.at(-1).push(each);
+    else stretches.push([each]);
+  }
+  return stretches;
+}
+
+// src/extensions/health/load-chart.ts
+var GPU_PARTS = [
+  { color: "#d63a2e", name: "on air", short: "PGM" },
+  { color: "#3fa34d", name: "preview", short: "PVW" },
+  { color: "#8a8a8a", name: "mixer and the rest", short: "rest" }
+];
+var TOP = 2;
+var BOTTOM = 28;
+var HINT2 = "how much of a frame's time is used; at the dashed line (100 %) frames drop. Red: the patches on air, green: preview, grey: the mixer and the rest (all GPU); a white line: the CPU, where it is the limit. With little to do the Mac slows its GPU down, so a light patch can show 30 % too";
+function loadChart(me, past, now) {
+  const line = cpuLine(past, now);
+  const { value, note } = inWords(me, past);
+  return sparkline({
+    title: "Load · last minute",
+    hint: HINT2 + partsInWords(me.health.load),
+    marks: [svg2`<line x1="0" x2="240" y1=${TOP} y2=${TOP} stroke="#5a5a5a" stroke-dasharray="2 3" />`, ...past.flatMap((second) => gpuBars(second, now)), ...line ? [line] : []],
+    value,
+    note
+  });
+}
+function xOf(second, now) {
+  return 238 - (now - second) * 4;
+}
+function gpuBars({ second, gpu }, now) {
+  let top = BOTTOM;
+  return gpu.flatMap((part, k) => {
+    const height = Math.min(part * (BOTTOM - TOP), top - TOP);
+    if (height <= 0) return [];
+    top -= height;
+    const bar = svg2`<rect x=${xOf(second, now) - 2} width="4" y=${top.toFixed(1)} height=${height.toFixed(1)} fill=${GPU_PARTS[k].color} />`;
+    return [withTip(bar, `${secondsAgo(now - second)}: ${GPU_PARTS[k].name} ${percent(part)}`)];
+  });
+}
+function cpuLine(past, now) {
+  const point = ({ second, used }) => `${xOf(second, now)} ${(BOTTOM - Math.min(1, used) * (BOTTOM - TOP)).toFixed(1)}`;
+  const path = beyondGpu(past).map((stretch) => `M${stretch.map(point).join("L")}`).join("");
+  return path ? svg2`<path d=${path} fill="none" stroke="#e6e6e6" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" />` : null;
+}
+function inWords({ health: { headroom, limit }, program }, past) {
+  const mean = recentMean(past);
+  if (headroom == null || !mean) return { value: "–", note: program ? "measuring" : "nothing on air" };
+  const value = `${mean.used >= 0.9 ? "⚠ " : ""}${percent(mean.used)}`;
+  if (limit !== "GPU") return { value, note: limit ? `limit: ${limit}` : "" };
+  return { value, note: GPU_PARTS.map(({ color, short }, k) => html2`<span><span style=${{ color }}>■</span>${short} ${Math.round(mean.gpu[k] * 100)} </span>`) };
+}
+function partsInWords(load) {
+  if (!load) return "";
+  const gpu = load.gpu == null ? "not measured" : `${percent(load.gpu)} (all patches and MEs)`;
+  const waiting = percent(Math.max(0, load.patch - load.patchWork));
+  return `
+
+GPU ${gpu}
+patch ${percent(load.patch)} (computing ${percent(load.patchWork)}, waiting ${waiting})
+mixer CPU ${percent(load.mixer)}`;
+}
+
+// src/extensions/health/health.ts
+var health = {
+  id: "health",
+  activate({ show: show2, window: window3, subscriptions }) {
+    const element = html2`<div class="health"></div>`;
+    const loads = new LoadHistory();
+    const thisSecond = () => Math.floor(Date.now() / 1e3);
+    const draw = () => {
+      const now = thisSecond();
+      element.replaceChildren(...show2.state.live.mes.map((me) => meHealth(show2.state, me, { loads, now })));
+    };
+    const record = () => {
+      for (const me of show2.state.live.mes) loads.record(me, thisSecond());
+      if (element.isConnected) draw();
+    };
+    subscriptions.push(window3.addTo("menu", element, 60), show2.onDidChange(["live"], record), window3.onDidOpenMenu(draw));
+    record();
+  }
+};
+function meHealth(state, me, { loads, now }) {
+  const why = reasons(state, me);
+  return fragment`
+    <h4>${me.name} · ${me.size[0]}×${me.size[1]} · ${me.measuredFps.toFixed(0)} fps</h4>
+    <div class="health__me">
+      ${droppedFrames(me)}
+      ${loadChart(me, loads.lastMinute(me.name, now), now)}
+      <span class="health__why" title=${why.join("\n")}>${why.join(" · ") || " "}</span>
+    </div>
+  `;
+}
+function reasons(state, { displayFit, health: { paceMs, cause }, program }) {
+  const cap = sceneById(state, program?.scene)?.look.frameRateCap;
+  return [
+    ...displayFit?.fit === "uneven" ? [`uneven motion: the display refreshes at ${Math.round(displayFit.hz)} Hz, this ME sends ${Math.round(1e3 / paceMs)} frames a second`] : [],
+    ...program && cap ? [`${nameOf(state, program.scene)} is set to ${cap.fps} renders a second`] : [],
+    ...cause ? [`last drop: ${cause}`] : []
+  ];
+}
+
+// src/extensions/images/image-control.ts
+function imageControl(param, target, { extras, onError }) {
+  const text = html2`<span class="control__value"></span>`;
+  const { scene } = target;
+  const choose = (choice2) => {
+    if (target.isMoved(param)) return;
+    show2(choice2);
+    target.set(param, choice2);
+  };
+  const thumbnails = (scene.images ?? []).map((choice2) => ({ choice: choice2, button: thumbnail(scene.id, choice2, () => choose(choice2)) }));
+  const show2 = (chosen) => {
+    text.textContent = shortName(String(chosen ?? ""));
+    for (const { choice: choice2, button: button2 } of thumbnails) button2.classList.toggle("image-choice--chosen", choice2 === chosen);
+  };
+  const element = html2`<div class="control control--wide image-control" data-param=${param.name}>
+    <div class="control__head"><b class="control__name">${param.label}</b>${text}${extras}</div>
+    <div class="image-control__choices">${thumbnails.map(({ button: button2 }) => button2)}${uploadButton(choose, onError)}</div>
+  </div>`;
+  return { element, param, fader: null, sync: () => show2(target.valueOf(param)) };
+}
+function thumbnail(scene, choice2, choose) {
+  const address = `/api/image?id=${encodeURIComponent(scene)}&f=${encodeURIComponent(choice2)}`;
+  return html2`<button class="image-choice" title=${choice2} onclick=${choose}>
+    <img class="image-choice__picture" loading="lazy" src=${address}><span class="image-choice__name">${shortName(choice2)}</span>
+  </button>`;
+}
+function uploadButton(choose, onError) {
+  const label = html2`<span>＋ upload</span>`;
+  const picked = async (event) => {
+    const input = event.target;
+    const file = input.files?.[0];
+    if (!file) return;
+    label.textContent = "uploading…";
+    try {
+      choose(await upload(file));
+    } catch (error) {
+      onError(`upload: ${error instanceof Error ? error.message : error}`);
+    }
+    label.textContent = "＋ upload";
+    input.value = "";
+  };
+  return html2`<label class="image-choice image-choice--upload">${label}<input type="file" accept="image/png,image/jpeg,image/webp" onchange=${picked} hidden></label>`;
+}
+async function upload(file) {
+  const response = await fetch(`/api/upload?name=${encodeURIComponent(file.name)}`, { method: "POST", body: file });
+  const reply = await response.json();
+  if (!reply.ok || reply.value == null) throw new Error(reply.error ?? "the show did not take it");
+  return reply.value;
+}
+function shortName(choice2) {
+  return choice2.replace(/^show:images\//, "");
+}
+
+// src/extensions/images/images.ts
+var images = {
+  id: "images",
+  activate({ window: window3, controls, subscriptions }) {
+    const onError = (message) => window3.showMessage(message);
+    subscriptions.push(controls.registerKind("image", (param, target, extras) => imageControl(param, target, { extras, onError })));
+  }
+};
+
+// src/extensions/mes/me-card.ts
+function meCard(state, me, options) {
+  const mixing = me.transitionPosition;
+  return html2`<div class=${classes("me-card", options.isActive && "me-card--active")}>
+    <button class="me-card__choose" onclick=${options.choose}>
+      <span class="me-card__name">${me.name}</span>
+      ${onBus(state, "program", mixing == null ? "PGM" : percent(mixing).replace(" ", ""), me.program)}
+      ${onBus(state, mixing == null ? "preview" : "program", "PVW", me.preview)}
+      ${me.dsks.map((dsk, n) => dsk.level > 0 ? tag("program", `DSK ${n + 1}`) : null)}
+      ${me.automix ? tag("runs", "AUTOMIX") : null}
+      ${me.loading.length ? tag("loads", "loading") : null}
+    </button>
+    ${healthButton(me, options.showHealth)}
+  </div>`;
+}
+function tag(look, text) {
+  return html2`<span class=${`me-card__tag me-card__tag--${look}`}>${text}</span>`;
+}
+function onBus(state, look, label, bus) {
+  return html2`<span class="me-card__bus">${tag(look, label)}${` ${bus ? nameOf(state, bus.scene) : "black"}`}</span>`;
+}
+function healthButton({ health: health2 }, open2) {
+  const load = health2.headroom == null ? "–" : percent(1 - health2.headroom);
+  const look = !health2.smooth ? "me-card__health--bad" : health2.dropped > 0 && "me-card__health--dropped";
+  return html2`<button class=${classes("me-card__health", look)} title="dropped frames in the last minute (red: it stutters now) · load. Tap: the last minute" onclick=${open2}>
+    <b class="me-card__drops">${health2.dropped} dropped</b>${` · ${load}`}
+  </button>`;
+}
+
+// src/extensions/mes/mes.ts
+var mes = {
+  id: "mes",
+  activate({ show: show2, window: window3, actions, subscriptions }) {
+    const name = html2`<span></span>`;
+    const cards = html2`<div class="me-cards"></div>`;
+    const buttons2 = html2`<div class="me-buttons__list"></div>`;
+    const activate = (me) => show2.send({ do: "activeMe", me });
+    const drawCards = () => {
+      const { live, show: { activeMe } } = show2.state;
+      morphChildren(cards, live.mes.map((me, i) => meCard(show2.state, me, {
+        isActive: i === activeMe,
+        choose: () => {
+          activate(i);
+          window3.closeFlyout();
+        },
+        showHealth: () => window3.openMenu()
+      })));
+    };
+    const open2 = () => {
+      drawCards();
+      window3.openFlyout(opener, cards);
+    };
+    const hint = "the MEs: what is on air and next, how they play; a tap makes one the active one";
+    const opener = html2`<button class="me-opener opens" title=${hint} onclick=${open2}><small class="me-opener__label">ME</small>${name}</button>`;
+    let drawnFrom = "";
+    const drawButtons = () => {
+      const { live, show: { activeMe } } = show2.state;
+      const from2 = JSON.stringify([activeMe, live.mes.map((me) => me.name)]);
+      if (from2 === drawnFrom) return;
+      drawnFrom = from2;
+      name.textContent = show2.activeMe.name;
+      morphChildren(buttons2, live.mes.map((me, i) => html2`<button class=${classes("me-buttons__button", i === activeMe && "me-buttons__button--active")} title=${me.name} onclick=${() => activate(i)}>${me.name}</button>`));
+    };
+    const draw = () => {
+      drawButtons();
+      if (cards.isConnected) drawCards();
+    };
+    subscriptions.push(
+      window3.addTo("topbar", opener, 10),
+      window3.addTo("side", html2`<div class="me-buttons"><span class="me-buttons__label">ME</span>${buttons2}</div>`, 10),
+      show2.onDidChange(["show", "live"], draw),
+      actions.register("mes.next", () => activate((show2.state.show.activeMe + 1) % show2.state.live.mes.length)),
+      actions.registerKey({ key: "tab", action: "mes.next", when: () => window3.takesShowKeys })
+    );
+    draw();
+  }
+};
+
+// src/extensions/routing/model/outputs/decklink.ts
+var SIGNALS = {
+  fill: "Fill (picture)",
+  key: "Key (alpha as grey)",
+  fillkey: "Fill + Key (2 connectors)",
+  internal: "Card keys it over its input"
+};
+function parseDeckLink(text) {
+  const [device, ...rest] = text.split(":");
+  const spec = { device, mode: "1080p50", signal: "fill", psf: false };
+  for (const part of rest) {
+    if (SIGNALS[part]) spec.signal = part;
+    else if (part === "psf") spec.psf = true;
+    else if (part) spec.mode = part;
+  }
+  return spec;
+}
+function deckLinkText({ device, mode, signal, psf }) {
+  return [device, mode, signal].join(":") + (psf ? ":psf" : "");
+}
+function modeRate(mode) {
+  const parts = mode.match(/^\d+([ip])([\d.]+)$/);
+  if (!parts) return null;
+  const fieldsPerFrame = parts[1] === "i" ? 2 : 1;
+  return Number(parts[2]) / fieldsPerFrame;
+}
+function connectorsOf({ signal }) {
+  switch (signal) {
+    case "fillkey":
+      return [{ text: "SDI A: FILL", carries: "fill" }, { text: "SDI B: KEY", carries: "key" }];
+    case "key":
+      return [{ text: "SDI: KEY (alpha)", carries: "key" }];
+    case "internal":
+      return [{ text: "SDI: KEYED OVER INPUT", carries: "fill" }];
+    default:
+      return [{ text: "SDI: FILL", carries: "fill" }];
+  }
+}
+function deckLinkNotes(route, info, showRate) {
+  const { mode, signal } = parseDeckLink(route.decklink ?? "");
+  const notes = signalNotes(signal, route.feed).map((text) => ({ text, wrong: false }));
+  const rate = modeRate(mode);
+  const expected = ownFrameRate(info, route.me) ?? showRate;
+  if (rate !== null && rate !== expected) notes.push({ text: `runs at ${rate} fps, and ${route.me} with it; the show is at ${expected}`, wrong: false });
+  const me = info.mes.find(({ name }) => name === route.me);
+  if (me && !fitsHeight(mode, me.size[1])) notes.push({ text: `the mode may not fit: ${me.name} is ${me.size[0]}×${me.size[1]}`, wrong: true });
+  return notes;
+}
+function signalNotes(signal, feed) {
+  const hasBackground = feed === "program" || feed === "clean";
+  if (signal !== "fill" && hasBackground) return ["a key signal carries the feed's alpha: with program / clean that is solid where the background is"];
+  if (signal === "fill" && !hasBackground) return ["a key feed as fill only: the keys show on black (use Fill + Key for a keyer)"];
+  return [];
+}
+function fitsHeight(mode, height) {
+  return new RegExp(`^${height}[pi]`).test(mode);
+}
+function ownFrameRate(info, me) {
+  return info.show?.mes.find(({ name }) => name === me)?.frameRate ?? null;
+}
+
+// src/extensions/routing/model/outputs/feeds.ts
+var MOST_DSKS = 8;
+function feedsOf(dsks2) {
+  const dskFeeds = Array.from({ length: dsks2 }, (_, k) => ({
+    id: `dsk${k + 1}`,
+    label: `DSK ${k + 1}`,
+    description: `DSK ${k + 1} alone, on transparent`,
+    layers: [k % 2 ? "key2" : "key1"]
+  }));
+  return [
+    { id: "program", label: "PROGRAM", description: "everything on air", layers: ["background", "key1", "key2"] },
+    { id: "clean", label: "CLEAN", description: "without the DSKs", layers: ["background"] },
+    ...dskFeeds,
+    { id: "dsks", label: "DSKS", description: dsks2 === 2 ? "both DSKs, on transparent" : "all DSKs, on transparent", layers: ["key1", "key2"] }
+  ];
+}
+function feedLabel(feed) {
+  return feedsOf(MOST_DSKS).find(({ id }) => id === feed)?.label ?? feed;
+}
+
+// src/extensions/routing/model/outputs/output.ts
+var MULTIVIEW = { me: "", feed: "program", multiview: true };
+function sourceKey({ me, feed, multiview }) {
+  return multiview ? "multiview" : `${me}/${feed}`;
+}
+function outputKey(route) {
+  if (route.window) return route.multiview ? "multiview" : `window:${route.me}`;
+  if (route.decklink !== void 0) return `decklink:${route.decklink.split(":")[0]}`;
+  return `syphon:${route.syphon}`;
+}
+function isFloating(route) {
+  return !!route.window && (route.display === null || route.display === void 0);
+}
+
+// src/extensions/routing/model/outputs/names.ts
+function titleOf(route, info) {
+  const own = ownTitle(route, info);
+  return route.name ? { icon: own.icon, name: route.name, what: `${own.name} · ${own.what}` } : own;
+}
+function ownTitle(route, info) {
+  if (route.window) {
+    const shows2 = route.multiview ? "Multiview" : route.me;
+    if (isFloating(route)) return { icon: "WIN", name: `Floating window ${shows2}`, what: "a window on the main display" };
+    return { icon: "HDMI", name: `HDMI ${shows2}`, what: displayName(route.display, info) };
+  }
+  if (route.decklink !== void 0) {
+    const { device } = parseDeckLink(route.decklink);
+    return { icon: "SDI", name: `DeckLink ${device}`, what: info.devices.find(({ id }) => id === device)?.name ?? `device ${device} (not found now)` };
+  }
+  return { icon: "SY", name: `Syphon “${route.syphon}”`, what: "for other apps on this Mac" };
+}
+function displayName(display, info) {
+  return info.displays[display] ?? `display ${display} (not connected now)`;
+}
+function sourceName({ me, feed, multiview }, between2 = " ") {
+  return multiview ? "Multiview" : `${me}${between2}${feedLabel(feed)}`;
+}
+
+// src/extensions/routing/model/plan/plan.ts
+function findOutput(plan, key) {
+  return plan.routes.find((route) => outputKey(route) === key);
+}
+function addOutput(plan, route) {
+  return { ...plan, routes: [...plan.routes, route] };
+}
+function changeOutput(plan, key, change) {
+  return { ...plan, routes: plan.routes.map((route) => outputKey(route) === key ? { ...route, ...change } : route) };
+}
+function removeOutput(plan, key) {
+  return { ...plan, routes: plan.routes.filter((route) => outputKey(route) !== key) };
+}
+function sameRoute(a, b) {
+  return sameJson(a, b);
+}
+function withFrameRate(plan, rate, info) {
+  return { frameRate: rate, routes: plan.routes.map((route) => atRate(route, rate, info)) };
+}
+function atRate(route, rate, info) {
+  if (route.decklink === void 0 || ownFrameRate(info, route.me)) return route;
+  const spec = parseDeckLink(route.decklink);
+  const size = spec.mode.match(/^(\d+p)[\d.]+$/)?.[1];
+  const modes = info.devices.find(({ id }) => id === spec.device)?.modes ?? [];
+  const mode = size && modes.find((each) => each === size + rate);
+  return mode ? { ...route, decklink: deckLinkText({ ...spec, mode }) } : route;
+}
+function whyNot(plan, output, source) {
+  if (!output.window) return source.multiview ? "the multiview goes to a display or a floating window, not to DeckLink or Syphon" : null;
+  const key = outputKey({ ...output, ...from(source) });
+  if (key === outputKey(output) || !findOutput(plan, key)) return null;
+  return source.multiview ? "the multiview has an output already (one display or floating window)" : `${source.me} has an HDMI output or a floating window already (one per ME)`;
+}
+function from({ me, feed, multiview }) {
+  return { me, feed, multiview: multiview || void 0 };
+}
+function sourceWithoutWindow(plan, info) {
+  const programs = info.mes.map(({ name }) => ({ me: name, feed: "program" }));
+  return [...programs, MULTIVIEW].find((source) => !findOutput(plan, outputKey({ window: true, ...source })));
+}
+function freeDisplays(plan, info, key) {
+  const taken = plan.routes.filter((route) => route.window && route.open && outputKey(route) !== key).map(({ display }) => display);
+  return info.displays.map((_, display) => display).filter((display) => !taken.includes(display));
+}
+function freeSyphonName({ routes }) {
+  let name = "Laterna";
+  for (let k = 2; routes.some(({ syphon }) => syphon === name); k++) name = `Laterna ${k}`;
+  return name;
+}
+
+// src/extensions/routing/model/plan/changes.ts
+function changesOf(applied2, draft, info) {
+  const frameRate2 = draft.frameRate === applied2.frameRate ? [] : [`show: ${applied2.frameRate} → ${draft.frameRate} fps`];
+  const changed = draft.routes.flatMap((route) => outputChanges(findOutput(applied2, outputKey(route)), route, info));
+  const removed = applied2.routes.filter((route) => !findOutput(draft, outputKey(route))).map((route) => `${titleOf(route, info).name}: removed (stops sending)`);
+  const restarts = restartedDeckLinks(applied2, draft, info).map((me) => `the DeckLink outputs of ${me} restart: black for about a second`);
+  return [...frameRate2, ...changed, ...removed, ...restarts];
+}
+function restartedDeckLinks(applied2, draft, info) {
+  const deckLinksOf = ({ routes }, me) => routes.filter((route) => route.me === me && route.open && route.decklink !== void 0).map(({ decklink }) => decklink).sort().join("|");
+  return info.mes.map(({ name }) => name).filter((me) => deckLinksOf(applied2, me) !== "" && deckLinksOf(applied2, me) !== deckLinksOf(draft, me));
+}
+function outputChanges(was, route, info) {
+  const { name } = titleOf(route, info);
+  if (!was) return [`${name}: new, shows ${shows(route, info)}`];
+  if (was.open !== route.open) return [`${name}: ${route.open ? `on, shows ${shows(route, info)}` : "off"}`];
+  const renamed = was.name === route.name ? [] : [`${ownTitle(route, info).name}: ${route.name ? `called “${route.name}”` : "without a name"}`];
+  if (sameRoute({ ...was, name: void 0 }, { ...route, name: void 0 })) return renamed;
+  return [...renamed, `${name}: ${shows(was, info)} → ${shows(route, info)}${signalChange(was, route)}`];
+}
+function shows(route, info) {
+  const where = !route.window ? "" : isFloating(route) ? " in a floating window" : ` on ${displayName(route.display, info)}`;
+  return `${sourceName(route)}${where}${route.ftb || route.multiview ? "" : " (no FTB)"}`;
+}
+function signalChange(was, route) {
+  if (route.decklink === void 0 || was.decklink === route.decklink) return "";
+  const signal = (text = "") => {
+    const spec = parseDeckLink(text);
+    return `${spec.signal} ${spec.mode}`;
+  };
+  return ` (${signal(was.decklink)} → ${signal(route.decklink)})`;
+}
+
+// src/extensions/routing/model/plan/windows.ts
+function appliedPlan(info) {
+  const routes = info.routes.map((route) => {
+    if (!route.window) return { ...route, open: route.open !== false };
+    const window3 = windowOf(info, route);
+    return { ...route, me: route.me ?? "", open: !!window3?.open, display: window3?.display ?? null };
+  });
+  return withRoutes({ routes, frameRate: info.frameRate }, windowRoutes(info, (window3) => window3.has));
+}
+function followWindows(applied2, draft, info) {
+  const opened = windowRoutes(info, (window3) => window3.open).filter((route) => !findOutput(applied2, outputKey(route)));
+  const now = { applied: withRoutes(applied2, opened), draft: withRoutes(draft, opened) };
+  for (const route of applied2.routes) {
+    const open2 = !!windowOf(info, route)?.open;
+    if (!route.window || route.open === open2) continue;
+    const key = outputKey(route);
+    now.applied = changeOutput(now.applied, key, { open: open2 });
+    if (findOutput(draft, key)?.open === route.open) now.draft = changeOutput(now.draft, key, { open: open2 });
+  }
+  return now;
+}
+function windowOf(info, { me }) {
+  return info.windows?.[me ?? ""];
+}
+function windowRoutes(info, which) {
+  const sources = [...info.mes.map(({ name }) => ({ me: name, feed: "program" })), MULTIVIEW];
+  return sources.flatMap((source) => {
+    const window3 = windowOf(info, source);
+    return window3 && which(window3) ? [{ window: true, ...source, ftb: true, open: window3.open, display: window3.display }] : [];
+  });
+}
+function withRoutes(plan, routes) {
+  return routes.filter((route) => !findOutput(plan, outputKey(route))).reduce(addOutput, plan);
+}
+
+// src/extensions/routing/model/trim-sender.ts
+var EVERY_MS = 150;
+var TrimSender = class {
+  #send;
+  #sentAt = -Infinity;
+  #timer;
+  constructor(send) {
+    this.#send = send;
+  }
+  soon() {
+    clearTimeout(this.#timer);
+    const wait = EVERY_MS - (Date.now() - this.#sentAt);
+    if (wait <= 0) this.now();
+    else this.#timer = setTimeout(() => this.now(), wait);
+  }
+  now() {
+    clearTimeout(this.#timer);
+    this.#sentAt = Date.now();
+    this.#send();
+  }
+};
+
+// src/extensions/routing/model/routing-model.ts
+var NOTHING = { routes: [], frameRate: 0 };
+var MOST_STEPS = 50;
+var RETRY_MS = 1500;
+var NOT_REACHABLE = "switcher not reachable";
+var RoutingModel = class {
+  #server;
+  #changed = new EventEmitter();
+  #trims = new TrimSender(() => void this.#sendTrims());
+  #info = null;
+  #applied = NOTHING;
+  #draft = NOTHING;
+  #undo = [];
+  #selected = null;
+  #said = "";
+  #retrying = false;
+  /** what the change to be sent next takes back; null: it is a new one */
+  #undoing = null;
+  #sending = null;
+  /** changes sent so far: an answer from before the last one is old */
+  #sends = 0;
+  /** the output whose brightness is dragged: the drag is one step to undo */
+  #dragged = null;
+  constructor(server) {
+    this.#server = server;
+  }
+  onDidChange = this.#changed.event;
+  /** What the show said last; null until it answered. */
+  get info() {
+    return this.#info;
+  }
+  get applied() {
+    return this.#applied;
+  }
+  get draft() {
+    return this.#draft;
+  }
+  get isSending() {
+    return this.#sending !== null;
+  }
+  get isRetrying() {
+    return this.#retrying;
+  }
+  /** The output (its key) that the next source tapped goes to. */
+  get selected() {
+    return this.#selected;
+  }
+  get undoSteps() {
+    return this.#undo.length;
+  }
+  /** The routing that undo goes back to. */
+  get undoPlan() {
+    return this.#undo.at(-1)?.plan ?? null;
+  }
+  /** What to do next, what was said, or what the last change was. */
+  get message() {
+    if (this.#said || !this.#info) return this.#said;
+    const selected = findOutput(this.#draft, this.#selected);
+    if (selected) return `now tap the feed for ${titleOf(selected, this.#info).name}`;
+    const last = this.#undo.at(-1);
+    if (last) return last.what;
+    return this.#info.saves ? "every change is live at once and saved in show.json" : "every change is live at once (no show.json: until the switcher quits)";
+  }
+  /** Says `text` until the next edit. */
+  say(text) {
+    if (text === this.#said) return;
+    this.#said = text;
+    this.#changed.fire();
+  }
+  /** Takes the routing from the show (again), and forgets what could be undone. */
+  async load() {
+    await this.#sending;
+    const sends = this.#sends;
+    const now = await this.#server.load().catch(() => null);
+    if (!now) return this.say(NOT_REACHABLE);
+    if (this.#isOld(sends)) return this.load();
+    this.#info = now;
+    this.#applied = this.#draft = appliedPlan(now);
+    this.#undo = [];
+    this.#selected = this.#undoing = null;
+    this.#said = "";
+    this.#changed.fire();
+  }
+  /** Looks at what changes by itself: outputs that are down, windows opened at the computer, displays, devices. */
+  async refresh() {
+    if (!this.#info) return this.load();
+    if (this.#sending) return;
+    const sends = this.#sends;
+    const now = await this.#server.load().catch(() => null);
+    if (!now || this.#isOld(sends)) return;
+    if (now.run !== this.#info.run) return this.load();
+    const windows = followWindows(this.#applied, this.#draft, now);
+    const isSame2 = windows.applied === this.#applied && windows.draft === this.#draft && sameJson(now, this.#info);
+    this.#info = now;
+    this.#applied = windows.applied;
+    this.#draft = windows.draft;
+    if (!isSame2) this.#changed.fire();
+  }
+  /** Why an output is down; undefined: it is not. */
+  errorOf(key) {
+    return this.#info?.down.find(({ output }) => outputKey(output) === key)?.error;
+  }
+  async retry() {
+    this.#retrying = true;
+    this.say("trying…");
+    const answer = await this.#server.retry().catch(() => ({ ok: false, error: NOT_REACHABLE }));
+    if (answer.ok) await new Promise((done) => setTimeout(done, RETRY_MS));
+    this.#retrying = false;
+    this.#said = answer.ok ? "" : `not tried: ${answer.error}`;
+    this.#changed.fire();
+    await this.refresh();
+  }
+  /** Chooses the output that the next source goes to; the chosen one again: none. */
+  toggleSelected(key) {
+    this.#edit(this.#draft, this.#selected === key ? null : key);
+  }
+  /** The chosen output shows `source`. */
+  routeTo(source) {
+    const output = findOutput(this.#draft, this.#selected);
+    if (!output) return this.say("first tap an output (or its “route” button), then the feed");
+    const refused = whyNot(this.#draft, output, source);
+    if (refused) this.say(refused);
+    else this.#edit(changeOutput(this.#draft, outputKey(output), from(source)));
+  }
+  /** A new output: on, fading with FTB, and chosen. */
+  add(sink, source) {
+    const route = { ...sink, ...from(source), ftb: true, open: true };
+    this.#edit(addOutput(this.#draft, route), outputKey(route));
+  }
+  remove(key) {
+    this.#edit(removeOutput(this.#draft, key));
+  }
+  /** On or off; its settings stay. */
+  switch(key, open2) {
+    this.#edit(changeOutput(this.#draft, key, { open: open2 }));
+  }
+  change(key, settings3) {
+    this.#edit(changeOutput(this.#draft, key, settings3), this.#selected);
+  }
+  setFrameRate(rate) {
+    if (this.#info) this.#edit(withFrameRate(this.#draft, rate, this.#info));
+  }
+  /** Back to the routing before the last change. */
+  undo() {
+    const step = this.#undo.at(-1);
+    if (!step) return;
+    this.#undo = this.#undo.slice(0, -1);
+    this.#undoing = step.what;
+    this.#edit(step.plan);
+  }
+  /** What this output showed before the last change (undo goes back to it), if that is something else. */
+  before(route) {
+    const was = this.undoPlan && findOutput(this.undoPlan, outputKey(route));
+    if (!was?.open) return null;
+    return !route.open || was.me !== route.me || was.feed !== route.feed ? was : null;
+  }
+  /** An output's brightness while it is dragged, in effect at once. */
+  trim(key, trim) {
+    const route = findOutput(this.#applied, key);
+    const isFirst = this.#dragged !== key;
+    if (isFirst && route && this.#info) this.#remember({ plan: this.#applied, what: `${titleOf(route, this.#info).name}: brightness` });
+    this.#dragged = key;
+    this.#draft = changeOutput(this.#draft, key, { trim });
+    this.#applied = changeOutput(this.#applied, key, { trim });
+    this.#trims.soon();
+    if (isFirst) this.#changed.fire();
+  }
+  /** Let go: the next drag is another step to undo. */
+  endTrim() {
+    this.#dragged = null;
+    this.#trims.now();
+  }
+  /** Whether something was sent since there were `sends`, or is on its way. */
+  #isOld(sends) {
+    return this.#sending !== null || sends !== this.#sends;
+  }
+  #edit(draft, selected = null) {
+    this.#draft = draft;
+    this.#selected = selected;
+    this.#said = "";
+    this.#sendChanges();
+    this.#changed.fire();
+  }
+  #sendChanges() {
+    if (this.#sending || !this.#info) return;
+    const changes = changesOf(this.#applied, this.#draft, this.#info);
+    if (changes.length) this.#sending = this.#send(changes.join(" · "));
+    else this.#undoing = null;
+  }
+  async #send(what) {
+    const before = this.#applied;
+    const next = this.#draft;
+    const undoing = this.#undoing;
+    this.#undoing = null;
+    const frameRate2 = next.frameRate === before.frameRate ? {} : { frameRate: next.frameRate };
+    const answer = await this.#deliver({ routes: [...next.routes], ...frameRate2 });
+    if (answer.ok || answer.partly) {
+      this.#applied = next;
+      if (undoing === null) this.#remember({ plan: before, what });
+      this.#sayDone(undoing === null ? what : `undone: ${undoing}`, answer);
+    } else {
+      this.#draft = before;
+      this.#selected = null;
+      this.#said = `not changed: ${answer.error}`;
+    }
+    this.#sending = null;
+    this.#sends++;
+    this.#sendChanges();
+    this.#changed.fire();
+  }
+  #sayDone(what, answer) {
+    if (!answer.ok) this.#said = `${what} · in part: ${answer.error}`;
+    else if (this.#selected === null) this.#said = what;
+  }
+  async #sendTrims() {
+    const answer = await this.#deliver({ routes: [...this.#applied.routes], trim: true });
+    if (!answer.ok) this.say(`brightness not applied: ${answer.error}`);
+  }
+  #deliver(request) {
+    return this.#server.send(request).catch(() => ({ ok: false, error: NOT_REACHABLE }));
+  }
+  #remember(step) {
+    this.#undo = [...this.#undo, step].slice(-MOST_STEPS);
+  }
+};
+
+// src/extensions/routing/sources/source-color.ts
+function sourceColor(info, { me, multiview }) {
+  if (multiview) return "var(--light)";
+  const index = Math.max(0, info.mes.findIndex(({ name }) => name === me));
+  return `var(--me${index % 4})`;
+}
+
+// src/extensions/routing/output-card/decklink-menus.ts
+function deckLinkMenus(model, info, { key, spec }) {
+  const known = info.devices.find(({ id }) => id === spec.device)?.modes ?? [];
+  const modes = known.length ? known : [spec.mode];
+  const change = (changed) => model.change(key, { decklink: deckLinkText({ ...spec, ...changed }) });
+  return [
+    menu(modes.map((mode) => [mode, mode]), spec.mode, (mode) => change({ mode })),
+    menu(Object.entries(SIGNALS), spec.signal, (signal) => change({ signal }))
+  ];
+}
+function menu(choices, chosen, choose) {
+  return html2`<select class="routing__select output-card__menu" onchange=${(event) => choose(event.target.value)}>
+    ${choices.map(([value, label]) => html2`<option value=${value} selected=${value === chosen}>${label}</option>`)}
+  </select>`;
+}
+
+// src/extensions/routing/output-card/trim-control.ts
+var FULL = 0.995;
+function trimControl(model, route) {
+  const key = outputKey(route);
+  const trim = route.trim ?? 1;
+  const drag = (event) => {
+    const slider2 = event.currentTarget;
+    const brightness2 = Number(slider2.value);
+    fillTrack(slider2);
+    slider2.nextElementSibling.textContent = shown(brightness2);
+    slider2.parentElement.classList.toggle("trim--low", brightness2 < FULL);
+    model.trim(key, brightness2);
+  };
+  const slider = html2`<input class="trim__slider" type="range" min="0" max="1" step="0.01" value=${trim} oninput=${drag} onchange=${() => model.endTrim()}>`;
+  fillTrack(slider);
+  return html2`<label class=${classes("trim", trim < FULL && "trim--low")}>brightness${slider}<b class="trim__value">${shown(trim)}</b></label>`;
+}
+function shown(brightness2) {
+  return `${Math.round(brightness2 * 100)}%`;
+}
+
+// src/extensions/routing/output-card/output-card.ts
+var notOnTheCard = (event) => event.stopPropagation();
+function outputCard(context, info, route) {
+  const { model } = context;
+  const key = outputKey(route);
+  const was = findOutput(model.applied, key);
+  const down = model.errorOf(key);
+  const look = classes(
+    "output-card",
+    model.selected === key && "output-card--chosen",
+    !route.open && "output-card--off",
+    (!was || !sameRoute(was, route)) && "output-card--changed",
+    down && "output-card--down"
+  );
+  return html2`<div class=${look} style=${{ "--source-color": sourceColor(info, route) }} data-output=${key} onclick=${() => model.toggleSelected(key)}>
+    ${head(context, info, route)}
+    ${down ? downBox(model, down) : null}
+    <div class="output-card__settings" onclick=${notOnTheCard}>${settings2(model, info, route)}</div>
+    ${route.multiview ? null : fading(model, route)}
+    ${route.decklink === void 0 ? null : deckLinkFacts(model, info, route)}
+  </div>`;
+}
+function head({ model, testImage }, info, route) {
+  const key = outputKey(route);
+  const { icon, name, what } = titleOf(route, info);
+  const act = (does) => (event) => {
+    event.stopPropagation();
+    does();
+  };
+  const identify = (event) => {
+    event.preventDefault();
+    testImage.hold(key);
+  };
+  const noMenu = (event) => event.preventDefault();
+  const canSwitch = !route.window || info.windows;
+  const noFade = route.ftb || route.multiview ? "" : " · no FTB";
+  return html2`<div class="output-card__row">
+    <div class="output-card__icon">${icon}</div>
+    <div class="output-card__title">${name}<small class="output-card__what">${what}</small></div>
+    <span class="output-card__source"><span class="output-card__dot"></span>${sourceName(route, " · ")}${noFade}</span>
+    <button class="output-card__button" onclick=${act(() => model.toggleSelected(key))}>${model.selected === key ? "tap a feed…" : "route"}</button>
+    <button class="output-card__button output-card__button--identify" title=${IDENTIFY_HINT} disabled=${!route.open || !!model.errorOf(key)}
+      onpointerdown=${identify} onclick=${notOnTheCard} oncontextmenu=${noMenu}>IDENTIFY</button>
+    <button class="output-card__button output-card__button--remove" onclick=${act(() => model.remove(key))}>✕ remove</button>
+    ${canSwitch ? switchButton(!!route.open, act(() => model.switch(key, !route.open))) : null}
+  </div>`;
+}
+var IDENTIFY_HINT = "hold: this output shows a test image with its name, connection, size and frame rate; while all outputs show theirs, it flashes";
+function switchButton(isOn, toggle) {
+  return html2`<button class=${classes("output-card__switch", isOn && "output-card__switch--on")} title=${isOn ? "switch it off; its settings stay" : "switch it on"} onclick=${toggle}>${isOn ? "ON" : "OFF"}</button>`;
+}
+function downBox(model, error) {
+  const retry = (event) => {
+    event.stopPropagation();
+    void model.retry();
+  };
+  return html2`<div class="output-card__down">
+    <span class="output-card__error">OUTPUT DOWN: ${error} · tried again every few seconds</span>
+    <button class="output-card__retry" title="an ME's DeckLink outputs restart together: black for about a second" disabled=${model.isRetrying} onclick=${retry}>try now</button>
+  </div>`;
+}
+function settings2(model, info, route) {
+  const key = outputKey(route);
+  const menus = route.decklink === void 0 ? [] : deckLinkMenus(model, info, { key, spec: parseDeckLink(route.decklink) });
+  if (route.window && info.windows) menus.push(displayMenu(model, info, route));
+  const rename = (name) => model.change(key, { name: name || void 0 });
+  const field = nameField(route.name ?? "", ownTitle(route, info).name, rename);
+  return [...menus, html2`<label class="output-card__option output-card__name" title="what you call it: on this card and in its test image">name${field}</label>`];
+}
+function displayMenu(model, info, route) {
+  const key = outputKey(route);
+  const free = freeDisplays(model.draft, info, key);
+  const isGone = !isFloating(route) && !info.displays[route.display];
+  const displays = isGone ? [...free, route.display] : free;
+  const choose = (event) => {
+    const { value } = event.target;
+    model.change(key, { display: value === "" ? null : Number(value) });
+  };
+  return html2`<select class="routing__select output-card__menu" onchange=${choose}>
+    <option value="" selected=${isFloating(route)}>Floating window</option>
+    ${displays.map((display) => html2`<option value=${display} selected=${display === route.display}>${displayName(display, info)}</option>`)}
+  </select>`;
+}
+function fading(model, route) {
+  const setFtb = (event) => model.change(outputKey(route), { ftb: event.target.checked });
+  return html2`<div class="output-card__settings output-card__settings--fading" onclick=${notOnTheCard}>
+    <label class="output-card__option"><input class="output-card__checkbox" type="checkbox" checked=${!!route.ftb} onchange=${setFtb}>fades with FTB</label>
+    ${trimControl(model, route)}
+  </div>`;
+}
+function deckLinkFacts(model, info, route) {
+  const connectors = connectorsOf(parseDeckLink(route.decklink)).map(({ text, carries }) => html2`<span class=${`output-card__connector output-card__connector--${carries}`}>${text}</span>`);
+  const notes = deckLinkNotes(route, info, model.draft.frameRate).map(({ text, wrong }) => html2`<div class=${classes("output-card__note", wrong && "output-card__note--wrong")}>${text}</div>`);
+  return [html2`<div class="output-card__connectors">${connectors}</div>`, ...notes];
+}
+
+// src/extensions/routing/model/mes/me-edits.ts
+var USUAL_DSKS = 2;
+function currentMes(info) {
+  return info.mes.map(({ name, size }) => {
+    const configured = info.show?.mes.find((me) => me.name === name);
+    return { was: name, name, width: size[0], height: size[1], dsks: configured?.dsks ?? null, frameRate: configured?.frameRate ?? null };
+  });
+}
+function newMe(mes2) {
+  return { was: null, name: `ME ${mes2.length + 1}`, width: 1920, height: 1080, dsks: null, frameRate: null };
+}
+function meChanges(was, edited, showRate) {
+  const size = ({ width, height }) => `${width ?? "?"}×${height ?? "?"}`;
+  const rate = ({ frameRate: frameRate2 }) => frameRate2 === null ? `the show's ${showRate} fps` : `${frameRate2} fps`;
+  const keys4 = ({ dsks: dsks2 }) => `${dsks2 ?? USUAL_DSKS} DSKs`;
+  const sides = [(me) => me.name, size, keys4, rate].map((words) => [words(was), words(edited)]);
+  return sides.filter(([before, after]) => before !== after).map(([before, after]) => `${before} → ${after}`);
+}
+
+// src/extensions/routing/sources/sources.ts
+function meCard2({ model, changes }, info, me) {
+  return html2`<div class="source-card" style=${{ "--source-color": sourceColor(info, { me: me.name }) }}>
+    <div class="source-card__head">
+      <div><span class="source-card__name">${me.name}</span><span class="source-card__size">${me.size[0]}×${me.size[1]}</span></div>
+      ${info.show ? html2`<button class="source-card__settings" onclick=${() => changes.openMeSettings(me)}>settings</button>` : null}
+    </div>
+    <div class="source-card__feeds">${feedsOf(me.dsks ?? USUAL_DSKS).map((feed) => feedButton(model, { me: me.name, feed: feed.id }, feed))}</div>
+  </div>`;
+}
+function multiviewCard(model) {
+  const label = { label: "MULTIVIEW", description: "every ME's program and preview", layers: null };
+  return html2`<div class="source-card source-card--multiview"><div class="source-card__feeds source-card__feeds--alone">${feedButton(model, MULTIVIEW, label)}</div></div>`;
+}
+function feedButton(model, source, { label, description, layers }) {
+  const isUsed = model.draft.routes.some((route) => route.open && sourceKey(route) === sourceKey(source));
+  const chosen = findOutput(model.draft, model.selected);
+  const isTarget = chosen && (chosen.window || !source.multiview);
+  return html2`<button class=${classes("feed", isUsed && "feed--used", isTarget && "feed--target")} data-source=${sourceKey(source)} onclick=${() => model.routeTo(source)}>
+    <div><b class="feed__label">${label}</b><br><small class="feed__description">${description}</small></div>
+    ${layers ? layersPicture(layers) : MULTIVIEW_PICTURE()}
+  </button>`;
+}
+function layersPicture(layers) {
+  const isTransparent = !layers.includes("background");
+  return html2`<div class=${classes("feed__picture", isTransparent && "feed__picture--transparent")}>${layers.map((layer) => html2`<i class=${`feed__layer feed__layer--${layer}`}></i>`)}</div>`;
+}
+var MULTIVIEW_PICTURE = () => html2`<div class="feed__picture feed__picture--tiles">${[1, 2, 3, 4].map(() => html2`<i class="feed__tile"></i>`)}</div>`;
+
+// src/extensions/routing/board/add-buttons.ts
+var USUAL_MODE = "1080p50";
+function addButtons({ model, openWizard }, info) {
+  const buttons2 = [...deckLinkButtons(model, info), ...windowButtons(model, info)];
+  const program = firstProgram(info);
+  if (info.syphon) buttons2.push(addButton("+ Syphon", null, () => model.add({ syphon: freeSyphonName(model.draft) }, program)));
+  if (info.setup) buttons2.push(addButton("DeckLink setup…", "step by step: which connector is which, format, fill + key", openWizard));
+  if (!info.devices.length) buttons2.push(html2`<span class="board__note">no DeckLink devices found (driver installed? card connected?)</span>`);
+  return buttons2;
+}
+function deckLinkButtons(model, info) {
+  const used = model.draft.routes.flatMap(({ decklink }) => decklink === void 0 ? [] : [parseDeckLink(decklink).device]);
+  const mode = ({ modes }) => modes.find((each) => each === USUAL_MODE) ?? modes[0] ?? USUAL_MODE;
+  return info.devices.filter(({ id }) => !used.includes(id)).map((device) => addButton(`+ DeckLink ${device.id}: ${device.name}`, null, () => model.add({ decklink: `${device.id}:${mode(device)}:fill` }, firstProgram(info))));
+}
+function windowButtons(model, info) {
+  const source = info.windows && sourceWithoutWindow(model.draft, info);
+  if (!source) return [];
+  const hint = `shows ${sourceName(source)} (another feed: route it)`;
+  const displays = freeDisplays(model.draft, info).map((display) => addButton(`+ HDMI: ${info.displays[display]}`, hint, () => model.add({ window: true, display }, source)));
+  return [...displays, addButton("+ Floating window", hint, () => model.add({ window: true, display: null }, source))];
+}
+function firstProgram(info) {
+  return { me: info.mes[0]?.name ?? "", feed: "program" };
+}
+function addButton(label, hint, add) {
+  return html2`<button class="board__add-button" title=${hint} onclick=${add}>${label}</button>`;
+}
+
+// src/extensions/routing/board/wires.ts
+var AT_CARD = 24;
+var Wires = class {
+  #board;
+  #model;
+  #svg = svg2`<svg class="board__wires"></svg>`;
+  #resized;
+  constructor(board, model) {
+    this.#board = board;
+    this.#model = model;
+    board.prepend(this.#svg);
+    this.#resized = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => this.#draw());
+    this.#resized?.observe(board);
+  }
+  drawSoon() {
+    requestAnimationFrame(() => this.#draw());
+  }
+  dispose() {
+    this.#resized?.disconnect();
+  }
+  #draw() {
+    if (!this.#board.offsetWidth) return;
+    const old = [];
+    const now = [];
+    for (const card of this.#board.querySelectorAll("[data-output]")) {
+      const route = findOutput(this.#model.draft, card.dataset.output);
+      if (!route) continue;
+      const before = this.#model.before(route);
+      if (before) old.push(...this.#wire(card, before, OLD));
+      if (route.open) now.push(...this.#wire(card, route, this.#look(card, route)));
+    }
+    this.#svg.replaceChildren(...old, ...now);
+  }
+  #look(card, route) {
+    const color = getComputedStyle(card).getPropertyValue("--source-color");
+    const fades = route.ftb || route.multiview;
+    return { color, width: this.#model.selected === card.dataset.output ? 4 : 2.5, dashes: fades ? null : "6 5", opacity: null };
+  }
+  /** A curve, and a dot at the output. */
+  #wire(card, route, { color, width, dashes, opacity }) {
+    const source = this.#board.querySelector(`[data-source="${CSS.escape(sourceKey(route))}"]`);
+    if (!source) return [];
+    const board = this.#board.getBoundingClientRect();
+    const from2 = source.getBoundingClientRect();
+    const to = card.getBoundingClientRect();
+    const [x1, y1] = [from2.right - board.left, from2.top + from2.height / 2 - board.top];
+    const [x2, y2] = [to.left - board.left, to.top + AT_CARD - board.top];
+    const bend = Math.max(40, (x2 - x1) / 2);
+    return [
+      svg2`<path d=${`M${x1},${y1} C${x1 + bend},${y1} ${x2 - bend},${y2} ${x2},${y2}`} fill="none" stroke=${color} stroke-width=${width} opacity=${opacity} stroke-dasharray=${dashes} />`,
+      svg2`<circle cx=${x2} cy=${y2} r="4" fill=${color} />`
+    ];
+  }
+};
+var OLD = { color: "#777", width: 2, dashes: "3 5", opacity: 0.6 };
+
+// src/extensions/routing/board/board.ts
+var FRAME_RATES = [23.98, 24, 25, 29.97, 30, 50, 59.94, 60];
+var Board = class {
+  #context;
+  #frameRate = html2`<select class="routing__select board__frame-rate" onchange=${() => void this.#chooseFrameRate()}></select>`;
+  #sources = html2`<div></div>`;
+  #outputs = html2`<div class="board__outputs"></div>`;
+  #add = html2`<div class="board__add"></div>`;
+  #wires;
+  element;
+  constructor(context) {
+    this.#context = context;
+    const board = html2`<div class="board">
+      <div>
+        <div class="board__head"><h2 class="board__heading">MEs, their feeds, the multiview</h2></div>
+        ${this.#sources}
+      </div>
+      <div>
+        <div class="board__head"><h2 class="board__heading">Outputs</h2><label class="board__rate">Show frame rate${this.#frameRate}</label></div>
+        ${this.#outputs}${this.#add}
+      </div>
+    </div>`;
+    this.#wires = new Wires(board, context.model);
+    this.element = html2`<div class="routing__scroller">${board}</div>`;
+  }
+  draw() {
+    const { info, draft } = this.#context.model;
+    this.element.classList.toggle("routing__scroller--empty", !info);
+    if (!info) return;
+    this.#drawFrameRate(draft.frameRate);
+    morphChildren(this.#sources, this.#sourceCards(info));
+    const routes = [...draft.routes].sort((a, b) => Number(!!b.window) - Number(!!a.window));
+    morphChildren(this.#outputs, routes.map((route) => outputCard(this.#context, info, route)));
+    morphChildren(this.#add, addButtons(this.#context, info));
+    this.#wires.drawSoon();
+  }
+  dispose() {
+    this.#wires.dispose();
+  }
+  #sourceCards(info) {
+    const cards = info.mes.map((me) => meCard2(this.#context, info, me));
+    if (info.windows) cards.push(multiviewCard(this.#context.model));
+    if (info.show) cards.push(html2`<button class="board__add-me" onclick=${() => this.#context.changes.openMeSettings(null)}>+ ME</button>`);
+    return cards;
+  }
+  /** The usual rates and the show's own. */
+  #drawFrameRate(now) {
+    const rates = [.../* @__PURE__ */ new Set([...FRAME_RATES, now])].sort((a, b) => a - b);
+    morphChildren(this.#frameRate, rates.map((rate) => html2`<option value=${rate}>${rate} fps</option>`));
+    this.#frameRate.value = String(now);
+  }
+  async #chooseFrameRate() {
+    await this.#context.changes.setFrameRate(Number(this.#frameRate.value));
+    this.#drawFrameRate(this.#context.model.draft.frameRate);
+  }
+};
+
+// src/extensions/routing/model/mes/interruption.ts
+function frameRateInterruption({ info, applied: applied2, onAir }, next) {
+  const rate = `${next.frameRate} fps`;
+  const own = info.mes.map(({ name }) => name).filter((me) => ownFrameRate(info, me) !== null);
+  const following = info.mes.map(({ name }) => name).filter((me) => !own.includes(me));
+  const restarted = restartedDeckLinks(applied2, next, info);
+  const isOnCard = (me) => applied2.routes.some((route) => route.me === me && route.open && route.decklink !== void 0);
+  const kept2 = following.filter((me) => isOnCard(me) && !restarted.includes(me));
+  const paced = following.filter((me) => !kept2.includes(me));
+  const displays = applied2.routes.filter((route) => following.includes(route.me) && isFullscreen(route)).map(({ display }) => displayName(display, info));
+  const effects = [
+    paced.length && `${list(paced)}: ${rate} from then on, without a restart.`,
+    restarted.length && `${list(restarted)}: the DeckLink outputs restart in the new mode, black for about a second.`,
+    displays.length && `${list(displays)}: a fullscreen display switches to a mode for ${rate} if it has one, black for a moment.`,
+    kept2.length && `${list(kept2)}: still at the rate of the DeckLink card.`,
+    own.length && `${list(own)}: not touched (a frame rate of its own).`
+  ];
+  return {
+    question: `Change the show from ${applied2.frameRate} to ${rate}?`,
+    effects: effects.filter((effect) => typeof effect === "string"),
+    onAir: onAir.filter((me) => following.includes(me)),
+    confirm: `change to ${rate}`
+  };
+}
+function mesInterruption(situation, before, after) {
+  if (before.length !== after.length) return processRestart(situation, before, after);
+  const changed = after.flatMap((me) => {
+    const was = before.find(({ name }) => name === me.was);
+    const changes = meChanges(was, me, situation.applied.frameRate);
+    return changes.length ? [{ name: was.name, changes }] : [];
+  });
+  if (!changed.length) return null;
+  const names = changed.map(({ name }) => name);
+  const others2 = before.map(({ name }) => name).filter((name) => !names.includes(name));
+  return {
+    question: `Restart ${list(names)} with the new settings?`,
+    effects: [
+      ...changed.map(({ name, changes }) => `${name}: ${changes.join(", ")}.`),
+      ...names.map((name) => `${name} stops and starts again: ${blackOutputs(situation, name)}. Program and preview come back, its DSKs start off.`),
+      ...others2.length ? [`${list(others2)}: not touched.`] : []
+    ],
+    onAir: situation.onAir.filter((me) => names.includes(me)),
+    confirm: `restart ${list(names)}`
+  };
+}
+function processRestart({ info, applied: applied2, onAir }, before, after) {
+  const added = after.filter(({ was }) => was === null).map(({ name }) => name);
+  const removed = before.map(({ name }) => name).filter((name) => !after.some(({ was }) => was === name));
+  const lost = applied2.routes.filter(({ me }) => removed.includes(me)).map((route) => titleOf(route, info).name);
+  return {
+    question: added.length ? `Add ${list(added)} and restart the switcher?` : `Remove ${list(removed)} and restart the switcher?`,
+    effects: [
+      ...lost.length ? [`Goes with ${list(removed)}: ${lost.join(", ")}.`] : [],
+      "The whole switcher starts again: every output of every ME is black for some seconds, and this page waits for it.",
+      "Program and preview come back, all DSKs start off."
+    ],
+    onAir,
+    confirm: `${added.length ? "add" : "remove"} and restart`
+  };
+}
+function blackOutputs({ info, applied: applied2 }, me) {
+  const outputs = applied2.routes.filter((route) => route.me === me && route.open).map((route) => titleOf(route, info).name);
+  return outputs.length ? `black for a moment on ${outputs.join(", ")}` : "it has no output that is on";
+}
+function isFullscreen(route) {
+  return !!route.window && !!route.open && !isFloating(route);
+}
+function list(names) {
+  return names.length < 2 ? names.join() : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+}
+
+// src/extensions/routing/model/mes/on-air.ts
+function onAirMes(mes2, { routes }) {
+  const hasPicture = (me) => (me.program !== null || me.dsks.some(({ onAir }) => onAir)) && !me.fadeToBlack?.on;
+  return mes2.filter((me) => hasPicture(me) && routes.some((route) => route.me === me.name && route.open)).map(({ name }) => name);
+}
+
+// src/extensions/routing/dialogs/dialog.ts
+function openDialog(host, content, name = "") {
+  const dialog = html2`<dialog class=${`dialog ${name}`.trim()}>${content}</dialog>`;
+  dialog.addEventListener("close", () => dialog.remove());
+  host.append(dialog);
+  dialog.showModal();
+  return dialog;
+}
+
+// src/extensions/routing/dialogs/confirm.ts
+function confirmInterruption(host, { question, effects, onAir, confirm }) {
+  return new Promise((answer) => {
+    const yes = () => {
+      answer(true);
+      dialog.close();
+    };
+    const dialog = openDialog(host, html2`<div>
+      <h3 class="dialog__title">${question}</h3>
+      ${onAir.length ? html2`<p class="dialog__on-air">ON AIR NOW: ${onAir.join(", ")}</p>` : null}
+      <ul class="dialog__effects">${effects.map((effect) => html2`<li class="dialog__effect">${effect}</li>`)}</ul>
+      <div class="dialog__buttons">
+        <button class="dialog__button" autofocus onclick=${() => dialog.close()}>Cancel</button>
+        <button class="dialog__button dialog__button--go" onclick=${yes}>${confirm}</button>
+      </div>
+    </div>`);
+    dialog.addEventListener("close", () => answer(false));
+  });
+}
+
+// src/extensions/routing/dialogs/me-settings.ts
+var SIZES = [
+  [1920, 1080],
+  [3840, 2160],
+  [1280, 720],
+  [1080, 1920]
+];
+var MeSettings = class {
+  #context;
+  #error = html2`<div class="dialog__error"></div>`;
+  constructor(context) {
+    this.#context = context;
+  }
+  /** For the ME called `name`; null: for a new one. */
+  open(host, name) {
+    const { mes: mes2 } = this.#context;
+    const now = mes2.find((me) => me.name === name) ?? newMe(mes2);
+    const others2 = mes2.filter((me) => me !== now);
+    const save = (event) => {
+      event.preventDefault();
+      const edited = editedMe(form.elements, now);
+      void this.#save(dialog, name === null ? [...mes2, edited] : mes2.map((me) => me === now ? edited : me));
+    };
+    const remove = html2`<button type="button" class="dialog__button me-settings__remove" onclick=${() => void this.#save(dialog, others2)}>remove ME</button>`;
+    const form = html2`<form onsubmit=${save}>
+      <h3 class="dialog__title">${name === null ? "New ME" : `Settings of ${name}`}</h3>
+      ${this.#fields(now)}
+      <p class="me-settings__note">An ME whose settings change starts again: its outputs are black for a moment. Adding or removing an ME restarts
+        the switcher: every output is black for some seconds. Program and preview come back, DSKs start off.</p>
+      ${this.#error}
+      <div class="dialog__buttons me-settings__buttons">
+        ${name !== null && others2.length ? remove : null}
+        <button type="button" class="dialog__button" onclick=${() => dialog.close()}>cancel</button>
+        <button type="submit" class="dialog__button dialog__button--go">save</button>
+      </div>
+    </form>`;
+    const dialog = openDialog(host, form, "me-settings");
+  }
+  #fields(now) {
+    const number = (name, value, placeholder = null) => html2`<input class="me-settings__input" name=${name} type="number" step="any" inputmode="decimal" placeholder=${placeholder} value=${value ?? ""}>`;
+    const field = (label, input) => html2`<label class="me-settings__field">${label}${input}</label>`;
+    const setSize = (event, [width, height]) => {
+      const { elements } = event.currentTarget.form;
+      elements.width.value = String(width);
+      elements.height.value = String(height);
+    };
+    return [
+      field("Name", html2`<input class="me-settings__input" name="name" maxlength="24" value=${now.name}>`),
+      field("Width", number("width", now.width)),
+      field("Height", number("height", now.height)),
+      html2`<div class="me-settings__sizes">${SIZES.map((size) => html2`<button type="button" class="me-settings__size" onclick=${(event) => setSize(event, size)}>${size[0]}×${size[1]}</button>`)}</div>`,
+      field("DSKs", number("dsks", now.dsks ?? USUAL_DSKS)),
+      field("Frames per second", number("frameRate", now.frameRate, `show: ${this.#context.showRate}`))
+    ];
+  }
+  /** Closes when it is done; the buttons wait for the answer. */
+  async #save(dialog, mes2) {
+    const buttons2 = dialog.querySelectorAll("button");
+    this.#error.textContent = "";
+    for (const button2 of buttons2) button2.disabled = true;
+    const result = await this.#context.save(mes2);
+    for (const button2 of buttons2) button2.disabled = false;
+    if (result === true) dialog.close();
+    else if (typeof result === "string") this.#error.textContent = result;
+  }
+};
+function editedMe(inputs, now) {
+  const dsks2 = numberOf(inputs.dsks);
+  return {
+    was: now.was,
+    name: inputs.name.value.trim(),
+    width: numberOf(inputs.width),
+    height: numberOf(inputs.height),
+    // (what the field showed for an ME without it: still without it)
+    dsks: now.dsks === null && dsks2 === USUAL_DSKS ? null : dsks2,
+    frameRate: numberOf(inputs.frameRate)
+  };
+}
+function numberOf(input) {
+  return input.value === "" ? null : Number(input.value);
+}
+
+// src/extensions/routing/dialogs/crucial-changes.ts
+var LOOK_MS = 700;
+var LONGEST_START_MS = 6e4;
+var HERE = "#routing";
+var CrucialChanges = class {
+  #model;
+  #show;
+  #host;
+  /** `host`: where the dialogs are put. */
+  constructor(model, show2, host) {
+    this.#model = model;
+    this.#show = show2;
+    this.#host = host;
+  }
+  async setFrameRate(rate) {
+    const { info, draft } = this.#model;
+    if (info && await this.#mayRunAt(withFrameRate(draft, rate, info))) this.#model.setFrameRate(rate);
+  }
+  /** Back to before the last change; that may be another frame rate. */
+  async undo() {
+    const { undoPlan } = this.#model;
+    if (undoPlan && await this.#mayRunAt(undoPlan)) this.#model.undo();
+  }
+  /** The settings of `me`, or of a new one (null). */
+  openMeSettings(me) {
+    const { info, applied: applied2, isSending } = this.#model;
+    if (!info || isSending) return;
+    const settings3 = new MeSettings({ mes: currentMes(info), showRate: applied2.frameRate, save: (mes2) => this.#saveMes(mes2) });
+    settings3.open(this.#host, me?.name ?? null);
+  }
+  /** Closes what is open; it counts as cancelled. */
+  close() {
+    for (const dialog of this.#host.querySelectorAll("dialog")) dialog.close();
+  }
+  async #mayRunAt(next) {
+    const situation = this.#situation();
+    if (!situation) return false;
+    if (next.frameRate === situation.applied.frameRate) return true;
+    return confirmInterruption(this.#host, frameRateInterruption(situation, next));
+  }
+  /** These MEs from now on. The answer: done (true), cancelled (false), or why not. */
+  async #saveMes(mes2) {
+    const situation = this.#situation();
+    if (!situation) return NOT_REACHABLE;
+    const interruption = mesInterruption(situation, currentMes(situation.info), mes2);
+    if (!interruption) return true;
+    if (!await confirmInterruption(this.#host, interruption)) return false;
+    const reply = await postJson("/api/mes", mes2).catch(() => ({ ok: false, error: NOT_REACHABLE }));
+    if (!reply.ok) return reply.error ?? "not saved";
+    void this.#waitForStart(situation.info.run);
+    return true;
+  }
+  #situation() {
+    const { info, applied: applied2 } = this.#model;
+    return info && { info, applied: applied2, onAir: onAirMes(this.#show.state.live.mes, applied2) };
+  }
+  /** Until the show is there with another run than `run`; then the page goes on with that one. */
+  async #waitForStart(run) {
+    const address = location.pathname + location.search;
+    history.replaceState(null, "", address + HERE);
+    const since = Date.now();
+    const isAnother = async () => {
+      const now = await getJson("/api/outputs").catch(() => null);
+      return now !== null && now.run !== run;
+    };
+    while (!await isAnother()) {
+      this.#model.say(Date.now() - since < LONGEST_START_MS ? "the switcher starts again…" : "the switcher does not come back: look at the computer");
+      await new Promise((done) => setTimeout(done, LOOK_MS));
+    }
+    history.replaceState(null, "", address);
+    await this.#model.load();
+    this.#model.say("started again");
+  }
+};
+
+// src/extensions/routing/model/outputs/test-image.ts
+function testImageRequests(routes, info, { all, held }) {
+  return routes.filter((route) => route.open && (all || outputKey(route) === held)).map((route) => ({ route, lines: [titleOf(route, info).name, connection(route, info)], flash: all && outputKey(route) === held }));
+}
+function connection(route, info) {
+  const own = ownTitle(route, info);
+  const signal = route.decklink === void 0 ? "" : ` ${route.decklink.split(":").slice(1).join(" ")}`;
+  return `${route.name ? `${own.name} - ` : ""}${own.what}${signal}`;
+}
+
+// src/extensions/routing/test-image.ts
+var ASK_AGAIN_MS = 600;
+var NONE = { all: false, held: null };
+var TestImage = class {
+  #model;
+  #show;
+  #changed = new EventEmitter();
+  #letGo = () => {
+    if (this.#images.held !== null) this.#set({ ...this.#images, held: null });
+  };
+  #images = NONE;
+  #askAgain;
+  constructor(model, show2) {
+    this.#model = model;
+    this.#show = show2;
+    for (const name of LETS_GO) window.addEventListener(name, this.#letGo);
+  }
+  onDidChange = this.#changed.event;
+  get isOnAll() {
+    return this.#images.all;
+  }
+  toggleAll() {
+    this.#set({ all: !this.#images.all, held: null });
+  }
+  /** The output with `key` shows it until the pointer is let go. */
+  hold(key) {
+    this.#set({ ...this.#images, held: key });
+  }
+  stop() {
+    if (this.#images.all || this.#images.held !== null) this.#set(NONE);
+  }
+  dispose() {
+    this.stop();
+    for (const name of LETS_GO) window.removeEventListener(name, this.#letGo);
+  }
+  #set(images2) {
+    this.#images = images2;
+    clearInterval(this.#askAgain);
+    if (images2.all || images2.held !== null) this.#askAgain = setInterval(() => this.#ask(), ASK_AGAIN_MS);
+    this.#ask();
+    this.#changed.fire();
+  }
+  #ask() {
+    const { info, draft } = this.#model;
+    if (info) this.#show.send({ do: "identify", outputs: testImageRequests(draft.routes, info, this.#images) });
+  }
+};
+var LETS_GO = ["pointerup", "pointercancel", "blur"];
+
+// src/extensions/routing/wizard/card-picture.ts
+function cardPicture({ labels: labels2, below, current, clock }) {
+  const plug = (label, shows2, look) => html2`<div class=${`card-picture__connector ${look}`.trim()}><i class="card-picture__plug"></i><b class="card-picture__label">${label}</b><span class="card-picture__shows">${shows2}</span></div>`;
+  return html2`<div class="card-picture">
+    ${labels2.map((label, k) => plug(label, below[k] || "", current === k ? "card-picture__connector--current" : ""))}
+    ${clock ? plug("clock", "", "card-picture__connector--clock") : null}
+  </div>`;
+}
+
+// src/extensions/routing/wizard/pages.ts
+function cardsOffAir({ routes }, info) {
+  return routes.filter(({ decklink }) => decklink !== void 0).map((route) => `${titleOf(route, info).name} (${route.me})`);
+}
+function firstPage({ isSimulated, offAir }, start, cancel) {
+  return html2`<div>
+    <h3 class="dialog__title">DeckLink setup</h3>
+    <p class="wizard__text">Every connector of the card shows a test picture with its name. You say what each monitor shows, then choose the format and what should come out.</p>
+    ${isSimulated ? warning("A simulated card: nothing of the show changes.") : null}
+    ${offAir.length ? warning(`Off air until it ends: ${offAir.join(", ")}. If you cancel, they come back as they are now.`) : null}
+    <div class="dialog__buttons">
+      <button class="dialog__button" onclick=${cancel}>cancel</button>
+      <button class="dialog__button dialog__button--go" onclick=${start}>${offAir.length ? "take them off air and start" : "start"}</button>
+    </div>
+  </div>`;
+}
+function waitingPage({ cancel }) {
+  return html2`<div><h3 class="wizard__prompt">One moment…</h3><div class="dialog__buttons"><button class="dialog__button" onclick=${cancel}>cancel</button></div></div>`;
+}
+function endPage(ok, text, { close }) {
+  return html2`<div>
+    <h3 class="wizard__prompt">${ok ? "Done" : "DeckLink setup ended"}</h3>
+    ${ok ? html2`<p class="wizard__text">${text}</p>` : warning(text)}
+    <div class="dialog__buttons"><button class="dialog__button" onclick=${close}>close</button></div>
+  </div>`;
+}
+function questionPage(question, answer, { cancel }) {
+  const go = (to, label) => html2`<button class="dialog__button" onclick=${() => answer({ go: to })}>${label}</button>`;
+  return html2`<div>
+    <div class="wizard__step">${question.step}</div>
+    ${question.text.filter(Boolean).map((text) => html2`<p class="wizard__text">${text}</p>`)}
+    ${question.notes.map(warning)}
+    ${question.pic ? cardPicture(question.pic) : null}
+    <h3 class="wizard__prompt">${question.prompt}</h3>
+    <div class="wizard__choices">${question.items.map((item, k) => choice(item, k === question.initial, () => answer({ pick: k })))}</div>
+    <div class="dialog__buttons">
+      ${question.arrows ? [go("left", "← connector"), go("right", "connector →")] : null}
+      <button class="dialog__button" onclick=${cancel}>cancel</button>
+    </div>
+  </div>`;
+}
+function choice(item, isLikely, choose) {
+  const why = item.disabled ?? item.hint;
+  return html2`<button class=${classes("wizard__choice", isLikely && "wizard__choice--likely")} disabled=${!!item.disabled} onclick=${choose}>
+    ${item.label}${why ? html2`<small class="wizard__why">${why}</small>` : null}
+  </button>`;
+}
+function warning(text) {
+  return html2`<p class="wizard__text wizard__text--warning">${text}</p>`;
+}
+
+// src/extensions/routing/wizard/result-page.ts
+var ResultPage = class {
+  #context;
+  element = html2`<div></div>`;
+  #me;
+  #feed;
+  constructor(context) {
+    this.#context = context;
+    this.#me = context.mes[0];
+    this.#feed = context.result.goal === "fill" ? "program" : "dsks";
+    this.#draw();
+  }
+  #draw() {
+    const { result, answer, cancel } = this.#context;
+    const { mode, goal, checked, simulated, replaces } = result;
+    const me = this.#me;
+    const finish = () => answer({ me: this.#me.name, feed: this.#feed });
+    morphChildren(this.element, [
+      html2`<div class="wizard__step">Your cables</div>`,
+      html2`<h3 class="wizard__prompt">${mode}</h3>`,
+      cardPicture(result.cables),
+      ...result.lines.map((line) => html2`<p class="wizard__text">${line}</p>`),
+      ...checked ? [] : [warning("The connectors are the expected ones, not checked with the test picture.")],
+      ...goal === "fill" ? [] : [html2`<p class="wizard__text">Set the keyer or mixer to premultiplied (“shaped”) fill.</p>`],
+      this.#menus(),
+      ...fitsHeight(mode, me.size[1]) ? [] : [warning(`${me.name} is ${me.size[0]}×${me.size[1]}: ${mode} may not fit`)],
+      ...replaces.length && !simulated ? [warning(`Goes from the show: ${replaces.join(", ")}`)] : [],
+      html2`<div class="dialog__buttons">
+        <button class="dialog__button" onclick=${cancel}>cancel</button>
+        <button class="dialog__button dialog__button--go" onclick=${finish}>${simulated ? "finish" : "put on air"}</button>
+      </div>`
+    ]);
+  }
+  #menus() {
+    const { mes: mes2 } = this.#context;
+    const feeds = feedsOf(this.#me.dsks ?? USUAL_DSKS);
+    if (!feeds.some(({ id }) => id === this.#feed)) this.#feed = feeds[0].id;
+    const chooseMe = (event) => {
+      this.#me = mes2.find(({ name }) => name === event.target.value);
+      this.#draw();
+    };
+    const chooseFeed = (event) => this.#feed = event.target.value;
+    return html2`<div class="wizard__where">The new outputs show
+      <select class="routing__select" onchange=${chooseMe}>${mes2.map((me) => html2`<option value=${me.name} selected=${me === this.#me}>${me.name}</option>`)}</select>
+      <select class="routing__select" onchange=${chooseFeed}>${feeds.map(({ id, label, description }) => html2`<option value=${id} selected=${id === this.#feed}>${label}: ${description}</option>`)}</select>
+    </div>`;
+  }
+};
+
+// src/extensions/routing/wizard/wizard.ts
+var LOOK_MS2 = 500;
+var IS_SIMULATED = new URLSearchParams(location.search).has("simulate");
+var Wizard = class {
+  #model;
+  #host;
+  #dialog = null;
+  #lookAgain;
+  /** the question that is shown: drawn again only for another one, so that a tap keeps its button and a list its place */
+  #shown = "";
+  /** buttons that wait for the next question */
+  #waiting = [];
+  #actions = {
+    cancel: () => this.#request({ do: "cancel" }),
+    close: () => this.#end()
+  };
+  constructor(model, host) {
+    this.#model = model;
+    this.#host = host;
+  }
+  /** The first page: what it does, and which outputs go off air meanwhile. */
+  open() {
+    const { applied: applied2, info } = this.#model;
+    if (!info) return;
+    const start = () => void this.#start();
+    this.#show(firstPage({ isSimulated: IS_SIMULATED, offAir: IS_SIMULATED ? [] : cardsOffAir(applied2, info) }, start, () => this.leave()));
+  }
+  /** It runs, perhaps started on another device: shown here too. */
+  join() {
+    if (this.#lookAgain || this.#dialog) return;
+    this.#follow();
+  }
+  /** Not shown here any more; the show goes on with it, or ends it when nobody looks. */
+  leave() {
+    clearInterval(this.#lookAgain);
+    this.#lookAgain = void 0;
+    this.#shown = "";
+    this.#dialog?.close();
+    this.#dialog = null;
+  }
+  async #start() {
+    const state = await this.#ask({ do: "start", simulate: IS_SIMULATED });
+    if (state && !state.error) this.#follow();
+  }
+  #follow() {
+    this.#lookAgain ??= setInterval(() => void this.#ask(), LOOK_MS2);
+    if (!this.#dialog) this.#show(waitingPage(this.#actions));
+    void this.#ask();
+  }
+  /** It ended: the routing as it is now. */
+  #end() {
+    this.leave();
+    void this.#model.load();
+  }
+  #show(page) {
+    this.#waiting = [];
+    if (this.#dialog) return this.#dialog.replaceChildren(page);
+    const dialog = this.#dialog = openDialog(this.#host, page, "wizard");
+    dialog.addEventListener("cancel", (event) => this.#lookAgain && event.preventDefault());
+    dialog.addEventListener("close", () => {
+      if (this.#dialog === dialog) this.#dialog = null;
+    });
+  }
+  /** An answer or cancel: the buttons wait for what comes next. */
+  #request(request) {
+    this.#waiting = [...this.#dialog.querySelectorAll("button")].filter((button2) => !button2.disabled);
+    for (const button2 of this.#waiting) button2.disabled = true;
+    void this.#ask(request);
+  }
+  /** Asks the show (or tells it something) and shows what it says. */
+  async #ask(request) {
+    try {
+      const state = request ? await postJson("/api/setup", request) : await getJson("/api/setup");
+      if (state.error) this.#showError(state.error);
+      else if (this.#dialog) this.#showState(state);
+      return state;
+    } catch {
+      this.#showError(NOT_REACHABLE);
+      return null;
+    }
+  }
+  /** Under the question, which can be answered again. */
+  #showError(text) {
+    this.#dialog?.querySelector(".wizard__error")?.remove();
+    this.#dialog?.append(html2`<p class="wizard__text wizard__text--warning wizard__error">${text}</p>`);
+    for (const button2 of this.#waiting) button2.disabled = false;
+    this.#waiting = [];
+  }
+  #showState(state) {
+    const key = JSON.stringify([state.running, state.question ? state.n : null, state.ended]);
+    if (key === this.#shown) return;
+    this.#shown = key;
+    this.#show(this.#pageOf(state));
+    this.#showLikely();
+  }
+  #pageOf({ running, question, ended, n }) {
+    if (!running) return endPage(!!ended?.ok, ended?.text ?? "", this.#actions);
+    if (!question) return waitingPage(this.#actions);
+    const answer = (given) => this.#request({ do: "answer", n, answer: given });
+    if ("result" in question) return new ResultPage({ result: question.result, mes: this.#model.info.mes, answer, cancel: this.#actions.cancel }).element;
+    return questionPage(question, answer, this.#actions);
+  }
+  /** The likely choice in sight. (Not `scrollIntoView`: it would move the page too.) */
+  #showLikely() {
+    const likely = this.#dialog?.querySelector(".wizard__choice--likely");
+    const choices = likely?.parentElement;
+    if (likely && choices) choices.scrollTop = likely.offsetTop - choices.offsetTop - 60;
+  }
+};
+
+// src/extensions/routing/routing-screen.ts
+var REFRESH_MS = 2e3;
+var RoutingScreen = class {
+  #model;
+  #testImage;
+  #changes;
+  #wizard;
+  #board;
+  #bar = html2`<footer class="routing__bar"></footer>`;
+  element = html2`<section class="routing"></section>`;
+  #subscriptions;
+  #timer;
+  constructor(model, show2) {
+    this.#model = model;
+    this.#testImage = new TestImage(model, show2);
+    this.#changes = new CrucialChanges(model, show2, this.element);
+    this.#wizard = new Wizard(model, this.element);
+    this.#board = new Board({ model, testImage: this.#testImage, changes: this.#changes, openWizard: () => this.#wizard.open() });
+    this.element.append(this.#board.element, this.#bar);
+    this.#subscriptions = Disposable.from(this.#testImage, this.#board, model.onDidChange(() => this.#draw()), this.#testImage.onDidChange(() => this.#drawBar()));
+    this.#draw();
+  }
+  /** It is shown: takes the routing from the show, and looks again and again. */
+  start() {
+    if (this.#timer) return;
+    this.#timer = setInterval(() => void this.#model.refresh(), REFRESH_MS);
+    void this.#model.load();
+  }
+  /** Another screen is shown: no test image stays on, no dialog over the page. */
+  stop() {
+    if (!this.#timer) return;
+    clearInterval(this.#timer);
+    this.#timer = void 0;
+    this.#testImage.stop();
+    this.#wizard.leave();
+    this.#changes.close();
+  }
+  dispose() {
+    this.stop();
+    this.#subscriptions.dispose();
+  }
+  #draw() {
+    this.#board.draw();
+    this.#drawBar();
+    if (this.#timer && this.#model.info?.setup?.running) this.#wizard.join();
+  }
+  #drawBar() {
+    const { undoSteps, message } = this.#model;
+    const { isOnAll } = this.#testImage;
+    morphChildren(this.#bar, [
+      html2`<button class=${classes("routing__bar-button", isOnAll && "routing__bar-button--on")} aria-pressed=${String(isOnAll)} onclick=${() => this.#testImage.toggleAll()}>Test image on all outputs</button>`,
+      html2`<div class="routing__message" role="status">${message}</div>`,
+      html2`<button class="routing__bar-button routing__undo" disabled=${undoSteps === 0} onclick=${() => void this.#changes.undo()}>${undoSteps > 1 ? `undo (${undoSteps})` : "undo"}</button>`
+    ]);
+  }
+};
+
+// src/extensions/routing/routing.ts
+var SCREEN2 = "routing";
+var routing = {
+  id: "routing",
+  activate({ show: show2, window: window3, subscriptions }) {
+    const model = new RoutingModel({
+      load: () => getJson("/api/outputs"),
+      send: (request) => postJson("/api/outputs", request),
+      retry: () => postJson("/api/retry", null)
+    });
+    const screen = new RoutingScreen(model, show2);
+    const follow = () => window3.screen === SCREEN2 ? screen.start() : screen.stop();
+    subscriptions.push(
+      screen,
+      window3.registerScreen({ id: SCREEN2, title: "Routing", hint: "which output shows what; the MEs", order: 30, element: screen.element }),
+      window3.onDidChangeScreen(follow)
+    );
+    follow();
+  }
+};
+
+// src/extensions/scene-strip/model/settings.ts
+var CAPS = [0, 30, 15, 10, 5, 2, 1];
+var RESOLUTIONS = [[1, "full"], [2, "half"], [4, "quarter"]];
+function settingsOf(scene) {
+  const { look } = scene;
+  return [restart(scene), ...look.role === "key" ? [] : [automix2(look)], ...frameRate(look), ...resolution(look)];
+}
+function lookNamed(scene, name) {
+  return withField(scene.look, "name", name && name !== scene.name ? name : void 0);
+}
+function restart(scene) {
+  const restarts = restartOf(scene);
+  return {
+    title: "on take",
+    hint: restarts ? "runs on preview; at the take a fresh copy starts from its first frame" : "goes on air as it runs on preview",
+    choices: [
+      { label: "restart", look: withField(scene.look, "autoRestart", true) },
+      { label: "keep running", look: withField(scene.look, "autoRestart", false) }
+    ],
+    chosen: restarts ? 0 : 1
+  };
+}
+function automix2(look) {
+  return {
+    title: "automix",
+    hint: "whether automix may put it on air by itself",
+    choices: [
+      { label: "may pick it", look: withField(look, "automix", void 0) },
+      { label: "leaves it out", look: withField(look, "automix", false) }
+    ],
+    chosen: look.automix ?? true ? 0 : 1
+  };
+}
+function frameRate(look) {
+  const cap = look.frameRateCap;
+  const now = cap?.fps ?? 0;
+  const rates = CAPS.includes(now) ? CAPS : [...CAPS, now];
+  const capped = (fps, blend) => withField(look, "frameRateCap", fps ? { fps, blend } : void 0);
+  const rate = {
+    title: "frame rate",
+    choices: rates.map((fps) => ({ label: fps ? `${fps}/s` : "every frame", look: capped(fps, cap?.blend ?? true) })),
+    chosen: rates.indexOf(now)
+  };
+  if (!cap) return [rate];
+  const between2 = {
+    title: "between renders",
+    choices: [
+      { label: "crossfade", look: capped(cap.fps, true) },
+      { label: "hold", look: capped(cap.fps, false) }
+    ],
+    chosen: cap.blend ? 0 : 1
+  };
+  return [rate, between2];
+}
+function resolution(look) {
+  const scale = look.renderScale;
+  const scaled = (div, dither2) => withField(look, "renderScale", div > 1 ? { div, dither: dither2 } : void 0);
+  const size = {
+    title: "resolution",
+    hint: "a change reloads the patch",
+    choices: RESOLUTIONS.map(([div, label]) => ({ label, look: scaled(div, scale?.dither ?? false) })),
+    chosen: RESOLUTIONS.findIndex(([div]) => div === (scale?.div ?? 1))
+  };
+  if (!scale) return [size];
+  const dither = {
+    title: "dither",
+    hint: "a fine noise, so soft gradients show no steps",
+    choices: [
+      { label: "off", look: scaled(scale.div, false) },
+      { label: "noise", look: scaled(scale.div, true) }
+    ],
+    chosen: scale.dither ? 1 : 0
+  };
+  return [size, dither];
+}
+function withField(look, field, value) {
+  const next = { ...look };
+  if (value === void 0) delete next[field];
+  else next[field] = value;
+  return next;
+}
+
+// src/extensions/scene-strip/head/scene-settings.ts
+function settingsLine(scene, isOpen, toggle) {
+  const texts = settingsOf(scene).map(({ title, hint, choices, chosen }) => html2`<span class="scene-settings__item" title=${hint ?? null}>${title}<b>${choices[chosen]?.label ?? ""}</b></span>`);
+  return html2`<div class="scene-settings">
+    <button class=${classes("scene-settings__gear", isOpen && "scene-settings__gear--on")} title="change its name, the rows it is on, restart on take, automix, frame rate, resolution" onclick=${toggle}>⚙</button>
+    ${texts}
+  </div>`;
+}
+function settingsPanel(show2, scene) {
+  const me = show2.activeMe;
+  const name = nameField(scene.look.name ?? "", scene.name, (name2) => saveLook(show2, scene, lookNamed(scene, name2)));
+  name.classList.add("scene-settings__name");
+  return html2`<div class="scene-settings scene-settings--panel">
+    <label class="scene-settings__item">name${name}</label>
+    <span class="scene-settings__item">on ${me.name} as${rowButtons(show2, me, scene)}</span>
+    ${settingsOf(scene).map((setting) => menu2(show2, scene, setting))}
+  </div>`;
+}
+function menu2(show2, scene, { title, hint, choices, chosen }) {
+  const choose = (event) => saveLook(show2, scene, choices[event.target.selectedIndex].look);
+  const options = choices.map(({ label }, k) => html2`<option selected=${k === chosen}>${label}</option>`);
+  return html2`<label class="scene-settings__item" title=${hint ?? null}>${title}<select class="scene-settings__menu" onchange=${choose}>${options}</select></label>`;
+}
+function rowButtons(show2, me, scene) {
+  return ["pvw", ...rowsOf(me).filter(isDskRow)].map((row) => {
+    const visible = isVisible(show2.state.show.arrangement, me, row, scene);
+    const flip = () => setVisible(show2, me, { row, scene, visible: !visible });
+    return html2`<button class=${classes("scene-settings__row", visible && "scene-settings__row--on")} onclick=${flip}>${row === "pvw" ? "PGM / PVW" : rowLabel(row)}</button>`;
+  });
+}
+
+// src/extensions/scene-strip/head/strip-head.ts
+var PRESET_SLOTS = 14;
+var StripHead = class {
+  #show;
+  #line = html2`<div class="strip-head__line"></div>`;
+  #cost = html2`<div class="strip-head__cost"></div>`;
+  #presets = html2`<div class="strip-head__presets"></div>`;
+  #more = html2`<div class="strip-head__more"></div>`;
+  // (data-desk-head: the window leaves room for it over the faders)
+  element = html2`<div class="strip-head" data-desk-head>
+    <div class="strip-head__name">${this.#line}${this.#cost}</div>${this.#presets}${this.#more}
+  </div>`;
+  #slots = [];
+  #scene = "";
+  #builtFrom = "";
+  #settingsOpen = false;
+  constructor(show2) {
+    this.#show = show2;
+  }
+  draw(scene) {
+    const { state } = this.#show;
+    if (scene.id !== this.#scene) {
+      this.#scene = scene.id;
+      this.#buildPresets(scene.id);
+    }
+    const me = this.#show.activeMe;
+    const from2 = sortedJson([scene.id, scene.name, scene.kind, scene.look, scene.edit, restartOf(scene), state.show.arrangement, me.name, me.dsks.length, this.#settingsOpen]);
+    if (from2 !== this.#builtFrom) {
+      this.#builtFrom = from2;
+      this.#build(scene);
+    }
+    this.#cost.textContent = this.#cost.title = costInWords(state.live.scenes[scene.id]?.cost);
+    const { presets } = controlsOf(state, scene.id);
+    this.#slots.forEach((slot, k) => slot.classList.toggle("hold-button--full", !!presets?.[k + 1]));
+  }
+  #build(scene) {
+    const toggle = () => {
+      this.#settingsOpen = !this.#settingsOpen;
+      this.draw(scene);
+    };
+    const name = html2`<b class="strip-head__title">${nameOf(this.#show.state, scene.id)}</b>`;
+    morphChildren(this.#line, [name, html2`<span class="strip-head__kind">${scene.kind}</span>`, settingsLine(scene, this.#settingsOpen, toggle)]);
+    const edit = scene.edit ? html2`<a class="strip-head__edit" href=${scene.edit} target="_blank">edit ↗</a>` : null;
+    morphChildren(this.#more, fragment`${edit}${this.#settingsOpen ? settingsPanel(this.#show, scene) : null}`);
+  }
+  /** As the APC's two lowest rows: 7 presets and 🎲, 7 presets and reset. */
+  #buildPresets(id) {
+    const send = (what) => sendToScene(this.#show, id, what);
+    this.#slots = Array.from(
+      { length: PRESET_SLOTS },
+      (_, k) => holdButton(String(k + 1), { tap: () => send({ do: "recallPreset", slot: k + 1 }), hold: () => send({ do: "storePreset", slot: k + 1 }) })
+    );
+    const randomize = html2`<button class="strip-head__randomize" title="new floats, colours and points within their ranges" onclick=${() => send({ do: "randomize" })}>🎲</button>`;
+    const reset = html2`<button class="strip-head__reset" title="the patch's own values, nothing follows the beat" onclick=${() => send({ do: "reset" })}>reset</button>`;
+    this.#presets.replaceChildren(...this.#slots.slice(0, 7), randomize, ...this.#slots.slice(7), reset);
+  }
+};
+
+// src/extensions/scene-strip/live-target.ts
+function liveTarget(show2, first) {
+  const { id } = first;
+  return {
+    get scene() {
+      return sceneById(show2.state, id) ?? first;
+    },
+    size: show2.activeMe.size,
+    valueOf: (param) => valueNow(show2.state, id, param),
+    set: (param, value) => setValue(show2, id, param.name, value),
+    isMoved: (param) => !!controlsOf(show2.state, id).animations?.[param.name],
+    movedNote: "Follows the beat or the sound: its colours are set with the button over its fader.",
+    isShown: () => show2.state.show.selected === id,
+    // (half-typed names never go out)
+    waitsForEnter: () => isOnAir(show2.state, id),
+    hue: {
+      of: (param) => show2.state.live.scenes[id]?.hues?.[param.name],
+      turn: (param, position) => turnHue(show2, { id, param, position })
+    },
+    harmony: harmonyOf(show2, id)
+  };
+}
+function turnHue(show2, { id, param, position }) {
+  show2.sendSoon(`${id}
+${param.name}`, { scene: id, do: "hue", name: param.name, pos: position });
+}
+function harmonyOf(show2, id) {
+  return {
+    now: () => controlsOf(show2.state, id).harmony ?? null,
+    choose: (harmony) => sendToScene(show2, id, { do: "setHarmony", harmony }),
+    note() {
+      const me = show2.activeMe;
+      const isKey = sceneById(show2.state, id)?.look.role === "key";
+      return me.keepsColors === "on" && !isKey ? `kept on ${me.name}` : "";
+    }
+  };
+}
+
+// src/extensions/scene-strip/strip-view.ts
+var APC_FADERS = 8;
+var StripView = class {
+  element = html2`<div class="scene-strip" hidden></div>`;
+  #show;
+  #controls;
+  #head;
+  #body = html2`<div class="scene-strip__body"></div>`;
+  #shown = [];
+  #additions = [];
+  #builtFrom = "";
+  constructor(show2, controls) {
+    this.#show = show2;
+    this.#controls = controls;
+    this.#head = new StripHead(show2);
+    this.element.append(this.#head.element, this.#body);
+  }
+  /** Shows the state; true: the controls were made again. */
+  draw() {
+    const scene = selectedScene(this.#show.state);
+    this.element.hidden = !scene;
+    if (!scene) {
+      this.#builtFrom = "";
+      return false;
+    }
+    this.#head.draw(scene);
+    const from2 = sortedJson([scene.id, scene.kind, scene.params, scene.paramsKnown, scene.images, this.#show.activeMe.size]);
+    const isNew = from2 !== this.#builtFrom;
+    if (isNew) {
+      this.#builtFrom = from2;
+      this.#build(scene);
+    }
+    for (const shown2 of [...this.#shown, ...this.#additions]) shown2.sync();
+    this.#markFaders(scene, this.#show.state.live.surface);
+    return isNew;
+  }
+  /** Makes the controls again with the next `draw`: there are more kinds of them, or extras. */
+  forget() {
+    this.#builtFrom = "";
+  }
+  /** The faders in the scene's order, as on the APC, then the others. */
+  #build(scene) {
+    const target = liveTarget(this.#show, scene);
+    this.#shown = [];
+    this.#additions = this.#controls.extrasOfScene(scene);
+    const make = (param) => {
+      const extras = this.#controls.extrasOfControl(scene, param);
+      const control = this.#controls.create(param, target, extras.map(({ element }) => element));
+      if (!control) return [];
+      this.#shown.push(control);
+      this.#additions.push(...extras);
+      return [control.element];
+    };
+    const under = this.#additions.map(({ element }) => element);
+    const elements = [...scene.params.filter(hasFader), ...scene.params.filter((param) => !hasFader(param))].flatMap(make);
+    const isEmpty = !under.length && scene.params.every((param) => param.name === INTENSITY);
+    this.#body.replaceChildren(html2`<div class="controls scene-strip__controls">${elements}</div>`, ...under, ...isEmpty ? [html2`<p class="scene-strip__note">${whyEmpty(scene)}</p>`] : []);
+  }
+  /** The scene's first faders are the APC's, while that plays this scene. */
+  #markFaders(scene, surface) {
+    const plays = !!surface.device && surface.selected === scene.id;
+    const faders = this.#shown.flatMap(({ fader }) => fader ?? []);
+    faders.forEach((fader, k) => fader.mark(plays && k < APC_FADERS && surface.faders[k] || null, k + 1));
+  }
+};
+function whyEmpty(scene) {
+  if (scene.kind !== "cables") return "No controls.";
+  if (!scene.paramsKnown) return "Its variables show here once it has loaded (cue it).";
+  return "No controls: this patch has no variables. Add them in the editor (Ops.Vars.VarSetNumber / Bool / String) and read them where needed.";
+}
+
+// src/extensions/scene-strip/scene-strip.ts
+var KEPT2 = "cn-sel";
+var sceneStrip = {
+  id: "scene-strip",
+  activate({ show: show2, window: window3, actions, controls, subscriptions }) {
+    selectLast(show2);
+    const view = new StripView(show2, controls);
+    const draw = () => {
+      if (view.draw()) window3.fitRows();
+    };
+    const drawAgain = () => {
+      view.forget();
+      draw();
+    };
+    subscriptions.push(
+      window3.addTo("desk", view.element, 10),
+      show2.onDidChange(["show", "controls", "live", "timelines"], draw),
+      show2.onDidChange(["show"], () => keepSelection(show2)),
+      controls.onDidRegister(drawAgain),
+      actions.register("scene-strip.deselect", () => selectScene(show2, null)),
+      actions.registerKey({ key: "escape", action: "scene-strip.deselect", when: () => window3.takesShowKeys && !!selectedScene(show2.state) })
+    );
+    draw();
+  }
+};
+function selectLast(show2) {
+  const last = kept(KEPT2);
+  if (last && !show2.state.show.selected) selectScene(show2, last);
+  else keepSelection(show2);
+}
+function keepSelection(show2) {
+  const { selected } = show2.state.show;
+  if (kept(KEPT2) !== selected) keep(KEPT2, selected);
+}
+
+// src/extensions/show-menu/dsk-panel.ts
+function dskPanel(show2) {
+  const element = html2`<div></div>`;
+  const draw = () => morphChildren(element, show2.activeMe.dsks.map((dsk, index) => dskBox(show2, dsk, index)));
+  return { element, draw };
+}
+function dskBox(show2, dsk, index) {
+  const source = dsk.source ? nameOf(show2.state, dsk.source) : "no source";
+  return html2`<div class="dsk">
+    <div class="dsk__title">DSK ${index + 1} · <b class="dsk__source">${source}</b>${status(dsk)}</div>
+    <div class="dsk__level"><div class="dsk__level-bar" style=${{ width: `${dsk.level * 100}%` }}></div></div>
+    ${stepper(`${dsk.rate.toFixed(2)} s`, { less: () => show2.sendToDsk(index, { do: "rateDown" }), more: () => show2.sendToDsk(index, { do: "rateUp" }) })}
+  </div>`;
+}
+function status({ level, tie }) {
+  if (level > 0) return html2`<span class="dsk__status dsk__status--on-air">ON AIR</span>`;
+  return tie ? html2`<span class="dsk__status dsk__status--armed">ARMED</span>` : null;
+}
+
+// src/extensions/show-menu/log-view.ts
+var LogView = class {
+  element = html2`<div class="menu-log"></div>`;
+  show(lines2) {
+    const text = lines2.join("\n");
+    if (this.element.textContent === text) return;
+    const { scrollTop, clientHeight, scrollHeight } = this.element;
+    const wasAtEnd = scrollTop + clientHeight >= scrollHeight - 4;
+    this.element.textContent = text;
+    if (wasAtEnd) this.scrollToEnd();
+  }
+  scrollToEnd() {
+    this.element.scrollTop = this.element.scrollHeight;
+  }
+};
+
+// src/extensions/show-menu/show-menu.ts
+var showMenu = {
+  id: "show-menu",
+  activate(context) {
+    links(context);
+    dsks(context);
+    switches(context);
+    windowButtons2(context);
+    log(context);
+  }
+};
+function links({ show: show2, window: window3, subscriptions }) {
+  const element = html2`<div class="menu-pair"><a class="menu-pair__link" href="/edit" target="_blank">editor ↗</a></div>`;
+  const draw = () => void (element.hidden = !show2.state.show.editor);
+  subscriptions.push(window3.addTo("menu", element, 10), show2.onDidChange(["show"], draw));
+  draw();
+}
+function dsks({ show: show2, window: window3, subscriptions }) {
+  const panel = dskPanel(show2);
+  const drawWhenSeen = () => {
+    if (panel.element.isConnected) panel.draw();
+  };
+  subscriptions.push(window3.addTo("menu", panel.element, 30), show2.onDidChange(["show", "live"], drawWhenSeen), window3.onDidOpenMenu(panel.draw));
+}
+function switches({ show: show2, window: window3, subscriptions }) {
+  const reload = html2`<button class="toggle" onclick=${() => show2.send({ do: "setEditorReload", reload: show2.state.show.editorReload === "program" ? "preview" : "program" })}>reload on air after save</button>`;
+  const onTop = html2`<button class="toggle" onclick=${() => show2.send({ do: "setAlwaysOnTop", on: !show2.state.show.alwaysOnTop })}>multiview on top</button>`;
+  const draw = () => {
+    const { editor, scenes, editorReload, alwaysOnTop, windowMode } = show2.state.show;
+    reload.hidden = !editor && scenes.every((scene) => scene.kind === "cables");
+    reload.classList.toggle("toggle--on", editorReload === "program");
+    onTop.hidden = windowMode === "headless";
+    onTop.classList.toggle("toggle--on", alwaysOnTop);
+  };
+  subscriptions.push(window3.addTo("menu", reload, 50), window3.addTo("menu", onTop, 50), show2.onDidChange(["show"], draw));
+  draw();
+}
+function windowButtons2({ show: show2, window: window3, actions, subscriptions }) {
+  const things = [
+    { label: "output window", key: "o", action: "show-menu.outputWindow", act: () => show2.send({ do: "showWindow", me: show2.state.show.activeMe, open: !show2.activeMe.windowOpen, display: null }) },
+    { label: "fullscreen", key: "f", action: "show-menu.fullscreen", act: () => show2.send({ do: "fullscreen", me: show2.state.show.activeMe }) },
+    { label: "rescan", key: "s", action: "show-menu.rescan", act: () => show2.send({ do: "rescan" }) }
+  ];
+  const buttons2 = things.map(({ label, action }) => html2`<button class="menu-pair__button" onclick=${() => actions.run(action)}>${label}</button>`);
+  subscriptions.push(
+    window3.addTo("menu", html2`<div class="menu-pair">${buttons2}</div>`, 51),
+    ...things.map(({ action, act }) => actions.register(action, act)),
+    ...things.map(({ key, action }) => actions.registerKey({ key, action, when: () => window3.takesShowKeys }))
+  );
+}
+function log({ show: show2, window: window3, subscriptions }) {
+  const view = new LogView();
+  const draw = () => view.show(show2.state.log);
+  subscriptions.push(window3.addTo("menu", view.element, 70), show2.onDidChange(["log"], draw), window3.onDidOpenMenu(() => view.scrollToEnd()));
+  draw();
+}
+
+// src/extensions/timeline/model/tracks/tracks.ts
+var ROUNDING = 1e-7;
+function sameTarget(a, b) {
+  return a.me === b.me && (a.dsk ?? null) === (b.dsk ?? null);
+}
+function targetName(target) {
+  return target.dsk === void 0 ? target.me : `${target.me} DSK ${target.dsk + 1}`;
+}
+function trackTargets(mes2, timeline2) {
+  const known = mes2.flatMap((me) => [...me.dsks.map((_, dsk) => ({ me: me.name, dsk })), { me: me.name }]);
+  const others2 = (timeline2?.tracks ?? []).filter((track) => track.clips.length && !known.some((target) => sameTarget(target, track.target)));
+  return [...known, ...others2.map((track) => track.target)];
+}
+function endOf(clip) {
+  return clip.start + clip.length;
+}
+function clipsOn(timeline2, target) {
+  return timeline2.tracks.find((track) => sameTarget(track.target, target))?.clips ?? [];
+}
+function allClips(timeline2) {
+  return timeline2.tracks.flatMap((track) => track.clips);
+}
+function findClip(timeline2, id) {
+  for (const { target, clips } of timeline2.tracks) {
+    const clip = clips.find((other) => other.id === id);
+    if (clip) return { clip, target };
+  }
+  return null;
+}
+function clipAt(timeline2, target, time) {
+  return clipsOn(timeline2, target).find((clip) => time >= clip.start - ROUNDING && time < endOf(clip) - ROUNDING);
+}
+function endOfAll(timeline2) {
+  return Math.max(0, ...allClips(timeline2).map(endOf), ...timeline2.songs.map((song) => song.start + song.length));
+}
+function isRight(timeline2) {
+  const follows = (clip, before) => !before || endOf(before) - clip.start <= ROUNDING;
+  return timeline2.tracks.every(({ clips }) => clips.every((clip, k) => isRightClip(clip) && follows(clip, clips[k - 1])));
+}
+function isRightClip(clip) {
+  const inOrder = (keyframes) => keyframes.every((keyframe, k) => k === 0 || keyframes[k - 1].at < keyframe.at);
+  return clip.start >= 0 && clip.length > 0 && clip.fade >= 0 && clip.fade <= clip.length && Object.values(clip.keyframes ?? {}).every(inOrder);
+}
+
+// src/extensions/timeline/model/tracks/placing.ts
+var NOTHING2 = 1e-3;
+function withClip(timeline2, target, clip) {
+  const rest = withoutClip(timeline2, clip.id);
+  const taken = /* @__PURE__ */ new Set([...allClips(timeline2).map((other) => other.id), clip.id]);
+  return withTrack(rest, target, (clips) => [...clips.flatMap((other) => besides(other, clip, taken)), clip]);
+}
+function withoutClip(timeline2, id) {
+  return { ...timeline2, tracks: timeline2.tracks.map((track) => ({ ...track, clips: track.clips.filter((clip) => clip.id !== id) })) };
+}
+function withTrack(timeline2, target, change) {
+  const isThere = timeline2.tracks.some((track) => sameTarget(track.target, target));
+  const tracks = isThere ? timeline2.tracks : [...timeline2.tracks, { target, clips: [] }];
+  const changed = (track) => ({ ...track, clips: change(track.clips).sort((a, b) => a.start - b.start) });
+  return { ...timeline2, tracks: tracks.map((track) => sameTarget(track.target, target) ? changed(track) : track) };
+}
+function split(timeline2, id, time) {
+  const found = findClip(timeline2, id);
+  if (!found || time <= found.clip.start + NOTHING2 || time >= endOf(found.clip) - NOTHING2) return timeline2;
+  const second = { ...startingAt(found.clip, time), id: freshId(timeline2, id) };
+  return withClip(timeline2, found.target, second);
+}
+function startingAt(clip, start) {
+  const by = start - clip.start;
+  const moved2 = Object.entries(clip.keyframes ?? {}).map(([name, keyframes]) => [name, keyframes.map((keyframe) => ({ ...keyframe, at: keyframe.at - by }))]);
+  return { ...clip, start, length: clip.length - by, fade: by > 0 ? 0 : clip.fade, keyframes: Object.fromEntries(moved2) };
+}
+function endingAt(clip, end) {
+  const length = end - clip.start;
+  return { ...clip, length, fade: Math.min(clip.fade, length) };
+}
+function freshId(timeline2, like) {
+  return freeId(new Set(allClips(timeline2).map((clip) => clip.id)), like);
+}
+function freeId(taken, like) {
+  let id = like === void 0 ? Math.floor(Math.random() * 4294967295) : Math.imul(like, 2654435761) + 1 >>> 0;
+  while (taken.has(id)) id = id + 1 >>> 0;
+  return id;
+}
+function besides(clip, placed3, taken) {
+  if (endOf(clip) <= placed3.start + ROUNDING || clip.start >= endOf(placed3) - ROUNDING) return [clip];
+  const before = placed3.start - clip.start > NOTHING2 ? [endingAt(clip, placed3.start)] : [];
+  if (endOf(clip) - endOf(placed3) <= NOTHING2) return before;
+  const after = startingAt(clip, endOf(placed3));
+  if (!before.length) return [after];
+  const id = freeId(taken, clip.id);
+  taken.add(id);
+  return [...before, { ...after, id }];
+}
+
+// src/extensions/timeline/model/values/keyframes.ts
+var NEAR = 0.03;
+var SOFT_PIECES = 16;
+function keyframesOf(clip, name) {
+  return clip.keyframes?.[name] ?? [];
+}
+function keyframeAt(clip, name, at) {
+  return keyframesOf(clip, name).find((keyframe) => Math.abs(keyframe.at - at) < NEAR);
+}
+function isInside(clip, at) {
+  return at >= -0.01 && at <= clip.length + 0.01;
+}
+function jumps(param) {
+  return !["float", "color", "point"].includes(param.kind);
+}
+function keyedValue(keyframes, at, onlyJumps = false) {
+  const next = keyframes.findIndex((keyframe) => keyframe.at > at);
+  if (next === 0) return keyframes[0].value;
+  const from2 = keyframes[next < 0 ? keyframes.length - 1 : next - 1];
+  const to = keyframes[next];
+  if (!to || onlyJumps) return from2.value;
+  return between(from2.value, to.value, progress(from2.ease, (at - from2.at) / (to.at - from2.at)));
+}
+function waypoints(keyframes, length, onlyJumps = false) {
+  const inside = keyframes.flatMap((from2, k) => piecesTo(from2, keyframes[k + 1], onlyJumps)).filter(({ at }) => at > 0 && at < length);
+  return [{ at: 0, value: keyedValue(keyframes, 0, onlyJumps) }, ...inside, { at: length, value: keyedValue(keyframes, length, onlyJumps) }];
+}
+function withKeyframe(clip, name, at, value) {
+  const there = keyframeAt(clip, name, at);
+  return withKeyframes(clip, name, [...others(clip, name, there), { at: there?.at ?? at, ease: there?.ease ?? "soft", value }]);
+}
+function withoutKeyframe(clip, name, at) {
+  const there = keyframeAt(clip, name, at);
+  if (!there) return clip;
+  const left = others(clip, name, there);
+  const next = withKeyframes(clip, name, left);
+  return left.length ? next : { ...next, values: { ...next.values, [name]: there.value } };
+}
+function movingKeyframe(clip, name, { from: from2, at, value }) {
+  const moved2 = keyframeAt(clip, name, from2);
+  if (!moved2) return clip;
+  const left = others(clip, name, moved2).filter((keyframe) => Math.abs(keyframe.at - at) >= NEAR);
+  return withKeyframes(clip, name, [...left, { ...moved2, at, value: value ?? moved2.value }]);
+}
+function withEase(clip, name, at, ease) {
+  const there = keyframeAt(clip, name, at);
+  return there ? withKeyframes(clip, name, [...others(clip, name, there), { ...there, ease }]) : clip;
+}
+function others(clip, name, keyframe) {
+  return keyframesOf(clip, name).filter((other) => other !== keyframe);
+}
+function withKeyframes(clip, name, keyframes) {
+  const { [name]: _old, ...rest } = clip.keyframes ?? {};
+  return { ...clip, keyframes: keyframes.length ? { ...rest, [name]: keyframes.sort((a, b) => a.at - b.at) } : rest };
+}
+function piecesTo(from2, to, onlyJumps) {
+  if (!to) return [from2];
+  if (onlyJumps || from2.ease === "hold") return [from2, { at: to.at, value: from2.value }];
+  const pieces = from2.ease === "soft" ? SOFT_PIECES : 1;
+  return Array.from({ length: pieces }, (_, k) => ({
+    at: from2.at + (to.at - from2.at) * (k / pieces),
+    value: between(from2.value, to.value, progress(from2.ease, k / pieces))
+  }));
+}
+function progress(ease, x) {
+  if (ease === "hold") return 0;
+  return ease === "soft" ? x * x * (3 - 2 * x) : x;
+}
+function between(a, b, x) {
+  if (typeof a === "number" && typeof b === "number") return a + (b - a) * x;
+  if (Array.isArray(a) && Array.isArray(b) && a.length === b.length) return a.map((v, k) => v + (b[k] - v) * x);
+  return a;
+}
+
+// src/extensions/timeline/model/dragging/magnet.ts
+function clipEdges(timeline2, moving) {
+  return allClips(timeline2).filter((clip) => clip.id !== moving).flatMap((clip) => [clip.start, endOf(clip)]);
+}
+function snapped(magnet, edges, time) {
+  const free = { time: Math.max(0, time), line: null };
+  if (!magnet.reach) return free;
+  const all = [0, magnet.playhead, ...magnet.seconds ? [Math.max(0, Math.round(time))] : [], ...edges];
+  const nearest = all.reduce((best, edge) => Math.abs(edge - time) < Math.abs(best - time) ? edge : best);
+  return Math.abs(nearest - time) <= magnet.reach ? { time: nearest, line: nearest } : free;
+}
+function placed2(magnet, edges, start, length) {
+  const byStart = snapped(magnet, edges, start);
+  const byEnd = snapped(magnet, edges, start + length);
+  if (byEnd.line === null || byEnd.time < length) return byStart;
+  const endIsNearer = Math.abs(byEnd.time - length - start) < Math.abs(byStart.time - start);
+  return byStart.line === null || endIsNearer ? { time: byEnd.time - length, line: byEnd.line } : byStart;
+}
+
+// src/extensions/timeline/model/dragging/keyframe-drag.ts
+function withChangedClip(timeline2, id, change) {
+  const found = findClip(timeline2, id);
+  return found ? withClip(timeline2, found.target, change(found.clip)) : timeline2;
+}
+function draggedKeyframe(before, grip, to, magnet) {
+  const clip = findClip(before, grip.clip)?.clip;
+  if (!clip) return { timeline: before, line: null, at: grip.from };
+  const { time, line } = snapped(magnet, [...clipEdges(before, null), ...otherMoments(clip, grip.name)], to.time);
+  const inClip = Math.min(endOf(clip), Math.max(clip.start, time));
+  const at = Math.min(clip.length, Math.max(0, inClip - clip.start));
+  const move = { from: grip.from, at, value: to.value };
+  return { timeline: withChangedClip(before, clip.id, (now) => movingKeyframe(now, grip.name, move)), line: inClip === time ? line : null, at };
+}
+function otherMoments(clip, name) {
+  const others2 = Object.entries(clip.keyframes ?? {}).filter(([other]) => other !== name);
+  return others2.flatMap(([, keyframes]) => keyframes.map(({ at }) => clip.start + at));
+}
+
+// src/extensions/timeline/model/tracks/edits.ts
+function edits(before, after) {
+  return [...clipEdits(before, after), ...presetEdits(before, after)];
+}
+function applied(timeline2, list2) {
+  return list2.reduce(withEdit, timeline2);
+}
+function takingBack(before, list2) {
+  return list2.flatMap((edit) => {
+    if (edit.do === "setPreset") return [{ ...edit, preset: before.presets[edit.scene]?.[edit.slot] ?? null }];
+    const id = edit.do === "putClip" ? edit.clip.id : edit.do === "removeClip" ? edit.id : null;
+    if (id === null) return [];
+    const was = findClip(before, id);
+    return [was ? { do: "putClip", ...was } : { do: "removeClip", id }];
+  });
+}
+function clipEdits(before, after) {
+  const [old, now] = [byId(before), byId(after)];
+  const removed = [...old.keys()].filter((id) => !now.has(id)).map((id) => ({ do: "removeClip", id }));
+  const isAsBefore = ({ target, clip }) => {
+    const was = old.get(clip.id);
+    return !!was && sameTarget(was.target, target) && isSame(was.clip, clip);
+  };
+  const put = [...now.values()].filter((placed3) => !isAsBefore(placed3)).map((placed3) => ({ do: "putClip", ...placed3 }));
+  return [...removed, ...put];
+}
+function byId(timeline2) {
+  return new Map(timeline2.tracks.flatMap(({ target, clips }) => clips.map((clip) => [clip.id, { target, clip }])));
+}
+function presetEdits(before, after) {
+  return keysOf(before.presets, after.presets).flatMap((scene) => {
+    const [old, now] = [before.presets[scene] ?? {}, after.presets[scene] ?? {}];
+    const changed = keysOf(old, now).map(Number).filter((slot) => !isSame(old[slot] ?? {}, now[slot] ?? {}));
+    return changed.map((slot) => ({ do: "setPreset", scene, slot, preset: now[slot] ?? null }));
+  });
+}
+function isSame(a, b) {
+  return sameJson(withoutEmpty(a), withoutEmpty(b));
+}
+function withoutEmpty(record) {
+  const isEmpty = (value) => value === void 0 || typeof value === "object" && value !== null && !Object.keys(value).length;
+  return Object.fromEntries(Object.entries(record).filter(([, value]) => !isEmpty(value)));
+}
+function keysOf(a, b) {
+  return [.../* @__PURE__ */ new Set([...Object.keys(a), ...Object.keys(b)])];
+}
+function withEdit(timeline2, edit) {
+  switch (edit.do) {
+    case "removeClip":
+      return withoutClip(timeline2, edit.id);
+    case "putClip":
+      return withTrack(withoutClip(timeline2, edit.clip.id), edit.target, (clips) => [...clips, edit.clip]);
+    case "setPreset":
+      return withPreset(timeline2, edit);
+    default:
+      return timeline2;
+  }
+}
+function withPreset(timeline2, { scene, slot, preset }) {
+  const { [slot]: _old, ...others2 } = timeline2.presets[scene] ?? {};
+  return { ...timeline2, presets: { ...timeline2.presets, [scene]: preset ? { ...others2, [slot]: preset } : others2 } };
+}
+
+// src/extensions/timeline/editor/history.ts
+var History = class {
+  #done = [];
+  #undone = [];
+  get canUndo() {
+    return this.#done.length > 0;
+  }
+  get canRedo() {
+    return this.#undone.length > 0;
+  }
+  /** `before` became `after`, as one step. */
+  add(before, after) {
+    const redo = edits(before, after);
+    if (!redo.length) return;
+    this.#done = [...this.#done, { undo: edits(after, before), redo }];
+    this.#undone = [];
+  }
+  /** The edits that take the last step back (null: there is none). */
+  undo() {
+    const step = this.#done.at(-1);
+    if (!step) return null;
+    this.#done = this.#done.slice(0, -1);
+    this.#undone = [...this.#undone, step];
+    return step.undo;
+  }
+  /** The edits that do the step taken back last again. */
+  redo() {
+    const step = this.#undone.at(-1);
+    if (!step) return null;
+    this.#undone = this.#undone.slice(0, -1);
+    this.#done = [...this.#done, step];
+    return step.redo;
+  }
+  /** The show refused something and has `timeline`: the last step goes if it is not in there, one taken back that still is comes
+   *  back. */
+  settle(timeline2) {
+    const isIn = (step) => !!step && !edits(timeline2, applied(timeline2, step.redo)).length;
+    if (isIn(this.#undone.at(-1))) this.redo();
+    else if (!isIn(this.#done.at(-1))) this.#done = this.#done.slice(0, -1);
+  }
+};
+
+// src/extensions/timeline/editor/editing-session.ts
+var SETTLED_MS = 600;
+var EditingSession = class {
+  #show;
+  #ports;
+  #changed = new EventEmitter();
+  #scene = null;
+  #content = null;
+  #history = new History();
+  #running = null;
+  /** As the show was last told. */
+  #told = null;
+  #lastSent = [];
+  /** The show did not take these: they are not sent again while the gesture stands still. */
+  #refusedEdits = null;
+  /** The show's count of refused lists, as far as it was looked into. */
+  #refused = 0;
+  /** Changed since the content was fetched. */
+  #isChanged = false;
+  #changedAt = -Infinity;
+  #isFetching = false;
+  #isRefused = false;
+  #isTellingSoon = false;
+  #later;
+  constructor(show2, ports) {
+    this.#show = show2;
+    this.#ports = ports;
+  }
+  /** After what is in the timeline, or what can be done with it, changed. */
+  onDidChange = this.#changed.event;
+  /** What is in it (null: not here yet, or none is open). */
+  get timeline() {
+    return this.#content?.timeline ?? null;
+  }
+  /** Where it is, and whether it can be changed. */
+  get state() {
+    return this.#show.state.timelines.find((timeline2) => timeline2.scene === this.#scene);
+  }
+  get isEditable() {
+    const { state } = this;
+    return !!state && !state.locked && !state.error && this.#content !== null;
+  }
+  get canUndo() {
+    return this.isEditable && this.#history.canUndo;
+  }
+  get canRedo() {
+    return this.isEditable && this.#history.canRedo;
+  }
+  /** Follows the timeline of `scene` from now on (with every state: it is fetched when the show has another version). */
+  follow(scene) {
+    if (scene !== this.#scene) this.#open(scene);
+    const { state } = this;
+    if (!state || this.#isFetching) return;
+    if (this.#content && state.refused !== this.#refused) void this.#redo(state);
+    else if (!this.#content || this.#isOutdated(state)) void this.#load(state);
+  }
+  /** Begins a gesture; one still under way ends. null: the timeline cannot be changed now. */
+  begin() {
+    this.#end(this.#running, true);
+    const before = this.timeline;
+    if (!before || !this.isEditable || this.#running) {
+      if (this.state?.locked) this.#ports.say("locked: it is on air");
+      return null;
+    }
+    const running = { before, change: (now) => now, sent: [], isOver: false };
+    this.#running = running;
+    return { update: (change) => this.#update(running, change), end: (keep2 = true) => this.#end(running, keep2) };
+  }
+  /** Changes the timeline, as one step to undo. */
+  change(change) {
+    const gesture = this.begin();
+    gesture?.update(change);
+    gesture?.end();
+  }
+  undo() {
+    this.#step(() => this.#history.undo());
+  }
+  redo() {
+    this.#step(() => this.#history.redo());
+  }
+  #open(scene) {
+    this.#end(this.#running, true);
+    this.#scene = scene;
+    this.#content = this.#told = this.#running = null;
+    this.#history = new History();
+    this.#isChanged = false;
+    this.#changed.fire();
+  }
+  #isOutdated(state) {
+    const isSettled = performance.now() - this.#changedAt > SETTLED_MS;
+    return !this.#running && isSettled && this.#content?.revision !== state.revision;
+  }
+  #update(running, change) {
+    if (this.#running !== running || running.isOver) return;
+    running.change = change;
+    this.#put(change(running.before));
+    this.#tellSoon();
+  }
+  #end(running, keep2) {
+    if (!running || this.#running !== running || running.isOver) return;
+    if (!keep2) running.change = (before) => before;
+    running.isOver = true;
+    if (this.#isRefused) return;
+    const after = running.change(running.before);
+    this.#running = null;
+    this.#history.add(running.before, after);
+    if (after !== this.timeline) this.#put(after);
+    this.#tell();
+  }
+  #step(take) {
+    const now = this.timeline;
+    if (!now || this.#running || !this.isEditable) return;
+    const list2 = take();
+    if (!list2) return;
+    const next = applied(now, list2);
+    if (!isRight(next)) return this.#ports.say("not possible any more: something else is there now");
+    this.#put(next);
+    this.#tell();
+  }
+  /** Shows `timeline` from now on. */
+  #put(timeline2) {
+    this.#content = { ...this.#content, timeline: timeline2 };
+    this.#isChanged = true;
+    this.#changedAt = performance.now();
+    this.#followLater();
+    this.#changed.fire();
+  }
+  #tellSoon() {
+    if (this.#isTellingSoon) return;
+    this.#isTellingSoon = true;
+    this.#ports.nextFrame(() => {
+      this.#isTellingSoon = false;
+      this.#tell();
+    });
+  }
+  /** Tells the show what is different from what it was last told. */
+  #tell() {
+    if (!this.#content || !this.#told || this.#isRefused) return;
+    const list2 = edits(this.#told, this.#content.timeline);
+    if (!list2.length || this.#running && sameJson(list2, this.#refusedEdits)) return;
+    this.#told = this.#content.timeline;
+    this.#lastSent = list2;
+    this.#running?.sent.push(...list2);
+    this.#show.send({ timeline: this.#content.scene, do: "edit", edits: list2 });
+  }
+  /** Looks again after a while (with no state in between nothing else would). */
+  #followLater() {
+    clearTimeout(this.#later);
+    this.#later = setTimeout(() => this.follow(this.#scene), SETTLED_MS + 20);
+  }
+  async #load(state) {
+    const from2 = performance.now();
+    const content = await this.#fetch(state.scene);
+    if (!content || this.#running || this.#changedAt >= from2) return;
+    if (!this.#content) this.#refused = state.refused;
+    this.#take(content);
+    this.#changed.fire();
+  }
+  /** The show refused a list of edits: what is in hand is done again on what it has; anything else is dropped. */
+  async #redo(state) {
+    this.#isRefused = true;
+    const content = await this.#fetch(state.scene);
+    this.#isRefused = false;
+    if (!content) return;
+    this.#refused = state.refused;
+    const { timeline: lost } = this;
+    const [wasChanged, running] = [this.#isChanged, this.#running];
+    this.#refusedEdits = this.#lastSent;
+    this.#take(content);
+    if (running && this.isEditable) this.#goOn(running);
+    else this.#drop(wasChanged && !!lost && edits(content.timeline, lost).length > 0);
+  }
+  /** The gesture goes on from what the show has: without what the gesture itself had changed there already, if that is
+   *  possible. */
+  #goOn(running) {
+    const fresh = this.timeline;
+    const without = applied(fresh, takingBack(running.before, running.sent));
+    running.before = isRight(running.change(without)) ? without : fresh;
+    this.#put(running.change(running.before));
+    if (!running.isOver) return this.#tellSoon();
+    running.isOver = false;
+    this.#end(running, true);
+  }
+  /** Shows what the show has; `isLost`: something that was done here is not in there. */
+  #drop(isLost) {
+    this.#running = null;
+    if (isLost) {
+      this.#history.settle(this.timeline);
+      this.#ports.say(this.state?.locked ? "not changed: it is on air and locked" : "not changed: the timeline is another one by now");
+    }
+    this.#changed.fire();
+  }
+  #take(content) {
+    this.#content = content;
+    this.#told = content.timeline;
+    this.#isChanged = false;
+  }
+  /** What is in the timeline (null: the connection is down, or another one is open by now; it is asked for again later). */
+  async #fetch(scene) {
+    this.#isFetching = true;
+    try {
+      const content = await this.#ports.fetchContent(scene);
+      return content.timeline && scene === this.#scene ? content : null;
+    } catch {
+      return null;
+    } finally {
+      this.#isFetching = false;
+      this.#followLater();
+    }
+  }
+};
+
+// src/extensions/timeline/editor/player.ts
+var LONGEST_WAIT = 1;
+var Player = class {
+  #show;
+  #said = /* @__PURE__ */ new Map();
+  constructor(show2) {
+    this.#show = show2;
+  }
+  stateOf(scene) {
+    return this.#show.state.timelines.find((timeline2) => timeline2.scene === scene);
+  }
+  /** Seconds from the start of the timeline `scene` (0: there is none). */
+  positionOf(scene) {
+    const state = this.stateOf(scene);
+    if (!state) return 0;
+    const since = Math.min(LONGEST_WAIT, (performance.now() - this.#saidAt(state)) / 1e3);
+    return state.position + (state.playing ? since : 0);
+  }
+  playOrStop(scene) {
+    const state = this.stateOf(scene);
+    if (state) this.#tell(scene, { do: state.playing ? "stop" : "play" });
+  }
+  seek(scene, at) {
+    this.#tell(scene, { do: "seek", at: Math.max(0, at) });
+  }
+  /** On air it cannot be changed while it is locked. */
+  lock(scene, locked) {
+    this.#tell(scene, { do: "lock", locked });
+  }
+  #tell(scene, command) {
+    this.#show.send({ timeline: scene, ...command });
+  }
+  #saidAt(state) {
+    const last = this.#said.get(state.scene);
+    if (last?.state === state) return last.at;
+    const at = performance.now();
+    this.#said.set(state.scene, { state, at });
+    return at;
+  }
+};
+
+// src/extensions/timeline/editor/view-state.ts
+var KEPT3 = "cn-timeline";
+var ViewState = class {
+  #changed = new EventEmitter();
+  #now = { scene: kept(KEPT3), clip: null, keyframe: null, showsLanes: false, pixelsPerSecond: 20, snaps: true };
+  onDidChange = this.#changed.event;
+  get now() {
+    return this.#now;
+  }
+  change(change) {
+    const names = Object.keys(change);
+    if (names.every((name) => change[name] === this.#now[name])) return;
+    this.#now = { ...this.#now, ...change };
+    this.#changed.fire();
+  }
+  /** Opens the timeline of `scene`; `forGood`: also the next time the page is opened. */
+  open(scene, forGood) {
+    if (forGood) keep(KEPT3, scene);
+    if (scene !== this.#now.scene) this.change({ scene, clip: null, keyframe: null });
+  }
+  /** Selects the clip `id` (null: none). */
+  select(id) {
+    if (id !== this.#now.clip || this.#now.keyframe) this.change({ clip: id, keyframe: null });
+  }
+};
+
+// src/extensions/timeline/editor/editor.ts
+var SNAPS_PX = 9;
+var SECONDS_FROM_PX = 14;
+var Editor = class {
+  show;
+  view = new ViewState();
+  player;
+  session;
+  constructor(show2, ports) {
+    this.show = show2;
+    this.player = new Player(show2);
+    this.session = new EditingSession(show2, ports);
+  }
+  /** After what is open or selected, or what is in the timeline, changed. */
+  onDidChange(listener) {
+    return Disposable.from(this.view.onDidChange(listener), this.session.onDidChange(listener));
+  }
+  /** The playhead of the open timeline (seconds). */
+  get playhead() {
+    return this.player.positionOf(this.view.now.scene);
+  }
+  get targets() {
+    return trackTargets(this.show.state.live.mes, this.session.timeline);
+  }
+  /** The selected clip and its track. */
+  get selected() {
+    const { timeline: timeline2 } = this.session;
+    return timeline2 && findClip(timeline2, this.view.now.clip);
+  }
+  get selectedKeyframe() {
+    const { keyframe } = this.view.now;
+    const { selected } = this;
+    return keyframe && selected ? keyframeAt(selected.clip, keyframe.name, keyframe.at) : void 0;
+  }
+  /** What attracts a dragged edge at this scale. */
+  get magnet() {
+    const { snaps, pixelsPerSecond } = this.view.now;
+    return { reach: snaps ? SNAPS_PX / pixelsPerSecond : 0, playhead: this.playhead, seconds: pixelsPerSecond >= SECONDS_FROM_PX };
+  }
+  playOrStop() {
+    const { scene } = this.view.now;
+    if (scene) this.player.playOrStop(scene);
+  }
+  seek(at) {
+    const { scene } = this.view.now;
+    if (scene) this.player.seek(scene, at);
+  }
+  /** To the next whole second (`by` 1) or the one before (-1). */
+  step(by) {
+    const at = this.playhead;
+    this.seek(by > 0 ? Math.floor(at + 0.02) + 1 : Math.ceil(at - 0.02) - 1);
+  }
+  /** On the preview of the MEs it has clips for (the show puts it on all of them). It goes on air on the live screen. */
+  cue() {
+    const { scene } = this.view.now;
+    if (!scene) return;
+    const { activeMe } = this.show.state.show;
+    const { mes: mes2 } = this.show.state.live;
+    const plays = (name) => this.session.timeline?.tracks.some(({ target, clips }) => target.me === name && clips.length);
+    const me = plays(mes2[activeMe].name) ? activeMe : Math.max(0, mes2.findIndex(({ name }) => plays(name)));
+    this.show.send({ me, do: "cue", scene });
+  }
+  /** The selected clip in two at the playhead; without one, all that are there. */
+  split() {
+    const { selected, playhead, targets } = this;
+    this.session.change((now) => {
+      const clips = selected ? [selected.clip] : targets.flatMap((target) => clipAt(now, target, playhead) ?? []);
+      return clips.reduce((next, clip) => split(next, clip.id, playhead), now);
+    });
+  }
+  /** The selected keyframe goes; without one, the selected clip. */
+  remove() {
+    const { clip: id, keyframe } = this.view.now;
+    if (id === null || !this.selected || !this.session.isEditable) return;
+    if (this.selectedKeyframe && keyframe) this.session.change((now) => withChangedClip(now, id, (clip) => withoutKeyframe(clip, keyframe.name, keyframe.at)));
+    else this.session.change((now) => withoutClip(now, id));
+    this.view.select(keyframe ? id : null);
+  }
+  /** Another way from the selected keyframe to the next one. */
+  ease(ease) {
+    const { clip: id, keyframe } = this.view.now;
+    if (id !== null && keyframe) this.session.change((now) => withChangedClip(now, id, (clip) => withEase(clip, keyframe.name, keyframe.at, ease)));
+  }
+  /** Nothing is selected: first no keyframe, then no clip. */
+  deselect() {
+    this.view.select(this.view.now.keyframe ? this.view.now.clip : null);
+  }
+  toggleSnaps() {
+    this.view.change({ snaps: !this.view.now.snaps });
+  }
+  toggleLanes() {
+    this.view.change({ showsLanes: !this.view.now.showsLanes, keyframe: null });
+  }
+};
+
+// src/extensions/timeline/model/values/clip-values.ts
+function presetOf(timeline2, clip) {
+  return clip.preset === void 0 ? void 0 : timeline2.presets[clip.scene]?.[clip.preset];
+}
+function setsItself(clip, name) {
+  return clip.values?.[name] !== void 0 || keyframesOf(clip, name).length > 0;
+}
+function valueOf(timeline2, clip, param, at) {
+  const keyframes = keyframesOf(clip, param.name);
+  if (keyframes.length) return keyedValue(keyframes, at, jumps(param));
+  return clip.values?.[param.name] ?? presetOf(timeline2, clip)?.values[param.name] ?? param.default;
+}
+function withValue(clip, name, at, value) {
+  return keyframesOf(clip, name).length ? withKeyframe(clip, name, at, value) : { ...clip, values: { ...clip.values, [name]: value } };
+}
+function followingPreset(clip, name) {
+  const { [name]: _value, ...values } = clip.values ?? {};
+  const { [name]: _keyframes, ...keyframes } = clip.keyframes ?? {};
+  return { ...clip, values, keyframes };
+}
+function storingPreset(timeline2, id, { slot, params, at }) {
+  const found = findClip(timeline2, id);
+  if (!found) return timeline2;
+  const { clip, target } = found;
+  const values = Object.fromEntries(params.filter((param) => param.kind !== "event").map((param) => [param.name, valueOf(timeline2, clip, param, at)]));
+  const followed = presetOf(timeline2, clip);
+  const animations2 = Object.fromEntries(Object.entries(followed?.animations ?? {}).filter(([name]) => !setsItself(clip, name)));
+  const stored = withPreset(timeline2, { scene: clip.scene, slot, preset: { ...followed, values, animations: animations2 } });
+  return withClip(stored, target, { ...clip, preset: slot, values: {} });
+}
+function keyframeBeside(timeline2, id, name, { time, by }) {
+  const found = findClip(timeline2, id);
+  if (!found) return void 0;
+  const ofScene = clipsOn(timeline2, found.target).filter((clip) => clip.scene === found.clip.scene);
+  const moments = ofScene.flatMap((clip) => keyframesOf(clip, name).filter(({ at }) => isInside(clip, at)).map(({ at }) => ({ clip: clip.id, time: clip.start + at })));
+  return moments.filter((moment) => (moment.time - time) * by > 0.03).sort((a, b) => (a.time - b.time) * by)[0];
+}
+
+// src/extensions/timeline/clip-strip/clip-target.ts
+var ClipTarget = class {
+  scene;
+  size;
+  clipId;
+  #editor;
+  /** The control in hand: `at` is where the clip was when it was touched, so that a movement while the time goes on stays one
+   *  value. */
+  #held = null;
+  constructor(editor, clipId, { scene, size }) {
+    this.#editor = editor;
+    this.clipId = clipId;
+    this.scene = scene;
+    this.size = size;
+  }
+  onDidChange = (listener) => this.#editor.onDidChange(listener);
+  get isHeld() {
+    return this.#held !== null;
+  }
+  get movedNote() {
+    return this.#editor.session.isEditable ? "It has keyframes: set it with the playhead in the clip." : "The timeline is locked: it is on air.";
+  }
+  /** The playhead, in seconds after the clip's start; beside the clip: at its nearer end. */
+  get at() {
+    const clip = this.#clip;
+    return clip ? Math.min(clip.length, Math.max(0, this.#editor.playhead - clip.start)) : 0;
+  }
+  /** The playhead is in the clip. */
+  get isAtPlayhead() {
+    const clip = this.#clip;
+    return !!clip && isInside(clip, this.#editor.playhead - clip.start);
+  }
+  isShown() {
+    return this.#editor.view.now.clip === this.clipId && !!this.#clip;
+  }
+  valueOf(param) {
+    const { timeline: timeline2 } = this.#editor.session;
+    const clip = this.#clip;
+    if (!timeline2 || !clip) return param.default;
+    return valueOf(timeline2, clip, param, this.#heldAt(param) ?? this.at);
+  }
+  /** (A value that moves has its keyframes in the clip: with the playhead beside it there is none to change.) */
+  isMoved(param) {
+    if (!this.#editor.session.isEditable) return true;
+    const clip = this.#clip;
+    return !!clip && keyframesOf(clip, param.name).length > 0 && !this.isAtPlayhead && this.#heldAt(param) === void 0;
+  }
+  hold(param, held) {
+    if (!held) return this.release();
+    if (this.#held?.name === param.name || this.isMoved(param)) return;
+    this.release();
+    const gesture = this.#editor.session.begin();
+    if (gesture) this.#held = { name: param.name, at: this.at, gesture };
+  }
+  /** The control in hand is let go. */
+  release() {
+    const held = this.#held;
+    this.#held = null;
+    held?.gesture.end();
+  }
+  set(param, value) {
+    if (this.isMoved(param)) return;
+    const at = this.#heldAt(param) ?? this.at;
+    this.change((clip) => withValue(clip, param.name, at, value), param);
+  }
+  /** Changes the clip; while `param` is in hand it is part of that change. */
+  change(how, param) {
+    const changed = (now) => withChangedClip(now, this.clipId, how);
+    if (param && this.#held?.name === param.name) this.#held.gesture.update(changed);
+    else this.#editor.session.change(changed);
+  }
+  /** What is half typed would be on air. */
+  waitsForEnter() {
+    return !!this.#editor.session.state?.onAir;
+  }
+  get #clip() {
+    const { timeline: timeline2 } = this.#editor.session;
+    return (timeline2 && findClip(timeline2, this.clipId)?.clip) ?? void 0;
+  }
+  #heldAt(param) {
+    return this.#held?.name === param.name ? this.#held.at : void 0;
+  }
+};
+
+// src/extensions/timeline/clip-strip/keyframe-nav.ts
+function keyframeNav(editor, target, param) {
+  const { name } = param;
+  const go = (by) => () => goToKeyframe(editor, target.clipId, name, by);
+  const here = navButton("a keyframe at the playhead: set, or removed", `${param.label}: keyframe here`, () => setOrRemove(editor, target, param));
+  here.append(html2`<i class="keyframe-nav__diamond"></i>`);
+  const reset = navButton("back to the preset", `${param.label}: back to the preset`, () => target.change((clip) => followingPreset(clip, name)));
+  reset.append("↺");
+  const [before, next] = [navButton("the keyframe before", `${param.label}: keyframe before`, go(-1)), navButton("the next keyframe", `${param.label}: next keyframe`, go(1))];
+  before.append("‹");
+  next.append("›");
+  const sync = () => {
+    const clip = editor.selected?.clip;
+    if (!clip) return;
+    here.classList.toggle("keyframe-nav__button--keyed", keyframesOf(clip, name).length > 0);
+    here.classList.toggle("keyframe-nav__button--here", !!keyframeAt(clip, name, target.at));
+    here.disabled = !target.isAtPlayhead;
+    reset.disabled = !setsItself(clip, name);
+  };
+  return { element: html2`<div class="keyframe-nav">${before}${here}${next}${reset}</div>`, sync };
+}
+function navButton(hint, label, act) {
+  return html2`<button class="keyframe-nav__button" title=${hint} aria-label=${label} onclick=${act}></button>`;
+}
+function setOrRemove(editor, target, param) {
+  const { timeline: timeline2 } = editor.session;
+  const clip = editor.selected?.clip;
+  if (!timeline2 || !clip || !target.isAtPlayhead) return;
+  const { at } = target;
+  const isThere = !!keyframeAt(clip, param.name, at);
+  const value = valueOf(timeline2, clip, param, at);
+  target.change((now) => isThere ? withoutKeyframe(now, param.name, at) : withKeyframe(now, param.name, at, value));
+  if (editor.view.now.showsLanes) editor.view.change({ keyframe: isThere ? null : { name: param.name, at } });
+}
+function goToKeyframe(editor, clip, name, by) {
+  const { timeline: timeline2 } = editor.session;
+  const next = timeline2 && keyframeBeside(timeline2, clip, name, { time: editor.playhead, by });
+  if (!next) return;
+  editor.view.select(next.clip);
+  editor.seek(next.time);
+}
+
+// src/extensions/timeline/clip-strip/clip-strip.ts
+var PRESET_SLOTS2 = 14;
+var USUAL_SIZE = [1920, 1080];
+var ClipStrip = class {
+  element = html2`<div class="clip-strip"></div>`;
+  #editor;
+  #controls;
+  #builtFrom = "";
+  #target = null;
+  #values = [];
+  #presets = [];
+  constructor(editor, controls) {
+    this.#editor = editor;
+    this.#controls = controls;
+  }
+  draw() {
+    const { selected, session, show: show2 } = this.#editor;
+    if (!selected) return this.#say(session.timeline ? "Click a clip to set its values here. Add one with + in a track, or drag a scene into one." : "");
+    const { clip, target } = selected;
+    const scene = sceneById(show2.state, clip.scene);
+    if (!scene) return this.#say(`${clip.scene} is not in the show any more.`);
+    this.#build(clip, target, scene);
+    this.#sync(clip);
+  }
+  /** Makes the controls again: there are more kinds of them. */
+  forget() {
+    this.#builtFrom = "";
+  }
+  #say(note) {
+    this.#target?.release();
+    this.#target = null;
+    this.#values = this.#presets = [];
+    this.#builtFrom = "";
+    if (this.element.textContent !== note) this.element.replaceChildren(html2`<p class="clip-strip__note">${note}</p>`);
+  }
+  #build(clip, target, scene) {
+    if (this.#target?.isHeld && this.#target.isShown()) return;
+    const { show: show2, view } = this.#editor;
+    const size = show2.state.live.mes.find((me) => me.name === target.me)?.size ?? USUAL_SIZE;
+    const from2 = JSON.stringify([view.now.scene, clip.id, target, scene.id, scene.params, scene.paramsKnown, scene.images, nameOf(show2.state, scene.id), size]);
+    if (from2 === this.#builtFrom) return;
+    this.#target?.release();
+    this.#builtFrom = from2;
+    const controlled = this.#target = new ClipTarget(this.#editor, clip.id, { scene, size });
+    const params = scene.params.filter((param) => param.kind !== "event");
+    this.#presets = Array.from({ length: PRESET_SLOTS2 }, (_, k) => this.#preset(controlled, params, k + 1));
+    this.#values = params.flatMap((param) => this.#value(controlled, param));
+    this.element.replaceChildren(
+      html2`<div class="clip-strip__head">
+        <div class="clip-strip__title">${nameOf(show2.state, scene.id)}<span class="clip-strip__kind">clip on ${targetName(target)}</span></div>
+        <div class="clip-strip__presets">${this.#presets}</div>
+      </div>`,
+      html2`<div class="controls clip-strip__values">${this.#values.map(({ control }) => control.element)}</div>`,
+      ...params.length ? [] : [html2`<p class="clip-strip__note">${whyEmpty2(scene)}</p>`]
+    );
+  }
+  #value(target, param) {
+    const control = this.#controls.create(param, target);
+    if (!control) return [];
+    const nav = keyframeNav(this.#editor, target, param);
+    control.element.append(nav.element);
+    return [{ control, nav }];
+  }
+  #preset(target, params, slot) {
+    const { session } = this.#editor;
+    const follow = () => {
+      if (session.timeline?.presets[target.scene.id]?.[slot]) target.change((clip) => ({ ...clip, preset: slot, values: {} }));
+    };
+    const store = () => {
+      const { at } = target;
+      session.change((now) => storingPreset(now, target.clipId, { slot, params, at }));
+    };
+    const button2 = holdButton(String(slot), { tap: follow, hold: store });
+    button2.title = "tap: the clip follows it · hold: store";
+    return button2;
+  }
+  #sync(clip) {
+    const { session } = this.#editor;
+    this.element.classList.toggle("clip-strip--locked", !session.isEditable);
+    for (const { control, nav } of this.#values) {
+      control.sync();
+      nav.sync();
+      control.element.classList.toggle("clip-strip__value--own", setsItself(clip, control.param.name));
+    }
+    const stored = session.timeline?.presets[clip.scene] ?? {};
+    this.#presets.forEach((button2, k) => {
+      button2.classList.toggle("hold-button--full", !!stored[k + 1]);
+      button2.classList.toggle("clip-strip__preset--followed", clip.preset === k + 1 && !!stored[k + 1]);
+    });
+  }
+};
+function whyEmpty2(scene) {
+  return scene.paramsKnown ? "This scene has nothing to set." : "Its controls show here once it has run (cue it in Live, or play the timeline over it).";
+}
+
+// src/extensions/timeline/built-from.ts
+var BuiltFrom = class {
+  #last = null;
+  isOutdated(...from2) {
+    const isSame2 = this.#last?.length === from2.length && from2.every((each, k) => each === this.#last[k]);
+    this.#last = from2;
+    return !isSame2;
+  }
+};
+
+// src/extensions/timeline/library/scene-tile.ts
+function clipScenes(state) {
+  return columnsInOrder(state).map((k) => state.show.scenes[k]).filter((scene) => scene.kind !== "timeline");
+}
+function sceneToAdd(state, scene, preset) {
+  return { scene, presets: controlsOf(state, scene).presets ?? {}, preset };
+}
+function tileContent(state, scene) {
+  const name = html2`<span class="scene-tile__name">${nameOf(state, scene.id)}</span>`;
+  return { name, picture: scene.thumbnail ? { backgroundImage: `url("${scene.thumbnail}")` } : {} };
+}
+
+// src/extensions/timeline/library/scene-library.ts
+var SceneLibrary = class {
+  element = html2`<div class="scene-library"></div>`;
+  #editor;
+  #drag;
+  #from = new BuiltFrom();
+  constructor(editor, drag) {
+    this.#editor = editor;
+    this.#drag = drag;
+  }
+  draw() {
+    const { state } = this.#editor.show;
+    const scenes = clipScenes(state);
+    if (this.#from.isOutdated(JSON.stringify(scenes.map(({ id, thumbnail: thumbnail2 }) => [id, thumbnail2, nameOf(state, id)])))) morphChildren(this.element, scenes.map((scene) => this.#tile(scene)));
+  }
+  #tile(scene) {
+    const { show: show2, session } = this.#editor;
+    const { name, picture } = tileContent(show2.state, scene);
+    const press = (event) => {
+      if (event.button !== 0 || !session.isEditable) return;
+      const content = tileContent(show2.state, scene);
+      this.#drag(event, scene.id, html2`<div class="scene-tile scene-library__ghost" style=${content.picture}>${content.name}</div>`);
+    };
+    return html2`<div class="scene-tile scene-library__scene" style=${picture} title=${`${name.textContent}: drag it into a track`} onpointerdown=${press}>${name}</div>`;
+  }
+};
+
+// src/extensions/timeline/model/dragging/clip-drag.ts
+var SHORTEST = 0.2;
+var NEW_LENGTH = 8;
+function gripOf(clip, part, time) {
+  const held = { body: clip.start, start: clip.start, end: endOf(clip), fade: clip.start + clip.fade }[part];
+  return { clip: clip.id, part, offset: time - held };
+}
+function draggedClip(before, grip, to, magnet) {
+  const found = findClip(before, grip.clip);
+  if (!found) return { timeline: before, line: null };
+  const time = to.time - grip.offset;
+  const target = grip.part === "body" ? to.target ?? found.target : found.target;
+  const { clip, line } = moved(found.clip, { part: grip.part, time, edges: clipEdges(before, grip.clip), magnet });
+  return { timeline: withClip(before, target, clip), line };
+}
+function moved(clip, { part, time, edges, magnet }) {
+  if (part === "fade") return { clip: { ...clip, fade: Math.min(clip.length, Math.max(0, time - clip.start)) }, line: null };
+  if (part === "body") {
+    const to2 = placed2(magnet, edges, time, clip.length);
+    return { clip: { ...clip, start: to2.time }, line: to2.line };
+  }
+  const to = snapped(magnet, edges, time);
+  if (part === "end") return { clip: endingAt(clip, Math.max(to.time, clip.start + SHORTEST)), line: to.line };
+  return { clip: startingAt(clip, Math.min(to.time, Math.max(clip.start, endOf(clip) - SHORTEST))), line: to.line };
+}
+function draggedScene(before, id, scene, { to, magnet }) {
+  if (!to.target) return { timeline: before, line: null };
+  const { timeline: timeline2, clip } = newClip(before, id, scene);
+  const { time, line } = placed2(magnet, clipEdges(before, id), to.time, clip.length);
+  return { timeline: withClip(timeline2, to.target, { ...clip, start: time }), line };
+}
+function withNewClip(before, id, scene, { time, target }) {
+  const { timeline: timeline2, clip } = newClip(before, id, scene);
+  const later = clipsOn(before, target).filter((other) => other.start > time);
+  const free = clipAt(before, target, time) ? Infinity : Math.min(Infinity, ...later.map((other) => other.start - time));
+  return withClip(timeline2, target, { ...clip, start: Math.max(0, time), length: Math.min(NEW_LENGTH, free) });
+}
+function newClip(before, id, { scene, presets, preset }) {
+  const own = before.presets[scene];
+  const slots = own ?? presets;
+  const [first] = Object.keys(slots).map(Number).sort((a, b) => a - b);
+  const slot = preset ?? first;
+  const timeline2 = own || first === void 0 ? before : { ...before, presets: { ...before.presets, [scene]: slots } };
+  return { timeline: timeline2, clip: { id, start: 0, length: NEW_LENGTH, scene, fade: 0, ...slot !== void 0 && { preset: slot } } };
+}
+
+// src/extensions/timeline/library/add-scene.ts
+var MARGIN2 = 8;
+function addScene(editor, window3, { anchor, target, time, x }) {
+  const { session, show: show2, view } = editor;
+  const { timeline: timeline2 } = session;
+  if (!timeline2) return;
+  const choose = (scene, preset) => {
+    window3.closeFlyout();
+    const now = session.timeline;
+    if (!now) return;
+    const id = freshId(now);
+    const wanted = sceneToAdd(show2.state, scene, preset);
+    session.change((before) => withNewClip(before, id, wanted, { time, target }));
+    view.select(id);
+  };
+  const row = (scene) => {
+    const { name, picture } = tileContent(show2.state, scene);
+    const slots = Object.keys(timeline2.presets[scene.id] ?? sceneToAdd(show2.state, scene.id).presets).map(Number);
+    return html2`<div class="add-scene">
+      <button class="scene-tile add-scene__scene" style=${picture} onclick=${() => choose(scene.id)}>${name}</button>
+      ${slots.map((slot) => html2`<button class="add-scene__preset" onclick=${() => choose(scene.id, slot)} aria-label=${`${name.textContent} preset ${slot}`}>${slot}</button>`)}
+    </div>`;
+  };
+  const flyout = window3.openFlyout(anchor, html2`<div><h4>Scene, and its presets</h4>${fittingFirst(clipScenes(show2.state), target).map(row)}</div>`);
+  if (!flyout || x === void 0) return;
+  flyout.element.style.left = `${Math.max(MARGIN2, Math.min(innerWidth - flyout.element.offsetWidth - MARGIN2, x))}px`;
+}
+function fittingFirst(scenes, target) {
+  const fits = (scene) => scene.look.role === "key" === (target.dsk !== void 0);
+  return [...scenes.filter(fits), ...scenes.filter((scene) => !fits(scene))];
+}
+
+// src/extensions/timeline/model/values/ranges.ts
+function rangeOf(param, keyframes) {
+  if (isRanged(param)) return { min: param.min, max: param.max, isFixed: true };
+  const values = keyframes.map(({ value }) => Number(value));
+  const [min, max] = [Math.min(...values), Math.max(...values)];
+  const room = (max - min) / 4 || Math.abs(max) / 2 || 1;
+  return { min: min - room, max: max + room, isFixed: false };
+}
+
+// src/extensions/timeline/value-lanes/value-text.ts
+function textOf(param, value) {
+  switch (param.kind) {
+    case "float":
+      return param.name === INTENSITY ? percent(Number(value)) : formatValue(Number(value));
+    case "color":
+      return toHex(value);
+    case "bool":
+      return value ? "on" : "off";
+    case "choice":
+      return param.labels[param.values.indexOf(Number(value))] ?? String(value);
+    case "point":
+      return value.map(formatValue).join(", ");
+    default:
+      return String(value).split("/").at(-1);
+  }
+}
+
+// src/extensions/timeline/value-lanes/value-drawing.ts
+var HEIGHT = 42;
+var EDGE = 5;
+function heightOf(value, { min, max }) {
+  return HEIGHT - EDGE - (value - min) / (max - min) * (HEIGHT - 2 * EDGE);
+}
+function curve({ keyframes, length, width, range }) {
+  const points = waypoints(keyframes, length).map(({ at, value }) => `${(at / length * width).toFixed(1)},${heightOf(Number(value), range).toFixed(1)}`);
+  return svg2`<svg class="value-lane__curve" viewBox=${`0 0 ${width.toFixed(1)} ${HEIGHT}`} preserveAspectRatio="none"><polyline points=${points.join(" ")} /></svg>`;
+}
+function bandOf(param, way) {
+  if (param.kind === "color") return [html2`<i class="value-lane__band" style=${{ background: gradient(way) }}></i>`];
+  const { keyframes, length } = way;
+  return keyframes.flatMap((keyframe, k) => {
+    const from2 = k === 0 ? 0 : Math.max(0, keyframe.at);
+    const to = Math.min(length, keyframes[k + 1]?.at ?? length);
+    if (to <= from2) return [];
+    const look = classes("value-lane__piece", param.kind === "bool" && keyframe.value === true && "value-lane__piece--on", jumps(param) && "value-lane__piece--jumps");
+    const place2 = { left: `${from2 / length * 100}%`, width: `${(to - from2) / length * 100}%`, paddingLeft: k === 0 && keyframe.at > 0 ? `calc(${(keyframe.at / length * way.width).toFixed(1)}px + 12px)` : "12px" };
+    return [html2`<span class=${look} style=${place2}>${textOf(param, keyframe.value)}</span>`];
+  });
+}
+function gradient({ keyframes, length }) {
+  const stops = waypoints(keyframes, length).map(({ at, value }) => `${toHex(value)} ${(at / length * 100).toFixed(2)}%`);
+  return `linear-gradient(to right, ${stops.join(", ")})`;
+}
+
+// src/extensions/timeline/value-lanes/value-lanes.ts
+var ValueLanes = class {
+  #editor;
+  #pane;
+  /** The ranges of the numbers drawn (they stay while a point is dragged: it is where the pointer is). */
+  #ranges = /* @__PURE__ */ new Map();
+  #shown = [];
+  constructor(editor, pane) {
+    this.#editor = editor;
+    this.#pane = pane;
+  }
+  build() {
+    const clip = this.#editor.selected?.clip;
+    if (!clip) return { heads: [], lanes: [] };
+    const params = (sceneById(this.#editor.show.state, clip.scene)?.params ?? []).filter(({ name }) => keyframesOf(clip, name).length);
+    this.#follow(clip, params);
+    this.#shown = params.map((param) => ({ param, text: html2`<span class="value-lane__value"></span>` }));
+    if (!params.length) return { heads: [html2`<div class="value-lane value-lane--empty"></div>`], lanes: [emptyLane()] };
+    const heads = this.#shown.map(({ param, text }) => html2`<div class="value-lane value-lane--head"><span class="value-lane__name" title=${param.label}>${param.label}</span>${text}</div>`);
+    return { heads, lanes: params.map((param) => html2`<div class="value-lane">${this.#box(clip, param)}</div>`) };
+  }
+  /** The values at the playhead. */
+  sync() {
+    const { selected, session, playhead } = this.#editor;
+    if (!selected || !session.timeline) return;
+    const at = Math.min(selected.clip.length, Math.max(0, playhead - selected.clip.start));
+    for (const { param, text } of this.#shown) text.textContent = textOf(param, valueOf(session.timeline, selected.clip, param, at));
+  }
+  /** What the value of `keyframe`, pressed at `fromY`, is with the pointer at `y`; undefined: it is no number, and stays. */
+  valueDrag(name, keyframe, fromY) {
+    const range = this.#ranges.get(name);
+    const from2 = keyframe?.value;
+    if (!range || typeof from2 !== "number") return () => void 0;
+    const perPixel = (range.max - range.min) / (HEIGHT - 2 * EDGE);
+    return (y) => {
+      const value = from2 + (fromY - y) * perPixel;
+      return range.isFixed ? Math.min(range.max, Math.max(range.min, value)) : value;
+    };
+  }
+  #follow(clip, params) {
+    if (this.#pane.isDragging) return;
+    this.#ranges = new Map(params.flatMap((param) => param.kind === "float" ? [[param.name, rangeOf(param, keyframesOf(clip, param.name))]] : []));
+  }
+  #box(clip, param) {
+    const keyframes = keyframesOf(clip, param.name);
+    const range = this.#ranges.get(param.name);
+    const width = clip.length * this.#pane.pixelsPerSecond;
+    const drawing = range ? curve({ keyframes, length: clip.length, range, width }) : bandOf(param, { keyframes, length: clip.length, width });
+    const points = keyframes.filter(({ at }) => isInside(clip, at)).map((keyframe) => this.#point(param, keyframe, range));
+    return html2`<div class="value-lane__box" data-value=${param.name} title="double click: a keyframe" style=${{ left: this.#pane.px(clip.start), width: `${width.toFixed(1)}px` }}>${drawing}${points}</div>`;
+  }
+  #point(param, { at, value }, range) {
+    const { keyframe: selected } = this.#editor.view.now;
+    const isSelected = selected?.name === param.name && Math.abs(selected.at - at) < 1e-3;
+    const top = range ? heightOf(Number(value), range) : HEIGHT / 2;
+    return html2`<i class=${classes("value-lane__point", isSelected && "value-lane__point--selected")} data-point=${at} title=${textOf(param, value)} style=${{ left: this.#pane.px(at), top: `${top.toFixed(1)}px` }}></i>`;
+  }
+};
+function emptyLane() {
+  return html2`<div class="value-lane value-lane--empty"><span class="value-lane__note">No keyframes yet: set one with ◆ under a value.</span></div>`;
+}
+
+// src/extensions/timeline/tracks/clip-box.ts
+function clipBox(state, clip, { isSelected, isLocked, px }) {
+  const scene = sceneById(state, clip.scene);
+  const label = labelOf2(state, clip);
+  const look = classes("clip", isSelected && "clip--selected", !scene && "clip--missing", isLocked && "clip--locked");
+  const picture = scene?.thumbnail ? { backgroundImage: `url("${scene.thumbnail}")` } : {};
+  return html2`<div class=${look} data-clip=${clip.id} title=${scene ? label : `${clip.scene}: not in the show`} style=${{ left: px(clip.start), width: px(clip.length), ...picture }}>
+    ${clip.fade > 0 ? html2`<i class="clip__fade" style=${{ width: px(clip.fade) }}></i>` : null}
+    <b class="clip__name">${label}</b>
+    ${keyframeMoments(clip).map((at) => html2`<i class="clip__keyframe" style=${{ left: px(at) }}></i>`)}
+    <i class="clip__edge clip__edge--start" data-part="start"></i><i class="clip__edge clip__edge--end" data-part="end"></i>
+    <i class="clip__fade-handle" data-part="fade" style=${{ left: px(clip.fade) }}></i>
+  </div>`;
+}
+function labelOf2(state, clip) {
+  const isOwn = Object.keys(clip.values ?? {}).length > 0;
+  return `${nameOf(state, clip.scene)}${clip.preset ? ` ${clip.preset}` : ""}${isOwn ? " *" : ""}`;
+}
+function keyframeMoments(clip) {
+  const moments = Object.values(clip.keyframes ?? {}).flatMap((keyframes) => keyframes.map(({ at }) => at.toFixed(2)));
+  return [...new Set(moments)].map(Number).filter((at) => isInside(clip, at));
+}
+
+// src/extensions/timeline/transport/transport.ts
+var HOLD_MS2 = 800;
+function transport(player, scene) {
+  const play = html2`<button class="transport__button transport__button--play" aria-label="Play or stop" title="play / stop (Space)"></button>`;
+  onPress(play, () => player.playOrStop(scene));
+  const rewind = html2`<button class="transport__button" title="to the start (Home)" onclick=${() => player.seek(scene, 0)}>⇤</button>`;
+  const position = html2`<b class="transport__position"></b>`;
+  const lock = lockButton(player, scene);
+  const sync = () => {
+    const state = player.stateOf(scene);
+    if (!state) return;
+    play.classList.toggle("transport__button--playing", state.playing);
+    position.textContent = timeText(player.positionOf(scene));
+    lock.hidden = !state.onAir;
+    lock.classList.toggle("transport__button--unlocked", !state.locked);
+    lock.textContent = state.locked ? "ON AIR, locked: hold to edit" : "ON AIR: edits show at once. Lock";
+  };
+  sync();
+  return { element: html2`<div class="transport">${play}${rewind}${position}${lock}</div>`, sync };
+}
+function timeText(seconds) {
+  const tenths = Math.floor(seconds * 10 + 0.01);
+  return `${Math.floor(tenths / 600)}:${(tenths % 600 / 10).toFixed(1).padStart(4, "0")}`;
+}
+function lockButton(player, scene) {
+  let holding;
+  const letGo = () => {
+    clearTimeout(holding);
+    button2.classList.remove("transport__button--holding");
+  };
+  const open2 = () => {
+    letGo();
+    player.lock(scene, false);
+  };
+  const press = () => {
+    if (!player.stateOf(scene)?.locked) return player.lock(scene, true);
+    button2.classList.add("transport__button--holding");
+    holding = setTimeout(open2, HOLD_MS2);
+  };
+  const noMenu = (event) => event.preventDefault();
+  const button2 = html2`<button class="transport__button transport__button--lock" onpointerdown=${press} onpointerup=${letGo} onpointerleave=${letGo} onpointercancel=${letGo} oncontextmenu=${noMenu}></button>`;
+  return button2;
+}
+
+// src/extensions/timeline/tracks/ruler.ts
+var APART = 56;
+var STEPS = [1, 2, 5, 10, 20, 30, 60];
+function ruler(seconds, pixelsPerSecond) {
+  const every = STEPS.find((step) => step * pixelsPerSecond >= APART) ?? 120;
+  const marks = Array.from({ length: Math.ceil(seconds / every) }, (_, k) => k * every);
+  return html2`<div class="tracks__ruler">
+    ${marks.map((time) => html2`<span class="tracks__time" style=${{ left: `${(time * pixelsPerSecond).toFixed(1)}px` }}>${timeText(time).replace(/\.0$/, "")}</span>`)}
+  </div>`;
+}
+
+// src/extensions/timeline/tracks/pointer-drag.ts
+var CLICK_PX = 4;
+function followPointer(down, holder, drag) {
+  let isDrag = false;
+  const listening = new AbortController();
+  const onMove = (event) => {
+    if (event.pointerId !== down.pointerId) return;
+    if (!isDrag) {
+      if (Math.hypot(event.clientX - down.clientX, event.clientY - down.clientY) < CLICK_PX) return;
+      isDrag = true;
+      if (event.isTrusted) holder.setPointerCapture(event.pointerId);
+    }
+    drag.move(event);
+  };
+  const onEnd = (event) => {
+    if (event.pointerId !== down.pointerId) return;
+    listening.abort();
+    drag.done({ isDrag, isKept: event.type === "pointerup" });
+  };
+  const { signal } = listening;
+  addEventListener("pointermove", onMove, { signal });
+  addEventListener("pointerup", onEnd, { signal });
+  addEventListener("pointercancel", onEnd, { signal });
+}
+
+// src/extensions/timeline/tracks/track-gestures.ts
+var TrackGestures = class {
+  #editor;
+  #window;
+  #pane;
+  #lanes;
+  constructor({ editor, window: window3, pane, lanes }) {
+    this.#editor = editor;
+    this.#window = window3;
+    this.#pane = pane;
+    this.#lanes = lanes;
+    pane.content.addEventListener("pointerdown", (event) => event.button === 0 && this.#press(event, event.target));
+    pane.content.addEventListener("click", (event) => this.#click(event.target));
+    pane.content.addEventListener("dblclick", (event) => this.#doubleClick(event, event.target));
+  }
+  /** A scene pressed in the library is dragged into a track: it is there, and the others give way, as long as it is over one. */
+  dragScene(down, scene, ghost) {
+    const { session, view, show: show2 } = this.#editor;
+    const added = sceneToAdd(show2.state, scene);
+    let id = 0;
+    let isOver = false;
+    this.#follow(down, {
+      begin: () => {
+        id = freshId(session.timeline);
+        document.body.append(ghost);
+      },
+      move: (event, gesture) => {
+        ghost.style.left = `${event.clientX + 10}px`;
+        ghost.style.top = `${event.clientY + 8}px`;
+        const to = this.#pane.pointAt(event);
+        const { magnet } = this.#editor;
+        ghost.hidden = isOver = !!to.target;
+        const line = this.#drag(gesture, (before) => draggedScene(before, id, added, { to, magnet }));
+        view.select(isOver ? id : null);
+        return line;
+      },
+      done: (isKept) => {
+        ghost.remove();
+        if (!isOver || !isKept) view.select(null);
+        return isOver && isKept;
+      },
+      click: () => this.#window.showMessage(`drag ${ghost.textContent} into a track`)
+    });
+  }
+  #press(event, pressed) {
+    if (pressed.closest(".tracks__ruler")) return this.#seek(event);
+    const { point } = pressed.dataset;
+    if (point !== void 0) return this.#dragKeyframe(event, pressed.closest("[data-value]").dataset.value, Number(point));
+    const clip = pressed.closest("[data-clip]");
+    if (clip) this.#dragClip(event, Number(clip.dataset.clip), pressed.dataset.part ?? "body");
+  }
+  #click(pressed) {
+    if (pressed.closest(".tracks__ruler, .value-lane")) return;
+    const clip = pressed.closest("[data-clip]");
+    this.#editor.view.select(clip ? Number(clip.dataset.clip) : null);
+  }
+  #doubleClick(event, pressed) {
+    const value = pressed.closest("[data-value]")?.dataset.value;
+    if (value !== void 0) {
+      if (pressed.dataset.point === void 0) this.#addKeyframe(value, this.#pane.timeAt(event));
+      return;
+    }
+    const lane = pressed.closest("[data-lane]");
+    const { time, target } = this.#pane.pointAt(event);
+    if (!lane || !target || pressed.closest("[data-clip]") || !this.#editor.session.isEditable) return;
+    addScene(this.#editor, this.#window, { anchor: lane, target, time, x: event.clientX });
+  }
+  /** The playhead goes where the pointer is, and along with it. */
+  #seek(down) {
+    const seek = (event) => this.#editor.seek(this.#pane.timeAt(event));
+    seek(down);
+    followPointer(down, this.#pane.element, { move: seek, done: () => {
+    } });
+  }
+  #dragClip(down, id, part) {
+    const { session, view } = this.#editor;
+    if (down.pointerType === "touch" && view.now.clip !== id) return;
+    const clip = session.timeline && findClip(session.timeline, id)?.clip;
+    if (!clip) return;
+    const grip = gripOf(clip, part, this.#pane.timeAt(down));
+    view.select(id);
+    this.#follow(down, {
+      move: (event, gesture) => {
+        const to = this.#pane.pointAt(event);
+        const { magnet } = this.#editor;
+        return this.#drag(gesture, (before) => draggedClip(before, grip, to, magnet));
+      }
+    });
+  }
+  #dragKeyframe(down, name, from2) {
+    const { view, selected } = this.#editor;
+    if (!selected) return;
+    const { clip } = selected;
+    view.change({ keyframe: { name, at: from2 } });
+    const offset = this.#pane.timeAt(down) - clip.start - from2;
+    const valueAt = this.#lanes.valueDrag(name, keyframeAt(clip, name, from2), down.clientY);
+    this.#follow(down, {
+      move: (event, gesture) => {
+        const to = { time: this.#pane.timeAt(event) - offset, value: valueAt(event.clientY) };
+        const { magnet } = this.#editor;
+        let at = from2;
+        const line = this.#drag(gesture, (before) => {
+          const dragged = draggedKeyframe(before, { clip: clip.id, name, from: from2 }, to, magnet);
+          at = dragged.at;
+          return dragged;
+        });
+        view.change({ keyframe: { name, at } });
+        return line;
+      },
+      done: (isKept) => {
+        if (!isKept) view.change({ keyframe: { name, at: from2 } });
+        return isKept;
+      }
+    });
+  }
+  /** A keyframe on the way of the value, where the lane was double clicked. */
+  #addKeyframe(name, time) {
+    const { session, selected, show: show2, view } = this.#editor;
+    const param = selected && sceneById(show2.state, selected.clip.scene)?.params.find((each) => each.name === name);
+    if (!selected || !param || !session.timeline || !session.isEditable) return;
+    const { clip } = selected;
+    const at = Math.min(clip.length, Math.max(0, time - clip.start));
+    const value = valueOf(session.timeline, clip, param, at);
+    session.change((before) => withChangedClip(before, clip.id, (now) => withKeyframe(now, name, at, value)));
+    view.change({ keyframe: { name, at } });
+  }
+  /** The timeline is what `how` makes of it; the edge that attracts what is dragged. */
+  #drag(gesture, how) {
+    let line = null;
+    gesture.update((before) => {
+      const dragged = how(before);
+      line = dragged.line;
+      return dragged.timeline;
+    });
+    return line;
+  }
+  /** Follows the pointer; the gesture begins once it is a drag, and is one step to undo. */
+  #follow(down, drag) {
+    let gesture = null;
+    let isRefused = false;
+    const move = (event) => {
+      if (isRefused) return;
+      if (!gesture) {
+        gesture = this.#editor.session.begin();
+        if (!gesture) return void (isRefused = true);
+        this.#pane.isDragging = true;
+        drag.begin?.();
+      }
+      this.#pane.scrollAtEdge(event);
+      this.#pane.showLine(drag.move(event, gesture));
+    };
+    const done = ({ isDrag, isKept }) => {
+      this.#pane.isDragging = false;
+      this.#pane.showLine(null);
+      if (!isDrag) return drag.click?.();
+      gesture?.end(drag.done?.(isKept) ?? isKept);
+    };
+    followPointer(down, this.#pane.element, { move, done });
+  }
+};
+
+// src/extensions/timeline/tracks/track-pane.ts
+var EDGE2 = 28;
+var EDGE_STEP = 14;
+var TrackPane = class {
+  heads = html2`<div class="tracks__heads"></div>`;
+  content = html2`<div class="tracks__content"></div>`;
+  scroller = html2`<div class="tracks__scroller">${this.content}</div>`;
+  element = html2`<div class="tracks">${this.heads}${this.scroller}</div>`;
+  playhead = html2`<div class="tracks__playhead"></div>`;
+  #line = html2`<div class="tracks__snap" hidden></div>`;
+  #editor;
+  /** Something is dragged: the rows stay where they are, and the tracks do not follow the playhead. */
+  isDragging = false;
+  constructor(editor) {
+    this.#editor = editor;
+  }
+  get pixelsPerSecond() {
+    return this.#editor.view.now.pixelsPerSecond;
+  }
+  /** What lies over the rows. */
+  get overlays() {
+    return [this.#line, this.playhead];
+  }
+  px(seconds) {
+    return `${(seconds * this.pixelsPerSecond).toFixed(1)}px`;
+  }
+  timeAt(event) {
+    return (event.clientX - this.content.getBoundingClientRect().left) / this.pixelsPerSecond;
+  }
+  /** The moment and the track under the pointer (beside the tracks: none). */
+  pointAt(event) {
+    return { time: this.timeAt(event), target: this.isOver(event) ? this.#targetAt(event.clientY) : void 0 };
+  }
+  /** Whether the pointer is between the left and the right edge of what is seen. */
+  isOver({ clientX }) {
+    const { left, right } = this.scroller.getBoundingClientRect();
+    return clientX >= left && clientX <= right;
+  }
+  /** The edge at `time` that attracts what is dragged (null: none). */
+  showLine(time) {
+    this.#line.hidden = time === null;
+    if (time !== null) this.#line.style.transform = `translateX(${this.px(time)})`;
+  }
+  /** With the pointer at an edge the tracks scroll along. */
+  scrollAtEdge({ clientX }) {
+    const { left, right } = this.scroller.getBoundingClientRect();
+    if (clientX > right - EDGE2) this.scroller.scrollLeft += EDGE_STEP;
+    else if (clientX > left && clientX < left + EDGE2) this.scroller.scrollLeft -= EDGE_STEP;
+  }
+  #targetAt(y) {
+    const lanes = [...this.content.querySelectorAll("[data-lane]")];
+    const lane = lanes.find((each) => {
+      const { top, bottom } = each.getBoundingClientRect();
+      return y >= top && y < bottom;
+    });
+    return lane && this.#editor.targets[Number(lane.dataset.lane)];
+  }
+};
+
+// src/extensions/timeline/tracks/zoom-gestures.ts
+function followZoomGestures(box, { scale, zoomTo }) {
+  const inBox = (clientX) => clientX - box.getBoundingClientRect().left;
+  const onWheel = (event) => {
+    if (!event.ctrlKey && !event.metaKey) return;
+    event.preventDefault();
+    zoomTo(scale() * Math.exp(-event.deltaY * 0.01), inBox(event.clientX));
+  };
+  let pinch = null;
+  const onTouch = ({ touches }) => {
+    pinch = touches.length === 2 ? { apart: apart(touches), scale: scale() } : null;
+  };
+  const onPinch = (event) => {
+    const { touches } = event;
+    if (!pinch || touches.length !== 2) return;
+    event.preventDefault();
+    zoomTo(pinch.scale * apart(touches) / pinch.apart, inBox((touches[0].clientX + touches[1].clientX) / 2));
+  };
+  box.addEventListener("wheel", onWheel, { passive: false });
+  box.addEventListener("touchstart", onTouch, { passive: true });
+  box.addEventListener("touchmove", onPinch, { passive: false });
+}
+function apart([a, b]) {
+  return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+}
+
+// src/extensions/timeline/tracks/tracks-view.ts
+var LARGEST_SCALE = 400;
+var TracksView = class {
+  #editor;
+  #window;
+  #pane;
+  #lanes;
+  #gestures;
+  #from = new BuiltFrom();
+  /** The track with the lanes under it (it stays while a clip is dragged to another one). */
+  #laneTarget = null;
+  constructor(editor, window3) {
+    this.#editor = editor;
+    this.#window = window3;
+    this.#pane = new TrackPane(editor);
+    this.#lanes = new ValueLanes(editor, this.#pane);
+    this.#gestures = new TrackGestures({ editor, window: window3, pane: this.#pane, lanes: this.#lanes });
+    followZoomGestures(this.#pane.scroller, {
+      scale: () => this.#pane.pixelsPerSecond,
+      zoomTo: (scale, x) => this.#zoomTo(scale, x)
+    });
+  }
+  get element() {
+    return this.#pane.element;
+  }
+  dragScene = (down, scene, ghost) => this.#gestures.dragScene(down, scene, ghost);
+  draw() {
+    const { show: show2, session, view, targets, selected } = this.#editor;
+    if (!this.#pane.isDragging) this.#laneTarget = view.now.showsLanes && selected ? selected.target : null;
+    const seconds = this.#seconds();
+    const scenes = JSON.stringify(show2.state.show.scenes.map(({ id, thumbnail: thumbnail2, params }) => [id, thumbnail2, nameOf(show2.state, id), params.length]));
+    if (this.#from.isOutdated(session.timeline, view.now, this.#laneTarget, JSON.stringify(targets), session.isEditable, scenes, seconds)) this.#build(targets, seconds);
+    this.movePlayhead();
+  }
+  /** The playhead where the timeline is; while it plays the tracks scroll along. */
+  movePlayhead() {
+    const { playhead, session } = this.#editor;
+    const x = playhead * this.#pane.pixelsPerSecond;
+    this.#pane.playhead.style.transform = `translateX(${x.toFixed(1)}px)`;
+    this.#lanes.sync();
+    if (!session.state?.playing || this.#pane.isDragging) return;
+    const { scrollLeft, clientWidth } = this.#pane.scroller;
+    if (x < scrollLeft || x > scrollLeft + clientWidth * 0.85) this.#pane.scroller.scrollLeft = x - clientWidth * 0.15;
+  }
+  /** The scale times `factor` (0: all of it in view); the middle stays. */
+  zoom(factor) {
+    this.#zoomTo(this.#pane.pixelsPerSecond * factor, this.#pane.scroller.clientWidth / 2);
+  }
+  /** The moment at `x` (px in the window of the tracks) stays there. */
+  #zoomTo(scale, x) {
+    const { scroller, pixelsPerSecond } = this.#pane;
+    const at = (scroller.scrollLeft + x) / pixelsPerSecond;
+    const smallest = (scroller.clientWidth || 900) / this.#lengthOfAll();
+    this.#editor.view.change({ pixelsPerSecond: Math.min(LARGEST_SCALE, Math.max(smallest, scale)) });
+    scroller.scrollLeft = at * this.#pane.pixelsPerSecond - x;
+  }
+  #build(targets, seconds) {
+    const { heads, content } = this.#pane;
+    const lanesAt = this.#laneTarget ? targets.findIndex((target) => sameTarget(target, this.#laneTarget)) : -1;
+    const lanes = lanesAt < 0 ? { heads: [], lanes: [] } : this.#lanes.build();
+    heads.replaceChildren(html2`<div class="tracks__ruler"></div>`, ...targets.flatMap((target, k) => [this.#head(target), ...k === lanesAt ? lanes.heads : []]));
+    content.style.width = this.#pane.px(seconds);
+    const rows = targets.flatMap((target, k) => [this.#lane(target, k), ...k === lanesAt ? lanes.lanes : []]);
+    content.replaceChildren(ruler(seconds, this.#pane.pixelsPerSecond), ...rows, ...this.#pane.overlays);
+  }
+  #head(target) {
+    const { session } = this.#editor;
+    const add = html2`<button class="tracks__add" title="a scene at the playhead" aria-label=${`add to ${targetName(target)}`} disabled=${!session.isEditable}
+      onclick=${() => addScene(this.#editor, this.#window, { anchor: add, target, time: this.#editor.playhead })}>+</button>`;
+    return html2`<div class=${classes("tracks__head", target.dsk !== void 0 && "tracks__head--key")}><span class="tracks__name" title=${targetName(target)}>${targetName(target)}</span>${add}</div>`;
+  }
+  #lane(target, k) {
+    const { show: show2, session, view } = this.#editor;
+    const look = { isLocked: !session.isEditable, px: (seconds) => this.#pane.px(seconds) };
+    const clips = session.timeline ? clipsOn(session.timeline, target) : [];
+    return html2`<div class=${classes("tracks__lane", target.dsk !== void 0 && "tracks__lane--key")} data-lane=${k}>
+      ${clips.map((clip) => clipBox(show2.state, clip, { ...look, isSelected: clip.id === view.now.clip }))}
+    </div>`;
+  }
+  /** How long the tracks are drawn: there is always room after the last clip, after the playhead, and to the edge of the window. */
+  #seconds() {
+    const seen = this.#pane.scroller.clientWidth / this.#pane.pixelsPerSecond;
+    const played = Math.ceil((this.#editor.playhead + 20) / 60) * 60;
+    return Math.max(this.#lengthOfAll(), played, seen);
+  }
+  #lengthOfAll() {
+    const { timeline: timeline2 } = this.#editor.session;
+    return Math.max(60, timeline2 ? endOfAll(timeline2) + 30 : 0);
+  }
+};
+
+// src/extensions/timeline/screen/timeline-list.ts
+var MADE_WITHIN_MS = 3e3;
+var TimelineList = class {
+  element = html2`<div class="timeline-list"></div>`;
+  #editor;
+  #window;
+  #from = new BuiltFrom();
+  /** Just made here: opened once the show has it. */
+  #awaited = null;
+  constructor(editor, window3) {
+    this.#editor = editor;
+    this.#window = window3;
+  }
+  /** Opens the one that was open last on this device, else the first there is; one just made here at once. */
+  choose() {
+    const { show: show2, view } = this.#editor;
+    const { timelines } = show2.state;
+    const made = this.#madeScene();
+    if (made) {
+      this.#awaited = null;
+      view.open(made, true);
+    } else if (!timelines.some(({ scene }) => scene === view.now.scene)) view.open(timelines[0]?.scene ?? null, false);
+  }
+  draw() {
+    const { show: show2, view } = this.#editor;
+    const { timelines } = show2.state;
+    if (!this.#from.isOutdated(view.now.scene, JSON.stringify(timelines.map(({ scene, onAir }) => [scene, onAir, nameOf(show2.state, scene)])))) return;
+    const tabs = timelines.map(({ scene, onAir }) => {
+      const look = classes("timeline-list__tab", scene === view.now.scene && "timeline-list__tab--open", onAir && "timeline-list__tab--live");
+      return html2`<button class=${look} onclick=${() => view.open(scene, true)}>${nameOf(show2.state, scene)}</button>`;
+    });
+    const create = html2`<button class="timeline-list__new opens" onclick=${(event) => this.#openPanel(event.currentTarget)}>New timeline</button>`;
+    const explanation = html2`<p class="timeline-list__explanation">A timeline plays scenes at set times, on one ME or on several together. It is a scene itself: cue and take it like any other.</p>`;
+    morphChildren(this.element, [...tabs, create, ...tabs.length ? [] : [explanation]]);
+  }
+  /** The scene of the timeline just made, once the show has it. */
+  #madeScene() {
+    const awaited = this.#awaited;
+    if (!awaited) return void 0;
+    const { show: show2, timelines } = this.#editor.show.state;
+    const made = show2.scenes.find(({ kind, name, group }) => kind === "timeline" && name === awaited.name && show2.groups[group]?.name === awaited.group);
+    return timelines.find(({ scene }) => scene === made?.id)?.scene;
+  }
+  /** The panel for a new one: its name, and its group (first the one of the timeline that is open). */
+  #openPanel(anchor) {
+    const { groups, scenes } = this.#editor.show.state.show;
+    const usual = scenes.find(({ id }) => id === this.#editor.view.now.scene)?.group ?? 0;
+    const create = () => {
+      if (!name.value.trim()) return name.focus();
+      this.#window.closeFlyout();
+      this.#create({ group: group.value, name: name.value.trim() });
+    };
+    const createOnEnter = (event) => {
+      if (event.key === "Enter") create();
+    };
+    const name = html2`<input class="field name-field new-timeline__name" type="text" maxlength="60" placeholder="name" enterkeyhint="done" onkeydown=${createOnEnter}>`;
+    const group = html2`<select class="new-timeline__groups">${groups.map((each, k) => html2`<option value=${each.name} selected=${k === usual}>${each.name}</option>`)}</select>`;
+    const panel = html2`<div><h4>New timeline</h4><div class="new-timeline">
+      ${name}<label class="new-timeline__group">in the group ${group}</label><button class="new-timeline__create" onclick=${create}>Create</button>
+    </div></div>`;
+    if (this.#window.openFlyout(anchor, panel)) name.focus();
+  }
+  #create(wanted) {
+    const { show: show2 } = this.#editor;
+    this.#awaited = wanted;
+    show2.send({ do: "newTimeline", ...wanted });
+    setTimeout(() => {
+      if (this.#awaited !== wanted) return;
+      this.#awaited = null;
+      this.#window.showMessage(show2.state.log.findLast((line) => line.includes("new timeline")) ?? `${wanted.name}: not made`);
+    }, MADE_WITHIN_MS);
+  }
+};
+
+// src/extensions/timeline/screen/toolbar.ts
+var EASES = [
+  ["soft", "Soft", "from this keyframe to the next: slowly off, slowly there"],
+  ["line", "Line", "from this keyframe to the next: evenly"],
+  ["hold", "Hold", "stays as it is, and jumps at the next keyframe"]
+];
+var Toolbar = class {
+  #editor;
+  #transport = html2`<div></div>`;
+  #buttons;
+  #eases;
+  #easeGroup;
+  element;
+  #playing = null;
+  constructor(editor, zoom) {
+    this.#editor = editor;
+    const made = this.#buttons = buttons(editor);
+    this.#eases = new Map(EASES.map(([ease, label, hint]) => [ease, button(label, hint, () => editor.ease(ease))]));
+    this.#easeGroup = html2`<div class="timeline-bar__eases">${[...this.#eases.values()]}</div>`;
+    this.element = html2`<div class="timeline-bar">
+      ${this.#transport}<div class="timeline-bar__buses">${made.cue}</div>
+      <span class="timeline-bar__gap"></span>
+      ${this.#easeGroup}${made.values}${made.snap}${made.split}${made.remove}${made.undo}${made.redo}
+      ${button("−", "a longer stretch in view", () => zoom(1 / 1.5))}${button("+", "a shorter stretch in view", () => zoom(1.5))}${button("Fit", "all of it in view", () => zoom(0))}
+    </div>`;
+  }
+  draw() {
+    const { show: show2, session, view } = this.#editor;
+    const { scene, snaps, showsLanes } = view.now;
+    this.element.hidden = !scene;
+    if (!scene) return;
+    this.#followScene(scene);
+    this.syncTime();
+    const made = this.#buttons;
+    made.cue.classList.toggle("timeline-bar__button--cued", show2.state.live.mes.some((me) => me.preview?.scene === scene));
+    made.snap.classList.toggle("timeline-bar__button--on", snaps);
+    made.values.classList.toggle("timeline-bar__button--on", showsLanes);
+    made.split.disabled = !session.isEditable;
+    made.remove.disabled = !session.isEditable || !this.#editor.selected;
+    made.undo.disabled = !session.canUndo;
+    made.redo.disabled = !session.canRedo;
+    this.#drawEases();
+  }
+  /** The position, between two states too. */
+  syncTime() {
+    this.#playing?.sync();
+  }
+  #followScene(scene) {
+    if (this.#playing?.scene === scene) return;
+    const { element, sync } = transport(this.#editor.player, scene);
+    this.#playing = { scene, sync };
+    this.#transport.replaceChildren(element);
+  }
+  /** The way from the selected keyframe to the next one: shown while there is one. A value that only jumps has no other way. */
+  #drawEases() {
+    const { selectedKeyframe: keyframe, selected, session, show: show2, view } = this.#editor;
+    this.#easeGroup.hidden = !keyframe;
+    if (!keyframe || !selected) return;
+    const param = sceneById(show2.state, selected.clip.scene)?.params.find(({ name }) => name === view.now.keyframe?.name);
+    const onlyJumps = !param || jumps(param);
+    for (const [ease, each] of this.#eases) {
+      each.disabled = onlyJumps || !session.isEditable;
+      each.classList.toggle("timeline-bar__button--on", ease === (onlyJumps ? "hold" : keyframe.ease));
+    }
+  }
+};
+function buttons(editor) {
+  return {
+    cue: button("PVW", "on the preview of its MEs: it fills the multiview", () => editor.cue()),
+    values: button("Values", "the selected clip's keyframes, as lanes under its track (V)", () => editor.toggleLanes()),
+    snap: button("Snap", "edges attract (N)", () => editor.toggleSnaps()),
+    split: button("Split", "the clip in two at the playhead (S)", () => editor.split()),
+    remove: button("Delete", "the selected keyframe, else the selected clip (Delete)", () => editor.remove()),
+    undo: button("Undo", "Cmd Z", () => editor.session.undo()),
+    redo: button("Redo", "Shift Cmd Z", () => editor.session.redo())
+  };
+}
+function button(label, hint, act) {
+  return html2`<button class="timeline-bar__button" title=${hint} onclick=${act}>${label}</button>`;
+}
+
+// src/extensions/timeline/screen/timelines-screen.ts
+var TimelinesScreen = class {
+  #editor;
+  #list;
+  #toolbar;
+  #error = html2`<div class="timelines__error"></div>`;
+  #library;
+  #strip;
+  #tracks;
+  element;
+  /** Drawn right now; asked for again meanwhile (drawing opens a timeline, or ends what is in hand). */
+  #isDrawing = false;
+  #isAskedAgain = false;
+  constructor(editor, window3, controls) {
+    this.#editor = editor;
+    this.#tracks = new TracksView(editor, window3);
+    this.#list = new TimelineList(editor, window3);
+    this.#toolbar = new Toolbar(editor, (factor) => this.#tracks.zoom(factor));
+    this.#library = new SceneLibrary(editor, this.#tracks.dragScene);
+    this.#strip = new ClipStrip(editor, controls);
+    controls.onDidRegister(() => this.#strip.forget());
+    this.element = html2`<div class="timelines">
+      ${this.#list.element}${this.#toolbar.element}${this.#error}${this.#library.element}${this.#strip.element}${this.#tracks.element}
+    </div>`;
+  }
+  draw() {
+    this.#isAskedAgain = this.#isDrawing;
+    if (this.#isDrawing) return;
+    this.#isDrawing = true;
+    try {
+      this.#drawAll();
+    } finally {
+      this.#isDrawing = false;
+    }
+    if (this.#isAskedAgain) this.draw();
+  }
+  #drawAll() {
+    const { session, view } = this.#editor;
+    this.#list.choose();
+    session.follow(view.now.scene);
+    const isOpen = view.now.scene !== null;
+    for (const { element } of [this.#library, this.#strip, this.#tracks]) element.hidden = !isOpen;
+    this.#list.draw();
+    this.#toolbar.draw();
+    const error = session.state?.error;
+    this.#error.textContent = error ? `Its file cannot be read, so it cannot be changed here: ${error}` : "";
+    if (isOpen) for (const part of [this.#library, this.#strip, this.#tracks]) part.draw();
+  }
+  /** The time goes on between two states. */
+  tick() {
+    if (!this.#editor.session.state?.playing) return;
+    this.#toolbar.syncTime();
+    this.#tracks.movePlayhead();
+  }
+};
+
+// src/extensions/timeline/transport/strip-transport.ts
+var StripTransport = class {
+  #editor;
+  #shown = null;
+  constructor(editor) {
+    this.#editor = editor;
+  }
+  /** What the strip shows of `scene`; null: it is no timeline. */
+  of({ id, kind }) {
+    if (kind !== "timeline") return null;
+    const made = transport(this.#editor.player, id);
+    this.#shown = { scene: id, sync: made.sync };
+    return made;
+  }
+  /** The time goes on between two states. */
+  tick() {
+    const { show: show2, player } = this.#editor;
+    const shown2 = this.#shown;
+    if (shown2 && show2.state.show.selected === shown2.scene && player.stateOf(shown2.scene)?.playing) shown2.sync();
+  }
+};
+
+// src/extensions/timeline/timeline.ts
+var SCREEN3 = "timelines";
+var timeline = {
+  id: "timeline",
+  activate(context) {
+    const { show: show2, window: window3, controls, subscriptions } = context;
+    const editor = new Editor(show2, {
+      fetchContent: (scene) => getJson(`/api/timeline?scene=${encodeURIComponent(scene)}`),
+      nextFrame: (run) => requestAnimationFrame(run),
+      say: (message) => window3.showMessage(message)
+    });
+    const screen = new TimelinesScreen(editor, window3, controls);
+    const strip = new StripTransport(editor);
+    const draw = () => {
+      if (window3.screen === SCREEN3) screen.draw();
+    };
+    subscriptions.push(
+      window3.registerScreen({ id: SCREEN3, title: "Timelines", hint: "scenes at set times: made and played here", order: 20, element: screen.element }),
+      controls.registerSceneExtra((scene) => strip.of(scene)),
+      show2.onDidChange(["show", "controls", "live", "timelines"], draw),
+      editor.onDidChange(draw),
+      window3.onDidChangeScreen(draw),
+      everyFrame(() => window3.screen === SCREEN3 ? screen.tick() : strip.tick()),
+      ...keys2(context, editor)
+    );
+    addEventListener("resize", draw);
+    subscriptions.push(new Disposable(() => removeEventListener("resize", draw)));
+    draw();
+  }
+};
+function keys2({ window: window3, actions }, editor) {
+  const when = () => window3.screen === SCREEN3 && editor.view.now.scene !== null;
+  const all = [
+    ["play", [{ key: " " }], () => editor.playOrStop()],
+    ["snap", [{ key: "n" }], () => editor.toggleSnaps()],
+    ["values", [{ key: "v" }], () => editor.toggleLanes()],
+    ["split", [{ key: "s" }], () => editor.split()],
+    ["delete", [{ key: "delete" }, { key: "backspace" }], () => editor.remove()],
+    ["start", [{ key: "home" }], () => editor.seek(0)],
+    ["secondBefore", [{ key: "arrowleft", repeats: true }], () => editor.step(-1)],
+    ["nextSecond", [{ key: "arrowright", repeats: true }], () => editor.step(1)],
+    ["deselect", [{ key: "escape" }], () => editor.deselect()],
+    ["undo", [{ key: "mod+z", shift: false, repeats: true }], () => editor.session.undo()],
+    ["redo", [{ key: "mod+z", shift: true, repeats: true }], () => editor.session.redo()]
+  ];
+  return all.flatMap(([name, bindings, act]) => {
+    const action = `timeline.${name}`;
+    return [actions.register(action, act), ...bindings.map((binding) => actions.registerKey({ repeats: false, ...binding, action, when }))];
+  });
+}
+function everyFrame(run) {
+  let frame = 0;
+  const tick = () => {
+    run();
+    frame = requestAnimationFrame(tick);
+  };
+  tick();
+  return new Disposable(() => cancelAnimationFrame(frame));
+}
+
+// src/extensions/transition/transition.ts
+var transition = {
+  id: "transition",
+  activate({ show: show2, window: window3, actions, subscriptions }) {
+    const cut = html2`<button class="side-button take-button">CUT</button>`;
+    onPress(cut, () => actions.run("transition.cut"));
+    const auto = autoButton(show2, () => actions.run("transition.auto"));
+    const keepColors = keepColorsButton(show2);
+    const menuRate = html2`<span></span>`;
+    const rate = stepper(html2`<span>AUTO ${menuRate}</span>`, { less: () => actions.run("transition.rateDown"), more: () => actions.run("transition.rateUp") });
+    const draw = () => {
+      auto.draw();
+      keepColors.draw();
+      menuRate.textContent = rateText(show2);
+    };
+    subscriptions.push(
+      window3.addTo("side", keepColors.element, 40),
+      window3.addTo("side", cut, 50),
+      window3.addTo("side", auto.element, 60),
+      window3.addTo("menu", rate, 20),
+      show2.onDidChange(["show", "live"], draw),
+      actions.register("transition.cut", () => show2.sendToMe({ do: "cut" })),
+      actions.register("transition.auto", () => show2.sendToMe({ do: "auto" })),
+      actions.register("transition.rateUp", () => show2.sendToMe({ do: "rateUp" })),
+      actions.register("transition.rateDown", () => show2.sendToMe({ do: "rateDown" })),
+      ...keys3({ window: window3, actions })
+    );
+    draw();
+  }
+};
+function keys3({ window: window3, actions }) {
+  const when = () => window3.takesShowKeys;
+  const byKey = { " ": "transition.auto", c: "transition.cut", "+": "transition.rateUp", "=": "transition.rateUp", "-": "transition.rateDown" };
+  return Object.entries(byKey).map(([key, action]) => actions.registerKey({ key, action, when }));
+}
+function autoButton(show2, act) {
+  const rate = html2`<small class="side-button__note"></small>`;
+  const progress2 = html2`<span class="take-button__progress"></span>`;
+  const element = html2`<button class="side-button take-button">AUTO${rate}${progress2}</button>`;
+  onPress(element, act);
+  const draw = () => {
+    const { transitionPosition } = show2.activeMe;
+    rate.textContent = rateText(show2);
+    element.classList.toggle("take-button--mixing", transitionPosition != null);
+    progress2.style.width = `${(transitionPosition ?? 0) * 100}%`;
+  };
+  return { element, draw };
+}
+function keepColorsButton(show2) {
+  const waits = html2`<small class="side-button__note"></small>`;
+  const toggle = () => show2.sendToMe({ do: "keepColors", on: show2.activeMe.keepsColors === "off" });
+  const hint = "every background takes the colours of the one on air, also after the next CUT or AUTO; a colour changed meanwhile changes all of them";
+  const element = html2`<button class="side-button" title=${hint} onclick=${toggle}>KEEP COLOURS${waits}</button>`;
+  const draw = () => {
+    const { keepsColors } = show2.activeMe;
+    element.classList.toggle("side-button--on", keepsColors !== "off");
+    waits.textContent = keepsColors === "waiting" ? "waits for colours" : "";
+  };
+  return { element, draw };
+}
+function rateText(show2) {
+  return `${show2.activeMe.transitionRate.toFixed(2)} s`;
+}
+
 // src/extensions.ts
-var extensions = [grid];
+var extensions = [
+  grid,
+  sceneStrip,
+  animations,
+  colors,
+  images,
+  mes,
+  beat,
+  transition,
+  automix,
+  brightness,
+  alarms,
+  showMenu,
+  apc,
+  health,
+  awake,
+  arrange,
+  timeline,
+  routing
+];
 
 // src/hosts/actions/actions.ts
 var Actions = class {
@@ -2497,176 +8315,18 @@ var Actions = class {
     return new Disposable(() => this.#keys.delete(binding));
   }
   #onKey(event) {
-    if (isField(event.target)) return;
+    if (isField2(event.target)) return;
     const key = (event.ctrlKey || event.metaKey ? "mod+" : "") + event.key.toLowerCase();
-    const binding = [...this.#keys].find((each) => each.key === key && (each.when?.() ?? true));
+    const binding = [...this.#keys].find((each) => each.key === key && (each.shift ?? event.shiftKey) === event.shiftKey && (each.when?.() ?? true));
     if (!binding) return;
     event.preventDefault();
+    if (event.repeat && binding.repeats === false) return;
     this.run(binding.action, ...binding.args ?? []);
   }
 };
-function isField(target) {
+function isField2(target) {
   return target instanceof HTMLElement && ["INPUT", "SELECT", "TEXTAREA"].includes(target.tagName);
 }
-
-// src/hosts/connection/connection.ts
-var POLL_MS = 500;
-var Connection = class {
-  #page = document.documentElement.dataset;
-  #listener;
-  #socket = null;
-  #failures = 0;
-  #polling = false;
-  constructor(listener) {
-    this.#listener = listener;
-  }
-  start() {
-    void this.#poll();
-    this.#connect();
-    setInterval(() => void this.#poll(), POLL_MS);
-  }
-  /** Sends the commands, to be carried out in this order. */
-  send(commands) {
-    const body = JSON.stringify(commands.length === 1 ? commands[0] : commands);
-    if (this.#isOpen()) this.#socket.send(body);
-    else void this.#post(body);
-  }
-  #isOpen() {
-    return this.#socket?.readyState === WebSocket.OPEN;
-  }
-  #connect() {
-    const pin = document.cookie.match(/(?:^|; )cnpin=([^;]*)/)?.[1] ?? "";
-    let opening;
-    try {
-      opening = new WebSocket(`ws://${location.hostname}:${this.#page.wsPort}/?pin=${encodeURIComponent(pin)}`);
-    } catch {
-      setTimeout(() => this.#connect(), 2e3);
-      return;
-    }
-    opening.onopen = () => {
-      this.#socket = opening;
-      this.#failures = 0;
-      this.#listener.onOnline(true);
-    };
-    opening.onmessage = (event) => this.#take(JSON.parse(event.data));
-    opening.onclose = () => this.#closed(opening);
-  }
-  #closed(socket) {
-    if (this.#socket === socket) this.#socket = null;
-    if (++this.#failures >= 3) void reloadIfServed();
-    setTimeout(() => this.#connect(), 1e3);
-  }
-  #take(message) {
-    if (message.type === "reply") {
-      if (message.error) this.#listener.onError(message.error);
-      return;
-    }
-    const build = message.parts.show?.build;
-    if (build && build !== this.#page.build) location.reload();
-    else this.#listener.onState(message.parts);
-  }
-  async #post(body) {
-    try {
-      await fetch("/api/command", { method: "POST", headers: { "Content-Type": "application/json" }, body });
-      await this.#poll();
-    } catch {
-    }
-  }
-  async #poll() {
-    if (this.#polling || this.#isOpen()) return;
-    this.#polling = true;
-    try {
-      const response = await fetch("/api/state", { cache: "no-store" });
-      if (response.status === 403) location.reload();
-      const message = await response.json();
-      this.#listener.onOnline(true);
-      this.#take(message);
-    } catch {
-      this.#listener.onOnline(false);
-    }
-    this.#polling = false;
-  }
-};
-async function reloadIfServed() {
-  const response = await fetch("/", { cache: "no-store" }).catch(() => null);
-  if (response?.ok) location.reload();
-}
-
-// src/core/params/params.ts
-var INTENSITY = "@audio";
-function isRanged(param) {
-  return param.kind === "float" && param.min !== null && param.max !== null && param.max > param.min;
-}
-
-// src/hosts/fader/fader.ts
-var CAP = 24;
-var Fader = class {
-  element;
-  /** Under it: which fader of the APC moves it. */
-  number = html2`<span class="fader-number"></span>`;
-  #hardware = html2`<i class="fader__hardware" hidden></i>`;
-  #options;
-  #position = 0;
-  #drag = null;
-  #disabled = false;
-  constructor(options) {
-    this.#options = options;
-    this.element = html2`<div class=${classes("fader", options.look && `fader--${options.look}`)} tabindex="0" role="slider"
-        onpointerdown=${(event) => this.#grab(event)} onpointermove=${(event) => this.#move(event)}
-        onpointerup=${() => this.#letGo()} onpointercancel=${() => this.#letGo()} onkeydown=${(event) => this.#nudge(event)}>
-      <i class="fader__fill"></i>${this.#hardware}<i class="fader__cap"></i>
-    </div>`;
-    this.show(options.value);
-  }
-  /** It is in hand: what the show says does not move it. */
-  get held() {
-    return this.#drag !== null;
-  }
-  show(value) {
-    const { min, max } = this.#options;
-    this.#position = clamp01((value - min) / (max - min)) || 0;
-    this.element.style.setProperty("--p", String(this.#position));
-  }
-  /** It does not move (the beat or the sound does). */
-  setDisabled(disabled) {
-    this.#disabled = disabled;
-    this.element.classList.toggle("fader--off", disabled);
-  }
-  /** Fader `n` of the APC moves it (null: none): where that is until it has picked up the value. */
-  mark(hardware, n) {
-    this.#hardware.hidden = hardware?.hardware == null || hardware.pickedUp;
-    this.#hardware.style.setProperty("--hardware", String(hardware?.hardware ?? 0));
-    this.number.textContent = hardware ? `fader ${n}` : "";
-    this.number.classList.toggle("fader-number--picked-up", !!hardware?.pickedUp);
-  }
-  #moveTo(position) {
-    const { min, max } = this.#options;
-    this.show(min + clamp01(position) * (max - min));
-    this.#options.onValue(min + this.#position * (max - min));
-  }
-  #grab(event) {
-    if (this.#disabled) return;
-    this.element.setPointerCapture(event.pointerId);
-    this.#drag = { y: event.clientY, position: this.#position };
-    this.#options.onHold?.(true);
-  }
-  #move(event) {
-    if (!this.#drag || event.clientY === this.#drag.y) return;
-    this.#moveTo(this.#drag.position + (this.#drag.y - event.clientY) / (this.element.clientHeight - CAP));
-  }
-  #letGo() {
-    if (!this.#drag) return;
-    this.#drag = null;
-    this.#options.onHold?.(false);
-  }
-  /** The arrow keys move it by a hundredth. */
-  #nudge(event) {
-    const step = event.key === "ArrowUp" ? 0.01 : event.key === "ArrowDown" ? -0.01 : 0;
-    if (!step || this.#disabled) return;
-    event.preventDefault();
-    this.#moveTo(this.#position + step);
-  }
-};
 
 // src/hosts/controls/control-box.ts
 function valueText() {
@@ -2682,17 +8342,17 @@ function controlBox(param, input, { value, extras, more }) {
 // src/hosts/controls/color-control.ts
 function colorControl(param, target, { extras, openPicker }) {
   const text = valueText();
-  const head = html2`<button class="control__color opens" title="any colour, and the scene's colours together" onclick=${() => openPicker(head)}>
+  const head2 = html2`<button class="control__color opens" title="any colour, and the scene's colours together" onclick=${() => openPicker(head2)}>
     <b class="control__name">${param.label}</b>${text}
   </button>`;
   const { hue } = target;
   const fader = hue ? new Fader({ min: 0, max: 1, value: 0, look: "hue", onValue: (position) => hue.turn(param, position), onHold: (held) => target.hold?.(param, held) }) : null;
-  const element = html2`<div class="control control--vertical" data-param=${param.name}>${head}${extras}${fader?.element ?? null}${fader?.number ?? null}</div>`;
+  const element = html2`<div class="control control--vertical" data-param=${param.name}>${head2}${extras}${fader?.element ?? null}${fader?.number ?? null}</div>`;
   const sync = () => {
     const color = target.valueOf(param);
     if (!Array.isArray(color)) return;
-    text.textContent = head.style.background = toHex(color);
-    head.classList.toggle("control__color--light", isLight(color));
+    text.textContent = head2.style.background = toHex(color);
+    head2.classList.toggle("control__color--light", isLight(color));
     fader?.setDisabled(target.isMoved(param));
     const position = hue?.of(param);
     if (fader && !fader.held && position !== void 0) fader.show(position);
@@ -2702,34 +8362,37 @@ function colorControl(param, target, { extras, openPicker }) {
 
 // src/hosts/controls/button-controls.ts
 function switchControl(param, target, extras) {
+  let shown2 = false;
   const show2 = (on) => {
-    button.classList.toggle("toggle--on", on);
-    button.setAttribute("aria-pressed", String(on));
-    button.textContent = on ? "on" : "off";
+    shown2 = on;
+    button2.classList.toggle("toggle--on", on);
+    button2.setAttribute("aria-pressed", String(on));
+    button2.textContent = on ? "on" : "off";
   };
   const flip = () => {
-    const on = !target.valueOf(param);
-    show2(on);
-    target.set(param, on);
+    if (target.isMoved(param)) return;
+    show2(!shown2);
+    target.set(param, shown2);
   };
-  const button = html2`<button class="toggle control__button" onclick=${flip}></button>`;
-  return { element: controlBox(param, button, { extras }), param, fader: null, sync: () => show2(!!target.valueOf(param)) };
+  const button2 = html2`<button class="toggle control__button" onclick=${flip}></button>`;
+  return { element: controlBox(param, button2, { extras }), param, fader: null, sync: () => show2(!!target.valueOf(param)) };
 }
 function choiceControl(param, target, extras) {
-  const buttons = param.values.map((value, k) => {
+  const buttons2 = param.values.map((value, k) => {
     const choose = () => {
+      if (target.isMoved(param)) return;
       show2(value);
       target.set(param, value);
     };
     return html2`<button class="segmented__button" onclick=${choose}>${param.labels[k] ?? String(value)}</button>`;
   });
-  const show2 = (chosen) => buttons.forEach((button, k) => button.classList.toggle("segmented__button--chosen", param.values[k] === chosen));
-  const element = controlBox(param, html2`<div class="segmented">${buttons}</div>`, { extras, more: "control--wide" });
+  const show2 = (chosen) => buttons2.forEach((button2, k) => button2.classList.toggle("segmented__button--chosen", param.values[k] === chosen));
+  const element = controlBox(param, html2`<div class="segmented">${buttons2}</div>`, { extras, more: "control--wide" });
   return { element, param, fader: null, sync: () => show2(target.valueOf(param)) };
 }
 function eventControl(param, target, extras) {
-  const button = html2`<button class="control__button" onclick=${() => target.set(param, true)}>fire</button>`;
-  return { element: controlBox(param, button, { extras }), param, fader: null, sync: () => {
+  const button2 = html2`<button class="control__button" onclick=${() => target.set(param, true)}>fire</button>`;
+  return { element: controlBox(param, button2, { extras }), param, fader: null, sync: () => {
   } };
 }
 
@@ -2758,6 +8421,7 @@ function faderControl(param, target, extras) {
 // src/hosts/controls/field-controls.ts
 function numberControl(param, target, extras) {
   const text = valueText();
+  text.classList.add("control__value--at-end");
   const typed = () => {
     const value = parseFloat(input.value);
     if (!Number.isFinite(value)) return;
@@ -2782,6 +8446,7 @@ function textControl(param, target, extras) {
   const input = html2`<input class="field" type="text" oninput=${typed} onchange=${send} ${whileHeld(param, target)}>`;
   const sync = () => {
     const value = target.valueOf(param);
+    input.disabled = target.isMoved(param);
     if (!isTypedIn(input)) input.value = String(value ?? "");
   };
   return { element: controlBox(param, input, { extras, more: "control--wide" }), param, fader: null, sync };
@@ -2797,7 +8462,7 @@ function isTypedIn(input) {
 function pointControl(param, target, extras) {
   const text = valueText();
   const { pad, show: show2 } = padOf(target.size);
-  const { min, max } = rangeOf(param, target.size);
+  const { min, max } = rangeOf2(param, target.size);
   let held = false;
   const write2 = (point) => {
     show2(clamp01((point[0] - min[0]) / (max[0] - min[0])), clamp01((point[1] - min[1]) / (max[1] - min[1])));
@@ -2829,7 +8494,9 @@ function pointControl(param, target, extras) {
   pad.onpointerup = pad.onpointercancel = () => {
     if (held) hold(false);
   };
-  pad.ondblclick = () => set([...param.default]);
+  pad.ondblclick = () => {
+    if (!target.isMoved(param)) set([...param.default]);
+  };
   const sync = () => {
     const value = target.valueOf(param);
     if (!held && Array.isArray(value)) write2([Number(value[0]) || 0, Number(value[1]) || 0]);
@@ -2839,15 +8506,15 @@ function pointControl(param, target, extras) {
 function padOf(size) {
   const horizontal = html2`<i class="pad__line pad__line--horizontal"></i>`;
   const vertical = html2`<i class="pad__line pad__line--vertical"></i>`;
-  const dot = html2`<i class="pad__dot"></i>`;
-  const pad = html2`<div class="pad" style=${{ aspectRatio: `${size[0]} / ${size[1]}` }}>${horizontal}${vertical}${dot}</div>`;
+  const dot2 = html2`<i class="pad__dot"></i>`;
+  const pad = html2`<div class="pad" style=${{ aspectRatio: `${size[0]} / ${size[1]}` }}>${horizontal}${vertical}${dot2}</div>`;
   const show2 = (x, y) => {
-    dot.style.left = vertical.style.left = `${x * 100}%`;
-    dot.style.top = horizontal.style.top = `${(1 - y) * 100}%`;
+    dot2.style.left = vertical.style.left = `${x * 100}%`;
+    dot2.style.top = horizontal.style.top = `${(1 - y) * 100}%`;
   };
   return { pad, show: show2 };
 }
-function rangeOf(param, size) {
+function rangeOf2(param, size) {
   const { min, max } = param;
   if (min && max && max[0] > min[0] && max[1] > min[1]) return { min, max };
   const defaults = Array.isArray(param.default) ? param.default : [];
@@ -2858,6 +8525,9 @@ function rangeOf(param, size) {
 // src/hosts/controls/controls.ts
 var Controls = class {
   #kinds = /* @__PURE__ */ new Map();
+  #controlExtras = /* @__PURE__ */ new Set();
+  #sceneExtras = /* @__PURE__ */ new Set();
+  #registered = new EventEmitter();
   #openPicker = () => {
   };
   constructor() {
@@ -2869,19 +8539,41 @@ var Controls = class {
     this.registerKind("text", textControl);
     this.registerKind("event", eventControl);
   }
+  /** After an extension added something: controls made before do not have it. */
+  onDidRegister = this.#registered.event;
   /** Controls of `kind` are made by `factory` (an image needs files, which this host knows nothing of). */
   registerKind(kind, factory) {
     this.#kinds.set(kind, factory);
+    this.#registered.fire();
     return new Disposable(() => this.#kinds.delete(kind));
   }
-  registerColorPicker(open) {
-    this.#openPicker = open;
+  registerControlExtra(extra) {
+    return this.#add(this.#controlExtras, extra);
+  }
+  registerSceneExtra(extra) {
+    return this.#add(this.#sceneExtras, extra);
+  }
+  registerColorPicker(open2) {
+    this.#openPicker = open2;
     return new Disposable(() => this.#openPicker = () => {
     });
   }
   /** The control of `param` for `target`, by the kind of its value; null: nothing here makes one of that kind. */
   create(param, target, extras = []) {
     return this.#kinds.get(param.kind)?.(param, target, extras) ?? null;
+  }
+  /** What the live control of `param` has besides: its elements are `create`'s `extras`. */
+  extrasOfControl(scene, param) {
+    return [...this.#controlExtras].flatMap((extra) => extra(scene, param) ?? []);
+  }
+  /** What `scene` has under its live controls. */
+  extrasOfScene(scene) {
+    return [...this.#sceneExtras].flatMap((extra) => extra(scene) ?? []);
+  }
+  #add(extras, extra) {
+    extras.add(extra);
+    this.#registered.fire();
+    return new Disposable(() => extras.delete(extra));
   }
 };
 
@@ -2900,20 +8592,20 @@ function activateAll(extensions2, shared) {
 }
 
 // src/main.ts
-var window = new AppWindow(document.body, firstScreen());
+var window2 = new AppWindow(document.body, firstScreen());
 var show = null;
-var connection = new Connection({
+var connection2 = new Connection({
   onState(parts) {
     if (show) return show.receive(parts);
     if (!isWhole(parts)) return;
-    show = new Show(parts, { deliver: (commands) => connection.send(commands), nextFrame: requestAnimationFrame.bind(globalThis) });
-    activateAll(extensions, { show, window, actions: new Actions(), controls: new Controls() });
+    show = new Show(parts, { deliver: (commands) => connection2.send(commands), nextFrame: requestAnimationFrame.bind(globalThis) });
+    activateAll(extensions, { show, window: window2, actions: new Actions(), controls: new Controls() });
   },
-  onError: (message) => window.showMessage(message),
-  onOnline: (online) => window.setOnline(online)
+  onError: (message) => window2.showMessage(message),
+  onOnline: (online) => window2.setOnline(online)
 });
 if (location.search.includes("pin=")) history.replaceState(null, "", location.pathname + location.hash);
-connection.start();
+connection2.start();
 function firstScreen() {
   if (location.pathname === "/setup") return "routing";
   return location.hash.slice(1) || LIVE;
