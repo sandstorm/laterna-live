@@ -1,4 +1,4 @@
-//! Packs a frame on the GPU into the bytes an output card takes, and reads it back asynchronously.
+//! Packs a frame on the GPU into the bytes an output card takes, and reads it back.
 //!
 //! An SDI card wants 8-bit YUV 4:2:2 ("2vuy": Cb Y0 Cr Y1, half the bytes of RGBA) or BGRA (its keyers), rows top
 //! first; a key output wants the alpha as grey. Converting that on the CPU costs a pass over every pixel per
@@ -7,14 +7,14 @@
 //! (limited range, Rec. 709; Rec. 601 for SD), the same bytes as the CPU conversion in the tests.
 //!
 //! `Packer` (packer.rs) runs the shader (shader.rs) with the GL state it changes saved and restored (saved_state.rs);
-//! `Readback` (readback.rs) hands the bytes out two frames later.
+//! `Readback` (readback.rs) waits for the GPU and hands the bytes out.
 
 mod packer;
 mod readback;
 mod shader;
 
 pub use packer::Packer;
-pub use readback::{Readback, RING};
+pub use readback::Readback;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Format {

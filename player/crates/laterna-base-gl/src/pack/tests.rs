@@ -57,10 +57,8 @@ fn packs_like_the_cpu_conversion() {
     ] {
         let mut p = Packer::new(g, w, h, format, key).unwrap();
         let mut got = None;
-        for _ in 0..RING {
-            p.push(g, src.fbo, |b, stride| got = Some((b.to_vec(), stride)));
-        }
-        let (got, stride) = got.expect("a frame after RING pushes");
+        p.push(g, src.fbo, |b, stride| got = Some((b.to_vec(), stride)));
+        let (got, stride) = got.expect("the frame just pushed");
         assert_eq!(stride, p.row_bytes());
         let want: Vec<u8> = bgra
             .chunks_exact((w * 4) as usize)

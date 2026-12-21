@@ -8,7 +8,7 @@ use super::Format;
 use crate::saved_state::Saved;
 use crate::{self as gl, GLint, GLuint, Gl, RenderTarget};
 
-/// What packs frames of one size into one format, with its targets, program and readback ring.
+/// What packs frames of one size into one format, with its targets, program and readback.
 pub struct Packer {
     width: i32,
     height: i32,
@@ -55,8 +55,8 @@ impl Packer {
         self.texels as usize * 4
     }
 
-    /// Packs framebuffer `src` (this packer's size, GL rows bottom-up) and starts reading it back; `sink(bytes,
-    /// stride)` gets the packed frame from RING-1 calls ago, rows top first. The GL state the engine caches
+    /// Packs framebuffer `src` (this packer's size, GL rows bottom-up) and reads it back; `sink(bytes, stride)`
+    /// gets the packed frame, rows top first (not called if the GPU is late with it). The GL state the engine caches
     /// (program, vertex array, framebuffer, viewport, texture, capabilities) is as before afterwards.
     pub fn push(&mut self, g: &Gl, src: GLuint, sink: impl FnMut(&[u8], usize)) {
         let saved = Saved::take(g);

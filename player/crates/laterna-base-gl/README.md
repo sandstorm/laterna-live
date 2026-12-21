@@ -80,7 +80,7 @@ assert_eq!(&rgba[..4], &[255, 0, 0, 255]);
 //    then every frame present(&surface, (window_w, window_h), &Picture::whole(ctx.fbo, (640, 360)), interval)
 //    (scaled, black bars; a Picture may also be only an area of a framebuffer)
 
-// 3. for an output card, without waiting: the bytes of the frame from 2 pushes ago
+// 3. for an output card, in its pixel format: waits until the GPU is done, the other threads render meanwhile
 use laterna_base_gl::pack::{Format, Packer};
 let mut packer = Packer::new(g, 640, 360, Format::Yuv422 { rec601: false }, false)?;
 packer.push(g, ctx.fbo, |bytes, stride| {

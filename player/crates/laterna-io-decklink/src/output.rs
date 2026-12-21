@@ -1,24 +1,19 @@
 //! `DeckLinkOutput`: one output of a card as laterna-core's `Output`.
 
-use std::sync::Arc;
+use std::sync::{Arc, Weak};
 use std::time::Duration;
 
 use laterna_base_gl::pack::Format;
-use laterna_base_gl::{FixedSize, OffscreenGlContext, Picture};
+use laterna_base_gl::{without_turn, FixedSize, OffscreenGlContext, Picture};
 use laterna_core::ports::{Output, OutputError};
 use laterna_core::FrameRate;
-use parking_lot::Mutex;
 
-use crate::ffi::{CardOutput, OpenRequest, Refusal, SendError};
+use crate::ffi::{CardFrames, CardOutput, OpenRequest, Refusal, SendError};
 use crate::packing::CardPacker;
-use crate::sender::{Back, Frame, Sender};
 use crate::spec::{Kind, Spec};
 
-/// Frames the card holds before playback starts.
-const PREROLL: i32 = 3;
-
 pub struct DeckLinkOutput {
-    card: CardOutput,
+    card: Arc<CardOutput>,
     /// the spec it was opened with, for messages
     name: String,
     key_only: bool,
@@ -29,16 +24,16 @@ pub struct DeckLinkOutput {
     fixed_size: FixedSize,
     packer: CardPacker,
     grouped: bool,
-    sender: Arc<Sender>,
-    back: Arc<Mutex<Back>>,
+    /// the group's last output: after it, all of them wait for room (one that failed may be gone)
+    waits_for: Vec<Weak<CardOutput>>,
 }
 
-// the SDK's output calls are thread-safe, and the packer's GL objects are gone (`close`) before an output moves to
+// the packer's GL objects are gone (`close`) before an output moves to
 // the thread that closes the card (`retire`)
 unsafe impl Send for DeckLinkOutput {}
 
 /// The message for a frame the card did not take: what it was asked, and the SDK's answer.
-pub(crate) fn refused(name: &str, why: Refusal, card: CardOutput) -> String {
+fn refused(name: &str, why: Refusal, card: &CardOutput) -> String {
     let what = match why {
         Refusal::NotTaken => "it did not take a frame",
         Refusal::NotStarted => "it did not start playing",
@@ -50,32 +45,37 @@ pub(crate) fn refused(name: &str, why: Refusal, card: CardOutput) -> String {
 impl DeckLinkOutput {
     /// Opens the output described by a `--decklink` value.
     pub fn open(spec: &str) -> Result<DeckLinkOutput, String> {
-        Self::open_retrying(spec, 0, false, Arc::new(Sender::new(1)))
+        let mut output = Self::open_retrying(spec, CardFrames::default(), 0, false)?;
+        output.waits_for = vec![Arc::downgrade(&output.card)];
+        Ok(output)
     }
 
     /// Opens several outputs; without a keyer they share a playback group and start on the same frame (devices
     /// of one card; others start one after another).
-    pub fn open_all(specs: &[&str]) -> Result<Vec<DeckLinkOutput>, String> {
+    pub fn open_all(specs: &[&str], frames: CardFrames) -> Result<Vec<DeckLinkOutput>, String> {
         // a card that failed may still be closing: that would switch off the output opened here
         laterna_core::ports::join_retired();
         let group = if specs.len() > 1 { 1 } else { 0 };
-        let sender = Arc::new(Sender::new(specs.len()));
-        let mut outs = vec![];
+        let mut outs: Vec<DeckLinkOutput> = vec![];
         for (i, spec) in specs.iter().enumerate() {
-            let out = Self::open_retrying(spec, group, i == 0, sender.clone())?;
+            let out = Self::open_retrying(spec, frames, group, i == 0)?;
             if group > 0 && !out.grouped && !Spec::parse(spec).uses_keyer() {
                 eprintln!("warning: --decklink {}: no synchronized start on this device; outputs may be a frame apart", spec);
             }
             outs.push(out);
         }
+        let cards = outs.iter().map(|out| Arc::downgrade(&out.card)).collect();
+        if let Some(last) = outs.last_mut() {
+            last.waits_for = cards;
+        }
         Ok(outs)
     }
 
     /// Right after another player stopped (Ctrl+C), the driver may hold the output for a moment: tries for 2 s.
-    fn open_retrying(spec: &str, group: i32, leader: bool, sender: Arc<Sender>) -> Result<DeckLinkOutput, String> {
+    fn open_retrying(spec: &str, frames: CardFrames, group: i32, leader: bool) -> Result<DeckLinkOutput, String> {
         let mut tries = 0;
         loop {
-            match Self::open_once(spec, group, leader, sender.clone()) {
+            match Self::open_once(spec, frames, group, leader) {
                 Err(e) if e.contains("in use") && tries < 10 => {
                     tries += 1;
                     std::thread::sleep(Duration::from_millis(200));
@@ -85,14 +85,14 @@ impl DeckLinkOutput {
         }
     }
 
-    fn open_once(spec: &str, group: i32, leader: bool, sender: Arc<Sender>) -> Result<DeckLinkOutput, String> {
+    fn open_once(spec: &str, frames: CardFrames, group: i32, leader: bool) -> Result<DeckLinkOutput, String> {
         let parsed = Spec::parse(spec);
         let request = OpenRequest {
             device: parsed.device,
             mode: parsed.mode,
             keying: parsed.keying(),
             psf: parsed.psf,
-            preroll: PREROLL,
+            frames,
             group,
             leader,
         };
@@ -104,7 +104,7 @@ impl DeckLinkOutput {
         let key_only = parsed.kind == Kind::Key;
         let known_rate = opened.duration > 0 && opened.scale > 0;
         Ok(DeckLinkOutput {
-            card: opened.output,
+            card: Arc::new(opened.output),
             name: spec.to_string(),
             key_only,
             width: opened.width,
@@ -113,8 +113,7 @@ impl DeckLinkOutput {
             fixed_size: FixedSize::default(),
             packer: CardPacker::new(opened.width, opened.height, format, key_only),
             grouped: opened.grouped,
-            sender,
-            back: Arc::default(),
+            waits_for: vec![],
         })
     }
 
@@ -129,27 +128,31 @@ impl DeckLinkOutput {
 
     /// Schedules a CPU frame (BGRA, top row first); blocks while the card's queue is full.
     pub fn send_cpu(&mut self, bgra: &[u8], stride: usize) -> Result<(), String> {
-        self.card.send_bgra(bgra, stride, self.key_only).map_err(|e| {
-            let why = match e {
-                SendError::Refused(why) => why,
-                SendError::Stopped => Refusal::NoMemory,
-            };
-            refused(&self.name, why, self.card)
-        })
+        self.card.send_bgra(bgra, stride, self.key_only).map_err(|e| self.not_sent(e))
+    }
+
+    fn not_sent(&self, e: SendError) -> String {
+        match e {
+            SendError::Stopped => format!("--decklink {}: the card stopped taking frames", self.name),
+            SendError::Refused(why) => refused(&self.name, why, &self.card),
+        }
     }
 }
 
 impl Output for DeckLinkOutput {
     fn present(&mut self, ctx: &OffscreenGlContext, picture: &Picture, _index: u64) -> Result<(), OutputError> {
-        if let Some(e) = self.back.lock().err.take() {
-            return Err(OutputError::Retry(e));
-        }
         let src = self.fixed_size.fbo(&ctx.gl, picture, (self.width, self.height)).map_err(OutputError::Reopen)?;
-        let packed = self.packer.pack(&ctx.gl, src, &self.back).map_err(OutputError::Reopen)?;
-        if let Some((buf, stride)) = packed {
-            let frame = Frame { card: self.card, name: self.name.clone(), buf, stride, back: self.back.clone() };
-            self.sender.send(frame);
+        if let Some((bytes, stride)) = self.packer.pack(&ctx.gl, src).map_err(OutputError::Reopen)? {
+            let card = &self.card;
+            let sent = without_turn(|| card.send_packed(bytes, stride));
+            sent.map_err(|e| OutputError::Retry(self.not_sent(e)))?;
         }
+        // (now, not before the next frame is sent: that one would be rendered already, and wait here getting old)
+        without_turn(|| {
+            for card in self.waits_for.iter().filter_map(Weak::upgrade) {
+                card.wait_for_room();
+            }
+        });
         Ok(())
     }
 
@@ -173,10 +176,7 @@ impl Output for DeckLinkOutput {
 
 impl Drop for DeckLinkOutput {
     fn drop(&mut self) {
-        // the frames still queued for this card go out first
-        self.sender.flush();
         let (done, late, dropped) = self.card.stats();
-        self.card.close();
         eprintln!("decklink {}: {} frames out, {} late, {} dropped", self.name, done, late, dropped);
     }
 }

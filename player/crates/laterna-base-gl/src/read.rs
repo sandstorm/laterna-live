@@ -105,7 +105,7 @@ impl Gl {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::pack::{Readback, RING};
+    use crate::pack::Readback;
     use crate::{OffscreenGlContext, RenderTarget};
 
     /// Another thread's context has begun work and not sent it. (Without the fence this test never ends.)
@@ -143,7 +143,7 @@ mod tests {
         }
         assert!(green(&g.read_pixels([0, 0, size, size])));
         let mut frames = 0;
-        for _ in 0..RING + 2 {
+        for _ in 0..3 {
             readback.push(g, target.fbo, |bytes, _| frames += green(bytes) as usize);
         }
         assert_eq!(frames, 3);

@@ -9,12 +9,13 @@ extern "C" {
     fn cn_dl_describe() -> *mut c_char;
     fn cn_dl_set_profile(index: c_int, id: *const c_char, err: *mut c_char, errlen: c_int) -> c_int;
     fn cn_dl_output_open(
-        selector: *const c_char, mode: *const c_char, keying: c_int, psf: c_int, preroll: c_int, group: c_int, leader: c_int,
+        selector: *const c_char, mode: *const c_char, keying: c_int, psf: c_int, frames: c_int, group: c_int, leader: c_int,
         err: *mut c_char, errlen: c_int, width: *mut c_long, height: *mut c_long, duration: *mut i64, scale: *mut i64,
         grouped: *mut c_int,
     ) -> *mut c_void;
     fn cn_dl_output_frame(h: *mut c_void, src: *const u8, stride: c_long, bottom_up: c_int, key_only: c_int) -> c_int;
     fn cn_dl_output_packed(h: *mut c_void, src: *const u8, stride: c_long) -> c_int;
+    fn cn_dl_output_wait(h: *mut c_void);
     fn cn_dl_output_format(h: *mut c_void, rec601: *mut c_int) -> c_int;
     fn cn_dl_output_stats(h: *mut c_void, completed: *mut u64, late: *mut u64, dropped: *mut u64);
     fn cn_dl_output_result(h: *mut c_void) -> u32;
@@ -60,6 +61,25 @@ pub(crate) fn set_profile(device: usize, id: &str) -> Result<(), String> {
     }
 }
 
+/// How many frames a card holds: the one it shows and those that wait. Each waiting one is a frame of delay, and as much longer a
+/// frame may take to render before the card has none.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CardFrames(i32);
+
+impl Default for CardFrames {
+    fn default() -> CardFrames {
+        CardFrames(3)
+    }
+}
+
+impl std::str::FromStr for CardFrames {
+    type Err = String;
+
+    fn from_str(text: &str) -> Result<CardFrames, String> {
+        text.parse().ok().filter(|frames| (2..=8).contains(frames)).map(CardFrames).ok_or_else(|| "2 to 8 frames".into())
+    }
+}
+
 /// What `CardOutput::open` asks the shim for.
 pub(crate) struct OpenRequest<'a> {
     pub device: &'a str,
@@ -67,8 +87,7 @@ pub(crate) struct OpenRequest<'a> {
     /// 0 none, 1 the external keyer (fill + key), 2 the internal keyer
     pub keying: i32,
     pub psf: bool,
-    /// frames scheduled before playback starts
-    pub preroll: i32,
+    pub frames: CardFrames,
     /// outputs with the same group number > 0 start on the same frame
     pub group: i32,
     /// the group's first output, which starts it
@@ -87,11 +106,18 @@ pub(crate) struct Opened {
     pub grouped: bool,
 }
 
-/// One open output of a card. Copy: the sender thread holds it too (the SDK's output calls are thread-safe).
-#[derive(Clone, Copy)]
+/// One open output of a card, closed when it is dropped.
 pub(crate) struct CardOutput(*mut c_void);
 
+// the SDK's output calls are thread-safe, and the shim guards what they share
 unsafe impl Send for CardOutput {}
+unsafe impl Sync for CardOutput {}
+
+impl Drop for CardOutput {
+    fn drop(&mut self) {
+        unsafe { cn_dl_output_close(self.0) }
+    }
+}
 
 /// The card did not take a frame (the shim's return codes 2-4).
 pub(crate) enum Refusal {
@@ -133,7 +159,7 @@ impl CardOutput {
         let (mut width, mut height, mut duration, mut scale, mut grouped) = (0 as c_long, 0 as c_long, 0i64, 0i64, 0 as c_int);
         let handle = unsafe {
             cn_dl_output_open(
-                device.as_ptr(), mode.as_ptr(), request.keying, request.psf as c_int, request.preroll, request.group,
+                device.as_ptr(), mode.as_ptr(), request.keying, request.psf as c_int, request.frames.0, request.group,
                 request.leader as c_int, err.as_mut_ptr(), err.len() as c_int, &mut width, &mut height, &mut duration,
                 &mut scale, &mut grouped,
             )
@@ -170,6 +196,11 @@ impl CardOutput {
         send_result(unsafe { cn_dl_output_packed(self.0, frame.as_ptr(), stride as c_long) })
     }
 
+    /// Waits until the card has room for a frame (not for long: a card that stopped is noticed by the next `send_packed`).
+    pub(crate) fn wait_for_room(&self) {
+        unsafe { cn_dl_output_wait(self.0) }
+    }
+
     /// The SDK's result code of the last call that failed.
     pub(crate) fn last_result(&self) -> u32 {
         unsafe { cn_dl_output_result(self.0) }
@@ -180,10 +211,5 @@ impl CardOutput {
         let (mut done, mut late, mut dropped) = (0, 0, 0);
         unsafe { cn_dl_output_stats(self.0, &mut done, &mut late, &mut dropped) };
         (done, late, dropped)
-    }
-
-    /// Stops playback and frees the output; it is not used again.
-    pub(crate) fn close(self) {
-        unsafe { cn_dl_output_close(self.0) }
     }
 }

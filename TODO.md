@@ -22,7 +22,8 @@ To check on the real devices (owner):
 - [ ] iPad: layout, swipe, flyouts, above all dragging in arrange.
 - [ ] APC: fader pickup, LED colours, holding a preset pad to store.
 - [ ] Multiview: the small faders under the preview (never rendered by the agent).
-- [ ] DeckLink: frame rate change, Ctrl+C.
+- [ ] DeckLink: frame rate change, Ctrl+C; late / dropped counts (printed when it closes) now that the card holds 3 frames, not 5,
+  above all fill + key; then with `--decklink-frames 2`.
 - [ ] Songs of a timeline: on a real sound card (never tried: tests use a fake one), above all 3 channels, unplugging it, and the delay to the wall.
 - [ ] The music player: on a real sound card (crossfade, fade out, whether matched songs sound equally loud), dragging in the playlist on the iPad.
 - [ ] Linked music folders: with a real library and a USB disk that is unplugged and comes back (until then: choose the file again or rescan).

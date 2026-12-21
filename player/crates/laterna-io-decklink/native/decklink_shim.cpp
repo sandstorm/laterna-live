@@ -2,8 +2,8 @@
 // DeckLinkAPIDispatch.cpp, which loads the Desktop Video driver at run time (macOS: DeckLinkAPI.framework,
 // Linux: libDeckLinkAPI.so); without a driver every call reports that instead of failing to start.
 //
-// Output = scheduled playback of 8-bit BGRA frames: a small pool of DeckLink frames, a few frames of preroll,
-// and cn_dl_output_frame blocks while the card's queue is full, so the card's clock paces the render loop.
+// Output = scheduled playback of 8-bit frames from a small pool: the one the card shows and the ones that wait for it. Each waiting
+// one is a frame of delay. cn_dl_output_wait blocks until the card is done with one, so the card's clock paces the render loop.
 
 #include "DeckLinkAPI.h"
 #include "DeckLinkAPIConfiguration.h"
@@ -195,7 +195,7 @@ struct DLOutput {
     long width = 0, height = 0;
     BMDTimeValue duration = 0;
     BMDTimeScale scale = 0;
-    int preroll = 3;
+    int frames = 3; // in the pool; playback starts once all are filled
     BMDPixelFormat format = bmdFormat8BitBGRA; // or bmdFormat8BitYUV (2vuy) where the mode has no BGRA
     // playback group (SDK "SynchronizedPlayback"): every member enables output with the group flag; only the
     // leader starts playback, which starts all members on the same frame
@@ -290,7 +290,7 @@ extern "C" {
 /// name like "1080p50", or its four-character code like "Hp50"). keying: 0 off, 1 external (fill + key on two
 /// connectors), 2 internal. group > 0: synchronized start with the other outputs of that group (the first one
 /// opened is the leader); *grouped tells whether the device supports it. Returns NULL and an error message on failure.
-void *cn_dl_output_open(const char *selector, const char *mode, int keying, int psf, int preroll, int group, int leader,
+void *cn_dl_output_open(const char *selector, const char *mode, int keying, int psf, int frames, int group, int leader,
                         char *err, int errlen, long *width, long *height, int64_t *duration, int64_t *scale,
                         int *grouped) {
     char *ver = cn_dl_driver_version();
@@ -301,7 +301,7 @@ void *cn_dl_output_open(const char *selector, const char *mode, int keying, int 
         return nullptr;
     }
     DLOutput *o = new DLOutput();
-    o->preroll = preroll > 0 ? preroll : 3;
+    o->frames = frames >= 2 ? frames : 3;
     std::vector<IDeckLink *> devs = devices();
     std::string sel = selector ? selector : "0";
     char *end = nullptr;
@@ -422,7 +422,7 @@ void *cn_dl_output_open(const char *selector, const char *mode, int keying, int 
     if (o->output->RowBytesForPixelFormat(o->format, (int32_t)o->width, &row_bytes) != S_OK || row_bytes <= 0) {
         row_bytes = (int32_t)o->width * (o->format == bmdFormat8BitBGRA ? 4 : 2);
     }
-    for (int i = 0; i < o->preroll + 2; i++) {
+    for (int i = 0; i < o->frames; i++) {
         IDeckLinkMutableVideoFrame *f = nullptr;
         if (o->output->CreateVideoFrame((int32_t)o->width, (int32_t)o->height, row_bytes, o->format,
                                         bmdFrameFlagDefault, &f) != S_OK) {
@@ -487,10 +487,9 @@ template <typename F> static int schedule_frame(DLOutput *o, F fill) {
         return 3;
     }
     o->scheduled++;
-    // The render loop schedules the outputs one after another each frame, so the leader waits one frame longer:
-    // by then every member has its preroll queued. Members never start themselves.
-    int start_at = o->group ? o->preroll + 1 : o->preroll;
-    if (!o->started && o->leader && o->scheduled >= start_at) {
+    // The leader starts the group with its last frame: the members, which come after it in each round, have one less then.
+    // Members never start themselves.
+    if (!o->started && o->leader && o->scheduled >= o->frames) {
         if (!accepted(o, [&] { return o->output->StartScheduledPlayback(0, o->scale, 1.0); })) return 4;
         o->started = true;
     }
@@ -532,6 +531,13 @@ int cn_dl_output_packed(void *handle, const uint8_t *src, long stride) {
         size_t row = (size_t)(stride < dst_stride ? stride : dst_stride);
         for (long y = 0; y < o->height; y++) memcpy(bytes + y * dst_stride, src + y * stride, row);
     });
+}
+
+/// Waits until the output has room for a frame, 200 ms at most.
+void cn_dl_output_wait(void *handle) {
+    DLOutput *o = (DLOutput *)handle;
+    std::unique_lock<std::mutex> g(o->lock);
+    o->cv.wait_for(g, std::chrono::milliseconds(200), [o] { return !o->free_frames.empty(); });
 }
 
 /// The pixel format frames go out in: 0 BGRA, 1 8-bit YUV 4:2:2 ("2vuy"). *rec601: SD colours.

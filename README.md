@@ -257,6 +257,9 @@ counter that run in step on every output. An output that does not open
 (a card another program uses) is shown as down and tried again; the show runs without it. The log of the last runs is in
 `~/Library/Logs/laterna` (Linux: `~/.local/state/laterna`).
 
+The picture is on a DeckLink cable about 3 frames after its scene was rendered (60 ms at 50 fps, plus what the screen or mixer behind it takes).
+`--decklink-frames 2` makes that one less, at the price that a frame that renders slowly is seen; `4` and more forgive more.
+
 **DeckLink setup…** on the same screen goes through the card step by step: every connector shows a test picture with its
 name, you say what each monitor shows, then choose the format and fill or fill + key. At the end the new outputs go on air
 and into show.json. While it runs the show's DeckLink outputs are off; after a cancel, or when no page shows the wizard for

@@ -1,10 +1,7 @@
-//! A rendered frame packed on the GPU into the card's pixel format and read back without waiting.
+//! A rendered frame packed on the GPU into the card's pixel format and read back.
 
 use laterna_base_gl::pack::{Format, Packer};
 use laterna_base_gl::{Gl, GLuint};
-use parking_lot::Mutex;
-
-use crate::sender::Back;
 
 /// The packer of one output, made on the first frame (in the context that renders).
 pub(crate) struct CardPacker {
@@ -15,28 +12,28 @@ pub(crate) struct CardPacker {
     /// the alpha as grey
     key_only: bool,
     packer: Option<Packer>,
+    /// the packed frame; reused, it is some 4 MB
+    bytes: Vec<u8>,
 }
 
 impl CardPacker {
     pub(crate) fn new(width: i32, height: i32, format: Format, key_only: bool) -> CardPacker {
-        CardPacker { width, height, format, key_only, packer: None }
+        CardPacker { width, height, format, key_only, packer: None, bytes: vec![] }
     }
 
-    /// Packs `src` and returns the frame packed two calls ago (the readback ring's latency), with its stride, in a
-    /// buffer from `back`'s pool.
-    pub(crate) fn pack(&mut self, gl: &Gl, src: GLuint, back: &Mutex<Back>) -> Result<Option<(Vec<u8>, usize)>, String> {
+    /// `src`, packed, with its stride; None if the GPU is late with it.
+    pub(crate) fn pack(&mut self, gl: &Gl, src: GLuint) -> Result<Option<(&[u8], usize)>, String> {
         if self.packer.is_none() {
             self.packer = Some(Packer::new(gl, self.width, self.height, self.format, self.key_only)?);
         }
-        let packer = self.packer.as_mut().unwrap();
-        let mut frame = None;
+        let (packer, buffer) = (self.packer.as_mut().unwrap(), &mut self.bytes);
+        let mut packed_stride = None;
         packer.push(gl, src, |bytes, stride| {
-            let mut buf = back.lock().pool.pop().unwrap_or_default();
-            buf.clear();
-            buf.extend_from_slice(bytes);
-            frame = Some((buf, stride));
+            buffer.clear();
+            buffer.extend_from_slice(bytes);
+            packed_stride = Some(stride);
         });
-        Ok(frame)
+        Ok(packed_stride.map(|stride| (&self.bytes[..], stride)))
     }
 
     /// Deletes the GL objects, in the context that made them.

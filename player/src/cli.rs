@@ -98,6 +98,10 @@ pub struct SwitcherArgs {
     /// <device>:<mode>[:fill|key|fillkey|internal][:psf], repeatable or separated by commas (laterna devices decklink)
     #[arg(long, value_name = "SPEC")]
     pub decklink: Vec<String>,
+    /// frames a DeckLink card holds, 2 to 8 (default 3): fewer, and the picture is out sooner; more, and a slow frame is seen less
+    #[cfg(all(any(target_os = "macos", target_os = "linux"), feature = "decklink"))]
+    #[arg(long, value_name = "FRAMES", default_value = "3", hide_default_value = true)]
+    pub decklink_frames: laterna_io_decklink::CardFrames,
     /// automix on every ME, the show runs by itself: a take every so many beats (1, 2 or a multiple of 4), or a
     /// random count of them for each take ("2-16")
     #[arg(long, value_name = "BEATS")]

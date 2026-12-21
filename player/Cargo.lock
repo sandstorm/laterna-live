@@ -1344,7 +1344,6 @@ dependencies = [
  "laterna-base-gl",
  "laterna-base-media",
  "laterna-core",
- "parking_lot",
  "serde_json",
 ]
 

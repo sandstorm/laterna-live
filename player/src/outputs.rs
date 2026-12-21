@@ -2,9 +2,17 @@
 
 use laterna_core::ports::{Output, OutputError};
 
+/// What the outputs are opened with.
+#[derive(Clone, Copy, Default)]
+pub struct OutputSettings {
+    #[cfg(all(any(target_os = "macos", target_os = "linux"), feature = "decklink"))]
+    pub card_frames: laterna_io_decklink::CardFrames,
+}
+
 /// The outputs of these routes (no windows), in their order; the DeckLink ones open together (one playback
 /// group: they start on the same frame).
-pub fn open(routes: &[laterna_core::show::route::Route]) -> Result<Vec<Box<dyn Output>>, OutputError> {
+#[allow(unused_variables)]
+pub fn open(routes: &[laterna_core::show::route::Route], settings: OutputSettings) -> Result<Vec<Box<dyn Output>>, OutputError> {
     use laterna_core::show::route::Sink;
     let mut out: Vec<Option<Box<dyn Output>>> = routes.iter().map(|_| None).collect();
     #[allow(unused_variables)]
@@ -18,7 +26,7 @@ pub fn open(routes: &[laterna_core::show::route::Route]) -> Result<Vec<Box<dyn O
         .collect();
     #[cfg(all(any(target_os = "macos", target_os = "linux"), feature = "decklink"))]
     if !specs.is_empty() {
-        let opened = laterna_io_decklink::DeckLinkOutput::open_all(&specs.iter().map(|s| s.1).collect::<Vec<_>>())?;
+        let opened = laterna_io_decklink::DeckLinkOutput::open_all(&specs.iter().map(|s| s.1).collect::<Vec<_>>(), settings.card_frames)?;
         for ((i, _), o) in specs.iter().zip(opened) {
             out[*i] = Some(Box::new(o));
         }

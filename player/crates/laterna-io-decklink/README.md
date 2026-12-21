@@ -33,11 +33,13 @@ keys over the card's own input. Outputs opened together (`open_all`) start on th
 ```
  A  playout
  "0:1080p50:fill", "1:1080p50:key"
-   ──► DeckLinkOutput::open_all(&[specs]) ──► Vec<DeckLinkOutput>   (each one an Output; one group, started together)
+   ──► DeckLinkOutput::open_all(&[specs], frames) ──► Vec<DeckLinkOutput>   (each one an Output; one group, started together)
  every frame:  out.present(&ctx, &picture, index)
    ──► laterna_base_gl::pack on the GPU (YUV 4:2:2, or BGRA for the keyers; key: alpha as grey)
-   ──► read back without waiting (two frames later) ──► the group's sender thread ──► the card's queue ──► cable
-   blocks while the queues are full: the card's clock paces the loop (frame_rate())
+   ──► read back ──► the card: the frame it shows, and those that wait (CardFrames, 3 together) ──► cable
+ after the group's last output: blocks until the cards are done with a frame, so their clock paces the loop (frame_rate()).
+ A frame is rendered only then: at 50 fps with 3 frames it is on the cable 40 ms later. With fewer the delay is shorter, and
+ a frame that takes long to render is seen sooner
 
  B  the wizard: how is the card cabled?
  wizard::page(simulate, memory, ask) ──► question (JSON) ──► ask ──► answer {"pick": n} ──► … ──► result: specs to use
@@ -55,10 +57,10 @@ seconds of a half-transparent red test card as fill + key.
 use laterna_base_gl::{OffscreenGlContext, Picture, COLOR_BUFFER_BIT, FRAMEBUFFER};
 use laterna_core::FrameRate;
 use laterna_core::ports::Output;
-use laterna_io_decklink::DeckLinkOutput;
+use laterna_io_decklink::{CardFrames, DeckLinkOutput};
 
 // fill on device 0, key on device 1; opened together, they start on the same frame
-let mut outs = DeckLinkOutput::open_all(&["0:1080p50:fill", "1:1080p50:key"])?;
+let mut outs = DeckLinkOutput::open_all(&["0:1080p50:fill", "1:1080p50:key"], CardFrames::default())?;
 let (w, h) = outs[0].size().unwrap(); // 1920 x 1080: a picture of this size is sent as it is
 let ctx = OffscreenGlContext::new(w, h)?;
 for index in 1..=250 {
@@ -69,7 +71,7 @@ for index in 1..=250 {
         (ctx.gl.Clear)(COLOR_BUFFER_BIT);
     }
     for o in outs.iter_mut() {
-        o.present(&ctx, &Picture::whole(ctx.fbo, (ctx.width, ctx.height)), index)?; // blocks while the card's queue is full: 250 frames take 5 s
+        o.present(&ctx, &Picture::whole(ctx.fbo, (ctx.width, ctx.height)), index)?; // the last one waits for the cards: 250 frames take 5 s
     }
 }
 ```
@@ -81,7 +83,7 @@ let rate: Option<FrameRate> = outs[0].frame_rate(); // Some(50/1), 1080p59.94: 6
 for o in outs.iter_mut() {
     o.close(&ctx); // GL objects go, while the context is current
 }
-drop(outs); // the queued frames go out; prints "decklink 0:1080p50:fill: 250 frames out, 0 late, 0 dropped"
+drop(outs); // prints "decklink 0:1080p50:fill: 250 frames out, 0 late, 0 dropped"
 println!("{}", laterna_io_decklink::list()); // devices and their modes, as text
 let driver: Option<String> = laterna_io_decklink::driver_version(); // None: Desktop Video is not installed
 ```

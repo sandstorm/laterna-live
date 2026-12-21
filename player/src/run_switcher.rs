@@ -80,8 +80,12 @@ fn run_show(root: PathBuf, config: Option<Arc<dyn ConfigStore>>, f: &SwitcherArg
         show: show.clone(),
         surfaces: Box::new(move |switcher| surfaces::start(surfaces, &show, switcher)),
     };
+    let output_settings = outputs::OutputSettings {
+        #[cfg(all(any(target_os = "macos", target_os = "linux"), feature = "decklink"))]
+        card_frames: f.decklink_frames,
+    };
     let options = shell::Options {
-        outputs: std::sync::Arc::new(outputs::open),
+        outputs: std::sync::Arc::new(move |routes: &[laterna_core::show::route::Route]| outputs::open(routes, output_settings)),
         config: config.clone(),
         #[cfg(all(any(target_os = "macos", target_os = "linux"), feature = "decklink"))]
         wizard: Some(decklink::wizard),
