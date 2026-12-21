@@ -25,6 +25,8 @@ pub struct Env {
     pub live: bool,
     /// Math.random's seed
     pub seed: u32,
+    /// Its sound inputs open (live, or a render that hears a sound file: `laterna-render --sound`); else they are silent.
+    pub sound_inputs: bool,
 }
 
 impl Env {
@@ -33,12 +35,17 @@ impl Env {
 
     /// A repeatable render.
     pub const fn render(seed: u32) -> Env {
-        Env { live: false, seed }
+        Env { live: false, seed, sound_inputs: false }
+    }
+
+    /// A repeatable render that hears the sound inputs (which the renderer feeds itself).
+    pub const fn with_sound_inputs(self) -> Env {
+        Env { sound_inputs: true, ..self }
     }
 
     /// A show.
     pub const fn live(seed: u32) -> Env {
-        Env { live: true, seed }
+        Env { live: true, seed, sound_inputs: true }
     }
 }
 

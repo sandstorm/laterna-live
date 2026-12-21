@@ -50,6 +50,19 @@ Any player, in any language, can be measured as long as it implements the follow
     --no-draw skips draw calls, so cpuMs measures the patch graph alone
 ```
 
+Without `--sound` a render hears silence: its sound inputs stay closed. Laterna Live's `render` and `bench` also take
+(not part of the contract; tools/audio-strength.ts uses them):
+
+```
+--sound <file>             the scene hears this sound file (wav, aiff, mp3, flac, m4a, ogg; mono mix, at 48 kHz) as its
+                           sound input, the same on every run: before frame k the input has received the file up to
+                           <start> + k/60 s; after the file's end, silence
+--sound-start <s>          where in the file frame 0 is (default 0)
+--audio-level <x>          how strongly the scene hears it, as its "audio" fader live (default 1; 0 silence)
+--sound-follow <a>,<r>     spectrums follow the sound as live: up within a, down within r seconds (the show's
+                           default 0.01,0.25); left out, as the analyser gives them
+```
+
 ## Patch format
 
 The input is cables' own patch JSON (`{"ops": [{objName, id, portsIn, portsOut}]}`), the same format

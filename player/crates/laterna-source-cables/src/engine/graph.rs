@@ -45,9 +45,10 @@ pub struct Engine {
     /// Live: files an op is given while the patch runs are read in the background, what it shows stays until then. Off
     /// (loading, renders): the op waits for them.
     pub background_loading: bool,
-    /// Live (a show): sound inputs open and Date.now() is the wall clock; not live (a render): no devices, and Date.now()
-    /// follows the frame time.
+    /// Live (a show): Date.now() is the wall clock; not live (a render): no devices, and Date.now() follows the frame time.
     pub live: bool,
+    /// The sound inputs open (`Env::sound_inputs`: live, or a render given a sound); else they are silent.
+    pub sound_inputs: bool,
     /// How strongly the sound inputs are heard (1: as they are).
     pub audio_level: f32,
     /// how its analysers' spectrums follow the sound (None: as the analyser gives them)
@@ -84,7 +85,7 @@ pub struct Engine {
 impl Engine {
     /// An engine with nothing loaded; Math.random starts at `env.seed`.
     pub fn new(cgl: Cgl, env: Env) -> Engine {
-        Engine { ops: vec![], ports: vec![], anim_ops: vec![], cgl, now: 10.0, frame: 0, loading: true, timer_now: None, fps_limit: 0.0, fps_limit_slack_ms: 0.0, frame_next: 0.0, frame_interval: 0.0, log: vec![], limited: Default::default(), trigger_limit: None, background_loading: false, live: env.live, audio_level: 1.0, sound_follow: None, triggers: 0, many_since: None, random: Lcg::new(env.seed), assets_dir: None, timer: Default::default(), animated: vec![], random_seed: 1.0, free_start: 10.0, vars: Vars::default(), functions: HashMap::new(), before_frame_ops: vec![], frame_once: vec![], timeline: Default::default(), named_triggers: HashMap::new() }
+        Engine { ops: vec![], ports: vec![], anim_ops: vec![], cgl, now: 10.0, frame: 0, loading: true, timer_now: None, fps_limit: 0.0, fps_limit_slack_ms: 0.0, frame_next: 0.0, frame_interval: 0.0, log: vec![], limited: Default::default(), trigger_limit: None, background_loading: false, live: env.live, sound_inputs: env.sound_inputs, audio_level: 1.0, sound_follow: None, triggers: 0, many_since: None, random: Lcg::new(env.seed), assets_dir: None, timer: Default::default(), animated: vec![], random_seed: 1.0, free_start: 10.0, vars: Vars::default(), functions: HashMap::new(), before_frame_ops: vec![], frame_once: vec![], timeline: Default::default(), named_triggers: HashMap::new() }
     }
 
     // -- values ---------------------------------------------------------------------------------

@@ -5,7 +5,7 @@ use crate::ops::func::{Cx, Ev, func};
 use super::audio_nodes::node_value;
 
 /// AudioInput_v2 / v3: in the browser the microphone opens on "Start"; a player has nobody to click,
-/// so the input opens once the patch has loaded (and again on Start). Only live: a render hears silence.
+/// so the input opens once the patch has loaded (and again on Start). Only live or with a sound to hear (`Engine::sound_inputs`): else silence.
 fn audio_input(b: &mut Builder, v3: bool) -> Box<dyn Op> {
     let ports = [S("Audio Input", if v3 { "Default" } else { "None" }), F("Volume", 1.0), B("Mute", false), OO("Audio Out"), T("Start"), ON("Listening", 0.0), OA("List of Input Devices"), OS("Error")];
     let ports = if v3 { &ports[..] } else { &ports[..7] };
@@ -15,7 +15,7 @@ fn audio_input(b: &mut Builder, v3: bool) -> Box<dyn Op> {
         match ev {
             Ev::Loaded | Ev::Trigger(4) => {
                 let label = c.s(0);
-                input = if c.e.live { laterna_base_gl::without_turn(|| audio::input(&label)) } else { None };
+                input = if c.e.sound_inputs { laterna_base_gl::without_turn(|| audio::input(&label)) } else { None };
                 let g = gain(c);
                 c.setv(3, node_value(input.clone(), g));
                 c.set_bool(5, input.is_some());

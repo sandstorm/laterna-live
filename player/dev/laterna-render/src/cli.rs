@@ -52,6 +52,25 @@ pub struct RenderArgs {
     /// a pause after each frame of at least this many ms and five times the frame's time (the GPU stays free for a show)
     #[arg(long, default_value_t = 0)]
     pub pace: u64,
+    #[command(flatten)]
+    pub hearing: Hearing,
+}
+
+/// What the scene hears (default: silence).
+#[derive(Args, Default)]
+pub struct Hearing {
+    /// a sound file the scene hears as its sound input, frame k the file at k/60 s
+    #[arg(long)]
+    pub sound: Option<String>,
+    /// where in the sound file frame 0 is, in seconds (past a quiet intro)
+    #[arg(long, default_value_t = 0.0)]
+    pub sound_start: f64,
+    /// how strongly the scene hears it (its "audio" fader: 1 as it is, 0 silence)
+    #[arg(long, default_value_t = 1.0)]
+    pub audio_level: f32,
+    /// spectrums follow the sound as live: "attack,release" in seconds (the show's default: 0.01,0.25)
+    #[arg(long)]
+    pub sound_follow: Option<String>,
 }
 
 #[derive(Args)]
@@ -75,6 +94,8 @@ pub struct BenchArgs {
     pub assets: Option<String>,
     #[arg(long)]
     pub no_draw: bool,
+    #[command(flatten)]
+    pub hearing: Hearing,
 }
 
 #[cfg(test)]
@@ -88,5 +109,8 @@ mod tests {
         assert_eq!((r.width, r.no_draw, r.params.as_deref(), r.pace), (1, true, Some("{}"), 0));
         assert!(Cli::try_parse_from(["laterna-render", "render", "--patch", "a", "--out", "o", "--fullscreen"]).is_err(), "unknown flags are errors");
         assert!(Cli::try_parse_from(["laterna-render", "bench", "--patch", "a", "--out", "o.json", "--frames", "10", "--warmup", "2", "--no-draw"]).is_ok());
+        let c = Cli::try_parse_from(["laterna-render", "render", "--patch", "a", "--out", "o", "--sound", "s.wav", "--audio-level", "0.5", "--sound-follow", "0.01,0.25"]).unwrap();
+        let Command::Render(r) = c.command else { panic!() };
+        assert_eq!((r.hearing.sound.as_deref(), r.hearing.audio_level, r.hearing.sound_follow.as_deref()), (Some("s.wav"), 0.5, Some("0.01,0.25")));
     }
 }

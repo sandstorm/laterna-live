@@ -8,6 +8,7 @@ mod cli;
 mod frames;
 mod json;
 mod render;
+mod sound;
 
 /// What a folder holds and how it becomes a source: shared with the switcher.
 #[allow(dead_code)] // the switcher's part of it

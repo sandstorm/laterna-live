@@ -9,17 +9,21 @@ use crate::cli::BenchArgs;
 use crate::frames::seconds;
 use crate::json::{json_list, json_string};
 use crate::render::load;
+use crate::sound::Heard;
 use crate::source_kinds::CLOCK_BASE;
 
 /// Renders `frames` frames as fast as possible and records per-frame timings.
 pub fn bench(a: &BenchArgs) -> Result<(), String> {
     let t_load = Instant::now();
-    let (mut e, ctx, report) = load(&a.patch, a.assets.as_deref(), a.width, a.height, a.no_draw, Env::PROTOCOL_SEED)?;
+    let mut heard = Heard::new(&a.hearing)?;
+    let (mut e, ctx, report) = load(&a.patch, a.assets.as_deref(), a.width, a.height, a.no_draw, heard.env(Env::render(Env::PROTOCOL_SEED)))?;
+    (e.audio_level, e.sound_follow) = (heard.level, heard.follow);
     let load_ms = t_load.elapsed().as_secs_f64() * 1000.0;
     ctx.bind_default();
     e.loading = false;
     let (mut cpu, mut total) = (vec![], vec![]);
     for k in 1..=(a.warmup + a.frames) {
+        heard.play_to(seconds(k));
         let t0 = Instant::now();
         e.frame(CLOCK_BASE + seconds(k));
         let t1 = Instant::now();

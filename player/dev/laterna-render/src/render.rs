@@ -10,12 +10,13 @@ use laterna_source_cables::{engine, Patch};
 use crate::cli::RenderArgs;
 use crate::frames::{frame_list, seconds};
 use crate::json::{json_list, json_string};
+use crate::sound::Heard;
 use crate::source_kinds::{self, CLOCK_BASE};
 
-/// A cables patch on a new context of this size, drawing into its framebuffer; Math.random starts at `seed`.
-pub fn load(patch: &str, assets: Option<&str>, width: i32, height: i32, no_draw: bool, seed: u32) -> Result<(engine::Engine, OffscreenGlContext, engine::LoadReport), String> {
+/// A cables patch on a new context of this size, drawing into its framebuffer, running as `env` says.
+pub fn load(patch: &str, assets: Option<&str>, width: i32, height: i32, no_draw: bool, env: Env) -> Result<(engine::Engine, OffscreenGlContext, engine::LoadReport), String> {
     let ctx = OffscreenGlContext::new(width, height)?;
-    let (p, report) = Patch::load(&ctx, patch, assets.map(std::path::Path::new), CLOCK_BASE, Env::render(seed))?;
+    let (p, report) = Patch::load(&ctx, patch, assets.map(std::path::Path::new), CLOCK_BASE, env)?;
     let mut e = p.engine;
     e.cgl.target_fbo = ctx.fbo;
     e.cgl.skip_draws = no_draw;
@@ -55,7 +56,10 @@ pub fn render(a: &RenderArgs) -> Result<(), String> {
     }
     let frames = frame_list(&a.frames)?;
     std::fs::create_dir_all(&a.out).map_err(|e| e.to_string())?;
-    let (mut e, ctx, report) = load(&a.patch, a.assets.as_deref(), a.width, a.height, a.no_draw, a.seed.unwrap_or(Env::PROTOCOL_SEED))?;
+    let mut heard = Heard::new(&a.hearing)?;
+    let env = heard.env(Env::render(a.seed.unwrap_or(Env::PROTOCOL_SEED)));
+    let (mut e, ctx, report) = load(&a.patch, a.assets.as_deref(), a.width, a.height, a.no_draw, env)?;
+    (e.audio_level, e.sound_follow) = (heard.level, heard.follow);
     ctx.bind_default();
     let trace = std::env::var_os("CONF_TRACE_RANDOM").is_some();
     if trace {
@@ -67,6 +71,7 @@ pub fn render(a: &RenderArgs) -> Result<(), String> {
     e.loading = false;
     for k in 1..=*frames.iter().max().unwrap_or(&0) {
         let began = Instant::now();
+        heard.play_to(seconds(k));
         e.frame(CLOCK_BASE + seconds(k));
         if trace {
             eprintln!("random draws after frame {}: {}", k, engine::random_draws());
@@ -86,7 +91,10 @@ fn render_shader(a: &RenderArgs) -> Result<(), String> {
     let frames = frame_list(&a.frames)?;
     std::fs::create_dir_all(&a.out).map_err(|e| e.to_string())?;
     let ctx = OffscreenGlContext::new(a.width, a.height)?;
-    let mut c = source_kinds::open(&ctx, &a.patch, Env::render(a.seed.unwrap_or(Env::PROTOCOL_SEED)))?;
+    let mut heard = Heard::new(&a.hearing)?;
+    let mut c = source_kinds::open(&ctx, &a.patch, heard.env(Env::render(a.seed.unwrap_or(Env::PROTOCOL_SEED))))?;
+    c.set_audio_level(heard.level);
+    c.set_sound_follow(heard.follow);
     if let Some(p) = &a.params {
         let v: serde_json::Value = serde_json::from_str(p).map_err(|e| format!("--params: {}", e))?;
         for (name, value) in v.as_object().ok_or("--params: a JSON object {name: value}")? {
@@ -97,6 +105,7 @@ fn render_shader(a: &RenderArgs) -> Result<(), String> {
     let mut errors = vec![];
     for k in 1..=*frames.iter().max().unwrap_or(&0) {
         let began = Instant::now();
+        heard.play_to(seconds(k));
         c.frame(seconds(k), ctx.fbo);
         errors.extend(c.take_log());
         save(&ctx, &a.out, &frames, k)?;

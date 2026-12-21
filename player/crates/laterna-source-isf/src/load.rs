@@ -56,7 +56,7 @@ impl Isf {
         unsafe { (g.GenVertexArrays)(1, &mut vao) };
         let values = doc.inputs.iter().filter(|i| !i.is_image()).map(|i| (i.name.clone(), default_of(i))).collect();
         // opening the audio input takes a while: not while holding the GL turn
-        let audio = if audio_wanted && env.live { gl::without_turn(|| laterna_base_media::audio::input("Default")) } else { None };
+        let audio = if audio_wanted && env.sound_inputs { gl::without_turn(|| laterna_base_media::audio::input("Default")) } else { None };
         let note = (audio_wanted && audio.is_none()).then(|| "no audio input: audio inputs are silent".to_string());
         Ok(Isf {
             g,
