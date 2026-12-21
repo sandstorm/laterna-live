@@ -157,7 +157,9 @@ pub enum InternalCommand {
 
 impl Command {
     /// Whether it changes the installation, puts test images on air or a test sound on the loudspeakers: refused while the show is in `ShowMode::Show`.
-    /// What plays the show, sets up scenes and helps when an output fails is always there.
+    /// What plays the show, sets up scenes and helps when an output fails is always there. Sound files (an upload, a linked
+    /// folder; they come over HTTP and as `InternalCommand`s, not here) are content of the timelines and the music player, set
+    /// up on the fly as scenes are: never refused.
     pub fn needs_setup(&self) -> bool {
         match self {
             Command::Me(..) | Command::Scene(..) | Command::Timeline(..) | Command::Music(..) => false,
@@ -167,6 +169,8 @@ impl Command {
                 // take one on air away)
                 OutputCommand::Fullscreen { .. } | OutputCommand::ShowWindow { .. } => true,
                 OutputCommand::Setup { request: WizardRequest::Look | WizardRequest::Cancel, .. } | OutputCommand::Retry(_) => false,
+                // (the alarms' remedies for a display that does not fit the show's rate, as Retry is for a failed output; neither
+                // is saved: ShowRate holds until the show ends, DisplayRate is the display's own)
                 OutputCommand::DisplayRate { .. } | OutputCommand::ShowRate { .. } => false,
             },
             Command::Show(command) => match command {

@@ -154,7 +154,7 @@ fn song_peaks(request: Request, url: &str, web: &Web) {
 }
 
 /// POST /api/song: a sound file (the file itself as the body) into the timeline's folder, or that of the show's
-/// music; answered with its name there.
+/// music; answered with its name there. Not only in setup mode: songs are content, set up on the fly (`Command::needs_setup`).
 fn add_song(mut request: Request, url: &str, web: &Web) {
     let (owner, name) = (ui_state::song_owner(query(url, "scene")), query(url, "name").unwrap_or_default());
     let folder = songs::folder(&web.config.root, &web.show.snapshot(), &owner);

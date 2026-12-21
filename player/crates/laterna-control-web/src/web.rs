@@ -101,6 +101,7 @@ impl Web {
     }
 
     /// POST /api/song-folders: the timelines and the music player may use the sound files in `folder`, a path as a person types it.
+    /// Not only in setup mode: songs are content, set up on the fly (`Command::needs_setup`).
     pub(crate) fn link_song_folder(&self, folder: &str) -> Result<(), String> {
         let found = self.config.folder.find_song_folder(folder).ok_or("there is no folder with sound files")?;
         self.show.snapshot().state.song_folders().with(found.clone())?;
