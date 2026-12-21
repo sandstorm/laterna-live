@@ -10,6 +10,7 @@ export const soundOutputs: Extension = {
   activate({ show, window, subscriptions }) {
     const view = new SoundOutputsView({
       change: (settings) => show.change(SETTINGS, settings, { do: "setSoundOutputs", outputs: settings }),
+      test: (output) => show.send({ do: "testSound", output }),
       findDevices: () => show.send({ do: "findSoundDevices" }),
     });
     const draw = () => {

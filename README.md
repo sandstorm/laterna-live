@@ -98,7 +98,7 @@ laterna --help                      # all flags (put the show folder first)
 - **KEEP COLOURS** (over CUT, per ME): every background shows in the colours of the one on air when it was switched on (if that
   has none, the button says "waits for colours": of the next one that has); what moves the colours goes along. A colour changed meanwhile changes the kept ones; the scenes'
   own colours and presets stay, and come back when it is switched off. Keys have their own colours always.
-- **Setup mode:** Routing, Surfaces and Show are locked for the show, on every device, until **Setup mode** is pressed there; then every screen
+- **Setup mode:** Routing, Surfaces and Show are locked for the show, on every device, until the switch there is on **Unlock**; then every screen
   says so at the top right (a tap ends it). Test images need it too. Scenes, and trying a failed output again, are never locked. A show
   starts locked.
 - **Setup › Scenes** shows every bank of the ME at once: drag patches into place, name banks, show or hide buttons. The selected patch's restart on take, frame rate and resolution
@@ -109,6 +109,9 @@ laterna --help                      # all flags (put the show folder first)
 - **Timelines** plays scenes at set times, as a video editor: a track per ME and DSK, clips that are dragged in, moved, trimmed, split and
   undone (⌘Z). A timeline is a scene itself: cue it and take it as any other. On air it is locked until its lock is held.
   Started again, the show has each timeline where it was (at most 5 seconds before, after a crash); it waits for Play.
+  **fade out** beside Play lets the music go in 4 seconds, then the timeline stands; Play on another timeline with songs does the same to this one.
+  Sound files come in with **+** on the songs' track or dragged from the computer: onto the songs' track (a song there), or anywhere else on the
+  screen (into the library).
 - **Songs** have the track on top. Bring sound files in with **＋ sound file** (WAV, AIFF, MP3, FLAC, M4A, OGG; they go into the timeline's
   folder) and drag them into the tracks: several one after the other, each from anywhere in its file. Music starts at Play, follows
   the timeline's position and stops only at Stop, never with a cut; it plays once on however many MEs the timeline is. The clips

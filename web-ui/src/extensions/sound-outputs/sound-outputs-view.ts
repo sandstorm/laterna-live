@@ -9,10 +9,12 @@ const LEVELS = { min: -60, max: 12 };
 
 export interface SoundOutputsActions {
   change(settings: SoundOutputs): void;
+  /** A short chime on the output with this number. */
+  test(output: number): void;
   findDevices(): void;
 }
 
-/** A line per sound output: its name, device, channel and level; under them the delay, what is open, and what is not heard. */
+/** A line per sound output: its name, device, channel and level; under them the delay, and what is not heard. */
 export class SoundOutputsView {
   readonly #content = html`<div class="sound-outputs__content"></div>`;
   readonly element = html`<section class="sound-outputs"><h3 class="sound-outputs__title">Sound of the songs</h3>${this.#content}</section>`;
@@ -31,7 +33,6 @@ export class SoundOutputsView {
       ...settings.outputs.map((output) => this.#line(output, now)),
       html`<div class="sound-outputs__actions">${button("+ output", () => this.#act.change(withNewOutput(this.#settings)))}${button("find devices", () => this.#act.findDevices())}</div>`,
       this.#delay(settings.delay),
-      html`<p class="sound-outputs__hint">${now.open ? `Open now: ${now.open}.` : "No device is open: one is while a timeline has a song."} All outputs have to be on one device for now.</p>`,
       ...now.warnings.map((warning) => html`<p class="sound-outputs__warning">${warning}</p>`),
     ]);
   }
@@ -51,6 +52,7 @@ export class SoundOutputsView {
         ${channelChoices(now, output).map((each) => html`<option value=${each} selected=${each === channel}>channel ${each}</option>`)}
       </select>
       <label class="sound-outputs__level">${slider}<span class="sound-outputs__value">${level.toFixed(1)} dB</span></label>
+      <button class="sound-outputs__button" aria-label=${`test sound on ${name}`} onclick=${() => this.#act.test(id)}>test sound</button>
       <button class="sound-outputs__button" aria-label=${`remove ${name}`} title="songs are not heard here any more" onclick=${() => this.#act.change(withoutOutput(this.#settings, id))}>remove</button>
     </div>`;
   }
@@ -60,7 +62,6 @@ export class SoundOutputsView {
       const typed = parseFloat((event.target as HTMLInputElement).value);
       if (Number.isFinite(typed)) this.#act.change({ ...this.#settings, delay: typed });
     };
-    return html`<label class="sound-outputs__delay">Delay <input class="field sound-outputs__number" type="number" step="5" min="-500" max="1000" value=${delay} onchange=${changed}> ms
-      <span class="sound-outputs__note">the sound later, when the wall shows the picture late (below 0: earlier)</span></label>`;
+    return html`<label class="sound-outputs__delay">Delay <input class="field sound-outputs__number" type="number" step="5" min="-500" max="1000" value=${delay} title="the sound later, when the wall shows the picture late (below 0: earlier)" onchange=${changed}> ms</label>`;
   }
 }

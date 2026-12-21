@@ -142,6 +142,7 @@ impl Desk {
             ShowCommand::SetLook { scene, look } => show.state.set_look(scene.as_str(), look),
             ShowCommand::Beat(beat) => show.controls.beat(beat),
             ShowCommand::SetSoundOutputs { outputs } => show.state.change(|state| state.clone().with_sound(outputs)),
+            ShowCommand::TestSound { output } => show.sound.test(output),
             ShowCommand::FindSoundDevices => show.sound.find_devices(),
             ShowCommand::Select { scene } => show.state.set_selected(scene),
             ShowCommand::ActiveMe { me } => self.set_active_me(me),

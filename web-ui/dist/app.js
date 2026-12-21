@@ -4873,7 +4873,7 @@ var RoutingModel = class {
     if (selected) return `now tap the feed for ${titleOf(selected, this.#info).name}`;
     const last = this.#undo.at(-1);
     if (last) return this.waiting.length ? "" : last.what;
-    return this.#info.saves ? "changes are live at once and saved in show.json; what restarts the show waits for Apply" : "changes are live at once (no show.json: until the switcher quits)";
+    return this.#info.saves ? "" : "no show.json: changes last until the switcher quits";
   }
   /** Says `text` until the next edit. */
   say(text) {
@@ -7197,7 +7197,7 @@ function removeInterruption(state, folder) {
   const goes = new Map(state.show.scenes.filter((scene) => scene.group === group).map((scene) => [scene.id, scene.look.name ?? scene.name]));
   const onAir = state.live.mes.map((me) => ({ me: me.name, scenes: shown2(me).filter((scene) => goes.has(scene)).map((scene) => goes.get(scene)) })).filter(({ scenes }) => scenes.length);
   return {
-    question: `Take ${folder.name} out of the show?`,
+    question: `Remove ${folder.name} from the show?`,
     effects: [
       `Its ${count(folder.scenes, "scene")} can no longer be chosen.`,
       ...onAir.map(({ me, scenes }) => `${me} shows ${scenes.join(", ")}: on air until something else is taken, then it is gone.`),
@@ -7205,7 +7205,7 @@ function removeInterruption(state, folder) {
       `Nothing is deleted: ${folder.folder} stays on the disk with all that is set, and can be added again.`
     ],
     onAir: onAir.map(({ me }) => me),
-    confirm: "take out"
+    confirm: "remove"
   };
 }
 function shown2({ program, dsks: dsks2, fadeToBlack }) {
@@ -7219,17 +7219,12 @@ function count(number2, what) {
 // src/extensions/show-setup/tablet.ts
 function tablet({ qrCode, addresses }) {
   if (!addresses.length) {
-    return html2`<p class="show-setup__hint">Only this computer reaches the page: it is in no network, or the switcher was started for this computer only (<code>--web 127.0.0.1:…</code>).</p>`;
+    return html2`<p class="show-setup__hint">no network</p>`;
   }
-  const [first, ...others2] = addresses;
   return html2`<div class="show-setup__tablet">
-    ${qrCode ? html2`<img class="show-setup__code" alt=${`QR code of ${first}`} src=${`data:image/svg+xml,${encodeURIComponent(qrCode)}`}>` : null}
+    ${qrCode ? html2`<img class="show-setup__code" alt=${`QR code of ${addresses[0]}`} src=${`data:image/svg+xml,${encodeURIComponent(qrCode)}`}>` : null}
     <div>
-      <p class="show-setup__hint">Point the tablet's camera at the code, in the same network as this computer. Or type:</p>
-      <p class="show-setup__path">${first}</p>
-      ${others2.length ? html2`<p class="show-setup__hint">If the tablet does not find that name: <span class="show-setup__path">${others2.join(", ")}</span></p>` : null}
-      <p class="show-setup__hint">Then Share › Add to Home Screen: it opens like an app, over the whole screen.</p>
-      <p class="show-setup__hint">The PIN is in the address: whoever has it can run the show.</p>
+      ${addresses.map((address) => html2`<p class="show-setup__path">${address}</p>`)}
     </div>
   </div>`;
 }
@@ -7265,7 +7260,7 @@ var ShowSetupView = class {
     if (!setup) return morphChildren(this.#rows, said);
     morphChildren(this.#rows, [
       ...setup.note ? [html2`<p class="show-setup__note">${setup.note}</p>`] : [],
-      row("Scenes", this.#folders(setup)),
+      row("Scene folders", this.#folders(setup)),
       row("Files", files(setup)),
       row("Another show", this.#shows(setup)),
       said
@@ -7274,12 +7269,11 @@ var ShowSetupView = class {
   }
   #folders({ groups, unused, configFile }) {
     const line = (folder, action) => html2`<div class="show-setup__line" id=${`folder-${folder.folder}`}>
-      <div><b>${folder.name}</b><div class="show-setup__path">${folder.folder} · ${count(folder.scenes, "scene")}</div></div>${action}
+      <div><b>${folder.name}</b><div class="show-setup__path">${folder.folder}/ · ${count(folder.scenes, "scene")}</div></div>${action}
     </div>`;
     const button3 = (label, act) => html2`<button class="show-setup__button" disabled=${this.#model.isBusy} onclick=${() => void act()}>${label}</button>`;
-    const inShow = groups.map((group) => line(group, configFile && groups.length > 1 ? button3("take out…", () => this.#remove(group)) : null));
-    if (!configFile) return [...inShow, html2`<p class="show-setup__hint">A folder without show.json is a show of one ME: its folders cannot be changed here.</p>`];
-    if (!unused.length) return [...inShow, html2`<p class="show-setup__hint">A folder with scenes that is put into the show's folder can be added here.</p>`];
+    const inShow = groups.map((group) => line(group, configFile && groups.length > 1 ? button3("remove…", () => this.#remove(group)) : null));
+    if (!configFile || !unused.length) return inShow;
     const addable = unused.map((folder) => line(folder, button3("add", () => this.#model.editGroups({ do: "add", name: folder.name, folder: folder.folder }))));
     return [...inShow, html2`<h4 class="show-setup__subtitle">Not in the show</h4>`, ...addable];
   }
@@ -7389,7 +7383,6 @@ var SoundOutputsView = class {
       ...settings3.outputs.map((output) => this.#line(output, now)),
       html2`<div class="sound-outputs__actions">${button3("+ output", () => this.#act.change(withNewOutput(this.#settings)))}${button3("find devices", () => this.#act.findDevices())}</div>`,
       this.#delay(settings3.delay),
-      html2`<p class="sound-outputs__hint">${now.open ? `Open now: ${now.open}.` : "No device is open: one is while a timeline has a song."} All outputs have to be on one device for now.</p>`,
       ...now.warnings.map((warning2) => html2`<p class="sound-outputs__warning">${warning2}</p>`)
     ]);
   }
@@ -7408,6 +7401,7 @@ var SoundOutputsView = class {
         ${channelChoices(now, output).map((each) => html2`<option value=${each} selected=${each === channel}>channel ${each}</option>`)}
       </select>
       <label class="sound-outputs__level">${slider}<span class="sound-outputs__value">${level.toFixed(1)} dB</span></label>
+      <button class="sound-outputs__button" aria-label=${`test sound on ${name}`} onclick=${() => this.#act.test(id)}>test sound</button>
       <button class="sound-outputs__button" aria-label=${`remove ${name}`} title="songs are not heard here any more" onclick=${() => this.#act.change(withoutOutput(this.#settings, id))}>remove</button>
     </div>`;
   }
@@ -7416,8 +7410,7 @@ var SoundOutputsView = class {
       const typed = parseFloat(event.target.value);
       if (Number.isFinite(typed)) this.#act.change({ ...this.#settings, delay: typed });
     };
-    return html2`<label class="sound-outputs__delay">Delay <input class="field sound-outputs__number" type="number" step="5" min="-500" max="1000" value=${delay} onchange=${changed}> ms
-      <span class="sound-outputs__note">the sound later, when the wall shows the picture late (below 0: earlier)</span></label>`;
+    return html2`<label class="sound-outputs__delay">Delay <input class="field sound-outputs__number" type="number" step="5" min="-500" max="1000" value=${delay} title="the sound later, when the wall shows the picture late (below 0: earlier)" onchange=${changed}> ms</label>`;
   }
 };
 
@@ -7427,6 +7420,7 @@ var soundOutputs = {
   activate({ show: show2, window: window3, subscriptions }) {
     const view = new SoundOutputsView({
       change: (settings3) => show2.change(SETTINGS, settings3, { do: "setSoundOutputs", outputs: settings3 }),
+      test: (output) => show2.send({ do: "testSound", output }),
       findDevices: () => show2.send({ do: "findSoundDevices" })
     });
     const draw = () => {

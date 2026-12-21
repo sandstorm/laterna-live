@@ -109,7 +109,7 @@ export class RoutingModel {
     const last = this.#undo.at(-1);
     // (what waits is said beside Apply)
     if (last) return this.waiting.length ? "" : last.what;
-    return this.#info.saves ? "changes are live at once and saved in show.json; what restarts the show waits for Apply" : "changes are live at once (no show.json: until the switcher quits)";
+    return this.#info.saves ? "" : "no show.json: changes last until the switcher quits";
   }
 
   /** Says `text` until the next edit. */

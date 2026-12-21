@@ -3,6 +3,7 @@
 use std::path::PathBuf;
 
 use laterna_base_media::audio::SoundFile;
+use laterna_core::show::state::SoundOutputId;
 use laterna_core::show::timeline::Timeline;
 use laterna_core::testing::capture_log;
 use parking_lot::Mutex;
@@ -256,6 +257,21 @@ fn no_song_no_device() {
     let mut stage = Stage::new(3, 0.0, &[1]);
     stage.go_on(0.1);
     assert_eq!(stage.state.lock().opened, 0);
+}
+
+/// Heard on its output alone, without any song; the device is let go afterwards.
+#[test]
+fn a_test_sound() {
+    let mut stage = Stage::new(3, 0.0, &[1, 3]);
+    stage.go_on(0.2);
+    stage.show.sound.test(SoundOutputId(2));
+    stage.go_on(1.0);
+    let loudest = |stage: &Stage, channel: usize| stage.channel(channel).iter().fold(0.0f32, |loudest, sample| loudest.max(sample.abs()));
+    assert_eq!((loudest(&stage, 0), loudest(&stage, 1)), (0.0, 0.0));
+    assert!(loudest(&stage, 2) > 0.2);
+    assert!(stage.show.sound.view().open.is_some());
+    stage.go_on(2.0);
+    assert_eq!((stage.show.sound.view().open, stage.state.lock().opened), (None, 1));
 }
 
 #[test]

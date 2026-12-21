@@ -21,7 +21,7 @@ export function removeInterruption(state: UiState, folder: SceneFolder): Interru
   const goes = new Map(state.show.scenes.filter((scene) => scene.group === group).map((scene) => [scene.id, scene.look.name ?? scene.name]));
   const onAir = state.live.mes.map((me) => ({ me: me.name, scenes: shown(me).filter((scene) => goes.has(scene)).map((scene) => goes.get(scene)!) })).filter(({ scenes }) => scenes.length);
   return {
-    question: `Take ${folder.name} out of the show?`,
+    question: `Remove ${folder.name} from the show?`,
     effects: [
       `Its ${count(folder.scenes, "scene")} can no longer be chosen.`,
       ...onAir.map(({ me, scenes }) => `${me} shows ${scenes.join(", ")}: on air until something else is taken, then it is gone.`),
@@ -29,7 +29,7 @@ export function removeInterruption(state: UiState, folder: SceneFolder): Interru
       `Nothing is deleted: ${folder.folder} stays on the disk with all that is set, and can be added again.`,
     ],
     onAir: onAir.map(({ me }) => me),
-    confirm: "take out",
+    confirm: "remove",
   };
 }
 

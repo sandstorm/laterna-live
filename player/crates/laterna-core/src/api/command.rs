@@ -16,7 +16,7 @@ use crate::show::automix::Automix;
 use crate::show::brightness::Brightness;
 use crate::show::color_wheel::Harmony;
 use crate::show::config::{GroupEdit, MeName};
-use crate::show::state::{Animation, Arrangement, SceneLook, SoundOutputs, SoundSettings};
+use crate::show::state::{Animation, Arrangement, SceneLook, SoundOutputId, SoundOutputs, SoundSettings};
 use crate::show::timeline::TimelineEdit;
 
 /// A scene by its id: its folder below the show root (`Scene::id`). As JSON: the id as text.
@@ -149,7 +149,7 @@ pub enum InternalCommand {
 }
 
 impl Command {
-    /// Whether it changes the installation, or puts test images on air: refused while the show is in `ShowMode::Show`.
+    /// Whether it changes the installation, puts test images on air or a test sound on the loudspeakers: refused while the show is in `ShowMode::Show`.
     /// What plays the show, sets up scenes and helps when an output fails is always there.
     pub fn needs_setup(&self) -> bool {
         match self {
@@ -161,7 +161,7 @@ impl Command {
                 OutputCommand::DisplayRate { .. } | OutputCommand::ShowRate { .. } => false,
             },
             Command::Show(command) => match command {
-                ShowCommand::Mes { .. } | ShowCommand::Groups { .. } | ShowCommand::SetSoundOutputs { .. } => true,
+                ShowCommand::Mes { .. } | ShowCommand::Groups { .. } | ShowCommand::SetSoundOutputs { .. } | ShowCommand::TestSound { .. } => true,
                 ShowCommand::Rescan | ShowCommand::NewTimeline { .. } | ShowCommand::SetArrangement { .. } | ShowCommand::SetLook { .. } => false,
                 ShowCommand::Beat(_) | ShowCommand::Select { .. } | ShowCommand::ActiveMe { .. } | ShowCommand::Bank { .. } => false,
                 ShowCommand::SetEditorReload { .. } | ShowCommand::SetMode { .. } | ShowCommand::FindSoundDevices => false,
@@ -382,6 +382,8 @@ pub enum ShowCommand {
     SetSoundOutputs { outputs: SoundOutputs },
     /// this computer's sound devices looked for again
     FindSoundDevices,
+    /// a short chime on this sound output
+    TestSound { output: SoundOutputId },
     /// the SEL scene, whose controls a SEL strip and faders show
     Select { scene: Option<SceneId> },
     /// the ME control surfaces act on

@@ -17,10 +17,10 @@
 
 .sound-outputs__line {
   display: grid;
-  grid-template-columns: minmax(90px, 1fr) minmax(120px, 1.4fr) 120px minmax(140px, 1.4fr) auto;
+  grid-template-columns: minmax(90px, 1fr) minmax(120px, 1.4fr) 120px minmax(140px, 1.4fr) auto auto;
   align-items: center;
   gap: 8px;
-  max-width: 980px;
+  max-width: 1090px;
   min-height: 52px;
 }
 
@@ -81,12 +81,6 @@
 .sound-outputs__number {
   width: 92px;
   height: 44px;
-}
-
-.sound-outputs__note,
-.sound-outputs__hint {
-  color: var(--dim);
-  font-size: 13px;
 }
 
 .sound-outputs__warning {

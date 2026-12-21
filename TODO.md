@@ -27,7 +27,7 @@ To check on the real devices (owner):
 - [ ] Beat detection with real music at the input; measure the 59 songs again with the raised limits.
 
 Timelines, still to build: recording fader moves; clips from the APC; pinned beats and parts of a song in the page; outputs on
-several sound devices; a song's own volume, a button that fades the music out; loops; preview on the outputs while building.
+several sound devices; a song's own volume; loops; preview on the outputs while building.
 
 To confirm (placed without asking): TAP is the lowest button on the right of the APC; KEY 1 / 2 AUTO are on Shift + red
 button 1 / 2.

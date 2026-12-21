@@ -9,12 +9,13 @@ use std::time::{Duration, Instant};
 use laterna_base_media::audio::{Speaker, Speakers};
 use laterna_core::api::command::SceneId;
 use laterna_core::show::state::{SoundOutput, SoundOutputs};
-use laterna_core::show::timeline::Song;
+use laterna_core::show::timeline::{Song, SongId};
 
 use crate::show::timelines::{LiveTimeline, Transport};
 use crate::show::Show;
 use super::playback::{Playback, SongRun, Wanted};
 use super::show_time::ShowTime;
+use super::test_sound::TestSound;
 use super::voice::Gains;
 
 /// Seconds of sound that wait in the device's queue: what a busy computer may be late by.
@@ -31,6 +32,8 @@ pub(super) struct Player {
     open: Option<Open>,
     /// why the device did not open, and when that was
     failed: Option<(DeviceNeed, String, Instant)>,
+    /// the test sound that is heard now
+    test: Option<TestSound>,
 }
 
 /// The device the outputs name, and how many of its channels they use.
@@ -57,7 +60,7 @@ impl DeviceNeed {
 
 impl Player {
     pub(super) fn new(show: Show, speakers: Arc<dyn Speakers>) -> Player {
-        Player { show, speakers, epoch: Instant::now(), open: None, failed: None }
+        Player { show, speakers, epoch: Instant::now(), open: None, failed: None, test: None }
     }
 
     pub(super) fn run(mut self, stop: &AtomicBool) {
@@ -75,18 +78,23 @@ impl Player {
     fn step(&mut self, show_now: f64, now: Instant) {
         let outputs = self.show.state.read(|state| state.sound());
         let timelines = self.show.timelines.all();
-        // (no song, no device: another program may want it)
-        let songs = timelines.values().any(|live| !live.timeline.songs.is_empty());
-        self.keep_open(DeviceNeed::of(&outputs).filter(|_| songs), now);
+        if let Some(output) = self.show.sound.take_test() {
+            self.test = Some(TestSound::new(output, show_now));
+        }
+        self.test.take_if(|test| test.is_over(show_now, outputs.delay / 1000.0));
+        // (nothing to be heard, no device: another program may want it)
+        let sounds = self.test.is_some() || timelines.values().any(|live| !live.timeline.songs.is_empty());
+        self.keep_open(DeviceNeed::of(&outputs).filter(|_| sounds), now);
         if let Some(open) = &mut self.open {
             while open.speaker.queued() < QUEUED {
                 let heard_at = show_now + open.speaker.ahead() - outputs.delay / 1000.0;
-                let wanted = wanted(&self.show, &timelines, &outputs, open, heard_at);
+                let mut wanted = wanted(&self.show, &timelines, &outputs, open, heard_at);
+                wanted.extend(self.test.as_mut().map(|test| test_block(test, &outputs, open, heard_at)));
                 let block = open.playback.render(wanted);
                 open.speaker.write(&block);
             }
         }
-        let warnings = if songs { self.warnings(&outputs) } else { vec![] };
+        let warnings = if sounds { self.warnings(&outputs) } else { vec![] };
         self.show.sound.set(self.open.as_ref().map(|open| open.speaker.what()), warnings);
     }
 
@@ -144,16 +152,26 @@ fn wanted(show: &Show, timelines: &BTreeMap<SceneId, LiveTimeline>, outputs: &So
     timelines.iter().filter_map(song).collect()
 }
 
+/// The test sound's next block.
+fn test_block(test: &mut TestSound, outputs: &SoundOutputs, open: &Open, heard_at: f64) -> Wanted {
+    let origin = test.began(heard_at);
+    let run = SongRun { timeline: SceneId::from(""), song: SongId(test.output.0), file: "test sound".into(), origin };
+    let to = outputs.find(test.output).map(|output| output_gains(&[output], open)).unwrap_or_else(|| output_gains(&[], open));
+    Wanted { run, sound: test.sound.clone(), at: heard_at - origin, gains: to }
+}
+
 /// How loud each of the song's channels is on each of the device's; an output the device does not have is heard nowhere.
 fn gains(song: &Song, song_channels: usize, outputs: &SoundOutputs, open: &Open) -> Gains {
-    let channels = open.speaker.channels();
-    let mut gains = vec![0.0; song_channels * channels];
-    for (channel, ids) in outputs.of(song_channels, song.outputs.as_ref()).iter().enumerate() {
-        for output in ids.iter().filter_map(|id| outputs.find(*id)) {
-            let to = output.channel as usize - 1;
-            if output.device == open.need.device && to < channels {
-                gains[channel * channels + to] += output.gain();
-            }
+    let of_channel = |ids: &Vec<_>| output_gains(&ids.iter().filter_map(|id| outputs.find(*id)).collect::<Vec<_>>(), open);
+    outputs.of(song_channels, song.outputs.as_ref()).iter().flat_map(of_channel).collect()
+}
+
+/// How loud one channel that is heard on `outputs` is on each of the device's.
+fn output_gains(outputs: &[&SoundOutput], open: &Open) -> Gains {
+    let mut gains = vec![0.0; open.speaker.channels()];
+    for output in outputs.iter().filter(|output| output.device == open.need.device) {
+        if let Some(gain) = gains.get_mut(output.channel as usize - 1) {
+            *gain += output.gain();
         }
     }
     gains

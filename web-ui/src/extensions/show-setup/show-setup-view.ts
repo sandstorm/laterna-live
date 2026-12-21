@@ -43,7 +43,7 @@ export class ShowSetupView {
     if (!setup) return morphChildren(this.#rows, said);
     morphChildren(this.#rows, [
       ...(setup.note ? [html`<p class="show-setup__note">${setup.note}</p>`] : []),
-      row("Scenes", this.#folders(setup)),
+      row("Scene folders", this.#folders(setup)),
       row("Files", files(setup)),
       row("Another show", this.#shows(setup)),
       said,
@@ -53,13 +53,12 @@ export class ShowSetupView {
 
   #folders({ groups, unused, configFile }: ShowSetup): HTMLElement[] {
     const line = (folder: SceneFolder, action: HTMLElement | null) => html`<div class="show-setup__line" id=${`folder-${folder.folder}`}>
-      <div><b>${folder.name}</b><div class="show-setup__path">${folder.folder} · ${count(folder.scenes, "scene")}</div></div>${action}
+      <div><b>${folder.name}</b><div class="show-setup__path">${folder.folder}/ · ${count(folder.scenes, "scene")}</div></div>${action}
     </div>`;
     const button = (label: string, act: () => Promise<unknown>) => html`<button class="show-setup__button" disabled=${this.#model.isBusy} onclick=${() => void act()}>${label}</button>`;
     // (the last one stays: a show has scenes)
-    const inShow = groups.map((group) => line(group, configFile && groups.length > 1 ? button("take out…", () => this.#remove(group)) : null));
-    if (!configFile) return [...inShow, html`<p class="show-setup__hint">A folder without show.json is a show of one ME: its folders cannot be changed here.</p>`];
-    if (!unused.length) return [...inShow, html`<p class="show-setup__hint">A folder with scenes that is put into the show's folder can be added here.</p>`];
+    const inShow = groups.map((group) => line(group, configFile && groups.length > 1 ? button("remove…", () => this.#remove(group)) : null));
+    if (!configFile || !unused.length) return inShow;
     const addable = unused.map((folder) => line(folder, button("add", () => this.#model.editGroups({ do: "add", name: folder.name, folder: folder.folder }))));
     return [...inShow, html`<h4 class="show-setup__subtitle">Not in the show</h4>`, ...addable];
   }

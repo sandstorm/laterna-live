@@ -8,6 +8,7 @@ mod playback;
 mod player;
 mod show_time;
 mod status;
+mod test_sound;
 mod voice;
 
 use std::sync::atomic::{AtomicBool, Ordering};
