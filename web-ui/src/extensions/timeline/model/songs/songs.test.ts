@@ -16,7 +16,7 @@ function song(id: number, start: number, length: number, from = 0): Song {
 
 /** Song 1 plays seconds 10..70 of its file at 0, song 2 follows after a gap. */
 function show(): Timeline {
-  return { version: 1, songs: [song(1, 0, 60, 10), song(2, 80, 40)], presets: {}, tracks: [{ target: { me: "LED" }, clips: [{ id: 1, start: 70, length: 5, scene: "g/a", fade: 0 }] }] };
+  return { version: 1, songs: [song(1, 0, 60, 10), song(2, 80, 40)], presets: {}, tracks: [{ target: { me: "LED" }, clips: [{ id: 1, start: 70, length: 5, scene: "g/a", fade: 0, fadeOut: 0 }] }] };
 }
 
 const spans = ({ songs }: Timeline) => songs.map(({ id, start, length, from }) => [id, start, length, from]);

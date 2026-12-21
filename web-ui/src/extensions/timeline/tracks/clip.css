@@ -57,7 +57,7 @@
   background: var(--blue);
 }
 
-/* the dot that is dragged for the fade: only on the selected clip */
+/* the dots that are dragged for the fades: only on the selected clip */
 .clip__fade-handle {
   display: none;
   position: absolute;
@@ -66,6 +66,11 @@
   height: 22px;
   margin-left: 4px;
   cursor: ew-resize;
+}
+
+.clip__fade-handle--out {
+  margin-left: 0;
+  margin-right: 4px;
 }
 
 .clip--selected .clip__fade-handle {
@@ -96,6 +101,12 @@
   left: 0;
   background: linear-gradient(to bottom right, rgba(0, 0, 0, .75) 49.5%, rgba(255, 255, 255, .7) 50%, transparent 51%);
   pointer-events: none;
+}
+
+.clip__fade--out {
+  left: auto;
+  right: 0;
+  background: linear-gradient(to bottom left, rgba(0, 0, 0, .75) 49.5%, rgba(255, 255, 255, .7) 50%, transparent 51%);
 }
 
 .clip__keyframe {

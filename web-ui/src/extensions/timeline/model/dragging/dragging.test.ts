@@ -12,7 +12,7 @@ const OFF: Magnet = { reach: 0, playhead: 0, seconds: false };
 const ON: Magnet = { reach: 0.5, playhead: 33, seconds: false };
 
 function clip(id: number, start: number, length: number, more: Partial<Clip> = {}): Clip {
-  return { id, start, length, scene: "g/a", fade: 0, ...more };
+  return { id, start, length, scene: "g/a", fade: 0, fadeOut: 0, ...more };
 }
 
 function show(): Timeline {
@@ -51,6 +51,11 @@ test("trimmed at both ends; its neighbour gives way", () => {
 test("the fade stays within the clip", () => {
   const fade = (time: number) => findClip(drag(2, "fade", 12, { time }).timeline, 2)!.clip.fade;
   expect([fade(15), fade(5), fade(99)]).toEqual([5, 0, 10]);
+});
+
+test("it goes out as long as it is dragged from its end, never into the way in", () => {
+  const out = (time: number) => findClip(drag(2, "fadeOut", 20, { time }).timeline, 2)!.clip.fadeOut;
+  expect([out(17), out(25), out(0)]).toEqual([3, 0, 8]);
 });
 
 test("a clip in several pieces is right in each of them: fades within, keyframes in order", () => {

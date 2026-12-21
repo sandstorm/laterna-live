@@ -104,9 +104,10 @@ fn clips_fades_and_values() {
     let mut seen = Seen::new(None);
     let timeline = timeline(None, json!([
         {"id": 1, "start": 2, "length": 4, "scene": "video/01-red"},
+        {"id": 3, "start": 40, "length": 10, "scene": "video/01-red", "fadeOut": 4},
         {"id": 2, "start": 6, "length": 20, "scene": "video/03-glow", "fade": 4, "keyframes": {"level": [{"at": 10, "value": 0, "ease": "line"}, {"at": 20, "value": 1, "ease": "line"}]}},
     ]));
-    for (at, wanted) in [(3.0, [255, 255]), (0.0, [0, 0]), (7.0, [191, 255]), (9.0, [64, 255]), (12.0, [0, 255]), (21.0, [128, 255]), (30.0, [0, 0])] {
+    for (at, wanted) in [(3.0, [255, 255]), (0.0, [0, 0]), (7.0, [191, 255]), (9.0, [64, 255]), (12.0, [0, 255]), (21.0, [128, 255]), (30.0, [0, 0]), (45.0, [255, 255]), (48.0, [128, 128])] {
         seen.set(&timeline, Transport::Stopped(at));
         seen.until(&format!("at {} s", at), wanted);
     }

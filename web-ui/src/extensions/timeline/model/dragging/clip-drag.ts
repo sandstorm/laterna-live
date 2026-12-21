@@ -9,8 +9,8 @@ const SHORTEST = 0.2;
 /** How long a new clip is (seconds). */
 const NEW_LENGTH = 8;
 
-/** What of a clip is dragged: all of it, an end, or the dot of its fade. */
-export type ClipPart = "body" | "start" | "end" | "fade";
+/** What of a clip is dragged: all of it, an end, or the dot of a fade. */
+export type ClipPart = "body" | "start" | "end" | "fade" | "fadeOut";
 
 /** A clip in hand: `offset` is how far (seconds) the pointer was after what it drags when it was pressed. So a drag says where
  *  the clip goes, not by how much: it is the same drag on a timeline that others changed meanwhile. */
@@ -33,7 +33,7 @@ export interface Dragged {
 }
 
 export function gripOf(clip: Clip, part: ClipPart, time: number): ClipGrip {
-  const held = { body: clip.start, start: clip.start, end: endOf(clip), fade: clip.start + clip.fade }[part];
+  const held = { body: clip.start, start: clip.start, end: endOf(clip), fade: clip.start + clip.fade, fadeOut: endOf(clip) - clip.fadeOut }[part];
   return { clip: clip.id, part, offset: time - held };
 }
 
@@ -48,7 +48,8 @@ export function draggedClip(before: Timeline, grip: ClipGrip, to: DragPoint, mag
 }
 
 function moved(clip: Clip, { part, time, edges, magnet }: { part: ClipPart; time: number; edges: number[]; magnet: Magnet }): { clip: Clip; line: number | null } {
-  if (part === "fade") return { clip: { ...clip, fade: Math.min(clip.length, Math.max(0, time - clip.start)) }, line: null };
+  if (part === "fade") return { clip: { ...clip, fade: Math.min(clip.length - clip.fadeOut, Math.max(0, time - clip.start)) }, line: null };
+  if (part === "fadeOut") return { clip: { ...clip, fadeOut: Math.min(clip.length - clip.fade, Math.max(0, endOf(clip) - time)) }, line: null };
   if (part === "body") {
     const to = placed(magnet, edges, time, clip.length);
     return { clip: { ...clip, start: to.time }, line: to.line };
@@ -90,5 +91,5 @@ function newClip(before: Timeline, id: number, { scene, presets, preset }: Scene
   const [first] = Object.keys(slots).map(Number).sort((a, b) => a - b);
   const slot = preset ?? first;
   const timeline = own || first === undefined ? before : { ...before, presets: { ...before.presets, [scene]: slots } };
-  return { timeline, clip: { id, start: 0, length: NEW_LENGTH, scene, fade: 0, ...(slot !== undefined && { preset: slot }) } };
+  return { timeline, clip: { id, start: 0, length: NEW_LENGTH, scene, fade: 0, fadeOut: 0, ...(slot !== undefined && { preset: slot }) } };
 }

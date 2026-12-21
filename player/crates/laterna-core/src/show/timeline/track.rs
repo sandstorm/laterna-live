@@ -42,9 +42,9 @@ pub struct Track {
 pub struct Shown<'a> {
     /// the clip that is on
     pub clip: &'a Clip,
-    /// how far it has come in, 0..1 (1: it alone)
+    /// how much of it is seen, 0..1 (1: it alone): less while it comes in, and while it goes out
     pub level: f64,
-    /// what it comes in over, still going on past its end (None: over nothing)
+    /// what it comes in over, still going on past its end (None: over nothing, or it is all there)
     pub over: Option<&'a Clip>,
 }
 
@@ -59,9 +59,11 @@ impl Track {
     pub fn at(&self, time: f64) -> Option<Shown<'_>> {
         let i = self.clips.iter().position(|clip| clip.covers(time))?;
         let clip = &self.clips[i];
-        let level = if clip.fade > 0.0 { ((time - clip.start) / clip.fade).min(1.0) } else { 1.0 };
+        let come_in = clip.come_in(time);
         let before = i.checked_sub(1).map(|k| &self.clips[k]).filter(|before| clip.start - before.end() < TOUCHING);
-        Some(Shown { clip, level, over: before.filter(|_| level < 1.0) })
+        // (one that went out itself is not there any more)
+        let over = before.filter(|before| come_in < 1.0 && before.fade_out == 0.0);
+        Some(Shown { clip, level: come_in.min(clip.left(time)), over })
     }
 
     /// The first clip that starts after `time` (to have it loaded by then).
@@ -120,6 +122,26 @@ mod tests {
         assert_eq!([at(6.0), at(7.0), at(8.0)], [Some((2, 0.0, Some(1))), Some((2, 0.5, Some(1))), Some((2, 1.0, None))]);
         assert_eq!([at(10.0), at(12.5), at(13.0)], [None, Some((3, 0.5, None)), None], "after a gap: over nothing");
         assert_eq!([t.next(0.0), t.next(2.0), t.next(12.0)].map(|clip| clip.map(|clip| clip.id.0)), [Some(1), Some(2), None]);
+    }
+
+    #[test]
+    fn a_clip_goes_out() {
+        let t = track(json!([
+            {"id": 1, "start": 0, "length": 10, "scene": "g/a", "fade": 2, "fadeOut": 4},
+            {"id": 2, "start": 10, "length": 5, "scene": "g/b", "fade": 2},
+        ]));
+        assert_eq!(t.check(), Ok(()));
+        let at = |time: f64| t.at(time).map(|shown| (shown.clip.id.0, shown.level, shown.over.map(|clip| clip.id.0)));
+        assert_eq!([at(1.0), at(4.0), at(8.0), at(9.0)], [Some((1, 0.5, None)), Some((1, 1.0, None)), Some((1, 0.5, None)), Some((1, 0.25, None))]);
+        assert_eq!(at(11.0), Some((2, 0.5, None)), "the first has gone out: the next comes in over nothing");
+    }
+
+    #[test]
+    fn both_fades_fit_into_the_clip() {
+        let with = |fade_out: f64| track(json!([{"id": 1, "start": 0, "length": 5, "scene": "g/a", "fade": 2, "fadeOut": fade_out}]));
+        assert!(with(3.0).check().is_ok());
+        assert!(with(3.5).check().is_err() && with(-1.0).check().is_err());
+        assert_eq!(with(9.0).cleaned().clips[0].fade_out, 3.0);
     }
 
     #[test]

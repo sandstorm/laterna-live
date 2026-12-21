@@ -52,5 +52,5 @@ export function isRight(timeline: Timeline): boolean {
 
 function isRightClip(clip: Clip): boolean {
   const inOrder = (keyframes: Keyframes) => keyframes.every((keyframe, k) => k === 0 || keyframes[k - 1].at < keyframe.at);
-  return clip.start >= 0 && clip.length > 0 && clip.fade >= 0 && clip.fade <= clip.length && Object.values(clip.keyframes ?? {}).every(inOrder);
+  return clip.start >= 0 && clip.length > 0 && clip.fade >= 0 && clip.fadeOut >= 0 && clip.fade + clip.fadeOut <= clip.length + 1e-7 && Object.values(clip.keyframes ?? {}).every(inOrder);
 }

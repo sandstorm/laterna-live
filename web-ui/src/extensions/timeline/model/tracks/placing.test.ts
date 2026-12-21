@@ -9,7 +9,7 @@ const STAGE = { me: "STAGE" };
 const KEY = { me: "STAGE", dsk: 0 };
 
 function clip(id: number, start: number, length: number, more: Partial<Clip> = {}): Clip {
-  return { id, start, length, scene: "g/a", fade: 0, ...more };
+  return { id, start, length, scene: "g/a", fade: 0, fadeOut: 0, ...more };
 }
 
 function timeline(...clips: Clip[]): Timeline {
@@ -44,6 +44,11 @@ test("a rest too short to see is gone, and nothing is left overlapping", () => {
 test("a trimmed clip's fade is never longer than it", () => {
   const now = withClip(timeline(clip(1, 0, 10, { fade: 6 })), STAGE, clip(2, 3, 10));
   expect(clipsOn(now, STAGE)[0]).toMatchObject({ length: 3, fade: 3 });
+});
+
+test("another clip over its end cuts it off; what is left after one keeps its way out", () => {
+  const now = withClip(timeline(clip(1, 0, 10, { fadeOut: 2 })), STAGE, clip(2, 3, 2));
+  expect(clipsOn(now, STAGE).map(({ start, fadeOut }) => [start, fadeOut])).toEqual([[0, 0], [3, 0], [5, 2]]);
 });
 
 test("to another track: gone from its own, the clips there make room", () => {

@@ -19,7 +19,7 @@ pub struct ClipId(pub u32);
 
 /// A scene with one of the timeline's presets, from `start` for `length` seconds. It follows its preset when that changes; `values`
 /// and `keyframes` are the clip's own and stay. Its JSON: `{"id": 1, "start": 6.5, "length": 8, "scene": "led/x",
-/// "preset": 2, "fade": 1, "values": {name: value}, "keyframes": {name: [{"at", "value", "ease"}]}}`, empty fields left
+/// "preset": 2, "fade": 1, "fadeOut": 2, "values": {name: value}, "keyframes": {name: [{"at", "value", "ease"}]}}`, empty fields left
 /// out.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -37,6 +37,9 @@ pub struct Clip {
     /// seconds it takes to come in over what was there before (0: a cut)
     #[serde(default)]
     pub fade: f64,
+    /// seconds before its end in which it goes out to nothing (0: a cut); `fade` and this fit into its length together
+    #[serde(default)]
+    pub fade_out: f64,
     /// values set in the clip, instead of the preset's
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     #[cfg_attr(feature = "ts", ts(as = "Option<Values>", optional))]
@@ -46,6 +49,9 @@ pub struct Clip {
     #[cfg_attr(feature = "ts", ts(as = "Option<BTreeMap<String, Keyframes>>", optional))]
     pub keyframes: BTreeMap<String, Keyframes>,
 }
+
+/// Two fades that are longer than the clip by no more than this (seconds) fit into it: lengths are sums, and those are rounded.
+const ROUNDING: f64 = 1e-6;
 
 /// How a clip's scene is set at a moment.
 #[derive(Clone, PartialEq, Debug, Default)]
@@ -66,6 +72,16 @@ impl Clip {
     /// Whether it is on at `time`: from its start until just before its end.
     pub fn covers(&self, time: f64) -> bool {
         self.start <= time && time < self.end()
+    }
+
+    /// How far it has come in at `time`, 0..1 (1: it alone).
+    pub(super) fn come_in(&self, time: f64) -> f64 {
+        if self.fade > 0.0 { ((time - self.start) / self.fade).clamp(0.0, 1.0) } else { 1.0 }
+    }
+
+    /// How much of it is left at `time`, 1..0 while it goes out.
+    pub(super) fn left(&self, time: f64) -> f64 {
+        if self.fade_out > 0.0 { ((self.end() - time) / self.fade_out).clamp(0.0, 1.0) } else { 1.0 }
     }
 
     /// How the scene with the controls `params` is set at `time`: the defaults, over them the preset (`stored`: what is
@@ -113,6 +129,9 @@ impl Clip {
         if !(0.0..=self.length).contains(&self.fade) {
             return wrong("its fade is longer than it, or none");
         }
+        if !(0.0..=self.length - self.fade + ROUNDING).contains(&self.fade_out) {
+            return wrong("its fade out is longer than the rest of it, or none");
+        }
         match self.keyframes.iter().find(|(_, keyframes)| !keyframes.in_order()) {
             Some((name, _)) => wrong(&format!("the keyframes of {} are not in order", name)),
             None => Ok(()),
@@ -130,7 +149,9 @@ impl Clip {
         if !is_moment(self.start) || !is_length(self.length) {
             return None;
         }
-        self.fade = if self.fade.is_finite() { self.fade.clamp(0.0, self.length) } else { 0.0 };
+        let within = |fade: f64, room: f64| if fade.is_finite() { fade.clamp(0.0, room) } else { 0.0 };
+        self.fade = within(self.fade, self.length);
+        self.fade_out = within(self.fade_out, self.length - self.fade);
         self.keyframes = self.keyframes.into_iter().map(|(name, keyframes)| (name, keyframes.cleaned())).collect();
         Some(self.without_empty_keyframes())
     }

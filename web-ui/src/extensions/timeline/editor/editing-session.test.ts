@@ -16,7 +16,7 @@ beforeEach(() => void vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", 
 afterEach(() => void vi.useRealTimers());
 
 function clip(id: number, start: number, length: number): Clip {
-  return { id, start, length, scene: "g/a", fade: 0 };
+  return { id, start, length, scene: "g/a", fade: 0, fadeOut: 0 };
 }
 
 /** A show that takes edits as the real one does: whole and without overlaps, or not at all. */

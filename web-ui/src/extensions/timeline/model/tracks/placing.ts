@@ -30,20 +30,23 @@ export function split(timeline: Timeline, id: number, time: number): Timeline {
   return withClip(timeline, found.target, second);
 }
 
-/** The clip from `start` on, its end where it was; its keyframes stay where they are in the timeline. */
+/** The clip from `start` on, its end and how it goes out where they were; its keyframes stay where they are in the timeline. */
 export function startingAt(clip: Clip, start: number): Clip {
   const by = start - clip.start;
   const moved = Object.entries(clip.keyframes ?? {}).map(([name, keyframes]) => [name, keyframes.map((keyframe) => ({ ...keyframe, at: keyframe.at - by }))]);
-  return { ...clip, start, length: clip.length - by, fade: by > 0 ? 0 : clip.fade, keyframes: Object.fromEntries(moved) };
+  const length = clip.length - by;
+  return { ...clip, start, length, fade: by > 0 ? 0 : clip.fade, fadeOut: Math.min(clip.fadeOut, length), keyframes: Object.fromEntries(moved) };
 }
 
-/** The clip until `end`, its start where it was. */
+/** The clip until `end`, its start where it was; it goes out before the new end. */
 export function endingAt(clip: Clip, end: number): Clip {
   const length = end - clip.start;
-  return { ...clip, length, fade: Math.min(clip.fade, length) };
+  const fade = Math.min(clip.fade, length);
+  return { ...clip, length, fade, fadeOut: Math.min(clip.fadeOut, length - fade) };
 }
 
-const CUT: Cut<Clip> = { startingAt, endingAt };
+/** (Where another clip cuts it off there is no way out any more: that one comes in.) */
+const CUT: Cut<Clip> = { startingAt, endingAt: (clip, end) => ({ ...endingAt(clip, end), fadeOut: 0 }) };
 
 /** A number for a new clip that no other one has; `like`: always the same one for the same clip and timeline (a clip split
  *  again and again while another is dragged over it must not become a new one each time: the show would load it again). */

@@ -7,7 +7,7 @@ import { jumps, keyedValue, movingKeyframe, waypoints, withEase, withKeyframe, w
 const speed: Param = { name: "speed", label: "speed", kind: "float", min: 0, max: 10, default: 1 };
 
 function clip(more: Partial<Clip> = {}): Clip {
-  return { id: 1, start: 10, length: 8, scene: "g/a", fade: 0, ...more };
+  return { id: 1, start: 10, length: 8, scene: "g/a", fade: 0, fadeOut: 0, ...more };
 }
 
 const keyframe = (at: number, value: ParamValue, ease: Keyframe["ease"] = "line"): Keyframe => ({ at, value, ease });

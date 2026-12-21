@@ -7494,7 +7494,7 @@ function isRight(timeline2) {
 }
 function isRightClip(clip) {
   const inOrder = (keyframes) => keyframes.every((keyframe, k) => k === 0 || keyframes[k - 1].at < keyframe.at);
-  return clip.start >= 0 && clip.length > 0 && clip.fade >= 0 && clip.fade <= clip.length && Object.values(clip.keyframes ?? {}).every(inOrder);
+  return clip.start >= 0 && clip.length > 0 && clip.fade >= 0 && clip.fadeOut >= 0 && clip.fade + clip.fadeOut <= clip.length + 1e-7 && Object.values(clip.keyframes ?? {}).every(inOrder);
 }
 
 // src/extensions/timeline/model/tracks/placing.ts
@@ -7521,13 +7521,15 @@ function split(timeline2, id, time) {
 function startingAt(clip, start) {
   const by = start - clip.start;
   const moved2 = Object.entries(clip.keyframes ?? {}).map(([name, keyframes]) => [name, keyframes.map((keyframe) => ({ ...keyframe, at: keyframe.at - by }))]);
-  return { ...clip, start, length: clip.length - by, fade: by > 0 ? 0 : clip.fade, keyframes: Object.fromEntries(moved2) };
+  const length = clip.length - by;
+  return { ...clip, start, length, fade: by > 0 ? 0 : clip.fade, fadeOut: Math.min(clip.fadeOut, length), keyframes: Object.fromEntries(moved2) };
 }
 function endingAt(clip, end) {
   const length = end - clip.start;
-  return { ...clip, length, fade: Math.min(clip.fade, length) };
+  const fade = Math.min(clip.fade, length);
+  return { ...clip, length, fade, fadeOut: Math.min(clip.fadeOut, length - fade) };
 }
-var CUT = { startingAt, endingAt };
+var CUT = { startingAt, endingAt: (clip, end) => ({ ...endingAt(clip, end), fadeOut: 0 }) };
 function freshId(timeline2, like) {
   return freeId(new Set(allClips(timeline2).map((clip) => clip.id)), like);
 }
@@ -8638,7 +8640,7 @@ var SceneLibrary = class {
 var SHORTEST = 0.2;
 var NEW_LENGTH = 8;
 function gripOf(clip, part, time) {
-  const held = { body: clip.start, start: clip.start, end: endOf(clip), fade: clip.start + clip.fade }[part];
+  const held = { body: clip.start, start: clip.start, end: endOf(clip), fade: clip.start + clip.fade, fadeOut: endOf(clip) - clip.fadeOut }[part];
   return { clip: clip.id, part, offset: time - held };
 }
 function draggedClip(before, grip, to, magnet) {
@@ -8650,7 +8652,8 @@ function draggedClip(before, grip, to, magnet) {
   return { timeline: withClip(before, target, clip), line };
 }
 function moved(clip, { part, time, edges, magnet }) {
-  if (part === "fade") return { clip: { ...clip, fade: Math.min(clip.length, Math.max(0, time - clip.start)) }, line: null };
+  if (part === "fade") return { clip: { ...clip, fade: Math.min(clip.length - clip.fadeOut, Math.max(0, time - clip.start)) }, line: null };
+  if (part === "fadeOut") return { clip: { ...clip, fadeOut: Math.min(clip.length - clip.fade, Math.max(0, endOf(clip) - time)) }, line: null };
   if (part === "body") {
     const to2 = placed2(magnet, edges, time, clip.length);
     return { clip: { ...clip, start: to2.time }, line: to2.line };
@@ -8677,7 +8680,7 @@ function newClip(before, id, { scene, presets, preset }) {
   const [first] = Object.keys(slots).map(Number).sort((a, b) => a - b);
   const slot = preset ?? first;
   const timeline2 = own || first === void 0 ? before : { ...before, presets: { ...before.presets, [scene]: slots } };
-  return { timeline: timeline2, clip: { id, start: 0, length: NEW_LENGTH, scene, fade: 0, ...slot !== void 0 && { preset: slot } } };
+  return { timeline: timeline2, clip: { id, start: 0, length: NEW_LENGTH, scene, fade: 0, fadeOut: 0, ...slot !== void 0 && { preset: slot } } };
 }
 
 // src/extensions/timeline/library/add-scene.ts
@@ -9372,10 +9375,12 @@ function clipBox(state, clip, { isSelected, isLocked, px }) {
   const picture = scene?.thumbnail ? { backgroundImage: `url("${scene.thumbnail}")` } : {};
   return html2`<div class=${look} data-clip=${clip.id} title=${scene ? label : `${clip.scene}: not in the show`} style=${{ left: px(clip.start), width: px(clip.length), ...picture }}>
     ${clip.fade > 0 ? html2`<i class="clip__fade" style=${{ width: px(clip.fade) }}></i>` : null}
+    ${clip.fadeOut > 0 ? html2`<i class="clip__fade clip__fade--out" style=${{ width: px(clip.fadeOut) }}></i>` : null}
     <b class="clip__name">${label}</b>
     ${keyframeMoments(clip).map((at) => html2`<i class="clip__keyframe" style=${{ left: px(at) }}></i>`)}
     <i class="clip__edge clip__edge--start" data-part="start"></i><i class="clip__edge clip__edge--end" data-part="end"></i>
     <i class="clip__fade-handle" data-part="fade" style=${{ left: px(clip.fade) }}></i>
+    <i class="clip__fade-handle clip__fade-handle--out" data-part="fadeOut" style=${{ right: px(clip.fadeOut) }}></i>
   </div>`;
 }
 function labelOf2(state, clip) {
