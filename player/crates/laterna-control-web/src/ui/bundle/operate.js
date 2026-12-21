@@ -1872,9 +1872,10 @@ function slotIds(me) {
   const scenes = currentState().scenes;
   return banksOf(me).map((bank) => bank.map((i) => i === null ? null : scenes[i].id));
 }
+var CHOSEN_MS = 3e3;
 var bankChosen = null;
 function bankOf(me) {
-  const settled2 = bankChosen && (bankChosen.me !== me.name || me.bank === bankChosen.n || Date.now() - bankChosen.at > 600);
+  const settled2 = bankChosen && (bankChosen.me !== me.name || me.bank === bankChosen.n || Date.now() - bankChosen.at > CHOSEN_MS);
   if (settled2) bankChosen = null;
   return bankChosen?.n ?? me.bank ?? 0;
 }
@@ -1948,21 +1949,21 @@ function numberInput(min, max, value, onValue) {
 }
 function fader(min, max, value, onValue, onHold = () => {
 }, more = false) {
-  let position2 = 0;
+  let position = 0;
   let dragFrom = null;
   const disabled = () => element.classList.contains("off");
   const show = (v) => {
-    position2 = clamp01((v - min) / (max - min)) || 0;
-    element.style.setProperty("--p", String(position2));
+    position = clamp01((v - min) / (max - min)) || 0;
+    element.style.setProperty("--p", String(position));
   };
   const moveTo = (to) => {
     show(min + clamp01(to) * (max - min));
-    onValue(min + position2 * (max - min));
+    onValue(min + position * (max - min));
   };
   const grab = (ev) => {
     if (disabled()) return;
     element.setPointerCapture(ev.pointerId);
-    dragFrom = { y: ev.clientY, position: position2 };
+    dragFrom = { y: ev.clientY, position };
     onHold(true);
   };
   const drag2 = (ev) => {
@@ -1977,7 +1978,7 @@ function fader(min, max, value, onValue, onHold = () => {
     const step = ev.key === "ArrowUp" ? 0.01 : ev.key === "ArrowDown" ? -0.01 : 0;
     if (!step || disabled()) return;
     ev.preventDefault();
-    moveTo(position2 + step);
+    moveTo(position + step);
   };
   const element = html2`<div class=${classes("vf", more)} tabindex="0" role="slider" onpointerdown=${grab} onpointermove=${drag2} onpointerup=${letGo} onpointercancel=${letGo} onkeydown=${nudge}>
     <i class="fill"></i><i class="hw" hidden></i><i class="cap"></i>
@@ -2904,10 +2905,13 @@ function renderStrip(s) {
 // src/ui/operate/pages.ts
 var REST_MS = 150;
 var pages = null;
+var builtFor = "";
 var scrolled = -Infinity;
-var rest = 0;
-function moving() {
-  return performance.now() - scrolled < REST_MS;
+var rest;
+var touched = false;
+var swiped = false;
+function swiping() {
+  return swiped;
 }
 function activeMe() {
   const state2 = currentState();
@@ -2917,44 +2921,75 @@ function stride(el) {
   const [first, second] = el.children;
   return Math.max(1, second.offsetLeft - first.offsetLeft);
 }
-function position(el) {
-  return el.scrollLeft / stride(el);
+function bankInView(el) {
+  const at = Math.floor((el.scrollLeft + el.clientWidth / 2) / stride(el));
+  return Math.min(el.children.length - 1, Math.max(0, at));
 }
-function highlight(at) {
-  const nearest = Math.round(at);
-  document.querySelectorAll("#grid .head .bankb").forEach((button, k) => button.classList.toggle("on", k === nearest));
+function highlight(bank) {
+  document.querySelectorAll("#grid .head .bankb").forEach((button, k) => button.classList.toggle("on", k === bank));
 }
-function builtPages(el, shown) {
+function restSoon() {
+  clearTimeout(rest);
+  rest = setTimeout(settled, REST_MS);
+}
+function builtPages(el, me, shown) {
+  clearTimeout(rest);
   pages = el;
+  builtFor = me;
   scrolled = -Infinity;
+  touched = swiped = false;
   el.scrollLeft = shown * stride(el);
+  const touch = (ev) => {
+    touched = ev.touches.length > 0;
+    if (ev.type === "touchmove") swiped = true;
+    restSoon();
+  };
+  for (const type of ["touchstart", "touchmove", "touchend", "touchcancel"]) el.addEventListener(type, touch, { passive: true });
+  const wheel = (ev) => {
+    if (ev.deltaX === 0 && !ev.shiftKey) return;
+    swiped = true;
+    restSoon();
+  };
+  el.addEventListener("wheel", wheel, { passive: true });
   el.addEventListener("scroll", () => {
     scrolled = performance.now();
-    highlight(position(el));
-    clearTimeout(rest);
-    rest = setTimeout(settled, REST_MS);
+    if (swiped) highlight(bankInView(el));
+    restSoon();
   });
   el.addEventListener("scrollend", () => {
     scrolled = -Infinity;
     settled();
   });
+  el.addEventListener("click", (ev) => pressedIn(el, ev.target), { capture: true });
+}
+function pressedIn(el, target) {
+  const page2 = target.closest(".page");
+  if (el !== pages || !page2 || !target.closest("button") || builtFor !== activeMe().name) return;
+  swiped = false;
+  const bank = [...el.children].indexOf(page2);
+  if (bank !== bankOf(activeMe())) showBank(bank);
 }
 function settled() {
   clearTimeout(rest);
-  if (!pages) return;
-  const at = Math.round(position(pages));
-  if (at !== bankOf(activeMe())) showBank(at);
-  else highlight(at);
+  if (!pages || touched) return;
+  const bySwipe = swiped && pages.clientWidth > 0;
+  swiped = false;
+  if (bySwipe && builtFor === activeMe().name) {
+    const bank = bankInView(pages);
+    if (bank !== bankOf(activeMe())) return showBank(bank);
+  }
+  redraw();
 }
 function syncPages() {
-  if (!pages || moving()) return;
+  if (!pages || touched || swiped || builtFor !== activeMe().name) return;
   const shown = bankOf(activeMe());
-  if (Math.round(position(pages)) !== shown) {
-    pages.scrollTo({ left: shown * stride(pages), behavior: "smooth" });
-  }
   highlight(shown);
+  const slides = performance.now() - scrolled < REST_MS;
+  if (!slides && bankInView(pages) !== shown) pages.scrollTo({ left: shown * stride(pages), behavior: "smooth" });
 }
-addEventListener("resize", () => pages && !moving() && (pages.scrollLeft = bankOf(activeMe()) * stride(pages)));
+addEventListener("resize", () => {
+  if (pages && pages.clientWidth > 0 && !touched && !swiped) pages.scrollLeft = bankOf(activeMe()) * stride(pages);
+});
 
 // src/ui/operate/grid.ts
 function selectPressed(id) {
@@ -3076,7 +3111,7 @@ function buildGrid(me) {
   byId("labels").style.gridTemplateRows = ["34px", "5px", ...tracks].join(" ");
   byId("labels").replaceChildren(...labels);
   byId("grid").replaceChildren(html2`<div class="gridwrap">${head}${pages2}</div>`);
-  builtPages(pages2, bankOf(me));
+  builtPages(pages2, me.name, bankOf(me));
 }
 function dskTally(button, me, row, id) {
   const dsk = me.dsks[dskIndex(row)];
@@ -3713,7 +3748,7 @@ function gridBuiltFrom(state2, me) {
 function buildView(state2, me) {
   const from2 = gridBuiltFrom(state2, me);
   const renaming = document.activeElement?.classList.contains("bname");
-  if (!needsBuild(from2) || drag || renaming) return;
+  if (!needsBuild(from2) || drag || renaming || !arranging && swiping()) return;
   built(from2);
   if (arranging) buildArrange(me);
   else {

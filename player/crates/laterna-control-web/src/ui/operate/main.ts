@@ -8,7 +8,7 @@ import { bankOf, showBank } from "./banks.ts";
 import { arranging, toggleArrange, needsBuild, built } from "./view.ts";
 import { renderMes } from "./mes.ts";
 import { buildGrid, tally, sceneOrder } from "./grid.ts";
-import { syncPages } from "./pages.ts";
+import { swiping, syncPages } from "./pages.ts";
 import { buildArrange } from "./arrange.ts";
 import { drag } from "./arrange-drag.ts";
 import { selected, select, syncSelected, renderStrip } from "./strip.ts";
@@ -27,11 +27,12 @@ function gridBuiltFrom(state: UiState, me: Me): string {
   return parts.join("#");
 }
 
-/** Builds the grid or arrange again when what it shows changed; not while a tile is dragged or a bank renamed. */
+/** Builds the grid or arrange again when what it shows changed; not while a tile is dragged, a bank renamed
+ *  or the banks swiped. */
 function buildView(state: UiState, me: Me): void {
   const from = gridBuiltFrom(state, me);
   const renaming = document.activeElement?.classList.contains("bname");
-  if (!needsBuild(from) || drag || renaming) return;
+  if (!needsBuild(from) || drag || renaming || (!arranging && swiping())) return;
   built(from);
   if (arranging) buildArrange(me);
   else {

@@ -39,12 +39,14 @@ export function slotIds(me: Me): (string | null)[][] {
   return banksOf(me).map((bank) => bank.map((i) => (i === null ? null : scenes[i].id)));
 }
 
+/** how long (ms) a bank chosen here holds without the show having it: a slow show does not throw the page back */
+const CHOSEN_MS = 3000;
 /** a bank chosen here, until the show has it */
 let bankChosen: { me: string; n: number; at: number } | null = null;
 
 /** The bank the ME shows: the one chosen here (for a moment), else the show's. */
 export function bankOf(me: Me): number {
-  const settled = bankChosen && (bankChosen.me !== me.name || me.bank === bankChosen.n || Date.now() - bankChosen.at > 600);
+  const settled = bankChosen && (bankChosen.me !== me.name || me.bank === bankChosen.n || Date.now() - bankChosen.at > CHOSEN_MS);
   if (settled) bankChosen = null;
   return bankChosen?.n ?? me.bank ?? 0;
 }

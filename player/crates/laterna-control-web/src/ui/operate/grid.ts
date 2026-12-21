@@ -160,7 +160,7 @@ export function buildGrid(me: Me): void {
   byId("labels").style.gridTemplateRows = ["34px", "5px", ...tracks].join(" ");
   byId("labels").replaceChildren(...labels);
   byId("grid").replaceChildren(html`<div class="gridwrap">${head}${pages}</div>`);
-  builtPages(pages, bankOf(me));
+  builtPages(pages, me.name, bankOf(me));
 }
 
 /** A DSK row's button: the DSK's current source (armed or on air: yellow, two halves); disarmed and off air it is a
