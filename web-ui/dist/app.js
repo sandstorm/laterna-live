@@ -3866,10 +3866,10 @@ var ColorPicker = class {
       const color2 = this.#colorOf(other);
       this.#disc.place(other.name, hsvOf(color2), color2);
     }
-    const isMoved = this.#target.isMoved(this.#param);
-    this.#disc.setDisabled(isMoved);
-    this.#bright.disabled = this.#hex.disabled = isMoved;
-    this.#moved.textContent = isMoved ? movedNote ?? "" : "";
+    const isMoved2 = this.#target.isMoved(this.#param);
+    this.#disc.setDisabled(isMoved2);
+    this.#bright.disabled = this.#hex.disabled = isMoved2;
+    this.#moved.textContent = isMoved2 ? movedNote ?? "" : "";
     this.#note.textContent = harmony?.note?.() ?? "";
     this.#harmonies.forEach((button3, k) => button3.classList.toggle("segmented__button--chosen", HARMONIES[k][0] === harmony?.now()));
     if (this.#held) return;
@@ -5075,8 +5075,8 @@ var PlaylistView = class {
       },
       done: ({ isDrag, isKept }) => {
         this.#dragged = null;
-        const isMoved = isDrag && isKept && this.#order !== null;
-        if (isMoved) this.#send({ do: "moveSong", song, before: songAfter(this.#order, song) });
+        const isMoved2 = isDrag && isKept && this.#order !== null;
+        if (isMoved2) this.#send({ do: "moveSong", song, before: songAfter(this.#order, song) });
         else this.#order = null;
         this.draw(this.#music);
       }
@@ -5751,13 +5751,17 @@ function livePart(applied2, wanted) {
   const isGoing = (route) => connector(route) !== null || goesWithItsMe(wanted, route);
   const stillUsed = applied2.routes.filter((route) => !findOutput(wanted, outputKey(route)) && isGoing(route));
   const live = stillUsed.reduce((sofar, route) => inItsPlace(applied2, sofar, route), routes);
-  return { mes: applied2.mes, surfaces: liveSurfaces(applied2, wanted, live), routes: live, frameRate: applied2.frameRate };
+  const surfaces = liveSurfaces(applied2, wanted, live);
+  return { mes: applied2.mes, surfaces, routes: normalized(live, surfaces), frameRate: applied2.frameRate };
 }
 function liveSurfaces(applied2, wanted, routes) {
   const now = wanted.surfaces.flatMap((surface) => {
     const me = findMe(wanted, surface.me);
-    if (me?.was === null) return findSurface(applied2, surface.id) ?? [];
-    return [{ ...surface, me: me?.was ?? surface.me }];
+    const was = findSurface(applied2, surface.id);
+    if (me?.was === null) return was ?? [];
+    const asked2 = { ...surface, me: me?.was ?? surface.me };
+    const movesCards = was && was.me !== asked2.me && applied2.routes.some((route) => route.surface === was.id && connector(route) !== null);
+    return [movesCards ? { ...asked2, me: was.me, feed: was.feed } : asked2];
   });
   const stillUsed = applied2.surfaces.filter(({ id }) => !findSurface({ surfaces: now }, id) && routes.some((route) => route.surface === id));
   return [...now, ...stillUsed];
@@ -5768,7 +5772,7 @@ function inItsPlace({ routes: before }, routes, route) {
   return [...routes.slice(0, place3), route, ...routes.slice(place3)];
 }
 function startsAlone(applied2, wanted) {
-  const isSameOtherwise = wanted.frameRate === applied2.frameRate && sameJson(connectors(applied2), connectors(wanted));
+  const isSameOtherwise = wanted.frameRate === applied2.frameRate && sameJson(connectors(applied2), connectors(onNamesOf(wanted, applied2)));
   const moves = wanted.routes.some((route) => movesFullScreen(findOutput(applied2, outputKey(route)), route));
   return isSameOtherwise && !moves ? oneChanged(applied2.mes, wanted.mes) : null;
 }
@@ -5788,11 +5792,20 @@ function goesWithItsMe({ mes: mes2 }, { me, multiview }) {
   return !multiview && !mes2.some(({ was }) => was === me);
 }
 function livePartOf(was, route) {
-  if (connector(route) !== (was ? connector(was) : null)) return was ? [{ ...route, decklink: was.decklink, open: was.open }] : [];
+  if (connector(route) !== (was ? connector(was) : null)) return was ? [{ ...route, ...isMoved(was, route) ? sending(was) : {}, decklink: was.decklink, open: was.open }] : [];
   return [was && movesFullScreen(was, route) ? { ...route, window: { ...route.window, display: was.window.display } } : route];
 }
-function connector({ decklink, open: open2 }) {
-  return open2 && decklink !== void 0 ? decklink : null;
+function connector(route) {
+  return route.open && route.decklink !== void 0 ? `${route.decklink} ${sender(route)}` : null;
+}
+function sender({ me, multiview }) {
+  return multiview ? "(multiview)" : me;
+}
+function isMoved(was, route) {
+  return !!was.open && sender(was) !== sender(route);
+}
+function sending({ me, feed, multiview, surface, section }) {
+  return { me, feed, multiview, surface, section };
 }
 function connectors({ routes }) {
   return routes.flatMap((route) => connector(route) ?? []).sort();

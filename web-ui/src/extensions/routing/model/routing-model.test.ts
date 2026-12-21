@@ -237,13 +237,15 @@ describe("routing by two taps", () => {
     expect([draftOf(CARD)!.me, model.selected, model.before(draftOf(CARD)!)?.me]).toEqual(["LED", null, "STAGE"]);
   });
 
-  it("puts the multiview on several outputs, a card too", async () => {
+  it("puts the multiview on several outputs; a card waits for Apply", async () => {
     for (const key of [WINDOW, CARD]) {
       model.toggleSelected(key);
       model.routeTo(MULTIVIEW);
       await settled();
     }
-    expect(sent[1].routes).toMatchObject([{ window: { id: 1 }, multiview: true, me: "" }, { decklink: "1:1080p50:fillkey", multiview: true, me: "" }, {}]);
+    expect(sent.at(-1)!.routes).toMatchObject([{ window: { id: 1 }, multiview: true, me: "" }, { decklink: "1:1080p50:fillkey", me: "STAGE" }, {}]);
+    expect(draftOf(CARD)).toMatchObject({ multiview: true });
+    expect(model.waiting).toHaveLength(1);
   });
 });
 
@@ -305,15 +307,15 @@ describe("surfaces", () => {
   const section = { x: 384, y: 128, width: 768, height: 256, angle: 0 };
 
   it("a new one has the feed it is given, an output tapped onto it that feed", async () => {
-    const id = await onSurface(CARD, { me: "LED", feed: "program" });
-    expect(model.draft.surfaces).toEqual([{ id, name: "Surface 1", me: "LED", feed: "program" }]);
-    expect(draftOf(CARD)).toMatchObject({ me: "LED", feed: "program", surface: id });
+    const id = await onSurface(CARD, { me: "STAGE", feed: "program" });
+    expect(model.draft.surfaces).toEqual([{ id, name: "Surface 1", me: "STAGE", feed: "program" }]);
+    expect(draftOf(CARD)).toMatchObject({ me: "STAGE", feed: "program", surface: id });
     expect(sent.at(-1)!.surfaces).toEqual(model.draft.surfaces);
     expect([model.message, model.waiting]).toEqual(["DeckLink 1: STAGE DSKS → surface “Surface 1”", []]);
   });
 
   it("another feed for it moves all its outputs, while the show runs", async () => {
-    const id = await onSurface(CARD);
+    const id = await onSurface(LED);
     model.toggleSelected(WINDOW);
     model.routeToSurface(id);
     await settled();
@@ -321,9 +323,9 @@ describe("surfaces", () => {
     expect(model.message).toBe("now tap the feed for “Surface 1”");
     model.routeTo({ me: "STAGE", feed: "clean" });
     await settled();
-    expect([draftOf(CARD)!.feed, draftOf(WINDOW)!.me, draftOf(WINDOW)!.feed, model.waiting]).toEqual(["clean", "STAGE", "clean", []]);
+    expect([draftOf(LED)!.me, draftOf(WINDOW)!.me, draftOf(WINDOW)!.feed, model.waiting]).toEqual(["STAGE", "STAGE", "clean", []]);
     expect(model.message).toBe("Surface “Surface 1”: LED CLEAN → STAGE CLEAN");
-    expect(sent.at(-1)).toMatchObject({ surfaces: [{ id, me: "STAGE", feed: "clean" }], routes: [{ me: "STAGE", feed: "clean" }, { me: "STAGE", feed: "clean" }, {}] });
+    expect(sent.at(-1)).toMatchObject({ surfaces: [{ id, me: "STAGE", feed: "clean" }], routes: [{ me: "STAGE", feed: "clean" }, { me: "STAGE", feed: "dsks" }, { me: "STAGE", feed: "clean" }] });
   });
 
   it("removed, its outputs stay on its feed and show all of the picture", async () => {

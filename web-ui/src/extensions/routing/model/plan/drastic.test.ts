@@ -18,11 +18,20 @@ describe("waits for Apply", () => {
     waits({ ...plan, frameRate: 25 }).toEqual(plan);
   });
 
-  it("a DeckLink connector used, no longer used, off, or in another mode", () => {
+  it("a DeckLink connector used, no longer used, off, in another mode, or sent to from another ME or the multiview", () => {
     waits(changeOutput(plan, CARD, { decklink: "1:1080p25:fillkey" })).toEqual(plan);
     waits(changeOutput(plan, CARD, { open: false })).toEqual(plan);
     waits(addOutput(plan, { decklink: "2:1080p50:fill", ...MULTIVIEW })).toEqual(plan);
     expect(findOutput(livePart(plan, removeOutput(plan, CARD)), CARD)).toEqual(findOutput(plan, CARD));
+    waits(changeOutput(plan, CARD, { me: "LED" })).toEqual(plan);
+    waits(changeOutput(plan, CARD, MULTIVIEW)).toEqual(plan);
+  });
+
+  it("a surface with a DeckLink output on it that goes to another ME, with all its outputs", () => {
+    const wall = putOnSurface(putOnSurface(addSurface(plan, { id: 1, name: "Wall", me: "STAGE", feed: "program" }), CARD, 1), "window:1", 1);
+    waits(changeSurface(wall, 1, { me: "LED" }), wall).toEqual(wall);
+    const renamed = changeSurface(wall, 1, { me: "LED", name: "Floor" });
+    expect(livePart(wall, renamed)).toEqual(changeSurface(wall, 1, { name: "Floor" }));
   });
 
   it("a full screen window on another display", () => {
@@ -38,9 +47,8 @@ describe("waits for Apply", () => {
 describe("is done while the show runs", () => {
   const live = (wanted: Plan, applied = plan) => expect(livePart(applied, wanted)).toEqual(wanted);
 
-  it("name, feed, FTB, the multiview on a card", () => {
-    live(changeOutput(plan, CARD, { name: "Keyer", me: "LED", feed: "clean", ftb: false }));
-    live(changeOutput(plan, CARD, MULTIVIEW));
+  it("name, feed, FTB of a card", () => {
+    live(changeOutput(plan, CARD, { name: "Keyer", feed: "clean", ftb: false }));
   });
 
   it("windows opened, closed, kept afloat, windowed somewhere else, full screen", () => {
@@ -104,11 +112,14 @@ describe("applied, starts again", () => {
   it("the one ME whose settings wait, whatever goes on beside it", () => {
     expect(startsAlone(plan, wall)).toBe("LED");
     expect(startsAlone(plan, changeOutput(wall, "window:1", { name: "Beamer" }))).toBe("LED");
+    const onLed = changeOutput(plan, CARD, { me: "LED" });
+    expect(startsAlone(onLed, changeMe(onLed, "LED", { ...led, name: "WALL" })), "its card goes with its name").toBe("LED");
   });
 
   it("the show for all else", () => {
     const both = changeMe(wall, "STAGE", { ...findMe(plan, "STAGE")!, dsks: 4 });
-    for (const wanted of [both, addMe(wall, newMe(plan.mes)), removeMe(plan, "LED"), { ...wall, frameRate: 25 }, changeOutput(wall, CARD, { open: false }), fullScreenOn(wall, 1, 1)]) {
+    const moved = changeOutput(wall, CARD, { me: "WALL" });
+    for (const wanted of [both, addMe(wall, newMe(plan.mes)), removeMe(plan, "LED"), { ...wall, frameRate: 25 }, changeOutput(wall, CARD, { open: false }), fullScreenOn(wall, 1, 1), moved]) {
       expect(startsAlone(plan, wanted)).toBeNull();
     }
   });

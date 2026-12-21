@@ -58,7 +58,10 @@ pub fn check(request: &RouteRequest, mes: &[MeName], now: &[Route], rate: FrameR
             return Err(format!("{}: display {} is not connected", route::describe(route), display.0 + 1));
         }
     }
-    Ok(Drastic::first(now, rate, &request.routes, request.frame_rate).or(asked.map(|_| Drastic::Mes)))
+    // (a renamed ME still sends to the same cards)
+    let back: Vec<(MeName, MeName)> = request.mes.iter().flatten().filter_map(|me| me.was.clone().map(|was| (me.name.clone(), was))).collect();
+    let then = on_new_names(&request.routes, &back);
+    Ok(Drastic::first(now, rate, &then, request.frame_rate).or(asked.map(|_| Drastic::Mes)))
 }
 
 /// `request` with the surfaces it is for (`now`: those in effect, where it names none), its routes as they have them.
@@ -159,6 +162,9 @@ pub mod tests {
         assert_eq!(check(on("WALL"), None), Ok(Some(Drastic::Mes)));
         assert_eq!(check(on("WALL"), Some(FrameRate::per_second(25))), Ok(Some(Drastic::FrameRate)), "more than the MEs");
         assert!(check(on("A"), None).unwrap_err().contains('A'));
+        let card = |me: &str| vec![Route::program(Sink::DeckLink("0:1080p50:fill".into()), me)];
+        let renamed = super::check(&RouteRequest { routes: card("WALL"), mes: Some(vec![wall.clone()]), ..Default::default() }, &["A".into()], &card("A"), FrameRate::per_second(50), 1);
+        assert_eq!(renamed, Ok(Some(Drastic::Mes)), "its card stays with the renamed ME: only it starts again");
         assert_eq!(on_new_names(&on("A"), &[("A".into(), "WALL".into())]), on("WALL"));
     }
 

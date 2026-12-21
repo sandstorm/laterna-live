@@ -254,7 +254,7 @@ older show.json gets a surface per ME and feed.
 display, **Full screen** or **Windowed**, and **Keep afloat**. A change is live at once and saved; **undo** takes it back; one that takes
 something off air asks first. The grip at a card's left puts the outputs in another order. What the show has to **start again** for waits: the show's frame rate (Setup › Show; DeckLink outputs
 follow it where the card has that mode, an ME with a frame rate of its own does not), a DeckLink output added, removed, switched or
-in another mode, the display of a full screen window, and the MEs: an ME's **settings** (name, size, keys, frame rate), **+ ME**, **remove ME**.
+in another mode or moved to another ME or the multiview (also by its surface), the display of a full screen window, and the MEs: an ME's **settings** (name, size, keys, frame rate), **+ ME**, **remove ME**.
 **Apply** asks, closes everything in order and starts the show anew, once for all that waits (black for some seconds; if it does not start, all
 is as before); **Discard** forgets it. If only one ME's settings wait, only that ME starts again: its outputs, program and preview come back
 (keys off), the others go on. **IDENTIFY** (hold) flashes a test image on one output,

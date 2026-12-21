@@ -5,6 +5,7 @@
 use laterna_algo_frametime::FrameRate;
 
 use crate::api::command::MeEdit;
+use crate::show::config::MeName;
 use crate::show::route::{Route, Sink};
 
 /// A change the show starts again for: everything is closed in order and opened anew.
@@ -12,7 +13,8 @@ use crate::show::route::{Route, Sink};
 pub enum Drastic {
     /// another frame rate of the show
     FrameRate,
-    /// a DeckLink connector used, no longer used, or in another mode
+    /// a DeckLink connector used, no longer used, in another mode, or sent to by another ME or the multiview: the cards of a
+    /// thread open together, so a move would close the others of both threads too and stop both while they open
     DeckLink,
     /// a full screen window on another display
     Display,
@@ -32,7 +34,7 @@ impl Drastic {
     }
 
     /// The first drastic change from the outputs `now` at the show's rate `rate` to `then` at `then_rate` (None: the
-    /// rate stays). None: all of it can be done while the show runs.
+    /// rate stays). `then` names the MEs as they are called now. None: all of it can be done while the show runs.
     pub fn first(now: &[Route], rate: FrameRate, then: &[Route], then_rate: Option<FrameRate>) -> Option<Drastic> {
         if then_rate.is_some_and(|then_rate| then_rate != rate) {
             return Some(Drastic::FrameRate);
@@ -53,10 +55,10 @@ pub fn one_changed(now: &[MeEdit], asked: &[MeEdit]) -> Option<usize> {
     first.filter(|_| changed.next().is_none())
 }
 
-/// The DeckLink connectors in use and how.
-fn connectors(routes: &[Route]) -> Vec<&str> {
+/// The DeckLink connectors in use, how, and the ME that sends to each (None: the multiview).
+fn connectors(routes: &[Route]) -> Vec<(&str, Option<&MeName>)> {
     let in_use = routes.iter().filter(|route| route.open);
-    let mut specs: Vec<&str> = in_use.filter_map(|route| if let Sink::DeckLink(spec) = &route.sink { Some(spec.as_str()) } else { None }).collect();
+    let mut specs: Vec<_> = in_use.filter_map(|route| if let Sink::DeckLink(spec) = &route.sink { Some((spec.as_str(), route.me())) } else { None }).collect();
     specs.sort_unstable();
     specs
 }
@@ -99,6 +101,8 @@ mod tests {
         assert_eq!(first(&now, &now[1..]), Some(Drastic::DeckLink), "no longer used");
         assert_eq!(first(&now, &[now[0].clone().with_open(false), now[1].clone()]), Some(Drastic::DeckLink), "switched off");
         assert_eq!(first(&now, &[now[0].clone(), now[1].clone(), Route::multiview(Sink::DeckLink("1:1080p50:fill".into()))]), Some(Drastic::DeckLink), "one more");
+        assert_eq!(first(&now, &[Route::program(now[0].sink.clone(), "STAGE"), now[1].clone()]), Some(Drastic::DeckLink), "to another ME");
+        assert_eq!(first(&now, &[Route::multiview(now[0].sink.clone()), now[1].clone()]), Some(Drastic::DeckLink), "to the multiview");
         assert_eq!(first(&now, &[now[0].clone(), window(1, 2, true)]), Some(Drastic::Display));
     }
 
@@ -117,7 +121,7 @@ mod tests {
     fn what_changes_while_the_show_runs() {
         let now = [card("0:1080p50:fill"), window(1, 1, true)];
         assert_eq!(first(&now, &[now[1].clone(), now[0].clone()]), None, "the same");
-        let shows = Shown::Me { me: "VIDEO".into(), feed: Feed::Clean, ftb: false };
+        let shows = Shown::Me { me: "LED".into(), feed: Feed::Clean, ftb: false };
         let card = Route { shows, trim: 0.5, section: Some(Section::whole((640, 360))), ..now[0].clone().with_name(OutputName::new("Beamer")) };
         assert_eq!(first(&now, &[card, now[1].clone()]), None, "name, brightness, feed, FTB, section");
         assert_eq!(first(&now, &now[..1]), None, "a window closed");
