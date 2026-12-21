@@ -17,6 +17,7 @@ pub(crate) const UI_FILES: &[(&str, &str)] = ui_files![
     "operate/base.css",
     "operate/grid.css",
     "operate/strip.css",
+    "operate/timeline.css",
     "setup/setup.css",
     "bundle/operate.js",
     "bundle/setup.js",

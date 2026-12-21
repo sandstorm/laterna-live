@@ -11,9 +11,17 @@ export interface Change {
   again: boolean;
 }
 
+/** "live": the grid; "edit": arrange, all banks of the ME at once; "timelines" */
+export type Screen = "live" | "edit" | "timelines";
+
 export const ui = {
-  /** arrange (all banks of the ME at once) is shown instead of the grid */
-  arranging: false,
+  screen: "live" as Screen,
+  /** the timeline that is open (its scene; kept on this device), the clip selected in it, its scale, and whether edges
+   *  attract what is dragged */
+  timeline: kept("cn-timeline"),
+  clip: null as number | null,
+  pixelsPerSecond: 20,
+  snaps: true,
   /** the strip's ⚙ is open: the settings can be changed */
   settingsOpen: false,
   /** RESET was tapped once: a second tap resets (for a few seconds) */

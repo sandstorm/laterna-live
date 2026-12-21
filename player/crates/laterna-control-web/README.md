@@ -4,6 +4,12 @@
 
 An adapter: it operates the show only through laterna-core's `Command`s and reads it only from its `Snapshot`.
 
+## Timelines
+
+The screen "Timelines" (`ui/operate/timeline/`): `model` (a timeline as a value and what is done to it), `content` (fetched by
+revision, changed at once, told to the show edit by edit; undo of this page's own edits), `tracks`, `library`, `clip-strip`,
+`transport`, `screen`. Every drag tells the show as it goes: an ME that shows the timeline shows the edit.
+
 ## Operating a show, briefly
 
 The show runs on one machine (the GPU, the HDMI and DeckLink outputs); the operator stands somewhere else with an

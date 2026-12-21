@@ -92,6 +92,7 @@ export type { Take } from "./Take.ts";
 export type { TakeLength } from "./TakeLength.ts";
 export type { TempoScale } from "./TempoScale.ts";
 export type { Timeline } from "./Timeline.ts";
+export type { TimelineCommand } from "./TimelineCommand.ts";
 export type { TimelineContent } from "./TimelineContent.ts";
 export type { TimelineEdit } from "./TimelineEdit.ts";
 export type { TimelineState } from "./TimelineState.ts";

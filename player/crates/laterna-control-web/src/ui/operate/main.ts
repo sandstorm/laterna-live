@@ -7,7 +7,8 @@ import { lookOf } from "./looks.ts";
 import { bankOf, showBank } from "./banks.ts";
 import { settle } from "./changes.ts";
 import { keepSelection, select, selected } from "./selection.ts";
-import { ui } from "./ui.ts";
+import { renderTimelines, timelineKey } from "./timeline/screen.ts";
+import { ui, type Screen } from "./ui.ts";
 import { renderMes } from "./mes.ts";
 import { buildGrid, tally, sceneOrder } from "./grid.ts";
 import { syncPages } from "./pages.ts";
@@ -23,11 +24,19 @@ import { onPress } from "./widgets.ts";
 import "./awake.ts";
 import "./divider.ts";
 
+/** The screens, by their tabs. */
+const TABS: [button: string, screen: Screen][] = [
+  ["showlive", "live"],
+  ["showarrange", "edit"],
+  ["showtimelines", "timelines"],
+];
+
 /** What the grid (or arrange) is built from: what is on air only colours its buttons, so a take never builds it. */
 function gridBuiltFrom(state: UiState, me: Me): string {
   const scenes = state.scenes.map((scene) => scene.id + (scene.thumbnail ?? "") + (scene.note ?? "") + scene.autoRestart + JSON.stringify(lookOf(scene))).join("|");
   // (the grid has every bank: another one only scrolls it, pages.ts)
-  const parts = [state.activeMe, ui.arranging, ...(ui.arranging ? [selected(), bankOf(me), ui.resetAsked] : []), sortedJson(arrangement()), (me.dsks ?? []).length, JSON.stringify(state.groups), scenes];
+  const arranging = ui.screen === "edit";
+  const parts = [state.activeMe, arranging, ...(arranging ? [selected(), bankOf(me), ui.resetAsked] : []), sortedJson(arrangement()), (me.dsks ?? []).length, JSON.stringify(state.groups), scenes];
   return parts.join("#");
 }
 
@@ -38,7 +47,7 @@ function buildView(state: UiState, me: Me): void {
   const renaming = document.activeElement?.classList.contains("bname");
   if (from === ui.viewFrom || drag || renaming) return;
   ui.viewFrom = from;
-  if (ui.arranging) buildArrange(me);
+  if (ui.screen === "edit") buildArrange(me);
   else {
     buildGrid(me);
     byId("hint").textContent = "";
@@ -53,16 +62,17 @@ function render(state: UiState): void {
   const me = state.mes[state.activeMe];
   if (!me) return;
   byId("editall").hidden = !state.editor;
-  byId("arrange").hidden = !ui.arranging;
-  byId("deck").hidden = byId("desk").hidden = ui.arranging;
+  byId("arrange").hidden = ui.screen !== "edit";
+  byId("timelines").hidden = ui.screen !== "timelines";
+  byId("deck").hidden = byId("desk").hidden = ui.screen !== "live";
   buildView(state, me);
   const mixing = me.transitionPosition != null;
   tally(state, me);
   renderKeys(me);
   renderBeat(state.beat);
   renderStrip(state);
-  byId("showlive").classList.toggle("on", !ui.arranging);
-  byId("showarrange").classList.toggle("on", ui.arranging);
+  for (const [button, screen] of TABS) byId(button).classList.toggle("on", ui.screen === screen);
+  if (ui.screen === "timelines") renderTimelines(state);
   byId("auto").classList.toggle("lit", mixing);
   byId("autobar").style.width = mixing ? `${me.transitionPosition! * 100}%` : "0";
   renderBrightness(me.brightness ?? 1);
@@ -78,17 +88,16 @@ onPress(byId("cut"), () => send(onActiveMe({ do: "cut" })));
 onPress(byId("auto"), () => send(onActiveMe({ do: "auto" })));
 // (an on-screen keyboard pushes the page up; it stays there without this)
 document.addEventListener("focusout", () => scrollTo(0, 0));
-/** The two screens, as tabs: Live (the grid) and Edit (arrange). */
-function showScreen(arranging: boolean): void {
-  if (ui.arranging === arranging) return;
-  ui.arranging = arranging;
+function showScreen(screen: Screen): void {
+  if (ui.screen === screen) return;
+  ui.screen = screen;
   closeFlyout();
   if (state) render(state);
 }
-byId("showlive").onclick = () => showScreen(false);
-byId("showarrange").onclick = () => showScreen(true);
-// (Setup's tab "Edit" comes here with it)
-ui.arranging = location.hash === "#edit";
+for (const [button, screen] of TABS) byId(button).onclick = () => showScreen(screen);
+// (Setup's tabs come here with it)
+if (location.hash === "#edit") ui.screen = "edit";
+if (location.hash === "#timelines") ui.screen = "timelines";
 
 /** keys to commands, most of them for the active ME */
 const KEY_COMMANDS: Record<string, () => Command> = {
@@ -104,6 +113,7 @@ const KEY_COMMANDS: Record<string, () => Command> = {
 
 /** Keys, for a keyboard (or an iPad keyboard). */
 function onKey(ev: KeyboardEvent, state: UiState): void {
+  if (ui.screen === "timelines") return timelineKey(ev);
   const key = ev.key;
   if (key === "Escape" && ui.flyoutButton) return closeFlyout();
   if (key === "Escape" && selected()) return select(null);

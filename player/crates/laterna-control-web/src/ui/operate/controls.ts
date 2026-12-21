@@ -67,7 +67,7 @@ function numberControl(scene: Scene, param: ParamOf<"float">, send: Send): Contr
 }
 
 /** A switch: on / off. */
-function switchControl(param: ParamOf<"bool">, send: Send): Control {
+export function switchControl(param: ParamOf<"bool">, send: Send): Control {
   /** the other way than it is now: shown and sent */
   const flip = () => {
     const on = !button.classList.contains("on");
@@ -87,7 +87,7 @@ function switchControl(param: ParamOf<"bool">, send: Send): Control {
 }
 
 /** A choice: a row of buttons, the one chosen on. */
-function choiceControl(param: ParamOf<"choice">, send: Send): Control {
+export function choiceControl(param: ParamOf<"choice">, send: Send): Control {
   const buttons = param.values.map((value, k) => {
     /** this one chosen: shown and sent */
     const choose = () => {

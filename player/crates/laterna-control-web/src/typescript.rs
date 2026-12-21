@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 use ts_rs::{Config, TS};
 
-use laterna_core::api::command::{DskCommand, MeCommand, MeEdit, SceneCommand, WizardRequest};
+use laterna_core::api::command::{DskCommand, MeCommand, MeEdit, SceneCommand, TimelineCommand, WizardRequest};
 use laterna_core::api::command_json::CommandJson;
 
 use crate::messages::{Reply, RoutingReply, RoutingRequest, UploadReply};
@@ -34,6 +34,7 @@ pub fn write(dir: &Path) -> Result<(), String> {
     MeCommand::export_all(&cfg).map_err(wrong)?;
     DskCommand::export_all(&cfg).map_err(wrong)?;
     SceneCommand::export_all(&cfg).map_err(wrong)?;
+    TimelineCommand::export_all(&cfg).map_err(wrong)?;
     RoutingRequest::export_all(&cfg).map_err(wrong)?;
     MeEdit::export_all(&cfg).map_err(wrong)?;
     WizardRequest::export_all(&cfg).map_err(wrong)?;

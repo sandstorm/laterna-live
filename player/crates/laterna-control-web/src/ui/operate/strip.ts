@@ -16,6 +16,7 @@ import { costText } from "./health.ts";
 import { closeFlyout } from "./flyout.ts";
 import { fitRows } from "./divider.ts";
 import { renderPicker } from "./picker.ts";
+import { transport, type Transport } from "./timeline/transport.ts";
 
 const PRESET_SLOTS = 14;
 /** how long a preset slot is held to store */
@@ -79,6 +80,9 @@ function stripHead(scene: Scene): HTMLElement {
   </div>`;
 }
 
+/** the selected scene is a timeline: what plays it */
+let driven: Transport | null = null;
+
 /** What the strip says when the scene has no controls. */
 function noControls(scene: Scene): string {
   if (scene.kind !== "cables") return "No controls.";
@@ -95,7 +99,9 @@ function buildStrip(box: HTMLElement, scene: Scene): void {
   const others = params.filter((param) => !hasFader(param)).map((param) => control(scene, param));
   const empty = !params.some((param) => param.name !== AUDIO);
   box.replaceChildren(stripHead(scene), html`<div class="faders">${faders}${others}</div>`);
-  if (empty) box.append(html`<p class="dim">${noControls(scene)}</p>`);
+  driven = scene.kind === "timeline" ? transport(scene.id) : null;
+  if (driven) box.append(driven);
+  else if (empty) box.append(html`<p class="dim">${noControls(scene)}</p>`);
 }
 
 /** What the strip is built from: the scene, its controls and what they follow, its settings. (Of what a value
@@ -126,6 +132,7 @@ export function renderStrip(s: UiState): void {
     buildStrip(box, scene);
     fitRows();
   }
+  driven?.sync();
   const cost = box.querySelector<HTMLElement>(".scost")!;
   cost.textContent = cost.title = costText(scene);
   // the values as the show has them; the control in hand stays as it is

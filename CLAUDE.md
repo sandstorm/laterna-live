@@ -13,6 +13,8 @@ docs/protocol.md (frame protocol + laterna-render's CLI contract). `docs/` is cu
   **mise tasks** (`mise.toml`). The one exception is the Web UI's build (owner 2026-12-19: "for these NPM loading is
   fine, simply ensure NPM stays small"): TypeScript, esbuild, htl, idiomorph as pinned devDependencies of
   laterna-control-web; the browser gets only the bundles, served from the binary.
+- **CSS is readable, in BEM** (owner 2026-12-21): `block__element--modifier`, one declaration per line, a blank line between
+  rules, no ids as selectors. (`operate/timeline.css` is written so; the older files are being converted.)
 - **The owner runs conformance, not the agent** (2026-12-19: "I need to render conformance, you cannot"). Never run
   `conformance/reference.ts`, `conformance/native.ts`, `mise r conformance*`, or bulk renders, whatever the output
   folder (the agent's shell only gets ANGLE's software renderer). Check changes with `cargo test`, `list-ops`; then
@@ -147,7 +149,7 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
   - `io` (adapters, implement `Output`, depend only on laterna-core + base): `-io-decklink` (shim, vendored SDK headers, the
     wizard's logic), `-io-syphon` (`ffi.rs`: the shim; `server`, `client`, `bound_surface`; vendored Syphon core). The binary's features `decklink` / `syphon` turn them on.
   - `control` (adapters, send `Command`s and read the `Snapshot`, depend only on laterna-core + base / algo, never on
-    laterna-switcher or each other): `-control-web` (the Web UI: Operate and Setup, `ui/operate.html`, `ui/setup.html`, TypeScript bundled into `ui/bundle/`; the UI's JSON as Rust types,
+    laterna-switcher or each other): `-control-web` (the Web UI: Operate and Setup, `ui/operate.html` (Live, Edit, and Timelines: `ui/operate/timeline/`), `ui/setup.html`, TypeScript bundled into `ui/bundle/`; the UI's JSON as Rust types,
     Operate and Setup send laterna-core's `Command`s as JSON (`messages/`: only the routing request and the replies), `Snapshot` to `ui_state/`, their TypeScript generated into `ui/generated/` by ts-rs
     (`typescript.rs`); `server` (the HTTP threads), `routes`, `web` (`Web`: what every request works with), `ask`
     (requests that wait for their answer), `socket` (Operate's WebSocket), `pin`, `address`, `http`, `ui_files` (the
