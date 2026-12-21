@@ -1,19 +1,19 @@
 // The grid: the bank's columns with the rows of the APC (the banks, SEL, DSK 1..n, PGM, PVW); what is on air colours it.
-// Built again only when the arrangement changes (main.ts); the tally (many times a second) only sets classes and texts.
-import { byId, html, classes } from "../common.ts";
+// Drawn again only when the arrangement changes (main.ts) and morphed into the page, so the scroller, a swipe on it and
+// the button under a finger stay; the tally (many times a second) only sets classes and texts.
+import { byId, html, classes, morphChildren } from "../common.ts";
 import type { Command, Dsk, Me, Scene, UiState } from "../generated/index.ts";
 import { currentState, onActiveMe, onDsk, send } from "./link.ts";
 import { arrangement, nameOf, isDskRow, dskIndex, rowsOf, rowLabel, visible, type Row } from "./arrangement.ts";
 import { lookById, lookOf } from "./looks.ts";
 import { BANKS, columnsOf, banksOf, bankOf, showBank, bankName, type Bank } from "./banks.ts";
-import { arranging } from "./view.ts";
-import { selected, select } from "./strip.ts";
+import { selected, select } from "./selection.ts";
 import { showCost } from "./health.ts";
-import { builtPages } from "./pages.ts";
+import { followPages } from "./pages.ts";
 
 /** A press on a scene's button (PVW, PGM, key) selects it: the SEL strip shows its controls, opening if closed. */
 function selectPressed(id: string): void {
-  if (selected !== id) select(id);
+  if (selected() !== id) select(id);
 }
 
 /** The top line of a scene's button: its number (keys 1-9), a note, its frame rate cap and resolution. */
@@ -74,17 +74,16 @@ function sceneButton(scene: Scene, row: Row, number: number | undefined): HTMLEl
     ${row !== "pgm" ? html`<span class="label">${nameOf(scene.id)}</span>` : null}
     <span class="ms"></span>
     <div class="cost"><span></span></div>
-    ${isDskRow(row) && !arranging ? dskHalves(scene, row) : null}
+    ${isDskRow(row) ? dskHalves(scene, row) : null}
   </button>`;
 }
 
-/** The bank buttons (as many as there are columns, up to 8) above the grid. */
+/** The bank buttons (as many as there are columns, up to 8) above the grid; pages.ts lights the shown one. */
 function bankButtons(me: Me, banks: Bank[], cols: number): HTMLElement[] {
-  const shown = bankOf(me);
   return Array.from({ length: cols }, (_, k) => {
     if (k >= BANKS) return html`<div></div>`;
     const name = bankName(me, k, banks[k]);
-    return html`<button class=${classes("bankb", k === shown && "on", !name && "none")} title=${name} onclick=${() => showBank(k)}>
+    return html`<button class=${classes("bankb", !name && "none")} title=${name} onclick=${() => showBank(k)}>
       ${k + 1}${name ? html`<small>${name}</small>` : null}
     </button>`;
   });
@@ -96,7 +95,7 @@ function selButtons(bank: Bank): HTMLElement[] {
   return bank.map((i) => {
     if (i === null) return html`<div></div>`;
     const id = scenes[i].id;
-    return html`<button class="selb" title=${nameOf(id)} data-sel=${id} onclick=${() => select(selected === id ? null : id)}>SEL</button>`;
+    return html`<button class="selb" title=${nameOf(id)} data-sel=${id} onclick=${() => select(selected() === id ? null : id)}>SEL</button>`;
   });
 }
 
@@ -134,8 +133,8 @@ function bankCells(me: Me, bank: Bank): HTMLElement[] {
   return cells;
 }
 
-/** Builds the grid of ME `me`: the bank row, and under it every bank side by side (SEL, DSK 1..n, PGM, PVW: the rows
- *  of the APC), scrolled to the shown one (pages.ts). */
+/** Draws the grid of ME `me`: the bank row, and under it every bank side by side (SEL, DSK 1..n, PGM, PVW: the rows
+ *  of the APC); pages.ts scrolls to the shown one. */
 export function buildGrid(me: Me): void {
   const rows = rowsOf(me);
   const banks = banksOf(me);
@@ -158,9 +157,9 @@ export function buildGrid(me: Me): void {
     (bank) => html`<div class="grid page" style=${{ ...columnsStyle, gridTemplateRows: tracks.join(" ") }}>${bankCells(me, bank)}</div>`,
   )}</div>`;
   byId("labels").style.gridTemplateRows = ["34px", "5px", ...tracks].join(" ");
-  byId("labels").replaceChildren(...labels);
-  byId("grid").replaceChildren(html`<div class="gridwrap">${head}${pages}</div>`);
-  builtPages(pages, me.name, bankOf(me));
+  morphChildren(byId("labels"), labels);
+  morphChildren(byId("grid"), html`<div class="gridwrap">${head}${pages}</div>`);
+  followPages(byId("grid").querySelector<HTMLElement>(".pages")!);
 }
 
 /** A DSK row's button: the DSK's current source (armed or on air: yellow, two halves); disarmed and off air it is a

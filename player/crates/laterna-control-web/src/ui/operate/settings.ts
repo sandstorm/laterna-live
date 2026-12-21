@@ -5,13 +5,11 @@ import { currentState, redraw } from "./link.ts";
 import { restartOf } from "./arrangement.ts";
 import { lookOf, saveLook } from "./looks.ts";
 import { rowButtons } from "./banks.ts";
+import { ui } from "./ui.ts";
 import { nameField } from "./widgets.ts";
 
 /** the frame rates a scene can be capped to (0: every frame) */
 const CAPS = [0, 30, 15, 10, 5, 2, 1];
-
-/** the strip's ⚙ is open: the settings can be changed */
-export let settingsOpen = false;
 
 /** one setting's choices: [value, label] */
 type Options<T> = [T, string][];
@@ -50,7 +48,7 @@ export function settings(scene: Scene, edit: boolean): HTMLElement {
   const scale = look.renderScale;
   /** the ⚙: the settings open or closed */
   const toggle = () => {
-    settingsOpen = !settingsOpen;
+    ui.settingsOpen = !ui.settingsOpen;
     redraw();
   };
   const me = currentState().mes[currentState().activeMe];
@@ -63,7 +61,7 @@ export function settings(scene: Scene, edit: boolean): HTMLElement {
   const setResolution = (div: number) => setField(scene, "renderScale", div > 1 ? { div, dither: scale?.dither ?? false } : undefined);
   const ditherHint = "a fine noise, so soft gradients show no steps";
   return html`<div class=${edit ? "sets panel" : "sets"}>
-    ${edit ? null : html`<button class=${classes("gearb", settingsOpen && "on")} title="change its name, the rows it is on, restart on take, frame rate, resolution" onclick=${toggle}>⚙</button>`}
+    ${edit ? null : html`<button class=${classes("gearb", ui.settingsOpen && "on")} title="change its name, the rows it is on, restart on take, frame rate, resolution" onclick=${toggle}>⚙</button>`}
     ${edit ? html`<label>name${nameField("pname", look.name ?? "", scene.name, (name) => rename(scene, name))}</label>` : null}
     ${edit ? html`<span>on ${me.name} as${rowButtons(me, scene)}</span>` : null}
     ${choice(edit, "on take", [[true, "restart"], [false, "keep running"]], restarts, setRestart, restartHint)}

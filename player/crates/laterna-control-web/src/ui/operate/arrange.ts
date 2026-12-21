@@ -7,9 +7,10 @@ import type { Me, Scene } from "../generated/index.ts";
 import { currentState } from "./link.ts";
 import { arrangement, nameOf, isDskRow, rowsOf, visible, columns } from "./arrangement.ts";
 import { columnsOf, banksOf, bankOf, showBank, groupsOf, rowButtons } from "./banks.ts";
-import { selected } from "./strip.ts";
+import { selected } from "./selection.ts";
+import { ui } from "./ui.ts";
 import { nameField } from "./widgets.ts";
-import { type Place, COLUMN_COUNTS, resetAsked, setColumns, scenesBeyond, nameBank, putScene, pressReset } from "./slots.ts";
+import { type Place, COLUMN_COUNTS, setColumns, scenesBeyond, nameBank, putScene, pressReset } from "./slots.ts";
 import { dragTile } from "./arrange-drag.ts";
 
 /** The line above the banks: the ME, the column count, what the columns hide; the selected scene's rows. */
@@ -19,7 +20,7 @@ function tools(me: Me): HTMLElement {
   let note = "";
   if (beyond) note = `${beyond} ${beyond === 1 ? "patch" : "patches"} further right not shown: more columns bring them back`;
   else if (cols > 8) note = "the APC has the first 8 (blue line)";
-  const picked = currentState().scenes.find((scene) => scene.id === selected);
+  const picked = currentState().scenes.find((scene) => scene.id === selected());
   return html`<div class="tools">
     <span>banks of <b>${me.name}</b></span>
     <span>columns</span>
@@ -42,7 +43,7 @@ function rowsBadge(me: Me, scene: Scene): string {
 function tile(me: Me, scene: Scene, at: Place | null, extra: string | false = false): HTMLElement {
   const badge = rowsBadge(me, scene);
   const picture = scene.thumbnail ? `background-image: url("${scene.thumbnail}");` : null;
-  return html`<div class=${classes("tile", scene.id === selected && "sel", extra)} style=${picture} data-id=${scene.id} title=${nameOf(scene.id)}
+  return html`<div class=${classes("tile", scene.id === selected() && "sel", extra)} style=${picture} data-id=${scene.id} title=${nameOf(scene.id)}
       data-l=${at?.bank ?? null} data-k=${at?.column ?? null} onpointerdown=${(ev: PointerEvent) => dragTile(ev, me, scene, at)}>
     <span>${nameOf(scene.id)}</span>
     ${badge ? html`<i class=${badge === "off" ? "off" : null}>${badge}</i>` : null}
@@ -52,7 +53,8 @@ function tile(me: Me, scene: Scene, at: Place | null, extra: string | false = fa
 /** A free place in a bank: tapped, the selected scene goes there. */
 function freePlace(me: Me, at: Place, extra: string | false): HTMLElement {
   const put = () => {
-    if (selected) putScene(me, selected, null, at);
+    const id = selected();
+    if (id) putScene(me, id, null, at);
   };
   return html`<div class=${classes("tile free", extra)} data-l=${at.bank} data-k=${at.column} onclick=${put}></div>`;
 }
@@ -82,7 +84,7 @@ function gallery(me: Me, inBanks: Set<number | null>): HTMLElement {
     if (!inGroup.length) return [];
     return [html`<h5>${group.name}</h5>`, ...inGroup.map((i) => tile(me, scenes[i], null, inBanks.has(i) && "placed"))];
   });
-  const reset = resetAsked
+  const reset = ui.resetAsked
     ? html`<button class="resetall sure" onclick=${() => pressReset(me)}>REALLY RESET?<small>the banks of ${me.name} are arranged anew, group by group</small></button>`
     : html`<button class="resetall" onclick=${() => pressReset(me)}>RESET<small>put ALL patches into the banks</small></button>`;
   return html`<div class="gallery"><div class="stock">${stock}</div>${reset}</div>`;

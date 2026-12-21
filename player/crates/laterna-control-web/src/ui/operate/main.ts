@@ -1,21 +1,23 @@
 // Operate: draws every state the show sends; the keys for a keyboard.
-import { byId } from "../common.ts";
+import { byId, sortedJson } from "../common.ts";
 import type { Command, Me, UiState } from "../generated/index.ts";
 import { state, onActiveMe, send, start } from "./link.ts";
-import { arrangement, arrangementText, settleArrangement } from "./arrangement.ts";
-import { lookOf, settleLooks } from "./looks.ts";
+import { arrangement } from "./arrangement.ts";
+import { lookOf } from "./looks.ts";
 import { bankOf, showBank } from "./banks.ts";
-import { arranging, toggleArrange, needsBuild, built } from "./view.ts";
+import { settle } from "./changes.ts";
+import { keepSelection, select, selected } from "./selection.ts";
+import { ui } from "./ui.ts";
 import { renderMes } from "./mes.ts";
 import { buildGrid, tally, sceneOrder } from "./grid.ts";
-import { swiping, syncPages } from "./pages.ts";
+import { syncPages } from "./pages.ts";
 import { buildArrange } from "./arrange.ts";
 import { drag } from "./arrange-drag.ts";
-import { selected, select, syncSelected, renderStrip } from "./strip.ts";
+import { renderStrip } from "./strip.ts";
 import { renderBeat } from "./beat.ts";
 import { renderBrightness, renderSurface, renderFaders } from "./brightness.ts";
 import { fullscreen, renderKeys, renderMore, toggleAutomix, toggleOutputWindow } from "./more.ts";
-import { flyoutButton, closeFlyout } from "./flyout.ts";
+import { closeFlyout } from "./flyout.ts";
 import "./awake.ts";
 import "./divider.ts";
 
@@ -23,18 +25,18 @@ import "./divider.ts";
 function gridBuiltFrom(state: UiState, me: Me): string {
   const scenes = state.scenes.map((scene) => scene.id + (scene.thumbnail ?? "") + (scene.note ?? "") + scene.autoRestart + JSON.stringify(lookOf(scene))).join("|");
   // (the grid has every bank: another one only scrolls it, pages.ts)
-  const parts = [state.activeMe, arranging, arranging ? selected : "", arranging ? bankOf(me) : "", arrangementText(arrangement()), (me.dsks ?? []).length, JSON.stringify(state.groups), scenes];
+  const parts = [state.activeMe, ui.arranging, ...(ui.arranging ? [selected(), bankOf(me), ui.resetAsked] : []), sortedJson(arrangement()), (me.dsks ?? []).length, JSON.stringify(state.groups), scenes];
   return parts.join("#");
 }
 
-/** Builds the grid or arrange again when what it shows changed; not while a tile is dragged, a bank renamed
- *  or the banks swiped. */
+/** Builds the grid or arrange again when what it shows changed; not while a tile is dragged or a bank
+ *  renamed. */
 function buildView(state: UiState, me: Me): void {
   const from = gridBuiltFrom(state, me);
   const renaming = document.activeElement?.classList.contains("bname");
-  if (!needsBuild(from) || drag || renaming || (!arranging && swiping())) return;
-  built(from);
-  if (arranging) buildArrange(me);
+  if (from === ui.viewFrom || drag || renaming) return;
+  ui.viewFrom = from;
+  if (ui.arranging) buildArrange(me);
   else {
     buildGrid(me);
     byId("hint").textContent = "";
@@ -43,29 +45,29 @@ function buildView(state: UiState, me: Me): void {
 
 /** Draws a state from the show. */
 function render(state: UiState): void {
-  syncSelected(state);
-  settleArrangement(state);
-  settleLooks(state);
+  settle(state);
+  keepSelection(state);
   renderMes(state);
   const me = state.mes[state.activeMe];
   if (!me) return;
   byId("editall").hidden = !state.editor;
-  byId("arrange").hidden = !arranging;
-  byId("deck").hidden = byId("desk").hidden = arranging;
+  byId("arrange").hidden = !ui.arranging;
+  byId("deck").hidden = byId("desk").hidden = ui.arranging;
   buildView(state, me);
-  if (!arranging) syncPages();
   const mixing = me.transitionPosition != null;
   tally(state, me);
   renderKeys(me);
   renderBeat(state.beat);
   renderStrip(state);
-  byId("arrangebtn").classList.toggle("on", arranging);
+  byId("arrangebtn").classList.toggle("on", ui.arranging);
   byId("auto").classList.toggle("lit", mixing);
   byId("autobar").style.width = mixing ? `${me.transitionPosition! * 100}%` : "0";
   renderBrightness(me.brightness ?? 1);
   renderSurface(state.surface);
   renderFaders(state.surface);
   renderMore(state, me);
+  // last: it measures the page, which shows what is on air again by now (a build draws the buttons without it)
+  syncPages();
 }
 
 byId("cut").onclick = () => send(onActiveMe({ do: "cut" }));
@@ -74,7 +76,7 @@ byId("auto").onclick = () => send(onActiveMe({ do: "auto" }));
 document.addEventListener("focusout", () => scrollTo(0, 0));
 /** Switches between the grid and arrange. */
 function switchArrange(): void {
-  toggleArrange();
+  ui.arranging = !ui.arranging;
   closeFlyout();
   if (state) render(state);
 }
@@ -95,8 +97,8 @@ const KEY_COMMANDS: Record<string, () => Command> = {
 /** Keys, for a keyboard (or an iPad keyboard). */
 function onKey(ev: KeyboardEvent, state: UiState): void {
   const key = ev.key;
-  if (key === "Escape" && flyoutButton) return closeFlyout();
-  if (key === "Escape" && selected) return select(null);
+  if (key === "Escape" && ui.flyoutButton) return closeFlyout();
+  if (key === "Escape" && selected()) return select(null);
   if (key === "PageDown" || key === "PageUp") {
     ev.preventDefault();
     showBank(bankOf(state.mes[state.activeMe]) + (key === "PageDown" ? 1 : -1));

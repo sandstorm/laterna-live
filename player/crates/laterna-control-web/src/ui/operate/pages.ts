@@ -11,9 +11,10 @@ import { bankOf, showBank } from "./banks.ts";
 /** no scroll events for this long (ms): it has come to rest (sooner where the browser says "scrollend") */
 const REST_MS = 150;
 
-/** the scroller of the grid built last, and the ME it is of */
+/** the scroller */
 let pages: HTMLElement | null = null;
-let builtFor = "";
+/** the ME whose banks it was last put at, and how far apart they were ("": to be put at the shown bank) */
+let placed = "";
 /** the last scroll event (ms; performance.now) */
 let scrolled = -Infinity;
 let rest: ReturnType<typeof setTimeout> | undefined;
@@ -21,11 +22,6 @@ let rest: ReturnType<typeof setTimeout> | undefined;
 let touched = false;
 /** the operator swiped it, and it has not come to rest */
 let swiped = false;
-
-/** The operator is swiping: the grid is not built again meanwhile (main.ts), that would end the swipe. */
-export function swiping(): boolean {
-  return swiped;
-}
 
 function activeMe() {
   const state = currentState();
@@ -55,14 +51,11 @@ function restSoon(): void {
   rest = setTimeout(settled, REST_MS);
 }
 
-/** The grid of ME `me` was built (grid.ts): its scroller at bank `shown`. */
-export function builtPages(el: HTMLElement, me: string, shown: number): void {
-  clearTimeout(rest);
+/** `el` is the grid's scroller (grid.ts, after every build: it is the same one, a build keeps it). */
+export function followPages(el: HTMLElement): void {
+  if (el === pages) return;
   pages = el;
-  builtFor = me;
-  scrolled = -Infinity;
-  touched = swiped = false;
-  el.scrollLeft = shown * stride(el);
+  placed = "";
 
   const touch = (ev: TouchEvent) => {
     touched = ev.touches.length > 0;
@@ -92,7 +85,7 @@ export function builtPages(el: HTMLElement, me: string, shown: number): void {
 /** A button was pressed: its bank is the shown one. */
 function pressedIn(el: HTMLElement, target: Element): void {
   const page = target.closest(".page");
-  if (el !== pages || !page || !target.closest("button") || builtFor !== activeMe().name) return;
+  if (el !== pages || !page || !target.closest("button")) return;
   swiped = false;
   const bank = [...el.children].indexOf(page);
   if (bank !== bankOf(activeMe())) showBank(bank);
@@ -102,26 +95,35 @@ function pressedIn(el: HTMLElement, target: Element): void {
 function settled(): void {
   clearTimeout(rest);
   if (!pages || touched) return;
-  const bySwipe = swiped && pages.clientWidth > 0; // (0: arrange covers it)
+  const bySwipe = swiped && pages.clientWidth > 0; // (0: arrange is shown instead)
   swiped = false;
-  // (another ME was chosen meanwhile: this swipe was not on its banks)
-  if (bySwipe && builtFor === activeMe().name) {
+  if (bySwipe) {
     const bank = bankInView(pages);
     if (bank !== bankOf(activeMe())) return showBank(bank);
   }
   redraw();
 }
 
-/** Each state (main.ts): the scroller goes to the shown bank; not while the operator swipes or it still moves. */
+/** Each state (main.ts): the scroller goes to the shown bank; not while the operator swipes or it still moves. With
+ *  another ME's banks, another width of them, or after arrange it is there at once (and a swipe ends). */
 export function syncPages(): void {
-  if (!pages || touched || swiped || builtFor !== activeMe().name) return;
-  const shown = bankOf(activeMe());
-  highlight(shown);
+  if (!pages) return;
+  if (pages.clientWidth === 0) {
+    placed = "";
+    return;
+  }
+  const me = activeMe();
+  const shown = bankOf(me);
+  const place = `${me.name} ${stride(pages)}`;
+  if (place !== placed) {
+    placed = place;
+    swiped = false;
+    pages.scrollLeft = shown * stride(pages);
+  }
+  highlight(swiped ? bankInView(pages) : shown);
   const slides = performance.now() - scrolled < REST_MS;
-  if (!slides && bankInView(pages) !== shown) pages.scrollTo({ left: shown * stride(pages), behavior: "smooth" });
+  if (!touched && !swiped && !slides && bankInView(pages) !== shown) pages.scrollTo({ left: shown * stride(pages), behavior: "smooth" });
 }
 
 // another width: the same bank in view
-addEventListener("resize", () => {
-  if (pages && pages.clientWidth > 0 && !touched && !swiped) pages.scrollLeft = bankOf(activeMe()) * stride(pages);
-});
+addEventListener("resize", redraw);

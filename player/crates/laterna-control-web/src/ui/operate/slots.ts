@@ -1,10 +1,9 @@
 // What arrange changes in the ME's banks: a scene put into a place or out, the column count, a bank's name, RESET.
-import { byId } from "../common.ts";
 import type { Me } from "../generated/index.ts";
 import { currentState, redraw } from "./link.ts";
 import { arrangement, saveArrangement, rowsOf, visible } from "./arrangement.ts";
 import { BANKS, columnsOf, slotIds } from "./banks.ts";
-import { buildArrange } from "./arrange.ts";
+import { ui } from "./ui.ts";
 
 /** a place in the banks: bank `bank`, column `column` */
 export interface Place {
@@ -15,9 +14,6 @@ export type Slots = (string | null)[][];
 
 /** the column counts arrange offers */
 export const COLUMN_COUNTS = [8, 10, 12, 16];
-
-/** RESET was tapped once: a second tap resets (for a few seconds) */
-export let resetAsked = false;
 
 /** The ME's banks from now on; `slots`: the columns shown now (what is in columns beyond them stays there). */
 export function saveSlots(me: Me, slots: Slots, cols = columnsOf(me)): void {
@@ -100,16 +96,17 @@ function resetBanks(me: Me): void {
   saveArrangement({ ...now, buttons, banks: { ...now.banks, [me.name]: rest } });
 }
 
+let resetForgotten: ReturnType<typeof setTimeout> | undefined;
 /** RESET asks once more first (an arrangement made by hand is gone after it). */
 export function pressReset(me: Me): void {
-  if (resetAsked) {
-    resetBanks(me);
-    return;
+  clearTimeout(resetForgotten);
+  ui.resetAsked = !ui.resetAsked;
+  if (!ui.resetAsked) resetBanks(me);
+  else {
+    resetForgotten = setTimeout(() => {
+      ui.resetAsked = false;
+      redraw();
+    }, 4000);
   }
-  resetAsked = true;
-  buildArrange(me);
-  setTimeout(() => {
-    resetAsked = false;
-    if (!byId("arrange").hidden) buildArrange(me);
-  }, 4000);
+  redraw();
 }

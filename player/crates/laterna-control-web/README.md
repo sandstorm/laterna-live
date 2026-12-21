@@ -122,7 +122,15 @@ How a view is written: `html` from common.ts (Observable's Hypertext Literal: va
 is null or false is left out, `onclick=${f}` sets the handler, line breaks in a template are only formatting). A view
 drawn whole from each state goes into the page with `morphChildren` (idiomorph): what stays keeps its focus, an open
 menu and its scroll position. The grid and the SEL strip change many times a second; they are built when the layout
-or the scene changes, and in between only their classes and values are set. The JSON the switcher sends and takes is
+or the scene changes (the grid morphed too: its scroller, a swipe and the button under a finger stay), and in between
+only their classes and values are set.
+
+Where Operate keeps state: the show has it (`link.ts`, the state as last received), and every view is drawn from that.
+What only the page knows is in the one object `ui` (`ui.ts`). A value of the show that the operator changes (the bank,
+SEL, the arrangement, a look) goes through `change` in `changes.ts`: shown at once, sent, and the show's again once the
+show has it or 3 seconds are over. Only a gesture while it lasts (a swipe, a drag, a held fader) stays in its module.
+
+The JSON the switcher sends and takes is
 typed in Rust (`ui_state`, laterna-core's `Command` and requests, `messages`, and the types in them); `src/ui/generated/` holds their
 TypeScript, one file per type and `index.ts` for all, and the UI imports its types from there.
 
@@ -134,9 +142,12 @@ src/ui/common.ts, common.css   both pages: byId, html / svg templates, morphChil
 src/ui/operate.html            Operate: the page, its build and socket port
   operate/main.ts      render: every state the show sends, the keys for a keyboard
   operate/link.ts      the WebSocket and polling, send (commands), onActiveMe / onDsk / onScene, the state as last received
-  operate/view.ts      grid or arrange mode, and when either is built again
-  operate/arrangement.ts the show's arrangement (order, buttons per row, banks), saved and pending
-  operate/looks.ts     each scene's look (role, name, restart on take, frame rate cap, resolution), saved and pending
+  operate/ui.ts        what only this page holds, in one object; what the device keeps (localStorage)
+  operate/changes.ts   values of the show changed here, shown until the show has them
+  operate/selection.ts SEL: the selected scene
+  operate/pages.ts     the banks' scroller: swipes, and the way to the shown bank
+  operate/arrangement.ts the show's arrangement (order, buttons per row, banks)
+  operate/looks.ts     each scene's look (role, name, restart on take, frame rate cap, resolution)
   operate/banks.ts     the 8 banks of an ME, the one shown, a scene's rows
   operate/grid.ts      the grid (banks, SEL, KEY, PGM, PVW) and its tally
   operate/arrange.ts   the arrange mode: every bank of the ME; arrange-drag.ts: scenes dragged into place

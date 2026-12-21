@@ -2,20 +2,23 @@
 // Every scene is a column with a button on every row (PVW, PGM, DSK 1..n). Arrange makes buttons visible or hidden:
 // for this ME, else "*", else by role (keys on the DSK rows, the others on PVW / PGM). Hidden buttons leave a gap,
 // so a scene stays in its column; a column with no visible button is left out.
-import { sortedJson } from "../common.ts";
-import type { Arrangement, Me, Scene, UiState } from "../generated/index.ts";
-import { state, currentState, redraw, send } from "./link.ts";
+import type { Arrangement, Me, Scene } from "../generated/index.ts";
+import { state, currentState } from "./link.ts";
+import { change, shown, type Shared } from "./changes.ts";
 import { lookById, lookOf } from "./looks.ts";
-import { rebuild } from "./view.ts";
 
-/** an arrangement edit the show has not confirmed yet: shown meanwhile */
-let pendingArrangement: Arrangement | null = null;
-let pendingSince = 0;
+/** the show's arrangement, every field there */
+const ARRANGEMENT: Shared<Arrangement> = {
+  key: "arrangement",
+  of: (state) => {
+    const theirs: Partial<Arrangement> = state.arrangement ?? {};
+    return { order: theirs.order ?? [], buttons: theirs.buttons ?? {}, banks: theirs.banks ?? {} };
+  },
+};
 
-/** The arrangement shown: ours on its way, else the show's; every field there. */
+/** The arrangement shown: ours on its way, else the show's. */
 export function arrangement(): Arrangement {
-  const shown: Partial<Arrangement> = pendingArrangement ?? currentState().arrangement ?? {};
-  return { order: shown.order ?? [], buttons: shown.buttons ?? {}, banks: shown.banks ?? {} };
+  return shown(ARRANGEMENT);
 }
 
 /** A scene's name for its id: its own name in its look, else the catalog's (sources on air are named by id). */
@@ -65,26 +68,9 @@ export function columns(group?: number): number[] {
   return ordered.filter((i) => group === undefined || scenes[i].group === group);
 }
 
-/** An arrangement as text, whatever the order of its keys (to compare two). */
-export function arrangementText(fields: Arrangement | null | undefined): string {
-  return sortedJson([fields?.order ?? [], fields?.buttons ?? {}, fields?.banks ?? {}]);
-}
-
 /** The arrangement from now on: shown at once, sent to the show. */
 export function saveArrangement(next: Arrangement): void {
   const order = next.order.length ? next.order : columns().map((i) => currentState().scenes[i].id);
   const saved: Arrangement = { order, buttons: next.buttons, banks: next.banks };
-  pendingArrangement = saved;
-  pendingSince = Date.now();
-  rebuild();
-  redraw();
-  send({ do: "setArrangement", arrangement: saved });
-}
-
-/** A change of ours is shown until the show has it (or did not take it): then its arrangement, with the other pages'
- *  changes. */
-export function settleArrangement(state: UiState): void {
-  if (!pendingArrangement) return;
-  const confirmed = arrangementText(state.arrangement) === arrangementText(pendingArrangement);
-  if (confirmed || Date.now() - pendingSince > 3000) pendingArrangement = null;
+  change(ARRANGEMENT, saved, { do: "setArrangement", arrangement: saved });
 }

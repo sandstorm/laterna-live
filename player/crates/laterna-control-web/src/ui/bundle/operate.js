@@ -1753,50 +1753,89 @@ async function poll() {
   polling = false;
 }
 
-// src/ui/operate/view.ts
-var arranging = false;
-function toggleArrange() {
-  arranging = !arranging;
+// src/ui/operate/ui.ts
+var ui = {
+  /** arrange (all banks of the ME at once) is shown instead of the grid */
+  arranging: false,
+  /** the strip's ⚙ is open: the settings can be changed */
+  settingsOpen: false,
+  /** RESET was tapped once: a second tap resets (for a few seconds) */
+  resetAsked: false,
+  /** the failed outputs are being tried now (the button waits) */
+  retrying: false,
+  /** the button the open flyout belongs to */
+  flyoutButton: null,
+  /** the height of the grid's scene rows, times their own (kept on this device) */
+  rows: Number(kept("cn-rows")) || 1,
+  /** the scene selected here last time was offered to the show (selection.ts) */
+  selectionOffered: false,
+  /** the changes the show does not have yet, by the value's key */
+  changes: /* @__PURE__ */ new Map(),
+  /** what the grid (or arrange) and the strip were last built from: built again only when that changes */
+  viewFrom: "",
+  stripFrom: ""
+};
+function kept(key) {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
 }
-var builtFrom = "";
-function needsBuild(from2) {
-  return from2 !== builtFrom;
+function keep(key, value) {
+  try {
+    if (value === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, value);
+  } catch {
+  }
 }
-function built(from2) {
-  builtFrom = from2;
+
+// src/ui/operate/changes.ts
+var HOLDS_MS = 3e3;
+var PASSES_MS = 500;
+function shown(shared, theirs = shared.of(currentState())) {
+  const change2 = ui.changes.get(shared.key);
+  return change2 ? change2.value : theirs;
 }
-function rebuild() {
-  builtFrom = "";
+var inState = /* @__PURE__ */ new Map();
+function change(shared, value, command) {
+  inState.set(shared.key, shared.of);
+  ui.changes.set(shared.key, { value, at: Date.now(), again: ui.changes.has(shared.key) });
+  send(command);
+  redraw();
+  setTimeout(redraw, HOLDS_MS + 20);
+}
+function settle(state2) {
+  for (const [key, { value, at, again }] of ui.changes) {
+    const age = Date.now() - at;
+    const arrived = sortedJson(inState.get(key)(state2)) === sortedJson(value) && (!again || age >= PASSES_MS);
+    if (arrived || age >= HOLDS_MS) ui.changes.delete(key);
+  }
 }
 
 // src/ui/operate/looks.ts
-var pending = /* @__PURE__ */ new Map();
+var lookIn = (id) => ({ key: "look " + id, of: (state2) => state2.scenes.find((scene) => scene.id === id)?.look });
 function lookOf(scene) {
-  return pending.get(scene.id)?.look ?? scene.look;
+  return shown(lookIn(scene.id), scene.look);
 }
 function lookById(id) {
   const scene = currentState().scenes.find((x) => x.id === id);
   return scene ? lookOf(scene) : { role: "background" };
 }
 function saveLook(scene, look) {
-  pending.set(scene.id, { look, since: Date.now() });
-  rebuild();
-  redraw();
-  send({ do: "setLook", scene: scene.id, look });
-}
-function settleLooks(state2) {
-  for (const [id, { look, since }] of pending) {
-    const shown = state2.scenes.find((scene) => scene.id === id)?.look;
-    if (sortedJson(shown) === sortedJson(look) || Date.now() - since > 3e3) pending.delete(id);
-  }
+  change(lookIn(scene.id), look, { do: "setLook", scene: scene.id, look });
 }
 
 // src/ui/operate/arrangement.ts
-var pendingArrangement = null;
-var pendingSince = 0;
+var ARRANGEMENT = {
+  key: "arrangement",
+  of: (state2) => {
+    const theirs = state2.arrangement ?? {};
+    return { order: theirs.order ?? [], buttons: theirs.buttons ?? {}, banks: theirs.banks ?? {} };
+  }
+};
 function arrangement() {
-  const shown = pendingArrangement ?? currentState().arrangement ?? {};
-  return { order: shown.order ?? [], buttons: shown.buttons ?? {}, banks: shown.banks ?? {} };
+  return shown(ARRANGEMENT);
 }
 function nameOf(id) {
   if (!state) return id;
@@ -1810,10 +1849,10 @@ function rowsOf(me) {
 function rowLabel(row) {
   return isDskRow(row) ? "DSK " + row.slice(3) : row.toUpperCase();
 }
-function visible(shown, me, row, scene) {
+function visible(shown2, me, row, scene) {
   const settingRow = row === "pgm" ? "pvw" : row;
-  const own = shown.buttons[me.name]?.[settingRow]?.[scene.id];
-  const forAll = shown.buttons["*"]?.[settingRow]?.[scene.id];
+  const own = shown2.buttons[me.name]?.[settingRow]?.[scene.id];
+  const forAll = shown2.buttons["*"]?.[settingRow]?.[scene.id];
   return own ?? forAll ?? isDskRow(settingRow) === (lookOf(scene).role === "key");
 }
 function restartOf(scene) {
@@ -1828,22 +1867,10 @@ function columns(group) {
   });
   return ordered.filter((i) => group === void 0 || scenes[i].group === group);
 }
-function arrangementText(fields) {
-  return sortedJson([fields?.order ?? [], fields?.buttons ?? {}, fields?.banks ?? {}]);
-}
 function saveArrangement(next) {
   const order = next.order.length ? next.order : columns().map((i) => currentState().scenes[i].id);
-  const saved2 = { order, buttons: next.buttons, banks: next.banks };
-  pendingArrangement = saved2;
-  pendingSince = Date.now();
-  rebuild();
-  redraw();
-  send({ do: "setArrangement", arrangement: saved2 });
-}
-function settleArrangement(state2) {
-  if (!pendingArrangement) return;
-  const confirmed = arrangementText(state2.arrangement) === arrangementText(pendingArrangement);
-  if (confirmed || Date.now() - pendingSince > 3e3) pendingArrangement = null;
+  const saved = { order, buttons: next.buttons, banks: next.banks };
+  change(ARRANGEMENT, saved, { do: "setArrangement", arrangement: saved });
 }
 
 // src/ui/operate/banks.ts
@@ -1852,19 +1879,19 @@ function columnsOf(me) {
   return arrangement().banks[me.name]?.cols ?? 8;
 }
 function banksOf(me) {
-  const shown = arrangement();
+  const shown2 = arrangement();
   const scenes = currentState().scenes;
   const cols = columnsOf(me);
-  const own = shown.banks[me.name]?.slots;
+  const own = shown2.banks[me.name]?.slots;
   let filled;
   if (own) {
     const indexOf = new Map(scenes.map((scene, i) => [scene.id, i]));
     filled = own.map((bank) => bank.map((id) => id === null ? null : indexOf.get(id) ?? null));
   } else {
-    const rows2 = rowsOf(me);
+    const rows = rowsOf(me);
     const groups = currentState().groups ?? [];
-    const placed2 = groups.flatMap((_, g) => columns(g)).filter((i) => rows2.some((row) => visible(shown, me, row, scenes[i])));
-    filled = Array.from({ length: BANKS }, (_, k) => placed2.slice(k * cols, (k + 1) * cols));
+    const placed3 = groups.flatMap((_, g) => columns(g)).filter((i) => rows.some((row) => visible(shown2, me, row, scenes[i])));
+    filled = Array.from({ length: BANKS }, (_, k) => placed3.slice(k * cols, (k + 1) * cols));
   }
   return Array.from({ length: BANKS }, (_, k) => Array.from({ length: cols }, (_2, c) => filled[k]?.[c] ?? null));
 }
@@ -1872,20 +1899,15 @@ function slotIds(me) {
   const scenes = currentState().scenes;
   return banksOf(me).map((bank) => bank.map((i) => i === null ? null : scenes[i].id));
 }
-var CHOSEN_MS = 3e3;
-var bankChosen = null;
+var bankIn = (name) => ({ key: "bank " + name, of: (state2) => state2.mes.find((me) => me.name === name)?.bank ?? 0 });
 function bankOf(me) {
-  const settled2 = bankChosen && (bankChosen.me !== me.name || me.bank === bankChosen.n || Date.now() - bankChosen.at > CHOSEN_MS);
-  if (settled2) bankChosen = null;
-  return bankChosen?.n ?? me.bank ?? 0;
+  return shown(bankIn(me.name), me.bank ?? 0);
 }
 function showBank(n) {
   const state2 = currentState();
   const me = state2.mes[state2.activeMe];
   if (n < 0 || n >= BANKS) return;
-  bankChosen = { me: me.name, n, at: Date.now() };
-  send({ do: "bank", me: state2.activeMe, bank: n });
-  redraw();
+  change(bankIn(me.name), n, { do: "bank", me: state2.activeMe, bank: n });
 }
 function groupsOf(bank) {
   const { scenes, groups } = currentState();
@@ -1896,20 +1918,38 @@ function bankName(me, n, bank) {
   return arrangement().banks[me.name]?.names?.[n] || groupsOf(bank);
 }
 function rowButtons(me, scene) {
-  const rows2 = ["pvw", ...rowsOf(me).filter(isDskRow)];
-  return rows2.map((row) => {
+  const rows = ["pvw", ...rowsOf(me).filter(isDskRow)];
+  return rows.map((row) => {
     const on = visible(arrangement(), me, row, scene);
     const label = row === "pvw" ? "PGM / PVW" : rowLabel(row);
     return html2`<button class=${classes("rowb", on && "on")} onclick=${() => setVisible(me, row, scene, !on)}>${label}</button>`;
   });
 }
 function setVisible(me, row, scene, on) {
-  const shown = arrangement();
-  const own = shown.banks[me.name];
-  const banks = own?.slots ? shown.banks : { ...shown.banks, [me.name]: { ...own, cols: columnsOf(me), slots: slotIds(me) } };
-  const meButtons = { ...shown.buttons[me.name] ?? {} };
+  const shown2 = arrangement();
+  const own = shown2.banks[me.name];
+  const banks = own?.slots ? shown2.banks : { ...shown2.banks, [me.name]: { ...own, cols: columnsOf(me), slots: slotIds(me) } };
+  const meButtons = { ...shown2.buttons[me.name] ?? {} };
   for (const r of isDskRow(row) ? [row] : ["pvw", "pgm"]) meButtons[r] = { ...meButtons[r] ?? {}, [scene.id]: on };
-  saveArrangement({ ...shown, banks, buttons: { ...shown.buttons, [me.name]: meButtons } });
+  saveArrangement({ ...shown2, banks, buttons: { ...shown2.buttons, [me.name]: meButtons } });
+}
+
+// src/ui/operate/selection.ts
+var KEPT = "cn-sel";
+var SELECTED = { key: "selected", of: (state2) => state2.selected ?? null };
+function selected() {
+  return shown(SELECTED);
+}
+function select(id) {
+  change(SELECTED, id, { do: "select", scene: id });
+}
+function keepSelection(state2) {
+  if (!ui.selectionOffered) {
+    ui.selectionOffered = true;
+    const last = kept(KEPT);
+    if (last && !state2.selected) select(last);
+  }
+  if (kept(KEPT) !== selected()) keep(KEPT, selected());
 }
 
 // src/ui/operate/widgets.ts
@@ -2154,16 +2194,15 @@ function costText(scene) {
 }
 
 // src/ui/operate/mes.ts
-var retrying = false;
 async function retryNow() {
-  retrying = true;
+  ui.retrying = true;
   try {
     const answer = await postJson("/api/retry", null);
     if (!answer.ok) byId("hint").textContent = "not tried: " + answer.error;
   } catch {
     byId("hint").textContent = "switcher not reachable";
   }
-  retrying = false;
+  ui.retrying = false;
 }
 function alarmLines(state2) {
   const lines = state2.mes.flatMap((me) => {
@@ -2194,7 +2233,7 @@ function alarmButtons(state2) {
     const soonest = Math.min(...retryIn);
     buttons.push(
       html2`<span id="retryin">${soonest > 0 ? `trying again in ${soonest} s` : "trying again now…"}</span>`,
-      html2`<button title="an ME's DeckLink outputs restart together: black for about a second" disabled=${retrying} onclick=${retryNow}>try now</button>`
+      html2`<button title="an ME's DeckLink outputs restart together: black for about a second" disabled=${ui.retrying} onclick=${retryNow}>try now</button>`
     );
   }
   return buttons;
@@ -2237,6 +2276,505 @@ function renderMes(state2) {
   if (!byId("flymore").hidden) renderHealth(state2);
 }
 
+// src/ui/operate/pages.ts
+var REST_MS = 150;
+var pages = null;
+var placed = "";
+var scrolled = -Infinity;
+var rest;
+var touched = false;
+var swiped = false;
+function activeMe() {
+  const state2 = currentState();
+  return state2.mes[state2.activeMe];
+}
+function stride(el) {
+  const [first, second] = el.children;
+  return Math.max(1, second.offsetLeft - first.offsetLeft);
+}
+function bankInView(el) {
+  const at = Math.floor((el.scrollLeft + el.clientWidth / 2) / stride(el));
+  return Math.min(el.children.length - 1, Math.max(0, at));
+}
+function highlight(bank) {
+  document.querySelectorAll("#grid .head .bankb").forEach((button, k) => button.classList.toggle("on", k === bank));
+}
+function restSoon() {
+  clearTimeout(rest);
+  rest = setTimeout(settled, REST_MS);
+}
+function followPages(el) {
+  if (el === pages) return;
+  pages = el;
+  placed = "";
+  const touch = (ev) => {
+    touched = ev.touches.length > 0;
+    if (ev.type === "touchmove") swiped = true;
+    restSoon();
+  };
+  for (const type of ["touchstart", "touchmove", "touchend", "touchcancel"]) el.addEventListener(type, touch, { passive: true });
+  const wheel = (ev) => {
+    if (ev.deltaX === 0 && !ev.shiftKey) return;
+    swiped = true;
+    restSoon();
+  };
+  el.addEventListener("wheel", wheel, { passive: true });
+  el.addEventListener("scroll", () => {
+    scrolled = performance.now();
+    if (swiped) highlight(bankInView(el));
+    restSoon();
+  });
+  el.addEventListener("scrollend", () => {
+    scrolled = -Infinity;
+    settled();
+  });
+  el.addEventListener("click", (ev) => pressedIn(el, ev.target), { capture: true });
+}
+function pressedIn(el, target) {
+  const page2 = target.closest(".page");
+  if (el !== pages || !page2 || !target.closest("button")) return;
+  swiped = false;
+  const bank = [...el.children].indexOf(page2);
+  if (bank !== bankOf(activeMe())) showBank(bank);
+}
+function settled() {
+  clearTimeout(rest);
+  if (!pages || touched) return;
+  const bySwipe = swiped && pages.clientWidth > 0;
+  swiped = false;
+  if (bySwipe) {
+    const bank = bankInView(pages);
+    if (bank !== bankOf(activeMe())) return showBank(bank);
+  }
+  redraw();
+}
+function syncPages() {
+  if (!pages) return;
+  if (pages.clientWidth === 0) {
+    placed = "";
+    return;
+  }
+  const me = activeMe();
+  const shown2 = bankOf(me);
+  const place = `${me.name} ${stride(pages)}`;
+  if (place !== placed) {
+    placed = place;
+    swiped = false;
+    pages.scrollLeft = shown2 * stride(pages);
+  }
+  highlight(swiped ? bankInView(pages) : shown2);
+  const slides = performance.now() - scrolled < REST_MS;
+  if (!touched && !swiped && !slides && bankInView(pages) !== shown2) pages.scrollTo({ left: shown2 * stride(pages), behavior: "smooth" });
+}
+addEventListener("resize", redraw);
+
+// src/ui/operate/grid.ts
+function selectPressed(id) {
+  if (selected() !== id) select(id);
+}
+function buttonTop(scene, row, number) {
+  const { frameRateCap: cap, renderScale: scale } = lookOf(scene);
+  const shownNumber = number === void 0 ? null : row === "pgm" ? `⌃${number}` : `${number}`;
+  return html2`<span class="num">
+    ${shownNumber}
+    ${scene.note ? html2`<span class="note" title=${scene.note}></span>` : null}
+    ${cap ? html2`<span class="capb">${cap.fps}/s${cap.blend ? " ⇢" : ""}</span>` : null}
+    ${scale ? html2`<span class="capb">${scale.div === 2 ? "½" : "¼"}</span>` : null}
+  </span>`;
+}
+function dskNow(dsk) {
+  const state2 = currentState();
+  return state2.mes[state2.activeMe]?.dsks[dsk];
+}
+function armDsk(dsk, scene) {
+  const now = dskNow(dsk);
+  return onDsk(dsk, { do: "arm", scene, armed: !(now?.tie && now.source === scene) });
+}
+function dskHalves(scene, row) {
+  const dsk = dskIndex(row);
+  const arm = (ev) => {
+    ev.stopPropagation();
+    send(armDsk(dsk, scene.id));
+    selectPressed(scene.id);
+  };
+  const go = (ev) => {
+    ev.stopPropagation();
+    send(onDsk(dsk, { do: "auto", onAir: !dskNow(dsk)?.onAir }));
+    selectPressed(scene.id);
+  };
+  return html2`<div class="halves"><span class="arm" onclick=${arm}></span><span class="go" onclick=${go}></span></div>`;
+}
+function sceneButton(scene, row, number) {
+  const thumb = scene.thumbnail && row === "pvw";
+  const press = () => {
+    if (isDskRow(row)) send(armDsk(dskIndex(row), scene.id));
+    else send(onActiveMe(row === "pgm" ? { do: "program", scene: scene.id } : { do: "cue", scene: scene.id }));
+    selectPressed(scene.id);
+  };
+  return html2`<button class=${classes("src", isDskRow(row) ? "key" : row, thumb && "thumb")} style=${thumb ? `background-image: url("${scene.thumbnail}");` : null}
+      title=${nameOf(scene.id)} data-id=${scene.id} data-row=${row} onclick=${press}>
+    ${buttonTop(scene, row, number)}
+    ${row !== "pgm" ? html2`<span class="label">${nameOf(scene.id)}</span>` : null}
+    <span class="ms"></span>
+    <div class="cost"><span></span></div>
+    ${isDskRow(row) ? dskHalves(scene, row) : null}
+  </button>`;
+}
+function bankButtons(me, banks, cols) {
+  return Array.from({ length: cols }, (_, k) => {
+    if (k >= BANKS) return html2`<div></div>`;
+    const name = bankName(me, k, banks[k]);
+    return html2`<button class=${classes("bankb", !name && "none")} title=${name} onclick=${() => showBank(k)}>
+      ${k + 1}${name ? html2`<small>${name}</small>` : null}
+    </button>`;
+  });
+}
+function selButtons(bank) {
+  const scenes = currentState().scenes;
+  return bank.map((i) => {
+    if (i === null) return html2`<div></div>`;
+    const id = scenes[i].id;
+    return html2`<button class="selb" title=${nameOf(id)} data-sel=${id} onclick=${() => select(selected() === id ? null : id)}>SEL</button>`;
+  });
+}
+function sceneOrder(me) {
+  return orderOf(me, banksOf(me)[bankOf(me)]);
+}
+function orderOf(me, bank) {
+  const scenes = currentState().scenes;
+  return bank.filter((i) => i !== null && visible(arrangement(), me, "pvw", scenes[i]));
+}
+function bankCells(me, bank) {
+  const shown2 = arrangement();
+  const scenes = currentState().scenes;
+  const rows = rowsOf(me);
+  const order = orderOf(me, bank);
+  const cells = selButtons(bank);
+  for (const row of rows) {
+    if (row === "pgm" && rows[0] !== "pgm") for (let k = 0; k < bank.length; k++) cells.push(html2`<div class="rowgap"></div>`);
+    for (const i of bank) {
+      if (i === null || !visible(shown2, me, row, scenes[i])) {
+        cells.push(html2`<div class="cell"><div class="empty"></div></div>`);
+        continue;
+      }
+      const n = order.indexOf(i) + 1;
+      const numbered = !isDskRow(row) && n > 0 && n <= 9;
+      cells.push(html2`<div class="cell">${sceneButton(scenes[i], row, numbered ? n : void 0)}</div>`);
+    }
+  }
+  return cells;
+}
+function buildGrid(me) {
+  const rows = rowsOf(me);
+  const banks = banksOf(me);
+  const cols = columnsOf(me);
+  byId("strip").style.setProperty("--cols", String(cols));
+  const tracks = ["42px"];
+  const labels = [html2`<div class="rl">BANK</div>`, html2`<div class="rule"></div>`, html2`<div class="rl sel">SEL</div>`];
+  for (const row of rows) {
+    if (row === "pgm" && rows[0] !== "pgm") {
+      labels.push(html2`<div class="rowgap"></div>`);
+      tracks.push("4px");
+    }
+    labels.push(html2`<div class="rl">${rowLabel(row)}</div>`);
+    tracks.push(isDskRow(row) ? "calc(48px * var(--rows, 1))" : "calc(76px * var(--rows, 1))");
+  }
+  const columnsStyle = { gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, minWidth: `${cols * 78 - 6}px` };
+  const head = html2`<div class="grid head" style=${columnsStyle}>${bankButtons(me, banks, cols)}<div class="rule all"></div></div>`;
+  const pages2 = html2`<div class="pages">${banks.map(
+    (bank) => html2`<div class="grid page" style=${{ ...columnsStyle, gridTemplateRows: tracks.join(" ") }}>${bankCells(me, bank)}</div>`
+  )}</div>`;
+  byId("labels").style.gridTemplateRows = ["34px", "5px", ...tracks].join(" ");
+  morphChildren(byId("labels"), labels);
+  morphChildren(byId("grid"), html2`<div class="gridwrap">${head}${pages2}</div>`);
+  followPages(byId("grid").querySelector(".pages"));
+}
+function dskTally(button, me, row, id) {
+  const dsk = me.dsks[dskIndex(row)];
+  const current = dsk?.source === id && (dsk.tie || dsk.onAir || dsk.level > 0);
+  const onAir2 = current && dsk.level > 0;
+  button.classList.toggle("on", current);
+  button.classList.toggle("air", onAir2);
+  button.classList.toggle("armed", current && dsk.tie);
+  const halves = button.querySelector(".halves");
+  if (!halves || !current) return;
+  const [secondary, primary] = halves.children;
+  secondary.textContent = dsk.tie ? "✕ disarm" : "off with take";
+  primary.textContent = onAir2 ? "OFF" : "TO PGM";
+  secondary.dataset.short = dsk.tie ? "✕" : "take";
+  primary.dataset.short = onAir2 ? "OFF" : "PGM";
+}
+function tally(state2, me) {
+  const mixing = me.transitionPosition != null;
+  const sceneOf = new Map(state2.scenes.map((scene) => [scene.id, scene]));
+  const periodMs = me.timing?.periodMs ?? 1e3 / 50;
+  for (const button of byId("grid").querySelectorAll(".src")) {
+    const row = button.dataset.row;
+    const id = button.dataset.id;
+    showCost(button, sceneOf.get(id), periodMs, lookById(id).frameRateCap);
+    if (row === "pgm") button.classList.toggle("on", id === me.program?.scene);
+    else if (row === "pvw") {
+      button.classList.toggle("on", id === me.preview?.scene);
+      button.classList.toggle("mixing", mixing);
+    } else dskTally(button, me, row, id);
+  }
+}
+
+// src/ui/operate/slots.ts
+var COLUMN_COUNTS = [8, 10, 12, 16];
+function saveSlots(me, slots, cols = columnsOf(me)) {
+  const now = arrangement();
+  const own = now.banks[me.name];
+  const all = slots.map((bank, k) => [...bank, ...(own?.slots?.[k] ?? []).slice(bank.length)]);
+  saveArrangement({ ...now, banks: { ...now.banks, [me.name]: { cols, slots: all, ...own?.names && { names: own.names } } } });
+}
+function setColumns(me, cols) {
+  saveSlots(me, slotIds(me), cols);
+}
+function scenesBeyond(me) {
+  const scenes = currentState().scenes;
+  const own = arrangement().banks[me.name]?.slots ?? [];
+  return own.flatMap((bank) => bank.slice(columnsOf(me))).filter((id) => id !== null && scenes.some((scene) => scene.id === id)).length;
+}
+function nameBank(me, n, name) {
+  const now = arrangement();
+  const own = now.banks[me.name] ?? { cols: 8 };
+  const names = Array.from({ length: BANKS }, (_, k) => k === n ? name : own.names?.[k] ?? "");
+  saveArrangement({ ...now, banks: { ...now.banks, [me.name]: { ...own, names } } });
+}
+function placed2(old, id, from2, to) {
+  const slots = old.map((bank2) => [...bank2]);
+  if (from2) slots[from2.bank][from2.column] = null;
+  if (!to) return slots;
+  const bank = slots[to.bank];
+  if (bank[to.column] !== null) {
+    let gap = from2?.bank === to.bank ? from2.column : bank.indexOf(null, to.column);
+    if (gap < 0) gap = bank.lastIndexOf(null, to.column);
+    if (gap < 0) {
+      const next = [...slots.slice(to.bank + 1), ...slots.slice(0, to.bank)].find((b) => b.includes(null));
+      if (!next) return null;
+      gap = bank.length - 1;
+      next[next.indexOf(null)] = bank[gap];
+    }
+    bank.splice(gap, 1);
+    bank.splice(to.column, 0, null);
+  }
+  bank[to.column] = id;
+  return slots;
+}
+function putScene(me, id, from2, to) {
+  const slots = placed2(slotIds(me), id, from2, to);
+  if (slots) saveSlots(me, slots);
+  else redraw();
+}
+function resetBanks(me) {
+  const now = arrangement();
+  const scenes = currentState().scenes;
+  const own = {};
+  for (const [row, ids] of Object.entries(now.buttons[me.name] ?? {})) own[row] = Object.fromEntries(Object.entries(ids).filter(([, on]) => on));
+  const buttons = { ...now.buttons, [me.name]: own };
+  for (const scene of scenes) {
+    if (rowsOf(me).some((row) => visible({ ...now, buttons }, me, row, scene))) continue;
+    for (const row of ["pvw", "pgm"]) (own[row] ??= {})[scene.id] = true;
+  }
+  const { slots: _dropped, ...rest2 } = now.banks[me.name] ?? {};
+  rest2.cols = COLUMN_COUNTS.find((n) => n >= columnsOf(me) && n * BANKS >= scenes.length) ?? 16;
+  saveArrangement({ ...now, buttons, banks: { ...now.banks, [me.name]: rest2 } });
+}
+var resetForgotten;
+function pressReset(me) {
+  clearTimeout(resetForgotten);
+  ui.resetAsked = !ui.resetAsked;
+  if (!ui.resetAsked) resetBanks(me);
+  else {
+    resetForgotten = setTimeout(() => {
+      ui.resetAsked = false;
+      redraw();
+    }, 4e3);
+  }
+  redraw();
+}
+
+// src/ui/operate/arrange-drag.ts
+var drag = null;
+function dragTile(ev, me, scene, from2) {
+  ev.preventDefault();
+  const dragged = ev.currentTarget;
+  const start2 = { x: ev.clientX, y: ev.clientY };
+  const startRect = dragged.getBoundingClientRect();
+  const box = byId("arrange");
+  const stock = box.querySelector(".stock");
+  const old = slotIds(me);
+  const places = [...box.querySelectorAll(".lrow .tile")].map((placeTile) => ({
+    tile: placeTile,
+    bank: Number(placeTile.dataset.l),
+    column: Number(placeTile.dataset.k),
+    rect: placeTile.getBoundingClientRect()
+  }));
+  const placeAt = (p) => places.find((place) => place.bank === p.bank && place.column === p.column);
+  const scrollTop = box.scrollTop;
+  const scrolled2 = () => box.scrollTop - scrollTop;
+  let ghost = null;
+  let hole = null;
+  let to;
+  drag = { id: scene.id };
+  const target = (pointer) => {
+    const y = pointer.clientY + scrolled2();
+    const first = places[0].rect;
+    const last = places.at(-1).rect;
+    if (y >= first.top - 8 && y <= last.bottom + 4 && pointer.clientX >= first.left - 8 && pointer.clientX <= last.right + 8) {
+      const distance = (place) => Math.hypot(pointer.clientX - (place.rect.left + place.rect.right) / 2, 3 * (y - (place.rect.top + place.rect.bottom) / 2));
+      const nearest = places.reduce((best, place) => distance(place) < distance(best) ? place : best);
+      return { bank: nearest.bank, column: nearest.column };
+    }
+    const below = stock.getBoundingClientRect();
+    const overStock = pointer.clientX >= below.left && pointer.clientX <= below.right && pointer.clientY >= below.top && pointer.clientY <= below.bottom;
+    return from2 && overStock ? null : void 0;
+  };
+  const preview = () => {
+    const now = to === void 0 ? old : placed2(old, scene.id, from2, to);
+    stock.classList.toggle("over", to === null);
+    hole.hidden = !to || !now;
+    if (to) {
+      const r = placeAt(to).rect;
+      Object.assign(hole.style, { left: r.left + "px", top: r.top - scrolled2() + "px", width: r.width + "px", height: r.height + "px" });
+    }
+    const free = [];
+    (now ?? old).forEach(
+      (bank, n) => bank.forEach((id, column) => {
+        const isTheDrop = to && now && n === to.bank && column === to.column;
+        if (id !== null && !isTheDrop) free.push({ id, bank: n, column });
+      })
+    );
+    const takeNearest = (id, p) => {
+      const distance = (q) => Math.abs(q.bank - p.bank) * 100 + Math.abs(q.column - p.column);
+      const candidates = free.filter((q) => q.id === id).sort((a, b) => distance(a) - distance(b));
+      if (!candidates.length) return null;
+      free.splice(free.indexOf(candidates[0]), 1);
+      return candidates[0];
+    };
+    for (const p of places) {
+      const id = old[p.bank][p.column];
+      if (id === null) continue;
+      if (from2 && p.bank === from2.bank && p.column === from2.column) {
+        p.tile.style.opacity = to === void 0 ? "" : "0";
+        continue;
+      }
+      const goesTo = takeNearest(id, p);
+      const r = goesTo && placeAt(goesTo).rect;
+      p.tile.style.transform = r ? `translate(${r.left - p.rect.left}px, ${r.top - p.rect.top}px)` : "";
+    }
+  };
+  const move = (pointer) => {
+    if (!ghost) {
+      if (Math.hypot(pointer.clientX - start2.x, pointer.clientY - start2.y) < 8) return;
+      ghost = dragged.cloneNode(true);
+      ghost.classList.add("ghost");
+      ghost.style.width = startRect.width + "px";
+      hole = html2`<div class="hole" hidden></div>`;
+      document.body.append(hole, ghost);
+      document.body.classList.add("dragging");
+    }
+    ghost.style.left = pointer.clientX - (start2.x - startRect.left) + "px";
+    ghost.style.top = pointer.clientY - (start2.y - startRect.top) + "px";
+    const now = target(pointer);
+    if (JSON.stringify(now) === JSON.stringify(to)) return;
+    to = now;
+    preview();
+  };
+  const end2 = (pointer) => {
+    document.removeEventListener("pointermove", move);
+    document.removeEventListener("pointerup", end2);
+    document.removeEventListener("pointercancel", end2);
+    document.body.classList.remove("dragging");
+    stock.classList.remove("over");
+    drag = null;
+    ui.viewFrom = "";
+    if (!ghost) {
+      if (pointer.type === "pointerup") select(scene.id);
+      else redraw();
+      return;
+    }
+    ghost.remove();
+    hole.remove();
+    if (pointer.type === "pointerup" && to !== void 0) putScene(me, scene.id, from2, to);
+    else redraw();
+  };
+  document.addEventListener("pointermove", move);
+  document.addEventListener("pointerup", end2);
+  document.addEventListener("pointercancel", end2);
+}
+
+// src/ui/operate/arrange.ts
+function tools(me) {
+  const cols = columnsOf(me);
+  const beyond = scenesBeyond(me);
+  let note = "";
+  if (beyond) note = `${beyond} ${beyond === 1 ? "patch" : "patches"} further right not shown: more columns bring them back`;
+  else if (cols > 8) note = "the APC has the first 8 (blue line)";
+  const picked = currentState().scenes.find((scene) => scene.id === selected());
+  return html2`<div class="tools">
+    <span>banks of <b>${me.name}</b></span>
+    <span>columns</span>
+    <div class="mseg">${COLUMN_COUNTS.map((n) => html2`<button class=${n === cols ? "on" : null} onclick=${() => setColumns(me, n)}>${n}</button>`)}</div>
+    <span>${note}</span>
+    ${picked ? html2`<div class="rowsof"><b>${nameOf(picked.id)}</b>${rowButtons(me, picked)}</div>` : null}
+  </div>`;
+}
+function rowsBadge(me, scene) {
+  const shown2 = arrangement();
+  const on = ["pvw", ...rowsOf(me).filter(isDskRow)].filter((row) => visible(shown2, me, row, scene));
+  if (on.length === 1 && on[0] === "pvw") return "";
+  if (!on.length) return "off";
+  return on.map((row) => row === "pvw" ? "PGM" : "K" + row.slice(3)).join(" ");
+}
+function tile(me, scene, at, extra = false) {
+  const badge = rowsBadge(me, scene);
+  const picture = scene.thumbnail ? `background-image: url("${scene.thumbnail}");` : null;
+  return html2`<div class=${classes("tile", scene.id === selected() && "sel", extra)} style=${picture} data-id=${scene.id} title=${nameOf(scene.id)}
+      data-l=${at?.bank ?? null} data-k=${at?.column ?? null} onpointerdown=${(ev) => dragTile(ev, me, scene, at)}>
+    <span>${nameOf(scene.id)}</span>
+    ${badge ? html2`<i class=${badge === "off" ? "off" : null}>${badge}</i>` : null}
+  </div>`;
+}
+function freePlace(me, at, extra) {
+  const put = () => {
+    const id = selected();
+    if (id) putScene(me, id, null, at);
+  };
+  return html2`<div class=${classes("tile free", extra)} data-l=${at.bank} data-k=${at.column} onclick=${put}></div>`;
+}
+function bankRow(me, bank, n) {
+  const scenes = currentState().scenes;
+  const cols = columnsOf(me);
+  const name = nameField("bname", arrangement().banks[me.name]?.names?.[n] ?? "", groupsOf(bank) || "name", (v) => nameBank(me, n, v));
+  const places = bank.map((i, column) => {
+    const at = { bank: n, column };
+    const apcEnd = column === 7 && cols > 8 && "apcend";
+    return i !== null ? tile(me, scenes[i], at, apcEnd) : freePlace(me, at, apcEnd);
+  });
+  return html2`<div class="lrow" style=${{ gridTemplateColumns: `34px minmax(90px, 1.4fr) repeat(${cols}, minmax(0, 1fr))` }}>
+    <button class=${n === bankOf(me) ? "on" : null} title="show this bank" onclick=${() => showBank(n)}>${n + 1}</button>
+    ${name}
+    ${places}
+  </div>`;
+}
+function gallery(me, inBanks) {
+  const { scenes, groups } = currentState();
+  const stock = (groups ?? []).flatMap((group, g) => {
+    const inGroup = columns(g);
+    if (!inGroup.length) return [];
+    return [html2`<h5>${group.name}</h5>`, ...inGroup.map((i) => tile(me, scenes[i], null, inBanks.has(i) && "placed"))];
+  });
+  const reset = ui.resetAsked ? html2`<button class="resetall sure" onclick=${() => pressReset(me)}>REALLY RESET?<small>the banks of ${me.name} are arranged anew, group by group</small></button>` : html2`<button class="resetall" onclick=${() => pressReset(me)}>RESET<small>put ALL patches into the banks</small></button>`;
+  return html2`<div class="gallery"><div class="stock">${stock}</div>${reset}</div>`;
+}
+function buildArrange(me) {
+  const banks = banksOf(me);
+  const rows = banks.map((bank, n) => bankRow(me, bank, n));
+  morphChildren(byId("arrange"), [tools(me), ...rows, gallery(me, new Set(banks.flat()))]);
+}
+
 // src/ui/operate/editing.ts
 var editing = null;
 function stopEditing() {
@@ -2269,12 +2807,11 @@ function setParam(id, name, value) {
 }
 
 // src/ui/operate/flyout.ts
-var flyoutButton = null;
 function openFlyout(panel, anchor) {
-  const again = !panel.hidden && flyoutButton === anchor;
+  const again = !panel.hidden && ui.flyoutButton === anchor;
   closeFlyout();
   if (again) return false;
-  flyoutButton = anchor;
+  ui.flyoutButton = anchor;
   panel.hidden = false;
   const at = anchor.getBoundingClientRect();
   const width = panel.offsetWidth;
@@ -2294,13 +2831,13 @@ function placeFlyout(panel, at) {
 }
 function closeFlyout() {
   for (const panel of document.querySelectorAll(".fly")) panel.hidden = true;
-  flyoutButton = null;
+  ui.flyoutButton = null;
 }
 document.addEventListener(
   "pointerdown",
   (ev) => {
     const target = ev.target;
-    if (flyoutButton && !target.closest(".fly") && !flyoutButton.contains(target)) closeFlyout();
+    if (ui.flyoutButton && !target.closest(".fly") && !ui.flyoutButton.contains(target)) closeFlyout();
   },
   true
 );
@@ -2390,10 +2927,10 @@ function animationEditor(id, param, at) {
     return html2`<button class=${v === value ? "on" : null} onclick=${choose}>${text}</button>`;
   })}</div>`;
   const setMode = (mode) => {
-    const kept = animation ? { from: animation.from, to: animation.to, soft: !!animation.soft } : { ...startingEnds(id, param), soft: false };
+    const kept2 = animation ? { from: animation.from, to: animation.to, soft: !!animation.soft } : { ...startingEnds(id, param), soft: false };
     if (mode === "fixed") animation = null;
-    else if (mode === "beat") animation = { mode, curve: isColor ? "randomColor" : "sine", beats: isColor ? 1 : 4, ...kept };
-    else animation = { mode: "audio", band: "bass", each: isColor ? "randomColor" : "level", ...kept };
+    else if (mode === "beat") animation = { mode, curve: isColor ? "randomColor" : "sine", beats: isColor ? 1 : 4, ...kept2 };
+    else animation = { mode: "audio", band: "bass", each: isColor ? "randomColor" : "level", ...kept2 };
   };
   const beatChoices = (f) => {
     const curves = CURVES.map(([v, t]) => [v, v === "random" && isColor ? "random between" : t]);
@@ -2715,7 +3252,6 @@ function control(scene, param) {
 
 // src/ui/operate/settings.ts
 var CAPS = [0, 30, 15, 10, 5, 2, 1];
-var settingsOpen = false;
 function setField(scene, field, value) {
   const look = { ...lookOf(scene) };
   if (value === void 0) delete look[field];
@@ -2740,7 +3276,7 @@ function settings(scene, edit) {
   const cap = look.frameRateCap;
   const scale = look.renderScale;
   const toggle = () => {
-    settingsOpen = !settingsOpen;
+    ui.settingsOpen = !ui.settingsOpen;
     redraw();
   };
   const me = currentState().mes[currentState().activeMe];
@@ -2753,7 +3289,7 @@ function settings(scene, edit) {
   const setResolution = (div) => setField(scene, "renderScale", div > 1 ? { div, dither: scale?.dither ?? false } : void 0);
   const ditherHint = "a fine noise, so soft gradients show no steps";
   return html2`<div class=${edit ? "sets panel" : "sets"}>
-    ${edit ? null : html2`<button class=${classes("gearb", settingsOpen && "on")} title="change its name, the rows it is on, restart on take, frame rate, resolution" onclick=${toggle}>⚙</button>`}
+    ${edit ? null : html2`<button class=${classes("gearb", ui.settingsOpen && "on")} title="change its name, the rows it is on, restart on take, frame rate, resolution" onclick=${toggle}>⚙</button>`}
     ${edit ? html2`<label>name${nameField("pname", look.name ?? "", scene.name, (name) => rename(scene, name))}</label>` : null}
     ${edit ? html2`<span>on ${me.name} as${rowButtons(me, scene)}</span>` : null}
     ${choice(edit, "on take", [[true, "restart"], [false, "keep running"]], restarts, setRestart, restartHint)}
@@ -2767,47 +3303,6 @@ function settings(scene, edit) {
 // src/ui/operate/strip.ts
 var PRESET_SLOTS = 14;
 var HOLD_MS = 600;
-function remembered() {
-  try {
-    return localStorage.getItem("cn-sel");
-  } catch {
-    return null;
-  }
-}
-var selected = remembered();
-var builtFrom2 = "";
-var showsSel;
-var selSentAt = 0;
-function select(id) {
-  showsSel = id;
-  selSentAt = Date.now();
-  send({ do: "select", scene: id });
-  keepSelected(id);
-  redraw();
-}
-function syncSelected(s) {
-  const now = s.selected ?? null;
-  if (showsSel === void 0) {
-    showsSel = now;
-    if (now === null && selected) {
-      showsSel = selected;
-      send({ do: "select", scene: selected });
-    } else if (now !== selected) keepSelected(now);
-    return;
-  }
-  if (now === showsSel || Date.now() - selSentAt < 500) return;
-  showsSel = now;
-  keepSelected(now);
-}
-function keepSelected(id) {
-  selected = id;
-  try {
-    if (id) localStorage.setItem("cn-sel", id);
-    else localStorage.removeItem("cn-sel");
-  } catch {
-  }
-  builtFrom2 = "";
-}
 function presetSlot(scene, slot) {
   let holdTimer = null;
   let stored = false;
@@ -2853,7 +3348,7 @@ function stripHead(scene) {
     </div>
     <div class="slots">${slots}<button class="reset" title="the patch's own values, nothing follows the beat" onclick=${reset}>reset</button></div>
     ${scene.edit ? html2`<a class="sbtn" href=${scene.edit} target="_blank">edit ↗</a>` : null}
-    ${settingsOpen ? settings(scene, true) : null}
+    ${ui.settingsOpen ? settings(scene, true) : null}
   </div>`;
 }
 function noControls(scene) {
@@ -2872,24 +3367,24 @@ function buildStrip(box, scene) {
 }
 function builtFromOf(s, scene) {
   const animations = (scene.params ?? []).map((param) => animationText(scene.controls.animations?.[param.name]));
-  const own = [scene.id, lookOf(scene), settingsOpen, restartOf(scene), arrangement().buttons, s.activeMe];
+  const own = [scene.id, lookOf(scene), ui.settingsOpen, restartOf(scene), arrangement().buttons, s.activeMe];
   const controls = [scene.params, scene.paramsKnown, scene.images ?? null, s.mes[s.activeMe]?.size ?? ""];
   return JSON.stringify([animations, own, controls]);
 }
 function renderStrip(s) {
   const box = byId("strip");
-  const scene = s.scenes.find((x) => x.id === selected);
-  for (const b of byId("grid").querySelectorAll(".selb")) b.classList.toggle("on", b.dataset.sel === selected);
+  const scene = s.scenes.find((x) => x.id === selected());
+  for (const b of byId("grid").querySelectorAll(".selb")) b.classList.toggle("on", b.dataset.sel === scene?.id);
   if (!scene) {
     box.hidden = true;
-    builtFrom2 = "";
+    ui.stripFrom = "";
     if (!byId("flyanimation").hidden) closeFlyout();
     return;
   }
   box.hidden = false;
   const from2 = builtFromOf(s, scene);
-  if (from2 !== builtFrom2) {
-    builtFrom2 = from2;
+  if (from2 !== ui.stripFrom) {
+    ui.stripFrom = from2;
     buildStrip(box, scene);
   }
   const cost = box.querySelector(".scost");
@@ -2900,502 +3395,6 @@ function renderStrip(s) {
     c.sync(scene.animationValues?.[param.name] ?? scene.controls.values?.[param.name] ?? param.default, scene.hues?.[param.name]);
   }
   box.querySelectorAll(".slots .slot").forEach((b, k) => b.classList.toggle("full", !!scene.controls.presets?.[k + 1]));
-}
-
-// src/ui/operate/pages.ts
-var REST_MS = 150;
-var pages = null;
-var builtFor = "";
-var scrolled = -Infinity;
-var rest;
-var touched = false;
-var swiped = false;
-function swiping() {
-  return swiped;
-}
-function activeMe() {
-  const state2 = currentState();
-  return state2.mes[state2.activeMe];
-}
-function stride(el) {
-  const [first, second] = el.children;
-  return Math.max(1, second.offsetLeft - first.offsetLeft);
-}
-function bankInView(el) {
-  const at = Math.floor((el.scrollLeft + el.clientWidth / 2) / stride(el));
-  return Math.min(el.children.length - 1, Math.max(0, at));
-}
-function highlight(bank) {
-  document.querySelectorAll("#grid .head .bankb").forEach((button, k) => button.classList.toggle("on", k === bank));
-}
-function restSoon() {
-  clearTimeout(rest);
-  rest = setTimeout(settled, REST_MS);
-}
-function builtPages(el, me, shown) {
-  clearTimeout(rest);
-  pages = el;
-  builtFor = me;
-  scrolled = -Infinity;
-  touched = swiped = false;
-  el.scrollLeft = shown * stride(el);
-  const touch = (ev) => {
-    touched = ev.touches.length > 0;
-    if (ev.type === "touchmove") swiped = true;
-    restSoon();
-  };
-  for (const type of ["touchstart", "touchmove", "touchend", "touchcancel"]) el.addEventListener(type, touch, { passive: true });
-  const wheel = (ev) => {
-    if (ev.deltaX === 0 && !ev.shiftKey) return;
-    swiped = true;
-    restSoon();
-  };
-  el.addEventListener("wheel", wheel, { passive: true });
-  el.addEventListener("scroll", () => {
-    scrolled = performance.now();
-    if (swiped) highlight(bankInView(el));
-    restSoon();
-  });
-  el.addEventListener("scrollend", () => {
-    scrolled = -Infinity;
-    settled();
-  });
-  el.addEventListener("click", (ev) => pressedIn(el, ev.target), { capture: true });
-}
-function pressedIn(el, target) {
-  const page2 = target.closest(".page");
-  if (el !== pages || !page2 || !target.closest("button") || builtFor !== activeMe().name) return;
-  swiped = false;
-  const bank = [...el.children].indexOf(page2);
-  if (bank !== bankOf(activeMe())) showBank(bank);
-}
-function settled() {
-  clearTimeout(rest);
-  if (!pages || touched) return;
-  const bySwipe = swiped && pages.clientWidth > 0;
-  swiped = false;
-  if (bySwipe && builtFor === activeMe().name) {
-    const bank = bankInView(pages);
-    if (bank !== bankOf(activeMe())) return showBank(bank);
-  }
-  redraw();
-}
-function syncPages() {
-  if (!pages || touched || swiped || builtFor !== activeMe().name) return;
-  const shown = bankOf(activeMe());
-  highlight(shown);
-  const slides = performance.now() - scrolled < REST_MS;
-  if (!slides && bankInView(pages) !== shown) pages.scrollTo({ left: shown * stride(pages), behavior: "smooth" });
-}
-addEventListener("resize", () => {
-  if (pages && pages.clientWidth > 0 && !touched && !swiped) pages.scrollLeft = bankOf(activeMe()) * stride(pages);
-});
-
-// src/ui/operate/grid.ts
-function selectPressed(id) {
-  if (selected !== id) select(id);
-}
-function buttonTop(scene, row, number) {
-  const { frameRateCap: cap, renderScale: scale } = lookOf(scene);
-  const shownNumber = number === void 0 ? null : row === "pgm" ? `⌃${number}` : `${number}`;
-  return html2`<span class="num">
-    ${shownNumber}
-    ${scene.note ? html2`<span class="note" title=${scene.note}></span>` : null}
-    ${cap ? html2`<span class="capb">${cap.fps}/s${cap.blend ? " ⇢" : ""}</span>` : null}
-    ${scale ? html2`<span class="capb">${scale.div === 2 ? "½" : "¼"}</span>` : null}
-  </span>`;
-}
-function dskNow(dsk) {
-  const state2 = currentState();
-  return state2.mes[state2.activeMe]?.dsks[dsk];
-}
-function armDsk(dsk, scene) {
-  const now = dskNow(dsk);
-  return onDsk(dsk, { do: "arm", scene, armed: !(now?.tie && now.source === scene) });
-}
-function dskHalves(scene, row) {
-  const dsk = dskIndex(row);
-  const arm = (ev) => {
-    ev.stopPropagation();
-    send(armDsk(dsk, scene.id));
-    selectPressed(scene.id);
-  };
-  const go = (ev) => {
-    ev.stopPropagation();
-    send(onDsk(dsk, { do: "auto", onAir: !dskNow(dsk)?.onAir }));
-    selectPressed(scene.id);
-  };
-  return html2`<div class="halves"><span class="arm" onclick=${arm}></span><span class="go" onclick=${go}></span></div>`;
-}
-function sceneButton(scene, row, number) {
-  const thumb = scene.thumbnail && row === "pvw";
-  const press = () => {
-    if (isDskRow(row)) send(armDsk(dskIndex(row), scene.id));
-    else send(onActiveMe(row === "pgm" ? { do: "program", scene: scene.id } : { do: "cue", scene: scene.id }));
-    selectPressed(scene.id);
-  };
-  return html2`<button class=${classes("src", isDskRow(row) ? "key" : row, thumb && "thumb")} style=${thumb ? `background-image: url("${scene.thumbnail}");` : null}
-      title=${nameOf(scene.id)} data-id=${scene.id} data-row=${row} onclick=${press}>
-    ${buttonTop(scene, row, number)}
-    ${row !== "pgm" ? html2`<span class="label">${nameOf(scene.id)}</span>` : null}
-    <span class="ms"></span>
-    <div class="cost"><span></span></div>
-    ${isDskRow(row) && !arranging ? dskHalves(scene, row) : null}
-  </button>`;
-}
-function bankButtons(me, banks, cols) {
-  const shown = bankOf(me);
-  return Array.from({ length: cols }, (_, k) => {
-    if (k >= BANKS) return html2`<div></div>`;
-    const name = bankName(me, k, banks[k]);
-    return html2`<button class=${classes("bankb", k === shown && "on", !name && "none")} title=${name} onclick=${() => showBank(k)}>
-      ${k + 1}${name ? html2`<small>${name}</small>` : null}
-    </button>`;
-  });
-}
-function selButtons(bank) {
-  const scenes = currentState().scenes;
-  return bank.map((i) => {
-    if (i === null) return html2`<div></div>`;
-    const id = scenes[i].id;
-    return html2`<button class="selb" title=${nameOf(id)} data-sel=${id} onclick=${() => select(selected === id ? null : id)}>SEL</button>`;
-  });
-}
-function sceneOrder(me) {
-  return orderOf(me, banksOf(me)[bankOf(me)]);
-}
-function orderOf(me, bank) {
-  const scenes = currentState().scenes;
-  return bank.filter((i) => i !== null && visible(arrangement(), me, "pvw", scenes[i]));
-}
-function bankCells(me, bank) {
-  const shown = arrangement();
-  const scenes = currentState().scenes;
-  const rows2 = rowsOf(me);
-  const order = orderOf(me, bank);
-  const cells = selButtons(bank);
-  for (const row of rows2) {
-    if (row === "pgm" && rows2[0] !== "pgm") for (let k = 0; k < bank.length; k++) cells.push(html2`<div class="rowgap"></div>`);
-    for (const i of bank) {
-      if (i === null || !visible(shown, me, row, scenes[i])) {
-        cells.push(html2`<div class="cell"><div class="empty"></div></div>`);
-        continue;
-      }
-      const n = order.indexOf(i) + 1;
-      const numbered = !isDskRow(row) && n > 0 && n <= 9;
-      cells.push(html2`<div class="cell">${sceneButton(scenes[i], row, numbered ? n : void 0)}</div>`);
-    }
-  }
-  return cells;
-}
-function buildGrid(me) {
-  const rows2 = rowsOf(me);
-  const banks = banksOf(me);
-  const cols = columnsOf(me);
-  byId("strip").style.setProperty("--cols", String(cols));
-  const tracks = ["42px"];
-  const labels = [html2`<div class="rl">BANK</div>`, html2`<div class="rule"></div>`, html2`<div class="rl sel">SEL</div>`];
-  for (const row of rows2) {
-    if (row === "pgm" && rows2[0] !== "pgm") {
-      labels.push(html2`<div class="rowgap"></div>`);
-      tracks.push("4px");
-    }
-    labels.push(html2`<div class="rl">${rowLabel(row)}</div>`);
-    tracks.push(isDskRow(row) ? "calc(48px * var(--rows, 1))" : "calc(76px * var(--rows, 1))");
-  }
-  const columnsStyle = { gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, minWidth: `${cols * 78 - 6}px` };
-  const head = html2`<div class="grid head" style=${columnsStyle}>${bankButtons(me, banks, cols)}<div class="rule all"></div></div>`;
-  const pages2 = html2`<div class="pages">${banks.map(
-    (bank) => html2`<div class="grid page" style=${{ ...columnsStyle, gridTemplateRows: tracks.join(" ") }}>${bankCells(me, bank)}</div>`
-  )}</div>`;
-  byId("labels").style.gridTemplateRows = ["34px", "5px", ...tracks].join(" ");
-  byId("labels").replaceChildren(...labels);
-  byId("grid").replaceChildren(html2`<div class="gridwrap">${head}${pages2}</div>`);
-  builtPages(pages2, me.name, bankOf(me));
-}
-function dskTally(button, me, row, id) {
-  const dsk = me.dsks[dskIndex(row)];
-  const current = dsk?.source === id && (dsk.tie || dsk.onAir || dsk.level > 0);
-  const onAir2 = current && dsk.level > 0;
-  button.classList.toggle("on", current);
-  button.classList.toggle("air", onAir2);
-  button.classList.toggle("armed", current && dsk.tie);
-  const halves = button.querySelector(".halves");
-  if (!halves || !current) return;
-  const [secondary, primary] = halves.children;
-  secondary.textContent = dsk.tie ? "✕ disarm" : "off with take";
-  primary.textContent = onAir2 ? "OFF" : "TO PGM";
-  secondary.dataset.short = dsk.tie ? "✕" : "take";
-  primary.dataset.short = onAir2 ? "OFF" : "PGM";
-}
-function tally(state2, me) {
-  const mixing = me.transitionPosition != null;
-  const sceneOf = new Map(state2.scenes.map((scene) => [scene.id, scene]));
-  const periodMs = me.timing?.periodMs ?? 1e3 / 50;
-  for (const button of byId("grid").querySelectorAll(".src")) {
-    const row = button.dataset.row;
-    const id = button.dataset.id;
-    showCost(button, sceneOf.get(id), periodMs, lookById(id).frameRateCap);
-    if (row === "pgm") button.classList.toggle("on", id === me.program?.scene);
-    else if (row === "pvw") {
-      button.classList.toggle("on", id === me.preview?.scene);
-      button.classList.toggle("mixing", mixing);
-    } else dskTally(button, me, row, id);
-  }
-}
-
-// src/ui/operate/slots.ts
-var COLUMN_COUNTS = [8, 10, 12, 16];
-var resetAsked = false;
-function saveSlots(me, slots, cols = columnsOf(me)) {
-  const now = arrangement();
-  const own = now.banks[me.name];
-  const all = slots.map((bank, k) => [...bank, ...(own?.slots?.[k] ?? []).slice(bank.length)]);
-  saveArrangement({ ...now, banks: { ...now.banks, [me.name]: { cols, slots: all, ...own?.names && { names: own.names } } } });
-}
-function setColumns(me, cols) {
-  saveSlots(me, slotIds(me), cols);
-}
-function scenesBeyond(me) {
-  const scenes = currentState().scenes;
-  const own = arrangement().banks[me.name]?.slots ?? [];
-  return own.flatMap((bank) => bank.slice(columnsOf(me))).filter((id) => id !== null && scenes.some((scene) => scene.id === id)).length;
-}
-function nameBank(me, n, name) {
-  const now = arrangement();
-  const own = now.banks[me.name] ?? { cols: 8 };
-  const names = Array.from({ length: BANKS }, (_, k) => k === n ? name : own.names?.[k] ?? "");
-  saveArrangement({ ...now, banks: { ...now.banks, [me.name]: { ...own, names } } });
-}
-function placed(old, id, from2, to) {
-  const slots = old.map((bank2) => [...bank2]);
-  if (from2) slots[from2.bank][from2.column] = null;
-  if (!to) return slots;
-  const bank = slots[to.bank];
-  if (bank[to.column] !== null) {
-    let gap = from2?.bank === to.bank ? from2.column : bank.indexOf(null, to.column);
-    if (gap < 0) gap = bank.lastIndexOf(null, to.column);
-    if (gap < 0) {
-      const next = [...slots.slice(to.bank + 1), ...slots.slice(0, to.bank)].find((b) => b.includes(null));
-      if (!next) return null;
-      gap = bank.length - 1;
-      next[next.indexOf(null)] = bank[gap];
-    }
-    bank.splice(gap, 1);
-    bank.splice(to.column, 0, null);
-  }
-  bank[to.column] = id;
-  return slots;
-}
-function putScene(me, id, from2, to) {
-  const slots = placed(slotIds(me), id, from2, to);
-  if (slots) saveSlots(me, slots);
-  else redraw();
-}
-function resetBanks(me) {
-  const now = arrangement();
-  const scenes = currentState().scenes;
-  const own = {};
-  for (const [row, ids] of Object.entries(now.buttons[me.name] ?? {})) own[row] = Object.fromEntries(Object.entries(ids).filter(([, on]) => on));
-  const buttons = { ...now.buttons, [me.name]: own };
-  for (const scene of scenes) {
-    if (rowsOf(me).some((row) => visible({ ...now, buttons }, me, row, scene))) continue;
-    for (const row of ["pvw", "pgm"]) (own[row] ??= {})[scene.id] = true;
-  }
-  const { slots: _dropped, ...rest2 } = now.banks[me.name] ?? {};
-  rest2.cols = COLUMN_COUNTS.find((n) => n >= columnsOf(me) && n * BANKS >= scenes.length) ?? 16;
-  saveArrangement({ ...now, buttons, banks: { ...now.banks, [me.name]: rest2 } });
-}
-function pressReset(me) {
-  if (resetAsked) {
-    resetBanks(me);
-    return;
-  }
-  resetAsked = true;
-  buildArrange(me);
-  setTimeout(() => {
-    resetAsked = false;
-    if (!byId("arrange").hidden) buildArrange(me);
-  }, 4e3);
-}
-
-// src/ui/operate/arrange-drag.ts
-var drag = null;
-function dragTile(ev, me, scene, from2) {
-  ev.preventDefault();
-  const dragged = ev.currentTarget;
-  const start2 = { x: ev.clientX, y: ev.clientY };
-  const startRect = dragged.getBoundingClientRect();
-  const box = byId("arrange");
-  const stock = box.querySelector(".stock");
-  const old = slotIds(me);
-  const places = [...box.querySelectorAll(".lrow .tile")].map((placeTile) => ({
-    tile: placeTile,
-    bank: Number(placeTile.dataset.l),
-    column: Number(placeTile.dataset.k),
-    rect: placeTile.getBoundingClientRect()
-  }));
-  const placeAt = (p) => places.find((place) => place.bank === p.bank && place.column === p.column);
-  const scrollTop = box.scrollTop;
-  const scrolled2 = () => box.scrollTop - scrollTop;
-  let ghost = null;
-  let hole = null;
-  let to;
-  drag = { id: scene.id };
-  const target = (pointer) => {
-    const y = pointer.clientY + scrolled2();
-    const first = places[0].rect;
-    const last = places.at(-1).rect;
-    if (y >= first.top - 8 && y <= last.bottom + 4 && pointer.clientX >= first.left - 8 && pointer.clientX <= last.right + 8) {
-      const distance = (place) => Math.hypot(pointer.clientX - (place.rect.left + place.rect.right) / 2, 3 * (y - (place.rect.top + place.rect.bottom) / 2));
-      const nearest = places.reduce((best, place) => distance(place) < distance(best) ? place : best);
-      return { bank: nearest.bank, column: nearest.column };
-    }
-    const below = stock.getBoundingClientRect();
-    const overStock = pointer.clientX >= below.left && pointer.clientX <= below.right && pointer.clientY >= below.top && pointer.clientY <= below.bottom;
-    return from2 && overStock ? null : void 0;
-  };
-  const preview = () => {
-    const now = to === void 0 ? old : placed(old, scene.id, from2, to);
-    stock.classList.toggle("over", to === null);
-    hole.hidden = !to || !now;
-    if (to) {
-      const r = placeAt(to).rect;
-      Object.assign(hole.style, { left: r.left + "px", top: r.top - scrolled2() + "px", width: r.width + "px", height: r.height + "px" });
-    }
-    const free = [];
-    (now ?? old).forEach(
-      (bank, n) => bank.forEach((id, column) => {
-        const isTheDrop = to && now && n === to.bank && column === to.column;
-        if (id !== null && !isTheDrop) free.push({ id, bank: n, column });
-      })
-    );
-    const takeNearest = (id, p) => {
-      const distance = (q) => Math.abs(q.bank - p.bank) * 100 + Math.abs(q.column - p.column);
-      const candidates = free.filter((q) => q.id === id).sort((a, b) => distance(a) - distance(b));
-      if (!candidates.length) return null;
-      free.splice(free.indexOf(candidates[0]), 1);
-      return candidates[0];
-    };
-    for (const p of places) {
-      const id = old[p.bank][p.column];
-      if (id === null) continue;
-      if (from2 && p.bank === from2.bank && p.column === from2.column) {
-        p.tile.style.opacity = to === void 0 ? "" : "0";
-        continue;
-      }
-      const goesTo = takeNearest(id, p);
-      const r = goesTo && placeAt(goesTo).rect;
-      p.tile.style.transform = r ? `translate(${r.left - p.rect.left}px, ${r.top - p.rect.top}px)` : "";
-    }
-  };
-  const move = (pointer) => {
-    if (!ghost) {
-      if (Math.hypot(pointer.clientX - start2.x, pointer.clientY - start2.y) < 8) return;
-      ghost = dragged.cloneNode(true);
-      ghost.classList.add("ghost");
-      ghost.style.width = startRect.width + "px";
-      hole = html2`<div class="hole" hidden></div>`;
-      document.body.append(hole, ghost);
-      document.body.classList.add("dragging");
-    }
-    ghost.style.left = pointer.clientX - (start2.x - startRect.left) + "px";
-    ghost.style.top = pointer.clientY - (start2.y - startRect.top) + "px";
-    const now = target(pointer);
-    if (JSON.stringify(now) === JSON.stringify(to)) return;
-    to = now;
-    preview();
-  };
-  const end2 = (pointer) => {
-    document.removeEventListener("pointermove", move);
-    document.removeEventListener("pointerup", end2);
-    document.removeEventListener("pointercancel", end2);
-    document.body.classList.remove("dragging");
-    stock.classList.remove("over");
-    drag = null;
-    rebuild();
-    if (!ghost) {
-      if (pointer.type === "pointerup") select(scene.id);
-      else redraw();
-      return;
-    }
-    ghost.remove();
-    hole.remove();
-    if (pointer.type === "pointerup" && to !== void 0) putScene(me, scene.id, from2, to);
-    else redraw();
-  };
-  document.addEventListener("pointermove", move);
-  document.addEventListener("pointerup", end2);
-  document.addEventListener("pointercancel", end2);
-}
-
-// src/ui/operate/arrange.ts
-function tools(me) {
-  const cols = columnsOf(me);
-  const beyond = scenesBeyond(me);
-  let note = "";
-  if (beyond) note = `${beyond} ${beyond === 1 ? "patch" : "patches"} further right not shown: more columns bring them back`;
-  else if (cols > 8) note = "the APC has the first 8 (blue line)";
-  const picked = currentState().scenes.find((scene) => scene.id === selected);
-  return html2`<div class="tools">
-    <span>banks of <b>${me.name}</b></span>
-    <span>columns</span>
-    <div class="mseg">${COLUMN_COUNTS.map((n) => html2`<button class=${n === cols ? "on" : null} onclick=${() => setColumns(me, n)}>${n}</button>`)}</div>
-    <span>${note}</span>
-    ${picked ? html2`<div class="rowsof"><b>${nameOf(picked.id)}</b>${rowButtons(me, picked)}</div>` : null}
-  </div>`;
-}
-function rowsBadge(me, scene) {
-  const shown = arrangement();
-  const on = ["pvw", ...rowsOf(me).filter(isDskRow)].filter((row) => visible(shown, me, row, scene));
-  if (on.length === 1 && on[0] === "pvw") return "";
-  if (!on.length) return "off";
-  return on.map((row) => row === "pvw" ? "PGM" : "K" + row.slice(3)).join(" ");
-}
-function tile(me, scene, at, extra = false) {
-  const badge = rowsBadge(me, scene);
-  const picture = scene.thumbnail ? `background-image: url("${scene.thumbnail}");` : null;
-  return html2`<div class=${classes("tile", scene.id === selected && "sel", extra)} style=${picture} data-id=${scene.id} title=${nameOf(scene.id)}
-      data-l=${at?.bank ?? null} data-k=${at?.column ?? null} onpointerdown=${(ev) => dragTile(ev, me, scene, at)}>
-    <span>${nameOf(scene.id)}</span>
-    ${badge ? html2`<i class=${badge === "off" ? "off" : null}>${badge}</i>` : null}
-  </div>`;
-}
-function freePlace(me, at, extra) {
-  const put = () => {
-    if (selected) putScene(me, selected, null, at);
-  };
-  return html2`<div class=${classes("tile free", extra)} data-l=${at.bank} data-k=${at.column} onclick=${put}></div>`;
-}
-function bankRow(me, bank, n) {
-  const scenes = currentState().scenes;
-  const cols = columnsOf(me);
-  const name = nameField("bname", arrangement().banks[me.name]?.names?.[n] ?? "", groupsOf(bank) || "name", (v) => nameBank(me, n, v));
-  const places = bank.map((i, column) => {
-    const at = { bank: n, column };
-    const apcEnd = column === 7 && cols > 8 && "apcend";
-    return i !== null ? tile(me, scenes[i], at, apcEnd) : freePlace(me, at, apcEnd);
-  });
-  return html2`<div class="lrow" style=${{ gridTemplateColumns: `34px minmax(90px, 1.4fr) repeat(${cols}, minmax(0, 1fr))` }}>
-    <button class=${n === bankOf(me) ? "on" : null} title="show this bank" onclick=${() => showBank(n)}>${n + 1}</button>
-    ${name}
-    ${places}
-  </div>`;
-}
-function gallery(me, inBanks) {
-  const { scenes, groups } = currentState();
-  const stock = (groups ?? []).flatMap((group, g) => {
-    const inGroup = columns(g);
-    if (!inGroup.length) return [];
-    return [html2`<h5>${group.name}</h5>`, ...inGroup.map((i) => tile(me, scenes[i], null, inBanks.has(i) && "placed"))];
-  });
-  const reset = resetAsked ? html2`<button class="resetall sure" onclick=${() => pressReset(me)}>REALLY RESET?<small>the banks of ${me.name} are arranged anew, group by group</small></button>` : html2`<button class="resetall" onclick=${() => pressReset(me)}>RESET<small>put ALL patches into the banks</small></button>`;
-  return html2`<div class="gallery"><div class="stock">${stock}</div>${reset}</div>`;
-}
-function buildArrange(me) {
-  const banks = banksOf(me);
-  const rows2 = banks.map((bank, n) => bankRow(me, bank, n));
-  morphChildren(byId("arrange"), [tools(me), ...rows2, gallery(me, new Set(banks.flat()))]);
 }
 
 // src/ui/operate/beat.ts
@@ -3556,10 +3555,10 @@ function dragBrightness(value) {
 var brightness = fader(0, 1, 1, dragBrightness, (held) => dragging = held);
 byId("brightness").append(brightness, html2`<span class="fn"></span>`);
 function renderBrightness(value) {
-  const shown = dragging ? draggedTo : value;
+  const shown2 = dragging ? draggedTo : value;
   if (!dragging) brightness.show(value);
-  byId("brightval").textContent = `${Math.round(shown * 100)}%`;
-  byId("brightness").classList.toggle("low", shown < 0.995);
+  byId("brightval").textContent = `${Math.round(shown2 * 100)}%`;
+  byId("brightness").classList.toggle("low", shown2 < 0.995);
 }
 function renderSurface(surface) {
   byId("apc").hidden = !surface?.device;
@@ -3574,7 +3573,7 @@ function markFader(box, apcFader, n) {
   number.classList.toggle("picked-up", !!apcFader?.pickedUp);
 }
 function renderFaders(surface) {
-  const playsThisScene = surface?.device && surface.selected === selected;
+  const playsThisScene = surface?.device && surface.selected === selected();
   byId("strip").querySelectorAll(".vert").forEach((box, k) => markFader(box, playsThisScene && k < 8 ? surface.faders[k] : null, k + 1));
   markFader(byId("brightness"), surface?.device ? surface.faders[8] : null, 9);
 }
@@ -3703,29 +3702,24 @@ document.addEventListener("visibilitychange", stayAwake);
 // src/ui/operate/divider.ts
 var LOWEST = 0.45;
 var HIGHEST = 2.5;
-var KEPT = "cn-rows";
 function setRows(scale) {
-  const rows2 = Math.min(HIGHEST, Math.max(LOWEST, scale));
-  document.documentElement.style.setProperty("--rows", rows2.toFixed(3));
-  localStorage.setItem(KEPT, rows2.toFixed(3));
-}
-function rows() {
-  return Number(getComputedStyle(document.documentElement).getPropertyValue("--rows")) || 1;
+  ui.rows = Math.min(HIGHEST, Math.max(LOWEST, scale));
+  document.documentElement.style.setProperty("--rows", ui.rows.toFixed(3));
+  keep("cn-rows", ui.rows.toFixed(3));
 }
 function stretchable() {
   const grid = document.querySelector("#grid .page");
   if (!grid) return 1;
   const heights = getComputedStyle(grid).gridTemplateRows.split(" ").map(parseFloat);
   const fixed = 42 + heights.filter((h) => h === 4).length * 4;
-  return Math.max(1, (heights.reduce((a, b) => a + b, 0) - fixed) / rows());
+  return Math.max(1, (heights.reduce((a, b) => a + b, 0) - fixed) / ui.rows);
 }
-var saved = Number(localStorage.getItem(KEPT));
-if (saved) setRows(saved);
+setRows(ui.rows);
 var bar = byId("divider");
 var from = null;
 bar.addEventListener("pointerdown", (ev) => {
   bar.setPointerCapture(ev.pointerId);
-  from = { y: ev.clientY, rows: rows(), per: stretchable() };
+  from = { y: ev.clientY, rows: ui.rows, per: stretchable() };
   bar.classList.add("on");
 });
 bar.addEventListener("pointermove", (ev) => {
@@ -3742,50 +3736,49 @@ bar.addEventListener("dblclick", () => setRows(1));
 // src/ui/operate/main.ts
 function gridBuiltFrom(state2, me) {
   const scenes = state2.scenes.map((scene) => scene.id + (scene.thumbnail ?? "") + (scene.note ?? "") + scene.autoRestart + JSON.stringify(lookOf(scene))).join("|");
-  const parts = [state2.activeMe, arranging, arranging ? selected : "", arranging ? bankOf(me) : "", arrangementText(arrangement()), (me.dsks ?? []).length, JSON.stringify(state2.groups), scenes];
+  const parts = [state2.activeMe, ui.arranging, ...ui.arranging ? [selected(), bankOf(me), ui.resetAsked] : [], sortedJson(arrangement()), (me.dsks ?? []).length, JSON.stringify(state2.groups), scenes];
   return parts.join("#");
 }
 function buildView(state2, me) {
   const from2 = gridBuiltFrom(state2, me);
   const renaming = document.activeElement?.classList.contains("bname");
-  if (!needsBuild(from2) || drag || renaming || !arranging && swiping()) return;
-  built(from2);
-  if (arranging) buildArrange(me);
+  if (from2 === ui.viewFrom || drag || renaming) return;
+  ui.viewFrom = from2;
+  if (ui.arranging) buildArrange(me);
   else {
     buildGrid(me);
     byId("hint").textContent = "";
   }
 }
 function render(state2) {
-  syncSelected(state2);
-  settleArrangement(state2);
-  settleLooks(state2);
+  settle(state2);
+  keepSelection(state2);
   renderMes(state2);
   const me = state2.mes[state2.activeMe];
   if (!me) return;
   byId("editall").hidden = !state2.editor;
-  byId("arrange").hidden = !arranging;
-  byId("deck").hidden = byId("desk").hidden = arranging;
+  byId("arrange").hidden = !ui.arranging;
+  byId("deck").hidden = byId("desk").hidden = ui.arranging;
   buildView(state2, me);
-  if (!arranging) syncPages();
   const mixing = me.transitionPosition != null;
   tally(state2, me);
   renderKeys(me);
   renderBeat(state2.beat);
   renderStrip(state2);
-  byId("arrangebtn").classList.toggle("on", arranging);
+  byId("arrangebtn").classList.toggle("on", ui.arranging);
   byId("auto").classList.toggle("lit", mixing);
   byId("autobar").style.width = mixing ? `${me.transitionPosition * 100}%` : "0";
   renderBrightness(me.brightness ?? 1);
   renderSurface(state2.surface);
   renderFaders(state2.surface);
   renderMore(state2, me);
+  syncPages();
 }
 byId("cut").onclick = () => send(onActiveMe({ do: "cut" }));
 byId("auto").onclick = () => send(onActiveMe({ do: "auto" }));
 document.addEventListener("focusout", () => scrollTo(0, 0));
 function switchArrange() {
-  toggleArrange();
+  ui.arranging = !ui.arranging;
   closeFlyout();
   if (state) render(state);
 }
@@ -3802,8 +3795,8 @@ var KEY_COMMANDS = {
 };
 function onKey(ev, state2) {
   const key = ev.key;
-  if (key === "Escape" && flyoutButton) return closeFlyout();
-  if (key === "Escape" && selected) return select(null);
+  if (key === "Escape" && ui.flyoutButton) return closeFlyout();
+  if (key === "Escape" && selected()) return select(null);
   if (key === "PageDown" || key === "PageUp") {
     ev.preventDefault();
     showBank(bankOf(state2.mes[state2.activeMe]) + (key === "PageDown" ? 1 : -1));

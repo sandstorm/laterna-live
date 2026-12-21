@@ -5,21 +5,19 @@ import type { Me, OnPreview, OnProgram, Reply, UiState } from "../generated/inde
 import { send } from "./link.ts";
 import { nameOf } from "./arrangement.ts";
 import { recordLoad, renderHealth } from "./health.ts";
+import { ui } from "./ui.ts";
 import { percent } from "./widgets.ts";
-
-/** the failed outputs are being tried now (the button waits) */
-let retrying = false;
 
 /** Tries the failed outputs now, not after the wait. */
 async function retryNow(): Promise<void> {
-  retrying = true;
+  ui.retrying = true;
   try {
     const answer = await postJson<Reply>("/api/retry", null);
     if (!answer.ok) byId("hint").textContent = "not tried: " + answer.error;
   } catch {
     byId("hint").textContent = "switcher not reachable";
   }
-  retrying = false;
+  ui.retrying = false;
 }
 
 /** What is wrong now in any ME, in lines; FTB and the DeckLink wizard first. */
@@ -54,7 +52,7 @@ function alarmButtons(state: UiState): HTMLElement[] {
     const soonest = Math.min(...retryIn);
     buttons.push(
       html`<span id="retryin">${soonest > 0 ? `trying again in ${soonest} s` : "trying again now…"}</span>`,
-      html`<button title="an ME's DeckLink outputs restart together: black for about a second" disabled=${retrying} onclick=${retryNow}>try now</button>`,
+      html`<button title="an ME's DeckLink outputs restart together: black for about a second" disabled=${ui.retrying} onclick=${retryNow}>try now</button>`,
     );
   }
   return buttons;

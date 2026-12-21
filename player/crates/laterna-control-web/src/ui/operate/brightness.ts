@@ -2,7 +2,7 @@
 import { byId, html } from "../common.ts";
 import type { FaderView, SurfaceView } from "../generated/index.ts";
 import { onActiveMe, send } from "./link.ts";
-import { selected } from "./strip.ts";
+import { selected } from "./selection.ts";
 import { fader } from "./widgets.ts";
 
 /** at most this often the brightness goes out while it is dragged */
@@ -61,7 +61,7 @@ function markFader(box: Element, apcFader: FaderView | null, n: number): void {
 /** The APC's faders 1 to 8 on the strip: the SEL scene's first sliders and colours, in order; the last one is the
  *  brightness. */
 export function renderFaders(surface: SurfaceView): void {
-  const playsThisScene = surface?.device && surface.selected === selected;
+  const playsThisScene = surface?.device && surface.selected === selected();
   byId("strip")
     .querySelectorAll(".vert")
     .forEach((box, k) => markFader(box, playsThisScene && k < 8 ? surface.faders[k] : null, k + 1));

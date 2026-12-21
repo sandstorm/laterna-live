@@ -4,8 +4,8 @@ import { byId, html } from "../common.ts";
 import type { Me, Scene } from "../generated/index.ts";
 import { redraw } from "./link.ts";
 import { slotIds } from "./banks.ts";
-import { rebuild } from "./view.ts";
-import { select } from "./strip.ts";
+import { select } from "./selection.ts";
+import { ui } from "./ui.ts";
 import { type Place, placed, putScene } from "./slots.ts";
 
 /** the scene being dragged */
@@ -121,7 +121,7 @@ export function dragTile(ev: PointerEvent, me: Me, scene: Scene, from: Place | n
     document.body.classList.remove("dragging");
     stock.classList.remove("over");
     drag = null;
-    rebuild();
+    ui.viewFrom = ""; // the tiles were moved about: arrange is built again
     if (!ghost) {
       // a tap: selects it
       if (pointer.type === "pointerup") select(scene.id);

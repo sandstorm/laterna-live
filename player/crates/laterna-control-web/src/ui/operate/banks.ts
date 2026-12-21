@@ -1,7 +1,8 @@
 // Banks: eight sets of columns per ME, as the show has them (laterna_core::show::banks), one of them shown.
 import { html, classes } from "../common.ts";
 import type { Me, Scene } from "../generated/index.ts";
-import { currentState, redraw, send } from "./link.ts";
+import { currentState } from "./link.ts";
+import { change, shown, type Shared } from "./changes.ts";
 import { arrangement, saveArrangement, isDskRow, rowsOf, rowLabel, visible, columns, type Row } from "./arrangement.ts";
 
 export const BANKS = 8;
@@ -39,16 +40,12 @@ export function slotIds(me: Me): (string | null)[][] {
   return banksOf(me).map((bank) => bank.map((i) => (i === null ? null : scenes[i].id)));
 }
 
-/** how long (ms) a bank chosen here holds without the show having it: a slow show does not throw the page back */
-const CHOSEN_MS = 3000;
-/** a bank chosen here, until the show has it */
-let bankChosen: { me: string; n: number; at: number } | null = null;
+/** the bank the ME called `name` shows, in the show */
+const bankIn = (name: string): Shared<number> => ({ key: "bank " + name, of: (state) => state.mes.find((me) => me.name === name)?.bank ?? 0 });
 
-/** The bank the ME shows: the one chosen here (for a moment), else the show's. */
+/** The bank the ME shows: the one chosen here until the show has it, else the show's. */
 export function bankOf(me: Me): number {
-  const settled = bankChosen && (bankChosen.me !== me.name || me.bank === bankChosen.n || Date.now() - bankChosen.at > CHOSEN_MS);
-  if (settled) bankChosen = null;
-  return bankChosen?.n ?? me.bank ?? 0;
+  return shown(bankIn(me.name), me.bank ?? 0);
 }
 
 /** Shows bank `n` of the active ME. */
@@ -56,9 +53,7 @@ export function showBank(n: number): void {
   const state = currentState();
   const me = state.mes[state.activeMe];
   if (n < 0 || n >= BANKS) return;
-  bankChosen = { me: me.name, n, at: Date.now() };
-  send({ do: "bank", me: state.activeMe, bank: n });
-  redraw();
+  change(bankIn(me.name), n, { do: "bank", me: state.activeMe, bank: n });
 }
 
 /** The groups a bank's scenes are from, as its name. */

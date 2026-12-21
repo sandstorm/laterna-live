@@ -3,12 +3,14 @@
 // controls change; the values are synced into it with every state.
 import { byId, html } from "../common.ts";
 import type { Scene, UiState } from "../generated/index.ts";
-import { onScene, redraw, send } from "./link.ts";
+import { onScene, send } from "./link.ts";
 import { arrangement, nameOf, restartOf } from "./arrangement.ts";
 import { lookOf } from "./looks.ts";
 import { control, hasFader, AUDIO, type Control } from "./controls.ts";
 import { editing, stopEditing } from "./editing.ts";
-import { settings, settingsOpen } from "./settings.ts";
+import { settings } from "./settings.ts";
+import { selected } from "./selection.ts";
+import { ui } from "./ui.ts";
 import { animationText } from "./animation.ts";
 import { costText } from "./health.ts";
 import { closeFlyout } from "./flyout.ts";
@@ -16,57 +18,6 @@ import { closeFlyout } from "./flyout.ts";
 const PRESET_SLOTS = 14;
 /** how long a preset slot is held to store */
 const HOLD_MS = 600;
-
-function remembered(): string | null {
-  try {
-    return localStorage.getItem("cn-sel");
-  } catch {
-    return null;
-  }
-}
-
-/** the selected scene (SEL): this page's, the show's as soon as it says */
-export let selected: string | null = remembered();
-/** what the strip was built from (built again when it changes) */
-let builtFrom = "";
-/** the SEL the show has, as far as this page knows (undefined: no state yet) */
-let showsSel: string | null | undefined;
-let selSentAt = 0;
-
-/** Selects scene `id` (null: none), here and for the show (the SEL is shared with any other control surface). */
-export function select(id: string | null): void {
-  showsSel = id;
-  selSentAt = Date.now();
-  send({ do: "select", scene: id });
-  keepSelected(id);
-  redraw();
-}
-
-/** Takes over the show's SEL from a state; the page's own pick goes there first if the show has none. */
-export function syncSelected(s: UiState): void {
-  const now = s.selected ?? null;
-  if (showsSel === undefined) {
-    showsSel = now;
-    if (now === null && selected) {
-      showsSel = selected;
-      send({ do: "select", scene: selected });
-    } else if (now !== selected) keepSelected(now);
-    return;
-  }
-  // ours on its way
-  if (now === showsSel || Date.now() - selSentAt < 500) return;
-  showsSel = now;
-  keepSelected(now);
-}
-
-function keepSelected(id: string | null): void {
-  selected = id;
-  try {
-    if (id) localStorage.setItem("cn-sel", id);
-    else localStorage.removeItem("cn-sel");
-  } catch {}
-  builtFrom = "";
-}
 
 /** A preset slot: tap recalls, holding 0.6 s stores the current values. */
 function presetSlot(scene: Scene, slot: number): HTMLButtonElement {
@@ -122,7 +73,7 @@ function stripHead(scene: Scene): HTMLElement {
     </div>
     <div class="slots">${slots}<button class="reset" title="the patch's own values, nothing follows the beat" onclick=${reset}>reset</button></div>
     ${scene.edit ? html`<a class="sbtn" href=${scene.edit} target="_blank">edit ↗</a>` : null}
-    ${settingsOpen ? settings(scene, true) : null}
+    ${ui.settingsOpen ? settings(scene, true) : null}
   </div>`;
 }
 
@@ -149,7 +100,7 @@ function buildStrip(box: HTMLElement, scene: Scene): void {
  *  follows only its button shows something: not built again while the ends are dragged.) */
 function builtFromOf(s: UiState, scene: Scene): string {
   const animations = (scene.params ?? []).map((param) => animationText(scene.controls.animations?.[param.name]));
-  const own = [scene.id, lookOf(scene), settingsOpen, restartOf(scene), arrangement().buttons, s.activeMe];
+  const own = [scene.id, lookOf(scene), ui.settingsOpen, restartOf(scene), arrangement().buttons, s.activeMe];
   const controls = [scene.params, scene.paramsKnown, scene.images ?? null, s.mes[s.activeMe]?.size ?? ""];
   return JSON.stringify([animations, own, controls]);
 }
@@ -157,18 +108,18 @@ function builtFromOf(s: UiState, scene: Scene): string {
 /** The SEL strip for the selected scene: built when it changed, its values and presets synced with every state. */
 export function renderStrip(s: UiState): void {
   const box = byId("strip");
-  const scene = s.scenes.find((x) => x.id === selected);
-  for (const b of byId("grid").querySelectorAll<HTMLElement>(".selb")) b.classList.toggle("on", b.dataset.sel === selected);
+  const scene = s.scenes.find((x) => x.id === selected());
+  for (const b of byId("grid").querySelectorAll<HTMLElement>(".selb")) b.classList.toggle("on", b.dataset.sel === scene?.id);
   if (!scene) {
     box.hidden = true;
-    builtFrom = "";
+    ui.stripFrom = "";
     if (!byId("flyanimation").hidden) closeFlyout();
     return;
   }
   box.hidden = false;
   const from = builtFromOf(s, scene);
-  if (from !== builtFrom) {
-    builtFrom = from;
+  if (from !== ui.stripFrom) {
+    ui.stripFrom = from;
     buildStrip(box, scene);
   }
   const cost = box.querySelector<HTMLElement>(".scost")!;
