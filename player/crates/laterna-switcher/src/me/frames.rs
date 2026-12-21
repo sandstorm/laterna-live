@@ -1,6 +1,7 @@
 //! The ME's frames for the multiview: a ring of program and preview textures at the multiview's tile size.
 
 use std::sync::Arc;
+use std::sync::atomic::AtomicU32;
 
 use laterna_base_gl::GLuint;
 
@@ -20,10 +21,15 @@ pub struct Frames {
     pub ring: FrameRing,
     /// how far the ME got (`timing::Lap::last`)
     pub mark: Arc<std::sync::atomic::AtomicU64>,
+    /// the multiview takes every this many frames (set by it): the ME writes its tiles only for those, the live picture comes first
+    pub stride: AtomicU32,
 }
 
-/// The width of a multiview tile at most.
+/// The width of a multiview tile in the multiview's layout (it draws its picture up to MAX_SCALE times that).
 pub const TILE_W: i32 = 640;
+
+/// How many times its layout's size the multiview draws at most (a large window).
+pub const MAX_SCALE: i32 = 3;
 
 /// The size for frames of `w` x `h` in the multiview: at most `widest` wide, same aspect.
 pub(super) fn shrunk_size(w: i32, h: i32, widest: i32) -> (i32, i32) {

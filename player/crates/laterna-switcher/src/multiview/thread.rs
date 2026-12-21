@@ -11,7 +11,7 @@ use laterna_core::api::handle::SwitcherHandle;
 use laterna_core::api::snapshot::MultiviewView;
 
 use crate::clock::{Clock, FrameRate, Tick};
-use crate::me::Frames;
+use crate::me::{Frames, MAX_SCALE};
 use crate::outputs::{Outputs, OutputsCmd};
 use crate::render::multiview::{rows_size, Multiview};
 use crate::source::catch;
@@ -60,7 +60,12 @@ impl MultiviewThread {
     pub(super) fn run(mut self, received: Receiver<Cmd>) {
         loop {
             self.mark.fetch_add(0x100, Ordering::Relaxed);
-            self.tick = self.clock.wait_after(self.tick.n, self.frame_rate);
+            // (above 30 fps every second tick: the live picture comes first; the MEs write their tiles for those only)
+            let stride = if self.frame_rate.fps() > 31.0 { 2 } else { 1 };
+            for frames in &self.frames {
+                frames.stride.store(stride, Ordering::Relaxed);
+            }
+            self.tick = self.clock.wait_after(self.tick.n + stride as u64 - 1, self.frame_rate);
             let _turn = self.gl.turn();
             if self.follow_commands(&received) {
                 break;
@@ -104,10 +109,14 @@ impl MultiviewThread {
         if self.outputs.routes().next().is_none() && self.captures.is_empty() {
             return Ok(());
         }
+        let scale = self.scale_wanted();
+        if self.drawn.as_ref().is_some_and(|drawn| drawn.scale() != scale) {
+            self.forget_drawn();
+        }
         let g = &self.gl.gl;
         let drawn = match &mut self.drawn {
             Some(drawn) => drawn,
-            none => none.insert(Multiview::new(&self.gl, self.frames.clone())?),
+            none => none.insert(Multiview::new(&self.gl, self.frames.clone(), scale)?),
         };
         drawn.draw(&self.gl, &self.show.snapshot());
         // the picture is a copy: the MEs need not wait for the outputs
@@ -134,6 +143,16 @@ impl MultiviewThread {
             log::warn!("multiview: {} (the MEs go on)", error);
         }
         self.failed = Some((error, Instant::now() + RETRY));
+    }
+
+    /// How many times its layout the multiview is drawn: as sharp as its largest window or output shows it (it fits in),
+    /// at most MAX_SCALE.
+    fn scale_wanted(&self) -> i32 {
+        let layout = rows_size(self.frames.iter().map(|f| (f.width, f.height)));
+        let shown = |(w, h): (i32, i32)| (w as f64 / layout.0 as f64).min(h as f64 / layout.1 as f64);
+        let largest = self.outputs.shown_sizes().into_iter().map(|(_, size)| shown(size)).fold(1.0, f64::max);
+        // (a little smaller than shown is sharp enough)
+        ((largest - 0.15).ceil() as i32).clamp(1, MAX_SCALE)
     }
 
     fn forget_drawn(&mut self) {

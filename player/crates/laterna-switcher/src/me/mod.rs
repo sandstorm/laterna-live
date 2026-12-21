@@ -31,6 +31,6 @@ mod transition;
 mod view;
 mod warnings;
 
-pub use frames::{Frames, TILE_W};
+pub use frames::{Frames, MAX_SCALE, TILE_W};
 pub use handle::{start, Cmd, MeHandle, MeSettings};
 pub use pacing::refreshes;

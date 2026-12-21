@@ -7,7 +7,7 @@ use std::sync::atomic::AtomicU64;
 use laterna_base_gl::{self as gl, GLuint, RenderTarget};
 
 use crate::source::frame_ring::{FrameRing, RING};
-use super::frames::{shrunk_size, Frames, TILE_W};
+use super::frames::{shrunk_size, Frames, MAX_SCALE, TILE_W};
 
 /// The ME's tiles for the multiview and the slot it writes this frame.
 pub(super) struct MultiviewTiles {
@@ -21,6 +21,9 @@ pub(super) struct MultiviewTiles {
     /// The slot this frame is written to: picked by `program` (neither the newest nor one being read; 0 when none
     /// is free), published by `publish`.
     slot: usize,
+    /// frames since the multiview took one; whether it takes this one
+    since: u32,
+    is_due: bool,
 }
 
 /// One slot's targets.
@@ -32,7 +35,8 @@ struct Tile {
 impl MultiviewTiles {
     /// Tiles for frames of `width` x `height`; `mark`: the ME's progress, for the multiview's watchdog.
     pub(super) fn new(g: &gl::Gl, (width, height): (i32, i32), mark: Arc<AtomicU64>) -> Result<MultiviewTiles, String> {
-        let (program_size, preview_size) = (shrunk_size(width, height, TILE_W), shrunk_size(width, height, 2 * TILE_W));
+        // (as large as the multiview draws them: a program tile MAX_SCALE x TILE_W wide, a timeline's preview twice that)
+        let (program_size, preview_size) = (shrunk_size(width, height, MAX_SCALE * TILE_W), shrunk_size(width, height, MAX_SCALE * 2 * TILE_W));
         let mut tiles = vec![];
         for _ in 0..RING {
             let tile = Tile { program: RenderTarget::new(g, program_size.0, program_size.1)?, preview: RenderTarget::new(g, preview_size.0, preview_size.1)? };
@@ -43,8 +47,8 @@ impl MultiviewTiles {
         let pvw_full = RenderTarget::new(g, width, height)?;
         let textures = std::array::from_fn(|i| (tiles[i].program.texture, tiles[i].preview.texture));
         unsafe { (g.Finish)() };
-        let frames = Arc::new(Frames { width, height, program_size, preview_size, textures, ring: FrameRing::default(), mark });
-        Ok(MultiviewTiles { frames, tiles, pvw_full, slot: 0 })
+        let frames = Arc::new(Frames { width, height, program_size, preview_size, textures, ring: FrameRing::default(), mark, stride: 1.into() });
+        Ok(MultiviewTiles { frames, tiles, pvw_full, slot: 0, since: 0, is_due: true })
     }
 
     /// The ring, for the multiview.
@@ -52,8 +56,23 @@ impl MultiviewTiles {
         &self.frames
     }
 
+    /// Whether the multiview takes this frame (it takes every `stride`-th): decided once a frame, before `program`.
+    pub(super) fn next_frame(&mut self) {
+        let stride = self.frames.stride.load(std::sync::atomic::Ordering::Relaxed).max(1);
+        self.since = (self.since + 1) % stride;
+        self.is_due = self.since == 0;
+    }
+
+    /// The multiview takes this frame: its tiles are written (else neither the preview is composed nor a tile written).
+    pub(super) fn is_due(&self) -> bool {
+        self.is_due
+    }
+
     /// The program of this frame (`from`, a full frame) into a free slot, which this frame then writes.
     pub(super) fn program(&mut self, g: &gl::Gl, from: GLuint) {
+        if !self.is_due {
+            return;
+        }
         self.slot = self.frames.ring.begin_write(g).unwrap_or(0);
         self.shrink(g, from, self.tiles[self.slot].program.fbo, self.frames.program_size);
     }
@@ -70,6 +89,9 @@ impl MultiviewTiles {
 
     /// This frame's slot is the newest; `has_preview`: it has a preview.
     pub(super) fn publish(&self, g: &gl::Gl, has_preview: bool) {
+        if !self.is_due {
+            return;
+        }
         self.frames.ring.publish(g, self.slot, has_preview);
     }
 

@@ -18,6 +18,7 @@ impl Me {
         }
         let keys = self.key_layers(mix, textures);
         let size = (self.width, self.height);
+        self.multiview.next_frame();
         self.feeds.compose_program(&self.mixer, &self.gl.gl, self.gl.fbo, size, keep, &layers, &keys);
         self.multiview.program(&self.gl.gl, self.gl.fbo);
         self.feeds.finish(&self.mixer, &self.gl.gl, self.gl.fbo, size, keep, self.brightness.get() as f64, &layers, &keys);
@@ -28,7 +29,7 @@ impl Me {
     pub(super) fn multiview(&mut self, textures: &Textures) {
         let g = &self.gl.gl;
         let (width, height) = (self.width, self.height);
-        if let Some(pvw) = textures.pvw {
+        if let (Some(pvw), true) = (textures.pvw, self.multiview.is_due()) {
             let target = self.multiview.preview_target();
             self.mixer.weighted_sum(g, target, width, height, &[(pvw, 1.0)]);
             self.mixer.over(g, target, width, height, &self.key_layers_after_take(textures));
