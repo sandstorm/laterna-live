@@ -31,14 +31,14 @@ export class SongLibrary {
   }
 
   draw(): void {
-    const { songFiles, session } = this.#editor;
-    if (!this.#from.isOutdated(JSON.stringify(songFiles), session.isEditable, this.#upload.isRunning)) return;
+    const { songFiles, canEditSongs } = this.#editor;
+    if (!this.#from.isOutdated(JSON.stringify(songFiles), canEditSongs, this.#upload.isRunning)) return;
     morphChildren(this.#tiles, [this.#upload.button(), ...songFiles.map((file) => this.#tile(file))]);
   }
 
   #tile(file: SongFile): HTMLElement {
     const press = (event: PointerEvent) => {
-      if (event.button !== 0 || !isReady(file) || !this.#editor.session.isEditable) return;
+      if (event.button !== 0 || !isReady(file) || !this.#editor.canEditSongs) return;
       this.#drag(event, file, html`<div class="song-tile song-tile--ghost">${songTileContent(file)}</div>`);
     };
     const look = classes("song-tile", !isReady(file) && "song-tile--waiting", file.error && "song-tile--failed");

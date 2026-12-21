@@ -24,13 +24,13 @@ export class SongStrip {
   }
 
   draw(): void {
-    const { selectedSong: song, session, songFiles } = this.#editor;
+    const { selectedSong: song, canEditSongs, songFiles } = this.#editor;
     this.element.hidden = !song;
     if (!song) return;
-    if (!this.#from.isOutdated(song, JSON.stringify(songFiles), this.#editor.show.state.sound.settings, session.isEditable)) return;
+    if (!this.#from.isOutdated(song, JSON.stringify(songFiles), this.#editor.show.state.sound.settings, canEditSongs)) return;
     const file = songFiles.find((each) => each.file === song.file);
     const problem = songProblem(file);
-    this.element.classList.toggle("song-strip--locked", !session.isEditable);
+    this.element.classList.toggle("song-strip--locked", !canEditSongs);
     morphChildren(this.element, [
       html`<div class="song-strip__title">${fileName(song.file)}<span class="song-strip__kind">song · ${timeText(song.length)}${song.from > 0 ? ` from ${timeText(song.from)} of the file` : ""}</span></div>`,
       ...(problem ? [html`<p class="song-strip__problem">It is not heard: ${problem}.</p>`] : []),

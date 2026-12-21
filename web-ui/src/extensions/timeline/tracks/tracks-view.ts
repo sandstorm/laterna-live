@@ -1,6 +1,6 @@
 import type { TrackTarget } from "../../../generated/index.ts";
 import { nameOf } from "../../../core/scenes/scenes.ts";
-import { classes, html } from "../../../hosts/dom/dom.ts";
+import { classes, html, svg } from "../../../hosts/dom/dom.ts";
 import type { AppWindow } from "../../../hosts/window/window.ts";
 import { BuiltFrom } from "../built-from.ts";
 import type { Editor } from "../editor/editor.ts";
@@ -56,7 +56,7 @@ export class TracksView {
   /** The second under the pointer, if it is on the songs' track. */
   songTimeAt(event: MouseEvent): number | null {
     const isOnSongs = !!(event.target as HTMLElement).closest("[data-songs]");
-    return isOnSongs && this.#editor.session.isEditable ? this.#pane.pointAt(event).time : null;
+    return isOnSongs && this.#editor.canEditSongs ? this.#pane.pointAt(event).time : null;
   }
 
   readonly dragScene: DragScene = (down, scene, ghost) => this.#gestures.dragScene(down, scene, ghost);
@@ -108,9 +108,13 @@ export class TracksView {
   }
 
   #songsHead(): HTMLElement {
-    const add = html<HTMLButtonElement>`<button class="tracks__add" title="a song at the playhead" aria-label="add a song" disabled=${!this.#editor.session.isEditable}
+    const add = html<HTMLButtonElement>`<button class="tracks__add" title="a song at the playhead" aria-label="add a song" disabled=${!this.#editor.canEditSongs}
       onclick=${() => addSong(this.#adding, { anchor: add, time: this.#editor.playhead })}>+</button>`;
-    return html`<div class="tracks__head tracks__head--songs"><span class="tracks__name">Songs</span>${add}</div>`;
+    const { view } = this.#editor;
+    const { locksSongs } = view.now;
+    const label = locksSongs ? "Unlock songs" : "Lock songs";
+    const lock = html`<button class=${classes("tracks__lock", locksSongs && "tracks__lock--on")} title=${label} aria-label=${label} onclick=${() => view.lockSongs(!locksSongs)}>${padlock(locksSongs)}</button>`;
+    return html`<div class="tracks__head tracks__head--songs"><span class="tracks__name">Songs</span>${lock}${add}</div>`;
   }
 
   #songsLane(): HTMLElement {
@@ -121,7 +125,7 @@ export class TracksView {
     const boxes = songs.map((song) => {
       const file = songFiles.find((each) => each.file === song.file);
       const wave = this.#waves.of({ song, peaks: file ? peaks.of(view.now.scene!, file) : null, pixelsPerSecond });
-      return songBox(song, { isLocked: !session.isEditable, isSelected: song.id === view.now.song, file, wave, px: (seconds) => this.#pane.px(seconds) });
+      return songBox(song, { isLocked: !this.#editor.canEditSongs, isSelected: song.id === view.now.song, file, wave, pixelsPerSecond, px: (seconds) => this.#pane.px(seconds) });
     });
     const waiting = this.#adding.waiting.here.map(({ files, time }) => html`<div class="song-waiting" style=${`left: ${this.#pane.px(time)}`}>${fileName(files[0])} is read…</div>`);
     return html`<div class="tracks__lane tracks__lane--songs" data-songs>${boxes}${waiting}</div>`;
@@ -160,4 +164,9 @@ export class TracksView {
     const { timeline } = this.#editor.session;
     return Math.max(60, timeline ? endOfAll(timeline) + 30 : 0);
   }
+}
+
+function padlock(isClosed: boolean): SVGElement {
+  const bow = isClosed ? "M5 7V5a3 3 0 0 1 6 0v2" : "M5 7V4a3 3 0 0 1 5.8-1";
+  return svg`<svg class="tracks__padlock" viewBox="0 0 16 16" aria-hidden="true"><path d=${bow} fill="none" stroke="currentColor" stroke-width="1.6"></path><rect x="3" y="7" width="10" height="7" fill="currentColor"></rect></svg>`;
 }

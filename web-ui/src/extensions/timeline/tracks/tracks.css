@@ -59,7 +59,7 @@
 /* the songs' track */
 .tracks__head--songs,
 .tracks__lane--songs {
-  height: 48px;
+  height: 64px;
 }
 
 .tracks__head {
@@ -85,6 +85,26 @@
   height: 28px;
   padding: 0;
   font-size: 17px;
+}
+
+.tracks__lock {
+  flex: none;
+  width: 30px;
+  height: 28px;
+  padding: 0;
+  color: var(--dim);
+}
+
+.tracks__lock--on {
+  background: var(--here);
+  box-shadow: var(--tab);
+  color: #fff;
+}
+
+.tracks__padlock {
+  width: 15px;
+  height: 15px;
+  vertical-align: middle;
 }
 
 .tracks__add:disabled {
@@ -135,6 +155,6 @@
 
 @media (max-width: 900px) {
   .tracks {
-    grid-template-columns: 96px minmax(0, 1fr);
+    grid-template-columns: 136px minmax(0, 1fr);
   }
 }

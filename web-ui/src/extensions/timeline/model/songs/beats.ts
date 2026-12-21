@@ -37,10 +37,25 @@ export function nearestBeat(song: Song, time: number): number {
 export function barsOf(song: Song, apart: number): number[] {
   let every = BAR;
   while ((every * 60) / song.grid.bpm < apart) every *= 2;
+  return marksOf(song, every);
+}
+
+/** When the song's beats are, in seconds after its start; none if they are closer than `apart` seconds. */
+export function beatsOf(song: Song, apart: number): number[] {
+  return 60 / song.grid.bpm < apart ? [] : marksOf(song, 1);
+}
+
+/** The number of the bar that begins `at` seconds after the song's start: 1 is the first (before it: 0, -1, …). */
+export function barNumber(song: Song, at: number): number {
+  return Math.round(beatAt(song.grid, song.from + at) / BAR) + 1;
+}
+
+/** When every `every`th beat is, in seconds after the song's start. */
+function marksOf(song: Song, every: number): number[] {
   const [first, last] = [song.from, song.from + song.length].map((at) => beatAt(song.grid, at));
   const from = Math.ceil(first / every);
-  const bars = Array.from({ length: Math.max(0, Math.floor(last / every) - from + 1) }, (_, k) => timeOfBeat(song.grid, (from + k) * every) - song.from);
-  return bars.filter((at) => at < endOf(song) - song.start);
+  const marks = Array.from({ length: Math.max(0, Math.floor(last / every) - from + 1) }, (_, k) => timeOfBeat(song.grid, (from + k) * every) - song.from);
+  return marks.filter((at) => at < endOf(song) - song.start);
 }
 
 export function withTempo(grid: BeatGrid, bpm: number): BeatGrid {

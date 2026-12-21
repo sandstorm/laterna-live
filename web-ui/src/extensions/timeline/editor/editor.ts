@@ -65,6 +65,11 @@ export class Editor {
     return timeline ? findSong(timeline, this.view.now.song) : undefined;
   }
 
+  /** Whether the songs can be changed now: not while their track is locked. */
+  get canEditSongs(): boolean {
+    return this.session.isEditable && !this.view.now.locksSongs;
+  }
+
   /** The sound files beside the open timeline. */
   get songFiles(): SongFile[] {
     return this.show.state.sound.songs[this.view.now.scene ?? ""] ?? [];
@@ -120,7 +125,7 @@ export class Editor {
   /** The selected clip or song in two at the playhead; without one, all clips that are there. */
   split(): void {
     const { selected, selectedSong: song, playhead, targets } = this;
-    if (song) return this.session.change((now) => splitSong(now, song.id, playhead));
+    if (song) return this.canEditSongs ? this.session.change((now) => splitSong(now, song.id, playhead)) : undefined;
     this.session.change((now) => {
       const clips = selected ? [selected.clip] : targets.flatMap((target) => clipAt(now, target, playhead) ?? []);
       return clips.reduce((next, clip) => split(next, clip.id, playhead), now);
@@ -138,7 +143,7 @@ export class Editor {
   }
 
   #removeSong(id: number): void {
-    if (!this.session.isEditable) return;
+    if (!this.canEditSongs) return;
     this.session.change((now) => withoutSong(now, id));
     this.view.select(null);
   }

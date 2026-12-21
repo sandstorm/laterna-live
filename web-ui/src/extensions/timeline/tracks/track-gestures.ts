@@ -128,8 +128,9 @@ export class TrackGestures {
     const lane = pressed.closest<HTMLElement>("[data-songs], [data-lane]");
     if (!lane) return;
     const { time, target } = this.#pane.pointAt(event);
-    if (lane.dataset.songs !== undefined) addSong(this.#adding, { anchor: lane, time, x: event.clientX });
-    else if (target) addScene(this.#editor, this.#window, { anchor: lane, target, time, x: event.clientX });
+    if (lane.dataset.songs !== undefined) {
+      if (this.#editor.canEditSongs) addSong(this.#adding, { anchor: lane, time, x: event.clientX });
+    } else if (target) addScene(this.#editor, this.#window, { anchor: lane, target, time, x: event.clientX });
   }
 
   /** The playhead goes where the pointer is, and along with it. */
@@ -161,6 +162,7 @@ export class TrackGestures {
     if (down.pointerType === "touch" && view.now.song !== id) return;
     const song = session.timeline && findSong(session.timeline, id);
     if (!song) return;
+    if (!this.#editor.canEditSongs) return view.selectSong(id);
     const file = songFiles.find((each) => each.file === song.file);
     const grip = songGrip(song, part, this.#pane.timeAt(down), file?.seconds ?? null);
     view.selectSong(id);

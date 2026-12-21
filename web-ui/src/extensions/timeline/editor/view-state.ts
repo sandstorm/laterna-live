@@ -20,15 +20,18 @@ export interface View {
   readonly showsLanes: boolean;
   /** The tracks' scale. */
   readonly pixelsPerSecond: number;
+  /** The songs stay as they are while the clips are worked on (kept on this device). */
+  readonly locksSongs: boolean;
   /** Edges attract what is dragged. */
   readonly snaps: boolean;
 }
 
 const KEPT = "cn-timeline";
+const KEPT_LOCK = "cn-timeline-songs-locked";
 
 export class ViewState {
   readonly #changed = new EventEmitter<void>();
-  #now: View = { scene: kept(KEPT), clip: null, song: null, keyframe: null, showsLanes: false, pixelsPerSecond: 20, snaps: true };
+  #now: View = { scene: kept(KEPT), clip: null, song: null, keyframe: null, showsLanes: false, pixelsPerSecond: 20, locksSongs: kept(KEPT_LOCK) !== null, snaps: true };
 
   readonly onDidChange = this.#changed.event;
 
@@ -47,6 +50,11 @@ export class ViewState {
   open(scene: string | null, forGood: boolean): void {
     if (forGood) keep(KEPT, scene);
     if (scene !== this.#now.scene) this.change({ scene, clip: null, song: null, keyframe: null });
+  }
+
+  lockSongs(locksSongs: boolean): void {
+    keep(KEPT_LOCK, locksSongs ? "yes" : null);
+    this.change({ locksSongs });
   }
 
   /** Selects the clip `id` (null: nothing is selected). */

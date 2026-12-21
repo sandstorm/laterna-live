@@ -46,11 +46,12 @@ export class Toolbar {
     this.#followScene(scene);
     this.syncTime();
     const made = this.#buttons;
+    const canEdit = this.#editor.selectedSong ? this.#editor.canEditSongs : session.isEditable;
     made.cue.classList.toggle("timeline-bar__button--cued", show.state.live.mes.some((me) => me.preview?.scene === scene));
     made.snap.classList.toggle("timeline-bar__button--on", snaps);
     made.values.classList.toggle("timeline-bar__button--on", showsLanes);
-    made.split.disabled = !session.isEditable;
-    made.remove.disabled = !session.isEditable || !(this.#editor.selected || this.#editor.selectedSong);
+    made.split.disabled = !canEdit;
+    made.remove.disabled = !canEdit || !(this.#editor.selected || this.#editor.selectedSong);
     made.undo.disabled = !session.canUndo;
     made.redo.disabled = !session.canRedo;
     this.#drawEases();

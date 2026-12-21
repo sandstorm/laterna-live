@@ -37,15 +37,39 @@
 }
 
 .song__loudness {
-  fill: #7fb8a4;
+  fill: #4f8371;
 }
 
 /* where its bars begin */
 .song__bars {
   fill: none;
-  stroke: rgba(255, 255, 255, .3);
+  stroke: rgba(255, 255, 255, .75);
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
+}
+
+.song__beats {
+  fill: none;
+  stroke: rgba(255, 255, 255, .28);
   stroke-width: 1px;
   vector-effect: non-scaling-stroke;
+}
+
+/* the number of the bar, at the foot of its line */
+.song__number {
+  position: absolute;
+  bottom: 2px;
+  padding-left: 4px;
+  font-size: 11px;
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 3px #000, 0 0 4px #000;
+  pointer-events: none;
+}
+
+.song__tempo {
+  margin-left: 8px;
+  color: #a9dcc8;
 }
 
 .song__name {

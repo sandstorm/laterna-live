@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import type { Song, SongFile, Timeline } from "../../../../generated/index.ts";
 import type { Magnet } from "../dragging/magnet.ts";
 import { applied, edits, takingBack } from "../tracks/edits.ts";
-import { barsOf, beatAt, nearestBeat, scaled, timeOfBeat, withTempo } from "./beats.ts";
+import { barNumber, barsOf, beatAt, beatsOf, nearestBeat, scaled, timeOfBeat, withTempo } from "./beats.ts";
 import { outputsOf, toggled } from "./channel-outputs.ts";
 import { draggedFile, draggedSong, songGrip, type SongPartHeld } from "./song-drag.ts";
 import { findSong, isReady, newSong, splitSong, withChangedSong } from "./songs.ts";
@@ -84,6 +84,9 @@ test("beats, also between pinned ones", () => {
   expect(nearestBeat(song(1, 100, 60, 10), 100.3)).toBeCloseTo(100.5);
   expect(barsOf(song(1, 100, 8, 10), 0)).toEqual([0.5, 2.5, 4.5, 6.5]);
   expect(barsOf(song(1, 100, 8, 10), 3)).toEqual([2.5, 6.5]);
+  expect(barsOf(song(1, 100, 8, 10), 0).map((at) => barNumber(song(1, 100, 8, 10), at))).toEqual([6, 7, 8, 9]);
+  expect(beatsOf(song(1, 100, 2, 10), 0.4)).toEqual([0, 0.5, 1, 1.5]);
+  expect(beatsOf(song(1, 100, 2, 10), 0.6)).toEqual([]);
 });
 
 test("where channels are heard", () => {

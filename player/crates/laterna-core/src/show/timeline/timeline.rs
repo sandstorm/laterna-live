@@ -129,8 +129,8 @@ mod tests {
                 {"id": 2, "file": "slow.wav", "start": 100.0, "from": 0.0, "length": 60.0, "outputs": [[1], [2], [7]], "grid": {"bpm": 60.0, "first": 0.0, "pins": []}, "parts": []},
             ],
             "tracks": [
-                {"target": {"me": "STAGE"}, "clips": [{"id": 1, "start": 0.0, "length": 8.0, "scene": "led/a", "preset": 2, "fade": 0.0}]},
-                {"target": {"me": "STAGE", "dsk": 0}, "clips": [{"id": 2, "start": 1.0, "length": 2.0, "scene": "lt/a", "fade": 0.5, "values": {"text": "Neos"}}]},
+                {"target": {"me": "STAGE"}, "clips": [{"id": 1, "start": 0.0, "length": 8.0, "scene": "led/a", "preset": 2, "fade": 0.0, "fadeOut": 1.5}]},
+                {"target": {"me": "STAGE", "dsk": 0}, "clips": [{"id": 2, "start": 1.0, "length": 2.0, "scene": "lt/a", "fade": 0.5, "fadeOut": 0.0, "values": {"text": "Neos"}}]},
             ],
             "presets": {"led/a": {"2": {"values": {"speed": 2.0}}}}})
     }

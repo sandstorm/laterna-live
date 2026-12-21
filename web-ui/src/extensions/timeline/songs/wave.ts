@@ -1,12 +1,14 @@
 import type { Song } from "../../../generated/index.ts";
 import { sameJson } from "../../../core/json/json.ts";
 import { svg } from "../../../hosts/dom/dom.ts";
-import { barsOf } from "../model/songs/beats.ts";
+import { barsOf, beatsOf } from "../model/songs/beats.ts";
 
 /** Waveform values per second (song_view.rs). */
 const PER_SECOND = 50;
 /** Between two bar lines at least (px). */
 const BARS_APART = 12;
+/** Between two beat lines at least (px); closer than that there are only the bars. */
+const BEATS_APART = 10;
 
 /** What a song's picture is made from. */
 interface WaveOf {
@@ -15,7 +17,7 @@ interface WaveOf {
   readonly pixelsPerSecond: number;
 }
 
-/** The pictures of the songs, each its waveform with the lines of its bars. One is kept until something else is to be seen: while a
+/** The pictures of the songs, each its waveform with the lines of its bars and beats. One is kept until something else is to be seen: while a
  *  song is dragged the tracks are drawn with every frame, and a long song has thousands of points. */
 export class Waves {
   #drawn = new Map<number, { of: WaveOf; element: SVGElement }>();
@@ -42,10 +44,11 @@ function looksSame(a: WaveOf, b: WaveOf): boolean {
 }
 
 function wave({ song, peaks, pixelsPerSecond }: WaveOf): SVGElement {
-  const bars = barsOf(song, BARS_APART / pixelsPerSecond).map((at) => `M${(at * PER_SECOND).toFixed(2)} 0V2`).join("");
+  const lines = (moments: number[]) => moments.map((at) => `M${(at * PER_SECOND).toFixed(2)} 0V2`).join("");
   return svg`<svg class="song__wave" preserveAspectRatio="none" viewBox=${`0 0 ${song.length * PER_SECOND} 2`}>
     ${peaks ? svg`<path class="song__loudness" d=${outline(peaks, song, pixelsPerSecond)}></path>` : null}
-    <path class="song__bars" d=${bars}></path>
+    <path class="song__beats" d=${lines(beatsOf(song, BEATS_APART / pixelsPerSecond))}></path>
+    <path class="song__bars" d=${lines(barsOf(song, BARS_APART / pixelsPerSecond))}></path>
   </svg>`;
 }
 

@@ -7677,10 +7677,19 @@ function nearestBeat(song, time) {
 function barsOf(song, apart2) {
   let every = BAR;
   while (every * 60 / song.grid.bpm < apart2) every *= 2;
+  return marksOf(song, every);
+}
+function beatsOf2(song, apart2) {
+  return 60 / song.grid.bpm < apart2 ? [] : marksOf(song, 1);
+}
+function barNumber(song, at) {
+  return Math.round(beatAt(song.grid, song.from + at) / BAR) + 1;
+}
+function marksOf(song, every) {
   const [first, last] = [song.from, song.from + song.length].map((at) => beatAt(song.grid, at));
   const from2 = Math.ceil(first / every);
-  const bars = Array.from({ length: Math.max(0, Math.floor(last / every) - from2 + 1) }, (_, k) => timeOfBeat(song.grid, (from2 + k) * every) - song.from);
-  return bars.filter((at) => at < endOf(song) - song.start);
+  const marks = Array.from({ length: Math.max(0, Math.floor(last / every) - from2 + 1) }, (_, k) => timeOfBeat(song.grid, (from2 + k) * every) - song.from);
+  return marks.filter((at) => at < endOf(song) - song.start);
 }
 function withTempo(grid2, bpm) {
   return { ...grid2, bpm: Math.min(TEMPO.max, Math.max(TEMPO.min, bpm)) };
@@ -8142,9 +8151,10 @@ var Player = class {
 
 // src/extensions/timeline/editor/view-state.ts
 var KEPT3 = "cn-timeline";
+var KEPT_LOCK = "cn-timeline-songs-locked";
 var ViewState = class {
   #changed = new EventEmitter();
-  #now = { scene: kept(KEPT3), clip: null, song: null, keyframe: null, showsLanes: false, pixelsPerSecond: 20, snaps: true };
+  #now = { scene: kept(KEPT3), clip: null, song: null, keyframe: null, showsLanes: false, pixelsPerSecond: 20, locksSongs: kept(KEPT_LOCK) !== null, snaps: true };
   onDidChange = this.#changed.event;
   get now() {
     return this.#now;
@@ -8159,6 +8169,10 @@ var ViewState = class {
   open(scene, forGood) {
     if (forGood) keep(KEPT3, scene);
     if (scene !== this.#now.scene) this.change({ scene, clip: null, song: null, keyframe: null });
+  }
+  lockSongs(locksSongs) {
+    keep(KEPT_LOCK, locksSongs ? "yes" : null);
+    this.change({ locksSongs });
   }
   /** Selects the clip `id` (null: nothing is selected). */
   select(id) {
@@ -8207,6 +8221,10 @@ var Editor = class {
     const { timeline: timeline2 } = this.session;
     return timeline2 ? findSong(timeline2, this.view.now.song) : void 0;
   }
+  /** Whether the songs can be changed now: not while their track is locked. */
+  get canEditSongs() {
+    return this.session.isEditable && !this.view.now.locksSongs;
+  }
   /** The sound files beside the open timeline. */
   get songFiles() {
     return this.show.state.sound.songs[this.view.now.scene ?? ""] ?? [];
@@ -8254,7 +8272,7 @@ var Editor = class {
   /** The selected clip or song in two at the playhead; without one, all clips that are there. */
   split() {
     const { selected, selectedSong: song, playhead, targets } = this;
-    if (song) return this.session.change((now) => splitSong(now, song.id, playhead));
+    if (song) return this.canEditSongs ? this.session.change((now) => splitSong(now, song.id, playhead)) : void 0;
     this.session.change((now) => {
       const clips = selected ? [selected.clip] : targets.flatMap((target) => clipAt(now, target, playhead) ?? []);
       return clips.reduce((next, clip) => split(next, clip.id, playhead), now);
@@ -8270,7 +8288,7 @@ var Editor = class {
     this.view.select(keyframe ? id : null);
   }
   #removeSong(id) {
-    if (!this.session.isEditable) return;
+    if (!this.canEditSongs) return;
     this.session.change((now) => withoutSong(now, id));
     this.view.select(null);
   }
@@ -8918,13 +8936,13 @@ var SongLibrary = class {
     this.#drag = drag;
   }
   draw() {
-    const { songFiles, session } = this.#editor;
-    if (!this.#from.isOutdated(JSON.stringify(songFiles), session.isEditable, this.#upload.isRunning)) return;
+    const { songFiles, canEditSongs } = this.#editor;
+    if (!this.#from.isOutdated(JSON.stringify(songFiles), canEditSongs, this.#upload.isRunning)) return;
     morphChildren(this.#tiles, [this.#upload.button(), ...songFiles.map((file) => this.#tile(file))]);
   }
   #tile(file) {
     const press = (event) => {
-      if (event.button !== 0 || !isReady(file) || !this.#editor.session.isEditable) return;
+      if (event.button !== 0 || !isReady(file) || !this.#editor.canEditSongs) return;
       this.#drag(event, file, html2`<div class="song-tile song-tile--ghost">${songTileContent(file)}</div>`);
     };
     const look = classes("song-tile", !isReady(file) && "song-tile--waiting", file.error && "song-tile--failed");
@@ -8955,17 +8973,23 @@ function toggled(heard, channel, output) {
 }
 
 // src/extensions/timeline/songs/song-box.ts
-function songBox(song, { isSelected, isLocked, file, wave: wave2, px }) {
+var NUMBERS_APART = 52;
+function songBox(song, { isSelected, isLocked, file, wave: wave2, pixelsPerSecond, px }) {
   const problem = songProblem(file);
   const look = classes("song", isSelected && "song--selected", isLocked && "song--locked", problem && "song--missing");
+  const numbers = barsOf(song, NUMBERS_APART / pixelsPerSecond).filter((at) => barNumber(song, at) > 0);
   return html2`<div class=${look} data-song=${song.id} title=${problem ? `${song.file}: ${problem}` : song.file} style=${{ left: px(song.start), width: px(song.length) }}>
     ${wave2}
-    <b class="song__name">${fileName(song.file)}${problem ? ` · ${problem}` : ""}</b>
+    ${numbers.map((at) => html2`<i class="song__number" style=${{ left: px(at) }}>${barNumber(song, at)}</i>`)}
+    <b class="song__name">${fileName(song.file)}${problem ? ` · ${problem}` : ""}<span class="song__tempo">${tempoText(song.grid.bpm)} BPM</span></b>
     <i class="song__edge song__edge--start" data-part="start"></i><i class="song__edge song__edge--end" data-part="end"></i>
   </div>`;
 }
 function songProblem(file) {
   return file ? file.error : "its file is not there";
+}
+function tempoText(bpm) {
+  return String(Math.round(bpm * 10) / 10);
 }
 
 // src/extensions/timeline/songs/song-strip.ts
@@ -8978,13 +9002,13 @@ var SongStrip = class {
     this.#editor = editor;
   }
   draw() {
-    const { selectedSong: song, session, songFiles } = this.#editor;
+    const { selectedSong: song, canEditSongs, songFiles } = this.#editor;
     this.element.hidden = !song;
     if (!song) return;
-    if (!this.#from.isOutdated(song, JSON.stringify(songFiles), this.#editor.show.state.sound.settings, session.isEditable)) return;
+    if (!this.#from.isOutdated(song, JSON.stringify(songFiles), this.#editor.show.state.sound.settings, canEditSongs)) return;
     const file = songFiles.find((each) => each.file === song.file);
     const problem = songProblem(file);
-    this.element.classList.toggle("song-strip--locked", !session.isEditable);
+    this.element.classList.toggle("song-strip--locked", !canEditSongs);
     morphChildren(this.element, [
       html2`<div class="song-strip__title">${fileName(song.file)}<span class="song-strip__kind">song · ${timeText(song.length)}${song.from > 0 ? ` from ${timeText(song.from)} of the file` : ""}</span></div>`,
       ...problem ? [html2`<p class="song-strip__problem">It is not heard: ${problem}.</p>`] : [],
@@ -9211,6 +9235,7 @@ function addSong({ editor, window: window3, upload: upload3, linked }, { anchor,
 // src/extensions/timeline/songs/wave.ts
 var PER_SECOND = 50;
 var BARS_APART = 12;
+var BEATS_APART = 10;
 var Waves = class {
   #drawn = /* @__PURE__ */ new Map();
   of(wanted) {
@@ -9232,10 +9257,11 @@ function looksSame(a, b) {
   return a.peaks === b.peaks && a.pixelsPerSecond === b.pixelsPerSecond && sameJson(seen(a.song), seen(b.song));
 }
 function wave({ song, peaks, pixelsPerSecond }) {
-  const bars = barsOf(song, BARS_APART / pixelsPerSecond).map((at) => `M${(at * PER_SECOND).toFixed(2)} 0V2`).join("");
+  const lines2 = (moments) => moments.map((at) => `M${(at * PER_SECOND).toFixed(2)} 0V2`).join("");
   return svg2`<svg class="song__wave" preserveAspectRatio="none" viewBox=${`0 0 ${song.length * PER_SECOND} 2`}>
     ${peaks ? svg2`<path class="song__loudness" d=${outline2(peaks, song, pixelsPerSecond)}></path>` : null}
-    <path class="song__bars" d=${bars}></path>
+    <path class="song__beats" d=${lines2(beatsOf2(song, BEATS_APART / pixelsPerSecond))}></path>
+    <path class="song__bars" d=${lines2(barsOf(song, BARS_APART / pixelsPerSecond))}></path>
   </svg>`;
 }
 function outline2(peaks, { from: from2, length }, pixelsPerSecond) {
@@ -9556,8 +9582,9 @@ var TrackGestures = class {
     const lane = pressed.closest("[data-songs], [data-lane]");
     if (!lane) return;
     const { time, target } = this.#pane.pointAt(event);
-    if (lane.dataset.songs !== void 0) addSong(this.#adding, { anchor: lane, time, x: event.clientX });
-    else if (target) addScene(this.#editor, this.#window, { anchor: lane, target, time, x: event.clientX });
+    if (lane.dataset.songs !== void 0) {
+      if (this.#editor.canEditSongs) addSong(this.#adding, { anchor: lane, time, x: event.clientX });
+    } else if (target) addScene(this.#editor, this.#window, { anchor: lane, target, time, x: event.clientX });
   }
   /** The playhead goes where the pointer is, and along with it. */
   #seek(down) {
@@ -9586,6 +9613,7 @@ var TrackGestures = class {
     if (down.pointerType === "touch" && view.now.song !== id) return;
     const song = session.timeline && findSong(session.timeline, id);
     if (!song) return;
+    if (!this.#editor.canEditSongs) return view.selectSong(id);
     const file = songFiles.find((each) => each.file === song.file);
     const grip = songGrip(song, part, this.#pane.timeAt(down), file?.seconds ?? null);
     view.selectSong(id);
@@ -9823,7 +9851,7 @@ var TracksView = class {
   /** The second under the pointer, if it is on the songs' track. */
   songTimeAt(event) {
     const isOnSongs = !!event.target.closest("[data-songs]");
-    return isOnSongs && this.#editor.session.isEditable ? this.#pane.pointAt(event).time : null;
+    return isOnSongs && this.#editor.canEditSongs ? this.#pane.pointAt(event).time : null;
   }
   dragScene = (down, scene, ghost) => this.#gestures.dragScene(down, scene, ghost);
   dragFile = (down, file, ghost) => this.#gestures.dragFile(down, file, ghost);
@@ -9867,9 +9895,13 @@ var TracksView = class {
     content.replaceChildren(ruler(seconds, this.#pane.pixelsPerSecond), this.#songsLane(), ...rows, ...this.#pane.overlays);
   }
   #songsHead() {
-    const add = html2`<button class="tracks__add" title="a song at the playhead" aria-label="add a song" disabled=${!this.#editor.session.isEditable}
+    const add = html2`<button class="tracks__add" title="a song at the playhead" aria-label="add a song" disabled=${!this.#editor.canEditSongs}
       onclick=${() => addSong(this.#adding, { anchor: add, time: this.#editor.playhead })}>+</button>`;
-    return html2`<div class="tracks__head tracks__head--songs"><span class="tracks__name">Songs</span>${add}</div>`;
+    const { view } = this.#editor;
+    const { locksSongs } = view.now;
+    const label = locksSongs ? "Unlock songs" : "Lock songs";
+    const lock = html2`<button class=${classes("tracks__lock", locksSongs && "tracks__lock--on")} title=${label} aria-label=${label} onclick=${() => view.lockSongs(!locksSongs)}>${padlock(locksSongs)}</button>`;
+    return html2`<div class="tracks__head tracks__head--songs"><span class="tracks__name">Songs</span>${lock}${add}</div>`;
   }
   #songsLane() {
     const { session, view, songFiles, peaks } = this.#editor;
@@ -9879,7 +9911,7 @@ var TracksView = class {
     const boxes = songs.map((song) => {
       const file = songFiles.find((each) => each.file === song.file);
       const wave2 = this.#waves.of({ song, peaks: file ? peaks.of(view.now.scene, file) : null, pixelsPerSecond });
-      return songBox(song, { isLocked: !session.isEditable, isSelected: song.id === view.now.song, file, wave: wave2, px: (seconds) => this.#pane.px(seconds) });
+      return songBox(song, { isLocked: !this.#editor.canEditSongs, isSelected: song.id === view.now.song, file, wave: wave2, pixelsPerSecond, px: (seconds) => this.#pane.px(seconds) });
     });
     const waiting = this.#adding.waiting.here.map(({ files: files2, time }) => html2`<div class="song-waiting" style=${`left: ${this.#pane.px(time)}`}>${fileName(files2[0])} is read…</div>`);
     return html2`<div class="tracks__lane tracks__lane--songs" data-songs>${boxes}${waiting}</div>`;
@@ -9914,6 +9946,10 @@ var TracksView = class {
     return Math.max(60, timeline2 ? endOfAll(timeline2) + 30 : 0);
   }
 };
+function padlock(isClosed) {
+  const bow = isClosed ? "M5 7V5a3 3 0 0 1 6 0v2" : "M5 7V4a3 3 0 0 1 5.8-1";
+  return svg2`<svg class="tracks__padlock" viewBox="0 0 16 16" aria-hidden="true"><path d=${bow} fill="none" stroke="currentColor" stroke-width="1.6"></path><rect x="3" y="7" width="10" height="7" fill="currentColor"></rect></svg>`;
+}
 
 // src/extensions/timeline/screen/timeline-list.ts
 var MADE_WITHIN_MS = 3e3;
@@ -10023,11 +10059,12 @@ var Toolbar = class {
     this.#followScene(scene);
     this.syncTime();
     const made = this.#buttons;
+    const canEdit = this.#editor.selectedSong ? this.#editor.canEditSongs : session.isEditable;
     made.cue.classList.toggle("timeline-bar__button--cued", show2.state.live.mes.some((me) => me.preview?.scene === scene));
     made.snap.classList.toggle("timeline-bar__button--on", snaps);
     made.values.classList.toggle("timeline-bar__button--on", showsLanes);
-    made.split.disabled = !session.isEditable;
-    made.remove.disabled = !session.isEditable || !(this.#editor.selected || this.#editor.selectedSong);
+    made.split.disabled = !canEdit;
+    made.remove.disabled = !canEdit || !(this.#editor.selected || this.#editor.selectedSong);
     made.undo.disabled = !session.canUndo;
     made.redo.disabled = !session.canRedo;
     this.#drawEases();
