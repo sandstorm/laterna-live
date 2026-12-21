@@ -1515,6 +1515,7 @@ input[type=range]::-moz-range-thumb {
   border-radius: var(--corner);
 }
 .bank-button {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1534,6 +1535,24 @@ input[type=range]::-moz-range-thumb {
   font-size: 10px;
   font-weight: 600;
   color: var(--dim);
+}
+.bank-button__tally {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  display: flex;
+  gap: 2px;
+}
+.bank-button__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+.bank-button__dot--program {
+  background: #e02020;
+}
+.bank-button__dot--preview {
+  background: #20c040;
 }
 .bank-button--empty {
   opacity: .35;

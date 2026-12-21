@@ -4074,6 +4074,16 @@ var BankScroller = class {
   }
 };
 
+// src/extensions/grid/model/bank-tally.ts
+function bankTally(me, ids) {
+  const has = (id) => id != null && ids.includes(id);
+  const mixingIn = me.transitionPosition != null && has(me.preview?.scene);
+  return {
+    program: mixingIn || has(me.program?.scene) || me.dsks.some((dsk) => dsk.level > 0 && has(dsk.source)),
+    preview: has(me.preview?.scene) || me.dsks.some((dsk) => dsk.tie && has(dsk.source))
+  };
+}
+
 // src/extensions/grid/scene-button.ts
 function sceneButton(show2, { scene, row: row4 }) {
   const name = nameOf(show2.state, scene.id);
@@ -4167,8 +4177,11 @@ var GridView = class {
     return Array.from({ length: count2 }, (_, k) => {
       if (k >= BANKS) return html2`<div></div>`;
       const name = bankName(this.#show.state, me, k, banks[k]);
+      const { scenes } = this.#show.state.show;
+      const tally = bankTally(me, (banks[k] ?? []).map((i) => i === null ? null : scenes[i]?.id ?? null));
+      const dots = html2`<span class="bank-button__tally">${tally.program ? html2`<span class="bank-button__dot bank-button__dot--program"></span>` : null}${tally.preview ? html2`<span class="bank-button__dot bank-button__dot--preview"></span>` : null}</span>`;
       return html2`<button class=${classes("bank-button", !name && "bank-button--empty")} title=${name} onclick=${() => showBank(this.#show, k)}>
-        ${k + 1}${name ? html2`<small class="bank-button__name">${name}</small>` : null}
+        ${k + 1}${name ? html2`<small class="bank-button__name">${name}</small>` : null}${dots}
       </button>`;
     });
   }

@@ -4,6 +4,7 @@ import { BANKS, bankName, banksOf, columnCount, showBank, type Bank } from "../.
 import type { Show } from "../../core/show/show.ts";
 import { classes, html, morphChildren } from "../../hosts/dom/dom.ts";
 import { BankScroller } from "./bank-scroller.ts";
+import { bankTally } from "./model/bank-tally.ts";
 import { sceneButton, selButton } from "./scene-button.ts";
 import "./grid.css";
 
@@ -47,8 +48,12 @@ export class GridView {
     return Array.from({ length: count }, (_, k) => {
       if (k >= BANKS) return html`<div></div>`;
       const name = bankName(this.#show.state, me, k, banks[k]);
+      const { scenes } = this.#show.state.show;
+      const tally = bankTally(me, (banks[k] ?? []).map((i) => (i === null ? null : (scenes[i]?.id ?? null))));
+      // (small dots in the corner: a scene of the bank on program, on preview)
+      const dots = html`<span class="bank-button__tally">${tally.program ? html`<span class="bank-button__dot bank-button__dot--program"></span>` : null}${tally.preview ? html`<span class="bank-button__dot bank-button__dot--preview"></span>` : null}</span>`;
       return html`<button class=${classes("bank-button", !name && "bank-button--empty")} title=${name} onclick=${() => showBank(this.#show, k)}>
-        ${k + 1}${name ? html`<small class="bank-button__name">${name}</small>` : null}
+        ${k + 1}${name ? html`<small class="bank-button__name">${name}</small>` : null}${dots}
       </button>`;
     });
   }
