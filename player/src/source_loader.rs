@@ -76,7 +76,7 @@ mod tests {
             assert!(c.take_log().is_empty(), "{}", file.display());
             n += 1;
         }
-        assert_eq!(n, 2);
+        assert_eq!(n, 1);
     }
 
     /// A folder with an ISF shader is a source: its inputs are its params (known before it loads), a value set reaches

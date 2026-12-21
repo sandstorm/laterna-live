@@ -170,7 +170,7 @@
     },
     {
      "name": "loop",
-     "value": true
+     "value": false
     },
     {
      "name": "Update",

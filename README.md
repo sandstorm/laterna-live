@@ -209,7 +209,7 @@ are never switched. The Mac does not sleep while the switcher runs.
 ### Measuring a show
 
 `laterna measure <dir>` (or `mise r laterna:measure --show <dir>`) puts every patch on air for a few seconds and prints a table, the worst first:
-dropped frames, headroom, and whether a patch computes or waits. It also goes to `out/measure/`. `--only 16i2,16c2`
+dropped frames, headroom, and whether a patch computes or waits. It also goes to `out/measure/`. `--only 16i2,16c`
 measures some of them. The patches really go out on the show's outputs: not during a show.
 
 ## Other commands

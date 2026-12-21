@@ -1,7 +1,7 @@
 // Writes the groups led-* and keys-logos of shows/showcase/: the NeosCon LED wall scenes of the openrndr show (openrndr-neosconviz), one cables patch
-// per scene, for `laterna shows/showcase` (and the editor). Run once to (re)generate; after that
-// the patches are edited in the cables editor, not here.
-//   node tools/neoscon-show.ts [<openrndr-neosconviz dir>] [<out dir>]
+// per scene, for `laterna shows/showcase` (and the editor).
+//   node tools/neoscon-show.ts [<name filters, comma separated> | all] [<openrndr-neosconviz dir>] [<out dir>]
+// The tixy scenes (tixy) need nothing from openrndr-neosconviz, the others their shaders and images.
 //
 // Every scene: MainLoop -> Sequence
 //   0: (scenes that listen) AudioInput_v3 -> AudioAnalyzer_v2 -> ArrayToTexture_v2: Shadertoy's microphone texture
@@ -11,11 +11,9 @@
 // shader op: bpm (time runs in beats, like openrndr's BeatClock phase); for the tixy scenes color1, color2, param1
 // (the "CUSTOM Value" fader) and the audio sensitivities; on "post" segments (kaleidoscope, 0 = off) and mirror.
 //
-// - tixy: the formulas of Main.kt shaderScript(), written for GLSL ES 3 (explicit int -> float). x and y are pixels
-//   on a wall 256 px high (the LED wall is 3 panels of 256x256), so a formula looks the same at any output size.
-//   shade1 (openrndr: the level of FFT band 2) is the level of the spectrum around 100 Hz; shade2 (openrndr: 1 on a
-//   beat onset, else 0.2) is 1 while that level jumps above its smoothed value (Ops.Anim.Smooth) by "threshold".
-//   Each scales its colour by (1 - sensitivity) + sensitivity * shade, as TixyVars does.
+// - tixy: tools/tixy-scenes.ts (after the formulas of Main.kt shaderScript()). shade1 is the level of the spectrum around
+//   100 Hz; "beat" jumps to 1 when that level is above its smoothed value (Ops.Anim.Smooth) by "number2", and falls
+//   back to 0 in about a third of a second (a second Smooth).
 // - Shadertoy: the projects in flow/shadertoy/projects with one image pass. Their code is used as it is (plus the
 //   few fixes GLSL ES needs where openrndr's desktop GLSL converted int to float): mainImage becomes main,
 //   fragCoord / fragColor / iResolution / iTime are defines over the cables shader's inputs. The microphone ones
@@ -30,14 +28,17 @@
 //   The passes use gl_FragCoord as fragCoord, so what they write and read lines up with the textures.
 // - post: openrndr's MirrorShader (the middle of 3 panels on all three) and KaleidoscopeShader (segments around the
 //   centre of a square panel; on the wall every panel shows the middle panel's kaleidoscope).
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { PatchBuilder } from "../conformance/lib/patch.ts";
+import { TIXY, tixyFrag, tixyValues } from "./tixy-scenes.ts";
 
 const root = new URL("..", import.meta.url).pathname;
-const src = process.argv[2] || join(homedir(), "src/konzepte/openrndr-neosconviz");
-const out = process.argv[3] || join(root, "shows/showcase");
+/** only scenes whose name contains one of these; null: all */
+const only = process.argv[2] && process.argv[2] !== "all" ? process.argv[2].split(",") : null;
+const src = process.argv[3] || join(homedir(), "src/konzepte/openrndr-neosconviz");
+const out = process.argv[4] || join(root, "shows/showcase");
 const projects = join(src, "src/main/kotlin/flow/shadertoy/projects");
 
 /** openrndr's default (FlowProgram initialBpm) */
@@ -116,8 +117,11 @@ function patch(frag: string, values: Uniforms, kind: Kind): unknown {
       const diff = p.op("Ops.Math.Subtract");
       const onset = p.op("Ops.Math.Compare.GreaterThan", { number2: 12 });
       p.link(an, "FFT Array", level, "array").link(level, "value", smooth, "Value").link(level, "value", diff, "number1");
-      p.link(smooth, "Result", diff, "number2").link(diff, "result", onset, "number1").link(onset, "result", shader, "beat");
-      p.link(an, "Trigger Out", smooth, "Update").link(smooth, "Next", tex, "Update");
+      p.link(smooth, "Result", diff, "number2").link(diff, "result", onset, "number1");
+      // up at once, down in about a third of a second
+      const hit = p.op("Ops.Anim.Smooth", { "Separate inc/dec": true, "Inc factor": 1, "Dec factor": 8 });
+      p.link(onset, "result", hit, "Value").link(hit, "Result", shader, "beat");
+      p.link(an, "Trigger Out", smooth, "Update").link(smooth, "Next", hit, "Update").link(hit, "Next", tex, "Update");
     } else {
       p.link(an, "Trigger Out", tex, "Update");
     }
@@ -125,107 +129,26 @@ function patch(frag: string, values: Uniforms, kind: Kind): unknown {
   return p.json();
 }
 
-// ---- tixy ----------------------------------------------------------------------------------------------------
-
-const TIXY_HEAD = `IN vec2 texCoord;
-UNI float resX;
-UNI float resY;
-UNI float time;
-UNI float bpm;
-UNI float param1;
-UNI vec3 color1;
-UNI vec3 color2;
-UNI sampler2D iChannel0;
-UNI float beat;
-UNI float shade1Sensitivity;
-UNI float shade2Sensitivity;
-{{MODULES_HEAD}}
-
-#define PI 3.14159265
-
-vec3 c1;
-vec3 c2;
-
-// > 0: color1 scaled by the value (full from 1), < 0: color2 scaled by -value
-vec3 tixy(float v)
-{
-    if (v >= 0.0) return c1 * min(v, 1.0);
-    return c2 * min(-v, 1.0);
-}
-
-void main()
-{
-    // the sound: shade1 the level around 100 Hz, shade2 1 on a beat, else 0.2
-    float shade1 = clamp((texture(iChannel0, vec2(2.5 / 512.0, 0.25)).r - 0.3) / 0.6, 0.0, 1.0);
-    float shade2 = beat > 0.5 ? 1.0 : 0.2;
-    c1 = color1 * ((1.0 - shade1Sensitivity) + shade1Sensitivity * shade1);
-    c2 = color2 * ((1.0 - shade2Sensitivity) + shade2Sensitivity * shade2);
-
-    // pixels of a wall 256 px high, (0,0) bottom left; t in beats
-    float x = floor(texCoord.x * resX * 256.0 / resY);
-    float y = floor(texCoord.y * 256.0);
-    float t = time * bpm / 60.0;
-    float i = y * 256.0 + x;
-    int xInt = int(x);
-    int yInt = int(y);
-    int iInt = int(i);
-    int tInt = int(t);
-    vec3 col;
-`;
-
-/** [folder name, formula or statements setting col] */
-const TIXY: [string, string][] = [
-  ["test-circles", "sin((y - t * param1 * 128.0) / 256.0 * float(xInt / 100)) + cos(t * PI)"],
-  ["random", "cos(t * PI / 2.0 + float(xInt / 5) * 256.0 / 5.0 + float(xInt / 5) + float(xInt / 5) * 30.0 * float(yInt / 5) * param1)"],
-  ["wave-bottom-top", "sin(y / 128.0 + t * PI)"],
-  ["sine-pulsating", "sin(t * PI) * (sin(x / 100.0) - y / 100.0)"],
-  ["sine-pulsating-tan", "sin(x / 10.0 - t) * (tan(x / 100.0 - t) - y / 100.0)"],
-  ["sine-pulsating-block", "sin(t * PI) * (sin(float(xInt / 20)) - y / 100.0)"],
-  ["sine-pulsating-block-2", "0.5 + 2.0 * sin((float(xInt / 100) - 0.3) * (t * PI) / 10.0) * (sin(float(xInt / 20)) - y / 100.0)"],
-  ["sierpinski", "col = ((4 * tInt & iInt / 4 & xInt / 4 & yInt / 4) > 0) ? c1 : c2;"],
-  ["organic-blob", "sin(x / 15.0 + sin(y / 10.0 + t)) * cos(y / 20.0 + cos(x / 15.0 + t * 0.7))"],
-  ["turbulence", "sin(x * 0.1 + sin(y * 0.07 + t * 2.0)) + cos(y * 0.08 + cos(x * 0.09 + t * 1.3)) - cos(t * 0.5)"],
-  ["ripples", "sin(x / 10.0 + 2.0 * sin(y / 15.0 + t)) + cos(y / 12.0 + 1.5 * cos(x / 18.0 + t * 1.3)) + 0.5 * sin(t * 3.0)"],
-];
-
-function tixyFrag(formula: string): string {
-  const body = formula.startsWith("col =") ? formula : `col = tixy(${formula});`;
-  return `${TIXY_HEAD}    ${body}
-    {{MODULE_COLOR}}
-    outColor = vec4(col, 1.0);
-}
-`;
-}
-
-// openrndr's TixyVars defaults: RED / BLACK, CUSTOM Value 1, sensitivities 0.1
-const TIXY_VALUES: Uniforms = {
-  bpm: BPM, param1: 1, "color1 X": 1, "color1 Y": 0, "color1 Z": 0, "color2 X": 0, "color2 Y": 0, "color2 Z": 0,
-  shade1Sensitivity: 0.1, shade2Sensitivity: 0.1,
-};
-
 // ---- Shadertoy -------------------------------------------------------------------------------------------------
 
-/** [folder name, project dir, GLSL ES fixes ([desktop GLSL, ES] replacements)] */
-type Toy = [string, string, [string, string][]?];
+/** [number and folder name, project dir, GLSL ES fixes ([desktop GLSL, ES] replacements)] */
+type Toy = [number, string, string, [string, string][]?];
 
 const SHADERTOY: Toy[] = [
-  ["shader-intro", "shaderIntro"],
-  ["retro-sun", "retroSun"],
-  ["fractal-wave", "fractalWave"],
-  ["one-of-thousands", "oneOfThousands"],
-  ["plezier-glass", "plezierGlass"],
+  [12, "shader-intro", "shaderIntro"],
+  [13, "retro-sun", "retroSun"],
+  [16, "plezier-glass", "plezierGlass"],
 ];
 
 /** the microphone scenes */
 const SHADERTOY_AUDIO: Toy[] = [
-  ["audio-spectrogram", "spectrogram"],
-  ["audio-waves", "wavesRemix", [["texture(iChannel0, vec2(frequency / 512.0, 0)).x / 10;", "texture(iChannel0, vec2(frequency / 512.0, 0)).x / 10.0;"]]],
-  ["audio-jj2", "jj2"],
-  ["audio-sound-cand", "soundCand"],
-  ["audio-sound-clipse", "soundClipse"],
-  ["audio-soundshader-x", "soundshaderX"],
-  ["audio-jasz-universe", "jaszUniverse"],
-  ["audio-input-test", "soundInputTest"],
+  [17, "audio-spectrogram", "spectrogram"],
+  [18, "audio-waves", "wavesRemix", [["texture(iChannel0, vec2(frequency / 512.0, 0)).x / 10;", "texture(iChannel0, vec2(frequency / 512.0, 0)).x / 10.0;"]]],
+  [19, "audio-jj2", "jj2"],
+  [20, "audio-sound-cand", "soundCand"],
+  [21, "audio-sound-clipse", "soundClipse"],
+  [22, "audio-soundshader-x", "soundshaderX"],
+  [23, "audio-jasz-universe", "jaszUniverse"],
 ];
 
 function shadertoyFrag(dir: string, fixes: [string, string][] = [], audio = false): string {
@@ -300,8 +223,8 @@ void main()
 }
 `;
 
-/** [folder name, files to copy (openrndr name -> patch folder name), patch] */
-type Key = [string, [string, string][], () => unknown];
+/** [number and folder name, files to copy (openrndr name -> patch folder name), patch] */
+type Key = [number, string, [string, string][], () => unknown];
 
 /** image: makes the texture source, returns the op (and its trigger port, default "Render") to run first each frame */
 function keyPatch(image: (p: PatchBuilder, shader: string) => string | [string, string] | null, values: Uniforms): unknown {
@@ -404,12 +327,11 @@ function smokePatch(): unknown {
 }
 
 const KEYS: Key[] = [
-  ["key-smoke", [], smokePatch],
-  ["key-logo-neoscon", [["neos_conference_negative_light@2x.png.png", "neoscon.png"]], logo("neoscon.png", 0.8)],
-  ["key-logo-sandstorm", [["Sandstorm_Logo_2024_white.png", "sandstorm.png"]], logo("sandstorm.png", 0.8)],
-  ["key-logo-passcreator", [["passcreator_logo_white.png", "passcreator.png"]], logo("passcreator.png", 0.8)],
+  [25, "key-smoke", [], smokePatch],
+  [26, "key-logo-neoscon", [["neos_conference_negative_light@2x.png.png", "neoscon.png"]], logo("neoscon.png", 0.8)],
+  [27, "key-logo-sandstorm", [["Sandstorm_Logo_2024_white.png", "sandstorm.png"]], logo("sandstorm.png", 0.8)],
   // openrndr's text layer: the text in Source Code Pro Bold, centred on every panel
-  ["key-text", [["SourceCodePro-Bold.otf", "SourceCodePro-Bold.otf"]], () => keyPatch((p, shader) => {
+  [29, "key-text", [["SourceCodePro-Bold.otf", "SourceCodePro-Bold.otf"]], () => keyPatch((p, shader) => {
     p.op("Ops.Html.FontFile_v2", { file: "SourceCodePro-Bold.otf", family: "SourceCodePro" });
     const t = p.op("Ops.Gl.Textures.TextTexture_v6", {
       text: "NEOSCON", "Draw Mesh": false, font: "SourceCodePro", weight: "bold", fontSize: 100, "background A": 0, filter: "mipmap",
@@ -420,9 +342,10 @@ const KEYS: Key[] = [
     p.link(p.op("Ops.Vars.VarGetString", { Variable: "text" }), "Value", t, "text");
     return t;
   }, { size: 0.9, posX: 0.5, posY: 0.55 })],
-  // openrndr's video layer: DROP.mov (a white splash on black) looping on every panel, keyed by its brightness
-  ["key-video-drop", [["DROP.mov", "DROP.mov"]], () => keyPatch((p, shader) => {
-    const v = p.op("Ops.Gl.Textures.VideoTexture_v4", { file: "DROP.mov", play: true, loop: true });
+  // openrndr's video layer: DROP.mov (a white splash on black) on every panel, keyed by its brightness; once each time it
+  // goes on air (the control "loop" repeats it)
+  [30, "key-video-drop", [["DROP.mov", "DROP.mov"]], () => keyPatch((p, shader) => {
+    const v = p.op("Ops.Gl.Textures.VideoTexture_v4", { file: "DROP.mov", play: true, loop: false });
     p.link(v, "texture", shader, "tex").link(v, "Width", shader, "texW").link(v, "Height", shader, "texH");
     return [v, "Update"];
   }, { size: 1, posX: 0.5, posY: 0.5, lumaKey: 1 })],
@@ -430,12 +353,14 @@ const KEYS: Key[] = [
 
 // ---- write -----------------------------------------------------------------------------------------------------
 
-type Scene = [string, string, Uniforms, Kind];
+/** number, name, its patch (made only if it is written) */
+type Scene = [number, string, () => unknown];
 const scenes: Scene[] = [
-  ...TIXY.map(([name, f]): Scene => [`tixy-${name}`, tixyFrag(f), TIXY_VALUES, "tixy"]),
-  ...SHADERTOY.map(([name, dir, fixes]): Scene => [name, shadertoyFrag(dir, fixes), { bpm: BPM }, "plain"]),
-  ...SHADERTOY_AUDIO.map(([name, dir, fixes]): Scene => [name, shadertoyFrag(dir, fixes, true), { bpm: BPM }, "audio"]),
+  ...TIXY.map((s): Scene => [s.n, `tixy-${s.name}`, () => patch(tixyFrag(s), tixyValues(s, BPM), "tixy")]),
+  ...SHADERTOY.map(([n, name, dir, fixes]): Scene => [n, name, () => patch(shadertoyFrag(dir, fixes), { bpm: BPM }, "plain")]),
+  ...SHADERTOY_AUDIO.map(([n, name, dir, fixes]): Scene => [n, name, () => patch(shadertoyFrag(dir, fixes, true), { bpm: BPM }, "audio")]),
 ];
+const wanted = (name: string) => !only || only.some((f) => name.includes(f));
 
 /** the showcase's group of scene `n` (1..) */
 const groupOf = (n: number) => (n <= 11 ? "led-tixy" : n <= 16 ? "led-scenes" : n <= 24 ? "led-audio" : "keys-logos");
@@ -446,12 +371,17 @@ function sceneDir(n: number, name: string): string {
   mkdirSync(dir, { recursive: true });
   return dir;
 }
-scenes.forEach(([name, frag, values, kind], i) => {
-  writeFileSync(join(sceneDir(i + 1, name), "patch.json"), JSON.stringify(patch(frag, values, kind), null, 1) + "\n");
-});
-KEYS.forEach(([name, files, make], i) => {
-  const dir = sceneDir(scenes.length + i + 1, name);
+let written = 0;
+for (const [n, name, make] of scenes) {
+  if (!wanted(name)) continue;
+  writeFileSync(join(sceneDir(n, name), "patch.json"), JSON.stringify(make(), null, 1) + "\n");
+  written++;
+}
+for (const [n, name, files, make] of KEYS) {
+  if (!wanted(name)) continue;
+  const dir = sceneDir(n, name);
   for (const [from, to] of files) copyFileSync(join(src, from), join(dir, to));
   writeFileSync(join(dir, "patch.json"), JSON.stringify(make(), null, 1) + "\n");
-});
-console.log(`wrote ${scenes.length} scenes and ${KEYS.length} keys to ${out}`);
+  written++;
+}
+console.log(`wrote ${written} scenes to ${out}`);

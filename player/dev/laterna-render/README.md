@@ -86,7 +86,7 @@ target/release/laterna-render render \
     --out /tmp/fast-hits --width 1280 --height 720 --frames 120,300
 open /tmp/fast-hits/frame_0120.png                           # and read report.json for unsupportedOps
 # a shader with a control set:
-target/release/laterna-render render --patch ../shows/showcase/shaders/isf-plasma/plasma.fs \
+target/release/laterna-render render --patch ../shows/showcase/bigscreen/02-aurora/aurora.fs \
     --out /tmp/plasma --frames 60 --params '{"speed": 1.5, "bands": 3}'
 ```
 

@@ -82,7 +82,7 @@
    "portsIn": [
     {
      "name": "Value",
-     "value": 120
+     "value": 60
     },
     {
      "name": "Variable",
@@ -93,9 +93,9 @@
    "uiAttribs": {
     "translate": {
      "x": 50,
-     "y": 1048
+     "y": 1074
     },
-    "title": "bpm  range 60 180"
+    "title": "bpm  range 20 180"
    }
   },
   {
@@ -111,7 +111,7 @@
    "uiAttribs": {
     "translate": {
      "x": 50,
-     "y": 1158
+     "y": 1184
     }
    }
   },
@@ -139,7 +139,7 @@
    "uiAttribs": {
     "translate": {
      "x": 50,
-     "y": 1268
+     "y": 1294
     }
    }
   },
@@ -163,7 +163,7 @@
    "uiAttribs": {
     "translate": {
      "x": 50,
-     "y": 1378
+     "y": 1404
     }
    }
   },
@@ -195,7 +195,7 @@
    "uiAttribs": {
     "translate": {
      "x": 50,
-     "y": 1488
+     "y": 1514
     }
    }
   },
@@ -227,7 +227,7 @@
    "uiAttribs": {
     "translate": {
      "x": 50,
-     "y": 1598
+     "y": 1624
     }
    }
   },
@@ -237,15 +237,15 @@
    "portsIn": [
     {
      "name": "start",
-     "value": 1
-    },
-    {
-     "name": "end",
      "value": 0
     },
     {
+     "name": "end",
+     "value": 1
+    },
+    {
      "name": "duration",
-     "value": 0.5
+     "value": 0.9
     },
     {
      "name": "Wait for Reset",
@@ -278,7 +278,7 @@
    "uiAttribs": {
     "translate": {
      "x": 50,
-     "y": 1708
+     "y": 1734
     }
    }
   },
@@ -290,17 +290,33 @@
    "uiAttribs": {
     "translate": {
      "x": 50,
-     "y": 2162
+     "y": 2240
+    }
+   }
+  },
+  {
+   "objName": "Ops.Anim.Timer_v2",
+   "id": "op12",
+   "portsIn": [],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 390,
+     "y": 2240
     }
    }
   },
   {
    "objName": "Ops.Gl.Shader.CustomShader_v2",
-   "id": "op12",
+   "id": "op13",
    "portsIn": [
     {
      "name": "Fragment Code",
-     "value": "IN vec2 texCoord;\nUNI float env; // hidden\nUNI float hx; // hidden\nUNI float hy; // hidden\nUNI float aspect; // hidden\nUNI float time; // hidden\nUNI vec3 colA; // color\nUNI vec3 colB; // color\nUNI vec3 dots; // color\nUNI vec3 bg; // color\n\nfloat hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat vnoise(vec2 p)\n{\n    vec2 i = floor(p), f = fract(p);\n    f = f * f * (3.0 - 2.0 * f);\n    return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);\n}\n// distance to a box of half size b with corners rounded by r (negative inside)\nfloat roundBox(vec2 p, vec2 b, float r) { vec2 q = abs(p) - b + r; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r; }\n// sandstorm's rounded diamond: a rounded square turned by 45 degrees, \"s\" from the centre to a corner\nfloat diamond(vec2 p, float s, float r) { p = mat2(0.7071, -0.7071, 0.7071, 0.7071) * p; return roundBox(p, vec2(s * 0.7071), r); }\n\nvoid main()\n{\n    vec2 tc = vec2(texCoord.x, 1.0 - texCoord.y);\n    vec2 p = (tc - 0.5) * vec2(aspect, 1.0) * 2.25;     // scene units, like a Transform's posX / posY\n    vec2 h = vec2(hx, hy);\n    float grow = 1.0 - env;                            // 0 on the beat, 1 when it has faded\n    // the background: sandstorm's pattern of small rounded diamonds, lit up around the hit for a moment\n    vec2 g = p * 9.0;\n    vec2 cell = floor(g) + 0.5;\n    float dd = diamond(g - cell, 0.32, 0.12);\n    float near = exp(-length(p - h) * 2.2) * env;\n    float pattern = (1.0 - smoothstep(0.0, 0.04, dd)) * (0.05 + 0.5 * near);\n    vec3 col = bg + dots * pattern;\n    // the hit: a rounded diamond frame in two colours, offset like the sandstorm badges, growing while it fades\n    vec2 q = p - h;\n    float s = 0.18 + 0.32 * grow;\n    float w = 0.035 * (1.0 - 0.5 * grow);\n    vec2 off = vec2(0.03, -0.03) * (1.0 + grow);\n    float a = 1.0 - smoothstep(0.0, 0.008, abs(diamond(q + off, s, s * 0.35)) - w);\n    float b = 1.0 - smoothstep(0.0, 0.008, abs(diamond(q - off, s, s * 0.35)) - w);\n    // each colour on its own half, so the two frames overlap like on the website\n    float side = step(0.0, q.y - q.x);\n    col = mix(col, colA, a * side * env);\n    col = mix(col, colB, b * (1.0 - side) * env);\n    outColor = vec4(col, 1.0);\n}"
+     "value": "IN vec2 texCoord;\nUNI float grow; // hidden\nUNI float hx; // hidden\nUNI float hy; // hidden\nUNI float aspect; // hidden\nUNI float time; // hidden\nUNI float size; // range 4 20\nUNI vec3 colA; // color\nUNI vec3 colB; // color\nUNI vec3 dots; // color\nUNI vec3 bg; // color\n\nfloat hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat vnoise(vec2 p)\n{\n    vec2 i = floor(p), f = fract(p);\n    f = f * f * (3.0 - 2.0 * f);\n    return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);\n}\n// distance to a box of half size b with corners rounded by r (negative inside)\nfloat roundBox(vec2 p, vec2 b, float r) { vec2 q = abs(p) - b + r; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r; }\n// sandstorm's rounded diamond: a rounded square turned by 45 degrees, \"s\" from the centre to a corner\nfloat diamond(vec2 p, float s, float r) { p = mat2(0.7071, -0.7071, 0.7071, 0.7071) * p; return roundBox(p, vec2(s * 0.7071), r); }\n\nvoid main()\n{\n    vec2 tc = vec2(texCoord.x, 1.0 - texCoord.y);\n    vec2 p = (tc - 0.5) * vec2(aspect, 1.0) * 2.25;     // scene units, like a Transform's posX / posY\n    vec2 h = vec2(hx, hy);\n    float env = 1.0 - grow;                            // 1 on the beat, 0 when it has faded (grow: the other way round)\n    float reach = 3.2 * (1.0 - pow(1.0 - grow, 2.0));  // how far the ring of light has run: fast, then slower\n    // the diamonds sit on a grid turned by 45 degrees, so they touch at their sides\n    vec2 g = mat2(0.7071, -0.7071, 0.7071, 0.7071) * p * size * 0.5;\n    vec2 cell = floor(g);\n    vec2 q = g - cell - 0.5;\n    vec2 at = transpose(mat2(0.7071, -0.7071, 0.7071, 0.7071)) * (cell + 0.5) / (size * 0.5);\n    float n = hash(cell);\n    float d = length(at - h);\n    // where this diamond is behind the ring: a sharp front, a long tail\n    float behind = reach - d + (n - 0.5) * 0.12;\n    float front = smoothstep(0.0, 0.05, behind) * exp(-max(behind, 0.0) * 5.0) * env;\n    float tail = smoothstep(0.0, 0.1, behind) * exp(-max(behind, 0.0) * 1.3) * env;\n    float core = exp(-d * d * 7.0) * env * env;\n    // between beats: a slow swell of light over the field\n    float calm = smoothstep(0.35, 0.8, vnoise(at * 1.1 + vec2(time * 0.12, -time * 0.08)));\n    // the diamond: swells when the ring passes, shrinks a little in the dark\n    float r = 0.36 + 0.05 * calm + 0.1 * front + 0.04 * tail;\n    float dd = roundBox(q, vec2(r), 0.14);\n    float aa = size * 0.5 * 2.25 * fwidth(tc.y) * 1.2;\n    float mask = 1.0 - smoothstep(-aa, aa, dd);\n    // lit like a cushion from the top left: a soft slope, a bright upper edge\n    vec2 up = transpose(mat2(0.7071, -0.7071, 0.7071, 0.7071)) * q;\n    float slope = 0.72 + 0.9 * dot(up, vec2(-0.45, 0.8));\n    float edge = smoothstep(-0.09, -0.01, dd) * max(dot(normalize(up + 1e-4), vec2(-0.45, 0.8)), 0.0);\n    vec3 stone = bg * 1.4 + mix(dots, colA, 0.35) * (0.03 + 0.05 * n + 0.15 * calm);\n    vec3 col3 = stone * (1.0 - 0.7 * tail);\n    float warm = clamp(front * 1.6 + core, 0.0, 1.0);                  // coral takes over from petrol, they do not add up to grey\n    col3 += colB * tail * (0.6 + 0.4 * n) * (1.0 - warm);\n    col3 += colA * warm * 0.95;\n    col3 += dots * step(0.86, n) * (front * 0.8 + tail * 0.4);          // a few glint\n    col3 = col3 * slope + (dots * 0.1 + colA * front * 0.5 + colB * tail * 0.4) * edge;\n    // the glow of the ring in the gaps between the diamonds\n    float ring = exp(-abs(length(p - h) - reach) * 5.0) * env;\n    vec3 col = mix(bg * 0.5 + (colA * ring + colB * tail * 0.35) * 0.3, col3, mask);\n    col += colA * exp(-dot(p - h, p - h) * 3.0) * env * env * 0.35;\n    col *= 1.0 - 0.5 * smoothstep(0.7, 2.2, length(p * vec2(0.8, 1.0)));\n    outColor = vec4(col + (hash(tc * 913.0 + fract(time)) - 0.5) * 0.015, 1.0);\n}"
+    },
+    {
+     "name": "size",
+     "value": 9
     },
     {
      "name": "colA X",
@@ -316,15 +332,15 @@
     },
     {
      "name": "colB X",
-     "value": 0.3623529411764706
+     "value": 0.06
     },
     {
      "name": "colB Y",
-     "value": 0.647843137254902
+     "value": 0.46
     },
     {
      "name": "colB Z",
-     "value": 0.7850980392156862
+     "value": 0.66
     },
     {
      "name": "dots X",
@@ -356,18 +372,18 @@
       {
        "portIn": "render",
        "portOut": "Next",
-       "objIn": "op12",
+       "objIn": "op13",
        "objOut": "op10"
       }
      ]
     },
     {
-     "name": "env",
+     "name": "grow",
      "links": [
       {
-       "portIn": "env",
+       "portIn": "grow",
        "portOut": "result",
-       "objIn": "op12",
+       "objIn": "op13",
        "objOut": "op10"
       }
      ]
@@ -378,7 +394,7 @@
       {
        "portIn": "hx",
        "portOut": "result",
-       "objIn": "op12",
+       "objIn": "op13",
        "objOut": "op8"
       }
      ]
@@ -389,7 +405,7 @@
       {
        "portIn": "hy",
        "portOut": "result",
-       "objIn": "op12",
+       "objIn": "op13",
        "objOut": "op9"
       }
      ]
@@ -400,30 +416,17 @@
       {
        "portIn": "aspect",
        "portOut": "Aspect Ratio",
-       "objIn": "op12",
+       "objIn": "op13",
        "objOut": "op11"
       }
      ]
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 50,
-     "y": 2272
-    }
-   }
-  },
-  {
-   "objName": "Ops.Gl.Meshes.FullscreenRectangle_v2",
-   "id": "op13",
-   "portsIn": [
+    },
     {
-     "name": "render",
+     "name": "time",
      "links": [
       {
-       "portIn": "render",
-       "portOut": "trigger",
+       "portIn": "time",
+       "portOut": "Time",
        "objIn": "op13",
        "objOut": "op12"
       }
@@ -433,22 +436,46 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 50,
-     "y": 2382
+     "x": 220,
+     "y": 2350
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.Meshes.FullscreenRectangle_v2",
+   "id": "op14",
+   "portsIn": [
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op14",
+       "objOut": "op13"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 220,
+     "y": 2460
     }
    }
   },
   {
    "objName": "Ops.Ui.Comment_v2",
-   "id": "op14",
+   "id": "op15",
    "portsIn": [
     {
      "name": "title",
-     "value": "15b · sandstorm.de: hits as badges"
+     "value": "15b · sandstorm.de: a field of diamonds"
     },
     {
      "name": "text",
-     "value": "The sandstorm look on dark: sand, coral and petrol; rounded\ndiamonds; a pattern of small diamonds; two outlines a little\napart, each in its own colour.\nThe beat of lesson 05, drawn by one shader: on every beat a\nbadge pops up at a random place, grows while it fades and lights\nthe diamond pattern around it."
+     "value": "The sandstorm look on dark: a field of rounded diamonds in sand,\ncoral and petrol, each lit like a small cushion.\nThe beat of lesson 05, drawn by one shader: on every beat a ring\nof light runs out from a random place; the diamonds it passes\nswell, flash coral at the front and cool down to petrol behind\nit."
     }
    ],
    "portsOut": [],
@@ -461,7 +488,7 @@
   },
   {
    "objName": "Ops.Ui.Area",
-   "id": "op15",
+   "id": "op16",
    "portsIn": [
     {
      "name": "Title",
@@ -486,7 +513,7 @@
   },
   {
    "objName": "Ops.Ui.Comment_v2",
-   "id": "op16",
+   "id": "op17",
    "portsIn": [
     {
      "name": "title",
@@ -494,7 +521,7 @@
     },
     {
      "name": "text",
-     "value": "As in lesson 05: bpm (SEL) -> Interval; on every beat a random\nplace and the envelope restarts (1 -> 0 in 0.5 s)."
+     "value": "As in lesson 05: bpm (SEL) -> Interval; on every beat a random\nplace and the time since the beat restarts (0 -> 1 in 0.9 s, or\nuntil the next beat)."
     }
    ],
    "portsOut": [],
@@ -507,7 +534,7 @@
   },
   {
    "objName": "Ops.Ui.Area",
-   "id": "op17",
+   "id": "op18",
    "portsIn": [
     {
      "name": "Title",
@@ -524,15 +551,15 @@
     "comment_title": " ",
     "title": "",
     "area": {
-     "w": 627,
-     "h": 962,
+     "w": 635.5,
+     "h": 988,
      "id": "area1"
     }
    }
   },
   {
    "objName": "Ops.Ui.Comment_v2",
-   "id": "op18",
+   "id": "op19",
    "portsIn": [
     {
      "name": "title",
@@ -540,20 +567,20 @@
     },
     {
      "name": "text",
-     "value": "Open Fragment Code: diamond() is the rounded diamond (a rounded\nsquare turned 45 degrees); the pattern repeats it in a grid.\nenv, hx, hy come from the beat; colA, colB, dots, bg are SEL\ncolours."
+     "value": "Open Fragment Code: the grid is turned by 45 degrees; behind\nsays how long ago the ring passed a diamond, everything else\nfollows from it.\ngrow, hx, hy come from the beat; size (rows of diamonds) and the\ncolours are SEL controls: colA the front, colB the tail, dots\nthe stones."
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
      "x": 50,
-     "y": 1948
+     "y": 1974
     }
    }
   },
   {
    "objName": "Ops.Ui.Area",
-   "id": "op19",
+   "id": "op20",
    "portsIn": [
     {
      "name": "Title",
@@ -564,14 +591,14 @@
    "uiAttribs": {
     "translate": {
      "x": 0,
-     "y": 1898
+     "y": 1924
     },
     "hasArea": true,
     "comment_title": " ",
     "title": "",
     "area": {
-     "w": 635.5,
-     "h": 574,
+     "w": 740,
+     "h": 626,
      "id": "area2"
     }
    }

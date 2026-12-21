@@ -32,7 +32,7 @@ quiet = true
 usage = '''
 flag "--show <dir>" default="tutorial/show" help="the show (a folder with show.json, or one subfolder per patch)"
 flag "--each <s>" default="3" help="seconds each patch is measured (plus about 2 to load and settle)"
-flag "--only <text>" help="only patches whose name contains this (several separated by commas), e.g. 16i2,16c2"
+flag "--only <text>" help="only patches whose name contains this (several separated by commas), e.g. 16i2,16c"
 flag "--headless" help="without windows (no display to wait for)"
 '''
 run = '''
@@ -87,7 +87,7 @@ description = "Vendor the DeckLink SDK headers into player/crates/laterna-io-dec
 run = "node tools/decklink-sdk.ts"
 
 [tasks."show:neoscon"]
-description = "Regenerate the groups led-* and keys-logos of shows/showcase (LED wall scenes: tixy formulas + Shadertoy projects) from the openrndr show; [<openrndr-neosconviz dir>] [<out dir>]"
+description = "Regenerate the groups led-* and keys-logos of shows/showcase (LED wall scenes: tixy formulas + Shadertoy projects) from the openrndr show; [<name filters, comma separated> | all] [<openrndr-neosconviz dir>] [<out dir>]"
 run = "node tools/neoscon-show.ts"
 
 [tasks."tutorial:show"]

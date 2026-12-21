@@ -160,9 +160,9 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(root.join("g/logo")).unwrap();
         std::fs::write(root.join("g/logo/patch.json"), "{}").unwrap();
-        // three different PNGs: the NeosCon show's logos
+        // three different PNGs: two logos and a scene's picture
         let logos = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../shows/showcase/keys-logos");
-        let png = |k: u32| std::fs::read(logos.join(["26-key-logo-neoscon/neoscon.png", "27-key-logo-sandstorm/sandstorm.png", "28-key-logo-passcreator/passcreator.png"][k as usize - 1])).unwrap();
+        let png = |k: u32| std::fs::read(logos.join(["26-key-logo-neoscon/neoscon.png", "27-key-logo-sandstorm/sandstorm.png", "../bigscreen/02-aurora/thumbnail.png"][k as usize - 1])).unwrap();
         std::fs::write(root.join("g/logo/a.png"), png(1)).unwrap();
         std::fs::write(root.join("g/logo/thumbnail.png"), png(1)).unwrap();
         std::fs::write(root.join("g/logo/notes.txt"), "x").unwrap();

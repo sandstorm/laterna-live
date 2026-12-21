@@ -6,6 +6,7 @@ mod images;
 mod marks;
 mod shader_uniforms;
 mod variables;
+mod videos;
 
 use std::path::Path;
 use laterna_base_gl::{GLuint, OffscreenGlContext};
@@ -16,6 +17,7 @@ use combined_controls::{group_rgb, pair_xy};
 use images::images;
 use shader_uniforms::shader_uniforms;
 use variables::variables;
+use videos::video_loops;
 
 /// Variables set or read from outside the patch: `onAir` (1 while it is on air), `outSeconds` (how long it takes to go);
 /// not controls.
@@ -64,6 +66,7 @@ impl Patch {
         let mut pairs = group_rgb(&mut params);
         pairs.extend(pair_xy(&mut params));
         params.extend(images(&e));
+        params.extend(video_loops(&e));
         Ok((Patch { engine: e, base, logged: 0, note, params, uniform_ports, pairs }, report))
     }
 }
@@ -265,21 +268,6 @@ mod tests {
         assert_eq!((p.number("tint R"), p.number("tint G"), p.number("tint B")), (Some(0.1), Some(0.2), Some(0.3)));
     }
 
-    /// The look 16d2 (the ring tunnel from ops) has the controls of its shader twin 16d: sliders and colour pickers.
-    #[test]
-    fn tutorial_op_version_controls() {
-        let _gl = laterna_base_gl::TEST_LOCK.lock();
-        let ctx = OffscreenGlContext::new(32, 18).unwrap();
-        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../shows/showcase/looks/16d2-ring-tunnel-ops/patch.json");
-        let (p, _) = Patch::load(&ctx, &path.to_string_lossy(), None, 10.0, RENDER).unwrap();
-        let got: Vec<(String, Json)> = p.params().iter().map(|q| (q.label.clone(), q.to_json()["kind"].clone())).collect();
-        for want in [("rings", "float"), ("twist", "float"), ("speed", "float"), ("colA", "color"), ("colB", "color"), ("colC", "color"), ("bg", "color"), ("gain", "float")] {
-            assert!(got.contains(&(want.0.to_string(), json!(want.1))), "{:?} in {:?}", want, got);
-        }
-        let rings = p.params().into_iter().find(|q| q.label == "rings").unwrap();
-        assert_eq!(rings.kind, ParamKind::Float { min: Some(9.0), max: Some(90.0) });
-    }
-
     /// A lower third: its two texts are the string variables "name" and "role", text
     /// controls, and setting one changes what its TextTexture draws.
     #[test]
@@ -299,6 +287,21 @@ mod tests {
             .map(|o| e.get(e.find_port(o, "text").unwrap()).as_str())
             .collect();
         assert_eq!(texts, ["Ada Lovelace", "Neos Core Team"]);
+    }
+
+    /// The video key plays once; "loop" is a control that reaches the video's port.
+    #[test]
+    fn a_video_can_loop_or_not() {
+        let _gl = laterna_base_gl::TEST_LOCK.lock();
+        let ctx = OffscreenGlContext::new(64, 36).unwrap();
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../shows/showcase/keys-logos/30-key-video-drop/patch.json");
+        let (mut p, _) = Patch::load(&ctx, &path.to_string_lossy(), None, 10.0, RENDER).unwrap();
+        let control = p.params().into_iter().find(|q| q.label == "loop").unwrap();
+        assert_eq!((control.kind, control.default), (ParamKind::Bool, ParamValue::Bool(false)));
+        p.set_param(&control.name, &ParamValue::Bool(true));
+        let e = &p.engine;
+        let video = e.ops.iter().position(|o| o.name.contains("VideoTexture")).unwrap();
+        assert!(e.bool(e.find_port(video, "loop").unwrap()));
     }
 
     /// The NeosCon text key: its text is a variable, posX / posY one XY control (both uniforms set from it), and a
