@@ -1,8 +1,8 @@
 /** The least time between two sends (ms). */
 const EVERY_MS = 150;
 
-/** Sends a brightness while it is dragged: at once, but not more often than the show can take. */
-export class TrimSender {
+/** Sends a brightness or a section while it is dragged: at once, but not more often than the show can take. */
+export class AdjustmentSender {
   readonly #send: () => void;
   #sentAt = -Infinity;
   #timer: ReturnType<typeof setTimeout> | undefined;

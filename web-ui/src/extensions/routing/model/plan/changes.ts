@@ -18,7 +18,7 @@ function outputChanges(was: OutputRoute | undefined, route: OutputRoute, info: O
   if (was.open !== route.open) return [`${name}: ${route.open ? `on, shows ${shows(route, info)}` : "off"}`];
   const renamed = was.name === route.name ? [] : [`${ownTitle(route, info).name}: ${route.name ? `called “${route.name}”` : "without a name"}`];
   if (sameRoute({ ...was, name: undefined }, { ...route, name: undefined })) return renamed;
-  const sides = [fedWith, (of: OutputRoute) => (of.window ? placeOf(of.window, info) : ""), signalOf].map((words) => [words(was), words(route)]);
+  const sides = [fedWith, (of: OutputRoute) => (of.window ? placeOf(of.window, info) : ""), signalOf, sectionOf].map((words) => [words(was), words(route)]);
   const changes = sides.filter(([before, after]) => before !== after).map(([before, after]) => `${before} → ${after}`);
   return [...renamed, `${name}: ${changes.join(", ") || "other settings"}`];
 }
@@ -29,6 +29,12 @@ function shows(route: OutputRoute, info: Outputs): string {
 
 function fedWith(route: OutputRoute): string {
   return `${sourceName(route)}${route.ftb ? "" : " (no FTB)"}`;
+}
+
+function sectionOf({ section }: OutputRoute): string {
+  if (!section) return "the whole picture";
+  const { x, y, width, height, angle } = section;
+  return `${Math.round(width)}×${Math.round(height)} at ${Math.round(x)}, ${Math.round(y)}${angle ? `, ${angle}°` : ""}`;
 }
 
 function signalOf({ decklink }: OutputRoute): string {

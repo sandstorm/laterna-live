@@ -1,13 +1,13 @@
 import { EventEmitter } from "../../../core/event-emitter/event-emitter.ts";
 import { sameJson } from "../../../core/json/json.ts";
-import type { Outputs, OutputWindow, Reply, RoutingReply, RoutingRequest } from "../../../generated/index.ts";
+import type { Outputs, OutputWindow, Reply, RoutingReply, RoutingRequest, Section } from "../../../generated/index.ts";
 import { titleOf } from "./outputs/names.ts";
 import { outputKey, type OutputRoute, type Source } from "./outputs/output.ts";
 import { changesOf } from "./plan/changes.ts";
 import { appliedPlan, followShow } from "./plan/applied.ts";
 import { livePart } from "./plan/drastic.ts";
 import { addOutput, changeOutput, findOutput, freeWindowId, from, removeOutput, withFrameRate, type Plan } from "./plan/plan.ts";
-import { TrimSender } from "./trim-sender.ts";
+import { AdjustmentSender } from "./adjustment-sender.ts";
 
 /** How the show is asked and told; a promise fails when it is not reachable. */
 export interface RoutingServer {
@@ -44,7 +44,7 @@ export const NOT_REACHABLE = "switcher not reachable";
 export class RoutingModel {
   readonly #server: RoutingServer;
   readonly #changed = new EventEmitter<void>();
-  readonly #trims = new TrimSender(() => void this.#sendTrims());
+  readonly #adjustments = new AdjustmentSender(() => void this.#sendAdjustments());
   #info: Outputs | null = null;
   #applied = NOTHING;
   #draft = NOTHING;
@@ -59,7 +59,7 @@ export class RoutingModel {
   #sending: Promise<void> | null = null;
   /** changes sent so far: an answer from before the last one is old */
   #sends = 0;
-  /** the output whose brightness is dragged: the drag is one step to undo */
+  /** the output whose brightness or section is dragged: the drag is one step to undo */
   #dragged: string | null = null;
 
   constructor(server: RoutingServer) {
@@ -208,6 +208,18 @@ export class RoutingModel {
     this.#edit(changeOutput(this.#draft, key, settings), this.#selected);
   }
 
+  /** These outputs show these sections of their ME's picture (null: all of it). */
+  setSections(sections: ReadonlyMap<string, Section | null>): void {
+    let draft = this.#draft;
+    for (const [key, section] of sections) draft = changeOutput(draft, key, { section: section ?? undefined });
+    this.#edit(draft);
+  }
+
+  /** Until what was edited is with the show. */
+  async whenSent(): Promise<void> {
+    while (this.#sending) await this.#sending;
+  }
+
   setFrameRate(rate: number): void {
     if (this.#info) this.#edit(withFrameRate(this.#draft, rate, this.#info));
   }
@@ -254,23 +266,24 @@ export class RoutingModel {
     return !route.open || was.me !== route.me || was.feed !== route.feed ? was : null;
   }
 
-  /** An output's brightness while it is dragged, in effect at once. */
-  trim(key: string, trim: number): void {
+  /** An output's brightness or section while it is dragged, in effect at once. */
+  adjust(key: string, change: Pick<OutputRoute, "trim"> | Pick<OutputRoute, "section">): void {
     const route = findOutput(this.#applied, key);
     const isFirst = this.#dragged !== key;
-    if (isFirst && route && this.#info) this.#remember({ plan: this.#draft, what: `${titleOf(route, this.#info).name}: brightness` });
+    if (isFirst && route && this.#info) this.#remember({ plan: this.#draft, what: `${titleOf(route, this.#info).name}: ${"section" in change ? "section" : "brightness"}` });
     this.#dragged = key;
-    this.#draft = changeOutput(this.#draft, key, { trim });
-    this.#applied = changeOutput(this.#applied, key, { trim });
-    this.#trims.soon();
-    if (isFirst) this.#changed.fire();
+    this.#draft = changeOutput(this.#draft, key, change);
+    this.#applied = changeOutput(this.#applied, key, change);
+    this.#adjustments.soon();
+    // (a slider moves by itself)
+    if (isFirst || "section" in change) this.#changed.fire();
   }
 
   /** Let go: the next drag is another step to undo. */
-  endTrim(): void {
+  endAdjust(): void {
     this.#dragged = null;
     this.#acceptAll();
-    this.#trims.now();
+    this.#adjustments.now();
   }
 
   /** Whether something was sent since there were `sends`, or is on its way. */
@@ -336,10 +349,10 @@ export class RoutingModel {
     this.#acceptAll();
   }
 
-  async #sendTrims(): Promise<void> {
+  async #sendAdjustments(): Promise<void> {
     this.#sends++;
-    const answer = await this.#deliver({ routes: [...this.#applied.routes], trim: true });
-    if (!answer.ok) this.say(`brightness not applied: ${answer.error}`);
+    const answer = await this.#deliver({ routes: [...this.#applied.routes], adjust: true });
+    if (!answer.ok) this.say(`not applied: ${answer.error}`);
   }
 
   #request({ routes, frameRate }: Plan): RoutingRequest {

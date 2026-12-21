@@ -5,7 +5,7 @@ import type { RoutingModel } from "./model/routing-model.ts";
 
 /** It fades unless it is asked for again (ms). */
 const ASK_AGAIN_MS = 600;
-const NONE: TestImages = { all: false, held: null };
+const NONE: TestImages = { all: false, held: null, grid: null };
 
 /** The test image: outputs show it as long as it is asked for, all of them, or the one whose IDENTIFY is held. */
 export class TestImage {
@@ -31,7 +31,16 @@ export class TestImage {
   }
 
   toggleAll(): void {
-    this.#set({ all: !this.#images.all, held: null });
+    this.#set({ ...NONE, all: !this.#images.all });
+  }
+
+  /** The ME whose outputs show the grid over its surface. */
+  get gridOf(): string | null {
+    return this.#images.grid;
+  }
+
+  toggleGrid(me: string): void {
+    this.#set({ ...NONE, grid: this.#images.grid === me ? null : me });
   }
 
   /** The output with `key` shows it until the pointer is let go. */
@@ -40,7 +49,7 @@ export class TestImage {
   }
 
   stop(): void {
-    if (this.#images.all || this.#images.held !== null) this.#set(NONE);
+    if (isOn(this.#images)) this.#set(NONE);
   }
 
   dispose(): void {
@@ -51,7 +60,7 @@ export class TestImage {
   #set(images: TestImages): void {
     this.#images = images;
     clearInterval(this.#askAgain);
-    if (images.all || images.held !== null) this.#askAgain = setInterval(() => this.#ask(), ASK_AGAIN_MS);
+    if (isOn(images)) this.#askAgain = setInterval(() => this.#ask(), ASK_AGAIN_MS);
     this.#ask();
     this.#changed.fire();
   }
@@ -60,6 +69,10 @@ export class TestImage {
     const { info, applied } = this.#model;
     if (info) this.#show.send({ do: "identify", outputs: testImageRequests(applied.routes, info, this.#images) });
   }
+}
+
+function isOn({ all, held, grid }: TestImages): boolean {
+  return all || held !== null || grid !== null;
 }
 
 const LETS_GO = ["pointerup", "pointercancel", "blur"] as const;

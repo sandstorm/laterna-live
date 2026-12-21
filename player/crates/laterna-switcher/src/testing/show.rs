@@ -77,9 +77,14 @@ pub fn wait_ready(source: &SourceThread) {
 }
 
 /// The pixel at `at` of its newest frame, read as reader `reader` (RGBA).
-pub fn read_pixel(gl: &OffscreenGlContext, source: &SourceThread, reader: usize, (x, y): (i32, i32)) -> [u8; 4] {
+pub fn read_pixel(gl: &OffscreenGlContext, source: &SourceThread, reader: usize, at: (i32, i32)) -> [u8; 4] {
+    pixel_if_drawn(gl, source, reader, at).expect("a frame")
+}
+
+/// `read_pixel`; None: it has no frame yet.
+pub fn pixel_if_drawn(gl: &OffscreenGlContext, source: &SourceThread, reader: usize, (x, y): (i32, i32)) -> Option<[u8; 4]> {
     let g = &gl.gl;
-    let tex = source.acquire(g, reader).expect("a frame");
+    let tex = source.acquire(g, reader)?;
     let px;
     unsafe {
         let mut fbo = 0;
@@ -91,5 +96,5 @@ pub fn read_pixel(gl: &OffscreenGlContext, source: &SourceThread, reader: usize,
         (g.DeleteFramebuffers)(1, &fbo);
     }
     source.release(g, reader);
-    [px[0], px[1], px[2], px[3]]
+    Some([px[0], px[1], px[2], px[3]])
 }

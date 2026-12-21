@@ -46,8 +46,8 @@
   grid-template-columns: minmax(0, 1fr) 270px;
   align-items: start;
   gap: 24px;
-  /* room for the handles of a section at the edge */
-  padding: 22px 6px 22px 22px;
+  /* room for sections that reach over the edge, and their handles */
+  padding: 90px 6px 90px 60px;
 }
 
 .surfaces__side {

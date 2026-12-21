@@ -40,6 +40,7 @@ export function asShown(route: OutputRoute): OutputRoute {
     multiview: route.multiview || undefined,
     ftb: route.multiview ? true : (route.ftb ?? true),
     trim: isDimmed ? route.trim : undefined,
+    section: route.multiview ? undefined : route.section,
     open: route.open !== false,
   };
 }

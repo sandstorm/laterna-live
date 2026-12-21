@@ -1,7 +1,7 @@
 /* The surface: as large as the page has room for, in its proportions (--aspect) */
 .surface-view {
   position: relative;
-  width: min(100%, calc((100dvh - 230px) * var(--aspect, 1.78)));
+  width: min(100%, calc((100dvh - 400px) * var(--aspect, 1.78)));
   aspect-ratio: var(--aspect, 1.78);
   background: #000;
   outline: 1px solid var(--line);

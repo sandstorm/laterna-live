@@ -12,6 +12,11 @@ interface Placed {
   readonly display: Size;
 }
 
+/** (video has even sizes) */
+function even(pixels: number): number {
+  return pixels + (pixels % 2);
+}
+
 /** The outputs beside each other from left to right, pixel for pixel. */
 export function sideBySide(outputs: readonly Placed[]): Arrangement {
   const height = Math.max(...outputs.map(({ display }) => display.height));
@@ -31,7 +36,7 @@ export function fitted(outputs: readonly Placed[]): Arrangement {
   const [left, top] = [Math.floor(Math.min(...boxes.map((box) => box.left)) + 0.01), Math.floor(Math.min(...boxes.map((box) => box.top)) + 0.01)];
   const [right, bottom] = [Math.ceil(Math.max(...boxes.map((box) => box.right)) - 0.01), Math.ceil(Math.max(...boxes.map((box) => box.bottom)) - 0.01)];
   return {
-    size: { width: right - left, height: bottom - top },
+    size: { width: even(right - left), height: even(bottom - top) },
     sections: new Map(outputs.map(({ key, section }) => [key, { ...section, x: section.x - left, y: section.y - top }])),
   };
 }

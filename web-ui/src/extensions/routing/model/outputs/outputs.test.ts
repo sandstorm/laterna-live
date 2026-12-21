@@ -30,12 +30,12 @@ describe("test image", () => {
   const routes = [hdmi, { ...card, name: "Keyer" }, windowRoute(2, { open: false })];
 
   it("does not flash when only the held output shows it", () => {
-    const requests = testImageRequests(routes, info, { all: false, held: outputKey(card) });
-    expect(requests).toEqual([{ route: routes[1], lines: ["Keyer", "DeckLink 1 - DeckLink Duo 1080p50 fillkey"], flash: false }]);
+    const requests = testImageRequests(routes, info, { all: false, held: outputKey(card), grid: null });
+    expect(requests).toEqual([{ route: routes[1], lines: ["Keyer", "DeckLink 1 - DeckLink Duo 1080p50 fillkey"], flash: false, grid: false }]);
   });
 
   it("flashes on the held one while all outputs show it; one that is off shows none", () => {
-    const requests = testImageRequests(routes, info, { all: true, held: outputKey(hdmi) });
+    const requests = testImageRequests(routes, info, { all: true, held: outputKey(hdmi), grid: null });
     expect(requests.map(({ lines, flash }) => [lines[0], flash])).toEqual([["Window 1", true], ["Keyer", false]]);
   });
 });

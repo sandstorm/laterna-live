@@ -122,15 +122,28 @@ describe("routing by two taps", () => {
 });
 
 it("a brightness drag is one step to undo, and not sent for every value", async () => {
-  model.trim(CARD, 0.9);
-  model.trim(CARD, 0.5);
+  model.adjust(CARD, { trim: 0.9 });
+  model.adjust(CARD, { trim: 0.5 });
   expect([model.undoSteps, sent.length]).toEqual([1, 1]);
-  model.endTrim();
+  model.endAdjust();
   await vi.waitFor(() => expect(sent).toHaveLength(2));
-  expect(sent[1]).toMatchObject({ trim: true, routes: [{}, { trim: 0.5 }, {}] });
+  expect(sent[1]).toMatchObject({ adjust: true, routes: [{}, { trim: 0.5 }, {}] });
   model.undo();
   await settled();
   expect(draftOf(CARD)!.trim).toBeUndefined();
+});
+
+it("sections go to the show, one step to undo", async () => {
+  const section = { x: 960, y: 540, width: 1920, height: 1080, angle: 12.5 };
+  model.adjust(CARD, { section });
+  model.endAdjust();
+  expect(sent.at(-1)).toMatchObject({ adjust: true, routes: [{}, { section }, {}] });
+  model.setSections(new Map([[CARD, null]]));
+  await settled();
+  expect([model.message, draftOf(CARD)!.section]).toEqual(["DeckLink 1: 1920×1080 at 960, 540, 12.5° → the whole picture", undefined]);
+  model.undo();
+  await settled();
+  expect(draftOf(CARD)!.section).toEqual(section);
 });
 
 describe("looking again", () => {

@@ -98,7 +98,7 @@ laterna --help                      # all flags (put the show folder first)
 - **KEEP COLOURS** (over CUT, per ME): every background shows in the colours of the one on air when it was switched on (if that
   has none, the button says "waits for colours": of the next one that has); what moves the colours goes along. A colour changed meanwhile changes the kept ones; the scenes'
   own colours and presets stay, and come back when it is switched off. Keys have their own colours always.
-- **Setup mode:** Routing and Show are locked for the show, on every device, until **Setup mode** is pressed there; then every screen
+- **Setup mode:** Routing, Surfaces and Show are locked for the show, on every device, until **Setup mode** is pressed there; then every screen
   says so at the top right (a tap ends it). Test images need it too. Scenes, and trying a failed output again, are never locked. A show
   starts locked.
 - **Setup › Scenes** shows every bank of the ME at once: drag patches into place, name banks, show or hide buttons. The selected patch's restart on take, frame rate and resolution
@@ -223,6 +223,12 @@ the page; one field is set by hand for now: a scene's **role**. A scene not in `
 rows); a key shows on the DSK rows and restarts on take (unless the scene's or its group's `autoRestart` says
 otherwise). The page message `{"look": {"scene": "<group>/<scene>", "look": {"role": "key"}}}` sets a scene's look while
 the show runs.
+
+**Setup › Surfaces** is for one picture over several displays or projectors, spread in a room: the ME gets a size as large as all of them
+together, and each output shows a section of it, moved, pulled and turned by any angle on the page while the real displays follow. **side by
+side** begins with every output pixel for pixel beside the other, **fit to outputs** makes the surface as large as its sections need it (both
+start the ME again, and ask first), **test grid** puts a numbered grid over the whole surface. In show.json an output has
+`"section": {"x": 960, "y": 540, "width": 1920, "height": 1080, "angle": 12.5}` (its centre in the ME's pixels, degrees clockwise).
 
 **Setup › Routing** changes all of this: what each output shows, on or off, windows added (**+ Window**) and removed, each with its
 display, **Full screen** or **Windowed**, and **Keep afloat**. A change is live at once and saved; **undo** takes it back; one that takes

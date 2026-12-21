@@ -36,10 +36,10 @@ export class Inspector {
         ${number("°", section.angle, (angle) => set(turnedTo(section, angle)))}
       </div>`,
       html`<div class="inspector__buttons">
-        <button onclick=${() => set(turnedTo(section, section.angle - 90))}>↺ 90°</button>
-        <button onclick=${() => set(turnedTo(section, section.angle + 90))}>↻ 90°</button>
-        <button onclick=${() => set({ ...section, ...display })}>1:1 pixels</button>
-        <button disabled=${!hasSection} onclick=${() => this.#options.onSet(key, null)}>Whole surface</button>
+        <button class="inspector__button" onclick=${() => set(turnedTo(section, section.angle - 90))}>↺ 90°</button>
+        <button class="inspector__button" onclick=${() => set(turnedTo(section, section.angle + 90))}>↻ 90°</button>
+        <button class="inspector__button" onclick=${() => set({ ...section, ...display })}>1:1 pixels</button>
+        <button class="inspector__button" disabled=${!hasSection} onclick=${() => this.#options.onSet(key, null)}>Whole surface</button>
       </div>`,
       html`<p class=${classes("inspector__note", scale < 0.99 && "inspector__note--warning")}>${sharpness(scale)}</p>`,
     ];
@@ -53,7 +53,7 @@ function number(label: string, value: number, set: (value: number) => void, min?
     if (Number.isFinite(typed) && (min === undefined || typed >= min)) set(typed);
     else input.value = String(value);
   };
-  return html`<label class="inspector__number"><span class="inspector__label">${label}</span><input type="number" step="any" value=${value} onchange=${change}></label>`;
+  return html`<label class="inspector__number"><span class="inspector__label">${label}</span><input class="field inspector__input" type="number" step="any" value=${value} onchange=${change}></label>`;
 }
 
 /** What the display makes of the surface's pixels. */

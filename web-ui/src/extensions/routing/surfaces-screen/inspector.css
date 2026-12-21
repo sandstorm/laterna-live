@@ -35,9 +35,14 @@
   gap: 6px;
 }
 
-.inspector__number input {
+.inspector__input {
   width: 100%;
   min-width: 0;
+  min-height: 44px;
+}
+
+.inspector__button {
+  min-height: 44px;
 }
 
 .inspector__label {

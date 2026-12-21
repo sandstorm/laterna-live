@@ -105,6 +105,8 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
   else the main thread and the MEs or the multiview can wait for each other for ever.
 - A picture gets onto an output only through `Gl::show_picture` (laterna-base-gl `picture.rs`): windows, DeckLink and Syphon, an ME's feeds and
   the multiview.
+  An output with a section (`Route.section`: a turned rectangle of the ME's picture) gets one of its own size, cut in `outputs/sections.rs`
+  (`Cutter`, laterna-base-gl `cut.rs`).
 - What the show has to start again for is `Drastic` (laterna-core `show/restart.rs`); the page collects the same until Apply
   (`web-ui/src/extensions/routing/model/plan/drastic.ts`): change both together.
 - Pixels come back to the CPU only through `Gl::read_pixels` and `pack::Readback` (laterna-base-gl `read.rs`): a plain glReadPixels into memory or
@@ -165,7 +167,7 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
   - `io` (adapters, implement `Output`, depend only on laterna-core + base): `-io-decklink` (shim, vendored SDK headers, the
     wizard's logic), `-io-syphon` (`ffi.rs`: the shim; `server`, `client`, `bound_surface`; vendored Syphon core). The binary's features `decklink` / `syphon` turn them on.
   - `control` (adapters, send `Command`s and read the `Snapshot`, depend only on laterna-core + base / algo, never on
-    laterna-switcher or each other): `-control-web` (serves the Web UI, which is `web-ui/`: one page, Live, Timelines, Setup (Scenes, Routing, Show); `core/`, `hosts/`, `extensions/`, see its README; compiled in from `web-ui/dist/`; the UI's JSON as Rust types,
+    laterna-switcher or each other): `-control-web` (serves the Web UI, which is `web-ui/`: one page, Live, Timelines, Setup (Scenes, Routing, Surfaces, Show); `core/`, `hosts/`, `extensions/`, see its README; compiled in from `web-ui/dist/`; the UI's JSON as Rust types,
     the page sends laterna-core's `Command`s as JSON (`messages/`: only the routing request, the replies and `ServerMessage`), `Snapshot` to `ui_state/` (`parts`: only what changed is sent, controls per changed scene), their TypeScript generated into `web-ui/src/generated/` by ts-rs
     (`typescript.rs`); `server` (the HTTP threads), `routes`, `web` (`Web`: what every request works with), `ask`
     (requests that wait for their answer), `socket` (the page's WebSocket), `pin`, `address`, `http`, `ui_files` (the

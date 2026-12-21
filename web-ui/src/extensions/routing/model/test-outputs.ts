@@ -18,6 +18,7 @@ export function testOutputs(more: Partial<Outputs> = {}): Outputs {
     show: { frameRate: 50, mes: [{ name: "STAGE", dsks: null, frameRate: null }, { name: "LED", dsks: 0, frameRate: 30 }] },
     run: 1,
     down: [],
+    sizes: [],
     multiviewError: null,
     devices: [{ id: "1", name: "DeckLink Duo", modes: ["1080p50", "1080p25"] }],
     setup: { running: false },

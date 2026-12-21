@@ -2,17 +2,23 @@ import type { IdentifyRequest, Outputs } from "../../../../generated/index.ts";
 import { ownTitle, titleOf } from "./names.ts";
 import { outputKey, type OutputRoute } from "./output.ts";
 
-/** Who shows the test image: all outputs, and the one whose IDENTIFY is held (its key). */
+/** Who shows the test image: all outputs, and the one whose IDENTIFY is held (its key); `grid`: the outputs of this ME show the grid
+ *  over its surface. */
 export interface TestImages {
   readonly all: boolean;
   readonly held: string | null;
+  readonly grid: string | null;
 }
 
 /** The outputs that show it. The held one flashes only among all of them: alone it is known by showing it. */
-export function testImageRequests(routes: readonly OutputRoute[], info: Outputs, { all, held }: TestImages): IdentifyRequest[] {
+export function testImageRequests(routes: readonly OutputRoute[], info: Outputs, { all, held, grid }: TestImages): IdentifyRequest[] {
   return routes
-    .filter((route) => route.open && (all || outputKey(route) === held))
-    .map((route) => ({ route, lines: [titleOf(route, info).name, connection(route, info)], flash: all && outputKey(route) === held }));
+    .filter((route) => route.open && (all || outputKey(route) === held || isOnGrid(route, grid)))
+    .map((route) => ({ route, lines: [titleOf(route, info).name, connection(route, info)], flash: all && outputKey(route) === held, grid: isOnGrid(route, grid) && outputKey(route) !== held }));
+}
+
+function isOnGrid(route: OutputRoute, me: string | null): boolean {
+  return me !== null && !route.multiview && route.me === me;
 }
 
 /** Its second line: how it is connected, and for one with a name first what it calls itself. */

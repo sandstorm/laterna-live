@@ -21,7 +21,7 @@ use serde_json::json;
 
 use crate::clock::FrameRate;
 use crate::show::Show;
-use crate::testing::{grouped_show, pair_show, read_pixel, recorded, recording_outputs, test_show, timeline_show};
+use crate::testing::{grouped_show, pair_show, pixel_if_drawn, recorded, recording_outputs, test_show, timeline_show};
 use super::{Config, Ending, Ports, Switcher};
 
 pub(super) fn me(name: &str) -> MeSpec {
@@ -391,9 +391,9 @@ fn an_me_keeps_its_colours() {
     until(&h, "on air", |s| s.mes[..2].iter().all(|me| me.view.program.is_some()));
     h.send(Command::Me(MeId(0), MeCommand::Cue { scene: second.clone() }));
     until(&h, "cued", |s| rows(s).1 == Some(second.0.clone()));
-    // which colours the running copies of the second scene show (0 or 1: the part is lit)
+    // which colours the running copies of the second scene show (0 or 1: the part is lit; black: no frame yet)
     let shown = || {
-        let mut colors: Vec<_> = show.sources.running(second.as_str()).iter().map(|copy| read_pixel(&gl, copy, 2, (4, 4))).map(|[r, g, b, _]| [r, g, b].map(|part| (part > 64) as u8)).collect();
+        let mut colors: Vec<_> = show.sources.running(second.as_str()).iter().map(|copy| pixel_if_drawn(&gl, copy, 2, (4, 4)).unwrap_or_default()).map(|[r, g, b, _]| [r, g, b].map(|part| (part > 64) as u8)).collect();
         colors.sort();
         colors
     };
