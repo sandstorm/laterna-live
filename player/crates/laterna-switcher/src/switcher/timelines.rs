@@ -22,6 +22,9 @@ pub(super) struct Timelines {
 /// The same refusal again within this many seconds of the last one is not logged: a drag sends an edit per frame.
 const SAME_REFUSAL: f64 = 10.0;
 
+/// Seconds from Play to a song's first sample: the sound that waits in the device's queue is over then.
+const SOUND_LEAD: f64 = 0.1;
+
 /// The lists of edits a timeline did not take.
 #[derive(Default)]
 struct Refusals {
@@ -62,6 +65,12 @@ impl Running {
         Running { file, timeline: Arc::new(timeline), revision: 0, refusals: Refusals::default(), transport: Transport::Stopped(0.0), on_air: false, unlocked: false, error }
     }
 
+    /// The seconds Play waits at `position`: with a song there, until the sound device can play its first beat too.
+    fn lead_in(&self, position: f64) -> f64 {
+        let song = self.timeline.songs.iter().any(|song| song.start < position + SOUND_LEAD && position < song.end());
+        if song { SOUND_LEAD } else { 0.0 }
+    }
+
     fn locked(&self) -> bool {
         self.on_air && !self.unlocked
     }
@@ -94,6 +103,11 @@ impl Timelines {
             return Err(format!("{:?} cannot be the name of a folder", name));
         }
         self.store.create(&group.join(name).join("timeline.json"))
+    }
+
+    /// The sound files beside each of them.
+    pub(super) fn songs(&self) -> Vec<(SceneId, Vec<PathBuf>)> {
+        self.timelines.iter().map(|(scene, running)| (scene.clone(), self.store.songs(&running.file))).collect()
     }
 
     /// The sources show them as they are now, from their next frame on.
@@ -135,7 +149,8 @@ impl Timelines {
         let running = self.timelines.get_mut(scene).ok_or("there is no such timeline")?;
         let position = running.transport.position(now);
         match command {
-            TimelineCommand::Play => running.transport = Transport::Playing { start: now - position },
+            TimelineCommand::Play if running.transport.playing() => {}
+            TimelineCommand::Play => running.transport = Transport::play(position, now, running.lead_in(position)),
             TimelineCommand::Stop => running.transport = Transport::Stopped(position),
             TimelineCommand::Seek { at } if at.is_finite() => running.transport = running.transport.moved(at.max(0.0), now),
             TimelineCommand::Seek { .. } => return Err("no such position".into()),
@@ -240,6 +255,17 @@ mod tests {
         assert_eq!(at(&t, 500.0), (false, 0.0));
         assert!(t.command(&id, TimelineCommand::Seek { at: f64::NAN }, 0.0).is_err());
         assert!(t.command(&"g/none".into(), TimelineCommand::Play, 0.0).is_err());
+    }
+
+    #[test]
+    fn play_waits_for_the_first_beat() {
+        let (mut t, _, id) = timelines();
+        let song = json!({"do": "edit", "edits": [{"do": "putSong", "song": {"id": 1, "file": "a.wav", "start": 4.0, "length": 60.0, "grid": {"bpm": 120.0, "first": 0.0}}}]});
+        t.command(&id, serde_json::from_value(song).unwrap(), 0.0).unwrap();
+        t.command(&id, TimelineCommand::Seek { at: 4.0 }, 0.0).unwrap();
+        t.command(&id, TimelineCommand::Play, 50.0).unwrap();
+        let at = [50.05, 50.1, 51.1].map(|now| (view(&t, now).position * 1000.0).round());
+        assert_eq!(at, [4000.0, 4000.0, 5000.0], "a tenth of a second for the sound device");
     }
 
     #[test]

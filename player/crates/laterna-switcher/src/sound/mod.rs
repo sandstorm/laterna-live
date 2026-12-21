@@ -1,0 +1,59 @@
+//! The songs' sound: a thread (`player`) keeps a device's queue filled with what the playing timelines have at the moment
+//! it is heard. The show clock leads: `drift` says how much faster or slower a `voice` plays to stay with it, `playback`
+//! mixes the voices onto the device's channels and fades where the sound does not go on. A timeline is heard once, on
+//! however many MEs it is, and whether it is on air or not. A device that is not there stops nothing.
+
+mod drift;
+mod playback;
+mod player;
+mod show_time;
+mod status;
+mod voice;
+
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+use std::thread::JoinHandle;
+
+use laterna_base_media::audio::Speakers;
+
+use crate::show::songs::loader::Loader;
+use crate::show::Show;
+use player::Player;
+
+pub use status::SoundStatus;
+
+/// Reads and plays the show's songs until dropped.
+pub struct SoundThreads {
+    stop: Arc<AtomicBool>,
+    threads: Vec<JoinHandle<()>>,
+}
+
+/// Starts reading the songs of `show` and playing them on `speakers`.
+pub fn start(show: &Show, speakers: Arc<dyn Speakers>) -> SoundThreads {
+    let stop = Arc::new(AtomicBool::new(false));
+    let (reading, playing) = (stop.clone(), stop.clone());
+    let (for_loader, for_player, for_devices, opening) = (show.clone(), show.clone(), show.sound.clone(), speakers.clone());
+    let spawn = |name: &str, run: Box<dyn FnOnce() + Send>| std::thread::Builder::new().name(name.into()).spawn(run).map_err(|e| log::warn!("{}", e)).ok();
+    let threads = [
+        spawn("songs", Box::new(move || Loader::new(for_loader).run(&reading))),
+        // (made there: a device's stream stays on one thread)
+        spawn("song sound", Box::new(move || Player::new(for_player, opening).run(&playing))),
+        // (listing devices can take a while: neither of the others waits for it)
+        spawn("sound devices", Box::new({
+            let stop = stop.clone();
+            move || for_devices.keep_devices(&*speakers, &stop)
+        })),
+    ];
+    SoundThreads { stop, threads: threads.into_iter().flatten().collect() }
+}
+
+impl Drop for SoundThreads {
+    /// (one that is busy, with a device or a long song, ends on its own)
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::Relaxed);
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        for thread in self.threads.drain(..).filter(|thread| thread.is_finished()) {
+            let _ = thread.join();
+        }
+    }
+}

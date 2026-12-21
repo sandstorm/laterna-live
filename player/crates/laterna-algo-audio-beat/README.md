@@ -81,5 +81,8 @@ beat(t):  0.0      1.0      2.0      3.0      4.0      5.0  …
 pulse:    █▆▄▂     █▆▄▂     █▆▄▂     █▆▄▂     █▆▄▂     █▆▄▂
 ```
 
+A whole recording has one steady grid: `net.whole_song(&samples, rate)` gives `Option<SongBeat { bpm, first }>`, joined from windows all
+over it (`first`: seconds to the first bar), in about 0.15 s per window, 24 at most.
+
 `tempo.confidence()` (0..1) says how sure the last estimate was. The network is "Beat This!" (small model, MIT; see
 `models/README.md`); its inference runs on two compute threads that `rten` owns.

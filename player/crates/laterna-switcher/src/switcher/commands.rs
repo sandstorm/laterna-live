@@ -114,6 +114,7 @@ impl Desk {
         let scenes = self.show.catalog.scenes();
         let timelines = scenes.iter().filter(|scene| self.show.sources.is_timeline(scene));
         self.timelines.set_scenes(timelines.map(|scene| (SceneId(scene.id.clone()), scene.file.clone())));
+        self.show.songs.set_files(self.timelines.songs());
     }
 
     /// The timelines on air are locked, from the moment they get there.
@@ -133,6 +134,8 @@ impl Desk {
             ShowCommand::SetArrangement { arrangement } => show.state.set_arrangement(arrangement),
             ShowCommand::SetLook { scene, look } => show.state.set_look(scene.as_str(), look),
             ShowCommand::Beat(beat) => show.controls.beat(beat),
+            ShowCommand::SetSoundOutputs { outputs } => show.state.change(|state| state.clone().with_sound(outputs)),
+            ShowCommand::FindSoundDevices => show.sound.find_devices(),
             ShowCommand::Select { scene } => show.state.set_selected(scene),
             ShowCommand::ActiveMe { me } => self.set_active_me(me),
             ShowCommand::Bank { me: MeId(i), bank } => {

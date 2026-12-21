@@ -19,8 +19,9 @@ use laterna_source::{Param, ParamKind, ParamValue, Source};
 
 use crate::clock::Tick;
 use crate::render::mixer::Mixer;
-use crate::show::beat::Beat;
-use crate::show::timelines::LiveTimelines;
+use crate::show::beat::{Beat, Now};
+use crate::show::songs::Songs;
+use crate::show::timelines::{LiveTimeline, LiveTimelines};
 use super::link::{Status, AUDIO};
 use super::source_thread::{SourceSpec, SourceThread};
 
@@ -31,6 +32,7 @@ pub struct TrackParts {
     pub state: Arc<State>,
     pub beat: Arc<Beat>,
     pub timelines: Arc<LiveTimelines>,
+    pub songs: Arc<Songs>,
     /// loads the clips' scenes
     pub loader: Arc<dyn SourceLoader>,
 }
@@ -104,8 +106,9 @@ impl Source for TrackSource {
         for clip in [clip, over, next].into_iter().flatten() {
             self.load(clip, timeline);
         }
+        let heard = self.heard(&live, position);
         for clip in [clip, over].into_iter().flatten() {
-            self.run(clip, timeline, position, playing, tick);
+            self.run(clip, timeline, At { position, playing, tick, heard });
         }
         let Some(shown) = shown else { return self.draw(fbo, &[]) };
         if self.clips.get(&shown.clip.id).is_some_and(|running| running.source.status() == Status::Loading) {
@@ -124,7 +127,23 @@ impl Source for TrackSource {
     }
 }
 
+/// Where the timeline is at a frame.
+#[derive(Clone, Copy)]
+struct At {
+    position: f64,
+    playing: bool,
+    tick: Tick,
+    /// the beat and the sound of the song there (None: the show's)
+    heard: Option<Now>,
+}
+
 impl TrackSource {
+    /// The beat and the sound of the song at `position`, if there is one: the same every time, playing or not.
+    fn heard(&self, live: &LiveTimeline, position: f64) -> Option<Now> {
+        let settings = self.parts.beat.settings();
+        self.parts.songs.now(&self.scene, live, position, settings.attack, settings.release)
+    }
+
     /// Lets go of every clip that is none of `wanted`, or shows another scene than it did, or at another scale.
     fn keep_only(&mut self, wanted: &[Option<&Clip>]) {
         let per_frame = self.parts.state.per_frame();
@@ -155,7 +174,7 @@ impl TrackSource {
 
     /// `clip` is on: its scene as it is set at `position`, and its frame there; while the timeline stands
     /// (not `playing`) only another one than the last.
-    fn run(&mut self, clip: &Clip, timeline: &Timeline, position: f64, playing: bool, tick: Tick) {
+    fn run(&mut self, clip: &Clip, timeline: &Timeline, At { position, playing, tick, heard }: At) {
         let Some(running) = self.clips.get_mut(&clip.id) else { return };
         if let Some(error) = running.source.error() {
             return self.report(clip, &error);
@@ -170,10 +189,10 @@ impl TrackSource {
         let set_anew = look.is_some_and(|look| running.set(&self.parts, look));
         let time = position - clip.start;
         if playing {
-            running.source.tick_at(tick, self.parts.state.per_frame().cap(clip.scene.as_str()), time);
+            running.source.tick_at(tick, self.parts.state.per_frame().cap(clip.scene.as_str()), time, heard);
         } else if set_anew || running.asked != Some(time) {
             // (whatever its frame rate cap: no other frame comes after this one)
-            running.source.tick_at(tick, FrameRateCap::default(), time);
+            running.source.tick_at(tick, FrameRateCap::default(), time, heard);
         }
         running.asked = Some(time);
     }

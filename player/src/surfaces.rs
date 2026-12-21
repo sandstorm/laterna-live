@@ -1,9 +1,11 @@
-//! What runs beside the switcher once it does: the control page with the editor, the controller, the sound input,
+//! What runs beside the switcher once it does: the control page with the editor, the controller, the sound input, the songs,
 //! the thumbnails. Each is stopped (and joined) when its guard is dropped, in the reverse order of their start.
 
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::Duration;
 
+use laterna_base_media::audio::SystemSpeakers;
 use laterna_control_apc as apc;
 use laterna_control_web as web;
 use laterna_switcher::show::Show;
@@ -67,6 +69,7 @@ pub fn check(s: &Settings) -> Result<(), String> {
 pub fn start(s: Settings, show: &Show, switcher: &Switcher) -> Surfaces {
     let mut workers = Workers::default();
     workers.start(crate::beat_listener::listen(show.beat.clone()));
+    workers.start(laterna_switcher::sound::start(show, Arc::new(SystemSpeakers)));
     workers.start(apc::start(switcher.handle()));
     let Some(addr) = s.web else { return Surfaces { workers, web_ui: None } };
     let editor: Option<web::Fallback> = if s.edit {

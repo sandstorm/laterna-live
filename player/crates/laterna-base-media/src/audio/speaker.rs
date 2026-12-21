@@ -30,7 +30,7 @@ pub trait Speaker {
 }
 
 /// The sound devices of a computer.
-pub trait Speakers: Send {
+pub trait Speakers: Send + Sync {
     /// Name and channels of each.
     fn list(&self) -> Vec<(String, u16)>;
     /// Opens the device `name` ("": the system's output), with `channels` channels if it has them, else with all it has.

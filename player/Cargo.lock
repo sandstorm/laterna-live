@@ -1248,7 +1248,6 @@ dependencies = [
  "moxcms",
  "parking_lot",
  "rtrb",
- "rubato",
  "symphonia",
  "zune-core",
  "zune-jpeg",
@@ -1416,6 +1415,7 @@ version = "0.1.0"
 dependencies = [
  "arc-swap",
  "laterna-algo-audio-beat",
+ "laterna-algo-audio-levels",
  "laterna-algo-frametime",
  "laterna-base-gl",
  "laterna-base-media",
@@ -1424,6 +1424,7 @@ dependencies = [
  "libc",
  "log",
  "parking_lot",
+ "rubato",
  "serde_json",
 ]
 
