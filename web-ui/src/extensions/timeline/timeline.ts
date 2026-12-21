@@ -44,7 +44,7 @@ export const timeline: Extension = {
       editor.onDidChange(draw),
       window.onDidChangeScreen(draw),
       everyFrame(() => (window.screen === SCREEN ? screen.tick() : strip.tick())),
-      ...keys(context, editor),
+      ...keys(context, editor, screen),
     );
     addEventListener("resize", draw);
     subscriptions.push(new Disposable(() => removeEventListener("resize", draw)));
@@ -52,13 +52,14 @@ export const timeline: Extension = {
   },
 };
 
-/** The keys on this screen: Space plays, S splits, N snaps, V opens the values, the arrows go by seconds, … */
-function keys({ window, actions }: ExtensionContext, editor: Editor): Disposable[] {
+/** The keys on this screen: Space plays, S splits, N snaps, V opens the values, Z fits the selected clip, the arrows go by seconds, … */
+function keys({ window, actions }: ExtensionContext, editor: Editor, screen: TimelinesScreen): Disposable[] {
   const when = () => window.screen === SCREEN && editor.view.now.scene !== null;
   const all: [name: string, keys: { key: string; shift?: boolean; repeats?: boolean }[], act: () => void][] = [
     ["play", [{ key: " " }], () => editor.playOrStop()],
     ["snap", [{ key: "n" }], () => editor.toggleSnaps()],
     ["values", [{ key: "v" }], () => editor.toggleLanes()],
+    ["fitSelected", [{ key: "z" }], () => screen.fitSelected()],
     ["split", [{ key: "s" }], () => editor.split()],
     ["delete", [{ key: "delete" }, { key: "backspace" }], () => editor.remove()],
     ["start", [{ key: "home" }], () => editor.seek(0)],

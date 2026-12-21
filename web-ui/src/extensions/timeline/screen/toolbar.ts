@@ -12,8 +12,11 @@ const EASES: readonly (readonly [Ease, string, string])[] = [
   ["hold", "Hold", "stays as it is, and jumps at the next keyframe"],
 ];
 
-/** What another scale of the tracks is asked for with: times this (0: all of it in view). */
-export type Zoom = (factor: number) => void;
+/** Another scale of the tracks: times `factor` (0: all of it in view); or the selected clip or song filling the view. */
+export interface Zoom {
+  by(factor: number): void;
+  fitSelected(): void;
+}
 
 /** The row of buttons: what plays the open timeline, and what is done with the selected clip or keyframe. */
 export class Toolbar {
@@ -27,14 +30,14 @@ export class Toolbar {
 
   constructor(editor: Editor, zoom: Zoom) {
     this.#editor = editor;
-    const made = (this.#buttons = buttons(editor));
+    const made = (this.#buttons = buttons(editor, zoom));
     this.#eases = new Map(EASES.map(([ease, label, hint]) => [ease, button(label, hint, () => editor.ease(ease))]));
     this.#easeGroup = html`<div class="timeline-bar__eases">${[...this.#eases.values()]}</div>`;
     this.element = html`<div class="timeline-bar">
       ${this.#transport}
       <span class="timeline-bar__gap"></span>
       ${this.#easeGroup}${made.values}${made.snap}${made.split}${made.remove}${made.undo}${made.redo}
-      ${button("−", "a longer stretch in view", () => zoom(1 / 1.5))}${button("+", "a shorter stretch in view", () => zoom(1.5))}${button("Fit", "all of it in view", () => zoom(0))}
+      ${button("Zoom −", "Longer stretch", () => zoom.by(1 / 1.5))}${button("Zoom +", "Shorter stretch", () => zoom.by(1.5))}${button("Fit", "All of it", () => zoom.by(0))}${made.fitSelected}
     </div>`;
   }
 
@@ -52,6 +55,7 @@ export class Toolbar {
     made.split.disabled = !canEdit;
     made.remove.disabled = !canEdit || !(this.#editor.selected || this.#editor.selectedSong);
     made.undo.disabled = !session.canUndo;
+    made.fitSelected.disabled = !(this.#editor.selected || this.#editor.selectedSong);
     made.redo.disabled = !session.canRedo;
     this.#drawEases();
   }
@@ -82,7 +86,7 @@ export class Toolbar {
   }
 }
 
-function buttons(editor: Editor) {
+function buttons(editor: Editor, zoom: Zoom) {
   return {
     values: button("Values", "the selected clip's keyframes, as lanes under its track (V)", () => editor.toggleLanes()),
     snap: button("Snap", "edges attract (N)", () => editor.toggleSnaps()),
@@ -90,6 +94,7 @@ function buttons(editor: Editor) {
     remove: button("Delete", "the selected keyframe, else the selected clip or song (Delete)", () => editor.remove()),
     undo: button("Undo", "Cmd Z", () => editor.session.undo()),
     redo: button("Redo", "Shift Cmd Z", () => editor.session.redo()),
+    fitSelected: button("Fit clip", "Selected clip (Z)", () => zoom.fitSelected()),
   };
 }
 

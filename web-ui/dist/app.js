@@ -10497,6 +10497,18 @@ var TracksView = class {
     const { scrollLeft, clientWidth } = this.#pane.scroller;
     if (x < scrollLeft || x > scrollLeft + clientWidth * 0.85) this.#pane.scroller.scrollLeft = x - clientWidth * 0.15;
   }
+  /** The selected clip or song fills the view (a little room on both sides): for its keyframes. */
+  fitSelected() {
+    const { selected, selectedSong } = this.#editor;
+    const range = selected ? { start: selected.clip.start, length: selected.clip.length } : selectedSong ? { start: selectedSong.start, length: selectedSong.length } : null;
+    if (!range || range.length <= 0) return;
+    const { scroller } = this.#pane;
+    const room = range.length * 0.08;
+    const smallest = (scroller.clientWidth || 900) / this.#lengthOfAll();
+    const scale = (scroller.clientWidth || 900) / (range.length + 2 * room);
+    this.#editor.view.change({ pixelsPerSecond: Math.min(LARGEST_SCALE, Math.max(smallest, scale)) });
+    scroller.scrollLeft = (range.start - room) * this.#pane.pixelsPerSecond;
+  }
   /** The scale times `factor` (0: all of it in view); the middle stays. */
   zoom(factor) {
     this.#zoomTo(this.#pane.pixelsPerSecond * factor, this.#pane.scroller.clientWidth / 2);
@@ -10513,20 +10525,28 @@ var TracksView = class {
     const { heads, content } = this.#pane;
     const lanesAt = this.#laneTarget ? targets.findIndex((target) => sameTarget(target, this.#laneTarget)) : -1;
     const lanes = lanesAt < 0 ? { heads: [], lanes: [] } : this.#lanes.build();
-    heads.replaceChildren(html2`<div class="tracks__ruler"></div>`, this.#songsHead(), ...targets.flatMap((target, k) => [this.#head(target), ...k === lanesAt ? lanes.heads : []]));
+    heads.replaceChildren(this.#corner(), this.#songsHead(), ...targets.flatMap((target, k) => [this.#head(target), ...k === lanesAt ? lanes.heads : []]));
     content.style.width = this.#pane.px(seconds);
     const rows = targets.flatMap((target, k) => [this.#lane(target, k), ...k === lanesAt ? lanes.lanes : []]);
     showRows(content, [ruler(seconds, this.#pane.pixelsPerSecond), this.#songsLane(), ...rows, ...this.#pane.overlays]);
   }
-  #songsHead() {
+  /** Over the tracks' names: what is added, at the playhead (a scene on the selected clip's track, else the first). */
+  #corner() {
+    const { session, selected, targets, playhead, canEditSongs } = this.#editor;
     const { isRunning: isRunning2 } = this.#adding.upload;
-    const add = html2`<button class="tracks__add" title="a song at the playhead" aria-label="add a song" disabled=${!this.#editor.canEditSongs || isRunning2}
-      onclick=${() => addSong(this.#adding, { anchor: add, time: this.#editor.playhead })}>${isRunning2 ? "…" : "+"}</button>`;
+    const target = selected?.target ?? targets[0];
+    const scene = html2`<button class="tracks__add" title="Scene at playhead" disabled=${!session.isEditable || !target}
+      onclick=${() => target && addScene(this.#editor, this.#window, { anchor: scene, target, time: playhead })}>+ Scene</button>`;
+    const song = html2`<button class="tracks__add" title="Song at playhead" disabled=${!canEditSongs || isRunning2}
+      onclick=${() => addSong(this.#adding, { anchor: song, time: playhead })}>${isRunning2 ? "…" : "+ Song"}</button>`;
+    return html2`<div class="tracks__ruler tracks__corner">${scene}${song}</div>`;
+  }
+  #songsHead() {
     const { view } = this.#editor;
     const { locksSongs } = view.now;
     const label = locksSongs ? "Unlock songs" : "Lock songs";
     const lock = html2`<button class=${classes("tracks__lock", locksSongs && "tracks__lock--on")} title=${label} aria-label=${label} onclick=${() => view.lockSongs(!locksSongs)}>${padlock(locksSongs)}</button>`;
-    return html2`<div class="tracks__head tracks__head--songs"><span class="tracks__name">Songs</span>${lock}${add}</div>`;
+    return html2`<div class="tracks__head tracks__head--songs"><span class="tracks__name">Songs</span>${lock}</div>`;
   }
   #songsLane() {
     const { session, view, songFiles, peaks } = this.#editor;
@@ -10547,10 +10567,7 @@ var TracksView = class {
     return songFiles.filter((file) => peaks.of(view.now.scene ?? "", file)).map(({ file }) => file);
   }
   #head(target) {
-    const { session } = this.#editor;
-    const add = html2`<button class="tracks__add" title="a scene at the playhead" aria-label=${`add to ${targetName(target)}`} disabled=${!session.isEditable}
-      onclick=${() => addScene(this.#editor, this.#window, { anchor: add, target, time: this.#editor.playhead })}>+</button>`;
-    return html2`<div class=${classes("tracks__head", target.dsk !== void 0 && "tracks__head--key")}><span class="tracks__name" title=${targetName(target)}>${targetName(target)}</span>${add}</div>`;
+    return html2`<div class=${classes("tracks__head", target.dsk !== void 0 && "tracks__head--key")}><span class="tracks__name" title=${targetName(target)}>${targetName(target)}</span></div>`;
   }
   #lane(target, k) {
     const { show: show2, session, view } = this.#editor;
@@ -10666,14 +10683,14 @@ var Toolbar = class {
   #playing = null;
   constructor(editor, zoom) {
     this.#editor = editor;
-    const made = this.#buttons = buttons(editor);
+    const made = this.#buttons = buttons(editor, zoom);
     this.#eases = new Map(EASES.map(([ease, label, hint]) => [ease, button2(label, hint, () => editor.ease(ease))]));
     this.#easeGroup = html2`<div class="timeline-bar__eases">${[...this.#eases.values()]}</div>`;
     this.element = html2`<div class="timeline-bar">
       ${this.#transport}
       <span class="timeline-bar__gap"></span>
       ${this.#easeGroup}${made.values}${made.snap}${made.split}${made.remove}${made.undo}${made.redo}
-      ${button2("−", "a longer stretch in view", () => zoom(1 / 1.5))}${button2("+", "a shorter stretch in view", () => zoom(1.5))}${button2("Fit", "all of it in view", () => zoom(0))}
+      ${button2("Zoom −", "Longer stretch", () => zoom.by(1 / 1.5))}${button2("Zoom +", "Shorter stretch", () => zoom.by(1.5))}${button2("Fit", "All of it", () => zoom.by(0))}${made.fitSelected}
     </div>`;
   }
   draw() {
@@ -10690,6 +10707,7 @@ var Toolbar = class {
     made.split.disabled = !canEdit;
     made.remove.disabled = !canEdit || !(this.#editor.selected || this.#editor.selectedSong);
     made.undo.disabled = !session.canUndo;
+    made.fitSelected.disabled = !(this.#editor.selected || this.#editor.selectedSong);
     made.redo.disabled = !session.canRedo;
     this.#drawEases();
   }
@@ -10716,14 +10734,15 @@ var Toolbar = class {
     }
   }
 };
-function buttons(editor) {
+function buttons(editor, zoom) {
   return {
     values: button2("Values", "the selected clip's keyframes, as lanes under its track (V)", () => editor.toggleLanes()),
     snap: button2("Snap", "edges attract (N)", () => editor.toggleSnaps()),
     split: button2("Split", "the clip or song in two at the playhead (S)", () => editor.split()),
     remove: button2("Delete", "the selected keyframe, else the selected clip or song (Delete)", () => editor.remove()),
     undo: button2("Undo", "Cmd Z", () => editor.session.undo()),
-    redo: button2("Redo", "Shift Cmd Z", () => editor.session.redo())
+    redo: button2("Redo", "Shift Cmd Z", () => editor.session.redo()),
+    fitSelected: button2("Fit clip", "Selected clip (Z)", () => zoom.fitSelected())
   };
 }
 function button2(label, hint, act) {
@@ -10788,7 +10807,7 @@ var TimelinesScreen = class {
     this.#linked = new LinkedSongs({ editor, window: window3, waiting: this.#waiting, server });
     this.#tracks = new TracksView({ editor, window: window3, upload: this.#upload, linked: this.#linked, waiting: this.#waiting });
     this.#list = new TimelineList(editor, window3);
-    this.#toolbar = new Toolbar(editor, (factor) => this.#tracks.zoom(factor));
+    this.#toolbar = new Toolbar(editor, { by: (factor) => this.#tracks.zoom(factor), fitSelected: () => this.#tracks.fitSelected() });
     this.#songStrip = new SongStrip(editor);
     this.#strip = new ClipStrip(editor, controls);
     this.#values = new ValuesPanel(this.#strip.element, this.#songStrip.element);
@@ -10802,6 +10821,10 @@ var TimelinesScreen = class {
       isOpen: () => editor.view.now.scene !== null,
       say
     });
+  }
+  /** The selected clip or song fills the view. */
+  fitSelected() {
+    this.#tracks.fitSelected();
   }
   draw() {
     this.#isAskedAgain = this.#isDrawing;
@@ -10889,19 +10912,20 @@ var timeline = {
       editor.onDidChange(draw),
       window3.onDidChangeScreen(draw),
       everyFrame(() => window3.screen === SCREEN2 ? screen.tick() : strip.tick()),
-      ...keys2(context, editor)
+      ...keys2(context, editor, screen)
     );
     addEventListener("resize", draw);
     subscriptions.push(new Disposable(() => removeEventListener("resize", draw)));
     draw();
   }
 };
-function keys2({ window: window3, actions }, editor) {
+function keys2({ window: window3, actions }, editor, screen) {
   const when = () => window3.screen === SCREEN2 && editor.view.now.scene !== null;
   const all = [
     ["play", [{ key: " " }], () => editor.playOrStop()],
     ["snap", [{ key: "n" }], () => editor.toggleSnaps()],
     ["values", [{ key: "v" }], () => editor.toggleLanes()],
+    ["fitSelected", [{ key: "z" }], () => screen.fitSelected()],
     ["split", [{ key: "s" }], () => editor.split()],
     ["delete", [{ key: "delete" }, { key: "backspace" }], () => editor.remove()],
     ["start", [{ key: "home" }], () => editor.seek(0)],

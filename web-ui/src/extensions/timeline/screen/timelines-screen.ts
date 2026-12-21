@@ -41,7 +41,7 @@ export class TimelinesScreen {
     this.#linked = new LinkedSongs({ editor, window, waiting: this.#waiting, server });
     this.#tracks = new TracksView({ editor, window, upload: this.#upload, linked: this.#linked, waiting: this.#waiting });
     this.#list = new TimelineList(editor, window);
-    this.#toolbar = new Toolbar(editor, (factor) => this.#tracks.zoom(factor));
+    this.#toolbar = new Toolbar(editor, { by: (factor) => this.#tracks.zoom(factor), fitSelected: () => this.#tracks.fitSelected() });
     this.#songStrip = new SongStrip(editor);
     this.#strip = new ClipStrip(editor, controls);
     this.#values = new ValuesPanel(this.#strip.element, this.#songStrip.element);
@@ -55,6 +55,11 @@ export class TimelinesScreen {
       isOpen: () => editor.view.now.scene !== null,
       say,
     });
+  }
+
+  /** The selected clip or song fills the view. */
+  fitSelected(): void {
+    this.#tracks.fitSelected();
   }
 
   draw(): void {

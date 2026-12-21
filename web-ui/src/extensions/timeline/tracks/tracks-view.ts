@@ -77,6 +77,19 @@ export class TracksView {
     if (x < scrollLeft || x > scrollLeft + clientWidth * 0.85) this.#pane.scroller.scrollLeft = x - clientWidth * 0.15;
   }
 
+  /** The selected clip or song fills the view (a little room on both sides): for its keyframes. */
+  fitSelected(): void {
+    const { selected, selectedSong } = this.#editor;
+    const range = selected ? { start: selected.clip.start, length: selected.clip.length } : selectedSong ? { start: selectedSong.start, length: selectedSong.length } : null;
+    if (!range || range.length <= 0) return;
+    const { scroller } = this.#pane;
+    const room = range.length * 0.08;
+    const smallest = (scroller.clientWidth || 900) / this.#lengthOfAll();
+    const scale = (scroller.clientWidth || 900) / (range.length + 2 * room);
+    this.#editor.view.change({ pixelsPerSecond: Math.min(LARGEST_SCALE, Math.max(smallest, scale)) });
+    scroller.scrollLeft = (range.start - room) * this.#pane.pixelsPerSecond;
+  }
+
   /** The scale times `factor` (0: all of it in view); the middle stays. */
   zoom(factor: number): void {
     this.#zoomTo(this.#pane.pixelsPerSecond * factor, this.#pane.scroller.clientWidth / 2);
@@ -95,21 +108,30 @@ export class TracksView {
     const { heads, content } = this.#pane;
     const lanesAt = this.#laneTarget ? targets.findIndex((target) => sameTarget(target, this.#laneTarget!)) : -1;
     const lanes = lanesAt < 0 ? { heads: [], lanes: [] } : this.#lanes.build();
-    heads.replaceChildren(html`<div class="tracks__ruler"></div>`, this.#songsHead(), ...targets.flatMap((target, k) => [this.#head(target), ...(k === lanesAt ? lanes.heads : [])]));
+    heads.replaceChildren(this.#corner(), this.#songsHead(), ...targets.flatMap((target, k) => [this.#head(target), ...(k === lanesAt ? lanes.heads : [])]));
     content.style.width = this.#pane.px(seconds);
     const rows = targets.flatMap((target, k) => [this.#lane(target, k), ...(k === lanesAt ? lanes.lanes : [])]);
     showRows(content, [ruler(seconds, this.#pane.pixelsPerSecond), this.#songsLane(), ...rows, ...this.#pane.overlays]);
   }
 
-  #songsHead(): HTMLElement {
+  /** Over the tracks' names: what is added, at the playhead (a scene on the selected clip's track, else the first). */
+  #corner(): HTMLElement {
+    const { session, selected, targets, playhead, canEditSongs } = this.#editor;
     const { isRunning } = this.#adding.upload;
-    const add = html<HTMLButtonElement>`<button class="tracks__add" title="a song at the playhead" aria-label="add a song" disabled=${!this.#editor.canEditSongs || isRunning}
-      onclick=${() => addSong(this.#adding, { anchor: add, time: this.#editor.playhead })}>${isRunning ? "…" : "+"}</button>`;
+    const target = selected?.target ?? targets[0];
+    const scene = html<HTMLButtonElement>`<button class="tracks__add" title="Scene at playhead" disabled=${!session.isEditable || !target}
+      onclick=${() => target && addScene(this.#editor, this.#window, { anchor: scene, target, time: playhead })}>+ Scene</button>`;
+    const song = html<HTMLButtonElement>`<button class="tracks__add" title="Song at playhead" disabled=${!canEditSongs || isRunning}
+      onclick=${() => addSong(this.#adding, { anchor: song, time: playhead })}>${isRunning ? "…" : "+ Song"}</button>`;
+    return html`<div class="tracks__ruler tracks__corner">${scene}${song}</div>`;
+  }
+
+  #songsHead(): HTMLElement {
     const { view } = this.#editor;
     const { locksSongs } = view.now;
     const label = locksSongs ? "Unlock songs" : "Lock songs";
     const lock = html`<button class=${classes("tracks__lock", locksSongs && "tracks__lock--on")} title=${label} aria-label=${label} onclick=${() => view.lockSongs(!locksSongs)}>${padlock(locksSongs)}</button>`;
-    return html`<div class="tracks__head tracks__head--songs"><span class="tracks__name">Songs</span>${lock}${add}</div>`;
+    return html`<div class="tracks__head tracks__head--songs"><span class="tracks__name">Songs</span>${lock}</div>`;
   }
 
   #songsLane(): HTMLElement {
@@ -133,10 +155,7 @@ export class TracksView {
   }
 
   #head(target: TrackTarget): HTMLElement {
-    const { session } = this.#editor;
-    const add = html<HTMLButtonElement>`<button class="tracks__add" title="a scene at the playhead" aria-label=${`add to ${targetName(target)}`} disabled=${!session.isEditable}
-      onclick=${() => addScene(this.#editor, this.#window, { anchor: add, target, time: this.#editor.playhead })}>+</button>`;
-    return html`<div class=${classes("tracks__head", target.dsk !== undefined && "tracks__head--key")}><span class="tracks__name" title=${targetName(target)}>${targetName(target)}</span>${add}</div>`;
+    return html`<div class=${classes("tracks__head", target.dsk !== undefined && "tracks__head--key")}><span class="tracks__name" title=${targetName(target)}>${targetName(target)}</span></div>`;
   }
 
   #lane(target: TrackTarget, k: number): HTMLElement {
