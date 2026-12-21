@@ -1,0 +1,88 @@
+/* An output's rectangle on the surface: its name at its top left, handles at its corners and over its top while chosen */
+.section-box {
+  position: absolute;
+  border: 2px solid var(--color);
+  cursor: move;
+  touch-action: none;
+}
+
+.section-box--chosen {
+  z-index: 1;
+  border-color: #fff;
+  box-shadow: 0 0 0 2px var(--color);
+}
+
+.section-box__name {
+  position: absolute;
+  top: 0;
+  left: 0;
+  max-width: 100%;
+  padding: 2px 7px;
+  background: var(--color);
+  color: #000;
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* large enough for a finger, with a small mark in the middle */
+.section-box__corner,
+.section-box__turn {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  display: none;
+  place-items: center;
+  touch-action: none;
+}
+
+.section-box--chosen .section-box__corner,
+.section-box--chosen .section-box__turn {
+  display: grid;
+}
+
+.section-box__corner::after {
+  content: "";
+  width: 13px;
+  height: 13px;
+  background: #fff;
+  box-shadow: 0 0 0 1px #000;
+}
+
+.section-box__corner--top-left {
+  top: -22px;
+  left: -22px;
+}
+
+.section-box__corner--top-right {
+  top: -22px;
+  right: -22px;
+}
+
+.section-box__corner--bottom-right {
+  bottom: -22px;
+  right: -22px;
+}
+
+.section-box__corner--bottom-left {
+  bottom: -22px;
+  left: -22px;
+}
+
+/* inside, under the middle of the top edge: over it there may be no room */
+.section-box__turn {
+  top: 4px;
+  left: calc(50% - 22px);
+  cursor: grab;
+}
+
+.section-box__turn::after {
+  content: "";
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--color);
+  border: 3px solid #fff;
+  box-shadow: 0 0 0 1px #000;
+}

@@ -1,4 +1,4 @@
-//! The GL state the pack pass changes, taken before and restored after, so cached engine state stays true.
+//! The GL state a pass of ours (pack, cut) changes, taken before and restored after, so cached engine state stays true.
 
 use crate::{self as gl, GLenum, GLint, GLuint, Gl};
 
@@ -9,15 +9,15 @@ const ACTIVE_TEXTURE: GLenum = 0x84E0;
 const TEXTURE_BINDING_2D: GLenum = 0x8069;
 const VIEWPORT: GLenum = 0x0BA2;
 
-/// The GL state the pack pass changes.
-pub(super) struct Saved {
+/// The GL state a pass of ours (pack, cut) changes.
+pub(crate) struct Saved {
     ints: [GLint; 5],
     viewport: [GLint; 4],
     caps: [u8; 4],
 }
 
 impl Saved {
-    pub(super) fn take(g: &Gl) -> Saved {
+    pub(crate) fn take(g: &Gl) -> Saved {
         let mut ints = [0; 5];
         let mut viewport = [0; 4];
         unsafe {
@@ -32,7 +32,7 @@ impl Saved {
         }
     }
 
-    pub(super) fn restore(&self, g: &Gl) {
+    pub(crate) fn restore(&self, g: &Gl) {
         unsafe {
             (g.BindTexture)(gl::TEXTURE_2D, self.ints[4] as GLuint);
             (g.ActiveTexture)(self.ints[3] as GLenum);
