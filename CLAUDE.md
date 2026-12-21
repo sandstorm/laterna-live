@@ -15,6 +15,11 @@ docs/protocol.md (frame protocol + laterna-render's CLI contract). `docs/` is cu
   `web-ui/`; the browser gets only the bundles, served from the binary.
 - **CSS is readable, in BEM** (owner 2026-12-21): `block__element--modifier`, one declaration per line, a blank line between
   rules, no ids as selectors.
+- **The Web UI is extensions** (owner 2026-12-21): a new feature is a folder in `web-ui/src/extensions/`, see `web-ui/README.md`. `Command` is
+  only what goes to Rust; what the page does by name is an *action*. The show's state goes to the page in few parts, of the controls only
+  the scenes that changed.
+- **What interrupts the show asks first** (owner 2026-12-21): a change that restarts an ME or makes an output black says before what happens
+  to whom, and who is on air (`web-ui/src/extensions/routing/dialogs/confirm.ts`). Nothing is sent before the answer.
 - **The owner runs conformance, not the agent** (2026-12-19: "I need to render conformance, you cannot"). Never run
   `conformance/reference.ts`, `conformance/native.ts`, `mise r conformance*`, or bulk renders, whatever the output
   folder (the agent's shell only gets ANGLE's software renderer). Check changes with `cargo test`, `list-ops`; then
@@ -94,6 +99,8 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
 - Time: the show clock counts frames at a `FrameRate` (50/1, 60000/1001); a source gets `f64` seconds computed from the
   frame number once per frame (laterna-render: frame k at `FrameTime(k, 60/1)`, bit for bit `k as f64 / 60.0`).
   Measurements (stage times, costs, drops) are `Duration`s; milliseconds only where they are shown.
+- A display's mode changes only while no ME presents to a window (`Switcher::release_windows`, `OutputWindows::while_released`): else the
+  main thread and the MEs can wait for each other for ever (the beach ball of 2026-12-21, on a change of the show's frame rate).
 - Shader programs are cached by source; uniforms are re-sent when a program changes owner (`uniform_owner`).
   After `Mesh::new` reset `e.cgl.state.vao = 0`.
 - Textures from images/canvas are uploaded flipped (UNPACK_FLIP_Y) unless the op sets flip; canvas uploads with
