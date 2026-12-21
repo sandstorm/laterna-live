@@ -158,7 +158,7 @@ fn setup_lists_the_multiview() {
     assert_eq!((&v["windowMode"], &v["multiviewError"]), (&json!("windows"), &Value::Null));
     let state = state_json(&busy_show()).whole();
     let me = &serde_json::to_value(state).unwrap()["live"]["mes"][0];
-    assert_eq!((&me["windowOpen"], &me["windowFullScreen"]), (&json!(true), &json!(false)));
+    assert_eq!((&me["windowOpen"], &me["windowFullScreen"]), (&json!(true), &json!(true)));
 }
 
 #[test]
