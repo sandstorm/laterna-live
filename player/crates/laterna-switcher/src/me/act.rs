@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use laterna_core::api::command::{MeCommand, SceneId};
-use laterna_core::show::settings::EditorReload;
+use laterna_core::show::settings::{EditorReload, TransitionRate};
 
 use crate::source::SourceThread;
 use super::me::Me;
@@ -110,7 +110,7 @@ impl Me {
                 }
             }
             MeCommand::Cut => self.cut(),
-            MeCommand::Auto => self.auto(),
+            MeCommand::Auto => self.auto(None),
             MeCommand::Dsk { dsk, .. } if dsk.index() >= self.dsks.len() => {}
             MeCommand::Dsk { dsk, command } => self.dsk(dsk.index(), command),
             MeCommand::Brightness { brightness } => self.brightness = brightness,
@@ -143,12 +143,14 @@ impl Me {
         }
     }
 
-    /// AUTO: preview and tied keys dissolve on air over the rate's seconds (none: a CUT).
-    fn auto(&mut self) {
+    /// AUTO: preview and tied keys dissolve on air over the rate's seconds (none: a CUT). `rate`: this once, instead of
+    /// the ME's own.
+    pub(super) fn auto(&mut self, rate: Option<TransitionRate>) {
         if self.program.transition.auto.is_some() || (self.program.pvw.is_none() && !self.tied()) {
             return;
         }
-        let rate = self.program.transition.rate.secs();
+        let taken_at = rate.unwrap_or(self.program.transition.rate());
+        let rate = taken_at.secs();
         if rate <= 0.0 {
             self.cut_tied();
             if self.program.pvw.is_some() {
@@ -163,7 +165,7 @@ impl Me {
         self.start_keys();
         if self.program.pvw.is_some() {
             self.take_fresh();
-            self.program.transition.start_auto(Instant::now());
+            self.program.transition.start_auto(Instant::now(), Some(taken_at).filter(|at| *at != self.program.transition.rate()));
         } else {
             // only keys: their tie is used up now (with a PVW take: when it ends)
             self.dsks.iter_mut().for_each(|key| key.state.set_tie(false));

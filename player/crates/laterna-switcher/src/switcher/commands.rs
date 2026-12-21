@@ -19,6 +19,7 @@ impl Desk {
         if let MeCommand::KeepColors { on } = &command {
             return self.keep_colors(me, *on);
         }
+        self.linked_command(me, &command);
         handle.send(Cmd::Me(command));
     }
 

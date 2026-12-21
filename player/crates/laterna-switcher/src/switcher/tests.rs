@@ -164,6 +164,37 @@ fn a_timeline_on_air_is_locked() {
     assert!(h.snapshot().timelines[0].playing, "a cut does not stop it");
 }
 
+/// A timeline of two MEs is cued and taken on both; leaving it, each goes to its own preview.
+#[test]
+fn a_timeline_links_its_mes() {
+    let _gl = gl::TEST_LOCK.lock();
+    let gl = OffscreenGlContext::new(16, 16).unwrap();
+    let (sw, _) = start_show(&gl, timeline_show(), vec![me("A"), me("B"), me("C")]);
+    let h = sw.handle();
+    let clip = |n: u32, me: &str| json!({"do": "putClip", "target": {"me": me}, "clip": {"id": n, "start": 0, "length": 5, "scene": "video/01-red"}});
+    h.send(Command::Timeline(id("02-timeline"), TimelineCommand::Edit { edits: serde_json::from_value(json!([clip(1, "A"), clip(2, "B")])).unwrap() }));
+    let send = |me: usize, command| h.send(Command::Me(MeId(me), command));
+    let shows = |s: &Snapshot, me: usize, program: &str, preview: &str| {
+        let view = &s.mes[me].view;
+        let is = |scene: Option<&SceneId>, name: &str| scene.is_some_and(|scene| scene.as_str() == format!("video/{}", name));
+        view.transition_position.is_none() && is(view.program.as_ref().map(|p| &p.scene), program) && is(view.preview.as_ref().map(|p| &p.scene), preview)
+    };
+    for me in 0..3 {
+        send(me, MeCommand::Program { scene: id("01-red") });
+        send(me, MeCommand::Cue { scene: id("03-glow") });
+    }
+    until(&h, "by hand", |s| (0..3).all(|me| shows(s, me, "01-red", "03-glow")));
+    send(1, MeCommand::Cue { scene: id("02-timeline") });
+    until(&h, "cued on both", |s| shows(s, 0, "01-red", "02-timeline") && shows(s, 1, "01-red", "02-timeline"));
+    send(0, MeCommand::Auto);
+    until(&h, "on air on both", |s| shows(s, 0, "02-timeline", "01-red") && shows(s, 1, "02-timeline", "01-red"));
+    send(0, MeCommand::Cue { scene: id("03-glow") });
+    until(&h, "the next cued on one", |s| shows(s, 0, "02-timeline", "03-glow"));
+    send(1, MeCommand::Cut);
+    until(&h, "each to its own", |s| shows(s, 0, "03-glow", "02-timeline") && shows(s, 1, "01-red", "02-timeline"));
+    assert!(shows(&h.snapshot(), 2, "01-red", "03-glow"), "C has no track: as it was");
+}
+
 /// While a timeline is on program, the DSK it has a track for is its; the operator's key is there again afterwards.
 #[test]
 fn a_timeline_takes_its_dsk() {

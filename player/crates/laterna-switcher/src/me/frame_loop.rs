@@ -6,6 +6,7 @@ use std::sync::mpsc::Receiver;
 use std::time::{Duration, Instant};
 
 use laterna_algo_frametime::{self as timing, Stage};
+use laterna_core::api::command::MeCommand;
 use laterna_core::api::me_view::MeView;
 
 use crate::source::{catch, SourceThread};
@@ -103,6 +104,10 @@ impl Me {
                 Cmd::Me(command) => {
                     self.automix.operator(&command);
                     self.act(command)
+                }
+                Cmd::Auto(rate) => {
+                    self.automix.operator(&MeCommand::Auto);
+                    self.auto(Some(rate));
                 }
                 Cmd::Saved { scene, reload } => self.reload_saved(&scene, reload),
                 Cmd::Edit { scene, param, value, reload } => self.edit_value(&scene, &param, value, reload),

@@ -37,6 +37,8 @@ pub struct MeSettings {
 /// What the switcher tells an ME.
 pub enum Cmd {
     Me(MeCommand),
+    /// an AUTO together with another ME's, at that one's rate
+    Auto(TransitionRate),
     /// a scene was saved in the editor: reloaded on preview, on program too with `EditorReload::AlsoProgram`
     Saved { scene: String, reload: EditorReload },
     /// a value edited in the editor (a source param, e.g. "port/<op>/<port>") for the copies of `scene` here;

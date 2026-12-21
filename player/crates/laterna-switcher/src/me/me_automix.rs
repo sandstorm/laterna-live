@@ -53,8 +53,13 @@ impl Me {
         }
     }
 
-    /// What automix does now, if it is on and it is time.
+    /// What automix does now, if it is on and it is time. It waits while a timeline is on program or preview: the
+    /// operator takes that.
     pub(super) fn automix_step(&mut self) -> Option<MeCommand> {
+        let timelines = &self.show.parts.timelines;
+        if [&self.program.pgm, &self.program.pvw].into_iter().flatten().any(|source| timelines.get(&SceneId(source.name.clone())).is_some()) {
+            return None;
+        }
         let mut automixer = self.automix.automixer.take()?;
         let now = self.show.parts.beat.now(self.show.parts.beat.time());
         let program = &self.program;
