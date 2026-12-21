@@ -8,7 +8,7 @@
    "uiAttribs": {
     "translate": {
      "x": 50,
-     "y": 530
+     "y": 504
     }
    }
   },
@@ -48,7 +48,7 @@
    "uiAttribs": {
     "translate": {
      "x": 50,
-     "y": 640
+     "y": 614
     }
    }
   },
@@ -72,7 +72,7 @@
    "uiAttribs": {
     "translate": {
      "x": 50,
-     "y": 750
+     "y": 724
     }
    }
   },
@@ -84,7 +84,7 @@
    "uiAttribs": {
     "translate": {
      "x": 50,
-     "y": 1386
+     "y": 1360
     }
    }
   },
@@ -127,7 +127,7 @@
    "uiAttribs": {
     "translate": {
      "x": 50,
-     "y": 1496
+     "y": 1470
     }
    }
   },
@@ -151,7 +151,7 @@
    "uiAttribs": {
     "translate": {
      "x": 50,
-     "y": 1606
+     "y": 1580
     }
    }
   },
@@ -172,7 +172,7 @@
    "uiAttribs": {
     "translate": {
      "x": 390,
-     "y": 1386
+     "y": 1360
     },
     "title": "gain  range 0 20"
    }
@@ -190,7 +190,7 @@
    "uiAttribs": {
     "translate": {
      "x": 430,
-     "y": 1496
+     "y": 1470
     }
    }
   },
@@ -225,7 +225,7 @@
    "uiAttribs": {
     "translate": {
      "x": 810,
-     "y": 1606
+     "y": 1580
     }
    }
   },
@@ -272,7 +272,7 @@
    "uiAttribs": {
     "translate": {
      "x": 430,
-     "y": 1716
+     "y": 1690
     }
    }
   },
@@ -300,7 +300,7 @@
    "uiAttribs": {
     "translate": {
      "x": 470,
-     "y": 1606
+     "y": 1580
     }
    }
   },
@@ -328,7 +328,7 @@
    "uiAttribs": {
     "translate": {
      "x": 770,
-     "y": 1716
+     "y": 1690
     }
    }
   },
@@ -375,7 +375,7 @@
    "uiAttribs": {
     "translate": {
      "x": 410,
-     "y": 1826
+     "y": 1800
     }
    }
   },
@@ -422,7 +422,7 @@
    "uiAttribs": {
     "translate": {
      "x": 1090,
-     "y": 1826
+     "y": 1800
     }
    }
   },
@@ -461,7 +461,7 @@
    "uiAttribs": {
     "translate": {
      "x": 750,
-     "y": 1826
+     "y": 1800
     }
    }
   },
@@ -482,7 +482,7 @@
    "uiAttribs": {
     "translate": {
      "x": 730,
-     "y": 1386
+     "y": 1360
     },
     "title": "threshold  range 0 0.5"
    }
@@ -500,7 +500,7 @@
    "uiAttribs": {
     "translate": {
      "x": 770,
-     "y": 1496
+     "y": 1470
     }
    }
   },
@@ -535,7 +535,7 @@
    "uiAttribs": {
     "translate": {
      "x": 760,
-     "y": 1936
+     "y": 1910
     }
    }
   },
@@ -570,7 +570,7 @@
    "uiAttribs": {
     "translate": {
      "x": 765,
-     "y": 2046
+     "y": 2020
     }
    }
   },
@@ -594,7 +594,7 @@
    "uiAttribs": {
     "translate": {
      "x": 765,
-     "y": 2156
+     "y": 2130
     }
    }
   },
@@ -637,7 +637,7 @@
    "uiAttribs": {
     "translate": {
      "x": 407.5,
-     "y": 2266
+     "y": 2240
     }
    }
   },
@@ -661,7 +661,7 @@
    "uiAttribs": {
     "translate": {
      "x": 407.5,
-     "y": 2376
+     "y": 2350
     }
    }
   },
@@ -708,7 +708,7 @@
    "uiAttribs": {
     "translate": {
      "x": 50,
-     "y": 1716
+     "y": 1690
     }
    }
   },
@@ -720,7 +720,7 @@
    "uiAttribs": {
     "translate": {
      "x": 1590,
-     "y": 1594
+     "y": 1464
     }
    }
   },
@@ -732,7 +732,7 @@
    "uiAttribs": {
     "translate": {
      "x": 1930,
-     "y": 1594
+     "y": 1464
     }
    }
   },
@@ -742,7 +742,7 @@
    "portsIn": [
     {
      "name": "Fragment Code",
-     "value": "IN vec2 texCoord;\nUNI float time;   // hidden: seconds since the patch started\nUNI float aspect; // hidden: width / height of the frame\nUNI float level;  // hidden: loudness, smoothed (fast up, slow down), x gain: 0 silence, ~1 loud, can exceed 1\nUNI float energy; // hidden: the level over a longer stretch: rises in ~3 s, falls back in ~8 s (builds up)\nUNI float bass;   // hidden: the kick / bass band (~100 Hz), 0..1, fast up, falls in ~0.3 s\nUNI float beat;   // hidden: 1 on each bass beat, falling to 0 in 0.5 s (an envelope); 0 between beats\nUNI sampler2D fft; // the spectrum: one row, x 0..1 = low..high frequencies (linear), values 0..255 (float texture)\nUNI float shape;       // range 0 6\nUNI float speed;       // range 0 2\nUNI float lines;       // range 16 96\nUNI float glow;        // range 0 2\nUNI float fly;         // range 0 1\nUNI float funnel;      // range 0 1\nUNI float funnelDepth; // range 0.5 3\nUNI float funnelWidth; // range 0.2 1.2\nUNI float funnelRings; // range 4 40\nUNI float funnelSpeed; // range -2 2\nUNI vec3 colA;         // color\nUNI vec3 colB;         // color\nUNI vec3 bg;           // color\n\nfloat hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat hash1(float n) { return fract(sin(n * 91.345) * 47453.5453); }\nfloat vnoise(vec2 p)\n{\n    vec2 i = floor(p), f = fract(p);\n    f = f * f * (3.0 - 2.0 * f);\n    return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);\n}\nfloat fbm(vec2 p)\n{\n    float s = 0.0, a = 0.5;\n    for (int i = 0; i < 4; i++) { s += a * vnoise(p); p = p * 2.03 + 17.0; a *= 0.5; }\n    return s;\n}\n// the spectrum at f (0 = lowest, 1 = highest), 0..1; f is bent (pow) so the bass and mids get most of the range\nfloat spectrum(float f)\n{\n    return clamp(texture(fft, vec2(pow(clamp(f, 0.0, 1.0), 1.8) * 0.6 + 0.002, 0.5)).r / 255.0, 0.0, 1.0);\n}\n// vignette and a little grain: depth, and no banding in dark gradients on big screens. p: centred, y -0.5..0.5\nvec3 finish(vec3 col, vec2 p, float strength)\n{\n    col *= 1.0 - strength * smoothstep(0.35, 0.95, length(p * vec2(0.75, 1.0)));\n    return col + (hash(p * 811.0 + fract(time) * 31.0) - 0.5) * 0.02;\n}\n\n// ---------------------------------------------------------------------------------------------------------------\n// The idea. The shape is not a solid: it is a see-through shell of light lines, like a long exposure of lights\n// moving over a donut. So we do not look for the first surface a ray hits and shade it. We walk along the ray and,\n// every time it crosses the shell (front side, back side, the funnel), we ask: is this point on one of the lines?\n// If yes, we add its light. Far crossings count less (depth). Light adds up, so where lines overlap it gets brighter.\n//\n// Coordinates on a shape: every shape gets two numbers u and v that run over its surface (shapeCoords()):\n//   u = \"the long way\" (round the torus' axis, along the knot's or a ring's tube, along x on the sheet),\n//   v = \"the short way\" (round the tube, the latitude on the sphere, along z on the sheet).\n// Lines at constant v run the long way, lines at constant u the short way. Where u * count is a whole number,\n// there is a line: that is all a \"line\" is here.\n//\n// The shapes (control shape): 0 torus, 1 sphere, 2 tube, 3 spiral vortex, 4 trefoil knot, 5 two linked rings,\n// 6 a waving sheet. Between two whole numbers one shape flows into the next (a morph), over the whole step:\n//   the form: the two distances are mixed (morphDist), so the shell itself bends from one shape into the other;\n//   the lines: each shape has its own u/v, which cannot be mixed (the pattern would jump). So the shell carries both\n//   line patterns, and their light is mixed: the old lines fade out while the new ones fade in, on the same shell.\n// ---------------------------------------------------------------------------------------------------------------\n\nconst float TAU = 6.2831853;\n\n// set once per pixel in main(): the audio swell and the moving parts of the shapes\nfloat swell;     // 1 in silence, a little more on a bass hit: the shape breathes with the kick\nfloat tubeR;     // the torus' tube radius\nmat3 ringA;      // shape 5: how each of the two linked rings is turned (they rock against each other)\nmat3 ringB;\nfloat ringSpin;  // shape 5: how far the lines have run along the rings (they spin in opposite directions)\nfloat waveT;     // shape 6: the wave's phase (time x speed)\nfloat pxRef;     // 1/1080 of the frame's height in pixels: line widths on screen are the same at every resolution\nfloat sheetR;    // shape 6: how thick the sheet is: 0, but puffed up while it morphs (see morphDist)\nmat3 waveTilt;  // shape 6: the sheet is tipped, so the camera looks across it at a low angle (the waves stand up more)\n\nmat3 rotX(float a) { float c = cos(a), s = sin(a); return mat3(1.0, 0.0, 0.0, 0.0, c, s, 0.0, -s, c); }\nmat3 rotY(float a) { float c = cos(a), s = sin(a); return mat3(c, 0.0, -s, 0.0, 1.0, 0.0, s, 0.0, c); }\nmat3 rotZ(float a) { float c = cos(a), s = sin(a); return mat3(c, s, 0.0, -s, c, 0.0, 0.0, 0.0, 1.0); }\n\n// signed distance to a capped solid: d.x across the side, d.y beyond the top/bottom cap (the usual capped-cylinder trick)\nfloat capped(vec2 d) { return min(max(d.x, d.y), 0.0) + length(max(d, 0.0)); }\n\n// distance to a torus lying in the local xz plane: centre circle radius R, tube radius r\nfloat torus(vec3 p, float R, float r) { return length(vec2(length(p.xz) - R, p.y)) - r; }\n\n// ---- the trefoil knot -------------------------------------------------------------------------------------------\n// A trefoil is a \"(2,3) torus knot\": a curve that goes twice round the y axis while it winds three times round a\n// ring (radius KR) - so it lies on an imaginary torus. Cheap trick for its distance: in the half plane at the\n// point's angle phi, the curve passes through exactly two spots (once per trip round the axis), at the angles\n// 1.5 x phi and 1.5 x (phi + one turn) on a small circle of radius Kr. The distance to the nearer spot, minus the\n// tube radius, is the distance to the knot's tube: two lengths instead of a search along the curve. It is not\n// exact (the tube's cross-section is taken in that half plane, not across the curve), so the walk scales it by 0.6.\n// Also hands back where on the knot we are: uK along it (0..1 for the whole knot), o = offset from the tube centre.\nconst float KR = 0.85, Kr = 0.4, Kt = 0.15;\nfloat knot(vec3 p, out float uK, out vec2 o)\n{\n    float phi = atan(p.z, p.x);\n    vec2 q = vec2(length(p.xz) - KR, p.y);\n    float best = 1e9;\n    for (int k = 0; k < 2; k++) {\n        float a = phi + TAU * float(k);                 // which of the two trips round the axis\n        vec2 c = Kr * vec2(cos(1.5 * a), sin(1.5 * a));  // where the curve crosses this half plane\n        float dd = length(q - c);\n        if (dd < best) { best = dd; uK = a / (2.0 * TAU); o = q - c; }\n    }\n    return (best - Kt * swell) * 0.6;\n}\n\n// ---- the waving sheet -------------------------------------------------------------------------------------------\n// height of the sheet over the point (x, z): two crossing waves and a ring running outward; the bass lifts them\nfloat waveH(vec2 xz)\n{\n    float amp = 0.17 + 0.25 * bass;\n    return amp * sin(xz.x * 3.1 + waveT) * cos(xz.y * 2.3 - waveT * 0.8)\n         + 0.06 * sin(length(xz) * 5.0 - waveT * 2.0)\n         + 0.3 * bass * exp(-dot(xz, xz) * 1.5);              // the kick lifts its middle\n}\n\n// signed distance from p to shape k (negative inside: the morph needs the sign, the walk only the size)\nfloat shapeDist(int k, vec3 p)\n{\n    float rho = length(p.xz);                                  // distance from the axis\n    if (k == 0) return torus(p, 1.0, tubeR);                   // torus: a circle of radius 1, thickened by tubeR\n    if (k == 1) return length(p) - 1.2 * swell;\n    if (k == 2) return capped(vec2(rho - 1.1 * swell, abs(p.y) - 0.6));\n    if (k == 3) {\n        // hourglass: the radius grows from a narrow waist (0.3) towards top and bottom. Not an exact distance, so\n        // it is scaled down (x 0.6): the walk then takes smaller, safe steps.\n        float r = sqrt(0.09 + 1.2 * p.y * p.y) * swell;\n        return capped(vec2((rho - r) * 0.6, abs(p.y) - 0.9));\n    }\n    if (k == 4) { float u; vec2 o; return knot(p, u, o); }\n    if (k == 5) {\n        // two rings 0.9 apart on the x axis, one lying flat, one standing: each passes through the other's hole\n        float rt = 0.2 * swell;\n        return min(torus(ringA * (p - vec3(-0.45, 0.0, 0.0)), 0.8, rt), torus(ringB * (p - vec3(0.45, 0.0, 0.0)), 0.8, rt));\n    }\n    // the sheet: how far above or below it (x 0.45: it is steep in places), and beyond its round edge (radius 1.35)\n    vec3 w = waveTilt * p;\n    float h = (w.y - waveH(w.xz)) * 0.45, edge = length(w.xz) - 1.35;\n    if (sheetR <= 0.0 && edge < 0.0) return h;                 // signed: main() needs a clean slope right at the sheet\n    return length(vec2(h, max(edge, 0.0))) - sheetR;\n}\n\n// The shell during a morph: the mixed distance of two shapes (f = 0: all kA, 1: all kB). Where the mix is 0, there is\n// the shell; as f moves, it slides from one shape to the other. The sheet has no inside (it is a surface, not a\n// body), and a mix with it would tear and then pop up at the end; so while it morphs it is a cushion (sheetR) that\n// gets thinner and thinner until only the sheet is left.\n// Thin tubes that lie in different places (knot, rings) hardly overlap: their mix would shrink to splinters halfway.\n// So the shell is inflated there (puff), most in the middle of the step, not at all at its ends.\nfloat morphDist(int kA, int kB, float f, vec3 p)\n{\n    float d = shapeDist(kA, p);\n    if (f <= 0.0) return d;\n    float puff = kA == 3 || kA == 4 ? 0.8 * f * (1.0 - f) : 0.0;\n    return mix(d, shapeDist(kB, p), f) - puff;\n}\n\n// The surface coordinates of shape k at p (see the top). Also per shape: how many long lines (nL) and short\n// lines (nS), helix (long lines turn into spirals), len (how many highlights per line), fadeS (short lines),\n// fade (whole shape: open ends, edges) and tint (shifts the colour: the two rings get one colour each).\nvoid shapeCoords(int k, vec3 p, out float u, out float v, out float nL, out float nS, out float helix,\n                 out float len, out float fadeS, out float fade, out float tint)\n{\n    float rho = length(p.xz);\n    u = atan(p.z, p.x) / TAU;                                  // round the axis, -0.5 .. 0.5\n    helix = 0.0; len = 1.0; fadeS = 1.0; fade = 1.0; tint = 0.0;\n    if (k == 0) {\n        v = atan(p.y, rho - 1.0) / TAU;                        // round the tube\n        nL = floor(lines); nS = floor(lines * 0.5);\n    } else if (k <= 3) {\n        v = atan(p.y, rho) / TAU;                              // a latitude\n        nL = floor(lines * 2.0); nS = floor(lines);            // bigger shapes: twice the lines, so they stay as fine\n        fadeS = smoothstep(0.0, 0.4, rho);                     // short lines would all meet at the poles\n        if (k == 3) {\n            // the vortex opens like a cone, where the latitude hardly changes: there the height is the second\n            // coordinate, and the lines become a criss-cross of spirals\n            v = p.y * 0.35; helix = 6.0;\n            fade = smoothstep(0.88, 0.8, abs(p.y));            // open: no lines on its lids\n        }\n    } else if (k == 4) {\n        vec2 o;\n        knot(p, u, o);                                         // u along the whole knot\n        v = atan(o.y, o.x) / TAU;                              // round its tube\n        nL = floor(lines * 0.3); nS = floor(lines * 1.2);      // a thin tube, but a long one\n        len = 3.0;\n    } else if (k == 5) {\n        // which ring is nearer, and the torus coordinates in its own frame; the lines run along each ring,\n        // the two rings in opposite directions\n        vec3 a = ringA * (p - vec3(-0.45, 0.0, 0.0)), b = ringB * (p - vec3(0.45, 0.0, 0.0));\n        bool first = torus(a, 0.8, 0.2) < torus(b, 0.8, 0.2);\n        vec3 l = first ? a : b;\n        u = atan(l.z, l.x) / TAU + (first ? ringSpin : -ringSpin);\n        v = atan(l.y, length(l.xz) - 0.8) / TAU;\n        nL = floor(lines * 0.5); nS = floor(lines * 0.5);\n        tint = first ? -0.35 : 0.35;\n    } else {\n        // the sheet: a plain grid in x and z, fading out towards its round edge\n        vec3 w = waveTilt * p;\n        u = w.x * 0.35; v = w.z * 0.35;\n        nL = floor(lines * 0.85); nS = floor(lines * 0.45);\n        fade = smoothstep(1.35, 1.0, length(w.xz));\n        fade *= mix(1.0, 0.5, smoothstep(0.0, 0.012, sheetR));  // the cushion has two sides: half the light each\n    }\n}\n\n// the light of one thin line, given d = distance to the line's centre in \"line cells\" (0 .. 0.5):\n// a sharp core plus a wide soft halo (the glow control). w < 1 makes it thinner: lines close to the camera\n// (when flying) would otherwise be fat smudges; thinned, they streak past as sharp threads.\n// px = how many line cells one pixel covers here. A line thinner than a pixel would be hit by some pixels and missed\n// by their neighbours (dotted, crawling lines). So the core gets as wide as the pixel and dimmer by the same amount\n// (the same light, spread out); where a pixel covers a whole cell, only the average brightness is left, a soft sheen.\nfloat lineLight(float d, float w, float px)\n{\n    // the other end: close to the camera a cell fills half the screen, and a line as wide as a part of its cell would\n    // be a blurry band. So a line is never wider than about 3 pixels of a 1080p frame, its halo about 7 each way.\n    float ref = px * pxRef;\n    float c = min(w * w / 130.0, 3.4 * ref * ref), c2 = c + 0.5 * px * px;\n    float sharp = sqrt(c / c2) * exp(-d * d / c2) + 0.25 * glow * exp(-d * max(9.0 / w, 0.14 / max(ref, 1e-5)));\n    float average = w * (0.155 + 0.055 * glow);\n    return mix(sharp, average, smoothstep(0.4, 1.0, px));\n}\n\n// The light where the ray crosses shape k at p. lv = the level, w = line thinning (near the camera),\n// dx, dy = the way on the surface to where the next pixel to the right / above looks (for lineLight's px).\nvec3 shadeShape(int k, vec3 p, float lv, float w, vec3 dx, vec3 dy)\n{\n    float u, v, nL, nS, helix, len, fadeS, fade, tint;\n    shapeCoords(k, p, u, v, nL, nS, helix, len, fadeS, fade, tint);\n    // how far u and v move from this pixel to the next ones (u and v wrap at 1, so take the short way round)\n    float ux, vx, uy, vy, n1, n2, n3, n4, n5, n6, n7;\n    shapeCoords(k, p + dx, ux, vx, n1, n2, n3, n4, n5, n6, n7);\n    shapeCoords(k, p + dy, uy, vy, n1, n2, n3, n4, n5, n6, n7);\n    vec2 du = fract(vec2(ux, uy) - u + 0.5) - 0.5, dv = fract(vec2(vx, vy) - v + 0.5) - 0.5;\n    float pxL = length(dv * nL + du * helix), pxS = length(du * nS - dv * helix * 4.0);\n\n    // the long lines: constant v. a counts lines; helix > 0 tilts them into spirals (a whole number keeps the seam closed)\n    float a = v * nL + u * helix;\n    float id = floor(a + 0.5);\n    float lid = mod(id, nL);                   // the line's number 0..nL-1, for its random values\n    float h = hash1(lid + 3.1);\n    float d = abs(a - id);\n    // each line has its own brightness; the spectrum lifts lines (line number = frequency) when there is sound\n    float bright = (0.3 + 0.7 * h) * (0.7 + 1.2 * spectrum(lid / nL));\n    // a highlight travelling along each line: a sawtooth in u, sharp at the head, a fading tail behind it\n    // (longer when loud). len x 2 per line, each line at its own speed and phase.\n    float q = fract(u * 2.0 * len + h * 5.0 - time * speed * (0.15 + 0.35 * h) * len);\n    float streak = pow(q, 14.0 - 8.0 * min(lv, 1.0)) * 4.0 * step(0.35, hash1(lid + 9.7));\n    // the beat: a bright band runs once along every long line (0.5 s, the beat's envelope)\n    float pd = abs(fract(u - (1.0 - beat) + 0.5) - 0.5);\n    float pulse = beat * exp(-pd * pd * 300.0) * 2.5;\n    float longL = 1.4 * lineLight(d, w, pxL) * bright * (1.0 + streak + pulse);\n\n    // the short lines: constant u (fewer, dimmer); the vortex twists them the other way\n    float b = u * nS - v * helix * 4.0;\n    float db = abs(b - floor(b + 0.5));\n    float shortL = lineLight(db, w, pxS) * 0.42 * fadeS;\n\n    // colour: cyan-blue and mint, drifting over the surface and varying a little per line\n    float m = clamp(0.5 + 0.45 * sin(u * TAU + v * TAU * 2.0 + time * 0.2) + (h - 0.5) * 0.5 + tint, 0.0, 1.0);\n    return mix(colA, colB, m) * (longL + shortL) * (1.4 + 1.4 * lv) * fade;\n}\n\n// ---- the funnel -------------------------------------------------------------------------------------------------\n// A cone through the hole, from a rim (radius funnelWidth, at y = 0.35) down to a point at y = -funnelDepth.\nfloat funnelDist(vec3 p)\n{\n    float H = 0.35 + funnelDepth;                              // its height\n    float y = clamp((p.y + funnelDepth) / H, 0.0, 1.0);        // 0 at the point, 1 at the rim\n    float r = funnelWidth * pow(y, 1.6);                       // bulging in: a trumpet rather than a straight cone\n    return max((length(p.xz) - r) * 0.45, abs(p.y - 0.5 * (0.35 - funnelDepth)) - 0.5 * H);\n}\n\n// The light where the ray crosses the funnel: rings that are a helix (one turn per ring), denser towards the point,\n// flowing down into it (funnelSpeed; negative = up).\nvec3 shadeFunnel(vec3 p, float lv, float fv)\n{\n    float u = atan(p.z, p.x) / TAU;\n    float y = clamp((p.y + funnelDepth) / (0.35 + funnelDepth), 0.0, 1.0);\n    float s = pow(y, 0.6) * funnelRings + u + time * funnelSpeed;   // + u: one turn per ring, a helix\n    float d = abs(fract(s) - 0.5);\n    float ring = exp(-pow(0.5 - d, 2.0) * 160.0);               // light where s is a whole number\n    return mix(colB, colA, y) * ring * fv * (0.6 + 0.8 * lv) * smoothstep(0.0, 0.5, y)\n         * smoothstep(0.34, 0.3, p.y);                          // not on the funnel's flat lid\n}\n\n// the slope of the shell's distance at p: it points straight away from the surface\nvec3 shellSlope(int kA, int kB, float f, vec3 p)\n{\n    const vec2 e = vec2(1.0, -1.0);\n    const float h = 0.001;\n    return (e.xyy * morphDist(kA, kB, f, p + e.xyy * h) + e.yyx * morphDist(kA, kB, f, p + e.yyx * h)\n          + e.yxy * morphDist(kA, kB, f, p + e.yxy * h) + e.xxx * morphDist(kA, kB, f, p + e.xxx * h)) / (4.0 * h);\n}\n\n// how much funnel each shape gets: the ones with a hole (or room) in the middle keep it; the linked rings\n// (they cross in the middle) and the sheet (it would stick through) let it fade\nfloat funnelFor(int k) { return k == 5 || k == 6 ? 0.0 : 1.0; }\n\nvoid main()\n{\n    vec2 tc = vec2(texCoord.x, 1.0 - texCoord.y);\n    vec2 p = (tc - 0.5) * vec2(aspect, 1.0);\n    float lv = clamp(level, 0.0, 1.5);\n\n    // the audio: bass swells the shapes a little\n    swell = 1.0 + 0.06 * bass;\n    tubeR = 0.42 * (1.0 + 0.15 * bass);\n    // the moving parts: the rings rock against each other (never into one plane: they stay linked) and spin\n    float rock = 0.45 * sin(time * 0.3);\n    ringA = rotX(rock);\n    ringB = rotX(1.5708 - rock);\n    ringSpin = time * speed * 0.05;\n    waveT = time * (0.4 + 0.8 * speed);\n    waveTilt = rotX(0.35);\n\n    // which shape(s): a whole number is one shape; between two, f says how far the first has become the second\n    float s = clamp(shape, 0.0, 6.0);\n    pxRef = 1.0 / (1080.0 * length(dFdy(p)));\n    int kA = int(floor(s));\n    float f = smoothstep(0.0, 1.0, s - float(kA));\n    int kB = min(kA + 1, 6);\n    sheetR = kB == 6 && kA == 5 ? 0.35 * sqrt(1.0 - f) : 0.0;\n\n    // ---- the camera ------------------------------------------------------------------------------------------\n    // fly 0: above and in front, looking down at the centre; the shape turns slowly round its axis (never still)\n    // with a gentle wobble. Instead of turning the shape we turn the camera the other way (once per pixel).\n    // Everything below is in the shape's own space.\n    mat3 M = rotY(time * (0.05 + 0.1 * speed)) * rotX(0.28 + 0.08 * sin(time * 0.13)) * rotZ(0.12 * sin(time * 0.09));\n    vec3 roO = vec3(0.0, 2.1, 2.5);\n    vec3 fwO = normalize(vec3(0.0, -0.1, 0.0) - roO);\n    vec3 upO = cross(normalize(cross(fwO, vec3(0.0, 1.0, 0.0))), fwO);\n    roO = roO * M; upO = upO * M;                              // v * M = transpose(M) * v: into the shape's space\n\n    // fly 1: a roller coaster. The path coils round the torus' tube (a circle of radius 0.68 round the tube's centre\n    // circle, a quarter outside the lines): three coils per trip round the axis, so it dives through the hole three\n    // times per lap - off the axis, skimming the inner wall - then swings up, out and over. A closed loop that\n    // only depends on the angle ph, so it repeats without a seam. Speed follows speed; a jump in level gives it a\n    // little surge forward.\n    float ph = time * (0.08 + 0.14 * speed) + 0.05 * lv;\n    float th = 3.0 * ph;\n    float rp = 0.68, Rr = 1.0 + rp * cos(th);\n    vec3 N = vec3(cos(th) * cos(ph), sin(th), cos(th) * sin(ph));    // away from the tube's centre: \"up\" for the rider\n    vec3 roP = vec3(Rr * cos(ph), rp * sin(th), Rr * sin(ph));\n    vec3 T = normalize(Rr * vec3(-sin(ph), 0.0, cos(ph)) + 3.0 * rp * vec3(-sin(th) * cos(ph), cos(th), -sin(th) * sin(ph)));\n    // look mostly across the hole at the far part of the ring ahead (the donut fills the picture, its near lines\n    // streak past at the edge), a little along the track (you feel the curves)\n    vec3 ahead = vec3(cos(ph + 1.3), 0.0, sin(ph + 1.3));\n    vec3 fwP = normalize(0.35 * T + normalize(ahead - roP));\n\n    // blend the two cameras: position, look direction and up; then square the frame up again\n    float e = smoothstep(0.0, 1.0, fly);\n    vec3 ro = mix(roO, roP, e);\n    // (the look direction via a blended target point: halfway, the camera still looks at the shape)\n    vec3 fw = normalize(mix(vec3(0.0, -0.1, 0.0) * M, roP + fwP, e) - ro);\n    vec3 up = mix(upO, N, e);\n    vec3 rt = cross(fw, up);\n    rt = dot(rt, rt) > 1e-6 ? normalize(rt) : normalize(cross(fw, vec3(0.3, 1.0, 0.1)));\n    up = cross(rt, fw);\n    vec3 rd = normalize(p.x * rt + p.y * up + mix(1.25, 0.85, e) * fw);   // flying: a wider lens, more speed\n\n    // the funnel's strength: per shape, and it fades out as the camera starts flying (the path runs through\n    // the hole, where the funnel's rim would be a wall in front of the lens)\n    float fv = funnel * mix(funnelFor(kA), funnelFor(kB), f) * (1.0 - smoothstep(0.15, 0.6, fly));\n\n    // only walk where the shapes can be: inside a sphere round the centre (bigger if the funnel reaches deeper).\n    // The camera may be inside it (flying): then the walk starts at the camera.\n    float Rb = fv > 0.01 ? max(1.85, funnelDepth + 0.1) : 1.85;\n    float bc = dot(ro, rd), cc = dot(ro, ro) - Rb * Rb, disc = bc * bc - cc;\n    vec3 col = vec3(0.0);\n    float mind = 10.0;                     // how close the ray came to any surface: a soft haze round the shape\n    if (disc > 0.0) {\n        float t = max(-bc - sqrt(disc), 0.02), t1 = -bc + sqrt(disc);\n        float tNear = t;\n        int hits = 0;\n        int on = 0;                        // the surface we are just passing: 1 the shell, 2 the funnel, 0 none\n        float pix = length(dFdy(p)) / length(vec3(p, mix(1.25, 0.85, e)));   // one pixel's width at distance 1\n        // The walk (sphere tracing on the unsigned distance): step by the distance to the nearest surface; when\n        // that is tiny we are on a surface: add its light, hop a little past it and go on to the next crossing.\n        // A ray that skims along a surface stays close to it for many hops: on makes that count only once.\n        for (int i = 0; i < 80; i++) {\n            if (t > t1) break;\n            vec3 q = ro + rd * t;\n            float sd = morphDist(kA, kB, f, q), ds = abs(sd);\n            float df = fv > 0.01 ? abs(funnelDist(q)) : 10.0;\n            float d = min(ds, df);\n            mind = min(mind, d + max(0.6 - t, 0.0));          // no haze from lines right at the lens\n            if (d < 0.0025) {\n                int hit = ds <= df ? 1 : 2;\n                if (hit == on) { t += 0.04; continue; }\n                on = hit;\n                float depth = exp(-(t - tNear) * 0.55);       // far side dimmer\n                depth *= smoothstep(0.03, 0.22, t);           // flying through the shell: it dissolves at the lens\n                float w = clamp(t * 0.8, 0.15, 1.0);          // near the camera: thinner lines\n                if (ds <= df) {\n                    // the walk stops a hair before the surface, every pixel at another distance: seen at a flat\n                    // angle that shifts the lines (rough, stepped edges). So slide along the ray onto the surface.\n                    vec3 g = shellSlope(kA, kB, f, q);\n                    float gr = dot(g, rd);\n                    gr = (gr < 0.0 ? -1.0 : 1.0) * max(abs(gr), 0.03);\n                    q += rd * clamp(-sd / gr, -0.05, 0.05);\n                    // where the next pixels' rays meet the surface, as steps from q\n                    vec3 dx = pix * t * (rt - rd * dot(g, rt) / gr), dy = pix * t * (up - rd * dot(g, up) / gr);\n                    vec3 c = shadeShape(kA, q, lv, w, dx, dy);\n                    if (f > 0.0) c = mix(c, shadeShape(kB, q, lv, w, dx, dy), f);   // morphing: both line patterns\n                    col += c * depth;\n                } else col += shadeFunnel(q, lv, fv) * depth;\n                if (++hits >= 6) break;\n                t += 0.04;\n            } else {\n                on = 0;\n                t += max(d * 0.9, 0.0045);                    // never crawl: 80 steps must reach the far side\n            }\n        }\n    }\n    // a faint haze where rays pass close to the shell, and a little light in the middle (less when flying)\n    col += colA * 0.05 * glow * exp(-mind * 7.0) * (0.8 + lv) * (1.0 - 0.5 * e);\n    col += colB * 0.05 * exp(-length(p) * 3.0) * (1.0 - e);\n    col = 1.0 - exp(-col * 1.1);           // soft tone map: overlaps glow instead of clipping\n    outColor = vec4(finish(bg + col, p, 0.55), 1.0);\n}"
+     "value": "IN vec2 texCoord;\nUNI float time;   // hidden: seconds since the patch started\nUNI float aspect; // hidden: width / height of the frame\nUNI float level;  // hidden: loudness, smoothed (fast up, slow down), x gain: 0 silence, ~1 loud, can exceed 1\nUNI float energy; // hidden: the level over a longer stretch: rises in ~3 s, falls back in ~8 s (builds up)\nUNI float bass;   // hidden: the kick / bass band (~100 Hz), 0..1, fast up, falls in ~0.3 s\nUNI float beat;   // hidden: 1 on each bass beat, falling to 0 in 0.5 s (an envelope); 0 between beats\nUNI sampler2D fft; // the spectrum: one row, x 0..1 = low..high frequencies (linear), values 0..255 (float texture)\nUNI float shape;       // range 0 6\nUNI float speed;       // range 0 2\nUNI float lines;       // range 16 96\nUNI float glow;        // range 0 2\nUNI float fly;         // range 0 1\nUNI vec3 colA;         // color\nUNI vec3 colB;         // color\nUNI vec3 bg;           // color\n\nfloat hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat hash1(float n) { return fract(sin(n * 91.345) * 47453.5453); }\nfloat vnoise(vec2 p)\n{\n    vec2 i = floor(p), f = fract(p);\n    f = f * f * (3.0 - 2.0 * f);\n    return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);\n}\nfloat fbm(vec2 p)\n{\n    float s = 0.0, a = 0.5;\n    for (int i = 0; i < 4; i++) { s += a * vnoise(p); p = p * 2.03 + 17.0; a *= 0.5; }\n    return s;\n}\n// the spectrum at f (0 = lowest, 1 = highest), 0..1; f is bent (pow) so the bass and mids get most of the range\nfloat spectrum(float f)\n{\n    return clamp(texture(fft, vec2(pow(clamp(f, 0.0, 1.0), 1.8) * 0.6 + 0.002, 0.5)).r / 255.0, 0.0, 1.0);\n}\n// vignette and a little grain: depth, and no banding in dark gradients on big screens. p: centred, y -0.5..0.5\nvec3 finish(vec3 col, vec2 p, float strength)\n{\n    col *= 1.0 - strength * smoothstep(0.35, 0.95, length(p * vec2(0.75, 1.0)));\n    return col + (hash(p * 811.0 + fract(time) * 31.0) - 0.5) * 0.02;\n}\n\n// ---------------------------------------------------------------------------------------------------------------\n// The idea. The shape is not a solid: it is a see-through shell of light lines, like a long exposure of lights\n// moving over a donut. So we do not look for the first surface a ray hits and shade it. We walk along the ray and,\n// every time it crosses the shell (front side, back side), we ask: is this point on one of the lines?\n// If yes, we add its light. Far crossings count less (depth). Light adds up, so where lines overlap it gets brighter.\n//\n// Coordinates on a shape: every shape gets two numbers u and v that run over its surface (shapeCoords()):\n//   u = \"the long way\" (round the torus' axis, along the knot's or a ring's tube, along x on the sheet),\n//   v = \"the short way\" (round the tube, the latitude on the sphere, along z on the sheet).\n// Lines at constant v run the long way, lines at constant u the short way. Where u * count is a whole number,\n// there is a line: that is all a \"line\" is here.\n//\n// The shapes (control shape): 0 torus, 1 sphere, 2 tube, 3 spiral vortex, 4 trefoil knot, 5 two linked rings,\n// 6 a waving sheet. Between two whole numbers one shape flows into the next (a morph), over the whole step:\n//   the form: the two distances are mixed (morphDist), so the shell itself bends from one shape into the other;\n//   the lines: each shape has its own u/v, which cannot be mixed (the pattern would jump). So the shell carries both\n//   line patterns, and their light is mixed: the old lines fade out while the new ones fade in, on the same shell.\n// ---------------------------------------------------------------------------------------------------------------\n\nconst float TAU = 6.2831853;\n\n// set once per pixel in main(): the audio swell and the moving parts of the shapes\nfloat swell;     // 1 in silence, a little more on a bass hit: the shape breathes with the kick\nfloat tubeR;     // the torus' tube radius\nmat3 ringA;      // shape 5: how each of the two linked rings is turned (they rock against each other)\nmat3 ringB;\nfloat ringSpin;  // shape 5: how far the lines have run along the rings (they spin in opposite directions)\nfloat waveT;     // shape 6: the wave's phase (time x speed)\nfloat pxRef;     // 1/1080 of the frame's height in pixels: line widths on screen are the same at every resolution\nfloat sheetR;    // shape 6: how thick the sheet is: 0, but puffed up while it morphs (see morphDist)\nmat3 waveTilt;  // shape 6: the sheet is tipped, so the camera looks across it at a low angle (the waves stand up more)\n\nmat3 rotX(float a) { float c = cos(a), s = sin(a); return mat3(1.0, 0.0, 0.0, 0.0, c, s, 0.0, -s, c); }\nmat3 rotY(float a) { float c = cos(a), s = sin(a); return mat3(c, 0.0, -s, 0.0, 1.0, 0.0, s, 0.0, c); }\nmat3 rotZ(float a) { float c = cos(a), s = sin(a); return mat3(c, s, 0.0, -s, c, 0.0, 0.0, 0.0, 1.0); }\n\n// signed distance to a capped solid: d.x across the side, d.y beyond the top/bottom cap (the usual capped-cylinder trick)\nfloat capped(vec2 d) { return min(max(d.x, d.y), 0.0) + length(max(d, 0.0)); }\n\n// distance to a torus lying in the local xz plane: centre circle radius R, tube radius r\nfloat torus(vec3 p, float R, float r) { return length(vec2(length(p.xz) - R, p.y)) - r; }\n\n// ---- the trefoil knot -------------------------------------------------------------------------------------------\n// A trefoil is a \"(2,3) torus knot\": a curve that goes twice round the y axis while it winds three times round a\n// ring (radius KR) - so it lies on an imaginary torus. Cheap trick for its distance: in the half plane at the\n// point's angle phi, the curve passes through exactly two spots (once per trip round the axis), at the angles\n// 1.5 x phi and 1.5 x (phi + one turn) on a small circle of radius Kr. The distance to the nearer spot, minus the\n// tube radius, is the distance to the knot's tube: two lengths instead of a search along the curve. It is not\n// exact (the tube's cross-section is taken in that half plane, not across the curve), so the walk scales it by 0.6.\n// Also hands back where on the knot we are: uK along it (0..1 for the whole knot), o = offset from the tube centre.\nconst float KR = 0.85, Kr = 0.4, Kt = 0.15;\nfloat knot(vec3 p, out float uK, out vec2 o)\n{\n    float phi = atan(p.z, p.x);\n    vec2 q = vec2(length(p.xz) - KR, p.y);\n    float best = 1e9;\n    for (int k = 0; k < 2; k++) {\n        float a = phi + TAU * float(k);                 // which of the two trips round the axis\n        vec2 c = Kr * vec2(cos(1.5 * a), sin(1.5 * a));  // where the curve crosses this half plane\n        float dd = length(q - c);\n        if (dd < best) { best = dd; uK = a / (2.0 * TAU); o = q - c; }\n    }\n    return (best - Kt * swell) * 0.6;\n}\n\n// ---- the waving sheet -------------------------------------------------------------------------------------------\n// height of the sheet over the point (x, z): two crossing waves and a ring running outward; the bass lifts them\nfloat waveH(vec2 xz)\n{\n    float amp = 0.17 + 0.25 * bass;\n    return amp * sin(xz.x * 3.1 + waveT) * cos(xz.y * 2.3 - waveT * 0.8)\n         + 0.06 * sin(length(xz) * 5.0 - waveT * 2.0)\n         + 0.3 * bass * exp(-dot(xz, xz) * 1.5);              // the kick lifts its middle\n}\n\n// signed distance from p to shape k (negative inside: the morph needs the sign, the walk only the size)\nfloat shapeDist(int k, vec3 p)\n{\n    float rho = length(p.xz);                                  // distance from the axis\n    if (k == 0) return torus(p, 1.0, tubeR);                   // torus: a circle of radius 1, thickened by tubeR\n    if (k == 1) return length(p) - 1.2 * swell;\n    if (k == 2) return capped(vec2(rho - 1.1 * swell, abs(p.y) - 0.6));\n    if (k == 3) {\n        // hourglass: the radius grows from a narrow waist (0.3) towards top and bottom. Not an exact distance, so\n        // it is scaled down (x 0.6): the walk then takes smaller, safe steps.\n        float r = sqrt(0.09 + 1.2 * p.y * p.y) * swell;\n        return capped(vec2((rho - r) * 0.6, abs(p.y) - 0.9));\n    }\n    if (k == 4) { float u; vec2 o; return knot(p, u, o); }\n    if (k == 5) {\n        // two rings 0.9 apart on the x axis, one lying flat, one standing: each passes through the other's hole\n        float rt = 0.2 * swell;\n        return min(torus(ringA * (p - vec3(-0.45, 0.0, 0.0)), 0.8, rt), torus(ringB * (p - vec3(0.45, 0.0, 0.0)), 0.8, rt));\n    }\n    // the sheet: how far above or below it (x 0.45: it is steep in places), and beyond its round edge (radius 1.35)\n    vec3 w = waveTilt * p;\n    float h = (w.y - waveH(w.xz)) * 0.45, edge = length(w.xz) - 1.35;\n    if (sheetR <= 0.0 && edge < 0.0) return h;                 // signed: main() needs a clean slope right at the sheet\n    return length(vec2(h, max(edge, 0.0))) - sheetR;\n}\n\n// The shell during a morph: the mixed distance of two shapes (f = 0: all kA, 1: all kB). Where the mix is 0, there is\n// the shell; as f moves, it slides from one shape to the other. The sheet has no inside (it is a surface, not a\n// body), and a mix with it would tear and then pop up at the end; so while it morphs it is a cushion (sheetR) that\n// gets thinner and thinner until only the sheet is left.\n// Thin tubes that lie in different places (knot, rings) hardly overlap: their mix would shrink to splinters halfway.\n// So the shell is inflated there (puff), most in the middle of the step, not at all at its ends.\nfloat morphDist(int kA, int kB, float f, vec3 p)\n{\n    float d = shapeDist(kA, p);\n    if (f <= 0.0) return d;\n    float puff = kA == 3 || kA == 4 ? 0.8 * f * (1.0 - f) : 0.0;\n    return mix(d, shapeDist(kB, p), f) - puff;\n}\n\n// The surface coordinates of shape k at p (see the top). Also per shape: how many long lines (nL) and short\n// lines (nS), helix (long lines turn into spirals), len (how many highlights per line), fadeS (short lines),\n// fade (whole shape: open ends, edges) and tint (shifts the colour: the two rings get one colour each).\nvoid shapeCoords(int k, vec3 p, out float u, out float v, out float nL, out float nS, out float helix,\n                 out float len, out float fadeS, out float fade, out float tint)\n{\n    float rho = length(p.xz);\n    u = atan(p.z, p.x) / TAU;                                  // round the axis, -0.5 .. 0.5\n    helix = 0.0; len = 1.0; fadeS = 1.0; fade = 1.0; tint = 0.0;\n    if (k == 0) {\n        v = atan(p.y, rho - 1.0) / TAU;                        // round the tube\n        nL = floor(lines); nS = floor(lines * 0.5);\n    } else if (k <= 3) {\n        v = atan(p.y, rho) / TAU;                              // a latitude\n        nL = floor(lines * 2.0); nS = floor(lines);            // bigger shapes: twice the lines, so they stay as fine\n        fadeS = smoothstep(0.0, 0.4, rho);                     // short lines would all meet at the poles\n        if (k == 3) {\n            // the vortex opens like a cone, where the latitude hardly changes: there the height is the second\n            // coordinate, and the lines become a criss-cross of spirals\n            v = p.y * 0.35; helix = 6.0;\n            fade = smoothstep(0.88, 0.8, abs(p.y));            // open: no lines on its lids\n        }\n    } else if (k == 4) {\n        vec2 o;\n        knot(p, u, o);                                         // u along the whole knot\n        v = atan(o.y, o.x) / TAU;                              // round its tube\n        nL = floor(lines * 0.3); nS = floor(lines * 1.2);      // a thin tube, but a long one\n        len = 3.0;\n    } else if (k == 5) {\n        // which ring is nearer, and the torus coordinates in its own frame; the lines run along each ring,\n        // the two rings in opposite directions\n        vec3 a = ringA * (p - vec3(-0.45, 0.0, 0.0)), b = ringB * (p - vec3(0.45, 0.0, 0.0));\n        bool first = torus(a, 0.8, 0.2) < torus(b, 0.8, 0.2);\n        vec3 l = first ? a : b;\n        u = atan(l.z, l.x) / TAU + (first ? ringSpin : -ringSpin);\n        v = atan(l.y, length(l.xz) - 0.8) / TAU;\n        nL = floor(lines * 0.5); nS = floor(lines * 0.5);\n        tint = first ? -0.35 : 0.35;\n    } else {\n        // the sheet: a plain grid in x and z, fading out towards its round edge\n        vec3 w = waveTilt * p;\n        u = w.x * 0.35; v = w.z * 0.35;\n        nL = floor(lines * 0.85); nS = floor(lines * 0.45);\n        fade = smoothstep(1.35, 1.0, length(w.xz));\n        fade *= mix(1.0, 0.5, smoothstep(0.0, 0.012, sheetR));  // the cushion has two sides: half the light each\n    }\n}\n\n// the light of one thin line, given d = distance to the line's centre in \"line cells\" (0 .. 0.5):\n// a sharp core plus a wide soft halo (the glow control). w < 1 makes it thinner: lines close to the camera\n// (when flying) would otherwise be fat smudges; thinned, they streak past as sharp threads.\n// px = how many line cells one pixel covers here. A line thinner than a pixel would be hit by some pixels and missed\n// by their neighbours (dotted, crawling lines). So the core gets as wide as the pixel and dimmer by the same amount\n// (the same light, spread out); where a pixel covers a whole cell, only the average brightness is left, a soft sheen.\nfloat lineLight(float d, float w, float px)\n{\n    // the other end: close to the camera a cell fills half the screen, and a line as wide as a part of its cell would\n    // be a blurry band. So a line is never wider than about 3 pixels of a 1080p frame, its halo about 7 each way.\n    float ref = px * pxRef;\n    float c = min(w * w / 130.0, 3.4 * ref * ref), c2 = c + 0.5 * px * px;\n    float sharp = sqrt(c / c2) * exp(-d * d / c2) + 0.25 * glow * exp(-d * max(9.0 / w, 0.14 / max(ref, 1e-5)));\n    float average = w * (0.155 + 0.055 * glow);\n    return mix(sharp, average, smoothstep(0.4, 1.0, px));\n}\n\n// The light where the ray crosses shape k at p. lv = the level, w = line thinning (near the camera),\n// dx, dy = the way on the surface to where the next pixel to the right / above looks (for lineLight's px).\nvec3 shadeShape(int k, vec3 p, float lv, float w, vec3 dx, vec3 dy)\n{\n    float u, v, nL, nS, helix, len, fadeS, fade, tint;\n    shapeCoords(k, p, u, v, nL, nS, helix, len, fadeS, fade, tint);\n    // how far u and v move from this pixel to the next ones (u and v wrap at 1, so take the short way round)\n    float ux, vx, uy, vy, n1, n2, n3, n4, n5, n6, n7;\n    shapeCoords(k, p + dx, ux, vx, n1, n2, n3, n4, n5, n6, n7);\n    shapeCoords(k, p + dy, uy, vy, n1, n2, n3, n4, n5, n6, n7);\n    vec2 du = fract(vec2(ux, uy) - u + 0.5) - 0.5, dv = fract(vec2(vx, vy) - v + 0.5) - 0.5;\n    float pxL = length(dv * nL + du * helix), pxS = length(du * nS - dv * helix * 4.0);\n\n    // the long lines: constant v. a counts lines; helix > 0 tilts them into spirals (a whole number keeps the seam closed)\n    float a = v * nL + u * helix;\n    float id = floor(a + 0.5);\n    float lid = mod(id, nL);                   // the line's number 0..nL-1, for its random values\n    float h = hash1(lid + 3.1);\n    float d = abs(a - id);\n    // each line has its own brightness; the spectrum lifts lines (line number = frequency) when there is sound\n    float bright = (0.3 + 0.7 * h) * (0.7 + 1.2 * spectrum(lid / nL));\n    // a highlight travelling along each line: a sawtooth in u, sharp at the head, a fading tail behind it\n    // (longer when loud). len x 2 per line, each line at its own speed and phase.\n    float q = fract(u * 2.0 * len + h * 5.0 - time * speed * (0.15 + 0.35 * h) * len);\n    float streak = pow(q, 14.0 - 8.0 * min(lv, 1.0)) * 4.0 * step(0.35, hash1(lid + 9.7));\n    // the beat: a bright band runs once along every long line (0.5 s, the beat's envelope)\n    float pd = abs(fract(u - (1.0 - beat) + 0.5) - 0.5);\n    float pulse = beat * exp(-pd * pd * 300.0) * 2.5;\n    float longL = 1.4 * lineLight(d, w, pxL) * bright * (1.0 + streak + pulse);\n\n    // the short lines: constant u (fewer, dimmer); the vortex twists them the other way\n    float b = u * nS - v * helix * 4.0;\n    float db = abs(b - floor(b + 0.5));\n    float shortL = lineLight(db, w, pxS) * 0.42 * fadeS;\n\n    // colour: cyan-blue and mint, drifting over the surface and varying a little per line\n    float m = clamp(0.5 + 0.45 * sin(u * TAU + v * TAU * 2.0 + time * 0.2) + (h - 0.5) * 0.5 + tint, 0.0, 1.0);\n    return mix(colA, colB, m) * (longL + shortL) * (1.4 + 1.4 * lv) * fade;\n}\n\n// the slope of the shell's distance at p: it points straight away from the surface\nvec3 shellSlope(int kA, int kB, float f, vec3 p)\n{\n    const vec2 e = vec2(1.0, -1.0);\n    const float h = 0.001;\n    return (e.xyy * morphDist(kA, kB, f, p + e.xyy * h) + e.yyx * morphDist(kA, kB, f, p + e.yyx * h)\n          + e.yxy * morphDist(kA, kB, f, p + e.yxy * h) + e.xxx * morphDist(kA, kB, f, p + e.xxx * h)) / (4.0 * h);\n}\n\nvoid main()\n{\n    vec2 tc = vec2(texCoord.x, 1.0 - texCoord.y);\n    vec2 p = (tc - 0.5) * vec2(aspect, 1.0);\n    float lv = clamp(level, 0.0, 1.5);\n\n    // the audio: bass swells the shapes a little\n    swell = 1.0 + 0.06 * bass;\n    tubeR = 0.42 * (1.0 + 0.15 * bass);\n    // the moving parts: the rings rock against each other (never into one plane: they stay linked) and spin\n    float rock = 0.45 * sin(time * 0.3);\n    ringA = rotX(rock);\n    ringB = rotX(1.5708 - rock);\n    ringSpin = time * speed * 0.05;\n    waveT = time * (0.4 + 0.8 * speed);\n    waveTilt = rotX(0.35);\n\n    // which shape(s): a whole number is one shape; between two, f says how far the first has become the second\n    float s = clamp(shape, 0.0, 6.0);\n    pxRef = 1.0 / (1080.0 * length(dFdy(p)));\n    int kA = int(floor(s));\n    float f = smoothstep(0.0, 1.0, s - float(kA));\n    int kB = min(kA + 1, 6);\n    sheetR = kB == 6 && kA == 5 ? 0.35 * sqrt(1.0 - f) : 0.0;\n\n    // ---- the camera ------------------------------------------------------------------------------------------\n    // fly 0: above and in front, looking down at the centre; the shape turns slowly round its axis (never still)\n    // with a gentle wobble. Instead of turning the shape we turn the camera the other way (once per pixel).\n    // Everything below is in the shape's own space.\n    mat3 M = rotY(time * (0.05 + 0.1 * speed)) * rotX(0.28 + 0.08 * sin(time * 0.13)) * rotZ(0.12 * sin(time * 0.09));\n    vec3 roO = vec3(0.0, 2.1, 2.5);\n    vec3 fwO = normalize(vec3(0.0, -0.1, 0.0) - roO);\n    vec3 upO = cross(normalize(cross(fwO, vec3(0.0, 1.0, 0.0))), fwO);\n    roO = roO * M; upO = upO * M;                              // v * M = transpose(M) * v: into the shape's space\n\n    // fly 1: a roller coaster. The path coils round the torus' tube (a circle of radius 0.68 round the tube's centre\n    // circle, a quarter outside the lines): three coils per trip round the axis, so it dives through the hole three\n    // times per lap - off the axis, skimming the inner wall - then swings up, out and over. A closed loop that\n    // only depends on the angle ph, so it repeats without a seam. Speed follows speed; a jump in level gives it a\n    // little surge forward.\n    float ph = time * (0.08 + 0.14 * speed) + 0.05 * lv;\n    float th = 3.0 * ph;\n    float rp = 0.68, Rr = 1.0 + rp * cos(th);\n    vec3 N = vec3(cos(th) * cos(ph), sin(th), cos(th) * sin(ph));    // away from the tube's centre: \"up\" for the rider\n    vec3 roP = vec3(Rr * cos(ph), rp * sin(th), Rr * sin(ph));\n    vec3 T = normalize(Rr * vec3(-sin(ph), 0.0, cos(ph)) + 3.0 * rp * vec3(-sin(th) * cos(ph), cos(th), -sin(th) * sin(ph)));\n    // look mostly across the hole at the far part of the ring ahead (the donut fills the picture, its near lines\n    // streak past at the edge), a little along the track (you feel the curves)\n    vec3 ahead = vec3(cos(ph + 1.3), 0.0, sin(ph + 1.3));\n    vec3 fwP = normalize(0.35 * T + normalize(ahead - roP));\n\n    // blend the two cameras: position, look direction and up; then square the frame up again\n    float e = smoothstep(0.0, 1.0, fly);\n    vec3 ro = mix(roO, roP, e);\n    // (the look direction via a blended target point: halfway, the camera still looks at the shape)\n    vec3 fw = normalize(mix(vec3(0.0, -0.1, 0.0) * M, roP + fwP, e) - ro);\n    vec3 up = mix(upO, N, e);\n    vec3 rt = cross(fw, up);\n    rt = dot(rt, rt) > 1e-6 ? normalize(rt) : normalize(cross(fw, vec3(0.3, 1.0, 0.1)));\n    up = cross(rt, fw);\n    vec3 rd = normalize(p.x * rt + p.y * up + mix(1.25, 0.85, e) * fw);   // flying: a wider lens, more speed\n\n    // only walk where the shapes can be: inside a sphere round the centre.\n    // The camera may be inside it (flying): then the walk starts at the camera.\n    const float Rb = 1.85;\n    float bc = dot(ro, rd), cc = dot(ro, ro) - Rb * Rb, disc = bc * bc - cc;\n    vec3 col = vec3(0.0);\n    float mind = 10.0;                     // how close the ray came to any surface: a soft haze round the shape\n    if (disc > 0.0) {\n        float t = max(-bc - sqrt(disc), 0.02), t1 = -bc + sqrt(disc);\n        float tNear = t;\n        int hits = 0;\n        bool on = false;                   // we are just passing the shell\n        float pix = length(dFdy(p)) / length(vec3(p, mix(1.25, 0.85, e)));   // one pixel's width at distance 1\n        // The walk (sphere tracing on the unsigned distance): step by the distance to the nearest surface; when\n        // that is tiny we are on a surface: add its light, hop a little past it and go on to the next crossing.\n        // A ray that skims along a surface stays close to it for many hops: on makes that count only once.\n        for (int i = 0; i < 80; i++) {\n            if (t > t1) break;\n            vec3 q = ro + rd * t;\n            float sd = morphDist(kA, kB, f, q), d = abs(sd);\n            mind = min(mind, d + max(0.6 - t, 0.0));          // no haze from lines right at the lens\n            if (d < 0.0025) {\n                if (on) { t += 0.04; continue; }\n                on = true;\n                float depth = exp(-(t - tNear) * 0.55);       // far side dimmer\n                depth *= smoothstep(0.03, 0.22, t);           // flying through the shell: it dissolves at the lens\n                float w = clamp(t * 0.8, 0.15, 1.0);          // near the camera: thinner lines\n                // the walk stops a hair before the surface, every pixel at another distance: seen at a flat\n                // angle that shifts the lines (rough, stepped edges). So slide along the ray onto the surface.\n                vec3 g = shellSlope(kA, kB, f, q);\n                float gr = dot(g, rd);\n                gr = (gr < 0.0 ? -1.0 : 1.0) * max(abs(gr), 0.03);\n                q += rd * clamp(-sd / gr, -0.05, 0.05);\n                // where the next pixels' rays meet the surface, as steps from q\n                vec3 dx = pix * t * (rt - rd * dot(g, rt) / gr), dy = pix * t * (up - rd * dot(g, up) / gr);\n                vec3 c = shadeShape(kA, q, lv, w, dx, dy);\n                if (f > 0.0) c = mix(c, shadeShape(kB, q, lv, w, dx, dy), f);   // morphing: both line patterns\n                col += c * depth;\n                if (++hits >= 6) break;\n                t += 0.04;\n            } else {\n                on = false;\n                t += max(d * 0.9, 0.0045);                    // never crawl: 80 steps must reach the far side\n            }\n        }\n    }\n    // a faint haze where rays pass close to the shell, and a little light in the middle (less when flying)\n    col += colA * 0.05 * glow * exp(-mind * 7.0) * (0.8 + lv) * (1.0 - 0.5 * e);\n    col += colB * 0.05 * exp(-length(p) * 3.0) * (1.0 - e);\n    col = 1.0 - exp(-col * 1.1);           // soft tone map: overlaps glow instead of clipping\n    outColor = vec4(finish(bg + col, p, 0.55), 1.0);\n}"
     },
     {
      "name": "shape",
@@ -763,26 +763,6 @@
     {
      "name": "fly",
      "value": 0
-    },
-    {
-     "name": "funnel",
-     "value": 1
-    },
-    {
-     "name": "funnelDepth",
-     "value": 1.7
-    },
-    {
-     "name": "funnelWidth",
-     "value": 0.5
-    },
-    {
-     "name": "funnelRings",
-     "value": 18
-    },
-    {
-     "name": "funnelSpeed",
-     "value": 0.4
     },
     {
      "name": "colA X",
@@ -913,7 +893,7 @@
    "uiAttribs": {
     "translate": {
      "x": 1760,
-     "y": 1704
+     "y": 1574
     }
    }
   },
@@ -937,7 +917,7 @@
    "uiAttribs": {
     "translate": {
      "x": 1760,
-     "y": 1814
+     "y": 1684
     }
    }
   },
@@ -951,7 +931,7 @@
     },
     {
      "name": "text",
-     "value": "After a Blender loop of a torus drawn in long-exposure light: a\nbig donut made only of thin glowing lines, the long way and the\nshort way round, turning slowly; through its hole a funnel of\nrings spirals down to a point.\nshape swaps the torus for a sphere, a tube, a spiral vortex, a\ntrefoil knot, two linked rings or a waving sheet (in between\nthey flow into each other); fly takes the camera on a\nroller-coaster ride through the hole.\nLoud = brighter lines with longer highlights; the kick makes the\nshape swell, each beat sends a pulse of light along every line."
+     "value": "After a Blender loop of a torus drawn in long-exposure light: a\nbig donut made only of thin glowing lines, the long way and the\nshort way round, turning slowly.\nshape swaps the torus for a sphere, a tube, a spiral vortex, a\ntrefoil knot, two linked rings or a waving sheet (in between\nthey flow into each other); fly takes the camera on a\nroller-coaster ride through the hole.\nLoud = brighter lines with longer highlights; the kick makes the\nshape swell, each beat sends a pulse of light along every line."
     }
    ],
    "portsOut": [],
@@ -975,7 +955,7 @@
    "uiAttribs": {
     "translate": {
      "x": 0,
-     "y": 440
+     "y": 414
     },
     "hasArea": true,
     "comment_title": "Every frame",
@@ -1004,7 +984,7 @@
    "uiAttribs": {
     "translate": {
      "x": 50,
-     "y": 990
+     "y": 964
     }
    }
   },
@@ -1021,7 +1001,7 @@
    "uiAttribs": {
     "translate": {
      "x": 0,
-     "y": 940
+     "y": 914
     },
     "hasArea": true,
     "comment_title": " ",
@@ -1043,14 +1023,14 @@
     },
     {
      "name": "text",
-     "value": "Open Fragment Code. main() picks the shape(s), sets up the\ncamera (outside view and the flight path, blended by fly) and\nwalks each ray through the shape; at every crossing of the shell\nit adds the light of shadeShape() (the lines) or shadeFunnel()\n(the rings in the hole).\nshapeDist() holds the seven shapes as distance functions (knot()\nis the trefoil's cheap two-strand trick); shapeCoords() gives\neach its surface coordinates u/v and line counts. lineLight() is\none line's profile: a sharp core and a soft halo (glow), never\nthinner than a pixel.\nControls: shape 0 torus, 1 sphere, 2 tube, 3 vortex, 4 knot, 5\nlinked rings, 6 wave (in between: a morph; animate it slowly);\nfly 0 outside, 1 the ride through the hole; lines = how many\nlines; speed = turning, highlights, flight; funnel = its\nbrightness (0 = off), funnelDepth / funnelWidth / funnelRings /\nfunnelSpeed its form and flow (negative = up).\nCost: up to 80 steps of one distance function (two while\nmorphing, plus the funnel) per pixel; the knot costs two short\nlengths per step."
+     "value": "Open Fragment Code. main() picks the shape(s), sets up the\ncamera (outside view and the flight path, blended by fly) and\nwalks each ray through the shape; at every crossing of the shell\nit adds the light of shadeShape() (the lines).\nshapeDist() holds the seven shapes as distance functions (knot()\nis the trefoil's cheap two-strand trick); shapeCoords() gives\neach its surface coordinates u/v and line counts. lineLight() is\none line's profile: a sharp core and a soft halo (glow), never\nthinner than a pixel.\nControls: shape 0 torus, 1 sphere, 2 tube, 3 vortex, 4 knot, 5\nlinked rings, 6 wave (in between: a morph; animate it slowly);\nfly 0 outside, 1 the ride through the hole; lines = how many\nlines; speed = turning, highlights, flight.\nCost: up to 80 steps of one distance function (two while\nmorphing) per pixel; the knot costs two short lengths per step."
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
      "x": 1590,
-     "y": 990
+     "y": 964
     }
    }
   },
@@ -1067,14 +1047,14 @@
    "uiAttribs": {
     "translate": {
      "x": 1540,
-     "y": 940
+     "y": 914
     },
     "hasArea": true,
     "comment_title": " ",
     "title": "",
     "area": {
      "w": 740,
-     "h": 964,
+     "h": 860,
      "id": "area2"
     }
    }
