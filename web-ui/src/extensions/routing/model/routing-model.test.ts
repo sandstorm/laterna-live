@@ -134,6 +134,24 @@ describe("what the show starts again for", () => {
     expect(model.waiting).toEqual([]);
   });
 
+  it("waits for every change on its way, also one that starts as the one before ends", async () => {
+    const answers: ((answer: RoutingReply) => void)[] = [];
+    reply = () => new Promise((answer) => answers.push(answer));
+    model.change(WINDOW, { name: "A" });
+    model.change(WINDOW, { name: "B" });
+    model.setFrameRate(25);
+    const applied = model.apply();
+    answers[0]({ ok: true });
+    await vi.waitFor(() => expect(sent).toHaveLength(2));
+    await new Promise((done) => setTimeout(done, 10));
+    expect(sent).toHaveLength(2);
+    answers[1]({ ok: true });
+    await vi.waitFor(() => expect(sent).toHaveLength(3));
+    answers[2]({ ok: true, restarts: true });
+    expect((await applied).restarts).toBe(true);
+    expect(sent.map((request) => request.restart ?? false)).toEqual([false, false, true]);
+  });
+
   it("still waits when it is refused, and when another edit is", async () => {
     reply = async () => ({ ok: false, error: "no" });
     model.switch(CARD, false);

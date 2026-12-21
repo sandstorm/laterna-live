@@ -6201,7 +6201,7 @@ var RoutingModel = class {
   }
   /** Takes the routing from the show (again), and forgets what could be undone. */
   async load() {
-    await this.#sending;
+    await this.#nothingOnItsWay();
     const sends = this.#sends;
     const now = await this.#server.load().catch(() => null);
     if (!now) return this.say(NOT_REACHABLE);
@@ -6330,7 +6330,7 @@ var RoutingModel = class {
   }
   /** What waits is applied, as one: the show starts again for it (the answer says so), or one ME. */
   async apply() {
-    await this.#sending;
+    await this.#nothingOnItsWay();
     const next = this.#draft;
     const hasOtherMes = !sameJson(next.mes, this.#applied.mes);
     const work = this.#deliver({ ...this.#request(next), restart: true });
@@ -6381,6 +6381,10 @@ var RoutingModel = class {
     this.#dragged = null;
     this.#acceptAll();
     if (!this.#dragWaits) this.#adjustments.now();
+  }
+  /** Until no change is on its way (one that ends may send the next). */
+  async #nothingOnItsWay() {
+    while (this.#sending) await this.#sending;
   }
   /** Whether something was sent since there were `sends`, or is on its way. */
   #isOld(sends) {
