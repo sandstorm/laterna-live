@@ -68,6 +68,7 @@ let config = Config {
     syphon: false,
     saves: true,                    // Routing's changes are saved in show.json
     folder: Box::new(my_show_folder), // a `ShowFolder`: the show's files, the other shows, opening one (Setup's screen "Show")
+    renders: None,                  // or Some(Box::new(my_renders)): a `RenderJobs`, the renders Setup starts (thumbnails, audio gains)
 };
 let (url, _port) = start(config, handle)?;
 ```

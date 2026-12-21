@@ -8,12 +8,13 @@ use laterna_core::api::command::{Command, InternalCommand, OutputCommand, RouteA
 use laterna_core::api::handle::SwitcherHandle;
 use laterna_core::api::snapshot::Snapshot;
 use laterna_core::show::config::NewGroup;
+use laterna_core::show::settings::{ShowMode, NOT_IN_SETUP_MODE};
 use parking_lot::Mutex;
 
 use crate::address::from_outside;
 use crate::ask;
 use crate::images::ImageLibrary;
-use crate::messages::{Reply, RoutingReply, RoutingRequest, ServerMessage};
+use crate::messages::{RenderRequest, Reply, RoutingReply, RoutingRequest, ServerMessage};
 use crate::pairing::qr_code;
 use crate::ui_files::me_changed;
 use crate::ui_state::{self, ShowSetup, StateJson, WizardState};
@@ -98,6 +99,24 @@ impl Web {
     pub(crate) fn add_group(&self, group: Result<NewGroup, String>) -> Reply {
         let ask_added = |group| ask::ask(&self.show, |id| Command::Show(ShowCommand::AddGroup { id, group }), |s| s.answers.group.as_ref());
         Reply::of(group.and_then(ask_added).and_then(|(answer, _)| answer))
+    }
+
+    /// POST /api/renders: a render started, in setup mode only.
+    pub(crate) fn start_render(&self, job: RenderRequest) -> Result<(), String> {
+        let renders = self.config.renders.as_ref().ok_or("no renders here")?;
+        if self.show.snapshot().mode != ShowMode::Setup {
+            return Err(NOT_IN_SETUP_MODE.into());
+        }
+        match job {
+            RenderRequest::Thumbnails => renders.new_thumbnails(),
+            RenderRequest::AudioGains { song } => renders.measure_audio(&song),
+        }
+    }
+
+    /// POST /api/renders/stop: the render that runs ends.
+    pub(crate) fn stop_render(&self) -> Result<(), String> {
+        self.config.renders.as_ref().ok_or("no renders here")?.stop();
+        Ok(())
     }
 
     /// POST /api/song-folders: the timelines and the music player may use the sound files in `folder`, a path as a person types it.

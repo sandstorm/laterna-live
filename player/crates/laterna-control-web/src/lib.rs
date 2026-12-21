@@ -11,6 +11,7 @@ mod images;
 pub mod messages;
 mod pairing;
 mod pin;
+mod render_jobs;
 mod routes;
 mod server;
 mod show_folder;
@@ -27,6 +28,7 @@ use tiny_http::Request;
 
 pub use address::port_free;
 pub use pin::{persistent_pin, random_pin};
+pub use render_jobs::RenderJobs;
 pub use server::start;
 pub use show_folder::{FoundShow, ShowFiles, ShowFolder};
 
@@ -50,4 +52,6 @@ pub struct Config {
     pub saves: bool,
     /// the show's folder and the others there are, for Setup
     pub folder: Box<dyn ShowFolder>,
+    /// the renders Setup starts (None: there are none, as in a measuring run)
+    pub renders: Option<Box<dyn RenderJobs>>,
 }

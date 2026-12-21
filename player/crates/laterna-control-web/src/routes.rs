@@ -16,6 +16,8 @@
 //!   GET  /api/show    the show's files and folders, the other shows, the QR code (Setup's screen "Show")
 //!   POST /api/show/groups (a `NewGroup`)   one more folder of scenes
 //!   POST /api/show/find, /api/show/open (the folder as text): whether a show there would start; it instead of this one
+//!   POST /api/renders (a `RenderRequest`), /api/renders/stop   a render (thumbnails, audio gains) started in setup mode, or
+//!                     ended; how far it is: the state
 //!   /api/image?id=<scene>&f=<choice>, POST /api/upload?name=<file>: the images an image control can choose
 //!   /ui/<file>, /app.webmanifest, /icon-<n>.png   the page's script and style, the app (`app`)
 //!   anything else     the editor (/edit, /patch/...), if there is one
@@ -104,6 +106,11 @@ pub(crate) fn handle(mut request: Request, web: &Web) {
             json_response(request, &ui_state::found_show(found));
         }
         "/api/show/open" if post => open_show(request, web),
+        "/api/renders" if post => {
+            let job = read(&json_body(&mut request), "render");
+            json_response(request, &Reply::of(job.and_then(|job| web.start_render(job))));
+        }
+        "/api/renders/stop" if post => json_response(request, &Reply::of(web.stop_render())),
         // the DeckLink wizard: what to show
         "/api/setup" if post => {
             let setup = read(&json_body(&mut request), "setup");

@@ -35,6 +35,7 @@ impl Desk {
             window_mode: self.config.window_mode,
             outputs: self.outputs_view(),
             surface: self.operator.surface.clone(),
+            render_job: self.operator.render_job.clone(),
             answers: self.answers.lock().clone(),
             scenes,
             state: self.shown_state(),

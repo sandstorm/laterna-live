@@ -8,7 +8,7 @@
 //
 // Without scene folders: every scene of the show that hears sound (a patch with Ops.WebAudio ops, an ISF shader with
 // an audio input). Without --sound: a made-up beat (kick, hi-hat, bass); a typical club track is the better reference.
-// Needs laterna-render (mise r laterna:build). --write changes state.json: quit the show first (it writes its state back).
+// Needs laterna-render (mise r laterna:build). The show measures the same way itself: Setup → Show, "Audio gains" (player/src/audio_gains/). --write changes state.json: quit the show first (it writes its state back).
 //
 // The method. Each scene renders the same frames several times with laterna-render (small: 192 x 108, LED groups at
 // the wall's 3:1), hearing the same stretch of the sound at different levels (its "audio" fader: 0, then --levels),

@@ -15,6 +15,7 @@ use crate::api::answer::Answers;
 use crate::api::command::{BankId, MeId, RoutingRevision, SceneId, SurfaceView};
 use crate::api::me_view::{MeView, RetryIn};
 use crate::api::music_view::MusicView;
+use crate::api::render_job::RenderJobView;
 use crate::api::song_view::{SongFileView, SoundView};
 use crate::api::timeline_view::TimelineView;
 use crate::api::wizard::WizardView;
@@ -60,6 +61,8 @@ pub struct Snapshot {
     pub window_mode: WindowMode,
     pub outputs: OutputsView,
     pub surface: SurfaceView,
+    /// the render started from Setup, as it last said (None: there was none)
+    pub render_job: Option<Arc<RenderJobView>>,
     /// the latest answer to each kind of request
     pub answers: Answers,
 }

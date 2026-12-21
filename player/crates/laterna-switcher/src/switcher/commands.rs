@@ -214,6 +214,7 @@ impl Desk {
             InternalCommand::WindowClosed(window) => self.window_closed(window),
             InternalCommand::Displays(displays) => self.operator.displays = displays,
             InternalCommand::Surface(surface) => self.operator.surface = surface,
+            InternalCommand::RenderJob(job) => self.operator.render_job = job.map(std::sync::Arc::new),
             InternalCommand::SongAdded => self.find_songs(),
             InternalCommand::LinkSongFolder(folder) => match self.show.state.shared().song_folders().with(folder) {
                 Ok(folders) => self.set_song_folders(folders),

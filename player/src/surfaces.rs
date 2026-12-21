@@ -1,5 +1,5 @@
 //! What runs beside the switcher once it does: the control page with the editor, the controller, the sound input, the songs,
-//! the thumbnails. Each is stopped (and joined) when its guard is dropped, in the reverse order of their start.
+//! the thumbnails, the renders Setup starts. Each is stopped (and joined) when its guard is dropped, in the reverse order of their start.
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -11,6 +11,7 @@ use laterna_control_web as web;
 use laterna_switcher::show::Show;
 use laterna_switcher::switcher::Switcher;
 
+use crate::renders::Renders;
 use crate::setup_folder::SetupFolder;
 
 /// Guards of what runs, dropped in reverse order.
@@ -67,7 +68,7 @@ pub struct Settings {
     pub pin: Option<String>,
     /// the editor in the web page
     pub edit: bool,
-    /// thumbnails are made (not in a measuring run)
+    /// thumbnails are made, and Setup can start renders (not in a measuring run)
     pub thumbnails: bool,
     /// Setup's changes are saved (there is a show.json)
     pub saves: bool,
@@ -101,13 +102,19 @@ pub fn start(s: Settings, show: &Show, switcher: &Switcher) -> Surfaces {
     } else {
         None
     };
+    let sizes: Vec<_> = switcher.mes().iter().map(|m| (m.name.clone(), (m.frames.width, m.frames.height))).collect();
     if s.edit && s.thumbnails {
-        let sizes = switcher.mes().iter().map(|m| (m.name.clone(), (m.frames.width, m.frames.height))).collect();
-        workers.start(crate::thumbnails::start(s.root.clone(), sizes, switcher.handle()));
+        workers.start(crate::thumbnails::start(s.root.clone(), sizes.clone(), switcher.handle()));
     }
+    // (none in a measuring run, as the thumbnails)
+    let renders: Option<Box<dyn web::RenderJobs>> = s.thumbnails.then(|| {
+        let (renders, stop) = Renders::new(s.root.clone(), sizes, switcher.handle());
+        workers.start(stop);
+        Box::new(renders) as Box<dyn web::RenderJobs>
+    });
     let pin = web::persistent_pin(s.pin, crate::paths::config_file("switcher-pin"));
     let folder = Box::new(SetupFolder::new(&s.root, s.log));
-    let config = web::Config { addr, pin: pin.clone(), root: s.root, folder, editor, devices: s.devices, syphon: cfg!(all(target_os = "macos", feature = "syphon")), saves: s.saves };
+    let config = web::Config { addr, pin: pin.clone(), root: s.root, folder, renders, editor, devices: s.devices, syphon: cfg!(all(target_os = "macos", feature = "syphon")), saves: s.saves };
     let web_ui = match web::start(config, switcher.handle()) {
         Ok((url, port)) => {
             log::info!("control: {}   (browser / iPad; the PIN is in the address)", url);

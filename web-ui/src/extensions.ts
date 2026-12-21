@@ -13,6 +13,7 @@ import { images } from "./extensions/images/images.ts";
 import { mes } from "./extensions/mes/mes.ts";
 import { musicPlayer } from "./extensions/music-player/music-player.ts";
 import { pinning } from "./extensions/pinning/pinning.ts";
+import { renders } from "./extensions/renders/renders.ts";
 import { routing } from "./extensions/routing/routing.ts";
 import { sceneStrip } from "./extensions/scene-strip/scene-strip.ts";
 import { setupMode } from "./extensions/setup-mode/setup-mode.ts";
@@ -46,6 +47,7 @@ export const extensions: readonly Extension[] = [
   timeline,
   routing,
   showSetup,
+  renders,
   soundOutputs,
   setupMode,
 ];

@@ -10,7 +10,7 @@ use laterna_core::api::command::{DskCommand, MeCommand, MusicCommand, SceneComma
 use laterna_core::api::command_json::CommandJson;
 use laterna_core::show::config::NewGroup;
 
-use crate::messages::{Reply, RoutingReply, RoutingRequest, ServerMessage, UploadReply};
+use crate::messages::{RenderRequest, Reply, RoutingReply, RoutingRequest, ServerMessage, UploadReply};
 use crate::ui_state::{FindShowReply, Outputs, ShowSetup, SongFolder, TimelineContent, UiState, WizardState};
 
 /// Where the UI's sources import them from.
@@ -42,6 +42,7 @@ pub fn write(dir: &Path) -> Result<(), String> {
     TimelineCommand::export_all(&cfg).map_err(wrong)?;
     MusicCommand::export_all(&cfg).map_err(wrong)?;
     RoutingRequest::export_all(&cfg).map_err(wrong)?;
+    RenderRequest::export_all(&cfg).map_err(wrong)?;
     NewGroup::export_all(&cfg).map_err(wrong)?;
     WizardRequest::export_all(&cfg).map_err(wrong)?;
     Reply::export_all(&cfg).map_err(wrong)?;

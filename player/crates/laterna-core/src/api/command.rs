@@ -153,6 +153,8 @@ pub enum InternalCommand {
     SceneSaved(SceneId),
     /// a source parameter of the scene set live in the running copies, not kept (the editor: "port/<op>/<port>")
     Live { scene: SceneId, param: String, value: ParamValue },
+    /// how far the render started from Setup is (None: there is none)
+    RenderJob(Option<crate::api::render_job::RenderJobView>),
 }
 
 impl Command {

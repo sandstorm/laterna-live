@@ -5,17 +5,20 @@
 //! This file parses the command line (cli.rs) and hands it to the switcher (run_switcher.rs) or `laterna devices`; a show
 //! runs in a process of its own, started again when it crashes (supervisor/, crash_report/).
 
+mod audio_gains;
 mod beat_listener;
 mod cli;
 mod crash_report;
 mod decklink;
 mod devices;
 mod display;
+mod laterna_render;
 mod logger;
 #[cfg(target_os = "macos")]
 mod menu;
 mod outputs;
 mod paths;
+mod renders;
 mod restart;
 mod run_switcher;
 mod setup_folder;

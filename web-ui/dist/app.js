@@ -2364,17 +2364,17 @@ var apc = {
 function rowsOf(me) {
   return [...me.dsks.map((_, k) => `dsk${k + 1}`), "pgm", "pvw"];
 }
-function isDskRow(row4) {
-  return row4.startsWith("dsk");
+function isDskRow(row5) {
+  return row5.startsWith("dsk");
 }
-function dskIndex(row4) {
-  return Number(row4.slice(3)) - 1;
+function dskIndex(row5) {
+  return Number(row5.slice(3)) - 1;
 }
-function rowLabel(row4) {
-  return isDskRow(row4) ? `DSK ${row4.slice(3)}` : row4.toUpperCase();
+function rowLabel(row5) {
+  return isDskRow(row5) ? `DSK ${row5.slice(3)}` : row5.toUpperCase();
 }
-function isVisible(arrangement, me, row4, scene) {
-  const settingRow = row4 === "pgm" ? "pvw" : row4;
+function isVisible(arrangement, me, row5, scene) {
+  const settingRow = row5 === "pgm" ? "pvw" : row5;
   const own = arrangement.buttons[me.name]?.[settingRow]?.[scene.id];
   const forAll = arrangement.buttons["*"]?.[settingRow]?.[scene.id];
   return own ?? forAll ?? isDskRow(settingRow) === (scene.look.role === "key");
@@ -2781,13 +2781,13 @@ function groupsIn(state, bank) {
 function bankName(state, me, n, bank) {
   return state.show.arrangement.banks[me.name]?.names?.[n] || groupsIn(state, bank);
 }
-function setVisible(show2, me, { row: row4, scene, visible }) {
+function setVisible(show2, me, { row: row5, scene, visible }) {
   const { arrangement } = show2.state.show;
   const own = arrangement.banks[me.name];
   const kept3 = { ...own, cols: columnCount(show2.state, me), slots: sceneIdsInBanks(show2.state, me) };
   const banks = own?.slots ? arrangement.banks : { ...arrangement.banks, [me.name]: kept3 };
   const buttons2 = { ...arrangement.buttons[me.name] };
-  for (const each of isDskRow(row4) ? [row4] : ["pvw", "pgm"]) buttons2[each] = { ...buttons2[each], [scene.id]: visible };
+  for (const each of isDskRow(row5) ? [row5] : ["pvw", "pgm"]) buttons2[each] = { ...buttons2[each], [scene.id]: visible };
   saveArrangement(show2, { ...arrangement, banks, buttons: { ...arrangement.buttons, [me.name]: buttons2 } });
 }
 function ownBanks(state, me) {
@@ -2797,7 +2797,7 @@ function ownBanks(state, me) {
 }
 function banksByGroup(state, me, cols) {
   const { arrangement, scenes, groups } = state.show;
-  const hasButton = (i) => rowsOf(me).some((row4) => isVisible(arrangement, me, row4, scenes[i]));
+  const hasButton = (i) => rowsOf(me).some((row5) => isVisible(arrangement, me, row5, scenes[i]));
   const placed3 = groups.flatMap((_, group) => columnsInOrder(state, group)).filter(hasButton);
   return Array.from({ length: BANKS }, (_, k) => placed3.slice(k * cols, (k + 1) * cols));
 }
@@ -2832,10 +2832,10 @@ function withBankName(state, me, n, name) {
 }
 function withReset(state, me) {
   const { arrangement, scenes } = state.show;
-  const shown3 = Object.entries(arrangement.buttons[me.name] ?? {}).map(([row4, ids]) => [row4, Object.fromEntries(Object.entries(ids).filter(([, visible]) => visible))]);
+  const shown3 = Object.entries(arrangement.buttons[me.name] ?? {}).map(([row5, ids]) => [row5, Object.fromEntries(Object.entries(ids).filter(([, visible]) => visible))]);
   const own = Object.fromEntries(shown3);
   const kept3 = { ...arrangement, buttons: { ...arrangement.buttons, [me.name]: own } };
-  const hidden = scenes.filter((scene) => !rowsOf(me).some((row4) => isVisible(kept3, me, row4, scene)));
+  const hidden = scenes.filter((scene) => !rowsOf(me).some((row5) => isVisible(kept3, me, row5, scene)));
   const again = Object.fromEntries(hidden.map((scene) => [scene.id, true]));
   const buttons2 = hidden.length ? { ...own, pvw: { ...own.pvw, ...again }, pgm: { ...own.pgm, ...again } } : own;
   const cols = COLUMN_COUNTS.find((count2) => count2 >= columnCount(state, me) && count2 * BANKS >= scenes.length) ?? COLUMN_COUNTS.at(-1);
@@ -2843,10 +2843,10 @@ function withReset(state, me) {
   return { ...withBanks(state, me, { ...rest, cols }), buttons: { ...arrangement.buttons, [me.name]: buttons2 } };
 }
 function rowsBadge(state, me, scene) {
-  const on = ["pvw", ...rowsOf(me).filter(isDskRow)].filter((row4) => isVisible(state.show.arrangement, me, row4, scene));
+  const on = ["pvw", ...rowsOf(me).filter(isDskRow)].filter((row5) => isVisible(state.show.arrangement, me, row5, scene));
   if (!on.length) return "off";
   if (on.length === 1 && on[0] === "pvw") return "";
-  return on.map((row4) => row4 === "pvw" ? "PGM" : `K${row4.slice(3)}`).join(" ");
+  return on.map((row5) => row5 === "pvw" ? "PGM" : `K${row5.slice(3)}`).join(" ");
 }
 function withBanks({ show: { arrangement } }, me, banks) {
   return { ...arrangement, banks: { ...arrangement.banks, [me.name]: banks } };
@@ -3056,10 +3056,10 @@ var ArrangeView = class {
   }
   /** The rows of the ME a scene can have a button on, to switch them. */
   #rowButtons(me, scene) {
-    return ["pvw", ...rowsOf(me).filter(isDskRow)].map((row4) => {
-      const isOn2 = isVisible(this.#show.state.show.arrangement, me, row4, scene);
-      const toggle2 = () => setVisible(this.#show, me, { row: row4, scene, visible: !isOn2 });
-      return html2`<button class=${classes("arrange__row-button", isOn2 && "arrange__row-button--on")} onclick=${toggle2}>${row4 === "pvw" ? "PGM / PVW" : rowLabel(row4)}</button>`;
+    return ["pvw", ...rowsOf(me).filter(isDskRow)].map((row5) => {
+      const isOn2 = isVisible(this.#show.state.show.arrangement, me, row5, scene);
+      const toggle2 = () => setVisible(this.#show, me, { row: row5, scene, visible: !isOn2 });
+      return html2`<button class=${classes("arrange__row-button", isOn2 && "arrange__row-button--on")} onclick=${toggle2}>${row5 === "pvw" ? "PGM / PVW" : rowLabel(row5)}</button>`;
     });
   }
   /** A bank: a button that shows it, its name, its places. */
@@ -4085,21 +4085,21 @@ function bankTally(me, ids) {
 }
 
 // src/extensions/grid/scene-button.ts
-function sceneButton(show2, { scene, row: row4 }) {
+function sceneButton(show2, { scene, row: row5 }) {
   const name = nameOf(show2.state, scene.id);
-  const picture2 = row4 === "pvw" ? scene.thumbnail : null;
+  const picture2 = row5 === "pvw" ? scene.thumbnail : null;
   const press = () => {
-    if (isDskRow(row4)) show2.send(armed(show2, dskIndex(row4), scene.id));
-    else show2.sendToMe({ do: row4 === "pgm" ? "program" : "cue", scene: scene.id });
+    if (isDskRow(row5)) show2.send(armed(show2, dskIndex(row5), scene.id));
+    else show2.sendToMe({ do: row5 === "pgm" ? "program" : "cue", scene: scene.id });
     selectPressed(show2, scene.id);
   };
-  const look = isDskRow(row4) ? "key" : row4;
+  const look = isDskRow(row5) ? "key" : row5;
   return html2`<button class=${classes("scene-button", `scene-button--${look}`, picture2 && "scene-button--picture")} style=${picture2 ? `background-image: url("${picture2}");` : null}
-      title=${name} data-id=${scene.id} data-row=${row4} onclick=${press}>
+      title=${name} data-id=${scene.id} data-row=${row5} onclick=${press}>
     ${topLine(scene)}
     ${scene.kind === "timeline" ? timelineSign() : null}
-    ${row4 !== "pgm" ? html2`<span class="scene-button__name">${name}</span>` : null}
-    ${isDskRow(row4) ? halves(show2, scene, dskIndex(row4)) : null}
+    ${row5 !== "pgm" ? html2`<span class="scene-button__name">${name}</span>` : null}
+    ${isDskRow(row5) ? halves(show2, scene, dskIndex(row5)) : null}
   </button>`;
 }
 function selButton(show2, scene) {
@@ -4199,21 +4199,21 @@ var GridView = class {
   #cells(me, bank) {
     const { arrangement, scenes } = this.#show.state.show;
     const cells = bank.map((i) => i === null ? html2`<div></div>` : selButton(this.#show, scenes[i]));
-    for (const row4 of lines(me)) {
+    for (const row5 of lines(me)) {
       for (const i of bank) {
-        if (row4 === null) cells.push(html2`<div></div>`);
-        else if (i === null || !isVisible(arrangement, me, row4, scenes[i])) cells.push(html2`<div class="grid__cell"><div class="grid__empty"></div></div>`);
-        else cells.push(html2`<div class="grid__cell">${sceneButton(this.#show, { scene: scenes[i], row: row4 })}</div>`);
+        if (row5 === null) cells.push(html2`<div></div>`);
+        else if (i === null || !isVisible(arrangement, me, row5, scenes[i])) cells.push(html2`<div class="grid__cell"><div class="grid__empty"></div></div>`);
+        else cells.push(html2`<div class="grid__cell">${sceneButton(this.#show, { scene: scenes[i], row: row5 })}</div>`);
       }
     }
     return cells;
   }
 };
 function lines(me) {
-  return rowsOf(me).flatMap((row4) => row4 === "pgm" && me.dsks.length ? [null, row4] : [row4]);
+  return rowsOf(me).flatMap((row5) => row5 === "pgm" && me.dsks.length ? [null, row5] : [row5]);
 }
 function labels(me) {
-  const rows = lines(me).map((row4) => row4 === null ? html2`<div></div>` : html2`<div class="grid__label" data-stretches>${rowLabel(row4)}</div>`);
+  const rows = lines(me).map((row5) => row5 === null ? html2`<div></div>` : html2`<div class="grid__label" data-stretches>${rowLabel(row5)}</div>`);
   return [html2`<div class="grid__label">BANK</div>`, html2`<div class="grid__rule"></div>`, html2`<div class="grid__label grid__label--sel">SEL</div>`, ...rows];
 }
 
@@ -4243,12 +4243,12 @@ function showTally(grid2, show2) {
   const me = show2.activeMe;
   for (const button3 of grid2.querySelectorAll(".sel-button")) showSel(button3, show2, me);
   for (const button3 of grid2.querySelectorAll(".scene-button")) {
-    const { id, row: row4 } = button3.dataset;
-    if (row4 === "pgm") button3.classList.toggle("scene-button--on", id === me.program?.scene);
-    else if (row4 === "pvw") {
+    const { id, row: row5 } = button3.dataset;
+    if (row5 === "pgm") button3.classList.toggle("scene-button--on", id === me.program?.scene);
+    else if (row5 === "pvw") {
       button3.classList.toggle("scene-button--on", id === me.preview?.scene);
       button3.classList.toggle("scene-button--mixing", me.transitionPosition != null);
-    } else showDsk(button3, me, dskIndex(row4));
+    } else showDsk(button3, me, dskIndex(row5));
   }
 }
 function showSel(button3, { state }, me) {
@@ -5122,8 +5122,8 @@ var PlaylistView = class {
   }
   /** The place in the list at the height `y` of the page; -1: beside it. */
   #placeAt(y) {
-    return [...this.element.children].findIndex((row4) => {
-      const { top, bottom } = row4.getBoundingClientRect();
+    return [...this.element.children].findIndex((row5) => {
+      const { top, bottom } = row5.getBoundingClientRect();
       return y >= top && y < bottom;
     });
   }
@@ -5381,6 +5381,209 @@ function pinMark(show2, scene, param) {
   const element = html2`<span class="pin-mark" title="Pinned" hidden>📌</span>`;
   return { element, sync: () => void (element.hidden = !isPinned(show2, scene, param)) };
 }
+
+// src/extensions/renders/model/renders-model.ts
+var ROUGHLY_ONE = 0.03;
+var NAMES = { thumbnails: "Thumbnails", audioGains: "Audio gains" };
+function progressLine({ kind, done, of: of2, progress: progress2, failed: failed2 }) {
+  const name = NAMES[kind];
+  const without = failed2.length ? `, ${failed2.length} without result` : "";
+  switch (progress2.state) {
+    case "running":
+      return `${name}: ${done} of ${of2}${progress2.scene ? ` · ${progress2.scene}` : ""}`;
+    case "done":
+      return `${name}: done${without}`;
+    case "stopped":
+      return `${name}: stopped at ${done} of ${of2}${without}`;
+    case "failed":
+      return `${name}: ${progress2.error}`;
+  }
+}
+function isRunning2(job) {
+  return job?.progress.state === "running";
+}
+function songChoices({ songs }) {
+  const files2 = /* @__PURE__ */ new Map();
+  for (const { file, seconds, error } of songs) {
+    if (seconds !== null && !error && !files2.has(file)) files2.set(file, `${file} · ${minutes(seconds)}`);
+  }
+  return [...files2].map(([file, label]) => ({ file, label }));
+}
+function minutes(seconds) {
+  const whole = Math.round(seconds);
+  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
+}
+function startInterruption(kind, mes2) {
+  const thumbnails = kind === "thumbnails";
+  return {
+    question: thumbnails ? "Render new thumbnails?" : "Measure the audio gains?",
+    effects: [
+      "Every scene renders at full speed, one after the other: the live picture may drop frames until it ends.",
+      thumbnails ? "The pictures on the PVW buttons are replaced." : "The gains change only with Apply."
+    ],
+    onAir: mes2.filter(isSeen).map(({ name }) => name),
+    confirm: thumbnails ? "render" : "measure"
+  };
+}
+function isSeen(me) {
+  return (me.program !== null || me.dsks.some(({ onAir }) => onAir)) && !me.fadeToBlack?.on;
+}
+function gainRows(audio, scenes, by) {
+  return audio.scenes.map(({ scene: id, reaction, unrest, byReaction, byUnrest }) => {
+    const scene = scenes.find((each) => each.id === id);
+    const measured = by === "reaction" ? byReaction : byUnrest;
+    return { scene: id, name: scene?.look.name || scene?.name || id, reaction, unrest, old: scene?.look.audioGain ?? 1, new: measured === null ? null : asSet(measured) };
+  });
+}
+function asSet(gain) {
+  return Math.abs(gain - 1) < ROUGHLY_ONE ? 1 : gain;
+}
+function changedLooks(rows, scenes) {
+  return rows.flatMap(({ scene: id, old, new: gain }) => {
+    const scene = scenes.find((each) => each.id === id);
+    if (!scene || gain === null || gain === old) return [];
+    const { audioGain: _, ...rest } = scene.look;
+    return [{ scene, look: gain === 1 ? rest : { ...rest, audioGain: gain } }];
+  });
+}
+
+// src/extensions/renders/renders-view.ts
+var RendersView = class {
+  #content = html2`<div></div>`;
+  element = html2`<div class="renders">${this.#content}</div>`;
+  /** In the setup bar while a render runs. */
+  bar = html2`<div class="renders-bar" role="status"></div>`;
+  #act;
+  #state = null;
+  #song = "";
+  #by = "reaction";
+  #message = "";
+  constructor(act) {
+    this.#act = act;
+  }
+  /** The setup bar says how far a render is while it runs. */
+  drawBar(job) {
+    this.bar.textContent = job && isRunning2(job) ? progressLine(job) : "";
+  }
+  draw(state) {
+    this.#state = state;
+    const job = state.live.renderJob ?? null;
+    morphChildren(this.#content, [
+      row2("Thumbnails", [this.#thumbnails(job)]),
+      row2("Audio gains", [this.#audio(state, job), ...this.#results(state, job)]),
+      ...job ? [this.#progress(job)] : [],
+      html2`<div class="renders__message" role="status">${this.#message}</div>`
+    ]);
+  }
+  #thumbnails(job) {
+    return html2`<div class="renders__line">
+      <span class="renders__hint">Every scene's PVW picture anew.</span>
+      <button class="renders__button" disabled=${isRunning2(job)} onclick=${() => void this.#start("thumbnails", { job: "thumbnails" })}>render…</button>
+    </div>`;
+  }
+  #audio(state, job) {
+    const songs = songChoices(state.music);
+    if (!songs.some(({ file }) => file === this.#song)) this.#song = songs[0]?.file ?? "";
+    if (!songs.length) return html2`<p class="renders__hint">No song in the music player.</p>`;
+    const chosen = (event) => this.#song = event.target.value;
+    return html2`<div>
+      <div class="renders__line">
+        <select class="renders__song" aria-label="song to hear" onchange=${chosen}>
+          ${songs.map(({ file, label }) => html2`<option value=${file} selected=${file === this.#song}>${label}</option>`)}
+        </select>
+        <button class="renders__button" disabled=${isRunning2(job)} onclick=${() => void this.#start("audioGains", { job: "audioGains", song: this.#song })}>measure…</button>
+      </div>
+      <p class="renders__hint">Each scene that hears sound gets 4 s from 40 % into the song.</p>
+    </div>`;
+  }
+  #progress(job) {
+    const failed2 = job.failed.map(({ scene, why }) => `${scene}: ${why}`).join("\n");
+    return html2`<div class="renders__progress">
+      <span title=${failed2}>${progressLine(job)}</span>
+      ${isRunning2(job) ? html2`<button class="renders__button" onclick=${() => this.#act.stop()}>stop</button>` : null}
+    </div>`;
+  }
+  #results(state, job) {
+    const audio = job?.kind === "audioGains" ? job.audio : null;
+    if (!audio || !job || isRunning2(job)) return [];
+    const rows = gainRows(audio, state.show.scenes, this.#by);
+    const changes = changedLooks(rows, state.show.scenes);
+    const by = (value, label) => html2`<button class=${`renders__by${this.#by === value ? " renders__by--on" : ""}`} aria-pressed=${this.#by === value} onclick=${() => this.#choose(value)}>${label}</button>`;
+    return [
+      html2`<div class="renders__line">
+        <span class="renders__hint">${audio.song}, ${audio.seconds} s from ${minutes(audio.start)}</span>
+        <span class="renders__switch">${by("reaction", "by reaction")}${by("unrest", "by flicker")}</span>
+      </div>`,
+      table(rows),
+      html2`<div class="renders__line">
+        <span class="renders__hint">${changes.length ? `${changes.length} ${changes.length === 1 ? "gain changes" : "gains change"}` : "Nothing to change."}</span>
+        <button class="renders__button" disabled=${!changes.length} onclick=${() => this.#act.apply(changes)}>apply</button>
+      </div>`
+    ];
+  }
+  #choose(by) {
+    this.#by = by;
+    this.#redraw();
+  }
+  async #start(kind, request) {
+    const state = this.#state;
+    if (!state || !await confirmInterruption(this.element, startInterruption(kind, state.live.mes))) return;
+    this.#message = await this.#act.start(request) ?? "";
+    this.#redraw();
+  }
+  #redraw() {
+    if (this.#state) this.draw(this.#state);
+  }
+};
+function row2(label, content) {
+  return html2`<section class="renders__row"><h3 class="renders__label">${label}</h3><div>${content}</div></section>`;
+}
+function table(rows) {
+  const percent2 = (value) => value.toFixed(2);
+  const gain = (value) => value.toFixed(2);
+  return html2`<table class="renders__table">
+    <thead><tr><th>Scene</th><th class="renders__number">Reaction %</th><th class="renders__number">Flicker %</th><th class="renders__number">Gain</th></tr></thead>
+    <tbody>${rows.map((row5) => html2`<tr class=${row5.new !== null && row5.new !== row5.old ? "renders__changed" : ""}>
+      <td>${row5.name}</td>
+      <td class="renders__number">${percent2(row5.reaction)}</td>
+      <td class="renders__number">${percent2(row5.unrest)}</td>
+      <td class="renders__number">${row5.new === null ? "none" : `${gain(row5.old)} → ${gain(row5.new)}`}</td>
+    </tr>`)}</tbody>
+  </table>`;
+}
+
+// src/extensions/renders/renders.ts
+var renders = {
+  id: "renders",
+  activate({ show: show2, window: window3, subscriptions }) {
+    const view = new RendersView({
+      start: async (request) => {
+        const reply = await postJson("/api/renders", request).catch(() => ({ ok: false, error: "the switcher is not reachable" }));
+        return reply.error ?? null;
+      },
+      stop: () => void postJson("/api/renders/stop", null).catch(() => null),
+      apply: (changes) => changes.forEach(({ scene, look }) => saveLook(show2, scene, look))
+    });
+    const draw = () => {
+      view.drawBar(show2.state.live.renderJob ?? null);
+      if (window3.screen === SHOW) view.draw(show2.state);
+    };
+    let said = "";
+    const follow = () => {
+      const now = JSON.stringify(show2.state.live.renderJob ?? null);
+      if (now !== said) draw();
+      said = now;
+    };
+    subscriptions.push(
+      window3.addTo("show", view.element, 25),
+      window3.addTo("setupbar", view.bar, 30),
+      show2.onDidChange(["live"], follow),
+      show2.onDidChange(["music", "show"], draw),
+      window3.onDidChangeScreen(draw)
+    );
+    draw();
+  }
+};
 
 // src/extensions/routing/model/outputs/decklink.ts
 var SIGNALS = {
@@ -8070,10 +8273,10 @@ function menu2(show2, scene, { title, hint, choices, chosen }) {
   return html2`<label class="scene-settings__item" title=${hint ?? null}>${title}<select class="scene-settings__menu" onchange=${choose}>${options}</select></label>`;
 }
 function rowButtons(show2, me, scene) {
-  return ["pvw", ...rowsOf(me).filter(isDskRow)].map((row4) => {
-    const visible = isVisible(show2.state.show.arrangement, me, row4, scene);
-    const flip = () => setVisible(show2, me, { row: row4, scene, visible: !visible });
-    return html2`<button class=${classes("scene-settings__row", visible && "scene-settings__row--on")} onclick=${flip}>${row4 === "pvw" ? "PGM / PVW" : rowLabel(row4)}</button>`;
+  return ["pvw", ...rowsOf(me).filter(isDskRow)].map((row5) => {
+    const visible = isVisible(show2.state.show.arrangement, me, row5, scene);
+    const flip = () => setVisible(show2, me, { row: row5, scene, visible: !visible });
+    return html2`<button class=${classes("scene-settings__row", visible && "scene-settings__row--on")} onclick=${flip}>${row5 === "pvw" ? "PGM / PVW" : rowLabel(row5)}</button>`;
   });
 }
 
@@ -8403,10 +8606,10 @@ function toggleFullScreen(state) {
   return { command, interruption };
 }
 function asked(me, question, effect, confirm) {
-  if (!isSeen(me)) return null;
+  if (!isSeen2(me)) return null;
   return { question, effects: [effect], onAir: [me.name], confirm };
 }
-function isSeen(me) {
+function isSeen2(me) {
   return (me.program !== null || me.dsks.some(({ onAir }) => onAir)) && !me.fadeToBlack?.on;
 }
 
@@ -8608,12 +8811,12 @@ var ShowSetupView = class {
     if (!setup) return morphChildren(this.#rows, said);
     morphChildren(this.#rows, [
       ...setup.note ? [html2`<p class="show-setup__note">${setup.note}</p>`] : [],
-      ...setup.configFile && setup.unused.length ? [row2("New scenes", this.#unused(setup))] : [],
-      row2("Files", files(setup)),
-      row2("Another show", this.#shows(setup)),
+      ...setup.configFile && setup.unused.length ? [row3("New scenes", this.#unused(setup))] : [],
+      row3("Files", files(setup)),
+      row3("Another show", this.#shows(setup)),
       said
     ]);
-    morphChildren(this.tablet, row2("Pair a tablet", [tablet(setup)]));
+    morphChildren(this.tablet, row3("Pair a tablet", [tablet(setup)]));
   }
   /** The folders with scenes that lie beside the show's own but are not in it. */
   #unused({ unused }) {
@@ -8647,7 +8850,7 @@ var ShowSetupView = class {
     if (await this.#model.open(found2)) this.#leaving();
   }
 };
-function row2(label, content) {
+function row3(label, content) {
   return html2`<section class="show-setup__row"><h3 class="show-setup__label">${label}</h3><div>${content}</div></section>`;
 }
 function files({ folder, configFile, stateFile, logFile }) {
@@ -10043,7 +10246,7 @@ function addScene(editor, window3, { anchor, target, time, x }) {
     session.change((before) => withNewClip(before, id, wanted, { time, target }));
     view.select(id);
   };
-  const row4 = (scene) => {
+  const row5 = (scene) => {
     const { name, picture: picture2 } = tileContent(show2.state, scene);
     const slots = Object.keys(timeline2.presets[scene.id] ?? sceneToAdd(show2.state, scene.id).presets).map(Number);
     return html2`<div class="add-scene">
@@ -10051,7 +10254,7 @@ function addScene(editor, window3, { anchor, target, time, x }) {
       ${slots.map((slot) => html2`<button class="add-scene__preset" onclick=${() => choose(scene.id, slot)} aria-label=${`${name.textContent} preset ${slot}`}>${slot}</button>`)}
     </div>`;
   };
-  placeAt(window3.openFlyout(anchor, html2`<div><h4>Scene, and its presets</h4>${fittingFirst(clipScenes(show2.state), target).map(row4)}</div>`), x);
+  placeAt(window3.openFlyout(anchor, html2`<div><h4>Scene, and its presets</h4>${fittingFirst(clipScenes(show2.state), target).map(row5)}</div>`), x);
 }
 function placeAt(flyout, x) {
   if (!flyout || x === void 0) return;
@@ -10164,9 +10367,9 @@ var SongStrip = class {
     morphChildren(this.element, [
       html2`<div class="song-strip__title">${fileName(song.file)}<span class="song-strip__kind">song · ${timeText(song.length)}${song.from > 0 ? ` from ${timeText(song.from)} of the file` : ""}</span></div>`,
       ...problem ? [html2`<p class="song-strip__problem">It is not heard: ${problem}.</p>`] : [],
-      row3("Tempo", this.#tempo(song, file)),
-      row3("First beat", this.#firstBeat(song)),
-      ...file?.channels ? [row3("Heard on", this.#outputs(song, file.channels))] : []
+      row4("Tempo", this.#tempo(song, file)),
+      row4("First beat", this.#firstBeat(song)),
+      ...file?.channels ? [row4("Heard on", this.#outputs(song, file.channels))] : []
     ]);
   }
   #tempo(song, file) {
@@ -10235,7 +10438,7 @@ var SongStrip = class {
     return html2`<input class="field song-strip__number" inputmode="decimal" aria-label=${label} value=${value.toFixed(digits)} onchange=${changed} onkeydown=${leaveOnEnter}>`;
   }
 };
-function row3(label, content) {
+function row4(label, content) {
   return html2`<div class="song-strip__row"><span class="song-strip__label">${label}</span><div class="song-strip__content">${content}</div></div>`;
 }
 function button(label, hint, act) {
@@ -10287,8 +10490,8 @@ var UploadSong = class {
     if (time !== null && names.length) this.#ports.waiting.add({ scene, files: names, time });
     this.#set(false);
   }
-  #set(isRunning2) {
-    this.isRunning = isRunning2;
+  #set(isRunning3) {
+    this.isRunning = isRunning3;
     this.#ports.changed();
   }
 };
@@ -10377,10 +10580,10 @@ function addSong({ editor, window: window3, upload: upload2, linked }, { anchor,
     window3.closeFlyout();
     linked.open({ anchor, time, x });
   };
-  const row4 = (file) => html2`<button class="song-tile" onclick=${() => choose(file)}>${songTileContent(file)}</button>`;
+  const row5 = (file) => html2`<button class="song-tile" onclick=${() => choose(file)}>${songTileContent(file)}</button>`;
   const another = html2`<button class="song-tile song-tile--another" onclick=${pick}>＋ sound file…</button>`;
   const folders = html2`<button class="song-tile song-tile--another" onclick=${browse}>linked folders…</button>`;
-  placeAt(window3.openFlyout(anchor, html2`<div><h4>Song</h4>${another}${folders}${files2.map(row4)}</div>`), x);
+  placeAt(window3.openFlyout(anchor, html2`<div><h4>Song</h4>${another}${folders}${files2.map(row5)}</div>`), x);
 }
 
 // src/extensions/timeline/songs/wave.ts
@@ -10573,7 +10776,7 @@ function keyframeMoments(clip) {
 function showRows(content, rows) {
   const known = /* @__PURE__ */ new Map();
   for (const element of content.querySelectorAll("[data-clip], [data-song], [data-lane], [data-songs], .tracks__ruler")) known.set(keyOf(element), element);
-  place2(content, rows.map((row4) => kept2(known, row4)));
+  place2(content, rows.map((row5) => kept2(known, row5)));
 }
 function keyOf({ dataset, classList }) {
   if (dataset.clip !== void 0) return `clip ${dataset.clip}`;
@@ -11000,12 +11203,12 @@ var TracksView = class {
   /** Over the tracks' names: what is added, at the playhead (a scene on the selected clip's track, else the first). */
   #corner() {
     const { session, selected, targets, playhead, canEditSongs } = this.#editor;
-    const { isRunning: isRunning2 } = this.#adding.upload;
+    const { isRunning: isRunning3 } = this.#adding.upload;
     const target = selected?.target ?? targets[0];
     const scene = html2`<button class="tracks__add" title="Scene at playhead" disabled=${!session.isEditable || !target}
       onclick=${() => target && addScene(this.#editor, this.#window, { anchor: scene, target, time: playhead })}>+ Scene</button>`;
-    const song = html2`<button class="tracks__add" title="Song at playhead" disabled=${!canEditSongs || isRunning2}
-      onclick=${() => addSong(this.#adding, { anchor: song, time: playhead })}>${isRunning2 ? "…" : "+ Song"}</button>`;
+    const song = html2`<button class="tracks__add" title="Song at playhead" disabled=${!canEditSongs || isRunning3}
+      onclick=${() => addSong(this.#adding, { anchor: song, time: playhead })}>${isRunning3 ? "…" : "+ Song"}</button>`;
     return html2`<div class="tracks__ruler tracks__corner">${scene}${song}</div>`;
   }
   #songsHead() {
@@ -11548,6 +11751,7 @@ var extensions = [
   timeline,
   routing,
   showSetup,
+  renders,
   soundOutputs,
   setupMode
 ];

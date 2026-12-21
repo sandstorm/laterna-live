@@ -4,6 +4,7 @@
 //!
 //! The show comes first: they wait until it has run without loading, mixing or late frames for a while, are small, and
 //! leave the GPU alone most of the time. A patch that gave no picture is not tried again until it changes (NONE).
+//! Setup ("Show") can have all of them made anew, as fast as they render (`renew`, run by renders.rs).
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -14,12 +15,14 @@ use std::time::{Duration, Instant};
 use laterna_core::show::catalog::Scene;
 use laterna_core::api::handle::SwitcherHandle;
 use laterna_core::api::me_view::MeView;
+use laterna_core::api::snapshot::Snapshot;
+use laterna_core::ports::SourceKind;
 use laterna_core::show::config::MeName;
 
 mod picture;
 mod shot;
 
-use shot::shot;
+use shot::{shot, Pace};
 
 /// the show starts first
 const AFTER: Duration = Duration::from_secs(20);
@@ -27,6 +30,8 @@ const AFTER: Duration = Duration::from_secs(20);
 const QUIET: Duration = Duration::from_secs(5);
 /// in a patch's folder: it gave no picture
 const NONE: &str = ".thumbnail.none";
+/// between two frames, at least (ms)
+const PACE: u32 = 30;
 
 /// Stops (and ends the render that runs) when dropped.
 pub struct Thumbnails {
@@ -90,8 +95,7 @@ fn gave_none(patch: &Path) -> bool {
 }
 
 fn run(root: &Path, mes: &[(MeName, (i32, i32))], show: &SwitcherHandle, stop: &AtomicBool) {
-    // laterna-render, next to this executable (laterna:build puts both into target/release)
-    let Some(exe) = std::env::current_exe().ok().and_then(|e| Some(e.parent()?.join("laterna-render"))) else { return };
+    let Ok(exe) = crate::laterna_render::exe() else { return };
     if !wait(AFTER, stop) {
         return;
     }
@@ -107,15 +111,12 @@ fn run(root: &Path, mes: &[(MeName, (i32, i32))], show: &SwitcherHandle, stop: &
             return;
         }
         let size = size_for(&snapshot.groups[e.group].folder, mes);
-        match shot(&exe, &e.file, size, stop).and_then(|png| {
-            let dir = root.join(&e.id);
+        match shot(&exe, &e.file, size, Pace::Gentle(PACE), stop).and_then(|png| {
             // (the editor may have saved one meanwhile)
             if has_thumbnail(&root.join(&e.id)) {
                 return Ok(());
             }
-            // in place at once: the pages load it as soon as it is there
-            let part = dir.join(".thumbnail.part");
-            std::fs::write(&part, png).and_then(|_| std::fs::rename(&part, dir.join("thumbnail.png"))).map_err(|e| e.to_string())
+            save(&root.join(&e.id), &png)
         }) {
             Ok(()) => made += 1,
             Err(_) if stop.load(Ordering::Relaxed) => return,
@@ -128,8 +129,27 @@ fn run(root: &Path, mes: &[(MeName, (i32, i32))], show: &SwitcherHandle, stop: &
     log::info!("thumbnails: {} made{}", made, if without.is_empty() { String::new() } else { format!("; none for {}", without.join(", ")) });
 }
 
+/// The scene's thumbnail from now on, in place at once: the pages load it as soon as it is there.
+fn save(dir: &Path, png: &[u8]) -> Result<(), String> {
+    let part = dir.join(".thumbnail.part");
+    std::fs::write(&part, png).and_then(|_| std::fs::rename(&part, dir.join("thumbnail.png"))).map_err(|e| e.to_string())
+}
+
+/// The scenes a thumbnail can be made of: all but the timelines.
+pub fn scenes(snapshot: &Snapshot) -> Vec<Scene> {
+    snapshot.scenes.iter().zip(&snapshot.info).filter(|(_, info)| info.kind != SourceKind::Timeline).map(|(scene, _)| scene.clone()).collect()
+}
+
+/// A new thumbnail of `scene` as fast as it renders (Setup asked for it); one that stays black gets none.
+pub fn renew(exe: &Path, root: &Path, scene: &Scene, size: (i32, i32), stop: &AtomicBool) -> Result<(), String> {
+    let png = shot(exe, &scene.file, size, Pace::Full, stop)?;
+    save(&root.join(&scene.id), &png)?;
+    let _ = std::fs::remove_file(scene.file.with_file_name(NONE));
+    Ok(())
+}
+
 /// The picture size a group's patches are most likely made for: that of the ME called like its folder, else the largest.
-fn size_for(folder: &Path, mes: &[(MeName, (i32, i32))]) -> (i32, i32) {
+pub fn size_for(folder: &Path, mes: &[(MeName, (i32, i32))]) -> (i32, i32) {
     let name = folder.file_name().map(|n| n.to_string_lossy().to_lowercase()).unwrap_or_default();
     let own = mes.iter().find(|m| m.0.to_lowercase() == name);
     own.or(mes.iter().max_by_key(|m| m.1 .0 as i64 * m.1 .1 as i64)).map_or((1920, 1080), |m| m.1)

@@ -19,6 +19,8 @@ pub(super) struct OperatorSettings {
     pub(super) surface: SurfaceView,
     /// The displays plugged in, as the main thread last reported them (`InternalCommand::Displays`); empty until then.
     pub(super) displays: Vec<String>,
+    /// The render started from Setup, as it last said (`InternalCommand::RenderJob`).
+    pub(super) render_job: Option<std::sync::Arc<laterna_core::api::render_job::RenderJobView>>,
 }
 
 impl OperatorSettings {
@@ -52,7 +54,7 @@ mod tests {
     fn an_editor_that_is_gone_is_forgotten() {
         let said = Instant::now();
         let edited_timeline = Some((SceneId::from("g/evening"), said));
-        let operator = OperatorSettings { active_me: MeId(0), mode: Default::default(), editor_reload: Default::default(), edited_timeline, surface: Default::default(), displays: vec![] };
+        let operator = OperatorSettings { active_me: MeId(0), mode: Default::default(), editor_reload: Default::default(), edited_timeline, surface: Default::default(), displays: vec![], render_job: None };
         assert_eq!(operator.edited_timeline(said), Some("g/evening".into()));
         assert_eq!(operator.edited_timeline(said + EDITED_FOR), None);
     }

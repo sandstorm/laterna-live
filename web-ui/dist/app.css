@@ -2297,6 +2297,110 @@ input[type=range]::-moz-range-thumb {
   line-height: 1;
 }
 
+/* src/extensions/renders/renders.css */
+.renders__row {
+  display: grid;
+  grid-template-columns: 160px minmax(0, 640px);
+  gap: 8px;
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
+}
+.renders__label {
+  margin: 0;
+  font-size: inherit;
+  font-weight: inherit;
+  color: var(--dim);
+}
+.renders__line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+}
+.renders__hint {
+  margin: 0;
+  color: var(--dim);
+  font-size: 14px;
+}
+.renders__song {
+  min-width: 0;
+  height: 42px;
+  padding: 0 8px;
+  border: 0;
+  background: var(--btn);
+  box-shadow: var(--raised);
+  color: inherit;
+  font: inherit;
+}
+.renders__button {
+  min-width: 96px;
+  height: 42px;
+  padding: 0 14px;
+}
+.renders__switch {
+  display: flex;
+  gap: 4px;
+}
+.renders__by {
+  height: 36px;
+  padding: 0 12px;
+}
+.renders__by--on {
+  background: var(--here);
+  color: #fff;
+  box-shadow: var(--tab);
+}
+.renders__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.renders__table th {
+  text-align: left;
+  font-weight: inherit;
+  color: var(--dim);
+}
+.renders__table th,
+.renders__table td {
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--line);
+}
+.renders__table .renders__number {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.renders__changed td {
+  color: var(--fg);
+}
+.renders__table tr:not(.renders__changed) td {
+  color: var(--dim);
+}
+.renders__progress {
+  position: sticky;
+  bottom: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px;
+  border-left: 3px solid var(--yellow);
+  background: var(--panel);
+}
+.renders__message:not(:empty) {
+  padding: 12px 10px;
+  background: #262626;
+}
+.renders-bar:not(:empty) {
+  padding: 4px 0 8px;
+  color: var(--yellow);
+}
+@media (max-width: 760px) {
+  .renders__row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 /* src/extensions/routing/dialogs/me-settings.css */
 .me-settings__field {
   display: flex;
