@@ -12,6 +12,7 @@ import { songBox } from "../songs/song-box.ts";
 import { Waves } from "../songs/wave.ts";
 import { ValueLanes } from "../value-lanes/value-lanes.ts";
 import { clipBox } from "./clip-box.ts";
+import { showRows } from "./kept-rows.ts";
 import { ruler } from "./ruler.ts";
 import { TrackGestures } from "./track-gestures.ts";
 import { TrackPane } from "./track-pane.ts";
@@ -97,7 +98,7 @@ export class TracksView {
     heads.replaceChildren(html`<div class="tracks__ruler"></div>`, this.#songsHead(), ...targets.flatMap((target, k) => [this.#head(target), ...(k === lanesAt ? lanes.heads : [])]));
     content.style.width = this.#pane.px(seconds);
     const rows = targets.flatMap((target, k) => [this.#lane(target, k), ...(k === lanesAt ? lanes.lanes : [])]);
-    content.replaceChildren(ruler(seconds, this.#pane.pixelsPerSecond), this.#songsLane(), ...rows, ...this.#pane.overlays);
+    showRows(content, [ruler(seconds, this.#pane.pixelsPerSecond), this.#songsLane(), ...rows, ...this.#pane.overlays]);
   }
 
   #songsHead(): HTMLElement {
