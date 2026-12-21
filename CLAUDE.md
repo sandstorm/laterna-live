@@ -14,7 +14,7 @@ docs/protocol.md (frame protocol + laterna-render's CLI contract). `docs/` is cu
   fine, simply ensure NPM stays small"): TypeScript, esbuild, htl, idiomorph as pinned devDependencies of
   laterna-control-web; the browser gets only the bundles, served from the binary.
 - **CSS is readable, in BEM** (owner 2026-12-21): `block__element--modifier`, one declaration per line, a blank line between
-  rules, no ids as selectors. (`operate/timeline.css` is written so; the older files are being converted.)
+  rules, no ids as selectors. (`operate/timeline.css` is in BEM; the older files are formatted so, their class names not converted yet.)
 - **The owner runs conformance, not the agent** (2026-12-19: "I need to render conformance, you cannot"). Never run
   `conformance/reference.ts`, `conformance/native.ts`, `mise r conformance*`, or bulk renders, whatever the output
   folder (the agent's shell only gets ANGLE's software renderer). Check changes with `cargo test`, `list-ops`; then
