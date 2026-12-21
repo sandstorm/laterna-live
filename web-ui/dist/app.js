@@ -3998,6 +3998,7 @@ function sceneButton(show2, { scene, row: row3 }) {
   return html2`<button class=${classes("scene-button", `scene-button--${look}`, picture && "scene-button--picture")} style=${picture ? `background-image: url("${picture}");` : null}
       title=${name} data-id=${scene.id} data-row=${row3} onclick=${press}>
     ${topLine(scene)}
+    ${scene.kind === "timeline" ? timelineSign() : null}
     ${row3 !== "pgm" ? html2`<span class="scene-button__name">${name}</span>` : null}
     ${isDskRow(row3) ? halves(show2, scene, dskIndex(row3)) : null}
   </button>`;
@@ -4007,6 +4008,12 @@ function selButton(show2, scene) {
   return html2`<button class="sel-button" title=${nameOf(show2.state, scene.id)} data-id=${scene.id} onclick=${select}>
     SEL<span class="sel-button__cost"></span><i class="sel-button__share"></i>
   </button>`;
+}
+function timelineSign() {
+  return html2`<span class="timeline-sign">
+    <svg class="timeline-sign__tracks" viewBox="0 0 32 16" aria-hidden="true"><path d="M0 0h12v4H0zM14 0h18v4H14zM5 6h16v4H5zM0 12h9v4H0zM11 12h15v4H11z"/><path class="timeline-sign__playhead" d="M17-2h2v20h-2z"/></svg>
+    TIMELINE
+  </span>`;
 }
 function topLine(scene) {
   const { frameRateCap: cap, renderScale: scale } = scene.look;

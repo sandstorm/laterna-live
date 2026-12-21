@@ -27,6 +27,7 @@ export function sceneButton(show: Show, { scene, row }: ButtonPlace): HTMLElemen
   return html`<button class=${classes("scene-button", `scene-button--${look}`, picture && "scene-button--picture")} style=${picture ? `background-image: url("${picture}");` : null}
       title=${name} data-id=${scene.id} data-row=${row} onclick=${press}>
     ${topLine(scene)}
+    ${scene.kind === "timeline" ? timelineSign() : null}
     ${row !== "pgm" ? html`<span class="scene-button__name">${name}</span>` : null}
     ${isDskRow(row) ? halves(show, scene, dskIndex(row)) : null}
   </button>`;
@@ -38,6 +39,14 @@ export function selButton(show: Show, scene: Scene): HTMLElement {
   return html`<button class="sel-button" title=${nameOf(show.state, scene.id)} data-id=${scene.id} onclick=${select}>
     SEL<span class="sel-button__cost"></span><i class="sel-button__share"></i>
   </button>`;
+}
+
+/** Tells a timeline from the scenes: clips on three tracks and the playhead, and the word. */
+function timelineSign(): HTMLElement {
+  return html`<span class="timeline-sign">
+    <svg class="timeline-sign__tracks" viewBox="0 0 32 16" aria-hidden="true"><path d="M0 0h12v4H0zM14 0h18v4H14zM5 6h16v4H5zM0 12h9v4H0zM11 12h15v4H11z"/><path class="timeline-sign__playhead" d="M17-2h2v20h-2z"/></svg>
+    TIMELINE
+  </span>`;
 }
 
 /** A note, its frame rate cap and resolution. */

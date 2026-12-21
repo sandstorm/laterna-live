@@ -234,3 +234,46 @@
 .sel-button__share--hot {
   background: var(--red);
 }
+
+/* a timeline among the scenes, on PGM and PVW */
+.timeline-sign {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.timeline-sign__tracks {
+  width: 38px;
+  height: 19px;
+  overflow: visible;
+  fill: currentColor;
+}
+
+.timeline-sign__playhead {
+  stroke: #000;
+  stroke-width: 1.5;
+  paint-order: stroke;
+}
+
+/* (room for the name under it) */
+.scene-button--pvw .timeline-sign {
+  padding-bottom: 16px;
+}
+
+.scene-button--picture .timeline-sign {
+  background: rgba(0,0,0,.55);
+}
+
+/* (a key's row is low, and its name is there) */
+.scene-button--key .timeline-sign {
+  display: none;
+}
