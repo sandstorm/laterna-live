@@ -1,5 +1,5 @@
-//! `DelayedWriter`: JSON files written on a thread of their own, each half a second after its last change (at most two
-//! seconds after the first one not yet written). `save` returns at once; `flush`, and dropping the writer, write what is
+//! `DelayedWriter`: JSON files written on a thread of their own, each two seconds after its last change (at most ten seconds
+//! after the first one not yet written): a fader in hand or a timeline being edited does not write again and again. `save` returns at once; `flush`, and dropping the writer, write what is
 //! left.
 
 use std::collections::HashMap;
@@ -12,9 +12,9 @@ use serde_json::Value;
 use crate::write_json;
 
 /// Quiet this long after a change: written.
-pub(crate) const QUIET: Duration = Duration::from_millis(500);
+pub(crate) const QUIET: Duration = Duration::from_secs(2);
 /// Changes that never stop for that long: written after this.
-pub(crate) const AT_MOST: Duration = Duration::from_secs(2);
+pub(crate) const AT_MOST: Duration = Duration::from_secs(10);
 
 enum Message<T> {
     Save(PathBuf, Box<T>),

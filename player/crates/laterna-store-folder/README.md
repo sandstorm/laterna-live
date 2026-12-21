@@ -18,7 +18,7 @@ An adapter: it implements laterna-core's `Store` and `ConfigStore` ports and dep
                                                           log says so)
 
  FolderStore::save(&state) ──► the store's thread ──► write_json(state.json)
-   returns at once              0.5 s after the last change,    a new file renamed over the old one:
+   returns at once              2 s after the last change,      a new file renamed over the old one:
                                 at most 2 s after the first     old or new, never half
  flush() / drop: writes what is left
 
@@ -64,7 +64,7 @@ let scenes = scan(&root, &config.groups, |dir| Some(dir.join("patch.json")).filt
 println!("{} scenes", scenes.len());
 // The store of this show.
 let store = FolderStore::open(root);
-// A change makes a new state: kept, written to state.json on the store's thread half a second later.
+// A change makes a new state: kept, written to state.json on the store's thread two seconds later.
 let state = store.load()?.with_on_air("LED", |me| me.with_brightness(Brightness::new(0.5)));
 store.save(&state);
 // Quitting: write what is left now.

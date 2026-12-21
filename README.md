@@ -155,7 +155,7 @@ laterna --help                      # all flags (put the show folder first)
 Each SEL button shows what its patch costs per frame while it runs (ms, the larger of CPU and GPU; in the strip under the grid both).
 
 What the page arranges and sets (columns, buttons, banks, values, presets, brightness, what was on air) is kept in
-`<show>/state.json`, written half a second after the last change. The shows in this repository track theirs: their
+`<show>/state.json`, written two seconds after the last change (at most every ten). The shows in this repository track theirs: their
 starting state. A `layout.json` (the file's name before) is not read; the log says so and the show starts empty.
 
 ### APC Mini MK2
