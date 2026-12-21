@@ -233,6 +233,28 @@ fn leds_show_the_me() {
     assert!(leds.contains(&Led::Button(Button::Scene(0), ButtonLight::On)), "ME 1 is active");
 }
 
+/// Another bank than the one shown: red with a scene of it on program, green on preview; the one shown stays white.
+#[test]
+fn leds_of_the_banks() {
+    let arrangement = laterna_core::show::state::Arrangement::parse(&json!({"order": [], "buttons": {}, "banks": {"LED": {"cols": 8, "slots": [["sh/a"], ["sh/b"]]}}})).unwrap();
+    let bank_pads = |program: Option<&str>, preview: Option<&str>| {
+        let mut s = show(ShowState::default().with_arrangement(arrangement.clone()));
+        let program = program.map(|id| OnProgram { scene: id.into(), render_time: Default::default() });
+        let preview = preview.map(|id| laterna_core::api::me_view::OnPreview { scene: id.into(), render_time: Default::default(), held: false });
+        s.mes[0].view = Arc::new(MeView { program, preview, ..(*s.mes[0].view).clone() });
+        let leds = ApcMemory::default().leds(&s, Instant::now());
+        let pad = |col| leds.iter().find_map(|led| match led {
+            Led::Pad { row, col: c, light } if *row == ROW_BANK && *c == col => Some(*light),
+            _ => None,
+        });
+        (pad(0).unwrap(), pad(1).unwrap(), pad(2).unwrap())
+    };
+    assert_eq!(bank_pads(None, None), (Light::On(Colour::White), Light::On(Colour::Grey), Light::Off));
+    assert_eq!(bank_pads(Some("sh/b"), None).1, Light::On(Colour::Red));
+    assert_eq!(bank_pads(None, Some("sh/b")).1, Light::On(Colour::Green));
+    assert_eq!(bank_pads(Some("sh/a"), None).0, Light::On(Colour::White), "the bank shown");
+}
+
 /// A key: green comes with the next take, red is on air, blinking red goes with the next take; only loaded it is grey.
 /// The bank shown is white.
 #[test]

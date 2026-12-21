@@ -1,6 +1,6 @@
 //! The `Snapshot` as the APC's lights: the pads, the round buttons on the right, and the animation buttons over the
 //! faders. The pads' colours as in the Web UI: red is on air, green comes with the next take, blue is the SEL scene
-//! and its presets; what is active otherwise is white.
+//! and its presets; what is active otherwise is white. A bank's pad is red or green when a scene of it is on air or comes next.
 
 use std::time::Instant;
 
@@ -56,9 +56,8 @@ impl ApcMemory {
                 None => Light::Off,
             },
             (ROW_PRESETS.., _) => self.preset_light(view, preset_slot(row, col)),
-            (ROW_BANK, _) if view.bank == col => Light::On(Colour::White),
-            (ROW_BANK, _) if view.banks[col].iter().any(|c| c.is_some()) => Light::On(Colour::Grey),
-            (ROW_BANK, _) | (_, None) => Light::Off,
+            (ROW_BANK, _) => bank_light(view, me, col),
+            (_, None) => Light::Off,
             (ROW_SEL, Some(scene)) => on_or_grey(sel.as_deref() == Some(scene.id.as_str()), Colour::Blue),
             (row, Some(scene)) if (ROW_DSK..ROW_DSK + DSK_ROWS).contains(&row) => dsk_light(view, me, row - ROW_DSK, scene),
             (ROW_PGM, Some(scene)) if view.visible(Row::Pgm, scene) => {
@@ -116,6 +115,27 @@ impl ApcMemory {
             out.push(Led::Button(Button::Track(k as u8), light));
         }
         out
+    }
+}
+
+/// A bank's pad: the bank shown white (its own pads show what is on air); another red when a scene of it is on program (or in a key on
+/// air), green on preview (or armed), grey with scenes in it, off when empty. As the page's bank buttons.
+fn bank_light(view: &ApcView, me: &MeView, bank: usize) -> Light {
+    let ids: Vec<&str> = view.banks[bank].iter().flatten().map(|&i| view.show.scenes[i].id.as_str()).collect();
+    let has = |id: Option<&str>| id.is_some_and(|id| ids.contains(&id));
+    let mixing_in = me.transition_position.is_some() && has(me.preview.as_ref().map(|p| p.scene.as_str()));
+    let on_air = mixing_in || has(me.program.as_ref().map(|p| p.scene.as_str())) || me.dsks.iter().any(|k| k.shows() && has(k.source.as_ref().map(|s| s.as_str())));
+    let next = has(me.preview.as_ref().map(|p| p.scene.as_str())) || me.dsks.iter().any(|k| k.tie && has(k.source.as_ref().map(|s| s.as_str())));
+    if view.bank == bank {
+        Light::On(Colour::White)
+    } else if on_air {
+        Light::On(Colour::Red)
+    } else if next {
+        Light::On(Colour::Green)
+    } else if ids.is_empty() {
+        Light::Off
+    } else {
+        Light::On(Colour::Grey)
     }
 }
 
