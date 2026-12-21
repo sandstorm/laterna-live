@@ -9,4 +9,4 @@ import type { SceneLook } from "./SceneLook.ts";
 /**
  * The show as a whole.
  */
-export type ShowCommand = { "do": "rescan" } | { "do": "setArrangement", arrangement: Arrangement, } | { "do": "setLook", scene: SceneId, look: SceneLook, } | { "do": "select", scene: SceneId | null, } | { "do": "activeMe", me: MeId, } | { "do": "bank", me: MeId, bank: BankId, } | { "do": "setEditorReload", reload: EditorReload, };
+export type ShowCommand = { "do": "rescan" } | { "do": "newTimeline", group: string, name: string, } | { "do": "setArrangement", arrangement: Arrangement, } | { "do": "setLook", scene: SceneId, look: SceneLook, } | { "do": "select", scene: SceneId | null, } | { "do": "activeMe", me: MeId, } | { "do": "bank", me: MeId, bank: BankId, } | { "do": "setEditorReload", reload: EditorReload, };

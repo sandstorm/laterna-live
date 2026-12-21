@@ -7,6 +7,7 @@ use laterna_core::show::timeline::Timeline;
 use serde_json::Value;
 
 use crate::delayed_writer::DelayedWriter;
+use crate::write_json;
 
 /// The timelines' files, by their paths.
 pub struct FolderTimelines {
@@ -32,6 +33,13 @@ impl TimelineStore for FolderTimelines {
             return Ok(Timeline::default());
         }
         Timeline::from_json(&json).map_err(|e| format!("{}: {}", file.display(), e))
+    }
+
+    fn create(&self, file: &Path) -> Result<(), String> {
+        let folder = file.parent().ok_or("no folder")?;
+        // (fails when it is there: a scene's folder is never taken over)
+        std::fs::create_dir(folder).map_err(|e| format!("{}: {}", folder.display(), e))?;
+        write_json(file, &Timeline::default().to_json())
     }
 
     fn save(&self, file: &Path, timeline: &Timeline) {
@@ -67,6 +75,17 @@ mod tests {
         store.save(&b, &with_clip(3.0));
         drop(store);
         assert_eq!(FolderTimelines::new().load(&b), Ok(with_clip(3.0)), "dropping it writes what is left");
+    }
+
+    #[test]
+    fn a_new_one_has_a_folder_of_its_own() {
+        let root = tempfile::tempdir().unwrap();
+        let file = root.path().join("evening").join("timeline.json");
+        let store = FolderTimelines::new();
+        store.create(&file).unwrap();
+        assert_eq!(store.load(&file), Ok(Timeline::default()));
+        assert!(store.create(&file).is_err(), "the folder is there already");
+        assert!(store.create(&root.path().join("none/x/timeline.json")).is_err(), "the group's folder is not made");
     }
 
     #[test]

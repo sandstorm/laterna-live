@@ -147,6 +147,20 @@ fn state_lists_mes_and_tally() {
 }
 
 #[test]
+fn a_timeline_and_what_is_in_it() {
+    let edits = json!([{"do": "putClip", "target": {"me": "LED"}, "clip": {"id": 1, "start": 0, "length": 8, "scene": "led/c"}}]);
+    let timeline = laterna_core::show::timeline::Timeline::default().edited(serde_json::from_value(edits).unwrap());
+    let view = laterna_core::api::timeline_view::TimelineView { scene: "led/show".into(), timeline: Arc::new(timeline), revision: 4, playing: true, position: 12.5, on_air: true, locked: true, error: None };
+    let show = Snapshot { timelines: vec![view], ..busy_show() };
+    let images = ImageLibrary::new(std::env::temp_dir().join("cn-no-such-show"));
+    let v = serde_json::to_value(state(&show, &Extra { editor: true, images: &images, build: "b" })).unwrap();
+    assert_eq!(v["timelines"], json!([{"scene": "led/show", "revision": 4, "playing": true, "position": 12.5, "onAir": true, "locked": true, "error": null}]));
+    let content = serde_json::to_value(timeline_content(&show, "led/show").unwrap()).unwrap();
+    assert_eq!((&content["revision"], &content["timeline"]["tracks"][0]["clips"][0]["scene"]), (&json!(4), &json!("led/c")));
+    assert!(timeline_content(&show, "led/c").is_none());
+}
+
+#[test]
 fn health_of_the_scene_on_air() {
     let w = TimeWindowStats { fps: 50.0, mean: Times([ms(1); STAGES]), ..Default::default() };
     let mut v = MeView { pace: ms(20), timing: Some(w), ..Default::default() };

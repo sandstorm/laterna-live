@@ -34,6 +34,13 @@ impl TimelineStore for MemoryTimelines {
             false => Ok(self.saved(file).unwrap_or_default()),
         }
     }
+    fn create(&self, file: &Path) -> Result<(), String> {
+        if self.saved(file).is_some() {
+            return Err("it is there already".into());
+        }
+        self.save(file, &Timeline::default());
+        Ok(())
+    }
     fn save(&self, file: &Path, timeline: &Timeline) {
         self.saved.lock().insert(file.to_path_buf(), timeline.clone());
     }

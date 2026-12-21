@@ -10,7 +10,7 @@ use laterna_core::api::command::{DskCommand, MeCommand, MeEdit, SceneCommand, Wi
 use laterna_core::api::command_json::CommandJson;
 
 use crate::messages::{Reply, RoutingReply, RoutingRequest, UploadReply};
-use crate::ui_state::{Outputs, UiState, WizardState};
+use crate::ui_state::{Outputs, TimelineContent, UiState, WizardState};
 
 /// Where the UI's sources import them from.
 pub fn folder() -> PathBuf {
@@ -26,6 +26,7 @@ pub fn write(dir: &Path) -> Result<(), String> {
     let wrong = |e: ts_rs::ExportError| e.to_string();
     // what the UI receives, what it sends, and the replies; each with every type it uses
     UiState::export_all(&cfg).map_err(wrong)?;
+    TimelineContent::export_all(&cfg).map_err(wrong)?;
     Outputs::export_all(&cfg).map_err(wrong)?;
     WizardState::export_all(&cfg).map_err(wrong)?;
     CommandJson::export_all(&cfg).map_err(wrong)?;

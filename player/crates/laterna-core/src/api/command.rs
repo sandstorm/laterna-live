@@ -354,6 +354,8 @@ pub enum TimelineCommand {
 pub enum ShowCommand {
     /// the show's folders looked at again
     Rescan,
+    /// an empty timeline as a scene `name` of the group `group`
+    NewTimeline { group: String, name: String },
     /// the grid's layout (order, buttons, banks), in effect at once
     SetArrangement { arrangement: Arrangement },
     /// how a scene is set up (role, name, restart on take, frame rate cap, render scale), in effect at once

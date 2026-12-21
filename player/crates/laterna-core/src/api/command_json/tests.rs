@@ -114,6 +114,7 @@ fn the_tempo() {
 fn the_show() {
     let show = |c| Command::Show(c);
     same(r#"{"do": "rescan"}"#, show(ShowCommand::Rescan));
+    same(r#"{"do": "newTimeline", "group": "shows", "name": "evening"}"#, show(ShowCommand::NewTimeline { group: "shows".into(), name: "evening".into() }));
     same(r#"{"do": "select", "scene": "led/x"}"#, show(ShowCommand::Select { scene: Some("led/x".into()) }));
     same(r#"{"do": "select", "scene": null}"#, show(ShowCommand::Select { scene: None }));
     same(r#"{"do": "activeMe", "me": 1}"#, show(ShowCommand::ActiveMe { me: MeId(1) }));

@@ -4,6 +4,7 @@
 //!   /                 Operate (ui/operate.html)
 //!   ws://<host>:<socket port>/?pin=…   Operate's connection (`socket`, its port given in the page)
 //!   GET  /api/state   the state (Operate polls it while the socket is down)
+//!   GET  /api/timeline?scene=<scene>   what is in a timeline (Operate, when the state has another revision of it)
 //!   POST /api/command a `Command` or a list of them, as on the socket (Operate while its socket is down, Setup)
 //!   /setup            Setup (ui/setup.html): GET|POST /api/outputs (a `RoutingRequest`), POST /api/retry, POST /api/mes
 //!                     (`MeEdit`s), GET|POST /api/setup (a `WizardRequest`: the DeckLink setup); each POST waits for its
@@ -51,6 +52,10 @@ pub(crate) fn handle(mut request: Request, web: &Web) {
             let _ = request.respond(Response::from_string(manifest).with_header(header("Content-Type", "application/manifest+json")));
         }
         "/api/state" => json_text_response(request, &web.state_text()),
+        "/api/timeline" if !post => match query(&url, "scene").and_then(|scene| ui_state::timeline_content(&web.show.snapshot(), &scene)) {
+            Some(content) => json_response(request, &content),
+            None => not_found(request),
+        },
         "/api/command" if post => {
             let commands = messages::commands(&json_body(&mut request));
             json_response(request, &web.send(commands));

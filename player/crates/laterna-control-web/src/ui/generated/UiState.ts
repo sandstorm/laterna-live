@@ -9,6 +9,7 @@ import type { MeId } from "./MeId.ts";
 import type { Scene } from "./Scene.ts";
 import type { SceneId } from "./SceneId.ts";
 import type { SurfaceView } from "./SurfaceView.ts";
+import type { TimelineState } from "./TimelineState.ts";
 import type { WindowMode } from "./WindowMode.ts";
 
 /**
@@ -23,6 +24,10 @@ scenes: Array<Scene>,
  * the grid's layout: columns' order, buttons, banks
  */
 arrangement: Arrangement, mes: Array<Me>, 
+/**
+ * the scenes that are timelines
+ */
+timelines: Array<TimelineState>, 
 /**
  * the ME Operate works on (index into `mes`)
  */

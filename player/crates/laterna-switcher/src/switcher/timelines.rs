@@ -2,7 +2,7 @@
 //! switcher holds the one valid version of each; control surfaces send their edits and see everybody's in the snapshot.
 
 use std::collections::BTreeMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use laterna_core::api::command::{SceneId, TimelineCommand};
@@ -62,6 +62,16 @@ impl Timelines {
             self.timelines.insert(scene, running);
         }
         self.show();
+    }
+
+    /// An empty timeline in the folder `name` of the group's folder; the next scan finds it.
+    pub(super) fn create(&self, group: &Path, name: &str) -> Result<(), String> {
+        let name = name.trim();
+        let unusable = |c: char| c.is_control() || r#"/\:*?"<>|"#.contains(c);
+        if name.is_empty() || name.len() > 100 || name.starts_with('.') || name.contains(unusable) {
+            return Err(format!("{:?} cannot be the name of a folder", name));
+        }
+        self.store.create(&group.join(name).join("timeline.json"))
     }
 
     /// The sources show them as they are now, from their next frame on.
@@ -161,6 +171,17 @@ mod tests {
 
     fn view(timelines: &Timelines, now: f64) -> TimelineView {
         timelines.views(now).into_iter().find(|view| view.scene.as_str() == "g/show").unwrap()
+    }
+
+    #[test]
+    fn a_new_one() {
+        let (t, store, _) = timelines();
+        t.create(Path::new("/show/g"), " evening 1 ").unwrap();
+        assert!(store.saved("/show/g/evening 1/timeline.json").is_some());
+        assert!(t.create(Path::new("/show/g"), "evening 1").is_err(), "there already");
+        for name in ["", " ", "..", ".x", "../x", "a/b", "a\\b", "a\nb"] {
+            assert!(t.create(Path::new("/show/g"), name).is_err(), "{:?}", name);
+        }
     }
 
     #[test]

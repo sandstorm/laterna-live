@@ -94,6 +94,22 @@ impl Desk {
         }
     }
 
+    fn new_timeline(&self, group: &str, name: &str) -> Result<(), String> {
+        let group = self.show.catalog.groups().iter().find(|other| other.name == group).ok_or_else(|| format!("no group {}", group))?;
+        self.timelines.create(&group.folder, name)
+    }
+
+    /// The show's folders looked at again.
+    fn rescan(&mut self) {
+        match self.show.catalog.rescan() {
+            Ok(count) => {
+                log::info!("rescan: {} scenes", count);
+                self.find_timelines();
+            }
+            Err(e) => log::warn!("rescan: {}", e),
+        }
+    }
+
     /// The show's timelines as the catalog has them now.
     pub(super) fn find_timelines(&mut self) {
         let scenes = self.show.catalog.scenes();
@@ -110,12 +126,10 @@ impl Desk {
     pub(super) fn show_command(&mut self, command: ShowCommand) {
         let show = self.show.clone();
         match command {
-            ShowCommand::Rescan => match show.catalog.rescan() {
-                Ok(count) => {
-                    log::info!("rescan: {} scenes", count);
-                    self.find_timelines();
-                }
-                Err(e) => log::warn!("rescan: {}", e),
+            ShowCommand::Rescan => self.rescan(),
+            ShowCommand::NewTimeline { group, name } => match self.new_timeline(&group, &name) {
+                Ok(()) => self.rescan(),
+                Err(e) => log::warn!("new timeline: {}", e),
             },
             ShowCommand::SetArrangement { arrangement } => show.state.set_arrangement(arrangement),
             ShowCommand::SetLook { scene, look } => show.state.set_look(scene.as_str(), look),

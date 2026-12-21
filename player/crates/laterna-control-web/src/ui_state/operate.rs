@@ -12,6 +12,7 @@ use ts_rs::TS;
 
 use super::me::Me;
 use super::ms;
+use super::timeline::TimelineState;
 use crate::images::ImageLibrary;
 
 /// What the UI knows besides the snapshot.
@@ -34,6 +35,8 @@ pub struct UiState {
     /// the grid's layout: columns' order, buttons, banks
     pub arrangement: Arrangement,
     pub mes: Vec<Me>,
+    /// the scenes that are timelines
+    pub timelines: Vec<TimelineState>,
     /// the ME Operate works on (index into `mes`)
     pub active_me: MeId,
     pub log: Vec<String>,
@@ -119,6 +122,7 @@ pub fn state(snapshot: &Snapshot, extra: &Extra) -> UiState {
         scenes: snapshot.scenes.iter().zip(&snapshot.info).map(|(scene, info)| self::scene(snapshot, scene, info, extra)).collect(),
         arrangement: snapshot.state.arrangement().clone(),
         mes: snapshot.mes.iter().map(|me| Me::of(me, snapshot)).collect(),
+        timelines: snapshot.timelines.iter().map(TimelineState::of).collect(),
         active_me: snapshot.active_me,
         log: snapshot.log.clone(),
         editor: extra.editor,
