@@ -5,7 +5,7 @@ import type { Editor } from "../editor/editor.ts";
 import { scaled, withFirstBeat, withTempo } from "../model/songs/beats.ts";
 import { outputsOf, toggled, type ChannelOutputs } from "../model/songs/channel-outputs.ts";
 import { songAt, withChangedSong } from "../model/songs/songs.ts";
-import { timeText } from "../transport/transport.ts";
+import { timeText } from "../model/transport/time-text.ts";
 import { fileName } from "../../../core/sound-files/sound-files.ts";
 import { songProblem } from "./song-box.ts";
 import "./song-strip.css";

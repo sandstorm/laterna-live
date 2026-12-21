@@ -11,10 +11,10 @@ beforeEach(() => vi.useFakeTimers());
 
 async function testScreen({ onAir }: { onAir: boolean }) {
   const timeline: Timeline = { version: 1, songs: [], presets: {}, tracks: [] };
-  const state = { scene: SCENE, revision: 1, refused: 0, playing: false, fadingOut: false, position: 0, onAir, locked: onAir, error: null };
+  const state = { scene: SCENE, revision: 1, refused: 0, playing: false, fadingOut: false, position: 0, onAir, locked: onAir, error: null, hasSongs: false };
   const sent: Command[] = [];
   const show = new Show({ ...testState(), timelines: [state] }, { deliver: (commands) => sent.push(...commands), nextFrame: (run) => run() });
-  const editor = new Editor(show, { fetchContent: async () => ({ scene: SCENE, revision: 1, timeline }), fetchPeaks: async () => new Uint8Array(), nextFrame: () => {}, say: () => {} });
+  const editor = new Editor(show, { fetchContent: async () => ({ scene: SCENE, revision: 1, timeline }), fetchPeaks: async () => new Uint8Array(), nextFrame: () => {}, say: () => {}, ask: async () => true });
   editor.view.change({ scene: SCENE });
   editor.session.follow(SCENE);
   await vi.advanceTimersByTimeAsync(0);

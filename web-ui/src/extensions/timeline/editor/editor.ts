@@ -10,7 +10,7 @@ import { clipAt, findClip, trackTargets } from "../model/tracks/tracks.ts";
 import { keyframeAt, withEase, withoutKeyframe } from "../model/values/keyframes.ts";
 import { Peaks, type FetchPeaks } from "../../../core/peaks/peaks.ts";
 import { EditingSession, type SessionPorts } from "./editing-session.ts";
-import { Player } from "./player.ts";
+import { Player, type Ask } from "./player.ts";
 import { ViewState } from "./view-state.ts";
 
 /** An edge this close (px) attracts. */
@@ -20,6 +20,8 @@ const SECONDS_FROM_PX = 14;
 
 export interface EditorPorts extends SessionPorts {
   readonly fetchPeaks: FetchPeaks;
+  /** asks before what interrupts the show */
+  readonly ask: Ask;
 }
 
 /** The editor of the timelines: what is open and selected, and what a key or a button does with it. The views draw it. */
@@ -36,7 +38,7 @@ export class Editor {
     this.show = show;
     this.say = (message) => ports.say(message);
     this.peaks = new Peaks(ports.fetchPeaks);
-    this.player = new Player(show);
+    this.player = new Player(show, ports.ask);
     this.session = new EditingSession(show, ports);
   }
 

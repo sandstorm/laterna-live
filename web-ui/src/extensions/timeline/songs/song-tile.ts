@@ -1,6 +1,6 @@
 import type { SongFile } from "../../../generated/index.ts";
 import { html } from "../../../hosts/dom/dom.ts";
-import { timeText } from "../transport/transport.ts";
+import { timeText } from "../model/transport/time-text.ts";
 import { fileName } from "../../../core/sound-files/sound-files.ts";
 import "./song-tile.css";
 

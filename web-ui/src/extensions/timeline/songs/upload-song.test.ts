@@ -14,11 +14,11 @@ beforeEach(() => vi.useFakeTimers());
 /** An open, empty timeline; `files`: what the show says of the sound files beside it. */
 async function open() {
   const timeline: Timeline = { version: 1, songs: [], presets: {}, tracks: [] };
-  const state = { scene: SCENE, revision: 1, refused: 0, playing: false, fadingOut: false, position: 0, onAir: false, locked: false, error: null };
+  const state = { scene: SCENE, revision: 1, refused: 0, playing: false, fadingOut: false, position: 0, onAir: false, locked: false, error: null, hasSongs: false };
   const start = testState();
   const show = new Show({ ...start, timelines: [state] }, { deliver: () => {}, nextFrame: () => {} });
   const said: string[] = [];
-  const editor = new Editor(show, { fetchContent: async () => ({ scene: SCENE, revision: 1, timeline }), fetchPeaks: async () => new Uint8Array(), nextFrame: () => {}, say: (message) => said.push(message) });
+  const editor = new Editor(show, { fetchContent: async () => ({ scene: SCENE, revision: 1, timeline }), fetchPeaks: async () => new Uint8Array(), nextFrame: () => {}, say: (message) => said.push(message), ask: async () => true });
   editor.view.change({ scene: SCENE });
   editor.session.follow(SCENE);
   await vi.advanceTimersByTimeAsync(0);

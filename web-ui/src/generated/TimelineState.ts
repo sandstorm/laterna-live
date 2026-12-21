@@ -36,4 +36,8 @@ locked: boolean,
 /**
  * its file cannot be read
  */
-error: string | null, };
+error: string | null, 
+/**
+ * it has songs: when it plays, a timeline that plays its songs fades out
+ */
+hasSongs: boolean, };

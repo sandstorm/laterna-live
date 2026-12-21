@@ -22,7 +22,7 @@ function clip(id: number, start: number, length: number): Clip {
 /** A show that takes edits as the real one does: whole and without overlaps, or not at all. */
 async function open(...clips: Clip[]) {
   let there: Timeline = { version: 1, songs: [], presets: {}, tracks: [{ target: STAGE, clips }] };
-  const state = { scene: SCENE, revision: 1, refused: 0, playing: false, fadingOut: false, position: 0, onAir: false, locked: false, error: null };
+  const state = { scene: SCENE, revision: 1, refused: 0, playing: false, fadingOut: false, position: 0, onAir: false, locked: false, error: null, hasSongs: false };
   const frames: (() => void)[] = [];
   const sent: TimelineEdit[][] = [];
   const said: string[] = [];

@@ -29,6 +29,8 @@ pub struct TimelineState {
     pub locked: bool,
     /// its file cannot be read
     pub error: Option<String>,
+    /// it has songs: when it plays, a timeline that plays its songs fades out
+    pub has_songs: bool,
 }
 
 impl TimelineState {
@@ -43,6 +45,7 @@ impl TimelineState {
             on_air: view.on_air,
             locked: view.locked,
             error: view.error.clone(),
+            has_songs: !view.timeline.songs.is_empty(),
         }
     }
 }

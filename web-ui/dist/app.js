@@ -8623,13 +8623,13 @@ function row2(label, content) {
   return html2`<section class="show-setup__row"><h3 class="show-setup__label">${label}</h3><div>${content}</div></section>`;
 }
 function files({ folder, configFile, stateFile, logFile }) {
-  const list2 = [
+  const list3 = [
     ["Show", folder],
     ["MEs, outputs, folders", configFile],
     ["Looks, presets, order", stateFile],
     ["Log", logFile]
   ];
-  return [html2`<dl class="show-setup__files">${list2.map(([what, path]) => path ? html2`<div class="show-setup__file"><dt>${what}</dt><dd class="show-setup__path">${path}</dd></div>` : null)}</dl>`];
+  return [html2`<dl class="show-setup__files">${list3.map(([what, path]) => path ? html2`<div class="show-setup__file"><dt>${what}</dt><dd class="show-setup__path">${path}</dd></div>` : null)}</dl>`];
 }
 
 // src/extensions/show-setup/show-setup.ts
@@ -9095,11 +9095,11 @@ function songEdits(before, after) {
 function edits(before, after) {
   return [...clipEdits(before, after), ...songEdits(before, after), ...presetEdits(before, after)];
 }
-function applied(timeline2, list2) {
-  return list2.reduce(withEdit, timeline2);
+function applied(timeline2, list3) {
+  return list3.reduce(withEdit, timeline2);
 }
-function takingBack(before, list2) {
-  return list2.flatMap((edit) => {
+function takingBack(before, list3) {
+  return list3.flatMap((edit) => {
     if (edit.do === "setPreset") return [{ ...edit, preset: before.presets[edit.scene]?.[edit.slot] ?? null }];
     if (edit.do === "putSong" || edit.do === "removeSong") {
       const id2 = edit.do === "putSong" ? edit.song.id : edit.id;
@@ -9314,9 +9314,9 @@ var EditingSession = class {
   #step(take) {
     const now = this.timeline;
     if (!now || this.#running || !this.isEditable) return;
-    const list2 = take();
-    if (!list2) return;
-    const next = applied(now, list2);
+    const list3 = take();
+    if (!list3) return;
+    const next = applied(now, list3);
     if (!isRight(next)) return this.#ports.say("not possible any more: something else is there now");
     this.#put(next);
     this.#tell();
@@ -9340,12 +9340,12 @@ var EditingSession = class {
   /** Tells the show what is different from what it was last told. */
   #tell() {
     if (!this.#content || !this.#told || this.#isRefused) return;
-    const list2 = edits(this.#told, this.#content.timeline);
-    if (!list2.length || this.#running && sameJson(list2, this.#refusedEdits)) return;
+    const list3 = edits(this.#told, this.#content.timeline);
+    if (!list3.length || this.#running && sameJson(list3, this.#refusedEdits)) return;
     this.#told = this.#content.timeline;
-    this.#lastSent = list2;
-    this.#running?.sent.push(...list2);
-    this.#show.send({ timeline: this.#content.scene, do: "edit", edits: list2 });
+    this.#lastSent = list3;
+    this.#running?.sent.push(...list3);
+    this.#show.send({ timeline: this.#content.scene, do: "edit", edits: list3 });
   }
   /** Looks again after a while (with no state in between nothing else would). */
   #followLater() {
@@ -9414,13 +9414,54 @@ var EditingSession = class {
   }
 };
 
+// src/extensions/timeline/model/transport/time-text.ts
+function timeText(seconds) {
+  const tenths = Math.floor(seconds * 10 + 0.01);
+  return `${Math.floor(tenths / 600)}:${(tenths % 600 / 10).toFixed(1).padStart(4, "0")}`;
+}
+
+// src/extensions/timeline/model/transport/on-air.ts
+function transportInterruption(state, scene, step) {
+  const timeline2 = state.timelines.find((each) => each.scene === scene);
+  if (!timeline2) return null;
+  if (step.do === "play") return timeline2.playing && !timeline2.fadingOut ? null : fadesOthers(state, timeline2);
+  if (!timeline2.onAir || !timeline2.locked) return null;
+  const name = nameOf2(state, scene);
+  const onAir = mesWith(state, scene);
+  if (step.do === "stop") return timeline2.playing ? { question: `Stop ${name} on air?`, effects: [`${name} stands on ${list2(onAir)}.`], onAir, confirm: "stop" } : null;
+  return { question: `Move ${name} on air?`, effects: [`${name} jumps to ${timeText(step.at)} on ${list2(onAir)}.`], onAir, confirm: "move" };
+}
+function fadesOthers(state, timeline2) {
+  if (!timeline2.hasSongs) return null;
+  const fading2 = state.timelines.filter((other) => other.scene !== timeline2.scene && other.onAir && other.hasSongs && other.playing && !other.fadingOut);
+  if (!fading2.length) return null;
+  const names = fading2.map((other) => nameOf2(state, other.scene));
+  return {
+    question: `Play ${nameOf2(state, timeline2.scene)} and fade out ${list2(names)}?`,
+    effects: names.map((name) => `${name} is on air: its songs fade out, then its picture stands.`),
+    onAir: [...new Set(fading2.flatMap((other) => mesWith(state, other.scene)))],
+    confirm: "play"
+  };
+}
+function nameOf2(state, scene) {
+  return sceneById(state, scene)?.name ?? scene;
+}
+function mesWith(state, scene) {
+  return state.live.mes.filter((me) => me.program?.scene === scene).map((me) => me.name);
+}
+function list2(names) {
+  return names.length < 2 ? names.join() : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+}
+
 // src/extensions/timeline/editor/player.ts
 var LONGEST_WAIT = 1;
 var Player = class {
   #show;
+  #ask;
   #said = /* @__PURE__ */ new Map();
-  constructor(show2) {
+  constructor(show2, ask) {
     this.#show = show2;
+    this.#ask = ask;
   }
   stateOf(scene) {
     return this.#show.state.timelines.find((timeline2) => timeline2.scene === scene);
@@ -9434,18 +9475,22 @@ var Player = class {
   }
   playOrStop(scene) {
     const state = this.stateOf(scene);
-    if (state) this.#tell(scene, { do: state.playing ? "stop" : "play" });
+    if (state) void this.#step(scene, { do: state.playing ? "stop" : "play" });
   }
   /** Its songs fade out, then it stands. */
   fadeOut(scene) {
     this.#tell(scene, { do: "fadeOut" });
   }
   seek(scene, at) {
-    this.#tell(scene, { do: "seek", at: Math.max(0, at) });
+    void this.#step(scene, { do: "seek", at: Math.max(0, at) });
   }
   /** On air it cannot be changed while it is locked. */
   lock(scene, locked) {
     this.#tell(scene, { do: "lock", locked });
+  }
+  async #step(scene, step) {
+    const interruption = transportInterruption(this.#show.state, scene, step);
+    if (!interruption || await this.#ask(interruption)) this.#tell(scene, step);
   }
   #tell(scene, command) {
     this.#show.send({ timeline: scene, ...command });
@@ -9508,7 +9553,7 @@ var Editor = class {
     this.show = show2;
     this.say = (message) => ports.say(message);
     this.peaks = new Peaks(ports.fetchPeaks);
-    this.player = new Player(show2);
+    this.player = new Player(show2, ports.ask);
     this.session = new EditingSession(show2, ports);
   }
   /** After what is open or selected, what is in the timeline, or a waveform changed. */
@@ -10062,53 +10107,6 @@ function outputsOf({ outputs }, channels, chosen) {
 function toggled(heard, channel, output) {
   const change = (ids) => ids.includes(output) ? ids.filter((id) => id !== output) : [...ids, output];
   return heard.map((ids, k) => k === channel ? change(ids) : ids);
-}
-
-// src/extensions/timeline/transport/transport.ts
-var HOLD_MS3 = 800;
-function transport(player, scene) {
-  const play = html2`<button class="transport__button transport__button--play" aria-label="Play or stop" title="play / stop (Space)"></button>`;
-  onPress(play, () => player.playOrStop(scene));
-  const fade = html2`<button class="transport__button" title="the music fades out, then it stops" onclick=${() => player.fadeOut(scene)}>fade out</button>`;
-  const rewind = html2`<button class="transport__button" title="to the start (Home)" onclick=${() => player.seek(scene, 0)}>⇤</button>`;
-  const position = html2`<b class="transport__position"></b>`;
-  const lock = lockButton(player, scene);
-  const sync = () => {
-    const state = player.stateOf(scene);
-    if (!state) return;
-    play.classList.toggle("transport__button--playing", state.playing);
-    fade.disabled = !state.playing;
-    fade.classList.toggle("transport__button--fading", state.fadingOut);
-    position.textContent = timeText(player.positionOf(scene));
-    lock.hidden = !state.onAir;
-    lock.classList.toggle("transport__button--unlocked", !state.locked);
-    lock.textContent = state.locked ? "ON AIR, locked: hold to edit" : "ON AIR: edits show at once. Lock";
-  };
-  sync();
-  return { element: html2`<div class="transport">${play}${fade}${rewind}${position}${lock}</div>`, sync };
-}
-function timeText(seconds) {
-  const tenths = Math.floor(seconds * 10 + 0.01);
-  return `${Math.floor(tenths / 600)}:${(tenths % 600 / 10).toFixed(1).padStart(4, "0")}`;
-}
-function lockButton(player, scene) {
-  let holding;
-  const letGo = () => {
-    clearTimeout(holding);
-    button3.classList.remove("transport__button--holding");
-  };
-  const open2 = () => {
-    letGo();
-    player.lock(scene, false);
-  };
-  const press = () => {
-    if (!player.stateOf(scene)?.locked) return player.lock(scene, true);
-    button3.classList.add("transport__button--holding");
-    holding = setTimeout(open2, HOLD_MS3);
-  };
-  const noMenu = (event) => event.preventDefault();
-  const button3 = html2`<button class="transport__button transport__button--lock" onpointerdown=${press} onpointerup=${letGo} onpointerleave=${letGo} onpointercancel=${letGo} oncontextmenu=${noMenu}></button>`;
-  return button3;
 }
 
 // src/extensions/timeline/songs/song-box.ts
@@ -11106,6 +11104,49 @@ var TimelineList = class {
   }
 };
 
+// src/extensions/timeline/transport/transport.ts
+var HOLD_MS3 = 800;
+function transport(player, scene) {
+  const play = html2`<button class="transport__button transport__button--play" aria-label="Play or stop" title="play / stop (Space)"></button>`;
+  onPress(play, () => player.playOrStop(scene));
+  const fade = html2`<button class="transport__button" title="the music fades out, then it stops" onclick=${() => player.fadeOut(scene)}>fade out</button>`;
+  const rewind = html2`<button class="transport__button" title="to the start (Home)" onclick=${() => player.seek(scene, 0)}>⇤</button>`;
+  const position = html2`<b class="transport__position"></b>`;
+  const lock = lockButton(player, scene);
+  const sync = () => {
+    const state = player.stateOf(scene);
+    if (!state) return;
+    play.classList.toggle("transport__button--playing", state.playing);
+    fade.disabled = !state.playing;
+    fade.classList.toggle("transport__button--fading", state.fadingOut);
+    position.textContent = timeText(player.positionOf(scene));
+    lock.hidden = !state.onAir;
+    lock.classList.toggle("transport__button--unlocked", !state.locked);
+    lock.textContent = state.locked ? "ON AIR, locked: hold to edit" : "ON AIR: edits show at once. Lock";
+  };
+  sync();
+  return { element: html2`<div class="transport">${play}${fade}${rewind}${position}${lock}</div>`, sync };
+}
+function lockButton(player, scene) {
+  let holding;
+  const letGo = () => {
+    clearTimeout(holding);
+    button3.classList.remove("transport__button--holding");
+  };
+  const open2 = () => {
+    letGo();
+    player.lock(scene, false);
+  };
+  const press = () => {
+    if (!player.stateOf(scene)?.locked) return player.lock(scene, true);
+    button3.classList.add("transport__button--holding");
+    holding = setTimeout(open2, HOLD_MS3);
+  };
+  const noMenu = (event) => event.preventDefault();
+  const button3 = html2`<button class="transport__button transport__button--lock" onpointerdown=${press} onpointerup=${letGo} onpointerleave=${letGo} onpointercancel=${letGo} oncontextmenu=${noMenu}></button>`;
+  return button3;
+}
+
 // src/extensions/timeline/screen/toolbar.ts
 var EASES = [
   ["soft", "Soft", "from this keyframe to the next: slowly off, slowly there"],
@@ -11330,7 +11371,8 @@ var timeline = {
       fetchContent: (scene) => getJson(`/api/timeline?scene=${encodeURIComponent(scene)}`),
       fetchPeaks,
       nextFrame: (run) => requestAnimationFrame(run),
-      say: (message) => window3.showMessage(message)
+      say: (message) => window3.showMessage(message),
+      ask: (interruption) => confirmInterruption(document.body, interruption)
     });
     const screen = new TimelinesScreen(editor, window3, {
       controls,

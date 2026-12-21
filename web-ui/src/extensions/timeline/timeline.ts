@@ -2,6 +2,7 @@ import type { TimelineContent } from "../../generated/index.ts";
 import { Disposable } from "../../core/disposable/disposable.ts";
 import { getJson } from "../../hosts/connection/connection.ts";
 import type { Extension, ExtensionContext } from "../../hosts/extension-host/extension-host.ts";
+import { confirmInterruption } from "../../hosts/dialog/dialog.ts";
 import { folderServer } from "../../hosts/linked-folders/linked-folders.ts";
 import { fetchPeaks } from "../../hosts/sound-files/sound-files.ts";
 import { Editor } from "./editor/editor.ts";
@@ -24,6 +25,7 @@ export const timeline: Extension = {
       fetchPeaks,
       nextFrame: (run) => requestAnimationFrame(run),
       say: (message) => window.showMessage(message),
+      ask: (interruption) => confirmInterruption(document.body, interruption),
     });
     const screen = new TimelinesScreen(editor, window, {
       controls,

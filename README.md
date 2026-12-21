@@ -108,9 +108,9 @@ laterna --help                      # all flags (put the show folder first)
   goes on); where its files are; **another show** (asks first: the switcher starts again with it, every output is black for some
   seconds; if it does not start, this one comes back); and the QR code for a tablet.
 - **Timelines** plays scenes at set times, as a video editor: a track per ME and DSK, clips that are added with **+** or a double click, moved, trimmed, split and
-  undone (⌘Z). A timeline is a scene itself: cue it and take it as any other. On air it is locked until its lock is held.
+  undone (⌘Z). A timeline is a scene itself: cue it and take it as any other. On air it is locked until its lock is held; while locked, Stop and a jump (ruler, Home) ask first.
   Started again, the show has each timeline where it was (at most 5 seconds before, after a crash); it waits for Play.
-  **fade out** beside Play lets the music go in 4 seconds, then the timeline stands; Play on another timeline with songs does the same to this one.
+  **fade out** beside Play lets the music go in 4 seconds, then the timeline stands; Play on another timeline with songs does the same to this one, and asks first when this one is on air.
   Sound files come in with **+** on the songs' track or dragged from the computer: onto the songs' track (a song there), or anywhere else on the
   screen (a song at the playhead). The bar over the tracks is dragged to give them more room.
 - **Songs** have the track on top. Bring sound files in with **+** (WAV, AIFF, MP3, FLAC, M4A, OGG; they go into the timeline's

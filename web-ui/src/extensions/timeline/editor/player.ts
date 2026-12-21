@@ -1,16 +1,24 @@
 import type { TimelineCommand, TimelineState } from "../../../generated/index.ts";
+import type { Interruption } from "../../../core/interruption/interruption.ts";
 import type { Show } from "../../../core/show/show.ts";
+import { transportInterruption, type TransportStep } from "../model/transport/on-air.ts";
+
+/** Asks the operator before what interrupts the show; false: not wanted. */
+export type Ask = (interruption: Interruption) => Promise<boolean>;
 
 /** Without a state for this long (s) the connection is down: the time stands. */
 const LONGEST_WAIT = 1;
 
-/** Plays the show's timelines, and knows where each one is: one that plays goes on between two states. */
+/** Plays the show's timelines, and knows where each one is: one that plays goes on between two states. What would stop or move
+ *  a locked timeline on air, or fade out another on air, asks first. */
 export class Player {
   readonly #show: Show;
+  readonly #ask: Ask;
   readonly #said = new Map<string, { state: TimelineState; at: number }>();
 
-  constructor(show: Show) {
+  constructor(show: Show, ask: Ask) {
     this.#show = show;
+    this.#ask = ask;
   }
 
   stateOf(scene: string | null): TimelineState | undefined {
@@ -27,7 +35,7 @@ export class Player {
 
   playOrStop(scene: string): void {
     const state = this.stateOf(scene);
-    if (state) this.#tell(scene, { do: state.playing ? "stop" : "play" });
+    if (state) void this.#step(scene, { do: state.playing ? "stop" : "play" });
   }
 
   /** Its songs fade out, then it stands. */
@@ -36,12 +44,17 @@ export class Player {
   }
 
   seek(scene: string, at: number): void {
-    this.#tell(scene, { do: "seek", at: Math.max(0, at) });
+    void this.#step(scene, { do: "seek", at: Math.max(0, at) });
   }
 
   /** On air it cannot be changed while it is locked. */
   lock(scene: string, locked: boolean): void {
     this.#tell(scene, { do: "lock", locked });
+  }
+
+  async #step(scene: string, step: TransportStep): Promise<void> {
+    const interruption = transportInterruption(this.#show.state, scene, step);
+    if (!interruption || (await this.#ask(interruption))) this.#tell(scene, step);
   }
 
   #tell(scene: string, command: TimelineCommand): void {

@@ -171,7 +171,7 @@ fn a_timeline_and_what_is_in_it() {
     let show = Snapshot { timelines: vec![view], ..busy_show() };
     let images = ImageLibrary::new(std::env::temp_dir().join("cn-no-such-show"));
     let v = serde_json::to_value(state(&show, &Extra { editor: true, images: &images, build: "b", start_note: None })).unwrap();
-    assert_eq!(v["timelines"], json!([{"scene": "led/show", "revision": 4, "refused": 2, "playing": true, "fadingOut": true, "position": 12.5, "onAir": true, "locked": true, "error": null}]));
+    assert_eq!(v["timelines"], json!([{"scene": "led/show", "revision": 4, "refused": 2, "playing": true, "fadingOut": true, "position": 12.5, "onAir": true, "locked": true, "error": null, "hasSongs": false}]));
     let content = serde_json::to_value(timeline_content(&show, "led/show").unwrap()).unwrap();
     assert_eq!((&content["revision"], &content["timeline"]["tracks"][0]["clips"][0]["scene"]), (&json!(4), &json!("led/c")));
     assert!(timeline_content(&show, "led/c").is_none());

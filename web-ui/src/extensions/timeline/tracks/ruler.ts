@@ -1,5 +1,5 @@
 import { html } from "../../../hosts/dom/dom.ts";
-import { timeText } from "../transport/transport.ts";
+import { timeText } from "../model/transport/time-text.ts";
 
 /** How far apart the marks are at least (px), and the seconds they may be apart. */
 const APART = 56;
