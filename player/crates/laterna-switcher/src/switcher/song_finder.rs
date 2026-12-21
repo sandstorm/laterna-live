@@ -1,11 +1,13 @@
 //! The sound files of the timelines and the music player, looked for on a thread of their own: a slow disk (a network folder,
 //! a drive waking up) never holds up the desk's commands. The desk says where to look (`SongSearch`, taken without the disk);
-//! the thread looks, the newest search only, and hands what it found to `Songs`.
+//! the thread looks, the newest search only, and hands what it found to `Songs`. While a file is not found, it looks again now and
+//! then: a disk may be mounted later.
 
 use std::collections::BTreeSet;
 use std::path::PathBuf;
-use std::sync::mpsc::{channel, Sender};
+use std::sync::mpsc::{channel, RecvTimeoutError, Sender};
 use std::sync::Arc;
+use std::time::Duration;
 
 use laterna_core::api::command::SceneId;
 use laterna_core::api::song_view::SongOwner;
@@ -13,6 +15,9 @@ use laterna_core::ports::TimelineStore;
 use laterna_core::show::state::{linked_file, SongFolders, MUSIC_FOLDER};
 
 use crate::show::songs::{SongPlace, Songs};
+
+/// While a file is not found, it is looked for again after this long.
+pub(super) const LOOK_AGAIN: Duration = Duration::from_secs(5);
 
 /// Where the sound files are looked for.
 pub(super) struct SongSearch {
@@ -67,15 +72,32 @@ pub(super) struct SongFinder {
 }
 
 impl SongFinder {
-    pub(super) fn start(store: Arc<dyn TimelineStore>, songs: Arc<Songs>) -> SongFinder {
+    /// `again`: how long after a search that did not find every file it looks again.
+    pub(super) fn start(store: Arc<dyn TimelineStore>, songs: Arc<Songs>, again: Duration) -> SongFinder {
         let (searches, inbox) = channel::<SongSearch>();
         let looks = move || {
-            while let Ok(mut search) = inbox.recv() {
+            let mut not_all_found: Option<SongSearch> = None;
+            loop {
+                let asked = match &not_all_found {
+                    Some(_) => inbox.recv_timeout(again),
+                    None => inbox.recv().map_err(|_| RecvTimeoutError::Disconnected),
+                };
+                let mut search = match asked {
+                    Ok(search) => search,
+                    Err(RecvTimeoutError::Timeout) => match not_all_found.take() {
+                        Some(search) => search,
+                        None => continue,
+                    },
+                    Err(RecvTimeoutError::Disconnected) => return,
+                };
                 // (what was asked meanwhile is newer: the older ones are not worth the disk)
                 while let Ok(newer) = inbox.try_recv() {
                     search = newer;
                 }
-                songs.set_files(search.places(&*store));
+                let places = search.places(&*store);
+                let missing = places.iter().any(|(_, places)| places.iter().any(|place| place.path.is_none()));
+                songs.set_files(places);
+                not_all_found = missing.then_some(search);
             }
         };
         if let Err(e) = std::thread::Builder::new().name("song finder".into()).spawn(looks) {
@@ -93,7 +115,10 @@ impl SongFinder {
 #[cfg(test)]
 mod tests {
     use std::path::Path;
+    use std::sync::atomic::{AtomicUsize, Ordering};
     use std::sync::mpsc::Receiver;
+
+    use laterna_core::api::song_view::SongFileState;
     use std::time::{Duration, Instant};
 
     use laterna_core::show::timeline::Timeline;
@@ -132,7 +157,7 @@ mod tests {
     fn a_slow_disk_holds_up_nobody() {
         let (go, waits) = channel();
         let songs = Arc::new(Songs::default());
-        let finder = SongFinder::start(Arc::new(SlowDisk { go: Mutex::new(waits) }), songs.clone());
+        let finder = SongFinder::start(Arc::new(SlowDisk { go: Mutex::new(waits) }), songs.clone(), LOOK_AGAIN);
         let asked = Instant::now();
         finder.find(search(&["a.mp3"]));
         finder.find(search(&["b.mp3"]));
@@ -145,6 +170,38 @@ mod tests {
         }
         while names() != ["c.mp3"] {
             assert!(Instant::now() < end, "found: {:?}", names());
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+
+    /// A disk that has the files only from the second look on.
+    struct LateDisk(AtomicUsize);
+
+    impl TimelineStore for LateDisk {
+        fn load(&self, _: &Path) -> Result<Timeline, String> {
+            Ok(Timeline::default())
+        }
+        fn create(&self, _: &Path) -> Result<(), String> {
+            Ok(())
+        }
+        fn save(&self, _: &Path, _: &Timeline) {}
+        fn songs(&self, _: &Path) -> Vec<PathBuf> {
+            vec![]
+        }
+        fn linked_song(&self, folder: &Path, below: &str) -> Option<PathBuf> {
+            (self.0.fetch_add(1, Ordering::Relaxed) > 0).then(|| folder.join(below))
+        }
+    }
+
+    /// A file not found is looked for again: a disk mounted after the start is noticed.
+    #[test]
+    fn a_file_not_found_is_looked_for_again() {
+        let songs = Arc::new(Songs::default());
+        let finder = SongFinder::start(Arc::new(LateDisk(AtomicUsize::new(0))), songs.clone(), Duration::from_millis(20));
+        finder.find(search(&["a.mp3"]));
+        let end = Instant::now() + Duration::from_secs(10);
+        while songs.view().first().is_none_or(|song| song.state != SongFileState::Waiting) {
+            assert!(Instant::now() < end, "not found again: {:?}", songs.view().first().map(|song| song.state.clone()));
             std::thread::sleep(Duration::from_millis(5));
         }
     }

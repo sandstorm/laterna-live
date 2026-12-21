@@ -3,6 +3,7 @@
 //! one after it, of the music player what it plays and the next one. A song is read in one step and heard and measured in two
 //! more: between them, a song wanted now goes first.
 
+use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -17,6 +18,8 @@ use super::songs::{SongFile, SongKey};
 
 /// Between two looks at what is to be done.
 const IDLE: Duration = Duration::from_millis(100);
+/// A wanted song that could not be read is tried again after this long (a disk mounted later, a network folder back).
+const TRY_AGAIN: Duration = Duration::from_secs(5);
 /// After a song that is not needed soon, it rests this many times as long as that one took: a folder of hundreds is read beside a
 /// show that needs the computer.
 const REST: u32 = 3;
@@ -27,6 +30,9 @@ pub(crate) struct Loader {
     net: Option<Net>,
     /// the song read last, while it is heard and measured
     measuring: Option<Measuring>,
+    /// when each song that could not be read was tried last
+    failed_at: BTreeMap<SongKey, Instant>,
+    try_again: Duration,
 }
 
 /// A song read, and what is still to be known of it.
@@ -40,7 +46,7 @@ struct Measuring {
 
 impl Loader {
     pub(crate) fn new(show: Show) -> Loader {
-        Loader { show, net: None, measuring: None }
+        Loader { show, net: None, measuring: None, failed_at: BTreeMap::new(), try_again: TRY_AGAIN }
     }
 
     pub(crate) fn run(&mut self, stop: &AtomicBool) {
@@ -72,7 +78,7 @@ impl Loader {
         self.let_go(&wanted);
         let files = self.show.songs.files();
         let in_wanted = || wanted.iter().filter_map(|key| files.get_key_value(key));
-        if let Some((key, file)) = in_wanted().find(|(_, file)| file.sound.is_none() && !file.failed()) {
+        if let Some((key, file)) = in_wanted().find(|(key, file)| file.sound.is_none() && (!file.failed() || self.may_try_again(key, file))) {
             self.read(key, file, true);
             return true;
         }
@@ -96,15 +102,32 @@ impl Loader {
         let sound = match SoundFile::read(&file.path) {
             Ok(sound) => Arc::new(sound),
             Err(e) => {
-                log::warn!("song {}: {}", file.path.display(), e);
+                if self.failed_at.insert(key.clone(), Instant::now()).is_none() {
+                    log::warn!("song {}: {}", file.path.display(), e);
+                }
                 return songs.change(key, file, |file| file.state = SongFileState::Failed(e));
             }
         };
+        if self.failed_at.remove(key).is_some() {
+            log::info!("song {}: read", file.path.display());
+        }
+        let measured = file.facts().is_some();
         // (it can play before the rest is known)
-        songs.change(key, file, |file| file.sound = keep.then(|| sound.clone()));
-        if file.state == SongFileState::Waiting {
+        songs.change(key, file, |file| {
+            file.sound = keep.then(|| sound.clone());
+            if !measured {
+                file.state = SongFileState::Waiting;
+            }
+        });
+        if !measured {
             self.measuring = Some(Measuring { key: key.clone(), file: file.clone(), sound, heard: false });
         }
+    }
+
+    /// A song that could not be read, tried again: one that was found, and not just now.
+    fn may_try_again(&self, key: &SongKey, file: &SongFile) -> bool {
+        let found = !file.path.as_os_str().is_empty();
+        found && self.failed_at.get(key).is_none_or(|at| at.elapsed() >= self.try_again)
     }
 
     /// The next part of what is to be known of a song read: its levels, loudness and peaks, then its tempo.
@@ -243,5 +266,28 @@ mod tests {
         while loader.step() {}
         assert!(matches!(state("tone.flac").state, SongFileState::Ready(SongFacts { tempo: SongTempo::None, .. })));
         assert!(matches!(state("tone.mp3").state, SongFileState::Ready(_)));
+    }
+
+    /// A wanted song that could not be read is tried again (its disk may be back), not at once.
+    #[test]
+    fn a_song_that_could_not_be_read_is_tried_again() {
+        let folder = std::env::temp_dir().join(format!("laterna-loader-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        let show = timeline_show();
+        let scene = SceneId::from("video/02-timeline");
+        show.songs.set_files([(SongOwner::Timeline(scene.clone()), SongPlace::beside(folder.join("tone.flac")).into_iter().collect())]);
+        let timeline = Arc::new(Timeline::from_json(&json!({"version": 1, "songs": [{"id": 1, "file": "tone.flac", "start": 0, "length": 0.5, "grid": {"bpm": 120.0, "first": 0.0}}]})).unwrap());
+        show.timelines.set([(scene.clone(), LiveTimeline { timeline, transport: Transport::Stopped(0.0) })].into());
+        let state = || show.songs.files()[&(SongOwner::Timeline(scene.clone()), "tone.flac".to_string())].state.clone();
+        let mut loader = Loader::new(show.clone());
+        assert!(loader.step());
+        assert!(matches!(state(), SongFileState::Failed(_)));
+        assert!(!loader.step(), "not at once");
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::copy(Path::new(env!("CARGO_MANIFEST_DIR")).join("../laterna-base-media/src/audio/testdata/tone.flac"), folder.join("tone.flac")).unwrap();
+        loader.try_again = Duration::ZERO;
+        while loader.step() {}
+        assert!(matches!(state(), SongFileState::Ready(_)), "{:?}", state());
+        let _ = std::fs::remove_dir_all(&folder);
     }
 }
