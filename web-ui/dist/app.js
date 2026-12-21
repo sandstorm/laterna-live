@@ -2524,7 +2524,9 @@ var LiveScreen = class {
     const head2 = item.querySelector("[data-desk-head]");
     if (!head2) return controls + DESK_FRAME;
     const isBeside = head2.getBoundingClientRect().left >= box.getBoundingClientRect().right;
-    return (isBeside ? Math.max(head2.offsetHeight, controls) : head2.offsetHeight + controls) + DESK_FRAME;
+    const optional = [...head2.querySelectorAll("[data-desk-optional]")].reduce((sum, part) => sum + part.offsetHeight, 0);
+    const needed = head2.offsetHeight - optional;
+    return (isBeside ? Math.max(needed, controls) : needed + controls) + DESK_FRAME;
   }
 };
 function clampRows(rows) {
@@ -7657,7 +7659,8 @@ var StripHead = class {
   #presets = html2`<div class="strip-head__presets"></div>`;
   #line = html2`<div class="strip-head__line"></div>`;
   #panel = html2`<div class="strip-head__panel"></div>`;
-  #others = html2`<div class="controls strip-head__others"></div>`;
+  // (data-desk-optional: the window does not leave room for them, they scroll)
+  #others = html2`<div class="controls strip-head__others" data-desk-optional></div>`;
   // (data-desk-head: the window leaves room for it)
   element = html2`<div class="strip-head" data-desk-head>${this.#presets}${this.#line}${this.#panel}${this.#others}</div>`;
   #slots = [];

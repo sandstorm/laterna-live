@@ -121,6 +121,13 @@ fn mes_share_a_source() {
     a.send(Cmd::Me(MeCommand::Dsk { dsk: DskId(1), command: DskCommand::Arm { scene: scene(key), armed: false } }));
     std::thread::sleep(Duration::from_millis(100));
     assert!(!view(&a)[1].tie);
+    // armed again once its fresh copy waits: it starts over in preview (a video that played once plays again)
+    std::thread::sleep(Duration::from_millis(1200));
+    a.send(Cmd::Me(MeCommand::Dsk { dsk: DskId(1), command: DskCommand::Arm { scene: scene(key), armed: true } }));
+    std::thread::sleep(Duration::from_millis(100));
+    assert!(view(&a)[1].tie && log_lines().contains("KEY 2: ") && log_lines().contains("starts over in preview"), "{}", log_lines());
+    a.send(Cmd::Me(MeCommand::Dsk { dsk: DskId(1), command: DskCommand::Arm { scene: scene(key), armed: false } }));
+    std::thread::sleep(Duration::from_millis(100));
     // restart on take on preview: cued, it runs there; its fresh copy loads meanwhile and goes on air at the CUT
     a.send(Cmd::Me(MeCommand::Cue { scene: scene(key) }));
     std::thread::sleep(Duration::from_millis(1200));

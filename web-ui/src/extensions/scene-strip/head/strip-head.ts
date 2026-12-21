@@ -16,7 +16,8 @@ export class StripHead {
   readonly #presets = html`<div class="strip-head__presets"></div>`;
   readonly #line = html`<div class="strip-head__line"></div>`;
   readonly #panel = html`<div class="strip-head__panel"></div>`;
-  readonly #others = html`<div class="controls strip-head__others"></div>`;
+  // (data-desk-optional: the window does not leave room for them, they scroll)
+  readonly #others = html`<div class="controls strip-head__others" data-desk-optional></div>`;
   // (data-desk-head: the window leaves room for it)
   readonly element = html`<div class="strip-head" data-desk-head>${this.#presets}${this.#line}${this.#panel}${this.#others}</div>`;
   #slots: HTMLElement[] = [];

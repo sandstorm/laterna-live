@@ -62,6 +62,19 @@ impl Dsk {
         }
     }
 
+    /// Armed while off air: a source that restarts on take starts over now, as its fresh copy, so that preview shows it from its
+    /// beginning (a video that played once plays again). Another fresh copy then loads for the take. True: it started over.
+    fn start_over(&mut self) -> bool {
+        let Some(name) = self.src.as_ref().map(|source| source.name.clone()) else { return false };
+        let Taken::Ready(fresh) = self.restart_copy.take(&name) else { return false };
+        if fresh.held() {
+            fresh.start();
+        }
+        self.src = Some(fresh);
+        self.air_var = false;
+        true
+    }
+
     /// Going on air: a source that restarts on take as its fresh copy, starting now, its `onAir` 1.
     fn start(&mut self) {
         if let Some(name) = self.src.as_ref().map(|source| source.name.clone()) {
@@ -91,7 +104,11 @@ impl Me {
                 let Some(index) = self.scene(&scene) else { return };
                 let name = self.show.scenes[index].id.clone();
                 if self.loading_for_dsk(k, &name) || runs(&self.dsks[k].src, &name) {
-                    self.dsks[k].state.set_tie(armed);
+                    let key = &mut self.dsks[k];
+                    if armed && !key.state.tie() && !key.state.shows() && key.start_over() {
+                        log::info!("{}: KEY {}: {} starts over in preview", self.name, k + 1, name);
+                    }
+                    key.state.set_tie(armed);
                 } else {
                     // a new copy of the key's crashed scene comes where the old one is: armed or not as before
                     let again = self.dsks[k].src.as_ref().is_some_and(|source| source.name == name);

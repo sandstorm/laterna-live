@@ -77,7 +77,10 @@ export class LiveScreen {
     const head = item!.querySelector<HTMLElement>("[data-desk-head]");
     if (!head) return controls + DESK_FRAME;
     const isBeside = head.getBoundingClientRect().left >= box.getBoundingClientRect().right;
-    return (isBeside ? Math.max(head.offsetHeight, controls) : head.offsetHeight + controls) + DESK_FRAME;
+    // (what the head marks `data-desk-optional` scrolls with the desk: it does not take room from the grid)
+    const optional = [...head.querySelectorAll<HTMLElement>("[data-desk-optional]")].reduce((sum, part) => sum + part.offsetHeight, 0);
+    const needed = head.offsetHeight - optional;
+    return (isBeside ? Math.max(needed, controls) : needed + controls) + DESK_FRAME;
   }
 }
 
