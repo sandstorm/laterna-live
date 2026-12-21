@@ -1,0 +1,41 @@
+/* over the whole width: the page has a margin */
+.setup-bar {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin: 0 -10px;
+  padding: 12px 16px;
+  background: #0c0c0c;
+  border-top: 1px solid var(--line);
+}
+
+.setup-bar__message {
+  flex: 1;
+  font-size: 14px;
+}
+
+/* (what waits for Apply has the room) */
+.setup-bar__message:empty:not(:nth-last-child(2)) {
+  display: none;
+}
+
+.setup-bar__button {
+  padding: 12px 18px;
+  font-weight: 700;
+}
+
+.setup-bar__button--on {
+  background: var(--here);
+  color: #fff;
+  box-shadow: var(--tab);
+}
+
+.setup-bar__undo {
+  background: var(--light);
+  color: #000;
+}
+
+.setup-bar__undo:disabled {
+  background: var(--btn);
+  color: var(--dim);
+}

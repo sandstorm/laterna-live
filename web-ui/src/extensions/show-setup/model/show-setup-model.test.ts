@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { FoundShowView, ShowSetup } from "../../../generated/index.ts";
 import { testMe, testState } from "../../../testing/testing.ts";
-import { openInterruption, removeInterruption } from "./interruptions.ts";
+import { openInterruption } from "./interruptions.ts";
 import { ShowSetupModel, type ShowSetupServer } from "./show-setup-model.ts";
 
 const party: FoundShowView = { name: "party", folder: "/shows/party", mes: ["LED", "KEY"], scenes: 1 };
@@ -45,16 +45,5 @@ describe("what is asked before", () => {
     const { question, onAir, effects } = openInterruption(show, "gig", party);
     expect([question, onAir]).toEqual(["Open party instead of gig?", ["STAGE"]]);
     expect(effects[1]).toContain("2 MEs (LED, KEY) and 1 scene.");
-  });
-
-  it("names the scenes on air when their folder goes", () => {
-    const show = state();
-    const folder = { name: "g", folder: "g", scenes: 8 };
-    expect(removeInterruption(show, folder).effects).toContain("STAGE shows s0: on air until something else is taken, then it is gone.");
-    show.live.mes[0] = testMe("STAGE", { program: null });
-    expect(removeInterruption(show, folder).onAir).toEqual([]);
-    show.live.mes[0].dsks[0] = { ...show.live.mes[0].dsks[0], source: "g/s3", onAir: true };
-    expect(removeInterruption(show, folder).onAir).toEqual(["STAGE"]);
-    expect(removeInterruption(show, { name: "other", folder: "other", scenes: 1 }).onAir).toEqual([]);
   });
 });

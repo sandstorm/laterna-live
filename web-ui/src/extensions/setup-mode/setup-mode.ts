@@ -6,26 +6,24 @@ import "./setup-mode.css";
 
 /**
  * Setup mode, one for the show and all its devices. Off (the start): Routing and the other screens of the installation are
- * only looked at, under a switch that lights up when somebody presses something there. On: they can be changed, and every
- * screen says so in the top bar; a tap there ends it.
+ * only looked at. The switch for it is in the top bar, on those screens, and on every screen as long as it is on; it lights up when
+ * somebody presses something locked.
  */
 export const setupMode: Extension = {
   id: "setup-mode",
   activate({ show, window, subscriptions }) {
     const set = (mode: ShowMode) => show.change(MODE, mode, { do: "setMode", mode });
-    const sign = html`<button class="setup-sign" title="outputs and settings can be changed: tap to lock them for the show" onclick=${() => set("show")}>SETUP MODE <b class="setup-sign__end">end</b></button>`;
     const lock = lockSwitch((open) => set(open ? "setup" : "show"));
-    window.setLockNote(html`<div class="setup-note">${lock.element}</div>`);
     let drawn: ShowMode | null = null;
     const draw = () => {
       const { mode } = show.state.show;
+      lock.element.hidden = mode !== "setup" && !window.needsSetup;
       if (mode === drawn) return;
       drawn = mode;
-      sign.hidden = mode !== "setup";
       lock.show(mode === "setup");
       window.lockScreens(mode !== "setup");
     };
-    subscriptions.push(window.addTo("topbar", sign, 90), window.onDidPressLocked(lock.lightUp), show.onDidChange(["show"], draw));
+    subscriptions.push(window.addTo("topbar", lock.element, 95), window.onDidPressLocked(lock.lightUp), window.onDidChangeScreen(draw), show.onDidChange(["show"], draw));
     draw();
   },
 };

@@ -2613,8 +2613,7 @@ var AppWindow = class {
   #ofShow = html2`<section class="window__show"></section>`;
   #topbar;
   #body = html2`<main class="window__screens"></main>`;
-  /** Over the screens that need setup: whether they are locked, and the switch for it. */
-  #lock = html2`<div class="window__lock" hidden></div>`;
+  #setupBar = html2`<div class="window__setup-bar" hidden></div>`;
   #lockedPressed = new EventEmitter();
   #isLocked = false;
   #message = html2`<div class="window__message" role="status"></div>`;
@@ -2625,9 +2624,9 @@ var AppWindow = class {
   constructor(root, screen) {
     this.#screen = screen;
     this.#sign = html2`<button class="topbar__sign opens" aria-label="menu" title="editor, times, windows, log" onclick=${() => this.openMenu()}>${LOGO()}</button>`;
-    this.#topbar = html2`<header class="topbar">${this.#sign}${this.#tabs.top}</header>`;
+    this.#topbar = html2`<header class="topbar">${this.#sign}${this.#tabs.top}<span class="topbar__space" data-order="80"></span></header>`;
     this.#body.addEventListener("click", ({ target }) => this.#pressed(target));
-    root.replaceChildren(this.#topbar, this.#tabs.ofGroup, this.#lock, this.#body, this.#message, this.#offline);
+    root.replaceChildren(this.#topbar, this.#tabs.ofGroup, this.#body, this.#setupBar, this.#message, this.#offline);
     this.registerScreen({ id: LIVE, title: "Live", order: 0, element: this.#live.element, takesShowKeys: true });
     this.registerScreen({ id: SHOW, title: "Show", group: SETUP, needsSetup: true, hint: "frame rate, folders of scenes, another show, a tablet", order: 30, element: this.#ofShow });
     document.addEventListener("focusout", () => scrollTo(0, 0));
@@ -2638,6 +2637,10 @@ var AppWindow = class {
   /** Whether the keys that play the show mean that on the screen shown now. */
   get takesShowKeys() {
     return this.#screens.get(this.#screen)?.takesShowKeys ?? false;
+  }
+  /** Whether the screen shown now changes the installation. */
+  get needsSetup() {
+    return this.#screens.get(this.#screen)?.needsSetup ?? false;
   }
   /** After another screen is shown. */
   onDidChangeScreen = this.#screenChanged.event;
@@ -2662,10 +2665,6 @@ var AppWindow = class {
     this.closeFlyout();
     this.#drawScreens();
     this.#screenChanged.fire(id);
-  }
-  /** Over every screen that needs setup, locked or not. */
-  setLockNote(note) {
-    this.#lock.replaceChildren(note);
   }
   /** The screens that need setup can be looked at only, or are open. */
   lockScreens(locked) {
@@ -2715,18 +2714,20 @@ var AppWindow = class {
   #areaElement(area) {
     if (area === "topbar") return this.#topbar;
     if (area === "show") return this.#ofShow;
+    if (area === "setupbar") return this.#setupBar;
     return area === "menu" ? this.#menu : this.#live[area];
   }
   #pressed(target) {
     const screen = this.#screens.get(this.#screen);
-    if (this.#isLocked && screen?.needsSetup && target === screen.element) this.#lockedPressed.fire();
+    if (this.#isLocked && this.needsSetup && target === screen?.element) this.#lockedPressed.fire();
   }
   #drawScreens() {
     for (const [id, screen] of this.#screens) {
       screen.element.hidden = id !== this.#screen;
       if (screen.needsSetup) for (const part of screen.element.children) part.inert = this.#isLocked && !part.hasAttribute("data-always-open");
     }
-    this.#lock.hidden = !this.#screens.get(this.#screen)?.needsSetup;
+    this.#setupBar.hidden = !this.needsSetup;
+    this.#setupBar.inert = this.#isLocked;
     this.#tabs.show(this.#screen);
   }
 };
@@ -4528,6 +4529,33 @@ var mes = {
   }
 };
 
+// src/hosts/dialog/dialog.ts
+function openDialog(host, content, name = "") {
+  const dialog = html2`<dialog class=${`dialog ${name}`.trim()}>${content}</dialog>`;
+  dialog.addEventListener("close", () => dialog.remove());
+  host.append(dialog);
+  dialog.showModal();
+  return dialog;
+}
+function confirmInterruption(host, { question, effects, onAir, confirm }) {
+  return new Promise((answer) => {
+    const yes = () => {
+      answer(true);
+      dialog.close();
+    };
+    const dialog = openDialog(host, html2`<div>
+      <h3 class="dialog__title">${question}</h3>
+      ${onAir.length ? html2`<p class="dialog__on-air">ON AIR NOW: ${onAir.join(", ")}</p>` : null}
+      <ul class="dialog__effects">${effects.map((effect) => html2`<li class="dialog__effect">${effect}</li>`)}</ul>
+      <div class="dialog__buttons">
+        <button class="dialog__button" autofocus onclick=${() => dialog.close()}>Cancel</button>
+        <button class="dialog__button dialog__button--go" onclick=${yes}>${confirm}</button>
+      </div>
+    </div>`);
+    dialog.addEventListener("close", () => answer(false));
+  });
+}
+
 // src/extensions/routing/model/outputs/decklink.ts
 var SIGNALS = {
   fill: "Fill (picture)",
@@ -4749,6 +4777,125 @@ function signalOf({ decklink }) {
   return `${mode} ${signal}`;
 }
 
+// src/extensions/routing/model/plan/drastic.ts
+function livePart(applied2, wanted) {
+  const routes = wanted.routes.flatMap((route) => livePartOf(findOutput(applied2, outputKey(route)), route));
+  const stillUsed = applied2.routes.filter((route) => connector(route) !== null && !findOutput(wanted, outputKey(route)));
+  return { routes: [...routes, ...stillUsed], frameRate: applied2.frameRate };
+}
+function livePartOf(was, route) {
+  if (connector(route) !== (was ? connector(was) : null)) return was ? [{ ...route, decklink: was.decklink, open: was.open }] : [];
+  return [was && movesFullScreen(was, route) ? { ...route, window: { ...route.window, display: was.window.display } } : route];
+}
+function connector({ decklink, open: open2 }) {
+  return open2 && decklink !== void 0 ? decklink : null;
+}
+function movesFullScreen(was, route) {
+  const [from2, to] = [filledDisplay(was), filledDisplay(route)];
+  return !!was.open && !!route.open && from2 !== null && to !== null && from2 !== to;
+}
+
+// src/extensions/routing/model/mes/me-edits.ts
+var USUAL_DSKS = 2;
+function currentMes(info) {
+  return info.mes.map(({ name, size }) => {
+    const configured = info.show?.mes.find((me) => me.name === name);
+    return { was: name, name, width: size[0], height: size[1], dsks: configured?.dsks ?? null, frameRate: configured?.frameRate ?? null };
+  });
+}
+function newMe(mes2) {
+  return { was: null, name: `ME ${mes2.length + 1}`, width: 1920, height: 1080, dsks: null, frameRate: null };
+}
+function meChanges(was, edited, showRate) {
+  const size = ({ width, height }) => `${width ?? "?"}×${height ?? "?"}`;
+  const rate = ({ frameRate: frameRate2 }) => frameRate2 === null ? `the show's ${showRate} fps` : `${frameRate2} fps`;
+  const keys4 = ({ dsks: dsks2 }) => `${dsks2 ?? USUAL_DSKS} DSKs`;
+  const sides = [(me) => me.name, size, keys4, rate].map((words) => [words(was), words(edited)]);
+  return sides.filter(([before, after]) => before !== after).map(([before, after]) => `${before} → ${after}`);
+}
+
+// src/extensions/routing/model/mes/interruption.ts
+function applyInterruption({ info, applied: applied2, onAir }, wanted) {
+  const changes = changesOf(livePart(applied2, wanted), wanted, info).map((change) => `${change}.`);
+  if (!info.saves) return { question: "Apply this while the show runs?", effects: [...changes, "The outputs that change are black for a moment."], onAir, confirm: "apply" };
+  return {
+    question: "Apply this and start the show again?",
+    effects: [
+      ...changes,
+      "Everything is closed in order and opened anew: every output of every ME is black for some seconds, and this page waits for it.",
+      "Program and preview come back, all DSKs start off.",
+      "If the show does not start so, it goes back to how it is now."
+    ],
+    onAir,
+    confirm: "apply and restart"
+  };
+}
+function offAirInterruption({ info, applied: applied2, onAir }, wanted) {
+  const next = livePart(applied2, wanted);
+  const stops = (route) => {
+    const then = findOutput(next, outputKey(route));
+    return !then?.open || filledDisplay(route) !== null && filledDisplay(then) === null;
+  };
+  const lost = applied2.routes.filter((route) => route.open && onAir.includes(route.me) && stops(route));
+  if (!lost.length) return null;
+  const names = list(lost.map((route) => titleOf(route, info).name));
+  return {
+    question: `Take ${names} off air?`,
+    effects: lost.map((route) => `${titleOf(route, info).name} (${titleOf(route, info).what}) no longer shows ${sourceName(route)}.`),
+    onAir: onAir.filter((me) => lost.some((route) => route.me === me)),
+    confirm: "take it off air"
+  };
+}
+function mesInterruption(situation, before, after) {
+  if (before.length !== after.length) return processRestart(situation, before, after);
+  const changed = after.flatMap((me) => {
+    const was = before.find(({ name }) => name === me.was);
+    const changes = meChanges(was, me, situation.applied.frameRate);
+    return changes.length ? [{ name: was.name, changes }] : [];
+  });
+  if (!changed.length) return null;
+  const names = changed.map(({ name }) => name);
+  const others2 = before.map(({ name }) => name).filter((name) => !names.includes(name));
+  return {
+    question: `Restart ${list(names)} with the new settings?`,
+    effects: [
+      ...changed.map(({ name, changes }) => `${name}: ${changes.join(", ")}.`),
+      ...names.map((name) => `${name} stops and starts again: ${blackOutputs(situation, name)}. Program and preview come back, its DSKs start off.`),
+      ...others2.length ? [`${list(others2)}: not touched.`] : []
+    ],
+    onAir: situation.onAir.filter((me) => names.includes(me)),
+    confirm: `restart ${list(names)}`
+  };
+}
+function processRestart({ info, applied: applied2, onAir }, before, after) {
+  const added = after.filter(({ was }) => was === null).map(({ name }) => name);
+  const removed = before.map(({ name }) => name).filter((name) => !after.some(({ was }) => was === name));
+  const lost = applied2.routes.filter(({ me }) => removed.includes(me)).map((route) => titleOf(route, info).name);
+  return {
+    question: added.length ? `Add ${list(added)} and restart the switcher?` : `Remove ${list(removed)} and restart the switcher?`,
+    effects: [
+      ...lost.length ? [`Goes with ${list(removed)}: ${lost.join(", ")}.`] : [],
+      "The whole switcher starts again: every output of every ME is black for some seconds, and this page waits for it.",
+      "Program and preview come back, all DSKs start off."
+    ],
+    onAir,
+    confirm: `${added.length ? "add" : "remove"} and restart`
+  };
+}
+function blackOutputs({ info, applied: applied2 }, me) {
+  const outputs = applied2.routes.filter((route) => route.me === me && route.open).map((route) => titleOf(route, info).name);
+  return outputs.length ? `black for a moment on ${outputs.join(", ")}` : "it has no output that is on";
+}
+function list(names) {
+  return names.length < 2 ? names.join() : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+}
+
+// src/extensions/routing/model/mes/on-air.ts
+function onAirMes(mes2, { routes }) {
+  const hasPicture = (me) => (me.program !== null || me.dsks.some(({ onAir }) => onAir)) && !me.fadeToBlack?.on;
+  return mes2.filter((me) => hasPicture(me) && routes.some((route) => route.me === me.name && route.open)).map(({ name }) => name);
+}
+
 // src/extensions/routing/model/plan/applied.ts
 function appliedPlan(info) {
   return { routes: info.routes.map(asShown), frameRate: info.frameRate };
@@ -4771,24 +4918,6 @@ function followRoute(planned, was, now) {
   const settings3 = Object.keys({ ...was, ...planned });
   const changed = settings3.filter((setting) => !sameJson(planned[setting], was[setting]));
   return { ...now, ...Object.fromEntries(changed.map((setting) => [setting, planned[setting]])) };
-}
-
-// src/extensions/routing/model/plan/drastic.ts
-function livePart(applied2, wanted) {
-  const routes = wanted.routes.flatMap((route) => livePartOf(findOutput(applied2, outputKey(route)), route));
-  const stillUsed = applied2.routes.filter((route) => connector(route) !== null && !findOutput(wanted, outputKey(route)));
-  return { routes: [...routes, ...stillUsed], frameRate: applied2.frameRate };
-}
-function livePartOf(was, route) {
-  if (connector(route) !== (was ? connector(was) : null)) return was ? [{ ...route, decklink: was.decklink, open: was.open }] : [];
-  return [was && movesFullScreen(was, route) ? { ...route, window: { ...route.window, display: was.window.display } } : route];
-}
-function connector({ decklink, open: open2 }) {
-  return open2 && decklink !== void 0 ? decklink : null;
-}
-function movesFullScreen(was, route) {
-  const [from2, to] = [filledDisplay(was), filledDisplay(route)];
-  return !!was.open && !!route.open && from2 !== null && to !== null && from2 !== to;
 }
 
 // src/extensions/routing/model/adjustment-sender.ts
@@ -5104,18 +5233,196 @@ var RoutingModel = class {
   }
 };
 
-// src/extensions/routing/apply-bar/apply-bar.ts
-function applyBar(model, changes) {
-  const { waiting } = model;
-  if (!waiting.length) return [];
-  return [
-    html2`<div class="apply-bar">
-    <span class="apply-bar__changes"><b>Not applied yet:</b> ${waiting.join(" · ")}</span>
-    <button class="apply-bar__button" onclick=${() => model.discard()}>Discard</button>
-    <button class="apply-bar__button apply-bar__button--apply" title="the show starts again; asks first" onclick=${() => void changes.apply()}>Apply…</button>
-  </div>`
-  ];
+// src/extensions/routing/dialogs/me-settings.ts
+var SIZES = [
+  [1920, 1080],
+  [3840, 2160],
+  [1280, 720],
+  [1080, 1920]
+];
+var MeSettings = class {
+  #context;
+  #error = html2`<div class="dialog__error"></div>`;
+  constructor(context) {
+    this.#context = context;
+  }
+  /** For the ME called `name`; null: for a new one. */
+  open(host, name) {
+    const { mes: mes2 } = this.#context;
+    const now = mes2.find((me) => me.name === name) ?? newMe(mes2);
+    const others2 = mes2.filter((me) => me !== now);
+    const save = (event) => {
+      event.preventDefault();
+      const edited = editedMe(form.elements, now);
+      void this.#save(dialog, name === null ? [...mes2, edited] : mes2.map((me) => me === now ? edited : me));
+    };
+    const remove = html2`<button type="button" class="dialog__button me-settings__remove" onclick=${() => void this.#save(dialog, others2)}>remove ME</button>`;
+    const form = html2`<form onsubmit=${save}>
+      <h3 class="dialog__title">${name === null ? "New ME" : `Settings of ${name}`}</h3>
+      ${this.#fields(now)}
+      <p class="me-settings__note">An ME whose settings change starts again: its outputs are black for a moment. Adding or removing an ME restarts
+        the switcher: every output is black for some seconds. Program and preview come back, DSKs start off.</p>
+      ${this.#error}
+      <div class="dialog__buttons me-settings__buttons">
+        ${name !== null && others2.length ? remove : null}
+        <button type="button" class="dialog__button" onclick=${() => dialog.close()}>cancel</button>
+        <button type="submit" class="dialog__button dialog__button--go">save</button>
+      </div>
+    </form>`;
+    const dialog = openDialog(host, form, "me-settings");
+  }
+  #fields(now) {
+    const number2 = (name, value, placeholder = null) => html2`<input class="me-settings__input" name=${name} type="number" step="any" inputmode="decimal" placeholder=${placeholder} value=${value ?? ""}>`;
+    const field = (label, input) => html2`<label class="me-settings__field">${label}${input}</label>`;
+    const setSize = (event, [width, height]) => {
+      const { elements } = event.currentTarget.form;
+      elements.width.value = String(width);
+      elements.height.value = String(height);
+    };
+    return [
+      field("Name", html2`<input class="me-settings__input" name="name" maxlength="24" value=${now.name}>`),
+      field("Width", number2("width", now.width)),
+      field("Height", number2("height", now.height)),
+      html2`<div class="me-settings__sizes">${SIZES.map((size) => html2`<button type="button" class="me-settings__size" onclick=${(event) => setSize(event, size)}>${size[0]}×${size[1]}</button>`)}</div>`,
+      field("DSKs", number2("dsks", now.dsks ?? USUAL_DSKS)),
+      field("Frames per second", number2("frameRate", now.frameRate, `show: ${this.#context.showRate}`))
+    ];
+  }
+  /** Closes when it is done; the buttons wait for the answer. */
+  async #save(dialog, mes2) {
+    const buttons2 = dialog.querySelectorAll("button");
+    this.#error.textContent = "";
+    for (const button3 of buttons2) button3.disabled = true;
+    const result = await this.#context.save(mes2);
+    for (const button3 of buttons2) button3.disabled = false;
+    if (result === true) dialog.close();
+    else if (typeof result === "string") this.#error.textContent = result;
+  }
+};
+function editedMe(inputs, now) {
+  const dsks2 = numberOf(inputs.dsks);
+  return {
+    was: now.was,
+    name: inputs.name.value.trim(),
+    width: numberOf(inputs.width),
+    height: numberOf(inputs.height),
+    // (what the field showed for an ME without it: still without it)
+    dsks: now.dsks === null && dsks2 === USUAL_DSKS ? null : dsks2,
+    frameRate: numberOf(inputs.frameRate)
+  };
 }
+function numberOf(input) {
+  return input.value === "" ? null : Number(input.value);
+}
+
+// src/extensions/routing/dialogs/crucial-changes.ts
+var LOOK_MS = 700;
+var LONGEST_START_MS = 6e4;
+var CrucialChanges = class {
+  #model;
+  #show;
+  #host;
+  #screen;
+  /** `host`: where the dialogs are put; `screen`: the one shown now; the page opens on it again when a restart loads it anew. */
+  constructor(model, show2, { host, screen }) {
+    this.#model = model;
+    this.#show = show2;
+    this.#host = host;
+    this.#screen = screen;
+  }
+  /** What waits is applied, and the show starts again for it. */
+  async apply() {
+    const situation = this.#situation();
+    const { draft } = this.#model;
+    if (!situation || !await confirmInterruption(this.#host, applyInterruption(situation, draft))) return;
+    const { restarts } = await this.#model.apply();
+    if (!restarts) return;
+    await this.#waitForStart(situation.info.run);
+    const { info } = this.#model;
+    if (info && sameJson(appliedPlan(info), situation.applied)) this.#model.say("the show did not start with this change: it is as before again");
+  }
+  async remove(key) {
+    if (await this.#mayBecome(removeOutput(this.#model.draft, key))) this.#model.remove(key);
+  }
+  async switch(key, open2) {
+    if (await this.#mayBecome(changeOutput(this.#model.draft, key, { open: open2 }))) this.#model.switch(key, open2);
+  }
+  /** The window with `key` is like this from now on. */
+  async changeWindow(key, window3) {
+    if (await this.#mayBecome(changeOutput(this.#model.draft, key, { window: window3 }))) this.#model.change(key, { window: window3 });
+    else this.#model.redraw();
+  }
+  /** Back to before the last change. */
+  async undo() {
+    const { undoPlan } = this.#model;
+    if (undoPlan && await this.#mayBecome(undoPlan)) this.#model.undo();
+  }
+  /** The surface of `me` and the sections on it from now on. */
+  async arrange(me, { size, sections }) {
+    const { info } = this.#model;
+    if (!info) return;
+    const mes2 = currentMes(info).map((edit) => edit.name === me ? { ...edit, ...size } : edit);
+    const place2 = async () => {
+      this.#model.setSections(sections);
+      await this.#model.whenSent();
+    };
+    if (sameJson(mes2, currentMes(info))) return place2();
+    const saved = await this.#saveMes(mes2, place2);
+    if (typeof saved === "string") this.#model.say(`the surface stays as large as it was: ${saved}`);
+  }
+  /** The settings of `me`, or of a new one (null). */
+  openMeSettings(me) {
+    const { info, applied: applied2, isSending } = this.#model;
+    if (!info || isSending) return;
+    const settings3 = new MeSettings({ mes: currentMes(info), showRate: applied2.frameRate, save: (mes2) => this.#saveMes(mes2) });
+    settings3.open(this.#host, me?.name ?? null);
+  }
+  /** Closes what is open; it counts as cancelled. */
+  close() {
+    for (const dialog of this.#host.querySelectorAll("dialog")) dialog.close();
+  }
+  /** Asks when that takes something off air. */
+  async #mayBecome(next) {
+    const situation = this.#situation();
+    if (!situation) return false;
+    const interruption = offAirInterruption(situation, next);
+    return !interruption || confirmInterruption(this.#host, interruption);
+  }
+  /** These MEs from now on, after `first`. The answer: done (true), cancelled (false), or why not. */
+  async #saveMes(mes2, first) {
+    const situation = this.#situation();
+    if (!situation) return NOT_REACHABLE;
+    const interruption = mesInterruption(situation, currentMes(situation.info), mes2);
+    if (!interruption) return true;
+    if (!await confirmInterruption(this.#host, interruption)) return false;
+    await first?.();
+    const reply = await postJson("/api/mes", mes2).catch(() => ({ ok: false, error: NOT_REACHABLE }));
+    if (!reply.ok) return reply.error ?? "not saved";
+    void this.#waitForStart(situation.info.run);
+    return true;
+  }
+  #situation() {
+    const { info, applied: applied2 } = this.#model;
+    return info && { info, applied: applied2, onAir: onAirMes(this.#show.state.live.mes, applied2) };
+  }
+  /** Until the show is there with another run than `run`; then the page goes on with that one. */
+  async #waitForStart(run) {
+    const address = location.pathname + location.search;
+    history.replaceState(null, "", `${address}#${this.#screen()}`);
+    const since = Date.now();
+    const isAnother = async () => {
+      const now = await getJson("/api/outputs").catch(() => null);
+      return now !== null && now.run !== run;
+    };
+    while (!await isAnother()) {
+      this.#model.say(Date.now() - since < LONGEST_START_MS ? "the switcher starts again…" : "the switcher does not come back: look at the computer");
+      await new Promise((done) => setTimeout(done, LOOK_MS));
+    }
+    history.replaceState(null, "", address);
+    await this.#model.load();
+    this.#model.say("started again");
+  }
+};
 
 // src/extensions/routing/sources/source-color.ts
 function sourceColor(info, { me, multiview }) {
@@ -5278,25 +5585,6 @@ function deckLinkFacts(model, info, route) {
   return [html2`<div class="output-card__connectors">${connectors}</div>`, ...notes];
 }
 
-// src/extensions/routing/model/mes/me-edits.ts
-var USUAL_DSKS = 2;
-function currentMes(info) {
-  return info.mes.map(({ name, size }) => {
-    const configured = info.show?.mes.find((me) => me.name === name);
-    return { was: name, name, width: size[0], height: size[1], dsks: configured?.dsks ?? null, frameRate: configured?.frameRate ?? null };
-  });
-}
-function newMe(mes2) {
-  return { was: null, name: `ME ${mes2.length + 1}`, width: 1920, height: 1080, dsks: null, frameRate: null };
-}
-function meChanges(was, edited, showRate) {
-  const size = ({ width, height }) => `${width ?? "?"}×${height ?? "?"}`;
-  const rate = ({ frameRate: frameRate2 }) => frameRate2 === null ? `the show's ${showRate} fps` : `${frameRate2} fps`;
-  const keys4 = ({ dsks: dsks2 }) => `${dsks2 ?? USUAL_DSKS} DSKs`;
-  const sides = [(me) => me.name, size, keys4, rate].map((words) => [words(was), words(edited)]);
-  return sides.filter(([before, after]) => before !== after).map(([before, after]) => `${before} → ${after}`);
-}
-
 // src/extensions/routing/sources/sources.ts
 function meCard2({ model, changes }, info, me) {
   return html2`<div class="source-card" style=${{ "--source-color": sourceColor(info, { me: me.name }) }}>
@@ -5450,378 +5738,6 @@ var Board = class {
     return cards;
   }
 };
-
-// src/hosts/dialog/dialog.ts
-function openDialog(host, content, name = "") {
-  const dialog = html2`<dialog class=${`dialog ${name}`.trim()}>${content}</dialog>`;
-  dialog.addEventListener("close", () => dialog.remove());
-  host.append(dialog);
-  dialog.showModal();
-  return dialog;
-}
-function confirmInterruption(host, { question, effects, onAir, confirm }) {
-  return new Promise((answer) => {
-    const yes = () => {
-      answer(true);
-      dialog.close();
-    };
-    const dialog = openDialog(host, html2`<div>
-      <h3 class="dialog__title">${question}</h3>
-      ${onAir.length ? html2`<p class="dialog__on-air">ON AIR NOW: ${onAir.join(", ")}</p>` : null}
-      <ul class="dialog__effects">${effects.map((effect) => html2`<li class="dialog__effect">${effect}</li>`)}</ul>
-      <div class="dialog__buttons">
-        <button class="dialog__button" autofocus onclick=${() => dialog.close()}>Cancel</button>
-        <button class="dialog__button dialog__button--go" onclick=${yes}>${confirm}</button>
-      </div>
-    </div>`);
-    dialog.addEventListener("close", () => answer(false));
-  });
-}
-
-// src/extensions/routing/model/mes/interruption.ts
-function applyInterruption({ info, applied: applied2, onAir }, wanted) {
-  const changes = changesOf(livePart(applied2, wanted), wanted, info).map((change) => `${change}.`);
-  if (!info.saves) return { question: "Apply this while the show runs?", effects: [...changes, "The outputs that change are black for a moment."], onAir, confirm: "apply" };
-  return {
-    question: "Apply this and start the show again?",
-    effects: [
-      ...changes,
-      "Everything is closed in order and opened anew: every output of every ME is black for some seconds, and this page waits for it.",
-      "Program and preview come back, all DSKs start off.",
-      "If the show does not start so, it goes back to how it is now."
-    ],
-    onAir,
-    confirm: "apply and restart"
-  };
-}
-function offAirInterruption({ info, applied: applied2, onAir }, wanted) {
-  const next = livePart(applied2, wanted);
-  const stops = (route) => {
-    const then = findOutput(next, outputKey(route));
-    return !then?.open || filledDisplay(route) !== null && filledDisplay(then) === null;
-  };
-  const lost = applied2.routes.filter((route) => route.open && onAir.includes(route.me) && stops(route));
-  if (!lost.length) return null;
-  const names = list(lost.map((route) => titleOf(route, info).name));
-  return {
-    question: `Take ${names} off air?`,
-    effects: lost.map((route) => `${titleOf(route, info).name} (${titleOf(route, info).what}) no longer shows ${sourceName(route)}.`),
-    onAir: onAir.filter((me) => lost.some((route) => route.me === me)),
-    confirm: "take it off air"
-  };
-}
-function mesInterruption(situation, before, after) {
-  if (before.length !== after.length) return processRestart(situation, before, after);
-  const changed = after.flatMap((me) => {
-    const was = before.find(({ name }) => name === me.was);
-    const changes = meChanges(was, me, situation.applied.frameRate);
-    return changes.length ? [{ name: was.name, changes }] : [];
-  });
-  if (!changed.length) return null;
-  const names = changed.map(({ name }) => name);
-  const others2 = before.map(({ name }) => name).filter((name) => !names.includes(name));
-  return {
-    question: `Restart ${list(names)} with the new settings?`,
-    effects: [
-      ...changed.map(({ name, changes }) => `${name}: ${changes.join(", ")}.`),
-      ...names.map((name) => `${name} stops and starts again: ${blackOutputs(situation, name)}. Program and preview come back, its DSKs start off.`),
-      ...others2.length ? [`${list(others2)}: not touched.`] : []
-    ],
-    onAir: situation.onAir.filter((me) => names.includes(me)),
-    confirm: `restart ${list(names)}`
-  };
-}
-function processRestart({ info, applied: applied2, onAir }, before, after) {
-  const added = after.filter(({ was }) => was === null).map(({ name }) => name);
-  const removed = before.map(({ name }) => name).filter((name) => !after.some(({ was }) => was === name));
-  const lost = applied2.routes.filter(({ me }) => removed.includes(me)).map((route) => titleOf(route, info).name);
-  return {
-    question: added.length ? `Add ${list(added)} and restart the switcher?` : `Remove ${list(removed)} and restart the switcher?`,
-    effects: [
-      ...lost.length ? [`Goes with ${list(removed)}: ${lost.join(", ")}.`] : [],
-      "The whole switcher starts again: every output of every ME is black for some seconds, and this page waits for it.",
-      "Program and preview come back, all DSKs start off."
-    ],
-    onAir,
-    confirm: `${added.length ? "add" : "remove"} and restart`
-  };
-}
-function blackOutputs({ info, applied: applied2 }, me) {
-  const outputs = applied2.routes.filter((route) => route.me === me && route.open).map((route) => titleOf(route, info).name);
-  return outputs.length ? `black for a moment on ${outputs.join(", ")}` : "it has no output that is on";
-}
-function list(names) {
-  return names.length < 2 ? names.join() : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
-}
-
-// src/extensions/routing/model/mes/on-air.ts
-function onAirMes(mes2, { routes }) {
-  const hasPicture = (me) => (me.program !== null || me.dsks.some(({ onAir }) => onAir)) && !me.fadeToBlack?.on;
-  return mes2.filter((me) => hasPicture(me) && routes.some((route) => route.me === me.name && route.open)).map(({ name }) => name);
-}
-
-// src/extensions/routing/dialogs/me-settings.ts
-var SIZES = [
-  [1920, 1080],
-  [3840, 2160],
-  [1280, 720],
-  [1080, 1920]
-];
-var MeSettings = class {
-  #context;
-  #error = html2`<div class="dialog__error"></div>`;
-  constructor(context) {
-    this.#context = context;
-  }
-  /** For the ME called `name`; null: for a new one. */
-  open(host, name) {
-    const { mes: mes2 } = this.#context;
-    const now = mes2.find((me) => me.name === name) ?? newMe(mes2);
-    const others2 = mes2.filter((me) => me !== now);
-    const save = (event) => {
-      event.preventDefault();
-      const edited = editedMe(form.elements, now);
-      void this.#save(dialog, name === null ? [...mes2, edited] : mes2.map((me) => me === now ? edited : me));
-    };
-    const remove = html2`<button type="button" class="dialog__button me-settings__remove" onclick=${() => void this.#save(dialog, others2)}>remove ME</button>`;
-    const form = html2`<form onsubmit=${save}>
-      <h3 class="dialog__title">${name === null ? "New ME" : `Settings of ${name}`}</h3>
-      ${this.#fields(now)}
-      <p class="me-settings__note">An ME whose settings change starts again: its outputs are black for a moment. Adding or removing an ME restarts
-        the switcher: every output is black for some seconds. Program and preview come back, DSKs start off.</p>
-      ${this.#error}
-      <div class="dialog__buttons me-settings__buttons">
-        ${name !== null && others2.length ? remove : null}
-        <button type="button" class="dialog__button" onclick=${() => dialog.close()}>cancel</button>
-        <button type="submit" class="dialog__button dialog__button--go">save</button>
-      </div>
-    </form>`;
-    const dialog = openDialog(host, form, "me-settings");
-  }
-  #fields(now) {
-    const number2 = (name, value, placeholder = null) => html2`<input class="me-settings__input" name=${name} type="number" step="any" inputmode="decimal" placeholder=${placeholder} value=${value ?? ""}>`;
-    const field = (label, input) => html2`<label class="me-settings__field">${label}${input}</label>`;
-    const setSize = (event, [width, height]) => {
-      const { elements } = event.currentTarget.form;
-      elements.width.value = String(width);
-      elements.height.value = String(height);
-    };
-    return [
-      field("Name", html2`<input class="me-settings__input" name="name" maxlength="24" value=${now.name}>`),
-      field("Width", number2("width", now.width)),
-      field("Height", number2("height", now.height)),
-      html2`<div class="me-settings__sizes">${SIZES.map((size) => html2`<button type="button" class="me-settings__size" onclick=${(event) => setSize(event, size)}>${size[0]}×${size[1]}</button>`)}</div>`,
-      field("DSKs", number2("dsks", now.dsks ?? USUAL_DSKS)),
-      field("Frames per second", number2("frameRate", now.frameRate, `show: ${this.#context.showRate}`))
-    ];
-  }
-  /** Closes when it is done; the buttons wait for the answer. */
-  async #save(dialog, mes2) {
-    const buttons2 = dialog.querySelectorAll("button");
-    this.#error.textContent = "";
-    for (const button3 of buttons2) button3.disabled = true;
-    const result = await this.#context.save(mes2);
-    for (const button3 of buttons2) button3.disabled = false;
-    if (result === true) dialog.close();
-    else if (typeof result === "string") this.#error.textContent = result;
-  }
-};
-function editedMe(inputs, now) {
-  const dsks2 = numberOf(inputs.dsks);
-  return {
-    was: now.was,
-    name: inputs.name.value.trim(),
-    width: numberOf(inputs.width),
-    height: numberOf(inputs.height),
-    // (what the field showed for an ME without it: still without it)
-    dsks: now.dsks === null && dsks2 === USUAL_DSKS ? null : dsks2,
-    frameRate: numberOf(inputs.frameRate)
-  };
-}
-function numberOf(input) {
-  return input.value === "" ? null : Number(input.value);
-}
-
-// src/extensions/routing/dialogs/crucial-changes.ts
-var LOOK_MS = 700;
-var LONGEST_START_MS = 6e4;
-var CrucialChanges = class {
-  #model;
-  #show;
-  #host;
-  #screen;
-  /** `host`: where the dialogs are put; `screen`: the page opens on it again when a restart loads it anew. */
-  constructor(model, show2, { host, screen }) {
-    this.#model = model;
-    this.#show = show2;
-    this.#host = host;
-    this.#screen = screen;
-  }
-  /** What waits is applied, and the show starts again for it. */
-  async apply() {
-    const situation = this.#situation();
-    const { draft } = this.#model;
-    if (!situation || !await confirmInterruption(this.#host, applyInterruption(situation, draft))) return;
-    const { restarts } = await this.#model.apply();
-    if (!restarts) return;
-    await this.#waitForStart(situation.info.run);
-    const { info } = this.#model;
-    if (info && sameJson(appliedPlan(info), situation.applied)) this.#model.say("the show did not start with this change: it is as before again");
-  }
-  async remove(key) {
-    if (await this.#mayBecome(removeOutput(this.#model.draft, key))) this.#model.remove(key);
-  }
-  async switch(key, open2) {
-    if (await this.#mayBecome(changeOutput(this.#model.draft, key, { open: open2 }))) this.#model.switch(key, open2);
-  }
-  /** The window with `key` is like this from now on. */
-  async changeWindow(key, window3) {
-    if (await this.#mayBecome(changeOutput(this.#model.draft, key, { window: window3 }))) this.#model.change(key, { window: window3 });
-    else this.#model.redraw();
-  }
-  /** Back to before the last change. */
-  async undo() {
-    const { undoPlan } = this.#model;
-    if (undoPlan && await this.#mayBecome(undoPlan)) this.#model.undo();
-  }
-  /** The surface of `me` and the sections on it from now on. */
-  async arrange(me, { size, sections }) {
-    const { info } = this.#model;
-    if (!info) return;
-    const mes2 = currentMes(info).map((edit) => edit.name === me ? { ...edit, ...size } : edit);
-    const place2 = async () => {
-      this.#model.setSections(sections);
-      await this.#model.whenSent();
-    };
-    if (sameJson(mes2, currentMes(info))) return place2();
-    const saved = await this.#saveMes(mes2, place2);
-    if (typeof saved === "string") this.#model.say(`the surface stays as large as it was: ${saved}`);
-  }
-  /** The settings of `me`, or of a new one (null). */
-  openMeSettings(me) {
-    const { info, applied: applied2, isSending } = this.#model;
-    if (!info || isSending) return;
-    const settings3 = new MeSettings({ mes: currentMes(info), showRate: applied2.frameRate, save: (mes2) => this.#saveMes(mes2) });
-    settings3.open(this.#host, me?.name ?? null);
-  }
-  /** Closes what is open; it counts as cancelled. */
-  close() {
-    for (const dialog of this.#host.querySelectorAll("dialog")) dialog.close();
-  }
-  /** Asks when that takes something off air. */
-  async #mayBecome(next) {
-    const situation = this.#situation();
-    if (!situation) return false;
-    const interruption = offAirInterruption(situation, next);
-    return !interruption || confirmInterruption(this.#host, interruption);
-  }
-  /** These MEs from now on, after `first`. The answer: done (true), cancelled (false), or why not. */
-  async #saveMes(mes2, first) {
-    const situation = this.#situation();
-    if (!situation) return NOT_REACHABLE;
-    const interruption = mesInterruption(situation, currentMes(situation.info), mes2);
-    if (!interruption) return true;
-    if (!await confirmInterruption(this.#host, interruption)) return false;
-    await first?.();
-    const reply = await postJson("/api/mes", mes2).catch(() => ({ ok: false, error: NOT_REACHABLE }));
-    if (!reply.ok) return reply.error ?? "not saved";
-    void this.#waitForStart(situation.info.run);
-    return true;
-  }
-  #situation() {
-    const { info, applied: applied2 } = this.#model;
-    return info && { info, applied: applied2, onAir: onAirMes(this.#show.state.live.mes, applied2) };
-  }
-  /** Until the show is there with another run than `run`; then the page goes on with that one. */
-  async #waitForStart(run) {
-    const address = location.pathname + location.search;
-    history.replaceState(null, "", `${address}#${this.#screen}`);
-    const since = Date.now();
-    const isAnother = async () => {
-      const now = await getJson("/api/outputs").catch(() => null);
-      return now !== null && now.run !== run;
-    };
-    while (!await isAnother()) {
-      this.#model.say(Date.now() - since < LONGEST_START_MS ? "the switcher starts again…" : "the switcher does not come back: look at the computer");
-      await new Promise((done) => setTimeout(done, LOOK_MS));
-    }
-    history.replaceState(null, "", address);
-    await this.#model.load();
-    this.#model.say("started again");
-  }
-};
-
-// src/extensions/routing/model/outputs/test-image.ts
-function testImageRequests(routes, info, { all, held, grid: grid2 }) {
-  return routes.filter((route) => route.open && (all || outputKey(route) === held || isOnGrid(route, grid2))).map((route) => ({ route, lines: [titleOf(route, info).name, connection(route, info)], flash: all && outputKey(route) === held, grid: isOnGrid(route, grid2) && outputKey(route) !== held }));
-}
-function isOnGrid(route, me) {
-  return me !== null && !route.multiview && route.me === me;
-}
-function connection(route, info) {
-  const own = ownTitle(route, info);
-  const signal = route.decklink === void 0 ? "" : ` ${route.decklink.split(":").slice(1).join(" ")}`;
-  return `${route.name ? `${own.name} - ` : ""}${own.what}${signal}`;
-}
-
-// src/extensions/routing/test-image.ts
-var ASK_AGAIN_MS = 600;
-var NONE = { all: false, held: null, grid: null };
-var TestImage = class {
-  #model;
-  #show;
-  #changed = new EventEmitter();
-  #letGo = () => {
-    if (this.#images.held !== null) this.#set({ ...this.#images, held: null });
-  };
-  #images = NONE;
-  #askAgain;
-  constructor(model, show2) {
-    this.#model = model;
-    this.#show = show2;
-    for (const name of LETS_GO) window.addEventListener(name, this.#letGo);
-  }
-  onDidChange = this.#changed.event;
-  get isOnAll() {
-    return this.#images.all;
-  }
-  toggleAll() {
-    this.#set({ ...NONE, all: !this.#images.all });
-  }
-  /** The ME whose outputs show the grid over its surface. */
-  get gridOf() {
-    return this.#images.grid;
-  }
-  toggleGrid(me) {
-    this.#set({ ...NONE, grid: this.#images.grid === me ? null : me });
-  }
-  /** The output with `key` shows it until the pointer is let go. */
-  hold(key) {
-    this.#set({ ...this.#images, held: key });
-  }
-  stop() {
-    if (isOn(this.#images)) this.#set(NONE);
-  }
-  dispose() {
-    this.stop();
-    for (const name of LETS_GO) window.removeEventListener(name, this.#letGo);
-  }
-  #set(images2) {
-    this.#images = images2;
-    clearInterval(this.#askAgain);
-    if (isOn(images2)) this.#askAgain = setInterval(() => this.#ask(), ASK_AGAIN_MS);
-    this.#ask();
-    this.#changed.fire();
-  }
-  #ask() {
-    const { info, applied: applied2 } = this.#model;
-    if (info) this.#show.send({ do: "identify", outputs: testImageRequests(applied2.routes, info, this.#images) });
-  }
-};
-function isOn({ all, held, grid: grid2 }) {
-  return all || held !== null || grid2 !== null;
-}
-var LETS_GO = ["pointerup", "pointercancel", "blur"];
 
 // src/extensions/routing/wizard/card-picture.ts
 function cardPicture({ labels: labels2, below, current, clock }) {
@@ -6046,22 +5962,17 @@ var Wizard = class {
 var REFRESH_MS = 2e3;
 var RoutingScreen = class {
   #model;
-  #testImage;
-  #changes;
   #wizard;
   #board;
-  #bar = html2`<footer class="routing__bar"></footer>`;
   element = html2`<section class="routing"></section>`;
   #subscriptions;
   #timer;
-  constructor(model, show2) {
+  constructor(model, { testImage, changes }) {
     this.#model = model;
-    this.#testImage = new TestImage(model, show2);
-    this.#changes = new CrucialChanges(model, show2, { host: this.element, screen: "routing" });
     this.#wizard = new Wizard(model, this.element);
-    this.#board = new Board({ model, testImage: this.#testImage, changes: this.#changes, openWizard: () => this.#wizard.open() });
-    this.element.append(this.#board.element, this.#bar);
-    this.#subscriptions = Disposable.from(this.#testImage, this.#board, model.onDidChange(() => this.#draw()), this.#testImage.onDidChange(() => this.#drawBar()));
+    this.#board = new Board({ model, testImage, changes, openWizard: () => this.#wizard.open() });
+    this.element.append(this.#board.element);
+    this.#subscriptions = Disposable.from(this.#board, model.onDidChange(() => this.#draw()));
     this.#draw();
   }
   /** It is shown: takes the routing from the show, and looks again and again. */
@@ -6070,14 +5981,12 @@ var RoutingScreen = class {
     this.#timer = setInterval(() => void this.#model.refresh(), REFRESH_MS);
     void this.#model.refresh();
   }
-  /** Another screen is shown: no test image stays on, no dialog over the page. */
+  /** Another screen is shown: no dialog over the page. */
   stop() {
     if (!this.#timer) return;
     clearInterval(this.#timer);
     this.#timer = void 0;
-    this.#testImage.stop();
     this.#wizard.leave();
-    this.#changes.close();
   }
   dispose() {
     this.stop();
@@ -6085,17 +5994,46 @@ var RoutingScreen = class {
   }
   #draw() {
     this.#board.draw();
-    this.#drawBar();
     if (this.#timer && this.#model.info?.setup?.running) this.#wizard.join();
   }
-  #drawBar() {
-    const { undoSteps, message } = this.#model;
-    const { isOnAll } = this.#testImage;
-    morphChildren(this.#bar, [
-      html2`<button class=${classes("routing__bar-button", isOnAll && "routing__bar-button--on")} aria-pressed=${String(isOnAll)} onclick=${() => this.#testImage.toggleAll()}>Test image on all outputs</button>`,
-      html2`<div class="routing__message" role="status">${message}</div>`,
-      ...applyBar(this.#model, this.#changes),
-      html2`<button class="routing__bar-button routing__undo" disabled=${undoSteps === 0} onclick=${() => void this.#changes.undo()}>${undoSteps > 1 ? `undo (${undoSteps})` : "undo"}</button>`
+};
+
+// src/extensions/routing/setup-bar/apply-bar.ts
+function applyBar(model, changes) {
+  const { waiting } = model;
+  if (!waiting.length) return [];
+  return [
+    html2`<div class="apply-bar">
+    <span class="apply-bar__changes"><b>Not applied yet:</b> ${waiting.join(" · ")}</span>
+    <button class="apply-bar__button" onclick=${() => model.discard()}>Discard</button>
+    <button class="apply-bar__button apply-bar__button--apply" title="the show starts again; asks first" onclick=${() => void changes.apply()}>Apply…</button>
+  </div>`
+  ];
+}
+
+// src/extensions/routing/setup-bar/setup-bar.ts
+var SetupBar = class {
+  #context;
+  element = html2`<footer class="setup-bar"></footer>`;
+  #subscriptions;
+  constructor(context) {
+    this.#context = context;
+    const draw = () => this.#draw();
+    this.#subscriptions = Disposable.from(context.model.onDidChange(draw), context.testImage.onDidChange(draw));
+    this.#draw();
+  }
+  dispose() {
+    this.#subscriptions.dispose();
+  }
+  #draw() {
+    const { model, testImage, changes } = this.#context;
+    const { undoSteps, message } = model;
+    const { isOnAll } = testImage;
+    morphChildren(this.element, [
+      html2`<button class=${classes("setup-bar__button", isOnAll && "setup-bar__button--on")} aria-pressed=${String(isOnAll)} onclick=${() => testImage.toggleAll()}>Test image on all outputs</button>`,
+      html2`<div class="setup-bar__message" role="status">${message}</div>`,
+      ...applyBar(model, changes),
+      html2`<button class="setup-bar__button setup-bar__undo" disabled=${undoSteps === 0} onclick=${() => void changes.undo()}>${undoSteps > 1 ? `Undo (${undoSteps})` : "Undo"}</button>`
     ]);
   }
 };
@@ -6104,39 +6042,25 @@ var RoutingScreen = class {
 var FRAME_RATES = [23.98, 24, 25, 29.97, 30, 50, 59.94, 60];
 var ShowScreen = class {
   #model;
-  #changes;
   #frameRate = html2`<select class="routing__select" onchange=${() => this.#model.setFrameRate(Number(this.#frameRate.value))}></select>`;
-  #apply = html2`<div></div>`;
-  #message = html2`<div class="show-screen__message" role="status"></div>`;
-  element;
+  element = html2`<section class="show-screen">
+    <label class="show-screen__row"><span class="show-screen__label">Frame rate</span>${this.#frameRate}</label>
+  </section>`;
   #subscription;
-  constructor(model, show2) {
+  constructor(model) {
     this.#model = model;
-    this.element = html2`<section class="show-screen">
-      <label class="show-screen__row"><span class="show-screen__label">Frame rate</span>${this.#frameRate}</label>
-      ${this.#apply}
-      ${this.#message}
-    </section>`;
-    this.#changes = new CrucialChanges(model, show2, { host: this.element, screen: SHOW });
     this.#subscription = model.onDidChange(() => this.#draw());
   }
   /** It is shown: takes what the show has. */
   start() {
     void this.#model.refresh();
   }
-  /** Another screen is shown: no dialog over the page. */
-  stop() {
-    this.#changes.close();
-  }
   dispose() {
-    this.stop();
     this.#subscription.dispose();
   }
   #draw() {
-    const { info, message } = this.#model;
-    this.#message.textContent = message;
+    const { info } = this.#model;
     this.#frameRate.disabled = !info;
-    morphChildren(this.#apply, applyBar(this.#model, this.#changes));
     if (info) this.#drawFrameRate();
   }
   /** The usual rates and the show's own. */
@@ -6520,20 +6444,18 @@ var SurfacesScreen = class {
   #inspector = new Inspector({ onSet: (key, section) => this.#model.setSections(/* @__PURE__ */ new Map([[key, section]])) });
   #scroller = html2`<div class="surfaces__scroller">${this.#view.element}<div class="surfaces__side">${this.#outputs}${this.#inspector.element}</div></div>`;
   #none = html2`<p class="surfaces__none">No output shows this ME: add one in Routing.</p>`;
-  #bar = html2`<footer class="surfaces__bar"></footer>`;
-  element = html2`<section class="surfaces">${this.#tools}${this.#none}${this.#scroller}${this.#bar}</section>`;
+  element = html2`<section class="surfaces">${this.#tools}${this.#none}${this.#scroller}</section>`;
   #subscriptions;
   #timer;
   #me = null;
   #chosen = null;
   #snaps = true;
-  constructor(model, show2) {
+  constructor(model, show2, { testImage, changes }) {
     this.#model = model;
     this.#show = show2;
-    this.#testImage = new TestImage(model, show2);
-    this.#changes = new CrucialChanges(model, show2, { host: this.element, screen: "surfaces" });
+    this.#testImage = testImage;
+    this.#changes = changes;
     this.#subscriptions = Disposable.from(
-      this.#testImage,
       model.onDidChange(() => this.#draw()),
       this.#testImage.onDidChange(() => this.#draw()),
       show2.onDidChange(["show", "live"], () => this.#draw())
@@ -6546,13 +6468,12 @@ var SurfacesScreen = class {
     void this.#model.refresh();
     this.#draw();
   }
-  /** Another screen is shown: no grid stays on, no dialog over the page. */
+  /** Another screen is shown: no grid stays on. */
   stop() {
     if (!this.#timer) return;
     clearInterval(this.#timer);
     this.#timer = void 0;
-    this.#testImage.stop();
-    this.#changes.close();
+    this.#testImage.stopGrid();
   }
   dispose() {
     this.stop();
@@ -6571,7 +6492,6 @@ var SurfacesScreen = class {
     morphChildren(this.#outputs, outputList(sections, chosen?.key ?? null, (key) => this.#choose(key)));
     this.#inspector.draw(chosen);
     this.#drawTools(info, me, sections);
-    this.#drawBar();
   }
   /** The chosen ME; at first the first one with a section, else the first. */
   #meOf(info) {
@@ -6589,7 +6509,7 @@ var SurfacesScreen = class {
     const { width, height } = surfaceOf(info, me);
     const tool = (label, act, { isOn: isOn2 = false, title = "" } = {}) => html2`<button class=${classes("surfaces__tool", isOn2 && "surfaces__tool--on")} title=${title} aria-pressed=${String(isOn2)} onclick=${act}>${label}</button>`;
     const choose = (name) => () => {
-      this.#testImage.stop();
+      this.#testImage.stopGrid();
       [this.#me, this.#chosen] = [name, null];
       this.#draw();
     };
@@ -6602,16 +6522,8 @@ var SurfacesScreen = class {
       arrange2("fit to outputs…", "the surface as large as its sections need it", fitted),
       html2`<span class="surfaces__space"></span>`,
       tool("snap", () => this.#toggleSnaps(), { isOn: this.#snaps, title: "to edges, middles and eighths of a turn" }),
-      tool("test images", () => this.#testImage.toggleAll(), { isOn: this.#testImage.isOnAll, title: "on all outputs" }),
       tool("test grid", () => this.#testImage.toggleGrid(me), { isOn: this.#testImage.gridOf === me, title: "over the whole surface, on the real displays" })
     ].filter((each) => each !== null));
-  }
-  #drawBar() {
-    const { undoSteps, message } = this.#model;
-    morphChildren(this.#bar, [
-      html2`<div class="surfaces__message" role="status">${message}</div>`,
-      html2`<button class="surfaces__tool" disabled=${undoSteps === 0} onclick=${() => void this.#changes.undo()}>${undoSteps > 1 ? `undo (${undoSteps})` : "undo"}</button>`
-    ]);
   }
   #choose(key) {
     if (this.#chosen === key) return;
@@ -6624,6 +6536,82 @@ var SurfacesScreen = class {
   }
 };
 
+// src/extensions/routing/model/outputs/test-image.ts
+function testImageRequests(routes, info, { all, held, grid: grid2 }) {
+  return routes.filter((route) => route.open && (all || outputKey(route) === held || isOnGrid(route, grid2))).map((route) => ({ route, lines: [titleOf(route, info).name, connection(route, info)], flash: all && outputKey(route) === held, grid: isOnGrid(route, grid2) && outputKey(route) !== held }));
+}
+function isOnGrid(route, me) {
+  return me !== null && !route.multiview && route.me === me;
+}
+function connection(route, info) {
+  const own = ownTitle(route, info);
+  const signal = route.decklink === void 0 ? "" : ` ${route.decklink.split(":").slice(1).join(" ")}`;
+  return `${route.name ? `${own.name} - ` : ""}${own.what}${signal}`;
+}
+
+// src/extensions/routing/test-image.ts
+var ASK_AGAIN_MS = 600;
+var NONE = { all: false, held: null, grid: null };
+var TestImage = class {
+  #model;
+  #show;
+  #changed = new EventEmitter();
+  #letGo = () => {
+    if (this.#images.held !== null) this.#set({ ...this.#images, held: null });
+  };
+  #images = NONE;
+  #askAgain;
+  constructor(model, show2) {
+    this.#model = model;
+    this.#show = show2;
+    for (const name of LETS_GO) window.addEventListener(name, this.#letGo);
+  }
+  onDidChange = this.#changed.event;
+  get isOnAll() {
+    return this.#images.all;
+  }
+  toggleAll() {
+    this.#set({ ...NONE, all: !this.#images.all });
+  }
+  /** The ME whose outputs show the grid over its surface. */
+  get gridOf() {
+    return this.#images.grid;
+  }
+  toggleGrid(me) {
+    this.#set({ ...NONE, grid: this.#images.grid === me ? null : me });
+  }
+  /** The surface is not looked at any more. */
+  stopGrid() {
+    if (this.#images.grid !== null) this.#set({ ...this.#images, grid: null });
+  }
+  /** The output with `key` shows it until the pointer is let go. */
+  hold(key) {
+    this.#set({ ...this.#images, held: key });
+  }
+  stop() {
+    if (isOn(this.#images)) this.#set(NONE);
+  }
+  dispose() {
+    this.stop();
+    for (const name of LETS_GO) window.removeEventListener(name, this.#letGo);
+  }
+  #set(images2) {
+    this.#images = images2;
+    clearInterval(this.#askAgain);
+    if (isOn(images2)) this.#askAgain = setInterval(() => this.#ask(), ASK_AGAIN_MS);
+    this.#ask();
+    this.#changed.fire();
+  }
+  #ask() {
+    const { info, applied: applied2 } = this.#model;
+    if (info && this.#show.state.show.mode === "setup") this.#show.send({ do: "identify", outputs: testImageRequests(applied2.routes, info, this.#images) });
+  }
+};
+function isOn({ all, held, grid: grid2 }) {
+  return all || held !== null || grid2 !== null;
+}
+var LETS_GO = ["pointerup", "pointercancel", "blur"];
+
 // src/extensions/routing/routing.ts
 var ROUTING = "routing";
 var SURFACES = "surfaces";
@@ -6635,11 +6623,18 @@ var routing = {
       send: (request) => postJson("/api/outputs", request),
       retry: () => postJson("/api/retry", null)
     });
-    const board = new RoutingScreen(model, show2);
-    const surfaces = new SurfacesScreen(model, show2);
-    const whole = new ShowScreen(model, show2);
+    const testImage = new TestImage(model, show2);
+    const dialogs = html2`<div></div>`;
+    const changes = new CrucialChanges(model, show2, { host: dialogs, screen: () => window3.screen });
+    const bar = new SetupBar({ model, testImage, changes });
+    const board = new RoutingScreen(model, { testImage, changes });
+    const surfaces = new SurfacesScreen(model, show2, { testImage, changes });
+    const whole = new ShowScreen(model);
     const follow = () => {
-      for (const [id, screen] of [[ROUTING, board], [SURFACES, surfaces], [SHOW, whole]]) if (window3.screen !== id) screen.stop();
+      changes.close();
+      if (!window3.needsSetup) testImage.stop();
+      if (window3.screen !== ROUTING) board.stop();
+      if (window3.screen !== SURFACES) surfaces.stop();
       if (window3.screen === ROUTING) board.start();
       if (window3.screen === SURFACES) surfaces.start();
       if (window3.screen === SHOW) whole.start();
@@ -6648,6 +6643,10 @@ var routing = {
       board,
       surfaces,
       whole,
+      testImage,
+      bar,
+      window3.addTo("setupbar", bar.element, 10),
+      window3.addTo("setupbar", dialogs, 20),
       window3.registerScreen({ id: ROUTING, title: "Routing", group: SETUP, needsSetup: true, hint: "which output shows what; the MEs", order: 20, element: board.element }),
       window3.registerScreen({ id: SURFACES, title: "Surfaces", group: SETUP, needsSetup: true, hint: "one picture over several displays", order: 25, element: surfaces.element }),
       window3.addTo("show", whole.element, 10),
@@ -6982,19 +6981,17 @@ var setupMode = {
   id: "setup-mode",
   activate({ show: show2, window: window3, subscriptions }) {
     const set = (mode) => show2.change(MODE, mode, { do: "setMode", mode });
-    const sign = html2`<button class="setup-sign" title="outputs and settings can be changed: tap to lock them for the show" onclick=${() => set("show")}>SETUP MODE <b class="setup-sign__end">end</b></button>`;
     const lock = lockSwitch((open2) => set(open2 ? "setup" : "show"));
-    window3.setLockNote(html2`<div class="setup-note">${lock.element}</div>`);
     let drawn = null;
     const draw = () => {
       const { mode } = show2.state.show;
+      lock.element.hidden = mode !== "setup" && !window3.needsSetup;
       if (mode === drawn) return;
       drawn = mode;
-      sign.hidden = mode !== "setup";
       lock.show(mode === "setup");
       window3.lockScreens(mode !== "setup");
     };
-    subscriptions.push(window3.addTo("topbar", sign, 90), window3.onDidPressLocked(lock.lightUp), show2.onDidChange(["show"], draw));
+    subscriptions.push(window3.addTo("topbar", lock.element, 95), window3.onDidPressLocked(lock.lightUp), window3.onDidChangeScreen(draw), show2.onDidChange(["show"], draw));
     draw();
   }
 };
@@ -7197,22 +7194,6 @@ function openInterruption(state, current, { name, mes: mes2, scenes }) {
     confirm: `open ${name}`
   };
 }
-function removeInterruption(state, folder) {
-  const group = state.show.groups.findIndex(({ name }) => name === folder.name);
-  const goes = new Map(state.show.scenes.filter((scene) => scene.group === group).map((scene) => [scene.id, scene.look.name ?? scene.name]));
-  const onAir = state.live.mes.map((me) => ({ me: me.name, scenes: shown2(me).filter((scene) => goes.has(scene)).map((scene) => goes.get(scene)) })).filter(({ scenes }) => scenes.length);
-  return {
-    question: `Remove ${folder.name} from the show?`,
-    effects: [
-      `Its ${count(folder.scenes, "scene")} can no longer be chosen.`,
-      ...onAir.map(({ me, scenes }) => `${me} shows ${scenes.join(", ")}: on air until something else is taken, then it is gone.`),
-      ...state.timelines.length ? ["Timelines with these scenes are black where they come."] : [],
-      `Nothing is deleted: ${folder.folder} stays on the disk with all that is set, and can be added again.`
-    ],
-    onAir: onAir.map(({ me }) => me),
-    confirm: "remove"
-  };
-}
 function shown2({ program, dsks: dsks2, fadeToBlack }) {
   if (fadeToBlack?.on) return [];
   return [program?.scene, ...dsks2.filter(({ onAir }) => onAir).map(({ source }) => source)].filter((scene) => typeof scene === "string");
@@ -7265,22 +7246,20 @@ var ShowSetupView = class {
     if (!setup) return morphChildren(this.#rows, said);
     morphChildren(this.#rows, [
       ...setup.note ? [html2`<p class="show-setup__note">${setup.note}</p>`] : [],
-      row("Scene folders", this.#folders(setup)),
+      ...setup.configFile && setup.unused.length ? [row("New scenes", this.#unused(setup))] : [],
       row("Files", files(setup)),
       row("Another show", this.#shows(setup)),
       said
     ]);
     morphChildren(this.tablet, row("Pair a tablet", [tablet(setup)]));
   }
-  #folders({ groups, unused, configFile }) {
-    const line = (folder, action) => html2`<div class="show-setup__line" id=${`folder-${folder.folder}`}>
-      <div><b>${folder.name}</b><div class="show-setup__path">${folder.folder}/ · ${count(folder.scenes, "scene")}</div></div>${action}
-    </div>`;
-    const button3 = (label, act) => html2`<button class="show-setup__button" disabled=${this.#model.isBusy} onclick=${() => void act()}>${label}</button>`;
-    const inShow = groups.map((group) => line(group, configFile && groups.length > 1 ? button3("remove…", () => this.#remove(group)) : null));
-    if (!configFile || !unused.length) return inShow;
-    const addable = unused.map((folder) => line(folder, button3("add", () => this.#model.editGroups({ do: "add", name: folder.name, folder: folder.folder }))));
-    return [...inShow, html2`<h4 class="show-setup__subtitle">Not in the show</h4>`, ...addable];
+  /** The folders with scenes that lie beside the show's own but are not in it. */
+  #unused({ unused }) {
+    const add = ({ name, folder }) => void this.#model.editGroups({ do: "add", name, folder });
+    return unused.map((folder) => html2`<div class="show-setup__line" id=${`folder-${folder.folder}`}>
+      <div><b>${folder.name}</b><div class="show-setup__path">${folder.folder}/ · ${count(folder.scenes, "scene")}</div></div>
+      <button class="show-setup__button" disabled=${this.#model.isBusy} onclick=${() => add(folder)}>add</button>
+    </div>`);
   }
   #shows({ shows: shows2 }) {
     const button3 = (label, act) => html2`<button class="show-setup__button" disabled=${this.#model.isBusy} onclick=${act}>${label}</button>`;
@@ -7298,9 +7277,6 @@ var ShowSetupView = class {
       <input class="field show-setup__folder" placeholder="or its folder: ~/shows/party" aria-label="folder of another show" autocapitalize="off" autocorrect="off" spellcheck="false" onkeydown=${onEnter}>${button3("open…", openTyped)}
     </div>`;
     return [...shows2.map(line), field];
-  }
-  async #remove(folder) {
-    if (await confirmInterruption(this.element, removeInterruption(this.#show.state, folder))) await this.#model.editGroups({ do: "remove", folder: folder.folder });
   }
   /** The show there is checked, then asked about, then opened. */
   async #open(folder) {

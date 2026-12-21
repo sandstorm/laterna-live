@@ -98,12 +98,12 @@ laterna --help                      # all flags (put the show folder first)
 - **KEEP COLOURS** (over CUT, per ME): every background shows in the colours of the one on air when it was switched on (if that
   has none, the button says "waits for colours": of the next one that has); what moves the colours goes along. A colour changed meanwhile changes the kept ones; the scenes'
   own colours and presets stay, and come back when it is switched off. Keys have their own colours always.
-- **Setup mode:** Routing, Surfaces and Show are locked for the show, on every device, until the switch there is on **Unlock**; then every screen
-  says so at the top right (a tap ends it). Test images need it too. Scenes, and trying a failed output again, are never locked. A show
+- **Setup mode:** Routing, Surfaces and Show are locked for the show, on every device, until the switch at the top right is on **Unlock**; as long as
+  it is, it shows on every screen. The bar under these screens is the same on each: test image, what waits for **Apply**, undo. Test images need it too. Scenes, and trying a failed output again, are never locked. A show
   starts locked.
 - **Setup › Scenes** shows every bank of the ME at once: drag patches into place, name banks, show or hide buttons. The selected patch's restart on take, frame rate and resolution
   show under the grid; its **⚙** changes them.
-- **Setup › Show** has what holds for the whole show: its frame rate; its folders of scenes (add one, take one out, while it plays: what is on air
+- **Setup › Show** has what holds for the whole show: its frame rate; folders with new scenes (added while it plays: what is on air
   goes on, nothing on the disk is deleted); where its files are; **another show** (asks first: the switcher starts again with it, every output is black for some
   seconds; if it does not start, this one comes back); and the QR code for a tablet.
 - **Timelines** plays scenes at set times, as a video editor: a track per ME and DSK, clips that are dragged in, moved, trimmed, split and

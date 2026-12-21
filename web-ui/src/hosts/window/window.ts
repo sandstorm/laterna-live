@@ -37,9 +37,10 @@ export interface Screen {
 
 /**
  * The places an extension puts something: the top bar, the live screen's grid, the column of buttons at its right, the
- * desk under it, the menu (Laterna's sign), and in Setup the screen for what holds for the whole show.
+ * desk under it, the menu (Laterna's sign), and in Setup the screen for what holds for the whole show and the bar under the
+ * screens that need setup.
  */
-export type Area = "topbar" | "grid" | "side" | "desk" | "menu" | "show";
+export type Area = "topbar" | "grid" | "side" | "desk" | "menu" | "show" | "setupbar";
 
 /** The live screen, made of the areas "grid", "side" and "desk". */
 export const LIVE = "live";
@@ -61,8 +62,7 @@ export class AppWindow {
   readonly #ofShow = html`<section class="window__show"></section>`;
   readonly #topbar: HTMLElement;
   readonly #body = html`<main class="window__screens"></main>`;
-  /** Over the screens that need setup: whether they are locked, and the switch for it. */
-  readonly #lock = html`<div class="window__lock" hidden></div>`;
+  readonly #setupBar = html`<div class="window__setup-bar" hidden></div>`;
   readonly #lockedPressed = new EventEmitter<void>();
   #isLocked = false;
   readonly #message = html`<div class="window__message" role="status"></div>`;
@@ -74,10 +74,10 @@ export class AppWindow {
   constructor(root: HTMLElement, screen: string) {
     this.#screen = screen;
     this.#sign = html`<button class="topbar__sign opens" aria-label="menu" title="editor, times, windows, log" onclick=${() => this.openMenu()}>${LOGO()}</button>`;
-    this.#topbar = html`<header class="topbar">${this.#sign}${this.#tabs.top}</header>`;
+    this.#topbar = html`<header class="topbar">${this.#sign}${this.#tabs.top}<span class="topbar__space" data-order="80"></span></header>`;
     // (a press on an inert part arrives at the screen around it)
     this.#body.addEventListener("click", ({ target }) => this.#pressed(target));
-    root.replaceChildren(this.#topbar, this.#tabs.ofGroup, this.#lock, this.#body, this.#message, this.#offline);
+    root.replaceChildren(this.#topbar, this.#tabs.ofGroup, this.#body, this.#setupBar, this.#message, this.#offline);
     this.registerScreen({ id: LIVE, title: "Live", order: 0, element: this.#live.element, takesShowKeys: true });
     this.registerScreen({ id: SHOW, title: "Show", group: SETUP, needsSetup: true, hint: "frame rate, folders of scenes, another show, a tablet", order: 30, element: this.#ofShow });
     // (an on-screen keyboard pushes the page up; it stays there without this)
@@ -91,6 +91,11 @@ export class AppWindow {
   /** Whether the keys that play the show mean that on the screen shown now. */
   get takesShowKeys(): boolean {
     return this.#screens.get(this.#screen)?.takesShowKeys ?? false;
+  }
+
+  /** Whether the screen shown now changes the installation. */
+  get needsSetup(): boolean {
+    return this.#screens.get(this.#screen)?.needsSetup ?? false;
   }
 
   /** After another screen is shown. */
@@ -120,11 +125,6 @@ export class AppWindow {
     this.closeFlyout();
     this.#drawScreens();
     this.#screenChanged.fire(id);
-  }
-
-  /** Over every screen that needs setup, locked or not. */
-  setLockNote(note: HTMLElement): void {
-    this.#lock.replaceChildren(note);
   }
 
   /** The screens that need setup can be looked at only, or are open. */
@@ -184,12 +184,13 @@ export class AppWindow {
   #areaElement(area: Area): HTMLElement {
     if (area === "topbar") return this.#topbar;
     if (area === "show") return this.#ofShow;
+    if (area === "setupbar") return this.#setupBar;
     return area === "menu" ? this.#menu : this.#live[area];
   }
 
   #pressed(target: EventTarget | null): void {
     const screen = this.#screens.get(this.#screen);
-    if (this.#isLocked && screen?.needsSetup && target === screen.element) this.#lockedPressed.fire();
+    if (this.#isLocked && this.needsSetup && target === screen?.element) this.#lockedPressed.fire();
   }
 
   #drawScreens(): void {
@@ -198,7 +199,8 @@ export class AppWindow {
       // (its parts, not itself: it still scrolls)
       if (screen.needsSetup) for (const part of screen.element.children) (part as HTMLElement).inert = this.#isLocked && !part.hasAttribute("data-always-open");
     }
-    this.#lock.hidden = !this.#screens.get(this.#screen)?.needsSetup;
+    this.#setupBar.hidden = !this.needsSetup;
+    this.#setupBar.inert = this.#isLocked;
     this.#tabs.show(this.#screen);
   }
 }

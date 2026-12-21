@@ -21,10 +21,10 @@ export class CrucialChanges {
   readonly #model: RoutingModel;
   readonly #show: Show;
   readonly #host: HTMLElement;
-  readonly #screen: string;
+  readonly #screen: () => string;
 
-  /** `host`: where the dialogs are put; `screen`: the page opens on it again when a restart loads it anew. */
-  constructor(model: RoutingModel, show: Show, { host, screen }: { host: HTMLElement; screen: string }) {
+  /** `host`: where the dialogs are put; `screen`: the one shown now; the page opens on it again when a restart loads it anew. */
+  constructor(model: RoutingModel, show: Show, { host, screen }: { host: HTMLElement; screen: () => string }) {
     this.#model = model;
     this.#show = show;
     this.#host = host;
@@ -123,7 +123,7 @@ export class CrucialChanges {
   /** Until the show is there with another run than `run`; then the page goes on with that one. */
   async #waitForStart(run: number): Promise<void> {
     const address = location.pathname + location.search;
-    history.replaceState(null, "", `${address}#${this.#screen}`);
+    history.replaceState(null, "", `${address}#${this.#screen()}`);
     const since = Date.now();
     const isAnother = async () => {
       const now = await getJson<Outputs>("/api/outputs").catch(() => null);

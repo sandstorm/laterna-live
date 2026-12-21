@@ -1,4 +1,4 @@
-/* The screen Surfaces: the tools, the surface with the numbers at its right, the bar at the bottom */
+/* The screen Surfaces: the tools, the surface with the numbers at its right */
 .surfaces {
   flex: 1;
   min-height: 0;
@@ -58,23 +58,6 @@
 .surfaces__none {
   margin: 0;
   color: var(--dim);
-}
-
-/* over the whole width: the page has a margin */
-.surfaces__bar {
-  flex: none;
-  margin: 0 -10px;
-  padding: 12px 16px;
-  background: #0c0c0c;
-  border-top: 1px solid var(--line);
-  display: flex;
-  gap: 10px;
-  align-items: center;
-}
-
-.surfaces__message {
-  flex: 1;
-  font-size: 14px;
 }
 
 @media (width < 900px) {

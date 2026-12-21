@@ -10,8 +10,3 @@
 .show-screen__label {
   color: var(--dim);
 }
-
-.show-screen__message {
-  margin-top: 12px;
-  font-size: 14px;
-}

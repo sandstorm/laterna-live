@@ -173,8 +173,12 @@ input[type=range]::-moz-range-thumb {
   flex: none;
 }
 
-.topbar > * {
+.topbar > :not(.topbar__space) {
   flex: none;
+}
+
+.topbar__space {
+  flex: 1 0 0;
 }
 
 .topbar button {
@@ -263,6 +267,10 @@ input[type=range]::-moz-range-thumb {
   overscroll-behavior: contain;
 }
 
+.window__setup-bar {
+  flex: none;
+}
+
 .window__message {
   flex: none;
   padding: 4px 0 8px;
@@ -313,6 +321,7 @@ input[type=range]::-moz-range-thumb {
 }
 
 /* the parts of a locked screen: only looked at */
-.window__screens > * > [inert] {
+.window__screens > * > [inert],
+.window__setup-bar[inert] {
   opacity: .55;
 }

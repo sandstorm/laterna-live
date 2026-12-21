@@ -2,9 +2,9 @@ import { Disposable } from "../../../core/disposable/disposable.ts";
 import type { Show } from "../../../core/show/show.ts";
 import type { Outputs } from "../../../generated/index.ts";
 import { classes, html, morphChildren } from "../../../hosts/dom/dom.ts";
-import { CrucialChanges } from "../dialogs/crucial-changes.ts";
+import type { CrucialChanges } from "../dialogs/crucial-changes.ts";
 import type { RoutingModel } from "../model/routing-model.ts";
-import { TestImage } from "../test-image.ts";
+import type { TestImage } from "../test-image.ts";
 import { fitted, sideBySide, type Arrangement } from "./geometry/arrange.ts";
 import { Inspector } from "./inspector.ts";
 import { outputList } from "./output-list.ts";
@@ -34,21 +34,19 @@ export class SurfacesScreen {
   readonly #inspector = new Inspector({ onSet: (key, section) => this.#model.setSections(new Map([[key, section]])) });
   readonly #scroller = html`<div class="surfaces__scroller">${this.#view.element}<div class="surfaces__side">${this.#outputs}${this.#inspector.element}</div></div>`;
   readonly #none = html`<p class="surfaces__none">No output shows this ME: add one in Routing.</p>`;
-  readonly #bar = html`<footer class="surfaces__bar"></footer>`;
-  readonly element = html`<section class="surfaces">${this.#tools}${this.#none}${this.#scroller}${this.#bar}</section>`;
+  readonly element = html`<section class="surfaces">${this.#tools}${this.#none}${this.#scroller}</section>`;
   readonly #subscriptions: Disposable;
   #timer: ReturnType<typeof setInterval> | undefined;
   #me: string | null = null;
   #chosen: string | null = null;
   #snaps = true;
 
-  constructor(model: RoutingModel, show: Show) {
+  constructor(model: RoutingModel, show: Show, { testImage, changes }: { testImage: TestImage; changes: CrucialChanges }) {
     this.#model = model;
     this.#show = show;
-    this.#testImage = new TestImage(model, show);
-    this.#changes = new CrucialChanges(model, show, { host: this.element, screen: "surfaces" });
+    this.#testImage = testImage;
+    this.#changes = changes;
     this.#subscriptions = Disposable.from(
-      this.#testImage,
       model.onDidChange(() => this.#draw()),
       this.#testImage.onDidChange(() => this.#draw()),
       show.onDidChange(["show", "live"], () => this.#draw()),
@@ -63,13 +61,12 @@ export class SurfacesScreen {
     this.#draw();
   }
 
-  /** Another screen is shown: no grid stays on, no dialog over the page. */
+  /** Another screen is shown: no grid stays on. */
   stop(): void {
     if (!this.#timer) return;
     clearInterval(this.#timer);
     this.#timer = undefined;
-    this.#testImage.stop();
-    this.#changes.close();
+    this.#testImage.stopGrid();
   }
 
   dispose(): void {
@@ -90,7 +87,6 @@ export class SurfacesScreen {
     morphChildren(this.#outputs, outputList(sections, chosen?.key ?? null, (key) => this.#choose(key)));
     this.#inspector.draw(chosen);
     this.#drawTools(info, me, sections);
-    this.#drawBar();
   }
 
   /** The chosen ME; at first the first one with a section, else the first. */
@@ -112,7 +108,7 @@ export class SurfacesScreen {
     const tool = (label: string, act: () => void, { isOn = false, title = "" } = {}) =>
       html`<button class=${classes("surfaces__tool", isOn && "surfaces__tool--on")} title=${title} aria-pressed=${String(isOn)} onclick=${act}>${label}</button>`;
     const choose = (name: string) => () => {
-      this.#testImage.stop();
+      this.#testImage.stopGrid();
       [this.#me, this.#chosen] = [name, null];
       this.#draw();
     };
@@ -126,17 +122,8 @@ export class SurfacesScreen {
       arrange("fit to outputs…", "the surface as large as its sections need it", fitted),
       html`<span class="surfaces__space"></span>`,
       tool("snap", () => this.#toggleSnaps(), { isOn: this.#snaps, title: "to edges, middles and eighths of a turn" }),
-      tool("test images", () => this.#testImage.toggleAll(), { isOn: this.#testImage.isOnAll, title: "on all outputs" }),
       tool("test grid", () => this.#testImage.toggleGrid(me), { isOn: this.#testImage.gridOf === me, title: "over the whole surface, on the real displays" }),
     ].filter((each) => each !== null));
-  }
-
-  #drawBar(): void {
-    const { undoSteps, message } = this.#model;
-    morphChildren(this.#bar, [
-      html`<div class="surfaces__message" role="status">${message}</div>`,
-      html`<button class="surfaces__tool" disabled=${undoSteps === 0} onclick=${() => void this.#changes.undo()}>${undoSteps > 1 ? `undo (${undoSteps})` : "undo"}</button>`,
-    ]);
   }
 
   #choose(key: string): void {

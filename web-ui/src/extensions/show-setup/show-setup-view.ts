@@ -3,12 +3,12 @@ import type { Show } from "../../core/show/show.ts";
 import type { SceneFolder, ShowSetup } from "../../generated/index.ts";
 import { confirmInterruption } from "../../hosts/dialog/dialog.ts";
 import { html, morphChildren } from "../../hosts/dom/dom.ts";
-import { count, openInterruption, removeInterruption } from "./model/interruptions.ts";
+import { count, openInterruption } from "./model/interruptions.ts";
 import type { ShowSetupModel } from "./model/show-setup-model.ts";
 import { tablet } from "./tablet.ts";
 import "./show-setup.css";
 
-/** The show's folders of scenes, its files, another show, and a tablet: each with its name at the left. */
+/** Scenes that can be added, the show's files, another show, and a tablet: each with its name at the left. */
 export class ShowSetupView {
   readonly #model: ShowSetupModel;
   readonly #show: Show;
@@ -43,7 +43,7 @@ export class ShowSetupView {
     if (!setup) return morphChildren(this.#rows, said);
     morphChildren(this.#rows, [
       ...(setup.note ? [html`<p class="show-setup__note">${setup.note}</p>`] : []),
-      row("Scene folders", this.#folders(setup)),
+      ...(setup.configFile && setup.unused.length ? [row("New scenes", this.#unused(setup))] : []),
       row("Files", files(setup)),
       row("Another show", this.#shows(setup)),
       said,
@@ -51,16 +51,13 @@ export class ShowSetupView {
     morphChildren(this.tablet, row("Pair a tablet", [tablet(setup)]));
   }
 
-  #folders({ groups, unused, configFile }: ShowSetup): HTMLElement[] {
-    const line = (folder: SceneFolder, action: HTMLElement | null) => html`<div class="show-setup__line" id=${`folder-${folder.folder}`}>
-      <div><b>${folder.name}</b><div class="show-setup__path">${folder.folder}/ · ${count(folder.scenes, "scene")}</div></div>${action}
-    </div>`;
-    const button = (label: string, act: () => Promise<unknown>) => html`<button class="show-setup__button" disabled=${this.#model.isBusy} onclick=${() => void act()}>${label}</button>`;
-    // (the last one stays: a show has scenes)
-    const inShow = groups.map((group) => line(group, configFile && groups.length > 1 ? button("remove…", () => this.#remove(group)) : null));
-    if (!configFile || !unused.length) return inShow;
-    const addable = unused.map((folder) => line(folder, button("add", () => this.#model.editGroups({ do: "add", name: folder.name, folder: folder.folder }))));
-    return [...inShow, html`<h4 class="show-setup__subtitle">Not in the show</h4>`, ...addable];
+  /** The folders with scenes that lie beside the show's own but are not in it. */
+  #unused({ unused }: ShowSetup): HTMLElement[] {
+    const add = ({ name, folder }: SceneFolder) => void this.#model.editGroups({ do: "add", name, folder });
+    return unused.map((folder) => html`<div class="show-setup__line" id=${`folder-${folder.folder}`}>
+      <div><b>${folder.name}</b><div class="show-setup__path">${folder.folder}/ · ${count(folder.scenes, "scene")}</div></div>
+      <button class="show-setup__button" disabled=${this.#model.isBusy} onclick=${() => add(folder)}>add</button>
+    </div>`);
   }
 
   #shows({ shows }: ShowSetup): HTMLElement[] {
@@ -79,10 +76,6 @@ export class ShowSetupView {
       <input class="field show-setup__folder" placeholder="or its folder: ~/shows/party" aria-label="folder of another show" autocapitalize="off" autocorrect="off" spellcheck="false" onkeydown=${onEnter}>${button("open…", openTyped)}
     </div>`;
     return [...shows.map(line), field];
-  }
-
-  async #remove(folder: SceneFolder): Promise<void> {
-    if (await confirmInterruption(this.element, removeInterruption(this.#show.state, folder))) await this.#model.editGroups({ do: "remove", folder: folder.folder });
   }
 
   /** The show there is checked, then asked about, then opened. */

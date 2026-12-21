@@ -2,7 +2,6 @@
 .topbar .alarm {
   flex: 0 1 auto;
   min-width: 48px;
-  margin-left: auto;
   display: flex;
   align-items: center;
   background: var(--red);

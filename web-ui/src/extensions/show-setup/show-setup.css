@@ -18,13 +18,6 @@
   color: var(--dim);
 }
 
-.show-setup__subtitle {
-  margin: 16px 0 4px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--dim);
-}
-
 .show-setup__line {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;

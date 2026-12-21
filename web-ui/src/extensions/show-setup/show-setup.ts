@@ -5,7 +5,7 @@ import { SHOW } from "../../hosts/window/window.ts";
 import { ShowSetupModel } from "./model/show-setup-model.ts";
 import { ShowSetupView } from "./show-setup-view.ts";
 
-/** In Setup, the screen "Show": the folders of scenes, the files, another show, a tablet. */
+/** In Setup, the screen "Show": scenes to add, the files, another show, a tablet. */
 export const showSetup: Extension = {
   id: "show-setup",
   activate({ show, window, subscriptions }) {

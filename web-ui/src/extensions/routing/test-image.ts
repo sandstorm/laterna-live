@@ -43,6 +43,11 @@ export class TestImage {
     this.#set({ ...NONE, grid: this.#images.grid === me ? null : me });
   }
 
+  /** The surface is not looked at any more. */
+  stopGrid(): void {
+    if (this.#images.grid !== null) this.#set({ ...this.#images, grid: null });
+  }
+
   /** The output with `key` shows it until the pointer is let go. */
   hold(key: string): void {
     this.#set({ ...this.#images, held: key });
@@ -67,7 +72,8 @@ export class TestImage {
 
   #ask(): void {
     const { info, applied } = this.#model;
-    if (info) this.#show.send({ do: "identify", outputs: testImageRequests(applied.routes, info, this.#images) });
+    // (locked meanwhile, perhaps on another device: it fades)
+    if (info && this.#show.state.show.mode === "setup") this.#show.send({ do: "identify", outputs: testImageRequests(applied.routes, info, this.#images) });
   }
 }
 

@@ -1,4 +1,4 @@
-/* The screen Routing: the board scrolls, the bar stays at the bottom */
+/* The screen Routing: the board scrolls */
 .routing {
   flex: 1;
   min-height: 0;
@@ -17,49 +17,6 @@
 
 .routing__scroller--empty {
   visibility: hidden;
-}
-
-/* over the whole width: the page has a margin */
-.routing__bar {
-  flex: none;
-  margin: 0 -10px;
-  padding: 12px 16px;
-  background: #0c0c0c;
-  border-top: 1px solid var(--line);
-  display: flex;
-  gap: 10px;
-  align-items: center;
-}
-
-.routing__message {
-  flex: 1;
-  font-size: 14px;
-}
-
-/* (what waits for Apply has the room) */
-.routing__message:empty {
-  display: none;
-}
-
-.routing__bar-button {
-  padding: 12px 18px;
-  font-weight: 700;
-}
-
-.routing__bar-button--on {
-  background: var(--here);
-  color: #fff;
-  box-shadow: var(--tab);
-}
-
-.routing__undo {
-  background: var(--light);
-  color: #000;
-}
-
-.routing__undo:disabled {
-  background: var(--btn);
-  color: var(--dim);
 }
 
 .routing__select {
