@@ -1,0 +1,125 @@
+/* The grid: a column per scene of the bank, the rows of the APC, their labels at the left */
+.grid {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  gap: 8px;
+}
+
+.grid__labels {
+  display: grid;
+  gap: 6px;
+}
+
+.grid__label {
+  display: flex;
+  align-items: center;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .04em;
+  color: var(--dim);
+}
+
+.grid__label--sel {
+  color: #7fb0ff;
+}
+
+.grid__banks {
+  display: grid;
+  row-gap: 6px;
+  min-width: 0;
+}
+
+.grid__columns {
+  display: grid;
+  gap: 6px;
+  align-items: stretch;
+}
+
+.grid__head {
+  grid-template-rows: 34px 5px;
+}
+
+/* the line under the bank row */
+.grid__rule {
+  align-self: center;
+  height: 1px;
+  background: #3a3a3a;
+}
+
+.grid__rule--all {
+  grid-column: 1 / -1;
+}
+
+/* the banks side by side, snapping to one (bank-scroller.ts); a bank out of sight is not drawn, and says no height of its own: the
+   one in sight gives it (a remembered one would hold the grid open when the rows get lower) */
+.grid__pages {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.grid__pages::-webkit-scrollbar {
+  display: none;
+}
+
+.grid__page {
+  flex: 0 0 100%;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  content-visibility: auto;
+  contain-intrinsic-size: 0 0;
+}
+
+.grid__cell {
+  min-width: 0;
+  min-height: 0;
+  container-type: inline-size;
+}
+
+.grid__empty {
+  height: 100%;
+  border: 1px dashed #2a2a2a;
+  border-radius: var(--corner);
+}
+
+.bank-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  padding: 2px 8px;
+  font-weight: 800;
+  font-size: 13px;
+}
+
+.bank-button__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--dim);
+}
+
+.bank-button--empty {
+  opacity: .35;
+}
+
+.bank-button--shown {
+  background: var(--here);
+  color: #fff;
+  box-shadow: var(--tab);
+  opacity: 1;
+}
+
+.bank-button--shown .bank-button__name {
+  color: #ddd;
+}

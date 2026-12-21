@@ -1,0 +1,91 @@
+/* What the page's panels are built from */
+
+/* a row of buttons, one chosen */
+.segmented {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.segmented__button {
+  min-width: 44px;
+  height: 42px;
+  padding: 0 12px;
+  font-size: 13px;
+}
+
+.flyout .segmented__button {
+  height: 44px;
+}
+
+.segmented__button--chosen,
+.toggle--on {
+  background: var(--here);
+  color: #fff;
+  box-shadow: var(--tab);
+  font-weight: 700;
+}
+
+/* a switch: marked while it is on */
+.toggle {
+  height: 46px;
+  text-align: left;
+  padding: 0 12px;
+}
+
+/* a field to type in */
+.field {
+  font: inherit;
+  font-size: 16px;
+  width: 100%;
+  height: 42px;
+  min-width: 0;
+  padding: 0 8px;
+  border: 0;
+  background: var(--field);
+  box-shadow: var(--raised);
+  color: var(--fg);
+}
+
+.name-field::placeholder {
+  color: #777;
+}
+
+/* a slot of a preset: it fills while it is held */
+.hold-button {
+  height: 38px;
+  padding: 0;
+  touch-action: none;
+  font-weight: 800;
+  position: relative;
+  overflow: hidden;
+  color: var(--dim);
+}
+
+.hold-button--full {
+  color: var(--fg);
+  background: var(--btn-hi);
+  box-shadow: inset 0 -3px 0 var(--blue), var(--raised);
+}
+
+.hold-button--holding::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 100%;
+  background: rgba(47,125,246,.45);
+  animation: hold-button-fills .6s linear;
+}
+
+@keyframes hold-button-fills {
+  from {
+    width: 0;
+  }
+}
+
+.hold-button--stored {
+  background: var(--blue);
+  color: #fff;
+}

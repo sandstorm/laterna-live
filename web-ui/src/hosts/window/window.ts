@@ -1,0 +1,145 @@
+import { Disposable } from "../../core/disposable/disposable.ts";
+import { EventEmitter } from "../../core/event-emitter/event-emitter.ts";
+import { html } from "../dom/dom.ts";
+import { Flyouts, type Flyout } from "./flyouts.ts";
+import { LiveScreen } from "./live-screen.ts";
+import { LOGO } from "./logo.ts";
+import "./window.css";
+
+/** A screen of the page, with a tab in the top bar. */
+export interface Screen {
+  readonly id: string;
+  readonly title: string;
+  /** The tab's tooltip. */
+  readonly hint?: string;
+  /** Its place among the tabs (lower first). */
+  readonly order: number;
+  readonly element: HTMLElement;
+}
+
+/**
+ * The places an extension puts something: the top bar, the live screen's grid, the column of buttons at its right, the
+ * desk under it, and the menu (Laterna's sign).
+ */
+export type Area = "topbar" | "grid" | "side" | "desk" | "menu";
+
+/** The live screen, made of the areas "grid", "side" and "desk". */
+export const LIVE = "live";
+/** How long a message stays (ms). */
+const MESSAGE_MS = 10_000;
+
+/** The page: the top bar with the screens' tabs, the areas, one flyout at a time, and messages. */
+export class AppWindow {
+  readonly #flyouts = new Flyouts();
+  readonly #live = new LiveScreen();
+  readonly #screens = new Map<string, { screen: Screen; tab: HTMLElement }>();
+  readonly #screenChanged = new EventEmitter<string>();
+  readonly #menu = html`<div class="menu"></div>`;
+  readonly #tabs = html`<div class="topbar__tabs"></div>`;
+  readonly #topbar: HTMLElement;
+  readonly #body = html`<main class="window__screens"></main>`;
+  readonly #message = html`<div class="window__message" role="status"></div>`;
+  readonly #offline = html`<div class="window__offline" hidden>switcher not reachable</div>`;
+  #screen: string;
+  #messageEnds: ReturnType<typeof setTimeout> | undefined;
+
+  /** `screen`: the one shown first. */
+  constructor(root: HTMLElement, screen: string) {
+    this.#screen = screen;
+    const sign = html`<button class="topbar__sign opens" aria-label="menu" title="editor, times, windows, log" onclick=${() => this.openFlyout(sign, this.#menu)}>${LOGO()}</button>`;
+    this.#topbar = html`<header class="topbar">${sign}${this.#tabs}</header>`;
+    root.replaceChildren(this.#topbar, this.#body, this.#message, this.#offline);
+    this.registerScreen({ id: LIVE, title: "Live", order: 0, element: this.#live.element });
+    // (an on-screen keyboard pushes the page up; it stays there without this)
+    document.addEventListener("focusout", () => scrollTo(0, 0));
+  }
+
+  get screen(): string {
+    return this.#screen;
+  }
+
+  /** After another screen is shown. */
+  readonly onDidChangeScreen = this.#screenChanged.event;
+
+  registerScreen(screen: Screen): Disposable {
+    const tab = html`<button class="topbar__tab" title=${screen.hint ?? null} onclick=${() => this.showScreen(screen.id)}>${screen.title}</button>`;
+    this.#screens.set(screen.id, { screen, tab });
+    insertInOrder(this.#tabs, tab, screen.order);
+    this.#body.append(screen.element);
+    this.#drawScreens();
+    return new Disposable(() => {
+      this.#screens.delete(screen.id);
+      tab.remove();
+      screen.element.remove();
+    });
+  }
+
+  showScreen(id: string): void {
+    if (id === this.#screen) return;
+    this.#screen = id;
+    this.closeFlyout();
+    this.#drawScreens();
+    this.#screenChanged.fire(id);
+  }
+
+  /** Puts `element` into `area`, the lower `order` first. */
+  addTo(area: Area, element: HTMLElement, order: number): Disposable {
+    insertInOrder(this.#areaElement(area), element, order);
+    return new Disposable(() => element.remove());
+  }
+
+  /**
+   * Opens `content` over the page beside `anchor`, instead of what was open; null when it was open there already: the
+   * same button closes it again.
+   */
+  openFlyout(anchor: HTMLElement, content: Node): Flyout | null {
+    return this.#flyouts.open(anchor, content);
+  }
+
+  /** Whether one is open. */
+  get hasFlyout(): boolean {
+    return this.#flyouts.isOpen;
+  }
+
+  closeFlyout(): void {
+    this.#flyouts.close();
+  }
+
+  /** The grid's rows as high as wanted, or lower where the desk needs the room: after what is on the desk changed. */
+  fitRows(): void {
+    this.#live.fitRows();
+  }
+
+  /** Says something under the page for a while (an error of the show). */
+  showMessage(text: string): void {
+    clearTimeout(this.#messageEnds);
+    this.#message.textContent = text;
+    this.#messageEnds = setTimeout(() => (this.#message.textContent = ""), MESSAGE_MS);
+  }
+
+  setOnline(online: boolean): void {
+    this.#offline.hidden = online;
+  }
+
+  #areaElement(area: Area): HTMLElement {
+    if (area === "topbar") return this.#topbar;
+    return area === "menu" ? this.#menu : this.#live[area];
+  }
+
+  #drawScreens(): void {
+    for (const [id, { screen, tab }] of this.#screens) {
+      const shown = id === this.#screen;
+      screen.element.hidden = !shown;
+      tab.classList.toggle("topbar__tab--shown", shown);
+      tab.setAttribute("aria-pressed", String(shown));
+    }
+  }
+}
+
+/** Puts `element` before the first of `parent`'s children with a higher order; children without one (the sign, the tabs) stay
+ *  first. */
+function insertInOrder(parent: HTMLElement, element: HTMLElement, order: number): void {
+  element.dataset.order = String(order);
+  const next = [...parent.children].find((child) => Number((child as HTMLElement).dataset.order ?? -Infinity) > order);
+  parent.insertBefore(element, next ?? null);
+}

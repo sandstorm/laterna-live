@@ -1,0 +1,18 @@
+{
+  "name": "laterna-web-ui",
+  "private": true,
+  "description": "Laterna Live's Web UI. The tools here check, test and bundle it; the browser gets only dist/, served from the binary.",
+  "type": "module",
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "eslint": "10.12.0",
+    "eslint-plugin-sonarjs": "4.2.2",
+    "htl": "1.0.0",
+    "idiomorph": "0.8.0",
+    "jsdom": "27.0.0",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.71.1",
+    "vite": "8.3.4",
+    "vitest": "5.0.3"
+  }
+}

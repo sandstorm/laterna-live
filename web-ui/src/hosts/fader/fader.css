@@ -1,0 +1,90 @@
+/* a fader as on the APC, up is more. A drag moves it from where it is, wherever the finger lands: a touch alone changes nothing */
+.fader {
+  position: relative;
+  width: 100%;
+  flex: 1 0 64px;
+  touch-action: none;
+  cursor: ns-resize;
+  outline: none;
+}
+
+.fader::before,
+.fader__fill {
+  content: "";
+  position: absolute;
+  left: 50%;
+  width: 8px;
+  margin-left: -4px;
+  bottom: 0;
+}
+
+.fader::before {
+  top: 0;
+  background: #444;
+}
+
+.fader__fill {
+  height: calc(12px + (100% - 24px) * var(--p, 0));
+  background: var(--blue);
+}
+
+.fader__cap {
+  position: absolute;
+  left: 50%;
+  width: 52px;
+  max-width: 100%;
+  height: 24px;
+  transform: translateX(-50%);
+  bottom: calc((100% - 24px) * var(--p, 0));
+  background: linear-gradient(#e6e6e6 11px, #111 11px 13px, #e6e6e6 13px);
+}
+
+.fader:focus-visible .fader__cap {
+  box-shadow: 0 0 0 2px #fff;
+}
+
+.fader--off {
+  opacity: .6;
+  cursor: default;
+}
+
+/* where the APC's fader is, until it has the value: at the height of the cap's middle */
+.fader__hardware {
+  position: absolute;
+  left: 50%;
+  width: 68px;
+  max-width: 100%;
+  height: 2px;
+  transform: translateX(-50%);
+  bottom: calc(11px + (100% - 24px) * var(--hardware, 0));
+  background: var(--yellow);
+}
+
+.fader__hardware[hidden] {
+  display: none;
+}
+
+.fader-number {
+  height: 12px;
+  font-size: 9px;
+  line-height: 12px;
+  text-align: center;
+  color: #6a6a6a;
+}
+
+.fader-number--picked-up {
+  color: var(--blue);
+}
+
+/* a colour: around the hues (at the height of the cap's middle), white at the top, black at the bottom */
+.fader--hue::before {
+  width: 16px;
+  margin-left: -8px;
+  background: linear-gradient(to top, #000 12px, #f00 calc(12px + (100% - 24px) * .1), #ff0 calc(12px + (100% - 24px) * .2333), #0f0 calc(12px + (100% - 24px) * .3667), #0ff calc(12px + (100% - 24px) * .5), #00f calc(12px + (100% - 24px) * .6333), #f0f calc(12px + (100% - 24px) * .7667), #f00 calc(12px + (100% - 24px) * .9), #fff calc(100% - 12px));
+  box-shadow: 0 0 0 1px #555;
+}
+
+.fader--hue .fader__fill {
+  display: none;
+}
+

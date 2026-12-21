@@ -1,0 +1,280 @@
+/* The page: its colours, the bare elements, the top bar, flyouts and messages */
+:root {
+  --bg: #0c0c0c;
+  --panel: #171717;
+  --btn: #2a2a2a;
+  --btn-hi: #383838;
+  --field: #111;
+  --fg: #e8e8e8;
+  --dim: #9a9a9a;
+  --line: #3a3a3a;
+  /* one meaning each. red: on air, or something is wrong; green: comes with the next take; blue: the selected column and its
+     controls; yellow: a warning. What is on or chosen has no colour: grey with a light edge (--here, --tab) */
+  --red: #e0231c;
+  --green: #1fae3c;
+  --blue: #2f7df6;
+  --yellow: #f2c514;
+  --light: #ececec;
+  --here: #5a5a5a;
+  --tab: inset 0 -3px 0 var(--light);
+  --me0: #4aa3ff;
+  --me1: #ff8a3d;
+  --me2: #b97cff;
+  --me3: #3ddc97;
+  /* what can be pressed has a fine line around it, whatever its colour */
+  --raised: inset 0 0 0 1px rgba(255,255,255,.09);
+  --corner: 4px;
+  /* the top bar's height: lower with a mouse */
+  --top: 34px;
+}
+
+@media (pointer: coarse) {
+  :root {
+    --top: 40px;
+  }
+}
+
+* {
+  box-sizing: border-box;
+  border-radius: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: var(--bg);
+  color: var(--fg);
+  font: 15px/1.3 -apple-system, system-ui, sans-serif;
+}
+
+/* one screen: only the grid scrolls (sideways, by banks), and what is on the desk */
+body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  padding: calc(6px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) env(safe-area-inset-bottom) calc(10px + env(safe-area-inset-left));
+}
+
+button,
+select,
+input {
+  border-radius: var(--corner);
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  border: 0;
+  background: var(--btn);
+  box-shadow: var(--raised);
+  cursor: pointer;
+}
+
+/* under the mouse everything keeps its colour or picture and gets lighter */
+@media (hover: hover) {
+  button:hover {
+    filter: brightness(1.35);
+  }
+}
+
+button:active {
+  filter: brightness(1.7);
+}
+
+button:disabled {
+  box-shadow: none;
+  filter: none;
+}
+
+/* (Safari types nothing into a field that cannot be selected) */
+input,
+textarea {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+/* a slider: its track is blue up to the middle of the thumb (`--p`: where it is, 0..1) */
+input[type=range] {
+  --thumb: 14px;
+  --p: 0;
+  touch-action: pan-y;
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent;
+}
+
+input[type=range]:disabled {
+  opacity: .6;
+}
+
+/* (the two engines want rules of their own) */
+input[type=range]::-webkit-slider-runnable-track {
+  height: 6px;
+  background: linear-gradient(to right, var(--blue) calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--p)), #444 0);
+}
+
+input[type=range]::-webkit-slider-thumb {
+  appearance: none;
+  -webkit-appearance: none;
+  width: var(--thumb);
+  height: 26px;
+  margin-top: -10px;
+  background: #e6e6e6;
+  border: 0;
+}
+
+input[type=range]::-moz-range-track {
+  height: 6px;
+  background: linear-gradient(to right, var(--blue) calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--p)), #444 0);
+}
+
+input[type=range]::-moz-range-thumb {
+  width: var(--thumb);
+  height: 26px;
+  background: #e6e6e6;
+  border: 0;
+}
+
+/* a button that opens something, and does nothing else: a fine chevron in the colour of its text; open: as what is on */
+.opens::after {
+  content: "";
+  display: inline-block;
+  flex: none;
+  width: 9px;
+  height: 6px;
+  margin-left: 6px;
+  vertical-align: middle;
+  background: currentColor;
+  opacity: .55;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23000' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23000' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+.opens--open {
+  box-shadow: var(--tab);
+}
+
+/* the top bar: the menu (Laterna's sign), the screens as tabs, then what is needed now and then */
+.topbar {
+  display: flex;
+  gap: 4px;
+  min-height: var(--top);
+  flex: none;
+}
+
+.topbar > * {
+  flex: none;
+}
+
+.topbar button {
+  height: var(--top);
+  padding: 0 10px;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.topbar .topbar__sign {
+  display: flex;
+  align-items: center;
+  padding: 0 8px;
+  background: none;
+  box-shadow: none;
+  color: var(--light);
+}
+
+.topbar__logo {
+  display: block;
+  width: 20px;
+  height: 20px;
+}
+
+.topbar__tabs {
+  display: flex;
+  margin-right: 8px;
+}
+
+.topbar .topbar__tab {
+  color: var(--dim);
+  background: none;
+  box-shadow: none;
+  border-radius: 0;
+}
+
+.topbar .topbar__tab--shown {
+  color: #fff;
+  box-shadow: inset 0 -2px 0 var(--light);
+}
+
+@media (max-width: 760px) {
+  .topbar {
+    flex-wrap: wrap;
+  }
+}
+
+.window__screens {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.window__message {
+  flex: none;
+  padding: 4px 0 8px;
+}
+
+.window__message:empty {
+  display: none;
+}
+
+.window__offline {
+  position: fixed;
+  inset: auto 16px 16px auto;
+  background: var(--red);
+  color: #fff;
+  padding: 6px 10px;
+}
+
+/* what is not needed all the time, over the page beside its button */
+.flyout {
+  position: fixed;
+  z-index: 30;
+  width: min(430px, calc(100vw - 16px));
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: #262626;
+  border: 1px solid #4a4a4a;
+  padding: 12px;
+  box-shadow: 0 12px 40px rgba(0,0,0,.7);
+}
+
+.flyout h4 {
+  margin: 12px 0 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--dim);
+}
+
+.flyout h4:first-child {
+  margin-top: 0;
+}
+
+/* what is in the menu, one under the other */
+.menu {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}

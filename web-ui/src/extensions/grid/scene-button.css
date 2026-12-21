@@ -1,0 +1,236 @@
+/* A scene's button on a row of the grid */
+.scene-button {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  width: 100%;
+  height: 100%;
+  padding: 8px 10px;
+  overflow: hidden;
+  text-align: left;
+  border: 1px solid var(--line);
+  box-shadow: none;
+  background-size: cover;
+  background-position: center;
+}
+
+.scene-button--on {
+  border-width: 3px;
+  padding: 6px 8px;
+}
+
+.scene-button--key {
+  padding: 6px 10px;
+  justify-content: center;
+}
+
+.scene-button--key.scene-button--on {
+  padding: 4px 8px;
+}
+
+.scene-button__name {
+  position: relative;
+  font-weight: 600;
+  font-size: 13px;
+  text-shadow: 0 1px 2px #000, 0 0 6px #000;
+  word-break: break-word;
+}
+
+.scene-button--key .scene-button__name {
+  padding-right: 26px;
+  font-size: 12px;
+}
+
+.scene-button__top {
+  position: absolute;
+  top: 4px;
+  left: 7px;
+  font-size: 11px;
+  color: var(--dim);
+  text-shadow: 0 1px 2px #000;
+}
+
+.scene-button__note {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-left: 5px;
+  vertical-align: middle;
+  background: var(--yellow);
+}
+
+.scene-button__badge {
+  display: inline-block;
+  margin-left: 5px;
+  padding: 0 4px;
+  background: rgba(0,0,0,.6);
+  color: var(--fg);
+  font-size: 10px;
+}
+
+/* (its name stays readable on the picture) */
+.scene-button--picture::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(transparent 35%, rgba(0,0,0,.75));
+}
+
+@media (hover: hover) {
+  .scene-button--picture:hover {
+    filter: brightness(1.45);
+  }
+}
+
+/* on air: red */
+.scene-button--pgm.scene-button--on,
+.scene-button--key.scene-button--air {
+  border-color: var(--red);
+  background-color: var(--red);
+  box-shadow: 0 0 14px rgba(224,35,28,.55);
+}
+
+/* it comes with the next take: green */
+.scene-button--pvw.scene-button--on,
+.scene-button--key.scene-button--on:not(.scene-button--air) {
+  border-color: var(--green);
+  background-color: #12401d;
+  box-shadow: 0 0 14px rgba(31,174,60,.55);
+}
+
+.scene-button--pvw.scene-button--on.scene-button--mixing {
+  border-color: var(--red);
+}
+
+/* a key on air that goes with the next take: dashed */
+.scene-button--key.scene-button--air.scene-button--armed {
+  border: 3px dashed #fff;
+}
+
+/* a key's current source: two halves in place of its name */
+.scene-button__halves {
+  position: absolute;
+  inset: 0;
+  display: none;
+}
+
+.scene-button--on .scene-button__halves {
+  display: flex;
+}
+
+.scene-button--key.scene-button--on .scene-button__name {
+  visibility: hidden;
+}
+
+.scene-button__half {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 4px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .04em;
+  line-height: 1.1;
+  text-align: center;
+  background: rgba(0,0,0,.55);
+}
+
+.scene-button__half--go {
+  border-left: 1px solid rgba(255,255,255,.25);
+  background: rgba(180,30,25,.75);
+  color: #fff;
+}
+
+.scene-button__half:active {
+  filter: brightness(1.4);
+}
+
+/* a narrow column: short words, names on two lines */
+@container (max-width: 110px) {
+  .scene-button {
+    padding: 6px 7px;
+  }
+
+  .scene-button--on,
+  .scene-button--key.scene-button--on {
+    padding: 4px 5px;
+  }
+
+  .scene-button .scene-button__name {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    padding-right: 0;
+    overflow: hidden;
+    font-size: 11px;
+    line-height: 1.15;
+    word-break: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .scene-button__half {
+    padding: 0;
+    font-size: 0;
+  }
+
+  .scene-button__half::after {
+    content: attr(data-short);
+    font-size: 11px;
+    letter-spacing: 0;
+  }
+}
+
+/* SEL: the column's scene is the one whose controls are shown */
+.sel-button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  width: 100%;
+  height: 100%;
+  padding: 0 7px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .1em;
+  color: #7fb0ff;
+  background: #1b2c4a;
+}
+
+.sel-button--on {
+  background: var(--blue);
+  color: #fff;
+  box-shadow: 0 0 12px rgba(47,125,246,.55);
+}
+
+/* what the scene costs: ms per frame, and as a bar of the frame's time */
+.sel-button__cost {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--fg);
+  font-variant-numeric: tabular-nums;
+}
+
+.sel-button__share {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: calc(100% * var(--share, 0));
+  height: 3px;
+  background: var(--green);
+}
+
+.sel-button__share--warm {
+  background: var(--yellow);
+}
+
+.sel-button__share--hot {
+  background: var(--red);
+}

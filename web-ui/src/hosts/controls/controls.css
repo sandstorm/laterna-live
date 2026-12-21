@@ -1,0 +1,129 @@
+/* The controls of a scene's values: faders side by side as on the APC, the others beside them (`.controls` is their grid) */
+.controls {
+  flex: 1 0 auto;
+  display: grid;
+  grid-auto-rows: minmax(min-content, 1fr);
+  grid-template-columns: repeat(var(--columns, 8), minmax(0, 1fr));
+  gap: 10px 6px;
+}
+
+@media (max-width: 759px) {
+  .controls {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.control {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+/* (what needs more room than a fader) */
+.control--wide {
+  grid-column: span 2;
+}
+
+.control--vertical {
+  text-align: center;
+  font-size: 12px;
+}
+
+.control__head {
+  display: flex;
+  align-items: center;
+  min-height: 34px;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.control__name {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.control__value {
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.control__button {
+  height: 42px;
+}
+
+/* a colour's name and value lie on it, as high as those of a number: all faders are the same height */
+.control__color {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  margin: -4px 0;
+  padding: 4px 14px 4px 4px;
+  font-size: 12px;
+  font-weight: 400;
+  color: #fff;
+}
+
+.control__color::after {
+  position: absolute;
+  right: 5px;
+  top: 50%;
+  margin: -3px 0 0;
+}
+
+.control__color .control__value {
+  color: inherit;
+  opacity: .8;
+}
+
+.control__color--light {
+  color: #111;
+}
+
+/* a point's pad */
+.pad {
+  position: relative;
+  width: 100%;
+  max-height: 220px;
+  background-color: var(--btn);
+  background-image:
+    linear-gradient(var(--line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--line) 1px, transparent 1px);
+  background-size: 25% 25%;
+  background-position: -1px -1px;
+  touch-action: none;
+  cursor: crosshair;
+  overflow: hidden;
+}
+
+.pad__line {
+  position: absolute;
+  background: rgba(47,125,246,.45);
+  pointer-events: none;
+}
+
+.pad__line--horizontal {
+  left: 0;
+  right: 0;
+  height: 1px;
+}
+
+.pad__line--vertical {
+  top: 0;
+  bottom: 0;
+  width: 1px;
+}
+
+.pad__dot {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  margin: -11px 0 0 -11px;
+  background: var(--blue);
+  box-shadow: 0 0 0 3px rgba(0,0,0,.5);
+  pointer-events: none;
+}
