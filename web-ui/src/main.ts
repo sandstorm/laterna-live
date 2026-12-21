@@ -25,7 +25,7 @@ const connection = new Connection({
 if (location.search.includes("pin=")) history.replaceState(null, "", location.pathname + location.hash);
 connection.start();
 
-/** The screen the address asks for: `/setup`, `#edit`, `#timelines`; else the live one. */
+/** The screen the address asks for: `/setup`, `#scenes`, `#timelines`; else the live one. */
 function firstScreen(): string {
   if (location.pathname === "/setup") return "routing";
   return location.hash.slice(1) || LIVE;

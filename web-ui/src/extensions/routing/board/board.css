@@ -27,34 +27,6 @@
   }
 }
 
-/* (both columns begin at one height, with the menu or without) */
-.board__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  min-height: 44px;
-  margin-bottom: 8px;
-}
-
-.board__heading {
-  font-size: 13px;
-  color: var(--dim);
-  margin: 0;
-  font-weight: 600;
-}
-
-.board__rate {
-  color: var(--dim);
-  font-size: 13px;
-}
-
-select.board__frame-rate {
-  margin-left: 8px;
-  color: var(--fg);
-  font-weight: 700;
-}
-
 .board__outputs {
   display: flex;
   flex-direction: column;

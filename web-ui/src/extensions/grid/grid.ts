@@ -42,7 +42,7 @@ export const grid: Extension = {
 
 /** 1 to 9: the numbered PVW buttons (with Ctrl or Cmd: to PGM); PageDown and PageUp: the banks. */
 function keys({ window, actions }: Pick<ExtensionContext, "window" | "actions">) {
-  const when = () => window.screen === LIVE || window.screen === "edit";
+  const when = () => window.screen === LIVE || window.screen === "scenes";
   const numbers = Array.from({ length: 9 }, (_, i) => i + 1);
   return [
     ...numbers.map((n) => actions.registerKey({ key: `${n}`, action: "grid.cueNumber", args: [n], when })),

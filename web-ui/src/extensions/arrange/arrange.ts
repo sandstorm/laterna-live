@@ -4,14 +4,15 @@ import { sortedJson } from "../../core/json/json.ts";
 import type { Show } from "../../core/show/show.ts";
 import { html } from "../../hosts/dom/dom.ts";
 import type { Extension } from "../../hosts/extension-host/extension-host.ts";
+import { SETUP } from "../../hosts/window/window.ts";
 import { ArrangeView } from "./arrange-view.ts";
 import { withReset } from "./model/arrange-edits.ts";
 
-const SCREEN = "edit";
+const SCREEN = "scenes";
 /** How long RESET waits for the second tap (ms). */
 const ASKS_MS = 4000;
 
-/** The screen "Edit": every bank of the ME at once, scenes dragged into place, banks named. */
+/** The screen "Scenes" of Setup: every bank of the ME at once, scenes dragged into place, banks named. */
 export const arrange: Extension = {
   id: "arrange",
   activate({ show, window, subscriptions }) {
@@ -32,7 +33,7 @@ export const arrange: Extension = {
     // (what came in while a name was typed; the name itself is saved a moment after the field is left)
     view.element.addEventListener("focusout", () => setTimeout(draw, 300));
     subscriptions.push(
-      window.registerScreen({ id: SCREEN, title: "Edit", hint: "every bank at once: scenes dragged into place, banks named", order: 10, element: view.element, takesShowKeys: true }),
+      window.registerScreen({ id: SCREEN, title: "Scenes", group: SETUP, hint: "every bank at once: scenes dragged into place, banks named", order: 10, element: view.element, takesShowKeys: true }),
       show.onDidChange(["show", "live"], draw),
       window.onDidChangeScreen(draw),
       new Disposable(() => reset.dispose()),

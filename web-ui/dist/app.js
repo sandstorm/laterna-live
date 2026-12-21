@@ -2367,6 +2367,340 @@ var ARRANGEMENT = {
   with: (state, arrangement) => ({ ...state, show: { ...state.show, arrangement } })
 };
 
+// src/hosts/window/insert-in-order.ts
+function insertInOrder(parent, element, order) {
+  element.dataset.order = String(order);
+  const next = [...parent.children].find((child) => Number(child.dataset.order ?? -Infinity) > order);
+  parent.insertBefore(element, next ?? null);
+}
+
+// src/hosts/window/flyouts.ts
+var MARGIN = 8;
+var GAP = 6;
+var Flyouts = class {
+  #open = null;
+  constructor() {
+    document.addEventListener("pointerdown", (event) => this.#onPress(event.target), true);
+    document.addEventListener("keydown", (event) => this.#onKey(event), true);
+  }
+  get isOpen() {
+    return this.#open !== null;
+  }
+  open(anchor, content) {
+    const again = this.#open?.anchor === anchor;
+    this.close();
+    if (again) return null;
+    const at = anchor.getBoundingClientRect();
+    const element = html2`<div class="flyout">${content}</div>`;
+    const closed = new EventEmitter();
+    const flyout = { element, onDidClose: closed.event, place: () => place(element, at), close: () => this.#open?.flyout === flyout && this.close() };
+    this.#open = { flyout, anchor, closed };
+    anchor.classList.add("opens--open");
+    document.body.append(element);
+    flyout.place();
+    return flyout;
+  }
+  close() {
+    const open2 = this.#open;
+    if (!open2) return;
+    this.#open = null;
+    open2.anchor.classList.remove("opens--open");
+    open2.flyout.element.remove();
+    open2.closed.fire();
+  }
+  #onPress(target) {
+    if (!this.#open) return;
+    const { flyout, anchor } = this.#open;
+    if (!flyout.element.contains(target) && !anchor.contains(target)) this.close();
+  }
+  /** Escape closes it, and does nothing else then. */
+  #onKey(event) {
+    if (!this.#open || event.key !== "Escape" || isField(event.target)) return;
+    event.stopPropagation();
+    this.close();
+  }
+};
+function isField(target) {
+  return target instanceof HTMLElement && ["INPUT", "SELECT", "TEXTAREA"].includes(target.tagName);
+}
+function place(element, at) {
+  const { offsetWidth: width, offsetHeight: height } = element;
+  const left = at.left < innerWidth / 2 ? at.left : at.right - width;
+  element.style.left = `${Math.max(MARGIN, Math.min(innerWidth - width - MARGIN, left))}px`;
+  const below = at.bottom + GAP;
+  const above = at.top - GAP - height;
+  const lowest = innerHeight - MARGIN - height;
+  element.style.top = `${below <= lowest ? below : above >= MARGIN ? above : Math.max(MARGIN, lowest)}px`;
+}
+
+// src/hosts/device-storage/device-storage.ts
+function kept(key) {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+function keep(key, value) {
+  try {
+    if (value === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, value);
+  } catch {
+  }
+}
+
+// src/hosts/window/live-screen.ts
+var LOWEST = 0.45;
+var HIGHEST = 2.5;
+var LOWEST_FADER = 64;
+var DESK_FRAME = 24;
+var KEPT = "cn-rows";
+var LiveScreen = class {
+  grid = html2`<div class="live__grid"></div>`;
+  side = html2`<div class="live__side"></div>`;
+  desk = html2`<div class="live__desk"></div>`;
+  #divider = html2`<div class="live__divider" title="drag: the grid higher or lower (double click: as it was)"><span class="live__divider-grip"></span></div>`;
+  element = html2`<div class="live"><div class="live__deck">${this.grid}${this.side}</div>${this.#divider}${this.desk}</div>`;
+  /** as chosen by hand (kept on this device) */
+  #wanted = clampRows(Number(kept(KEPT)) || 1);
+  #shown = 0;
+  constructor() {
+    this.#show(this.#wanted);
+    this.#followDivider();
+    if (typeof ResizeObserver !== "undefined") new ResizeObserver(() => this.fitRows()).observe(this.desk);
+  }
+  fitRows() {
+    if (this.desk.clientHeight) this.#show(Math.min(this.#wanted, this.#highest()));
+  }
+  #show(rows) {
+    if (Math.abs(rows - this.#shown) < 2e-3) return;
+    this.#shown = rows;
+    document.documentElement.style.setProperty("--rows", rows.toFixed(3));
+  }
+  #want(rows) {
+    this.#wanted = Math.min(clampRows(rows), this.#highest());
+    this.#show(this.#wanted);
+    keep(KEPT, this.#wanted.toFixed(3));
+  }
+  /** The height of the rows that stretch, at their own size (px): the grid marks their labels with `data-stretches`. */
+  #stretchable() {
+    const labels2 = [...this.grid.querySelectorAll("[data-stretches]")];
+    return Math.max(1, labels2.reduce((sum, label) => sum + label.offsetHeight, 0) / this.#shown);
+  }
+  /** As high as the rows may be so that the desk has room for its head (`data-desk-head`) and a row of faders. */
+  #highest() {
+    if (matchMedia("(max-height: 560px)").matches) return HIGHEST;
+    return clampRows(this.#shown + (this.desk.clientHeight - this.#deskNeeds()) / this.#stretchable());
+  }
+  #deskNeeds() {
+    const item = [...this.desk.children].find((child) => !child.hidden);
+    const fader = item?.querySelector(".fader");
+    const box = fader?.parentElement;
+    if (!fader || !box) return 0;
+    const head2 = item.querySelector("[data-desk-head]")?.offsetHeight ?? 0;
+    return head2 + box.offsetHeight - fader.offsetHeight + LOWEST_FADER + DESK_FRAME;
+  }
+  #followDivider() {
+    const bar = this.#divider;
+    let from2 = null;
+    bar.onpointerdown = (event) => {
+      bar.setPointerCapture(event.pointerId);
+      from2 = { y: event.clientY, rows: this.#shown, perRow: this.#stretchable() };
+      bar.classList.add("live__divider--held");
+    };
+    bar.onpointermove = (event) => {
+      if (from2) this.#want(from2.rows + (event.clientY - from2.y) / from2.perRow);
+    };
+    bar.onpointerup = bar.onpointercancel = () => {
+      from2 = null;
+      bar.classList.remove("live__divider--held");
+    };
+    bar.ondblclick = () => this.#want(1);
+  }
+};
+function clampRows(rows) {
+  return LOWEST + clamp01((rows - LOWEST) / (HIGHEST - LOWEST)) * (HIGHEST - LOWEST);
+}
+
+// src/hosts/window/logo.ts
+var LOGO = () => svg2`<svg class="topbar__logo" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="3" y="1.2" width="3" height="3"/><rect x="3" y="4.85" width="3" height="3"/><rect x="3" y="8.5" width="3" height="3"/><rect x="3" y="12.15" width="3" height="3"/><rect x="3" y="15.8" width="3" height="3"/><rect x="3" y="19.45" width="3" height="3"/><rect x="6.65" y="19.45" width="3" height="3"/><rect x="10.3" y="19.45" width="3" height="3"/><rect x="13.95" y="19.45" width="3" height="3"/><rect x="6.65" y="15.8" width="3" height="3" opacity="0.8"/><rect x="10.3" y="15.8" width="3" height="3" opacity="0.35"/><rect x="10.3" y="12.15" width="3" height="3" opacity="0.6"/><rect x="13.95" y="12.15" width="3" height="3" opacity="0.4"/><rect x="13.95" y="8.5" width="3" height="3" opacity="0.3"/><rect x="17.6" y="8.5" width="3" height="3" opacity="0.22"/><rect x="17.6" y="4.85" width="3" height="3" opacity="0.14"/></svg>`;
+
+// src/hosts/window/screen-tabs.ts
+var ScreenTabs = class {
+  #open;
+  #tabs = /* @__PURE__ */ new Map();
+  #groups = /* @__PURE__ */ new Map();
+  top = html2`<div class="topbar__tabs"></div>`;
+  ofGroup = html2`<nav class="subtabs"></nav>`;
+  /** `open`: a tab was tapped. */
+  constructor(open2) {
+    this.#open = open2;
+  }
+  add(screen) {
+    const { id, title, hint, order, group } = screen;
+    const tab = html2`<button class=${group ? "subtabs__tab" : "topbar__tab"} title=${hint ?? null} onclick=${() => this.#open(id)}>${title}</button>`;
+    this.#tabs.set(id, tab);
+    if (group) this.#addToGroup(this.#groups.get(group.id) ?? this.#addGroup(group), screen, tab);
+    else insertInOrder(this.top, tab, order);
+    return new Disposable(() => {
+      this.#tabs.delete(id);
+      tab.remove();
+      if (group) this.#removeFromGroup(group.id, screen);
+    });
+  }
+  /** Marks the tab of `screen`, and its group's with the group's row. */
+  show(screen) {
+    for (const [id, tab] of this.#tabs) mark(tab, id === screen);
+    let hasRow = false;
+    for (const group of this.#groups.values()) {
+      const shown2 = group.screens.some(({ id }) => id === screen);
+      if (shown2) group.last = screen;
+      hasRow ||= shown2;
+      mark(group.tab, shown2);
+      group.row.hidden = !shown2;
+    }
+    this.ofGroup.hidden = !hasRow;
+  }
+  /** A group's tab opens the screen that was shown last, else its first. */
+  #addGroup({ id, title, order }) {
+    const open2 = () => {
+      const { last, screens } = this.#groups.get(id);
+      this.#open(last ?? screens[0].id);
+    };
+    const tab = html2`<button class="topbar__tab" onclick=${open2}>${title}</button>`;
+    const group = { tab, row: html2`<div class="subtabs__row"></div>`, screens: [], last: null };
+    this.#groups.set(id, group);
+    insertInOrder(this.top, tab, order);
+    this.ofGroup.append(group.row);
+    return group;
+  }
+  #addToGroup(group, screen, tab) {
+    group.screens.push(screen);
+    group.screens.sort((a, b) => a.order - b.order);
+    insertInOrder(group.row, tab, screen.order);
+  }
+  #removeFromGroup(id, screen) {
+    const group = this.#groups.get(id);
+    group.screens.splice(group.screens.indexOf(screen), 1);
+    if (group.last === screen.id) group.last = null;
+    if (group.screens.length) return;
+    this.#groups.delete(id);
+    group.tab.remove();
+    group.row.remove();
+  }
+};
+function mark(tab, shown2) {
+  tab.classList.toggle("topbar__tab--shown", shown2 && tab.classList.contains("topbar__tab"));
+  tab.classList.toggle("subtabs__tab--shown", shown2 && tab.classList.contains("subtabs__tab"));
+  tab.setAttribute("aria-pressed", String(shown2));
+}
+
+// src/hosts/window/window.ts
+var SETUP = { id: "setup", title: "Setup", order: 30 };
+var LIVE = "live";
+var MESSAGE_MS = 1e4;
+var AppWindow = class {
+  #flyouts = new Flyouts();
+  #live = new LiveScreen();
+  #screens = /* @__PURE__ */ new Map();
+  #tabs = new ScreenTabs((id) => this.showScreen(id));
+  #screenChanged = new EventEmitter();
+  #menuOpened = new EventEmitter();
+  #sign;
+  #menu = html2`<div class="menu"></div>`;
+  #topbar;
+  #body = html2`<main class="window__screens"></main>`;
+  #message = html2`<div class="window__message" role="status"></div>`;
+  #offline = html2`<div class="window__offline" hidden>switcher not reachable</div>`;
+  #screen;
+  #messageEnds;
+  /** `screen`: the one shown first. */
+  constructor(root, screen) {
+    this.#screen = screen;
+    this.#sign = html2`<button class="topbar__sign opens" aria-label="menu" title="editor, times, windows, log" onclick=${() => this.openMenu()}>${LOGO()}</button>`;
+    this.#topbar = html2`<header class="topbar">${this.#sign}${this.#tabs.top}</header>`;
+    root.replaceChildren(this.#topbar, this.#tabs.ofGroup, this.#body, this.#message, this.#offline);
+    this.registerScreen({ id: LIVE, title: "Live", order: 0, element: this.#live.element, takesShowKeys: true });
+    document.addEventListener("focusout", () => scrollTo(0, 0));
+  }
+  get screen() {
+    return this.#screen;
+  }
+  /** Whether the keys that play the show mean that on the screen shown now. */
+  get takesShowKeys() {
+    return this.#screens.get(this.#screen)?.takesShowKeys ?? false;
+  }
+  /** After another screen is shown. */
+  onDidChangeScreen = this.#screenChanged.event;
+  /** After the menu was opened: what is drawn only while it is seen draws itself then. */
+  onDidOpenMenu = this.#menuOpened.event;
+  registerScreen(screen) {
+    this.#screens.set(screen.id, screen);
+    const tab = this.#tabs.add(screen);
+    this.#body.append(screen.element);
+    this.#drawScreens();
+    return new Disposable(() => {
+      this.#screens.delete(screen.id);
+      tab.dispose();
+      screen.element.remove();
+    });
+  }
+  showScreen(id) {
+    if (id === this.#screen) return;
+    this.#screen = id;
+    this.closeFlyout();
+    this.#drawScreens();
+    this.#screenChanged.fire(id);
+  }
+  /** Puts `element` into `area`, the lower `order` first. */
+  addTo(area, element, order) {
+    insertInOrder(this.#areaElement(area), element, order);
+    return new Disposable(() => element.remove());
+  }
+  /**
+   * Opens `content` over the page beside `anchor`, instead of what was open; null when it was open there already: the
+   * same button closes it again.
+   */
+  openFlyout(anchor, content) {
+    return this.#flyouts.open(anchor, content);
+  }
+  /** The menu (Laterna's sign); open already, it closes. */
+  openMenu() {
+    const flyout = this.openFlyout(this.#sign, this.#menu);
+    if (!flyout) return;
+    this.#menuOpened.fire();
+    flyout.place();
+  }
+  /** Whether one is open. */
+  get hasFlyout() {
+    return this.#flyouts.isOpen;
+  }
+  closeFlyout() {
+    this.#flyouts.close();
+  }
+  /** The grid's rows as high as wanted, or lower where the desk needs the room: after what is on the desk changed. */
+  fitRows() {
+    this.#live.fitRows();
+  }
+  /** Says something under the page for a while (an error of the show). */
+  showMessage(text) {
+    clearTimeout(this.#messageEnds);
+    this.#message.textContent = text;
+    this.#messageEnds = setTimeout(() => this.#message.textContent = "", MESSAGE_MS);
+  }
+  setOnline(online) {
+    this.#offline.hidden = online;
+  }
+  #areaElement(area) {
+    if (area === "topbar") return this.#topbar;
+    return area === "menu" ? this.#menu : this.#live[area];
+  }
+  #drawScreens() {
+    for (const [id, screen] of this.#screens) screen.element.hidden = id !== this.#screen;
+    this.#tabs.show(this.#screen);
+  }
+};
+
 // src/core/banks/banks.ts
 var BANKS = 8;
 function columnCount(state, me) {
@@ -2741,7 +3075,7 @@ function columnsNote(state, me) {
 }
 
 // src/extensions/arrange/arrange.ts
-var SCREEN = "edit";
+var SCREEN = "scenes";
 var ASKS_MS = 4e3;
 var arrange = {
   id: "arrange",
@@ -2762,7 +3096,7 @@ var arrange = {
     const view = new ArrangeView(show2, { reset: () => reset.build(), dragEnded: drawAgain });
     view.element.addEventListener("focusout", () => setTimeout(draw, 300));
     subscriptions.push(
-      window3.registerScreen({ id: SCREEN, title: "Edit", hint: "every bank at once: scenes dragged into place, banks named", order: 10, element: view.element, takesShowKeys: true }),
+      window3.registerScreen({ id: SCREEN, title: "Scenes", group: SETUP, hint: "every bank at once: scenes dragged into place, banks named", order: 10, element: view.element, takesShowKeys: true }),
       show2.onDidChange(["show", "live"], draw),
       window3.onDidChangeScreen(draw),
       new Disposable(() => reset.dispose())
@@ -3525,272 +3859,6 @@ function hasColor(target, { name }) {
   return target.scene.params.some((param) => param.name === name);
 }
 
-// src/hosts/window/flyouts.ts
-var MARGIN = 8;
-var GAP = 6;
-var Flyouts = class {
-  #open = null;
-  constructor() {
-    document.addEventListener("pointerdown", (event) => this.#onPress(event.target), true);
-    document.addEventListener("keydown", (event) => this.#onKey(event), true);
-  }
-  get isOpen() {
-    return this.#open !== null;
-  }
-  open(anchor, content) {
-    const again = this.#open?.anchor === anchor;
-    this.close();
-    if (again) return null;
-    const at = anchor.getBoundingClientRect();
-    const element = html2`<div class="flyout">${content}</div>`;
-    const closed = new EventEmitter();
-    const flyout = { element, onDidClose: closed.event, place: () => place(element, at), close: () => this.#open?.flyout === flyout && this.close() };
-    this.#open = { flyout, anchor, closed };
-    anchor.classList.add("opens--open");
-    document.body.append(element);
-    flyout.place();
-    return flyout;
-  }
-  close() {
-    const open2 = this.#open;
-    if (!open2) return;
-    this.#open = null;
-    open2.anchor.classList.remove("opens--open");
-    open2.flyout.element.remove();
-    open2.closed.fire();
-  }
-  #onPress(target) {
-    if (!this.#open) return;
-    const { flyout, anchor } = this.#open;
-    if (!flyout.element.contains(target) && !anchor.contains(target)) this.close();
-  }
-  /** Escape closes it, and does nothing else then. */
-  #onKey(event) {
-    if (!this.#open || event.key !== "Escape" || isField(event.target)) return;
-    event.stopPropagation();
-    this.close();
-  }
-};
-function isField(target) {
-  return target instanceof HTMLElement && ["INPUT", "SELECT", "TEXTAREA"].includes(target.tagName);
-}
-function place(element, at) {
-  const { offsetWidth: width, offsetHeight: height } = element;
-  const left = at.left < innerWidth / 2 ? at.left : at.right - width;
-  element.style.left = `${Math.max(MARGIN, Math.min(innerWidth - width - MARGIN, left))}px`;
-  const below = at.bottom + GAP;
-  const above = at.top - GAP - height;
-  const lowest = innerHeight - MARGIN - height;
-  element.style.top = `${below <= lowest ? below : above >= MARGIN ? above : Math.max(MARGIN, lowest)}px`;
-}
-
-// src/hosts/device-storage/device-storage.ts
-function kept(key) {
-  try {
-    return localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-function keep(key, value) {
-  try {
-    if (value === null) localStorage.removeItem(key);
-    else localStorage.setItem(key, value);
-  } catch {
-  }
-}
-
-// src/hosts/window/live-screen.ts
-var LOWEST = 0.45;
-var HIGHEST = 2.5;
-var LOWEST_FADER = 64;
-var DESK_FRAME = 24;
-var KEPT = "cn-rows";
-var LiveScreen = class {
-  grid = html2`<div class="live__grid"></div>`;
-  side = html2`<div class="live__side"></div>`;
-  desk = html2`<div class="live__desk"></div>`;
-  #divider = html2`<div class="live__divider" title="drag: the grid higher or lower (double click: as it was)"><span class="live__divider-grip"></span></div>`;
-  element = html2`<div class="live"><div class="live__deck">${this.grid}${this.side}</div>${this.#divider}${this.desk}</div>`;
-  /** as chosen by hand (kept on this device) */
-  #wanted = clampRows(Number(kept(KEPT)) || 1);
-  #shown = 0;
-  constructor() {
-    this.#show(this.#wanted);
-    this.#followDivider();
-    if (typeof ResizeObserver !== "undefined") new ResizeObserver(() => this.fitRows()).observe(this.desk);
-  }
-  fitRows() {
-    if (this.desk.clientHeight) this.#show(Math.min(this.#wanted, this.#highest()));
-  }
-  #show(rows) {
-    if (Math.abs(rows - this.#shown) < 2e-3) return;
-    this.#shown = rows;
-    document.documentElement.style.setProperty("--rows", rows.toFixed(3));
-  }
-  #want(rows) {
-    this.#wanted = Math.min(clampRows(rows), this.#highest());
-    this.#show(this.#wanted);
-    keep(KEPT, this.#wanted.toFixed(3));
-  }
-  /** The height of the rows that stretch, at their own size (px): the grid marks their labels with `data-stretches`. */
-  #stretchable() {
-    const labels2 = [...this.grid.querySelectorAll("[data-stretches]")];
-    return Math.max(1, labels2.reduce((sum, label) => sum + label.offsetHeight, 0) / this.#shown);
-  }
-  /** As high as the rows may be so that the desk has room for its head (`data-desk-head`) and a row of faders. */
-  #highest() {
-    if (matchMedia("(max-height: 560px)").matches) return HIGHEST;
-    return clampRows(this.#shown + (this.desk.clientHeight - this.#deskNeeds()) / this.#stretchable());
-  }
-  #deskNeeds() {
-    const item = [...this.desk.children].find((child) => !child.hidden);
-    const fader = item?.querySelector(".fader");
-    const box = fader?.parentElement;
-    if (!fader || !box) return 0;
-    const head2 = item.querySelector("[data-desk-head]")?.offsetHeight ?? 0;
-    return head2 + box.offsetHeight - fader.offsetHeight + LOWEST_FADER + DESK_FRAME;
-  }
-  #followDivider() {
-    const bar = this.#divider;
-    let from2 = null;
-    bar.onpointerdown = (event) => {
-      bar.setPointerCapture(event.pointerId);
-      from2 = { y: event.clientY, rows: this.#shown, perRow: this.#stretchable() };
-      bar.classList.add("live__divider--held");
-    };
-    bar.onpointermove = (event) => {
-      if (from2) this.#want(from2.rows + (event.clientY - from2.y) / from2.perRow);
-    };
-    bar.onpointerup = bar.onpointercancel = () => {
-      from2 = null;
-      bar.classList.remove("live__divider--held");
-    };
-    bar.ondblclick = () => this.#want(1);
-  }
-};
-function clampRows(rows) {
-  return LOWEST + clamp01((rows - LOWEST) / (HIGHEST - LOWEST)) * (HIGHEST - LOWEST);
-}
-
-// src/hosts/window/logo.ts
-var LOGO = () => svg2`<svg class="topbar__logo" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="3" y="1.2" width="3" height="3"/><rect x="3" y="4.85" width="3" height="3"/><rect x="3" y="8.5" width="3" height="3"/><rect x="3" y="12.15" width="3" height="3"/><rect x="3" y="15.8" width="3" height="3"/><rect x="3" y="19.45" width="3" height="3"/><rect x="6.65" y="19.45" width="3" height="3"/><rect x="10.3" y="19.45" width="3" height="3"/><rect x="13.95" y="19.45" width="3" height="3"/><rect x="6.65" y="15.8" width="3" height="3" opacity="0.8"/><rect x="10.3" y="15.8" width="3" height="3" opacity="0.35"/><rect x="10.3" y="12.15" width="3" height="3" opacity="0.6"/><rect x="13.95" y="12.15" width="3" height="3" opacity="0.4"/><rect x="13.95" y="8.5" width="3" height="3" opacity="0.3"/><rect x="17.6" y="8.5" width="3" height="3" opacity="0.22"/><rect x="17.6" y="4.85" width="3" height="3" opacity="0.14"/></svg>`;
-
-// src/hosts/window/window.ts
-var LIVE = "live";
-var MESSAGE_MS = 1e4;
-var AppWindow = class {
-  #flyouts = new Flyouts();
-  #live = new LiveScreen();
-  #screens = /* @__PURE__ */ new Map();
-  #screenChanged = new EventEmitter();
-  #menuOpened = new EventEmitter();
-  #sign;
-  #menu = html2`<div class="menu"></div>`;
-  #tabs = html2`<div class="topbar__tabs"></div>`;
-  #topbar;
-  #body = html2`<main class="window__screens"></main>`;
-  #message = html2`<div class="window__message" role="status"></div>`;
-  #offline = html2`<div class="window__offline" hidden>switcher not reachable</div>`;
-  #screen;
-  #messageEnds;
-  /** `screen`: the one shown first. */
-  constructor(root, screen) {
-    this.#screen = screen;
-    this.#sign = html2`<button class="topbar__sign opens" aria-label="menu" title="editor, times, windows, log" onclick=${() => this.openMenu()}>${LOGO()}</button>`;
-    this.#topbar = html2`<header class="topbar">${this.#sign}${this.#tabs}</header>`;
-    root.replaceChildren(this.#topbar, this.#body, this.#message, this.#offline);
-    this.registerScreen({ id: LIVE, title: "Live", order: 0, element: this.#live.element, takesShowKeys: true });
-    document.addEventListener("focusout", () => scrollTo(0, 0));
-  }
-  get screen() {
-    return this.#screen;
-  }
-  /** Whether the keys that play the show mean that on the screen shown now. */
-  get takesShowKeys() {
-    return this.#screens.get(this.#screen)?.screen.takesShowKeys ?? false;
-  }
-  /** After another screen is shown. */
-  onDidChangeScreen = this.#screenChanged.event;
-  /** After the menu was opened: what is drawn only while it is seen draws itself then. */
-  onDidOpenMenu = this.#menuOpened.event;
-  registerScreen(screen) {
-    const tab = html2`<button class="topbar__tab" title=${screen.hint ?? null} onclick=${() => this.showScreen(screen.id)}>${screen.title}</button>`;
-    this.#screens.set(screen.id, { screen, tab });
-    insertInOrder(this.#tabs, tab, screen.order);
-    this.#body.append(screen.element);
-    this.#drawScreens();
-    return new Disposable(() => {
-      this.#screens.delete(screen.id);
-      tab.remove();
-      screen.element.remove();
-    });
-  }
-  showScreen(id) {
-    if (id === this.#screen) return;
-    this.#screen = id;
-    this.closeFlyout();
-    this.#drawScreens();
-    this.#screenChanged.fire(id);
-  }
-  /** Puts `element` into `area`, the lower `order` first. */
-  addTo(area, element, order) {
-    insertInOrder(this.#areaElement(area), element, order);
-    return new Disposable(() => element.remove());
-  }
-  /**
-   * Opens `content` over the page beside `anchor`, instead of what was open; null when it was open there already: the
-   * same button closes it again.
-   */
-  openFlyout(anchor, content) {
-    return this.#flyouts.open(anchor, content);
-  }
-  /** The menu (Laterna's sign); open already, it closes. */
-  openMenu() {
-    const flyout = this.openFlyout(this.#sign, this.#menu);
-    if (!flyout) return;
-    this.#menuOpened.fire();
-    flyout.place();
-  }
-  /** Whether one is open. */
-  get hasFlyout() {
-    return this.#flyouts.isOpen;
-  }
-  closeFlyout() {
-    this.#flyouts.close();
-  }
-  /** The grid's rows as high as wanted, or lower where the desk needs the room: after what is on the desk changed. */
-  fitRows() {
-    this.#live.fitRows();
-  }
-  /** Says something under the page for a while (an error of the show). */
-  showMessage(text) {
-    clearTimeout(this.#messageEnds);
-    this.#message.textContent = text;
-    this.#messageEnds = setTimeout(() => this.#message.textContent = "", MESSAGE_MS);
-  }
-  setOnline(online) {
-    this.#offline.hidden = online;
-  }
-  #areaElement(area) {
-    if (area === "topbar") return this.#topbar;
-    return area === "menu" ? this.#menu : this.#live[area];
-  }
-  #drawScreens() {
-    for (const [id, { screen, tab }] of this.#screens) {
-      const shown2 = id === this.#screen;
-      screen.element.hidden = !shown2;
-      tab.classList.toggle("topbar__tab--shown", shown2);
-      tab.setAttribute("aria-pressed", String(shown2));
-    }
-  }
-};
-function insertInOrder(parent, element, order) {
-  element.dataset.order = String(order);
-  const next = [...parent.children].find((child) => Number(child.dataset.order ?? -Infinity) > order);
-  parent.insertBefore(element, next ?? null);
-}
-
 // src/extensions/grid/bank-scroller.ts
 var REST_MS = 150;
 var BankScroller = class {
@@ -4105,7 +4173,7 @@ var grid = {
   }
 };
 function keys({ window: window3, actions }) {
-  const when = () => window3.screen === LIVE || window3.screen === "edit";
+  const when = () => window3.screen === LIVE || window3.screen === "scenes";
   const numbers = Array.from({ length: 9 }, (_, i) => i + 1);
   return [
     ...numbers.map((n) => actions.registerKey({ key: `${n}`, action: "grid.cueNumber", args: [n], when })),
@@ -4135,9 +4203,9 @@ function sparkline({ title, hint, marks, value, note }) {
     <span class="sparkline__value">${value}<small class="sparkline__note">${note}</small></span>
   </div>`;
 }
-function withTip(mark, tip) {
-  mark.append(svg2`<title>${tip}</title>`);
-  return mark;
+function withTip(mark2, tip) {
+  mark2.append(svg2`<title>${tip}</title>`);
+  return mark2;
 }
 function secondsAgo(seconds) {
   return seconds ? `${seconds} s ago` : "now";
@@ -4997,7 +5065,11 @@ function outputCard(context, info, route) {
 }
 function head({ model, testImage }, info, route) {
   const key = outputKey(route);
-  const { icon, name, what } = titleOf(route, info);
+  const { icon, what } = titleOf(route, info);
+  const rename = (name2) => model.change(key, { name: name2 || void 0 });
+  const name = nameField(route.name ?? "", ownTitle(route, info).name, rename);
+  name.classList.add("output-card__name");
+  name.title = "what you call it: here and in its test image";
   const act = (does) => (event) => {
     event.stopPropagation();
     does();
@@ -5011,7 +5083,7 @@ function head({ model, testImage }, info, route) {
   const noFade = route.ftb || route.multiview ? "" : " · no FTB";
   return html2`<div class="output-card__row">
     <div class="output-card__icon">${icon}</div>
-    <div class="output-card__title">${name}<small class="output-card__what">${what}</small></div>
+    <div class="output-card__title"><span onclick=${notOnTheCard}>${name}</span><small class="output-card__what">${what}</small></div>
     <span class="output-card__source"><span class="output-card__dot"></span>${sourceName(route, " · ")}${noFade}</span>
     <button class="output-card__button" onclick=${act(() => model.toggleSelected(key))}>${model.selected === key ? "tap a feed…" : "route"}</button>
     <button class="output-card__button output-card__button--identify" title=${IDENTIFY_HINT} disabled=${!route.open || !!model.errorOf(key)}
@@ -5038,9 +5110,7 @@ function settings2(model, info, route) {
   const key = outputKey(route);
   const menus = route.decklink === void 0 ? [] : deckLinkMenus(model, info, { key, spec: parseDeckLink(route.decklink) });
   if (route.window && info.windows) menus.push(displayMenu(model, info, route));
-  const rename = (name) => model.change(key, { name: name || void 0 });
-  const field = nameField(route.name ?? "", ownTitle(route, info).name, rename);
-  return [...menus, html2`<label class="output-card__option output-card__name" title="what you call it: on this card and in its test image">name${field}</label>`];
+  return menus;
 }
 function displayMenu(model, info, route) {
   const key = outputKey(route);
@@ -5203,10 +5273,8 @@ var Wires = class {
 var OLD = { color: "#777", width: 2, dashes: "3 5", opacity: 0.6 };
 
 // src/extensions/routing/board/board.ts
-var FRAME_RATES = [23.98, 24, 25, 29.97, 30, 50, 59.94, 60];
 var Board = class {
   #context;
-  #frameRate = html2`<select class="routing__select board__frame-rate" onchange=${() => void this.#chooseFrameRate()}></select>`;
   #sources = html2`<div></div>`;
   #outputs = html2`<div class="board__outputs"></div>`;
   #add = html2`<div class="board__add"></div>`;
@@ -5215,14 +5283,8 @@ var Board = class {
   constructor(context) {
     this.#context = context;
     const board = html2`<div class="board">
-      <div>
-        <div class="board__head"><h2 class="board__heading">MEs, their feeds, the multiview</h2></div>
-        ${this.#sources}
-      </div>
-      <div>
-        <div class="board__head"><h2 class="board__heading">Outputs</h2><label class="board__rate">Show frame rate${this.#frameRate}</label></div>
-        ${this.#outputs}${this.#add}
-      </div>
+      ${this.#sources}
+      <div>${this.#outputs}${this.#add}</div>
     </div>`;
     this.#wires = new Wires(board, context.model);
     this.element = html2`<div class="routing__scroller">${board}</div>`;
@@ -5231,9 +5293,9 @@ var Board = class {
     const { info, draft } = this.#context.model;
     this.element.classList.toggle("routing__scroller--empty", !info);
     if (!info) return;
-    this.#drawFrameRate(draft.frameRate);
     morphChildren(this.#sources, this.#sourceCards(info));
-    const routes = [...draft.routes].sort((a, b) => Number(!!b.window) - Number(!!a.window));
+    const place2 = ({ multiview, window: window3 }) => multiview ? 0 : window3 ? 1 : 2;
+    const routes = [...draft.routes].sort((a, b) => place2(a) - place2(b));
     morphChildren(this.#outputs, routes.map((route) => outputCard(this.#context, info, route)));
     morphChildren(this.#add, addButtons(this.#context, info));
     this.#wires.drawSoon();
@@ -5242,20 +5304,10 @@ var Board = class {
     this.#wires.dispose();
   }
   #sourceCards(info) {
-    const cards = info.mes.map((me) => meCard2(this.#context, info, me));
-    if (info.windows) cards.push(multiviewCard(this.#context.model));
+    const cards = info.windows ? [multiviewCard(this.#context.model)] : [];
+    cards.push(...info.mes.map((me) => meCard2(this.#context, info, me)));
     if (info.show) cards.push(html2`<button class="board__add-me" onclick=${() => this.#context.changes.openMeSettings(null)}>+ ME</button>`);
     return cards;
-  }
-  /** The usual rates and the show's own. */
-  #drawFrameRate(now) {
-    const rates = [.../* @__PURE__ */ new Set([...FRAME_RATES, now])].sort((a, b) => a - b);
-    morphChildren(this.#frameRate, rates.map((rate) => html2`<option value=${rate}>${rate} fps</option>`));
-    this.#frameRate.value = String(now);
-  }
-  async #chooseFrameRate() {
-    await this.#context.changes.setFrameRate(Number(this.#frameRate.value));
-    this.#drawFrameRate(this.#context.model.draft.frameRate);
   }
 };
 
@@ -5857,8 +5909,58 @@ var RoutingScreen = class {
   }
 };
 
+// src/extensions/routing/show-screen/show-screen.ts
+var FRAME_RATES = [23.98, 24, 25, 29.97, 30, 50, 59.94, 60];
+var ShowScreen = class {
+  #model;
+  #changes;
+  #frameRate = html2`<select class="routing__select" onchange=${() => void this.#chooseFrameRate()}></select>`;
+  #message = html2`<div class="show-screen__message" role="status"></div>`;
+  element;
+  #subscription;
+  constructor(model, show2) {
+    this.#model = model;
+    this.element = html2`<section class="show-screen">
+      <label class="show-screen__row"><span class="show-screen__label">Frame rate</span>${this.#frameRate}</label>
+      ${this.#message}
+    </section>`;
+    this.#changes = new CrucialChanges(model, show2, this.element);
+    this.#subscription = model.onDidChange(() => this.#draw());
+  }
+  /** It is shown: takes what the show has. */
+  start() {
+    void this.#model.load();
+  }
+  /** Another screen is shown: no dialog over the page. */
+  stop() {
+    this.#changes.close();
+  }
+  dispose() {
+    this.stop();
+    this.#subscription.dispose();
+  }
+  #draw() {
+    const { info, message } = this.#model;
+    this.#message.textContent = message;
+    this.#frameRate.disabled = !info;
+    if (info) this.#drawFrameRate();
+  }
+  /** The usual rates and the show's own. */
+  #drawFrameRate() {
+    const now = this.#model.draft.frameRate;
+    const rates = [.../* @__PURE__ */ new Set([...FRAME_RATES, now])].sort((a, b) => a - b);
+    morphChildren(this.#frameRate, rates.map((rate) => html2`<option value=${rate}>${rate} fps</option>`));
+    this.#frameRate.value = String(now);
+  }
+  async #chooseFrameRate() {
+    await this.#changes.setFrameRate(Number(this.#frameRate.value));
+    this.#drawFrameRate();
+  }
+};
+
 // src/extensions/routing/routing.ts
-var SCREEN2 = "routing";
+var ROUTING = "routing";
+var SHOW = "show";
 var routing = {
   id: "routing",
   activate({ show: show2, window: window3, subscriptions }) {
@@ -5867,11 +5969,18 @@ var routing = {
       send: (request) => postJson("/api/outputs", request),
       retry: () => postJson("/api/retry", null)
     });
-    const screen = new RoutingScreen(model, show2);
-    const follow = () => window3.screen === SCREEN2 ? screen.start() : screen.stop();
+    const board = new RoutingScreen(model, show2);
+    const whole = new ShowScreen(model, show2);
+    const follow = () => {
+      for (const [id, screen] of [[ROUTING, board], [SHOW, whole]]) if (window3.screen !== id) screen.stop();
+      if (window3.screen === ROUTING) board.start();
+      if (window3.screen === SHOW) whole.start();
+    };
     subscriptions.push(
-      screen,
-      window3.registerScreen({ id: SCREEN2, title: "Routing", hint: "which output shows what; the MEs", order: 30, element: screen.element }),
+      board,
+      whole,
+      window3.registerScreen({ id: ROUTING, title: "Routing", group: SETUP, hint: "which output shows what; the MEs", order: 20, element: board.element }),
+      window3.registerScreen({ id: SHOW, title: "Show", group: SETUP, hint: "the frame rate of the whole show", order: 30, element: whole.element }),
       window3.onDidChangeScreen(follow)
     );
     follow();
@@ -8146,7 +8255,7 @@ var StripTransport = class {
 };
 
 // src/extensions/timeline/timeline.ts
-var SCREEN3 = "timelines";
+var SCREEN2 = "timelines";
 var timeline = {
   id: "timeline",
   activate(context) {
@@ -8159,15 +8268,15 @@ var timeline = {
     const screen = new TimelinesScreen(editor, window3, controls);
     const strip = new StripTransport(editor);
     const draw = () => {
-      if (window3.screen === SCREEN3) screen.draw();
+      if (window3.screen === SCREEN2) screen.draw();
     };
     subscriptions.push(
-      window3.registerScreen({ id: SCREEN3, title: "Timelines", hint: "scenes at set times: made and played here", order: 20, element: screen.element }),
+      window3.registerScreen({ id: SCREEN2, title: "Timelines", hint: "scenes at set times: made and played here", order: 20, element: screen.element }),
       controls.registerSceneExtra((scene) => strip.of(scene)),
       show2.onDidChange(["show", "controls", "live", "timelines"], draw),
       editor.onDidChange(draw),
       window3.onDidChangeScreen(draw),
-      everyFrame(() => window3.screen === SCREEN3 ? screen.tick() : strip.tick()),
+      everyFrame(() => window3.screen === SCREEN2 ? screen.tick() : strip.tick()),
       ...keys2(context, editor)
     );
     addEventListener("resize", draw);
@@ -8176,7 +8285,7 @@ var timeline = {
   }
 };
 function keys2({ window: window3, actions }, editor) {
-  const when = () => window3.screen === SCREEN3 && editor.view.now.scene !== null;
+  const when = () => window3.screen === SCREEN2 && editor.view.now.scene !== null;
   const all = [
     ["play", [{ key: " " }], () => editor.playOrStop()],
     ["snap", [{ key: "n" }], () => editor.toggleSnaps()],

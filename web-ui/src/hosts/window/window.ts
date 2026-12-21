@@ -1,18 +1,32 @@
 import { Disposable } from "../../core/disposable/disposable.ts";
 import { EventEmitter } from "../../core/event-emitter/event-emitter.ts";
 import { html } from "../dom/dom.ts";
+import { insertInOrder } from "./insert-in-order.ts";
 import { Flyouts, type Flyout } from "./flyouts.ts";
 import { LiveScreen } from "./live-screen.ts";
 import { LOGO } from "./logo.ts";
+import { ScreenTabs } from "./screen-tabs.ts";
 import "./window.css";
 
-/** A screen of the page, with a tab in the top bar. */
+/** The screens behind one tab of the top bar: they have a second row of tabs under it. */
+export interface ScreenGroup {
+  readonly id: string;
+  readonly title: string;
+  /** Its place among the tabs of the top bar (lower first). */
+  readonly order: number;
+}
+
+/** What is set up before a show, not played in it. */
+export const SETUP: ScreenGroup = { id: "setup", title: "Setup", order: 30 };
+
+/** A screen of the page, with a tab in the top bar or in the row of its group. */
 export interface Screen {
   readonly id: string;
   readonly title: string;
+  readonly group?: ScreenGroup;
   /** The tab's tooltip. */
   readonly hint?: string;
-  /** Its place among the tabs (lower first). */
+  /** Its place among the tabs of its row (lower first). */
   readonly order: number;
   readonly element: HTMLElement;
   /** The keys that play the show (cues, CUT, AUTO) mean the same here as on the live screen. */
@@ -34,12 +48,12 @@ const MESSAGE_MS = 10_000;
 export class AppWindow {
   readonly #flyouts = new Flyouts();
   readonly #live = new LiveScreen();
-  readonly #screens = new Map<string, { screen: Screen; tab: HTMLElement }>();
+  readonly #screens = new Map<string, Screen>();
+  readonly #tabs = new ScreenTabs((id) => this.showScreen(id));
   readonly #screenChanged = new EventEmitter<string>();
   readonly #menuOpened = new EventEmitter<void>();
   readonly #sign: HTMLElement;
   readonly #menu = html`<div class="menu"></div>`;
-  readonly #tabs = html`<div class="topbar__tabs"></div>`;
   readonly #topbar: HTMLElement;
   readonly #body = html`<main class="window__screens"></main>`;
   readonly #message = html`<div class="window__message" role="status"></div>`;
@@ -51,8 +65,8 @@ export class AppWindow {
   constructor(root: HTMLElement, screen: string) {
     this.#screen = screen;
     this.#sign = html`<button class="topbar__sign opens" aria-label="menu" title="editor, times, windows, log" onclick=${() => this.openMenu()}>${LOGO()}</button>`;
-    this.#topbar = html`<header class="topbar">${this.#sign}${this.#tabs}</header>`;
-    root.replaceChildren(this.#topbar, this.#body, this.#message, this.#offline);
+    this.#topbar = html`<header class="topbar">${this.#sign}${this.#tabs.top}</header>`;
+    root.replaceChildren(this.#topbar, this.#tabs.ofGroup, this.#body, this.#message, this.#offline);
     this.registerScreen({ id: LIVE, title: "Live", order: 0, element: this.#live.element, takesShowKeys: true });
     // (an on-screen keyboard pushes the page up; it stays there without this)
     document.addEventListener("focusout", () => scrollTo(0, 0));
@@ -64,7 +78,7 @@ export class AppWindow {
 
   /** Whether the keys that play the show mean that on the screen shown now. */
   get takesShowKeys(): boolean {
-    return this.#screens.get(this.#screen)?.screen.takesShowKeys ?? false;
+    return this.#screens.get(this.#screen)?.takesShowKeys ?? false;
   }
 
   /** After another screen is shown. */
@@ -74,14 +88,13 @@ export class AppWindow {
   readonly onDidOpenMenu = this.#menuOpened.event;
 
   registerScreen(screen: Screen): Disposable {
-    const tab = html`<button class="topbar__tab" title=${screen.hint ?? null} onclick=${() => this.showScreen(screen.id)}>${screen.title}</button>`;
-    this.#screens.set(screen.id, { screen, tab });
-    insertInOrder(this.#tabs, tab, screen.order);
+    this.#screens.set(screen.id, screen);
+    const tab = this.#tabs.add(screen);
     this.#body.append(screen.element);
     this.#drawScreens();
     return new Disposable(() => {
       this.#screens.delete(screen.id);
-      tab.remove();
+      tab.dispose();
       screen.element.remove();
     });
   }
@@ -147,19 +160,7 @@ export class AppWindow {
   }
 
   #drawScreens(): void {
-    for (const [id, { screen, tab }] of this.#screens) {
-      const shown = id === this.#screen;
-      screen.element.hidden = !shown;
-      tab.classList.toggle("topbar__tab--shown", shown);
-      tab.setAttribute("aria-pressed", String(shown));
-    }
+    for (const [id, screen] of this.#screens) screen.element.hidden = id !== this.#screen;
+    this.#tabs.show(this.#screen);
   }
-}
-
-/** Puts `element` before the first of `parent`'s children with a higher order; children without one (the sign, the tabs) stay
- *  first. */
-function insertInOrder(parent: HTMLElement, element: HTMLElement, order: number): void {
-  element.dataset.order = String(order);
-  const next = [...parent.children].find((child) => Number((child as HTMLElement).dataset.order ?? -Infinity) > order);
-  parent.insertBefore(element, next ?? null);
 }

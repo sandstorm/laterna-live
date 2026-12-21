@@ -41,7 +41,11 @@ export function outputCard(context: BoardContext, info: Outputs, route: OutputRo
 /** What it is, what it shows, and its buttons. */
 function head({ model, testImage }: BoardContext, info: Outputs, route: OutputRoute): HTMLElement {
   const key = outputKey(route);
-  const { icon, name, what } = titleOf(route, info);
+  const { icon, what } = titleOf(route, info);
+  const rename = (name: string) => model.change(key, { name: name || undefined });
+  const name = nameField(route.name ?? "", ownTitle(route, info).name, rename);
+  name.classList.add("output-card__name");
+  name.title = "what you call it: here and in its test image";
   const act = (does: () => void) => (event: Event) => {
     event.stopPropagation();
     does();
@@ -56,7 +60,7 @@ function head({ model, testImage }: BoardContext, info: Outputs, route: OutputRo
   const noFade = route.ftb || route.multiview ? "" : " · no FTB";
   return html`<div class="output-card__row">
     <div class="output-card__icon">${icon}</div>
-    <div class="output-card__title">${name}<small class="output-card__what">${what}</small></div>
+    <div class="output-card__title"><span onclick=${notOnTheCard}>${name}</span><small class="output-card__what">${what}</small></div>
     <span class="output-card__source"><span class="output-card__dot"></span>${sourceName(route, " · ")}${noFade}</span>
     <button class="output-card__button" onclick=${act(() => model.toggleSelected(key))}>${model.selected === key ? "tap a feed…" : "route"}</button>
     <button class="output-card__button output-card__button--identify" title=${IDENTIFY_HINT} disabled=${!route.open || !!model.errorOf(key)}
@@ -83,14 +87,12 @@ function downBox(model: RoutingModel, error: string): HTMLElement {
   </div>`;
 }
 
-/** Its menus and its name. */
+/** Its menus. */
 function settings(model: RoutingModel, info: Outputs, route: OutputRoute): HTMLElement[] {
   const key = outputKey(route);
   const menus = route.decklink === undefined ? [] : deckLinkMenus(model, info, { key, spec: parseDeckLink(route.decklink) });
   if (route.window && info.windows) menus.push(displayMenu(model, info, route));
-  const rename = (name: string) => model.change(key, { name: name || undefined });
-  const field = nameField(route.name ?? "", ownTitle(route, info).name, rename);
-  return [...menus, html`<label class="output-card__option output-card__name" title="what you call it: on this card and in its test image">name${field}</label>`];
+  return menus;
 }
 
 /** Where a window goes: floating, or fullscreen on a display that no other output uses. */

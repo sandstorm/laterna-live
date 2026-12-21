@@ -80,7 +80,7 @@ laterna --help                      # all flags (put the show folder first)
 ### The control page
 
 - **On an iPad:** Safari, Share, *Add to Home Screen*. It then opens without Safari's bars, with the PIN.
-- **The top bar:** Laterna's sign (the menu), the screens **Live** and **Edit**, the **ME** button (every ME's program and preview, how
+- **The top bar:** Laterna's sign (the menu), the screens **Live**, **Timelines** and **Setup** (with **Scenes**, **Routing** and **Show** under it), the **ME** button (every ME's program and preview, how
   it plays), sound and tempo. A small chevron on a button means: a tap opens its settings, and changes nothing yet.
 - **What is wrong now** (a failed output, a crashed patch, no sound) shows red at the right of the top bar; a tap shows all of it and what helps.
 - **Colours:** red is on air, green comes with the next take (a key on air with a dashed line goes with it), blue is the
@@ -96,7 +96,7 @@ laterna --help                      # all flags (put the show folder first)
 - **KEEP COLOURS** (over CUT, per ME): every background shows in the colours of the one on air when it was switched on (if that
   has none, the button says "waits for colours": of the next one that has); what moves the colours goes along. A colour changed meanwhile changes the kept ones; the scenes'
   own colours and presets stay, and come back when it is switched off. Keys have their own colours always.
-- **Edit** shows every bank of the ME at once: drag patches into place, name banks, show or hide buttons. The selected patch's restart on take, frame rate and resolution
+- **Setup › Scenes** shows every bank of the ME at once: drag patches into place, name banks, show or hide buttons. The selected patch's restart on take, frame rate and resolution
   show under the grid; its **⚙** changes them.
 - A show started again has its last program, preview and SEL patch (program is **on air at once**; keys and FTB are off).
   `--fresh` starts black.
