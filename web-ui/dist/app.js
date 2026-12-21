@@ -7595,6 +7595,8 @@ var RoutingScreen = class {
   element = html2`<section class="routing"></section>`;
   #subscriptions;
   #timer;
+  /** the pictures of what is on program at the surfaces' MEs, as last drawn */
+  #pictures = "";
   /** `dialogs`: where the dialogs are put. */
   constructor(model, show2, { testImage, changes, dialogs }) {
     this.#model = model;
@@ -7609,7 +7611,7 @@ var RoutingScreen = class {
       programPicture: (me) => programPicture(show2, model.draft, me)
     });
     this.element.append(this.#board.element);
-    this.#subscriptions = Disposable.from(this.#board, this.#arrange, model.onDidChange(() => this.#draw()), show2.onDidChange(["live"], () => this.#board.draw()));
+    this.#subscriptions = Disposable.from(this.#board, this.#arrange, model.onDidChange(() => this.#draw()), show2.onDidChange(["live"], () => this.#drawPictures(show2)));
     this.#draw();
   }
   /** It is shown: takes the routing from the show, and looks again and again. */
@@ -7629,6 +7631,13 @@ var RoutingScreen = class {
   dispose() {
     this.stop();
     this.#subscriptions.dispose();
+  }
+  /** Draws again when another scene went on program at a surface's ME (the live state changes much more often). */
+  #drawPictures(show2) {
+    const pictures = this.#model.draft.surfaces.map(({ me }) => programPicture(show2, this.#model.draft, me)).join("\n");
+    if (pictures === this.#pictures) return;
+    this.#pictures = pictures;
+    this.#draw();
   }
   #draw() {
     this.#board.draw();
