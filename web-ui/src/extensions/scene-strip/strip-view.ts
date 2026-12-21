@@ -74,11 +74,16 @@ export class StripView {
     this.#body.replaceChildren(html`<div class="controls scene-strip__controls">${elements}</div>`, ...under, ...(isEmpty ? [html`<p class="scene-strip__note">${whyEmpty(scene)}</p>`] : []));
   }
 
-  /** The scene's first faders are the APC's, while that plays this scene. */
+  /** Eight of the scene's faders are the APC's, while that plays this scene: the first, or the next while its Shift is
+   *  held. */
   #markFaders(scene: Scene, surface: SurfaceView): void {
     const plays = !!surface.device && surface.selected === scene.id;
     const faders = this.#shown.flatMap(({ fader }) => fader ?? []);
-    faders.forEach((fader, k) => fader.mark((plays && k < APC_FADERS && surface.faders[k]) || null, k + 1));
+    faders.forEach((fader, k) => {
+      const onApc = k - surface.firstColumn;
+      const isOnApc = plays && onApc >= 0 && onApc < APC_FADERS;
+      fader.mark((isOnApc && surface.faders[onApc]) || null, onApc + 1);
+    });
   }
 }
 

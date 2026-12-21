@@ -122,7 +122,7 @@ fn busy_show() -> Snapshot {
             show_mes: Some(serde_json::from_value(json!({"frameRate": 50, "mes": [{"name": "LED", "dsks": 2, "frameRate": null}, {"name": "STAGE", "dsks": null, "frameRate": "60000/1001"}]})).unwrap()),
             setup: Some(setup),
         },
-        surface: SurfaceView { device: Some("APC".into()), me: "LED".into(), bank: BankId(1), selected: Some("led/a b".into()), faders: vec![FaderView { label: "speed".into(), value: 0.5, hardware: Some(0.25), picked_up: false }] },
+        surface: SurfaceView { device: Some("APC".into()), me: "LED".into(), bank: BankId(1), first_column: 0, selected: Some("led/a b".into()), faders: vec![FaderView { label: "speed".into(), value: 0.5, hardware: Some(0.25), picked_up: false }] },
         ..Default::default()
     }
 }

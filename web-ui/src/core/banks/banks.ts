@@ -25,12 +25,6 @@ export function sceneIdsInBanks(state: UiState, me: Me): (string | null)[][] {
   return banksOf(state, me).map((bank) => bank.map((i) => (i === null ? null : state.show.scenes[i].id)));
 }
 
-/** The visible PVW buttons of a bank, in order: what the keys 1 to 9 cue. */
-export function numberedScenes(state: UiState, me: Me, bank: Bank): number[] {
-  const { arrangement, scenes } = state.show;
-  return bank.filter((i): i is number => i !== null && isVisible(arrangement, me, "pvw", scenes[i]));
-}
-
 /** The active ME shows bank `n`. */
 export function showBank(show: Show, n: number): void {
   if (n < 0 || n >= BANKS) return;

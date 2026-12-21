@@ -9,7 +9,7 @@ export function testState(): UiState {
       editor: false, setupOffAir: false, editorReload: "preview", alwaysOnTop: false, windowMode: "windows",
     },
     controls: {},
-    live: { mes: [testMe("STAGE")], beat: {}, surface: { device: null, me: "STAGE", bank: 0, selected: null, faders: [] }, scenes: {} },
+    live: { mes: [testMe("STAGE")], beat: {}, surface: { device: null, me: "STAGE", bank: 0, firstColumn: 0, selected: null, faders: [] }, scenes: {} },
     timelines: [],
     log: [],
   } as unknown as UiState;

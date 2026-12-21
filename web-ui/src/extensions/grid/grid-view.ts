@@ -1,6 +1,6 @@
 import type { Me } from "../../generated/index.ts";
 import { isDskRow, isVisible, rowLabel, rowsOf } from "../../core/arrangement/arrangement.ts";
-import { BANKS, bankName, banksOf, columnCount, numberedScenes, showBank, type Bank } from "../../core/banks/banks.ts";
+import { BANKS, bankName, banksOf, columnCount, showBank, type Bank } from "../../core/banks/banks.ts";
 import type { Show } from "../../core/show/show.ts";
 import { classes, html, morphChildren } from "../../hosts/dom/dom.ts";
 import { BankScroller } from "./bank-scroller.ts";
@@ -56,13 +56,12 @@ export class GridView {
   /** A bank's cells: SEL, DSK 1..n, a gap, PGM, PVW. */
   #cells(me: Me, bank: Bank): HTMLElement[] {
     const { arrangement, scenes } = this.#show.state.show;
-    const numbered = numberedScenes(this.#show.state, me, bank);
     const cells = bank.map((i) => (i === null ? html`<div></div>` : selButton(this.#show, scenes[i])));
     for (const row of lines(me)) {
       for (const i of bank) {
         if (row === null) cells.push(html`<div></div>`);
         else if (i === null || !isVisible(arrangement, me, row, scenes[i])) cells.push(html`<div class="grid__cell"><div class="grid__empty"></div></div>`);
-        else cells.push(html`<div class="grid__cell">${sceneButton(this.#show, { scene: scenes[i], row, number: numbered.indexOf(i) + 1 })}</div>`);
+        else cells.push(html`<div class="grid__cell">${sceneButton(this.#show, { scene: scenes[i], row })}</div>`);
       }
     }
     return cells;

@@ -129,18 +129,20 @@ starting state. A `layout.json` (the file's name before) is not read; the log sa
 
 Plug it in; the switcher finds it (and finds it again after a replug). It follows the active ME.
 
-- **Pads**, one column per patch (8 per page), top to bottom:
+- **Shift, held down:** the pads are the bank's columns 9 to 16, and the faders with the buttons over them the SEL patch's
+  sliders 9 to 16. Let go: 1 to 8 again.
+- **Pads**, one column per patch, top to bottom:
+  - the bank;
   - SEL (blue; switching a patch selects it too);
   - DSK 1 and DSK 2 (arm or disarm; green: comes with the next take, red: on air, blinking red: goes with the next take);
   - PGM;
   - PVW;
-  - two free rows;
   - the two lowest rows: the SEL patch's presets 1 to 7 and 8 to 14 (hold a pad to store, or Shift + pad); at their right end the
     randomizer and, below it, reset.
-- **Right buttons:** CUT, AUTO, (free), page forward, page back (as on the control page), tap tempo (lit on the beat), next ME.
-- **Buttons over the faders** (red): one press after the other: that fader's value follows the beat (lit), the sound (blinks; the bass, unless
-  chosen otherwise on the page), or is fixed (dark). Shift + the
-  first two: DSK 1 AUTO, DSK 2 AUTO.
+- **Right buttons**, top to bottom: ME 1, ME 2, DSK 1 AUTO and DSK 2 AUTO (beside their rows; lit on air), CUT, AUTO, (free), tap
+  tempo (lit on the beat).
+- **Buttons over the faders** : one press after the other: that fader's value follows the beat (lit), the sound (blinks; the bass, unless
+  chosen otherwise on the page), or is fixed (dark).
 - **Faders 1 to 8** move the SEL patch's sliders. The rightmost fader is the ME's brightness.
 - **Pickup:** a fader takes over only once it reaches the current value. On the control page the SEL
   patch's values are vertical faders in the same order, each with its number (blue: the APC has the value) and, until

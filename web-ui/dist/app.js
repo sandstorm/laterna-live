@@ -2320,9 +2320,9 @@ var apc = {
   activate({ show: show2, window: window3, subscriptions }) {
     const line = html2`<div class="apc" hidden></div>`;
     const draw = () => {
-      const { device, me, bank } = show2.state.live.surface;
+      const { device, me, bank, firstColumn } = show2.state.live.surface;
       line.hidden = !device;
-      line.textContent = `APC · ${me} · bank ${bank + 1}`;
+      line.textContent = `APC · ${me} · bank ${bank + 1}${firstColumn ? ` · ${firstColumn + 1} to ${firstColumn + 8}` : ""}`;
     };
     subscriptions.push(window3.addTo("menu", line, 40), show2.onDidChange(["live"], draw));
     draw();
@@ -2713,10 +2713,6 @@ function banksOf(state, me) {
 }
 function sceneIdsInBanks(state, me) {
   return banksOf(state, me).map((bank) => bank.map((i) => i === null ? null : state.show.scenes[i].id));
-}
-function numberedScenes(state, me, bank) {
-  const { arrangement, scenes } = state.show;
-  return bank.filter((i) => i !== null && isVisible(arrangement, me, "pvw", scenes[i]));
 }
 function showBank(show2, n) {
   if (n < 0 || n >= BANKS) return;
@@ -3960,8 +3956,7 @@ var BankScroller = class {
 };
 
 // src/extensions/grid/scene-button.ts
-function sceneButton(show2, place2) {
-  const { scene, row } = place2;
+function sceneButton(show2, { scene, row }) {
   const name = nameOf(show2.state, scene.id);
   const picture = row === "pvw" ? scene.thumbnail : null;
   const press = () => {
@@ -3972,7 +3967,7 @@ function sceneButton(show2, place2) {
   const look = isDskRow(row) ? "key" : row;
   return html2`<button class=${classes("scene-button", `scene-button--${look}`, picture && "scene-button--picture")} style=${picture ? `background-image: url("${picture}");` : null}
       title=${name} data-id=${scene.id} data-row=${row} onclick=${press}>
-    ${topLine(place2)}
+    ${topLine(scene)}
     ${row !== "pgm" ? html2`<span class="scene-button__name">${name}</span>` : null}
     ${isDskRow(row) ? halves(show2, scene, dskIndex(row)) : null}
   </button>`;
@@ -3983,11 +3978,9 @@ function selButton(show2, scene) {
     SEL<span class="sel-button__cost"></span><i class="sel-button__share"></i>
   </button>`;
 }
-function topLine({ scene, row, number }) {
+function topLine(scene) {
   const { frameRateCap: cap, renderScale: scale } = scene.look;
-  const key = isDskRow(row) || number < 1 || number > 9 ? null : row === "pgm" ? `⌃${number}` : `${number}`;
   return html2`<span class="scene-button__top">
-    ${key}
     ${scene.note ? html2`<i class="scene-button__note" title=${scene.note}></i>` : null}
     ${cap ? html2`<span class="scene-button__badge">${cap.fps}/s${cap.blend ? " ⇢" : ""}</span>` : null}
     ${scale ? html2`<span class="scene-button__badge">${scale.div === 2 ? "½" : "¼"}</span>` : null}
@@ -4056,13 +4049,12 @@ var GridView = class {
   /** A bank's cells: SEL, DSK 1..n, a gap, PGM, PVW. */
   #cells(me, bank) {
     const { arrangement, scenes } = this.#show.state.show;
-    const numbered = numberedScenes(this.#show.state, me, bank);
     const cells = bank.map((i) => i === null ? html2`<div></div>` : selButton(this.#show, scenes[i]));
     for (const row of lines(me)) {
       for (const i of bank) {
         if (row === null) cells.push(html2`<div></div>`);
         else if (i === null || !isVisible(arrangement, me, row, scenes[i])) cells.push(html2`<div class="grid__cell"><div class="grid__empty"></div></div>`);
-        else cells.push(html2`<div class="grid__cell">${sceneButton(this.#show, { scene: scenes[i], row, number: numbered.indexOf(i) + 1 })}</div>`);
+        else cells.push(html2`<div class="grid__cell">${sceneButton(this.#show, { scene: scenes[i], row })}</div>`);
       }
     }
     return cells;
@@ -4164,8 +4156,6 @@ var grid = {
       window3.addTo("grid", view.element, 0),
       show2.onDidChange(["show", "live"], draw),
       window3.onDidChangeScreen(draw),
-      actions.register("grid.cueNumber", (n) => cueNumber(show2, n, "cue")),
-      actions.register("grid.takeNumber", (n) => cueNumber(show2, n, "program")),
       actions.register("grid.nextBank", (by) => showBank(show2, show2.activeMe.bank + by)),
       ...keys({ window: window3, actions })
     );
@@ -4174,21 +4164,10 @@ var grid = {
 };
 function keys({ window: window3, actions }) {
   const when = () => window3.screen === LIVE || window3.screen === "scenes";
-  const numbers = Array.from({ length: 9 }, (_, i) => i + 1);
   return [
-    ...numbers.map((n) => actions.registerKey({ key: `${n}`, action: "grid.cueNumber", args: [n], when })),
-    ...numbers.map((n) => actions.registerKey({ key: `mod+${n}`, action: "grid.takeNumber", args: [n], when })),
     actions.registerKey({ key: "pagedown", action: "grid.nextBank", args: [1], when }),
     actions.registerKey({ key: "pageup", action: "grid.nextBank", args: [-1], when })
   ];
-}
-function cueNumber(show2, n, how) {
-  const { state, activeMe } = show2;
-  const index = numberedScenes(state, activeMe, banksOf(state, activeMe)[activeMe.bank])[n - 1];
-  if (index === void 0) return;
-  const scene = state.show.scenes[index].id;
-  show2.sendToMe({ do: how, scene });
-  if (state.show.selected !== scene) selectScene(show2, scene);
 }
 function whatItIsBuiltFrom({ state, activeMe }) {
   const scenes = state.show.scenes.map((scene) => [scene.id, scene.name, scene.thumbnail, scene.note, scene.look, scene.group]);
@@ -6254,11 +6233,16 @@ var StripView = class {
     const isEmpty = !under.length && scene.params.every((param) => param.name === INTENSITY);
     this.#body.replaceChildren(html2`<div class="controls scene-strip__controls">${elements}</div>`, ...under, ...isEmpty ? [html2`<p class="scene-strip__note">${whyEmpty(scene)}</p>`] : []);
   }
-  /** The scene's first faders are the APC's, while that plays this scene. */
+  /** Eight of the scene's faders are the APC's, while that plays this scene: the first, or the next while its Shift is
+   *  held. */
   #markFaders(scene, surface) {
     const plays = !!surface.device && surface.selected === scene.id;
     const faders = this.#shown.flatMap(({ fader }) => fader ?? []);
-    faders.forEach((fader, k) => fader.mark(plays && k < APC_FADERS && surface.faders[k] || null, k + 1));
+    faders.forEach((fader, k) => {
+      const onApc = k - surface.firstColumn;
+      const isOnApc = plays && onApc >= 0 && onApc < APC_FADERS;
+      fader.mark(isOnApc && surface.faders[onApc] || null, onApc + 1);
+    });
   }
 };
 function whyEmpty(scene) {

@@ -13,6 +13,10 @@ export type SurfaceView = {
  */
 device: string | null, me: MeName, bank: BankId, 
 /**
+ * the column of the bank (0..) and the slider of the SEL scene its first pads and fader have: 8 while Shift is held
+ */
+firstColumn: number, 
+/**
  * the SEL scene
  */
 selected: SceneId | null, 

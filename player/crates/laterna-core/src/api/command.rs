@@ -439,6 +439,10 @@ pub struct SurfaceView {
     pub device: Option<String>,
     pub me: MeName,
     pub bank: BankId,
+    /// the column of the bank (0..) and the slider of the SEL scene its first pads and fader have: 8 while Shift is held
+    #[serde(rename = "firstColumn")]
+    #[cfg_attr(feature = "ts", ts(rename = "firstColumn"))]
+    pub first_column: u8,
     /// the SEL scene
     pub selected: Option<SceneId>,
     /// faders 1..9 (the last one the ME's brightness)
