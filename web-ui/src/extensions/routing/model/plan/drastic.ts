@@ -11,14 +11,21 @@ import { findOutput, type Plan } from "./plan.ts";
  * was made for it: the sections on its new size, the outputs of a new one; the outputs of a removed one go on until then.
  */
 export function livePart(applied: Plan, wanted: Plan): Plan {
-  const routes = wanted.routes.flatMap((route) => {
+  const routes: readonly OutputRoute[] = wanted.routes.flatMap((route) => {
     const was = findOutput(applied, outputKey(route));
     const onMesNow = withMesNow(applied, wanted, was, route);
     return onMesNow ? livePartOf(was, onMesNow) : [];
   });
   const isGoing = (route: OutputRoute) => connector(route) !== null || goesWithItsMe(wanted, route);
   const stillUsed = applied.routes.filter((route) => !findOutput(wanted, outputKey(route)) && isGoing(route));
-  return { mes: applied.mes, routes: [...routes, ...stillUsed], frameRate: applied.frameRate };
+  return { mes: applied.mes, routes: stillUsed.reduce((sofar, route) => inItsPlace(applied, sofar, route), routes), frameRate: applied.frameRate };
+}
+
+/** `routes` with `route`, after the output it comes after in `applied`. */
+function inItsPlace({ routes: before }: Plan, routes: readonly OutputRoute[], route: OutputRoute): OutputRoute[] {
+  const earlier = before.slice(0, before.indexOf(route)).map(outputKey);
+  const place = routes.findLastIndex((each) => earlier.includes(outputKey(each))) + 1;
+  return [...routes.slice(0, place), route, ...routes.slice(place)];
 }
 
 /** The one ME, by its name now, that starts again for `wanted` while the others go on; null: the whole show does. (The same rule

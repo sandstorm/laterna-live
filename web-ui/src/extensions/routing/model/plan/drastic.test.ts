@@ -64,7 +64,7 @@ describe("the MEs wait for Apply", () => {
 
   it("with their names, sizes, and all outputs of one that goes", () => {
     waits(changeMe(plan, "LED", { ...led, name: "WALL", width: 1024, dsks: 1 })).toEqual(plan);
-    expect(livePart(plan, removeMe(plan, "STAGE"))).toEqual({ ...plan, routes: [plan.routes[2], plan.routes[0], plan.routes[1]] });
+    waits(removeMe(plan, "STAGE")).toEqual(plan);
   });
 
   it("a new one with its outputs: a new output waits, one that was there stays where it is", () => {

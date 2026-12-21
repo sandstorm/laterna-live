@@ -2,6 +2,7 @@ import type { Outputs } from "../../../generated/index.ts";
 import { classes, html } from "../../../hosts/dom/dom.ts";
 import { nameField } from "../../../hosts/widgets/widgets.ts";
 import type { BoardContext } from "../board/board.ts";
+import type { OutputOrder } from "../board/output-order.ts";
 import { connectorsOf, deckLinkNotes, parseDeckLink } from "../model/outputs/decklink.ts";
 import { ownTitle, sourceName, titleOf } from "../model/outputs/names.ts";
 import { outputKey, type OutputRoute } from "../model/outputs/output.ts";
@@ -16,9 +17,15 @@ import "./output-card.css";
 /** A tap inside the card that is not one on the card. */
 const notOnTheCard = (event: Event) => event.stopPropagation();
 
-/** An output's card: what it shows, IDENTIFY, remove, ON / OFF, whether it is down, its settings, its brightness. A tap on it
+interface CardOf {
+  readonly info: Outputs;
+  readonly route: OutputRoute;
+  readonly order: OutputOrder;
+}
+
+/** An output's card: its grip, what it shows, IDENTIFY, remove, ON / OFF, whether it is down, its settings, its brightness. A tap on it
  *  chooses it: the next feed tapped goes to it. */
-export function outputCard(context: BoardContext, info: Outputs, route: OutputRoute): HTMLElement {
+export function outputCard(context: BoardContext, { info, route, order }: CardOf): HTMLElement {
   const { model } = context;
   const key = outputKey(route);
   const was = findOutput(model.applied, key);
@@ -29,8 +36,10 @@ export function outputCard(context: BoardContext, info: Outputs, route: OutputRo
     !route.open && "output-card--off",
     (!was || !sameRoute(was, route)) && "output-card--changed",
     down && "output-card--down",
+    order.dragged === key && "output-card--dragged",
   );
   return html`<div class=${look} style=${{ "--source-color": sourceColor(model.draft, route) }} data-output=${key} onclick=${() => model.toggleSelected(key)}>
+    <span class="output-card__grip" title="Drag: order" onpointerdown=${(event: PointerEvent) => order.drag(event, key)} onclick=${notOnTheCard}>≡</span>
     ${head(context, info, route)}
     ${down ? downBox(model, down) : null}
     <div class="output-card__settings" onclick=${notOnTheCard}>${settings(context, info, route)}</div>

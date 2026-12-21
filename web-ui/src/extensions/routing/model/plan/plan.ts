@@ -28,6 +28,17 @@ export function removeOutput(plan: Plan, key: string): Plan {
   return { ...plan, routes: plan.routes.filter((route) => outputKey(route) !== key) };
 }
 
+/** The outputs in the order of `keys`. */
+export function reorderOutputs(plan: Plan, keys: readonly string[]): Plan {
+  return { ...plan, routes: keys.flatMap((key) => findOutput(plan, key) ?? []) };
+}
+
+/** Whether the outputs that are in both come in the same order. */
+export function sameOrder(a: Plan, b: Plan): boolean {
+  const common = (plan: Plan, other: Plan) => plan.routes.map(outputKey).filter((key) => findOutput(other, key));
+  return sameJson(common(a, b), common(b, a));
+}
+
 export function sameRoute(a: OutputRoute, b: OutputRoute): boolean {
   return sameJson(a, b);
 }

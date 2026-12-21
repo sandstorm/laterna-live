@@ -7,7 +7,7 @@ import { changesOf } from "./plan/changes.ts";
 import { appliedPlan, asApplied, followShow } from "./plan/applied.ts";
 import { livePart } from "./plan/drastic.ts";
 import { addMe, changeMe, findMe, isSizeWaiting, removeMe } from "./plan/mes.ts";
-import { addOutput, changeOutput, findOutput, freeWindowId, from, removeOutput, withFrameRate, type Plan } from "./plan/plan.ts";
+import { addOutput, changeOutput, findOutput, freeWindowId, from, removeOutput, reorderOutputs, withFrameRate, type Plan } from "./plan/plan.ts";
 import { AdjustmentSender } from "./adjustment-sender.ts";
 
 /** How the show is asked and told; a promise fails when it is not reachable. */
@@ -200,6 +200,11 @@ export class RoutingModel {
 
   remove(key: string): void {
     this.#edit(removeOutput(this.#draft, key));
+  }
+
+  /** The outputs in the order of `keys`: all there are. */
+  reorder(keys: readonly string[]): void {
+    this.#edit(reorderOutputs(this.#draft, keys), this.#selected);
   }
 
   /** On or off; its settings stay. */

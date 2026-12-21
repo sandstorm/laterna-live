@@ -246,7 +246,7 @@ size waits for **Apply**, with the sections made for it; until then the displays
 
 **Setup › Routing** changes all of this: what each output shows, on or off, windows added (**+ Window**) and removed, each with its
 display, **Full screen** or **Windowed**, and **Keep afloat**. A change is live at once and saved; **undo** takes it back; one that takes
-something off air asks first. What the show has to **start again** for waits: the show's frame rate (Setup › Show; DeckLink outputs
+something off air asks first. The grip at a card's left puts the outputs in another order. What the show has to **start again** for waits: the show's frame rate (Setup › Show; DeckLink outputs
 follow it where the card has that mode, an ME with a frame rate of its own does not), a DeckLink output added, removed, switched or
 in another mode, the display of a full screen window, and the MEs: an ME's **settings** (name, size, keys, frame rate), **+ ME**, **remove ME**.
 **Apply** asks, closes everything in order and starts the show anew, once for all that waits (black for some seconds; if it does not start, all

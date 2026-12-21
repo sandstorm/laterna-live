@@ -1,12 +1,12 @@
 import type { Outputs } from "../../../generated/index.ts";
 import { html, morphChildren } from "../../../hosts/dom/dom.ts";
 import type { CrucialChanges } from "../dialogs/crucial-changes.ts";
-import type { OutputRoute } from "../model/outputs/output.ts";
 import type { RoutingModel } from "../model/routing-model.ts";
 import { outputCard } from "../output-card/output-card.ts";
 import { meCard, multiviewCard } from "../sources/sources.ts";
 import type { TestImage } from "../test-image.ts";
 import { addButtons } from "./add-buttons.ts";
+import { OutputOrder } from "./output-order.ts";
 import { Wires } from "./wires.ts";
 import "./board.css";
 
@@ -24,11 +24,13 @@ export class Board {
   readonly #sources = html`<div></div>`;
   readonly #outputs = html`<div class="board__outputs"></div>`;
   readonly #add = html`<div class="board__add"></div>`;
+  readonly #order: OutputOrder;
   readonly #wires: Wires;
   readonly element: HTMLElement;
 
   constructor(context: BoardContext) {
     this.#context = context;
+    this.#order = new OutputOrder(context.model, this.#outputs, () => this.draw());
     const board = html`<div class="board">
       ${this.#sources}
       <div>${this.#outputs}${this.#add}</div>
@@ -42,10 +44,7 @@ export class Board {
     this.element.classList.toggle("routing__scroller--empty", !info);
     if (!info) return;
     morphChildren(this.#sources, this.#sourceCards(info));
-    // (as the sources: the multiview first; then the windows, then as they are listed)
-    const place = ({ multiview, window }: OutputRoute) => (multiview ? 0 : window ? 1 : 2);
-    const routes = [...draft.routes].sort((a, b) => place(a) - place(b));
-    morphChildren(this.#outputs, routes.map((route) => outputCard(this.#context, info, route)));
+    morphChildren(this.#outputs, this.#order.of(draft.routes).map((route) => outputCard(this.#context, { info, route, order: this.#order })));
     morphChildren(this.#add, addButtons(this.#context, info));
     this.#wires.drawSoon();
   }

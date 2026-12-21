@@ -53,6 +53,12 @@
   font-weight: 600;
 }
 
+@media (max-width: 900px) {
+  .beat-button__dots {
+    display: none;
+  }
+}
+
 /* over CUT and as large, where there is room */
 .tap-button {
   flex: 0 1 clamp(48px, calc(76px * var(--rows, 1)), 76px);

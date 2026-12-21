@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Outputs, RoutingReply, RoutingRequest } from "../../../generated/index.ts";
-import { MULTIVIEW } from "./outputs/output.ts";
+import { MULTIVIEW, outputKey } from "./outputs/output.ts";
 import { newMe } from "./mes/me-edits.ts";
 import { findMe } from "./plan/mes.ts";
 import { findOutput } from "./plan/plan.ts";
@@ -40,6 +40,16 @@ describe("an edit", () => {
     await settled();
     expect(draftOf(WINDOW)!.name).toBeUndefined();
     expect([model.message, model.undoSteps, sent.length]).toEqual(["undone: Window 1: called “Beamer”", 0, 2]);
+  });
+
+  it("puts the outputs in another order", async () => {
+    const keys = model.draft.routes.map(outputKey);
+    model.reorder([...keys].reverse());
+    await settled();
+    expect(sent[0].routes.map(outputKey)).toEqual([...keys].reverse());
+    expect([model.message, model.waiting]).toEqual(["outputs: other order", []]);
+    model.reorder([...keys].reverse());
+    expect([sent.length, model.undoSteps]).toEqual([1, 1]);
   });
 
   it("is taken back when it is refused, or nobody answers", async () => {

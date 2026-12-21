@@ -4,7 +4,7 @@ import { parseDeckLink } from "../outputs/decklink.ts";
 import { ownTitle, placeOf, sourceName, titleOf } from "../outputs/names.ts";
 import { outputKey, type OutputRoute } from "../outputs/output.ts";
 import { isSameMe, onNamesOf } from "./mes.ts";
-import { findOutput, sameRoute, type Plan } from "./plan.ts";
+import { findOutput, sameOrder, sameRoute, type Plan } from "./plan.ts";
 
 /** What `draft` changes in `applied`, in words. */
 export function changesOf(applied: Plan, draft: Plan, info: Outputs): string[] {
@@ -15,7 +15,8 @@ export function changesOf(applied: Plan, draft: Plan, info: Outputs): string[] {
   const before = onNamesOf(applied, draft);
   const changed = draft.routes.flatMap((route) => outputChanges(findOutput(before, outputKey(route)), route, info));
   const removed = applied.routes.filter((route) => !findOutput(draft, outputKey(route))).map((route) => `${titleOf(route, info).name}: removed (stops sending)`);
-  return [...frameRate, ...mes, ...added, ...changed, ...removed];
+  const order = sameOrder(applied, draft) ? [] : ["outputs: other order"];
+  return [...frameRate, ...mes, ...added, ...changed, ...removed, ...order];
 }
 
 function changesOfMe(was: MeEdit, draft: Plan, showRate: number): string[] {

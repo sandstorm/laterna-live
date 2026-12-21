@@ -5430,6 +5430,13 @@ function changeOutput(plan, key, change) {
 function removeOutput(plan, key) {
   return { ...plan, routes: plan.routes.filter((route) => outputKey(route) !== key) };
 }
+function reorderOutputs(plan, keys4) {
+  return { ...plan, routes: keys4.flatMap((key) => findOutput(plan, key) ?? []) };
+}
+function sameOrder(a, b) {
+  const common = (plan, other) => plan.routes.map(outputKey).filter((key) => findOutput(other, key));
+  return sameJson(common(a, b), common(b, a));
+}
 function sameRoute(a, b) {
   return sameJson(a, b);
 }
@@ -5478,7 +5485,8 @@ function changesOf(applied2, draft, info) {
   const before = onNamesOf(applied2, draft);
   const changed = draft.routes.flatMap((route) => outputChanges(findOutput(before, outputKey(route)), route, info));
   const removed = applied2.routes.filter((route) => !findOutput(draft, outputKey(route))).map((route) => `${titleOf(route, info).name}: removed (stops sending)`);
-  return [...frameRate2, ...mes2, ...added, ...changed, ...removed];
+  const order = sameOrder(applied2, draft) ? [] : ["outputs: other order"];
+  return [...frameRate2, ...mes2, ...added, ...changed, ...removed, ...order];
 }
 function changesOfMe(was, draft, showRate) {
   const me = draft.mes.find((each) => isSameMe(was, each));
@@ -5522,7 +5530,12 @@ function livePart(applied2, wanted) {
   });
   const isGoing = (route) => connector(route) !== null || goesWithItsMe(wanted, route);
   const stillUsed = applied2.routes.filter((route) => !findOutput(wanted, outputKey(route)) && isGoing(route));
-  return { mes: applied2.mes, routes: [...routes, ...stillUsed], frameRate: applied2.frameRate };
+  return { mes: applied2.mes, routes: stillUsed.reduce((sofar, route) => inItsPlace(applied2, sofar, route), routes), frameRate: applied2.frameRate };
+}
+function inItsPlace({ routes: before }, routes, route) {
+  const earlier = before.slice(0, before.indexOf(route)).map(outputKey);
+  const place2 = routes.findLastIndex((each) => earlier.includes(outputKey(each))) + 1;
+  return [...routes.slice(0, place2), route, ...routes.slice(place2)];
 }
 function startsAlone(applied2, wanted) {
   const isSameOtherwise = wanted.frameRate === applied2.frameRate && sameJson(connectors(applied2), connectors(wanted));
@@ -5976,6 +5989,10 @@ var RoutingModel = class {
   remove(key) {
     this.#edit(removeOutput(this.#draft, key));
   }
+  /** The outputs in the order of `keys`: all there are. */
+  reorder(keys4) {
+    this.#edit(reorderOutputs(this.#draft, keys4), this.#selected);
+  }
   /** On or off; its settings stay. */
   switch(key, open2) {
     this.#edit(changeOutput(this.#draft, key, { open: open2 }));
@@ -6224,7 +6241,7 @@ function valueOf(event) {
 
 // src/extensions/routing/output-card/output-card.ts
 var notOnTheCard = (event) => event.stopPropagation();
-function outputCard(context, info, route) {
+function outputCard(context, { info, route, order }) {
   const { model } = context;
   const key = outputKey(route);
   const was = findOutput(model.applied, key);
@@ -6234,9 +6251,11 @@ function outputCard(context, info, route) {
     model.selected === key && "output-card--chosen",
     !route.open && "output-card--off",
     (!was || !sameRoute(was, route)) && "output-card--changed",
-    down && "output-card--down"
+    down && "output-card--down",
+    order.dragged === key && "output-card--dragged"
   );
   return html2`<div class=${look} style=${{ "--source-color": sourceColor(model.draft, route) }} data-output=${key} onclick=${() => model.toggleSelected(key)}>
+    <span class="output-card__grip" title="Drag: order" onpointerdown=${(event) => order.drag(event, key)} onclick=${notOnTheCard}>≡</span>
     ${head(context, info, route)}
     ${down ? downBox(model, down) : null}
     <div class="output-card__settings" onclick=${notOnTheCard}>${settings2(context, info, route)}</div>
@@ -6366,6 +6385,56 @@ function addButton(label, hint, add) {
   return html2`<button class="board__add-button" title=${hint} onclick=${add}>${label}</button>`;
 }
 
+// src/extensions/routing/board/output-order.ts
+var OutputOrder = class {
+  #model;
+  #cards;
+  #redraw;
+  /** The outputs' keys while one is dragged. */
+  #keys = null;
+  dragged = null;
+  /** `cards`: what holds the cards (`data-output`: an output's key). */
+  constructor(model, cards, redraw) {
+    this.#model = model;
+    this.#cards = cards;
+    this.#redraw = redraw;
+  }
+  /** The outputs in the order they are seen in now. */
+  of(routes) {
+    const keys4 = this.#keys;
+    if (!keys4) return routes;
+    return [...routes].sort((a, b) => keys4.indexOf(outputKey(a)) - keys4.indexOf(outputKey(b)));
+  }
+  drag(down, key) {
+    if (down.button !== 0) return;
+    down.preventDefault();
+    const others2 = this.#model.draft.routes.map(outputKey).filter((each) => each !== key);
+    followPointer(down, this.#cards, {
+      move: ({ clientY }) => {
+        const place2 = this.#placeAt(clientY, key);
+        this.dragged = key;
+        this.#keys = [...others2.slice(0, place2), key, ...others2.slice(place2)];
+        this.#redraw();
+      },
+      done: ({ isKept }) => {
+        const keys4 = this.#keys;
+        this.#keys = this.dragged = null;
+        if (keys4 && isKept) this.#model.reorder(keys4);
+        this.#redraw();
+      }
+    });
+  }
+  /** How many of the other cards are above `y` with their middle. (They are not equally high: with their edges the two would change
+   *  places again and again.) */
+  #placeAt(y, key) {
+    const cards = [...this.#cards.querySelectorAll("[data-output]")];
+    return cards.filter((card) => {
+      const { top, height } = card.getBoundingClientRect();
+      return card.dataset.output !== key && top + height / 2 < y;
+    }).length;
+  }
+};
+
 // src/extensions/routing/board/wires.ts
 var AT_CARD = 24;
 var Wires = class {
@@ -6427,10 +6496,12 @@ var Board = class {
   #sources = html2`<div></div>`;
   #outputs = html2`<div class="board__outputs"></div>`;
   #add = html2`<div class="board__add"></div>`;
+  #order;
   #wires;
   element;
   constructor(context) {
     this.#context = context;
+    this.#order = new OutputOrder(context.model, this.#outputs, () => this.draw());
     const board = html2`<div class="board">
       ${this.#sources}
       <div>${this.#outputs}${this.#add}</div>
@@ -6443,9 +6514,7 @@ var Board = class {
     this.element.classList.toggle("routing__scroller--empty", !info);
     if (!info) return;
     morphChildren(this.#sources, this.#sourceCards(info));
-    const place2 = ({ multiview, window: window3 }) => multiview ? 0 : window3 ? 1 : 2;
-    const routes = [...draft.routes].sort((a, b) => place2(a) - place2(b));
-    morphChildren(this.#outputs, routes.map((route) => outputCard(this.#context, info, route)));
+    morphChildren(this.#outputs, this.#order.of(draft.routes).map((route) => outputCard(this.#context, { info, route, order: this.#order })));
     morphChildren(this.#add, addButtons(this.#context, info));
     this.#wires.drawSoon();
   }

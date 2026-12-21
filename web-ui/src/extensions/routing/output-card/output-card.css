@@ -1,9 +1,26 @@
 /* An output's card, with the colour of what it shows (--source-color) */
 .output-card {
   background: var(--panel);
-  padding: 10px;
+  padding: 10px 10px 10px 44px;
   border: 2px solid transparent;
   position: relative;
+}
+
+.output-card--dragged {
+  z-index: 2;
+  background: var(--btn-hi);
+  box-shadow: 0 8px 24px #000;
+}
+
+.output-card__grip {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 44px;
+  padding-top: 16px;
+  color: var(--dim);
+  text-align: center;
+  cursor: grab;
+  touch-action: none;
 }
 
 .output-card--chosen {
