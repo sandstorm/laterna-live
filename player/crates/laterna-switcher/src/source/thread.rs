@@ -62,6 +62,8 @@ fn render_until_quit(renderer: &mut Renderer, link: &ThreadLink, spec: &SourceSp
             return Ok(());
         }
         renderer.frame(link)?;
+        link.state.lock().done = renderer.tick.n;
+        link.wake.notify_all();
         if let Some(source) = renderer.source.as_mut() {
             for line in source.take_log() {
                 log::info!("{}: {}", spec.name, line);

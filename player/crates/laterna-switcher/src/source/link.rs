@@ -41,6 +41,8 @@ pub(super) struct SourceState {
     pub(super) busy: Option<Instant>,
     /// the ME's frame counter: a new value asks for a frame
     pub(super) tick: Tick,
+    /// the tick (`Tick::n`) its thread was done with last, rendered or left out
+    pub(super) done: u64,
     /// a tick its thread has not rendered yet (two MEs showing it ask for the same one)
     pub(super) fresh: bool,
     pub(super) quit: bool,
@@ -86,6 +88,7 @@ impl SourceState {
             status: Status::Loading,
             busy: None,
             tick: Tick::default(),
+            done: 0,
             fresh: false,
             quit: false,
             held,

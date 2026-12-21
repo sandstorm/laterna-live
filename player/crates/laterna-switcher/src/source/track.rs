@@ -22,6 +22,7 @@ use crate::render::mixer::Mixer;
 use crate::show::beat::{Beat, Now};
 use crate::show::songs::Songs;
 use crate::show::timelines::{LiveTimeline, LiveTimelines};
+use super::fresh_frames::FreshFrames;
 use super::link::{Status, AUDIO};
 use super::source_thread::{SourceSpec, SourceThread};
 
@@ -66,6 +67,7 @@ impl SourceLoader for TrackLoader {
             scene: self.scene.clone(),
             target: self.target.clone(),
             clips: BTreeMap::new(),
+            fresh_frames: FreshFrames::default(),
             reported: BTreeSet::new(),
             log: vec![],
         }))
@@ -82,6 +84,8 @@ struct TrackSource {
     target: TrackTarget,
     /// the clips shown and the next one
     clips: BTreeMap<ClipId, RunningClip>,
+    /// whether it waits for the frames it asks the clips for
+    fresh_frames: FreshFrames,
     /// clips whose failure the log has already
     reported: BTreeSet<ClipId>,
     log: Vec<String>,
@@ -111,6 +115,9 @@ impl Source for TrackSource {
             self.run(clip, timeline, At { position, playing, tick, heard });
         }
         let Some(shown) = shown else { return self.draw(fbo, &[]) };
+        let on = [clip, over].into_iter().flatten().filter_map(|clip| self.clips.get(&clip.id));
+        // (the ME that shows the track waits half a frame for it: `Me::wait_for_frames`)
+        self.fresh_frames.wait(on.map(|running| &running.source), tick.at.rate.period().mul_f64(0.4));
         if self.clips.get(&shown.clip.id).is_some_and(|running| running.source.status() == Status::Loading) {
             // (after a jump) what was there stays until its picture is
             return;

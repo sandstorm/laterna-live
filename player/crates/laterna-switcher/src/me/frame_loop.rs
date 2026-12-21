@@ -146,6 +146,7 @@ impl Me {
         self.follow_timeline_keys();
         self.age.frames += 1;
         self.tick_due_sources(dt);
+        self.wait_for_frames();
         let auto = self.program.transition.running();
         let pvw = self.program.pvw.as_ref().filter(|_| auto);
         let keys = self.dsks.iter().filter(|key| key.state.level() > 0.0).filter_map(|key| key.src.as_ref());
@@ -177,6 +178,15 @@ impl Me {
                 tick(source);
             }
         }
+    }
+
+    /// What is on air renders the frame it was just asked for, if it can in half a frame's time: the rest is for the mix, and for the
+    /// GPU to be done before an output reads the picture.
+    fn wait_for_frames(&mut self) {
+        let pvw = self.program.pvw.as_ref().filter(|_| self.program.transition.running());
+        let keys = self.dsks.iter().filter(|key| key.state.shows()).filter_map(|key| key.src.as_ref());
+        let on_air = self.program.pgm.iter().chain(pvw).chain(keys).chain(self.timeline_keys.iter().map(|key| &key.source));
+        self.fresh_frames.wait(on_air.map(|source| &**source), self.pacing.period() / 2);
     }
 
     /// The frame's times into the second's statistics; once a second: what dropped and why, and the costs.

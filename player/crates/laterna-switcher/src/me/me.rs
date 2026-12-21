@@ -15,7 +15,7 @@ use laterna_core::show::state::PerFrame;
 use crate::outputs::Outputs;
 use crate::render::mixer::Mixer;
 use crate::show::MeParts;
-use crate::source::SourceThread;
+use crate::source::{FreshFrames, SourceThread};
 use super::dsks::Dsk;
 use super::feeds::Feeds;
 use super::handle::MeSettings;
@@ -63,6 +63,8 @@ pub(super) struct Me {
     pub(super) health: Health,
     /// The ME's clock: its ticks, frame rate, waiting for the display or the outputs (pacing.rs).
     pub(super) pacing: Pacing,
+    /// Whether it waits for the frames it asks its sources for.
+    pub(super) fresh_frames: FreshFrames,
     /// Since when the ME runs and how many frames it made.
     pub(super) age: Age,
     /// Where the ME's view is published once a frame; the switcher's handle of the ME reads it.
@@ -133,6 +135,7 @@ impl Me {
             outputs,
             health,
             pacing,
+            fresh_frames: FreshFrames::default(),
             age: Age { started_at: Instant::now(), frames: 0 },
             views,
             name: spec.name.clone(),

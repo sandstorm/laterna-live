@@ -67,6 +67,24 @@ fn a_crash_keeps_the_last_frame() {
     join_orphans();
 }
 
+/// Who waits gets the frame it just asked for, not the one before.
+#[test]
+fn the_frame_asked_for_is_there_after_the_wait() {
+    let _gl = gl::TEST_LOCK.lock();
+    let gl = OffscreenGlContext::new(16, 16).unwrap();
+    let s = spawn("glow", GLOW, (16, 16), RenderScale::default(), false, &gl);
+    wait_ready(&s);
+    for n in 1..20 {
+        let level = (n % 2) as f64;
+        s.set_param("level", ParamValue::Float(level));
+        s.tick(Tick::frame(n, FrameRate::per_second(50)), FrameRateCap::default());
+        assert!(s.wait_for_frame(Instant::now() + Duration::from_secs(5)));
+        assert_eq!(read_pixel(&gl, &s, 0, (8, 8))[0], (level * 255.0) as u8, "frame {n}");
+    }
+    drop(s);
+    join_orphans();
+}
+
 /// A scene whose frame does not end: the source says so, its last frame stays, dropping it does not hold up the
 /// end; and it is fine again once the frame ends.
 #[test]

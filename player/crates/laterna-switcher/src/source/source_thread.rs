@@ -122,6 +122,21 @@ impl SourceThread {
         self.shared.wake.notify_all();
     }
 
+    /// Waits until it is done with the frame it was asked for last, or `until`; whether it is. One that loads, is held, failed or is
+    /// stuck has none to wait for.
+    pub(super) fn wait_for_frame(&self, until: Instant) -> bool {
+        let mut state = self.state();
+        loop {
+            let stuck = state.busy.is_some_and(|since| since.elapsed() > STUCK);
+            if state.status != Status::Ready || state.held || stuck || (!state.fresh && state.done == state.tick.n) {
+                return true;
+            }
+            if self.shared.wake.wait_until(&mut state, until).timed_out() {
+                return !state.fresh && state.done == state.tick.n;
+            }
+        }
+    }
+
     /// Sets the scene's number variable `name` before its next frame (a cables patch: patch.setVarValue).
     pub fn set_var(&self, name: &str, value: f64) {
         self.set_param(name, ParamValue::Float(value));
