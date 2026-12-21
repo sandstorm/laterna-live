@@ -148,7 +148,7 @@ function healthLine(me: Me, health: Health): HTMLElement {
   </div>`;
 }
 
-/** The health of every ME (behind ⋯). */
+/** The health of every ME (in the menu). */
 export function renderHealth(state: UiState): void {
   const lines = state.mes.flatMap((me) => {
     if (!me.health) return [];

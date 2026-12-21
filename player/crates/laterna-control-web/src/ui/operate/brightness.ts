@@ -41,7 +41,7 @@ export function renderBrightness(value: number): void {
   byId("brightness").classList.toggle("low", shown < 0.995);
 }
 
-/** Which ME and bank the APC plays (behind ⋯). */
+/** Which ME and bank the APC plays (in the menu). */
 export function renderSurface(surface: SurfaceView): void {
   byId("apc").hidden = !surface?.device;
   if (surface?.device) byId("apcinfo").textContent = `· ${surface.me} · bank ${surface.bank + 1}`;

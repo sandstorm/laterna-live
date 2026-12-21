@@ -16,9 +16,10 @@ import { drag } from "./arrange-drag.ts";
 import { renderStrip } from "./strip.ts";
 import { renderBeat } from "./beat.ts";
 import { renderBrightness, renderSurface, renderFaders } from "./brightness.ts";
-import { renderAutomix, toggleAutomix } from "./automix.ts";
+import { openAutomix, renderAutomix } from "./automix.ts";
 import { fullscreen, renderKeys, renderMore, toggleOutputWindow } from "./more.ts";
 import { closeFlyout } from "./flyout.ts";
+import { onPress } from "./widgets.ts";
 import "./awake.ts";
 import "./divider.ts";
 
@@ -60,7 +61,8 @@ function render(state: UiState): void {
   renderKeys(me);
   renderBeat(state.beat);
   renderStrip(state);
-  byId("arrangebtn").classList.toggle("on", ui.arranging);
+  byId("showlive").classList.toggle("on", !ui.arranging);
+  byId("showarrange").classList.toggle("on", ui.arranging);
   byId("auto").classList.toggle("lit", mixing);
   byId("autobar").style.width = mixing ? `${me.transitionPosition! * 100}%` : "0";
   renderBrightness(me.brightness ?? 1);
@@ -72,17 +74,21 @@ function render(state: UiState): void {
   syncPages();
 }
 
-byId("cut").onclick = () => send(onActiveMe({ do: "cut" }));
-byId("auto").onclick = () => send(onActiveMe({ do: "auto" }));
+onPress(byId("cut"), () => send(onActiveMe({ do: "cut" })));
+onPress(byId("auto"), () => send(onActiveMe({ do: "auto" })));
 // (an on-screen keyboard pushes the page up; it stays there without this)
 document.addEventListener("focusout", () => scrollTo(0, 0));
-/** Switches between the grid and arrange. */
-function switchArrange(): void {
-  ui.arranging = !ui.arranging;
+/** The two screens, as tabs: Live (the grid) and Edit (arrange). */
+function showScreen(arranging: boolean): void {
+  if (ui.arranging === arranging) return;
+  ui.arranging = arranging;
   closeFlyout();
   if (state) render(state);
 }
-byId("arrangebtn").onclick = switchArrange;
+byId("showlive").onclick = () => showScreen(false);
+byId("showarrange").onclick = () => showScreen(true);
+// (Setup's tab "Edit" comes here with it)
+ui.arranging = location.hash === "#edit";
 
 /** keys to commands, most of them for the active ME */
 const KEY_COMMANDS: Record<string, () => Command> = {
@@ -120,7 +126,7 @@ function onKey(ev: KeyboardEvent, state: UiState): void {
     return;
   }
   if (key.toLowerCase() === "d" && !ev.ctrlKey && !ev.metaKey) {
-    toggleAutomix();
+    openAutomix();
     return;
   }
   const command = KEY_COMMANDS[key.toLowerCase()];
@@ -135,5 +141,5 @@ document.addEventListener("keydown", (ev) => {
 });
 
 // drop the PIN from the address bar (the cookie holds it now)
-if (location.search.includes("pin=")) history.replaceState(null, "", "/");
+if (location.search.includes("pin=")) history.replaceState(null, "", "/" + location.hash);
 start(render);

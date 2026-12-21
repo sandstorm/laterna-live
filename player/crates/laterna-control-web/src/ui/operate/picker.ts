@@ -132,7 +132,7 @@ function build(scene: Scene, param: Param, params: Param[], pick: (param: Param)
       <span>brightness</span>${bright}<span>colour</span>${hex}
       ${follows ? html`<p class="dim">Follows the beat or the sound: its colours are set with the button over its fader.</p>` : null}
     </div></div>
-    ${connects(params) ? html`<div class="harmony"><h4>colours together</h4><div class="mseg">${buttons}</div></div>` : null}
+    ${connects(params) ? html`<div class="harmony"><h4>Colours together</h4><div class="mseg">${buttons}</div></div>` : null}
   </div>`;
 
   const show = (scene: Scene, state: UiState) => {

@@ -138,7 +138,7 @@ TypeScript, one file per type and `index.ts` for all, and the UI imports its typ
 src/ui/generated/              the JSON's types, generated (mise r ui:types): UiState, Command (with MeCommand,
                                DskCommand, SceneCommand), Outputs, SetupRoute, WizardRequest, WizardState, … ; index.ts
                                exports them all
-src/ui/common.ts, common.css   both pages: byId, html / svg templates, morphChildren, post / getJson; the colours
+src/ui/common.ts, common.css   both pages: byId, html / svg templates, morphChildren, post / getJson; the colours, buttons, top bar
 src/ui/operate.html            Operate: the page, its build and socket port
   operate/main.ts      render: every state the show sends, the keys for a keyboard
   operate/link.ts      the WebSocket and polling, send (commands), onActiveMe / onDsk / onScene, the state as last received
@@ -150,7 +150,7 @@ src/ui/operate.html            Operate: the page, its build and socket port
   operate/looks.ts     each scene's look (role, name, restart on take, frame rate cap, resolution)
   operate/banks.ts     the 8 banks of an ME, the one shown, a scene's rows
   operate/grid.ts      the grid (banks, SEL, KEY, PGM, PVW) and its tally
-  operate/arrange.ts   the arrange mode: every bank of the ME; arrange-drag.ts: scenes dragged into place
+  operate/arrange.ts   the screen "Edit": every bank of the ME; arrange-drag.ts: scenes dragged into place
   operate/slots.ts     what arrange changes: a scene put in a place, the column count, a bank's name, RESET
   operate/strip.ts     the SEL strip: the selected scene, presets, its controls kept up to date
   operate/controls.ts  one control per kind (fader, hue fader, switch, choice, pad, images, text, event)
@@ -161,10 +161,10 @@ src/ui/operate.html            Operate: the page, its build and socket port
   operate/settings.ts  a scene's restart on take, frame rate, resolution, name, rows
   operate/animation.ts what moves a value (beat or sound), its flyout
   operate/beat.ts      tempo, TAP, the sound input
-  operate/mes.ts       the ME bar and the red alarm bar
+  operate/mes.ts       the ME button and its MEs; what is wrong now, red in the top bar
   operate/health.ts    dropped frames and load (sparklines), a scene's cost
   operate/brightness.ts the ME's brightness, the APC's fader marks
-  operate/more.ts      behind ⋯: AUTO rate, DSKs, switches, the log
+  operate/more.ts      the menu: AUTO rate, DSKs, switches, the log
   operate/automix.ts   the AUTOMIX button's flyout: gap and take
   operate/flyout.ts, widgets.ts, awake.ts   flyouts; slider, fader, name field; the iPad's display stays on
   operate/base.css, grid.css, strip.css     in this order

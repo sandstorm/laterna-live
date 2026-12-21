@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Switcher">
-<meta name="theme-color" content="#141414">
+<meta name="theme-color" content="#0c0c0c">
 <link rel="manifest" href="/app.webmanifest?pin=__PIN__">
 <link rel="apple-touch-icon" href="/icon-180.png?pin=__PIN__">
 <title>Switcher · Laterna Live</title>
@@ -19,19 +19,21 @@
 </head>
 <body>
 <div class="topbar">
-  <button id="arrangebtn">arrange</button>
-  <div class="mebar" id="mebar"></div>
+  <button id="more" class="sign opens" aria-label="menu" title="setup, editor, times, windows, log">
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="3" y="1.2" width="3" height="3"/><rect x="3" y="4.85" width="3" height="3"/><rect x="3" y="8.5" width="3" height="3"/><rect x="3" y="12.15" width="3" height="3"/><rect x="3" y="15.8" width="3" height="3"/><rect x="3" y="19.45" width="3" height="3"/><rect x="6.65" y="19.45" width="3" height="3"/><rect x="10.3" y="19.45" width="3" height="3"/><rect x="13.95" y="19.45" width="3" height="3"/><rect x="6.65" y="15.8" width="3" height="3" opacity="0.8"/><rect x="10.3" y="15.8" width="3" height="3" opacity="0.35"/><rect x="10.3" y="12.15" width="3" height="3" opacity="0.6"/><rect x="13.95" y="12.15" width="3" height="3" opacity="0.4"/><rect x="13.95" y="8.5" width="3" height="3" opacity="0.3"/><rect x="17.6" y="8.5" width="3" height="3" opacity="0.22"/><rect x="17.6" y="4.85" width="3" height="3" opacity="0.14"/></svg>
+  </button>
+  <div class="tabs"><button id="showlive">Live</button><button id="showarrange" title="every bank at once: scenes dragged into place, banks named">Edit</button></div>
+  <button id="mebutton" class="opens" title="the MEs: what is on air and next, how they play; a tap makes one the active one"><small>ME</small><span id="mebuttonname"></span></button>
   <div class="beat" id="beat"></div>
-  <button id="more" title="outputs, editor, times, windows, log">⋯</button>
+  <button class="alarm opens" id="alarm" hidden><b id="alarmcount"></b><span id="alarmtext"></span></button>
 </div>
-<div class="alarm" id="alarm" hidden></div>
 <div class="deck" id="deck">
   <div class="labels" id="labels"></div>
   <div id="grid"></div>
   <div class="side">
-    <div id="mes"></div>
+    <div class="mesrow"><span class="rl">ME</span><div id="mes"></div></div>
     <button id="tap" class="lesser" title="tap along: sets the tempo (from 4 taps on it turns auto off)">TAP</button>
-    <button id="automixon" class="lesser" title="another scene by itself, on the beat: how often, and with CUT or AUTO (key D: on or off)">AUTOMIX<small id="automixgap"></small></button>
+    <button id="automixon" class="lesser opens" title="another scene by itself, on the beat: how often, and with CUT or AUTO (key D)">AUTOMIX<small id="automixgap"></small></button>
     <button id="keepcolors" class="lesser" title="every background takes the colours of the one on air, also after the next CUT or AUTO; a colour changed meanwhile changes all of them">KEEP COLOURS<small id="keepcolorswait"></small></button>
     <button id="cut">CUT</button>
     <button id="auto">AUTO<small id="autorate"></small><span class="prog" id="autobar"></span></button>
@@ -44,11 +46,13 @@
   <div class="strip" id="strip" hidden></div>
   <div class="brightness vert" id="brightness" title="dims everything this ME sends out (not the multiview)"><b>bright</b><span class="v" id="brightval">100%</span></div>
 </div>
+<div class="fly" id="flyalarm" hidden></div>
+<div class="fly" id="flyme" hidden><div class="mebar" id="mebar"></div></div>
 <div class="fly" id="flybeat" hidden></div>
 <div class="fly" id="flyanimation" hidden></div>
 <div class="fly" id="flyautomix" hidden>
-  <h4>automix: another scene by itself, every … beats</h4><div class="mseg" id="automix"></div>
-  <h4>taken with</h4><div class="mseg" id="automixtake"></div>
+  <h4>Another scene by itself, every … beats</h4><div class="mseg" id="automix"></div>
+  <h4>Taken with</h4><div class="mseg" id="automixtake"></div>
 </div>
 <div class="fly" id="flycolor" hidden></div>
 <div class="fly" id="flymore" hidden>

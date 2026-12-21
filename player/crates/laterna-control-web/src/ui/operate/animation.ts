@@ -66,15 +66,15 @@ function openAnimation(scene: Scene, param: Param, button: HTMLElement): void {
 export function animationButton(scene: Scene, param: Param): HTMLButtonElement {
   /** opens the choice */
   const open = (ev: Event) => openAnimation(scene, param, ev.currentTarget as HTMLElement);
-  return html`<button class="fb" title=${ANIMATION_TITLE} onclick=${open}>${animationText(scene.controls.animations?.[param.name])}</button>`;
+  return html`<button class="fb opens" title=${ANIMATION_TITLE} onclick=${open}>${animationText(scene.controls.animations?.[param.name])}</button>`;
 }
 
-/** The "♩ beat" button over a fader, red while the value follows something: what and how in the flyout. */
+/** The "♩ beat" button over a fader, marked while the value follows something: what and how in the flyout. */
 export function beatButton(scene: Scene, param: Param): HTMLButtonElement {
   const animation = scene.controls.animations?.[param.name];
   /** opens the choice */
   const open = (ev: Event) => openAnimation(scene, param, ev.currentTarget as HTMLElement);
-  return html`<button class=${classes("fb beatb", animation && "on")} title=${ANIMATION_TITLE} onclick=${open}>${animation ? animationText(animation) : "♩ beat"}</button>`;
+  return html`<button class=${classes("fb beatb opens", animation && "on")} title=${ANIMATION_TITLE} onclick=${open}>${animation ? animationText(animation) : "♩ beat"}</button>`;
 }
 
 /** The ends a new animation starts with: from where the value stands to the farther end; for a colour to its opposite. */

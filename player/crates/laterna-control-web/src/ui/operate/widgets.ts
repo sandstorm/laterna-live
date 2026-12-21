@@ -57,6 +57,17 @@ export function numberInput(min: number | null, max: number | null, value: numbe
   return html`<input type="range" min=${min} max=${max} step=${(max - min) / 1000} value=${value} style=${{ "--p": filled }} oninput=${changed}>`;
 }
 
+/** `act` as soon as `button` is pressed, not when it is let go: for what is timed by hand. (By keyboard: with the click,
+ *  which then has no pointer.) */
+export function onPress(button: HTMLElement, act: () => void): void {
+  button.addEventListener("pointerdown", (ev) => {
+    if (ev.button === 0) act();
+  });
+  button.addEventListener("click", (ev) => {
+    if (ev.detail === 0) act();
+  });
+}
+
 /** a vertical fader; `show(value)` puts it where a value from the show is */
 export type Fader = HTMLDivElement & { show(value: number): void };
 

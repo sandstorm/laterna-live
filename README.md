@@ -80,8 +80,13 @@ laterna --help                      # all flags (put the show folder first)
 ### The control page
 
 - **On an iPad:** Safari, Share, *Add to Home Screen*. It then opens without Safari's bars, with the PIN.
-- **PVW / PGM / CUT / AUTO** work as on an ATEM. One column per patch, in eight banks of 8 to 16 columns: swipe, or ▶ ◀. The controller turns along.
-- **⋯** holds what is not needed all the time: outputs, editor, the AUTO and key times, windows, the log.
+- **The top bar:** Laterna's sign (the menu), the screens **Live** and **Edit**, the **ME** button (every ME's program and preview, how
+  it plays), sound and tempo. A small chevron on a button means: a tap opens its settings, and changes nothing yet.
+- **What is wrong now** (a failed output, a crashed patch, no sound) shows red at the right of the top bar; a tap shows all of it and what helps.
+- **Colours:** red is on air, green comes with the next take (a key on air with a dashed line goes with it), blue is the
+  selected column. What is switched on or chosen is grey with a light edge.
+- **PVW / PGM / CUT / AUTO** work as on an ATEM. CUT and AUTO act when pressed, not when let go. One column per patch, in eight banks of 8 to 16 columns: swipe, or ▶ ◀. The controller turns along.
+- **The menu** (Laterna's sign) holds what is not needed all the time: outputs, editor, the AUTO and key times, windows, the log.
 - **FTB** is only key **B** in the switcher's windows; while faded, the page has a button to fade up.
 - **DSK rows** put a patch over the program, keyed by its alpha. Patches whose role is key show up there; a new patch is a
   background (state.json `"scenes"`, below).
@@ -91,22 +96,22 @@ laterna --help                      # all flags (put the show folder first)
 - **KEEP COLOURS** (over CUT, per ME): every background shows in the colours of the one on air when it was switched on (if that
   has none, the button says "waits for colours": of the next one that has); what moves the colours goes along. A colour changed meanwhile changes the kept ones; the scenes'
   own colours and presets stay, and come back when it is switched off. Keys have their own colours always.
-- **arrange** shows or hides buttons and reorders them. The selected patch's restart on take, frame rate and resolution
+- **Edit** shows every bank of the ME at once: drag patches into place, name banks, show or hide buttons. The selected patch's restart on take, frame rate and resolution
   show under the grid; its **⚙** changes them.
 - A show started again has its last program, preview and SEL patch (program is **on air at once**; keys and FTB are off).
   `--fresh` starts black.
-- **⋯** also shows each ME's last minute as two sparklines (a small red dot on ⋯: frames are dropping now): **dropped frames** (smooth: none in the last 10 seconds; and why the
+- **The menu** also shows each ME's last minute as two sparklines: **dropped frames** (smooth: none in the last 10 seconds; and why the
   last one was) and **load** (how much of a frame's time is used; at 100 % frames drop).
 - **Beat and sound:** a tap on the tempo at the top chooses the sound input and its channels (one for the whole show; patches
-  that listen themselves get it too), its level (dB, for every scene that hears the sound itself; **auto** evens it out, the meter **heard** shows what they get), attack and release. The tempo follows the sound (**auto**), or **TAP** sets it (four taps; yellow: by hand, red: the input is silent);
+  that listen themselves get it too), its level (dB, for every scene that hears the sound itself; **auto** evens it out, the meter **heard** shows what they get), attack and release. The tempo follows the sound (**auto**), or **TAP** sets it (four taps; the number turns red when the input is silent);
   **1 = now** sets the one, ÷2 / ×2 correct it. The multiview shows tempo, beat and levels under its pictures. macOS asks
   once whether the terminal may use the microphone.
 - **A value or colour can move by itself:** **♩** at a slider or colour opens the choice: *fixed*, *beat* (sine, triangle,
   on / off, ramps, hit, a random value, curve or colour each time, over 1/4 to 16 beats) or *audio* (bass, mid, high, all:
   with the level, or a step at each hit). Random and hits change *hard* or *soft*. The preset slots 1 to 14 keep it.
 - **edit** opens the patch in the cables editor. Saving reloads it.
-- **Outputs** (under ⋯) routes each ME's feeds to outputs. Each output has a brightness slider (a trim).
-- **AUTOMIX** (over CUT; key D switches it on and off) opens its settings: the gap and how it takes. It lets the active ME run itself: another random background (not a key, not one whose settings (⚙) say "automix: leaves it out") of those visible on
+- **Outputs** (in the menu) routes each ME's feeds to outputs. Each output has a brightness slider (a trim).
+- **AUTOMIX** (over CUT, or key D) opens its settings: off or the gap, and how it takes. It lets the active ME run itself: another random background (not a key, not one whose settings (⚙) say "automix: leaves it out") of those visible on
   it, taken on the beat after a gap of 1, 2 or a multiple of 4 beats (always the same, or drawn anew for each take
   from a range), with a CUT, an AUTO that starts on the beat, or either (picked for each take); and at once when the
   bass comes back after a break. Without a tempo it counts at 120 BPM. You can cue and take as usual meanwhile.

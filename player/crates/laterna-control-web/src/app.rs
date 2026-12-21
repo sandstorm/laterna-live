@@ -11,27 +11,31 @@ pub(crate) fn manifest(pin: &str) -> Value {
     let icon = |n: u32| json!({"src": format!("/icon-{}.png?pin={}", n, pin), "sizes": format!("{0}x{0}", n), "type": "image/png", "purpose": "any maskable"});
     json!({
         "name": "Laterna Live Switcher", "short_name": "Switcher", "id": "/", "start_url": format!("/?pin={}", pin), "scope": "/",
-        "display": "fullscreen", "display_override": ["fullscreen", "standalone"], "background_color": "#141414", "theme_color": "#141414",
+        "display": "fullscreen", "display_override": ["fullscreen", "standalone"], "background_color": "#0c0c0c", "theme_color": "#0c0c0c",
         "icons": [icon(192), icon(512)],
     })
 }
 
-/// The app's icon, `n` pixels wide: the grid's pads (blue SEL, red PGM, green PVW) on black. PNG.
+/// Laterna's sign, an L of pixels with a beam of light from its corner: column, row, how bright (0..1).
+const SIGN: [(u32, u32, f32); 16] = [
+    (0, 0, 1.0), (0, 1, 1.0), (0, 2, 1.0), (0, 3, 1.0), (0, 4, 1.0), (0, 5, 1.0), (1, 5, 1.0), (2, 5, 1.0), (3, 5, 1.0),
+    (1, 4, 0.8), (2, 4, 0.35), (2, 3, 0.6), (3, 3, 0.4), (3, 2, 0.3), (4, 2, 0.22), (4, 1, 0.14),
+];
+
+/// The app's icon, `n` pixels wide: the sign, light on dark (the same as the SVG in the pages' top bar). PNG.
 pub(crate) fn icon(n: u32) -> Vec<u8> {
-    const PADS: [[[u8; 3]; 3]; 3] = [
-        [[58, 58, 58], [47, 125, 246], [58, 58, 58]],
-        [[58, 58, 58], [224, 35, 28], [58, 58, 58]],
-        [[31, 174, 60], [58, 58, 58], [58, 58, 58]],
-    ];
+    const GROUND: f32 = 20.0;
+    const LIGHT: f32 = 236.0;
+    // six rows in the middle 60 % (a round mask cuts the corners), each pixel 82 % of its cell
+    let cell = n as f32 * 0.1;
+    let (left, top) = ((n as f32 - 5.0 * cell) / 2.0, (n as f32 - 6.0 * cell) / 2.0);
     let mut px = Vec::with_capacity((n * n * 4) as usize);
     for y in 0..n {
         for x in 0..n {
-            // the pads within the middle 64 % (a round mask cuts the corners), each 80 % of its cell
-            let at = |v: u32| (v as f32 / n as f32 - 0.18) / 0.64 * 3.0;
-            let (u, v) = (at(x), at(y));
-            let inside = |v: f32| (0.0..3.0).contains(&v) && (0.1..0.9).contains(&v.fract());
-            let [r, g, b] = if inside(u) && inside(v) { PADS[v as usize][u as usize] } else { [20, 20, 20] };
-            px.extend([r, g, b, 255]);
+            let (u, v) = ((x as f32 + 0.5 - left) / cell, (y as f32 + 0.5 - top) / cell);
+            let lit = SIGN.iter().find(|(column, row, _)| (0.0..0.82).contains(&(u - *column as f32)) && (0.0..0.82).contains(&(v - *row as f32)));
+            let grey = (GROUND + (LIGHT - GROUND) * lit.map_or(0.0, |(_, _, bright)| *bright)) as u8;
+            px.extend([grey, grey, grey, 255]);
         }
     }
     laterna_base_media::png::encode_rgba(n, n, &px)

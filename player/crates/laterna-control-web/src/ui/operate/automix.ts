@@ -34,13 +34,7 @@ function automixNow(): Automix | null {
 /** how each ME's automix ran last: on again, it goes on that way */
 const lastAutomix = new Map<number, Automix>();
 
-/** Key D: automix on the active ME as it ran last (else every 16 beats, AUTO), or off. */
-export function toggleAutomix(): void {
-  const last = lastAutomix.get(currentState().activeMe);
-  setAutomix(automixNow() ? null : (last ?? { gap: { every: 16 }, take: "auto" }));
-}
-
-/** AUTOMIX over CUT: lit while it is on, with its beats. */
+/** AUTOMIX over CUT: marked while it is on, with its beats. */
 function renderAutomixButton(automix: Automix | null): void {
   const gap = JSON.stringify(automix?.gap ?? null);
   const label = GAPS.find(([, choice]) => JSON.stringify(choice) === gap)?.[0] ?? "";
@@ -60,7 +54,11 @@ export function renderAutomix(state: UiState, me: Me): void {
   }
 }
 
-byId("automixon").onclick = () => openFlyout(byId("flyautomix"), byId("automixon"));
+/** AUTOMIX's settings: on and off too, never with a single tap or key. */
+export function openAutomix(): void {
+  openFlyout(byId("flyautomix"), byId("automixon"));
+}
+byId("automixon").onclick = openAutomix;
 byId("automix").append(
   ...GAPS.map(([label, gap]) => {
     /** this gap from now on (the take as it was), or off */

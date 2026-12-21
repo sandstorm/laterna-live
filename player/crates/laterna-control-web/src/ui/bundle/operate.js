@@ -1990,6 +1990,14 @@ function numberInput(min, max, value, onValue) {
   const filled = String(clamp01((value - min) / (max - min)) || 0);
   return html2`<input type="range" min=${min} max=${max} step=${(max - min) / 1e3} value=${value} style=${{ "--p": filled }} oninput=${changed}>`;
 }
+function onPress(button, act) {
+  button.addEventListener("pointerdown", (ev) => {
+    if (ev.button === 0) act();
+  });
+  button.addEventListener("click", (ev) => {
+    if (ev.detail === 0) act();
+  });
+}
 function fader(min, max, value, onValue, onHold = () => {
 }, more = false) {
   let position = 0;
@@ -2196,6 +2204,45 @@ function costText(scene) {
   return `${cost.ms.toFixed(2)} ms per frame (max ${cost.maxMs.toFixed(1)}; ${cost.cpuMs.toFixed(2)} computing, the rest waiting), GPU ${gpuText(cost)}, ${cost.fps.toFixed(1)} frames a second`;
 }
 
+// src/ui/operate/flyout.ts
+function openFlyout(panel, anchor) {
+  const again = !panel.hidden && ui.flyoutButton === anchor;
+  closeFlyout();
+  if (again) return false;
+  ui.flyoutButton = anchor;
+  anchor.classList.add("open");
+  panel.hidden = false;
+  const at = anchor.getBoundingClientRect();
+  const width = panel.offsetWidth;
+  const left = at.left < innerWidth / 2 ? at.left : at.right - width;
+  panel.style.left = Math.max(8, Math.min(innerWidth - width - 8, left)) + "px";
+  placeFlyout(panel, at);
+  return true;
+}
+function placeFlyout(panel, at) {
+  const height = panel.offsetHeight;
+  const below = at.bottom + 6;
+  const above = at.top - 6 - height;
+  let top;
+  if (below + height <= innerHeight - 8) top = below;
+  else if (above >= 8) top = above;
+  else top = Math.max(8, innerHeight - 8 - height);
+  panel.style.top = top + "px";
+}
+function closeFlyout() {
+  for (const panel of document.querySelectorAll(".fly")) panel.hidden = true;
+  ui.flyoutButton?.classList.remove("open");
+  ui.flyoutButton = null;
+}
+document.addEventListener(
+  "pointerdown",
+  (ev) => {
+    const target = ev.target;
+    if (ui.flyoutButton && !target.closest(".fly") && !ui.flyoutButton.contains(target)) closeFlyout();
+  },
+  true
+);
+
 // src/ui/operate/mes.ts
 async function retryNow() {
   ui.retrying = true;
@@ -2215,6 +2262,8 @@ function alarmLines(state2) {
   if (state2.setupOffAir) lines.unshift("the DeckLink wizard is running (Setup): the DeckLink outputs are off air until it ends");
   const black = state2.mes.find((me) => me.fadeToBlack.on || me.fadeToBlack.level > 0);
   if (black) lines.unshift(`${black.name} is faded to black (FTB)`);
+  const beat = state2.beat;
+  if (beat?.input && (beat.error || beat.silent)) lines.push(`no sound from “${beat.input}”`);
   return lines;
 }
 function alarmButtons(state2) {
@@ -2243,10 +2292,14 @@ function alarmButtons(state2) {
 }
 function renderAlarm(state2) {
   const lines = alarmLines(state2);
-  const box = byId("alarm");
-  box.hidden = lines.length === 0;
-  morphChildren(box, [html2`<div class="what">${lines.map((line) => html2`<div>${line}</div>`)}</div>`, ...alarmButtons(state2)]);
+  const panel = byId("flyalarm");
+  byId("alarm").hidden = lines.length === 0;
+  byId("alarmcount").textContent = lines.length > 1 ? `${lines.length}` : "";
+  byId("alarmtext").textContent = lines[0] ?? "";
+  if (!lines.length && !panel.hidden) closeFlyout();
+  morphChildren(panel, [html2`<div class="what">${lines.map((line) => html2`<div>${line}</div>`)}</div>`, ...alarmButtons(state2)]);
 }
+byId("alarm").onclick = () => openFlyout(byId("flyalarm"), byId("alarm"));
 function onBus(tagClass, tag, bus) {
   return html2`<span class="on"><span class=${"tag " + tagClass}>${tag}</span>${" " + (bus ? nameOf(bus.scene) : "black")}</span>`;
 }
@@ -2256,14 +2309,18 @@ function meSummary(me, index, active) {
   const dropped = health?.dropped ?? 0;
   const load = health?.headroom != null ? percent(1 - health.headroom) : "–";
   const dsksOnAir = (me.dsks ?? []).map((dsk, n) => dsk.level > 0 ? html2`<span class="tag pgm">DSK ${n + 1}</span>` : null);
+  const choose = () => {
+    send({ do: "activeMe", me: index });
+    closeFlyout();
+  };
   return html2`<div class=${classes("me", active && "active")}>
-    <button class="mename" onclick=${() => send({ do: "activeMe", me: index })}>
+    <button class="mename" onclick=${choose}>
       <span class="name">${me.name}</span>
       ${onBus("pgm", mixing ? `${Math.round(me.transitionPosition * 100)}%` : "PGM", me.program)}
       ${onBus(mixing ? "pgm" : "pvw", "PVW", me.preview)}
       ${dsksOnAir}
-      ${me.automix ? html2`<span class="tag warn">AUTOMIX</span>` : null}
-      ${me.loading?.length ? html2`<span class="tag warn">loading</span>` : null}
+      ${me.automix ? html2`<span class="tag runs">AUTOMIX</span>` : null}
+      ${me.loading?.length ? html2`<span class="tag loads">loading</span>` : null}
     </button>
     <button class=${classes("hb", health && !health.smooth ? "bad" : dropped ? "had" : null)}
       title="dropped frames in the last minute (red: it stutters now) · load. Tap: the last minute" onclick=${() => byId("more").click()}>
@@ -2271,9 +2328,11 @@ function meSummary(me, index, active) {
     </button>
   </div>`;
 }
+byId("mebutton").onclick = () => openFlyout(byId("flyme"), byId("mebutton"));
 function renderMes(state2) {
   renderAlarm(state2);
   state2.mes.forEach(recordLoad);
+  byId("mebuttonname").textContent = state2.mes[state2.activeMe]?.name ?? "";
   morphChildren(byId("mebar"), state2.mes.map((me, i) => meSummary(me, i, i === state2.activeMe)));
   morphChildren(byId("mes"), state2.mes.map((me, i) => html2`<button class=${i === state2.activeMe ? "on" : null} title=${me.name} onclick=${() => send({ do: "activeMe", me: i })}>${me.name}</button>`));
   if (!byId("flymore").hidden) renderHealth(state2);
@@ -2718,7 +2777,7 @@ function tools(me) {
   const beyond = scenesBeyond(me);
   let note = "";
   if (beyond) note = `${beyond} ${beyond === 1 ? "patch" : "patches"} further right not shown: more columns bring them back`;
-  else if (cols > 8) note = "the APC has the first 8 (blue line)";
+  else if (cols > 8) note = "the APC has the first 8 (up to the light line)";
   const picked = currentState().scenes.find((scene) => scene.id === selected());
   return html2`<div class="tools">
     <span>banks of <b>${me.name}</b></span>
@@ -2813,42 +2872,6 @@ function setParam(id, name, value) {
   sendSoon(id + "\n" + name, onScene(id, { do: "setValue", name, value }));
 }
 
-// src/ui/operate/flyout.ts
-function openFlyout(panel, anchor) {
-  const again = !panel.hidden && ui.flyoutButton === anchor;
-  closeFlyout();
-  if (again) return false;
-  ui.flyoutButton = anchor;
-  panel.hidden = false;
-  const at = anchor.getBoundingClientRect();
-  const width = panel.offsetWidth;
-  panel.style.left = Math.max(8, Math.min(innerWidth - width - 8, at.right - width)) + "px";
-  placeFlyout(panel, at);
-  return true;
-}
-function placeFlyout(panel, at) {
-  const height = panel.offsetHeight;
-  const below = at.bottom + 6;
-  const above = at.top - 6 - height;
-  let top;
-  if (below + height <= innerHeight - 8) top = below;
-  else if (above >= 8) top = above;
-  else top = Math.max(8, innerHeight - 8 - height);
-  panel.style.top = top + "px";
-}
-function closeFlyout() {
-  for (const panel of document.querySelectorAll(".fly")) panel.hidden = true;
-  ui.flyoutButton = null;
-}
-document.addEventListener(
-  "pointerdown",
-  (ev) => {
-    const target = ev.target;
-    if (ui.flyoutButton && !target.closest(".fly") && !ui.flyoutButton.contains(target)) closeFlyout();
-  },
-  true
-);
-
 // src/ui/operate/animation.ts
 var CURVES = [
   ["sine", "sine"],
@@ -2896,12 +2919,12 @@ function openAnimation(scene, param, button) {
 }
 function animationButton(scene, param) {
   const open2 = (ev) => openAnimation(scene, param, ev.currentTarget);
-  return html2`<button class="fb" title=${ANIMATION_TITLE} onclick=${open2}>${animationText(scene.controls.animations?.[param.name])}</button>`;
+  return html2`<button class="fb opens" title=${ANIMATION_TITLE} onclick=${open2}>${animationText(scene.controls.animations?.[param.name])}</button>`;
 }
 function beatButton(scene, param) {
   const animation = scene.controls.animations?.[param.name];
   const open2 = (ev) => openAnimation(scene, param, ev.currentTarget);
-  return html2`<button class=${classes("fb beatb", animation && "on")} title=${ANIMATION_TITLE} onclick=${open2}>${animation ? animationText(animation) : "♩ beat"}</button>`;
+  return html2`<button class=${classes("fb beatb opens", animation && "on")} title=${ANIMATION_TITLE} onclick=${open2}>${animation ? animationText(animation) : "♩ beat"}</button>`;
 }
 function startingEnds(id, param) {
   const scene = currentState().scenes.find((x) => x.id === id);
@@ -3092,7 +3115,7 @@ function build(scene, param, params, pick) {
       <span>brightness</span>${bright}<span>colour</span>${hex}
       ${follows ? html2`<p class="dim">Follows the beat or the sound: its colours are set with the button over its fader.</p>` : null}
     </div></div>
-    ${connects(params) ? html2`<div class="harmony"><h4>colours together</h4><div class="mseg">${buttons}</div></div>` : null}
+    ${connects(params) ? html2`<div class="harmony"><h4>Colours together</h4><div class="mseg">${buttons}</div></div>` : null}
   </div>`;
   const show2 = (scene2, state2) => {
     params.forEach((other, k) => {
@@ -3165,7 +3188,7 @@ function colorControl(scene, param) {
   };
   const turned = (pos) => sendSoon(scene.id + "\n" + param.name, onScene(scene.id, { do: "hue", name: param.name, pos }));
   const hue = fader(0, 1, 0, turned, (holding) => dragging2 = holding, classes("hue", animated && "off"));
-  const head = html2`<div class="chead" role="button" title="any colour, and the scene's colours together" onclick=${() => openPicker(scene, param.name, head)}><b>${param.label}</b>${valueText}</div>`;
+  const head = html2`<button class="chead opens" title="any colour, and the scene's colours together" onclick=${() => openPicker(scene, param.name, head)}><b>${param.label}</b>${valueText}</button>`;
   const box = html2`<div class=${classes("ctrl vert", animated && "animated")} data-name=${param.name}>
     ${head}${beatButton(scene, param)}${hue}<span class="fn"></span>
   </div>`;
@@ -3710,7 +3733,8 @@ function buildBeat() {
     send({ do: "tap" });
   };
   const tempo = html2`<span class="bpm">–</span>`;
-  const opener = html2`<button title="tempo, sound input, level, attack and release" onclick=${openPanel}>${beatDots()}${tempo}</button>`;
+  const comesIn = html2`<span class="in"><i></i><i></i><i></i></span>`;
+  const opener = html2`<button class="opens" title="tempo, sound input, level, attack and release" onclick=${openPanel}>${comesIn}${beatDots()}${tempo}<small>BPM</small></button>`;
   byId("beat").replaceChildren(opener);
   byId("tap").onpointerdown = tapAlong;
   const typeTempo = () => {
@@ -3747,9 +3771,10 @@ function buildBeat() {
   `);
   let offered = "";
   return (b) => {
-    tempo.textContent = b.bpm == null ? "– bpm" : b.bpm.toFixed(1);
+    tempo.textContent = b.bpm == null ? "–" : b.bpm.toFixed(1);
+    [...comesIn.children].forEach((bar2, k) => bar2.style.height = `${Math.round(b.levels[k] * 100)}%`);
     const deaf = b.auto && b.input && (b.error || b.silent);
-    tempo.className = classes("bpm", !!deaf && "deaf", !b.auto && "hand");
+    tempo.className = classes("bpm", !!deaf && "deaf");
     if (panel.hidden) return;
     if (document.activeElement !== bpm) bpm.value = b.bpm == null ? "" : b.bpm.toFixed(1);
     auto.classList.toggle("on", b.auto);
@@ -3846,10 +3871,6 @@ function automixNow() {
   return state2.mes[state2.activeMe]?.automix ?? null;
 }
 var lastAutomix = /* @__PURE__ */ new Map();
-function toggleAutomix() {
-  const last = lastAutomix.get(currentState().activeMe);
-  setAutomix(automixNow() ? null : last ?? { gap: { every: 16 }, take: "auto" });
-}
 function renderAutomixButton(automix) {
   const gap = JSON.stringify(automix?.gap ?? null);
   const label = GAPS.find(([, choice2]) => JSON.stringify(choice2) === gap)?.[0] ?? "";
@@ -3866,7 +3887,10 @@ function renderAutomix(state2, me) {
     button.disabled = !me.automix;
   }
 }
-byId("automixon").onclick = () => openFlyout(byId("flyautomix"), byId("automixon"));
+function openAutomix() {
+  openFlyout(byId("flyautomix"), byId("automixon"));
+}
+byId("automixon").onclick = openAutomix;
 byId("automix").append(
   ...GAPS.map(([label, gap]) => {
     const choose = () => setAutomix(gap && { gap, take: (automixNow() ?? lastAutomix.get(currentState().activeMe))?.take ?? "auto" });
@@ -3998,7 +4022,8 @@ function render(state2) {
   renderKeys(me);
   renderBeat(state2.beat);
   renderStrip(state2);
-  byId("arrangebtn").classList.toggle("on", ui.arranging);
+  byId("showlive").classList.toggle("on", !ui.arranging);
+  byId("showarrange").classList.toggle("on", ui.arranging);
   byId("auto").classList.toggle("lit", mixing);
   byId("autobar").style.width = mixing ? `${me.transitionPosition * 100}%` : "0";
   renderBrightness(me.brightness ?? 1);
@@ -4008,15 +4033,18 @@ function render(state2) {
   renderAutomix(state2, me);
   syncPages();
 }
-byId("cut").onclick = () => send(onActiveMe({ do: "cut" }));
-byId("auto").onclick = () => send(onActiveMe({ do: "auto" }));
+onPress(byId("cut"), () => send(onActiveMe({ do: "cut" })));
+onPress(byId("auto"), () => send(onActiveMe({ do: "auto" })));
 document.addEventListener("focusout", () => scrollTo(0, 0));
-function switchArrange() {
-  ui.arranging = !ui.arranging;
+function showScreen(arranging) {
+  if (ui.arranging === arranging) return;
+  ui.arranging = arranging;
   closeFlyout();
   if (state) render(state);
 }
-byId("arrangebtn").onclick = switchArrange;
+byId("showlive").onclick = () => showScreen(false);
+byId("showarrange").onclick = () => showScreen(true);
+ui.arranging = location.hash === "#edit";
 var KEY_COMMANDS = {
   " ": () => onActiveMe({ do: "auto" }),
   c: () => onActiveMe({ do: "cut" }),
@@ -4049,7 +4077,7 @@ function onKey(ev, state2) {
     return;
   }
   if (key.toLowerCase() === "d" && !ev.ctrlKey && !ev.metaKey) {
-    toggleAutomix();
+    openAutomix();
     return;
   }
   const command = KEY_COMMANDS[key.toLowerCase()];
@@ -4062,5 +4090,5 @@ document.addEventListener("keydown", (ev) => {
   const typing = ["INPUT", "SELECT"].includes(ev.target.tagName);
   if (state && !typing) onKey(ev, state);
 });
-if (location.search.includes("pin=")) history.replaceState(null, "", "/");
+if (location.search.includes("pin=")) history.replaceState(null, "", "/" + location.hash);
 start(render);

@@ -1,4 +1,4 @@
-// The beat: the tempo in the top line, TAP over CUT, the rest (tempo by hand, the sound input, attack and release) in a flyout.
+// Sound and tempo: one button in the top bar (does sound come in, the bar's beats, the tempo), TAP over CUT, the rest (tempo by hand, the sound input, attack and release) in a flyout.
 // Built once, with the first beat the show sends; every state then updates it.
 import { byId, html, fragment, classes } from "../common.ts";
 import type { BeatCommand, BeatPage } from "../generated/index.ts";
@@ -119,7 +119,7 @@ function channelOptions(n: number, current: string): [string, string][] {
   return options;
 }
 
-/** Builds the top line's beat (dots and tempo, one button), TAP and the flyout; returns how to update them. */
+/** Builds the top bar's button, TAP and the flyout; returns how to update them. */
 function buildBeat(): (b: BeatPage) => void {
   const panel = byId("flybeat");
 
@@ -133,7 +133,9 @@ function buildBeat(): (b: BeatPage) => void {
     send({ do: "tap" });
   };
   const tempo = html`<span class="bpm">–</span>`;
-  const opener = html`<button title="tempo, sound input, level, attack and release" onclick=${openPanel}>${beatDots()}${tempo}</button>`;
+  /** bass, mid and highs, small */
+  const comesIn = html`<span class="in"><i></i><i></i><i></i></span>`;
+  const opener = html`<button class="opens" title="tempo, sound input, level, attack and release" onclick=${openPanel}>${comesIn}${beatDots()}${tempo}<small>BPM</small></button>`;
   byId("beat").replaceChildren(opener);
   byId("tap").onpointerdown = tapAlong;
 
@@ -176,10 +178,11 @@ function buildBeat(): (b: BeatPage) => void {
   /** the inputs and channels offered (built again only when they change: an open menu stays) */
   let offered = "";
   return (b) => {
-    tempo.textContent = b.bpm == null ? "– bpm" : b.bpm.toFixed(1);
+    tempo.textContent = (b.bpm == null ? "–" : b.bpm.toFixed(1));
+    [...comesIn.children].forEach((bar, k) => ((bar as HTMLElement).style.height = `${Math.round(b.levels[k] * 100)}%`));
     // (no sound where the tempo should come from it: to be seen without opening this)
     const deaf = b.auto && b.input && (b.error || b.silent);
-    tempo.className = classes("bpm", !!deaf && "deaf", !b.auto && "hand");
+    tempo.className = classes("bpm", !!deaf && "deaf");
     if (panel.hidden) return;
     if (document.activeElement !== bpm) bpm.value = b.bpm == null ? "" : b.bpm.toFixed(1);
     auto.classList.toggle("on", b.auto);

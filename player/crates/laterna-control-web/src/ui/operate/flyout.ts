@@ -8,10 +8,13 @@ export function openFlyout(panel: HTMLElement, anchor: HTMLElement): boolean {
   closeFlyout();
   if (again) return false;
   ui.flyoutButton = anchor;
+  anchor.classList.add("open");
   panel.hidden = false;
   const at = anchor.getBoundingClientRect();
   const width = panel.offsetWidth;
-  panel.style.left = Math.max(8, Math.min(innerWidth - width - 8, at.right - width)) + "px";
+  // (from the edge of the button that is nearer to the edge of the page)
+  const left = at.left < innerWidth / 2 ? at.left : at.right - width;
+  panel.style.left = Math.max(8, Math.min(innerWidth - width - 8, left)) + "px";
   placeFlyout(panel, at);
   return true;
 }
@@ -31,6 +34,7 @@ export function placeFlyout(panel: HTMLElement, at: DOMRect): void {
 /** Closes the open flyout. */
 export function closeFlyout(): void {
   for (const panel of document.querySelectorAll<HTMLElement>(".fly")) panel.hidden = true;
+  ui.flyoutButton?.classList.remove("open");
   ui.flyoutButton = null;
 }
 

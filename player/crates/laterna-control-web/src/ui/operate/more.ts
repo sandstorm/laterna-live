@@ -1,4 +1,4 @@
-// Behind ⋯: the links, AUTO's rate, the DSKs, the APC, the switches for the computer's windows, health and the log.
+// The menu (Laterna's sign): the links, AUTO's rate, the DSKs, the APC, the switches for the computer's windows, health and the log.
 import { byId, html, morphChildren } from "../common.ts";
 import type { Command, Dsk, Me, UiState } from "../generated/index.ts";
 import { state, currentState, onActiveMe, onDsk, send } from "./link.ts";
@@ -31,7 +31,7 @@ function dskLayer(dsk: Dsk, index: number): HTMLElement {
   </div>`;
 }
 
-/** KEEP COLOURS over CUT: lit while the ME keeps them, or waits for a scene that has some. */
+/** KEEP COLOURS over CUT: marked while the ME keeps them, or waits for a scene that has some. */
 function renderKeepColors(me: Me): void {
   byId("keepcolors").classList.toggle("on", me.keepsColors !== "off");
   byId("keepcolorswait").textContent = me.keepsColors === "waiting" ? "waits for colours" : "";
@@ -69,7 +69,7 @@ byId("alwaysontop").onclick = () => send({ do: "setAlwaysOnTop", on: !currentSta
 byId("output").onclick = () => send(toggleOutputWindow());
 byId("fullscreen").onclick = () => send(fullscreen());
 byId("rescan").onclick = () => send({ do: "rescan" });
-/** Opens what is behind ⋯, with the health as it is now. */
+/** Opens the menu, with the health as it is now. */
 function openMore(): void {
   if (state) renderHealth(state);
   openFlyout(byId("flymore"), byId("more"));

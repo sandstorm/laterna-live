@@ -48,8 +48,8 @@ pub(crate) fn set_cookie(pin: &str) -> tiny_http::Header {
 /// The answer without the PIN: a page that asks for it.
 pub(crate) fn ask_for_pin(request: Request) {
     let page = "<!DOCTYPE html><meta charset=utf-8><meta name=viewport content='width=device-width'><title>PIN</title>\
-        <body style='font:18px system-ui;background:#1d1d1d;color:#ddd;margin:2em'><h1>PIN needed</h1>\
+        <body style='font:18px system-ui;background:#0c0c0c;color:#e8e8e8;margin:2em'><h1>PIN needed</h1>\
         <p>Open the address the switcher prints at start (it ends in <code>?pin=…</code>).</p>\
-        <form><input name=pin inputmode=numeric autofocus style='font-size:24px;width:6em'> <button style='font-size:24px'>OK</button></form>";
+        <form><input name=pin inputmode=numeric autofocus style='font-size:24px;width:6em;padding:6px 10px;background:#111;color:inherit;border:1px solid #3a3a3a;border-radius:4px'> <button style='font-size:24px;padding:6px 18px;background:#ececec;color:#000;border:0;border-radius:4px'>OK</button></form>";
     let _ = request.respond(Response::from_string(page).with_status_code(403).with_header(header("Content-Type", "text/html; charset=utf-8")));
 }

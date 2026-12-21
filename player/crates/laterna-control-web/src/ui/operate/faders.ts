@@ -49,7 +49,7 @@ export function colorControl(scene: Scene, param: ParamOf<"color">): Control {
   /** the hue fader dragged: sent as where it is */
   const turned = (pos: number) => sendSoon(scene.id + "\n" + param.name, onScene(scene.id, { do: "hue", name: param.name, pos }));
   const hue = fader(0, 1, 0, turned, (holding) => (dragging = holding), classes("hue", animated && "off"));
-  const head: HTMLElement = html`<div class="chead" role="button" title="any colour, and the scene's colours together" onclick=${() => openPicker(scene, param.name, head)}><b>${param.label}</b>${valueText}</div>`;
+  const head: HTMLElement = html`<button class="chead opens" title="any colour, and the scene's colours together" onclick=${() => openPicker(scene, param.name, head)}><b>${param.label}</b>${valueText}</button>`;
   const box = html`<div class=${classes("ctrl vert", animated && "animated")} data-name=${param.name}>
     ${head}${beatButton(scene, param)}${hue}<span class="fn"></span>
   </div>`;

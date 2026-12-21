@@ -1,4 +1,4 @@
-// The arrange mode (the "arrange" button): all banks of the ME at once. A scene is dragged into a place (the others make
+// The screen "Edit" (arrange): all banks of the ME at once. A scene is dragged into a place (the others make
 // room, and show it while it is dragged, as on a phone's home screen), out of one to the scenes below (gone from
 // there), or tapped and then a free place tapped. Drawn whole and morphed into the page: the tiles stay where they
 // are (no flashing pictures), and so do the scroll positions.
@@ -19,7 +19,7 @@ function tools(me: Me): HTMLElement {
   const beyond = scenesBeyond(me);
   let note = "";
   if (beyond) note = `${beyond} ${beyond === 1 ? "patch" : "patches"} further right not shown: more columns bring them back`;
-  else if (cols > 8) note = "the APC has the first 8 (blue line)";
+  else if (cols > 8) note = "the APC has the first 8 (up to the light line)";
   const picked = currentState().scenes.find((scene) => scene.id === selected());
   return html`<div class="tools">
     <span>banks of <b>${me.name}</b></span>
