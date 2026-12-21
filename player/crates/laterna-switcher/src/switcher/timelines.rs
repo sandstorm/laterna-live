@@ -137,6 +137,10 @@ impl Timelines {
         self.timelines.iter().map(|(scene, running)| running.song_search(scene)).collect()
     }
 
+    pub(super) fn has(&self, scene: &SceneId) -> bool {
+        self.timelines.contains_key(scene)
+    }
+
     /// Whether one uses a sound file since the last call that it did not use before.
     pub(super) fn take_new_songs(&mut self) -> bool {
         std::mem::take(&mut self.new_songs)

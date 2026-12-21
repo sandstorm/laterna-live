@@ -161,10 +161,15 @@ impl Desk {
         self.find_songs();
     }
 
-    /// The timelines on air are locked, from the moment they get there.
+    /// The timelines on air are locked, from the moment they get there. Those on program or preview, or open in an editor, may
+    /// play soon: their songs stay in memory.
     pub(super) fn lock_timelines(&mut self) {
         let views: Vec<_> = self.running_mes().map(|me| me.view()).collect();
         self.timelines.set_on_air(|scene| views.iter().any(|view| view.shows(scene)));
+        let on_me = views.iter().flat_map(|view| [view.program.as_ref().map(|on| &on.scene), view.preview.as_ref().map(|on| &on.scene)]).flatten();
+        let edited = self.operator.edited_timeline(Instant::now());
+        let near = on_me.cloned().chain(edited).filter(|scene| self.timelines.has(scene));
+        self.show.timelines.set_near(near.collect());
     }
 
     pub(super) fn show_command(&mut self, command: ShowCommand) {

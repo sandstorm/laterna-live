@@ -1,6 +1,6 @@
 //! Reads the songs, one after the other, on a thread of its own: the ones that may be played soon first, those of a timeline that
-//! plays before all. Only those stay in memory (a song takes about 100 MB): of every timeline the song at its position and the
-//! one after it, of the music player what it plays and the next one. A song is read in one step and heard and measured in two
+//! plays before all. Only those stay in memory (a song takes about 100 MB): of every timeline that plays, is on an ME's program or
+//! preview or open in an editor the song at its position and the one after it, of the music player what it plays and the next one. A song is read in one step and heard and measured in two
 //! more: between them, a song wanted now goes first.
 
 use std::collections::BTreeMap;
@@ -163,9 +163,10 @@ impl Loader {
     /// others.
     fn wanted(&self) -> Vec<SongKey> {
         let now = self.show.timelines.tick().seconds();
-        let timelines = self.show.timelines.all();
+        let (timelines, near) = (self.show.timelines.all(), self.show.timelines.near());
         let soon = |playing: bool| {
-            let those = timelines.iter().filter(move |(_, live)| live.transport.playing() == playing);
+            let near = near.clone();
+            let those = timelines.iter().filter(move |(scene, live)| live.transport.playing() == playing && (playing || near.contains(*scene)));
             those.flat_map(move |(scene, live)| {
                 let position = live.transport.position(now);
                 live.timeline.songs.iter().filter(move |song| song.end() > position).take(2).map(|song| (SongOwner::Timeline(scene.clone()), song.file.clone()))
@@ -222,6 +223,7 @@ mod tests {
         let song = |id: u32, file: &str| json!({"id": id, "file": file, "start": 10 * id, "length": 0.5, "grid": {"bpm": 120.0, "first": 0.0}});
         let timeline = Arc::new(Timeline::from_json(&json!({"version": 1, "songs": [song(1, "tone.mp3"), song(2, "tone.m4a"), song(3, "tone.flac")]})).unwrap());
         let at = |position: f64| show.timelines.set([(scene.clone(), LiveTimeline { timeline: timeline.clone(), transport: Transport::Stopped(position) })].into());
+        show.timelines.set_near([scene.clone()].into());
         let mut loader = Loader::new(show.clone());
         let mut in_memory = |position: f64| {
             at(position);
@@ -231,6 +233,12 @@ mod tests {
         };
         assert_eq!(in_memory(0.0), ["tone.m4a", "tone.mp3"], "the first two");
         assert_eq!(in_memory(10.6), ["tone.flac", "tone.m4a"], "the first is over");
+        show.timelines.set_near([].into());
+        assert!(in_memory(10.6).is_empty(), "off program, preview and the editor: none");
+        let playing = Transport::play(10.6, show.timelines.tick().seconds(), 0.0);
+        show.timelines.set([(scene.clone(), LiveTimeline { timeline: timeline.clone(), transport: playing })].into());
+        while loader.step() {}
+        assert_eq!(show.songs.files().values().filter(|file| file.sound.is_some()).count(), 2, "it plays");
         for view in show.songs.view() {
             match (view.file.as_str(), view.state) {
                 ("none.wav", state) => assert!(matches!(state, SongFileState::Failed(_))),
@@ -255,6 +263,7 @@ mod tests {
         let timeline = Arc::new(Timeline::from_json(&json!({"version": 1, "songs": [{"id": 1, "file": "tone.mp3", "start": 0, "length": 0.5, "grid": {"bpm": 120.0, "first": 0.0}}]})).unwrap());
         let at = |position: f64| show.timelines.set([(scene.clone(), LiveTimeline { timeline: timeline.clone(), transport: Transport::Stopped(position) })].into());
         let state = |name: &str| show.songs.files()[&(SongOwner::Timeline(scene.clone()), name.to_string())].clone();
+        show.timelines.set_near([scene.clone()].into());
         let mut loader = Loader::new(show.clone());
         at(1.0);
         assert!(loader.step(), "the first song read, ahead");
@@ -278,6 +287,7 @@ mod tests {
         show.songs.set_files([(SongOwner::Timeline(scene.clone()), SongPlace::beside(folder.join("tone.flac")).into_iter().collect())]);
         let timeline = Arc::new(Timeline::from_json(&json!({"version": 1, "songs": [{"id": 1, "file": "tone.flac", "start": 0, "length": 0.5, "grid": {"bpm": 120.0, "first": 0.0}}]})).unwrap());
         show.timelines.set([(scene.clone(), LiveTimeline { timeline, transport: Transport::Stopped(0.0) })].into());
+        show.timelines.set_near([scene.clone()].into());
         let state = || show.songs.files()[&(SongOwner::Timeline(scene.clone()), "tone.flac".to_string())].state.clone();
         let mut loader = Loader::new(show.clone());
         assert!(loader.step());

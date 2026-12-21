@@ -1,7 +1,7 @@
 //! `LiveTimelines`: the timelines as the sources that show them read them in every frame: what is in each one, and where it
 //! is on the show clock. The command loop alone changes them.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -92,6 +92,8 @@ pub struct LiveTimelines {
     /// the show clock (none before the switcher started: its time is 0)
     clock: ArcSwapOption<Clock>,
     timelines: ArcSwap<BTreeMap<SceneId, LiveTimeline>>,
+    /// those that may play soon: on an ME's program or preview, or open in an editor
+    near: ArcSwap<BTreeSet<SceneId>>,
 }
 
 impl LiveTimelines {
@@ -121,6 +123,18 @@ impl LiveTimelines {
 
     pub fn set(&self, timelines: BTreeMap<SceneId, LiveTimeline>) {
         self.timelines.store(Arc::new(timelines));
+    }
+
+    /// The timelines that may play soon (besides those that play): on an ME's program or preview, or open in an editor. Only
+    /// their songs are kept in memory.
+    pub fn near(&self) -> Arc<BTreeSet<SceneId>> {
+        self.near.load_full()
+    }
+
+    pub fn set_near(&self, near: BTreeSet<SceneId>) {
+        if **self.near.load() != near {
+            self.near.store(Arc::new(near));
+        }
     }
 
     /// The timeline `scene` as it is now (None: gone from the show).
