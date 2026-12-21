@@ -35,6 +35,14 @@ pub struct RoutingReply {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub restarts: Option<bool>,
+    /// refused: another device changed the routing since it was loaded
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub stale: Option<bool>,
+    /// the routing's revision with it (`Outputs::revision`)
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub revision: Option<u64>,
 }
 
 /// POST /api/upload: the image's value for an image control ("show:images/x.png"); POST /api/song: the sound file's name; or why

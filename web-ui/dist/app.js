@@ -5970,6 +5970,7 @@ var NOTHING = { mes: [], routes: [], frameRate: 0 };
 var MOST_STEPS = 50;
 var RETRY_MS2 = 1500;
 var NOT_REACHABLE = "switcher not reachable";
+var LOADED_AGAIN = "changed on another device: loaded again";
 var RoutingModel = class {
   #server;
   #changed = new EventEmitter();
@@ -5992,6 +5993,8 @@ var RoutingModel = class {
   #dragged = null;
   /** what is dragged waits for `apply`: a section on a surface whose new size waits */
   #dragWaits = false;
+  /** which routing `applied` is, as the show counts them: a change edited from an older one is refused */
+  #revision;
   constructor(server) {
     this.#server = server;
   }
@@ -6054,6 +6057,7 @@ var RoutingModel = class {
     if (!now) return this.say(NOT_REACHABLE);
     if (this.#isOld(sends)) return this.load();
     this.#info = now;
+    this.#revision = now.revision;
     this.#applied = this.#draft = appliedPlan(now);
     this.#undo = [];
     this.#acceptAll();
@@ -6073,6 +6077,7 @@ var RoutingModel = class {
     const isSame2 = sameJson(now, this.#info);
     this.#info = now;
     this.#follow(appliedPlan(now));
+    this.#revision = now.revision;
     if (!isSame2) this.#changed.fire();
   }
   /** Why an output is down; undefined: it is not. */
@@ -6167,7 +6172,9 @@ var RoutingModel = class {
     const answer = await work;
     this.#sending = null;
     this.#sends++;
+    if (answer.stale) return this.#loadAgain(answer);
     if (answer.ok || answer.partly) {
+      this.#revision = answer.revision ?? this.#revision;
       this.#applied = asApplied(next);
       if (this.#draft === next) this.#draft = this.#applied;
       this.#acceptAll();
@@ -6232,7 +6239,9 @@ var RoutingModel = class {
   async #send(next, what) {
     const edits2 = { draft: this.#draft, undo: this.#undo };
     const answer = await this.#deliver(this.#request(next));
+    if (answer.stale) return void this.#loadAgain(answer);
     if (answer.ok || answer.partly) {
+      this.#revision = answer.revision ?? this.#revision;
       this.#applied = next;
       this.#accepted = edits2;
       this.#sayDone(what, answer);
@@ -6246,6 +6255,14 @@ var RoutingModel = class {
     this.#sends++;
     this.#sendChanges();
     this.#changed.fire();
+  }
+  /** Another device changed the routing since: what is edited here is dropped, the show's is taken. */
+  async #loadAgain(answer) {
+    this.#sending = null;
+    this.#sends++;
+    await this.load();
+    this.say(LOADED_AGAIN);
+    return answer;
   }
   #sayDone(what, answer) {
     if (!answer.ok) this.#said = `${what} · in part: ${answer.error}`;
@@ -6270,7 +6287,8 @@ var RoutingModel = class {
   }
   #request({ routes, frameRate: frameRate2, mes: mes2 }) {
     const isSameRate = frameRate2 === this.#applied.frameRate;
-    return { routes: [...routes], ...isSameRate ? {} : { frameRate: frameRate2 }, ...sameJson(mes2, this.#applied.mes) ? {} : { mes: [...mes2] } };
+    const revision = this.#revision === void 0 ? {} : { revision: this.#revision };
+    return { routes: [...routes], ...isSameRate ? {} : { frameRate: frameRate2 }, ...sameJson(mes2, this.#applied.mes) ? {} : { mes: [...mes2] }, ...revision };
   }
   #deliver(request) {
     return this.#server.send(request).catch(() => ({ ok: false, error: NOT_REACHABLE }));
@@ -6981,6 +6999,7 @@ var SetupBar = class {
 
 // src/extensions/routing/show-screen/show-screen.ts
 var FRAME_RATES = [23.98, 24, 25, 29.97, 30, 50, 59.94, 60];
+var REFRESH_MS2 = 2e3;
 var ShowScreen = class {
   #model;
   #frameRate = html2`<select class="routing__select" onchange=${() => this.#model.setFrameRate(Number(this.#frameRate.value))}></select>`;
@@ -6988,15 +7007,23 @@ var ShowScreen = class {
     <label class="show-screen__row"><span class="show-screen__label">Frame rate</span>${this.#frameRate}</label>
   </section>`;
   #subscription;
+  #timer;
   constructor(model) {
     this.#model = model;
     this.#subscription = model.onDidChange(() => this.#draw());
   }
-  /** It is shown: takes what the show has. */
+  /** It is shown: takes what the show has, and follows it. */
   start() {
+    if (this.#timer) return;
+    this.#timer = setInterval(() => void this.#model.refresh(), REFRESH_MS2);
     void this.#model.refresh();
   }
+  stop() {
+    clearInterval(this.#timer);
+    this.#timer = void 0;
+  }
   dispose() {
+    this.stop();
     this.#subscription.dispose();
   }
   #draw() {
@@ -7379,7 +7406,7 @@ function outline(section) {
 }
 
 // src/extensions/routing/surfaces-screen/surfaces-screen.ts
-var REFRESH_MS2 = 2e3;
+var REFRESH_MS3 = 2e3;
 var SurfacesScreen = class {
   #model;
   #show;
@@ -7414,7 +7441,7 @@ var SurfacesScreen = class {
   /** It is shown: takes the routing from the show, and looks again and again. */
   start() {
     if (this.#timer) return;
-    this.#timer = setInterval(() => void this.#model.refresh(), REFRESH_MS2);
+    this.#timer = setInterval(() => void this.#model.refresh(), REFRESH_MS3);
     void this.#model.refresh();
     this.#draw();
   }
@@ -7596,6 +7623,7 @@ var routing = {
       if (!window3.needsSetup) testImage.stop();
       if (window3.screen !== ROUTING) board.stop();
       if (window3.screen !== SURFACES) surfaces.stop();
+      if (window3.screen !== SHOW) whole.stop();
       if (window3.screen === ROUTING) board.start();
       if (window3.screen === SURFACES) surfaces.start();
       if (window3.screen === SHOW) whole.start();

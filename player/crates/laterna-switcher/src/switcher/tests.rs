@@ -371,7 +371,7 @@ fn changed_mes_are_rebuilt_in_place() {
     let ask = |request: RouteRequest| {
         let ask = RequestId::fresh();
         h.send(Command::Outputs(OutputCommand::Route { id: ask, request }));
-        answer(&h, ask, |s| s.answers.route.as_ref())
+        RouteAnswer { revision: Default::default(), ..answer(&h, ask, |s| s.answers.route.as_ref()) }
     };
     let done = RouteAnswer { saved: true, ..Default::default() };
     assert_eq!(ask(RouteRequest { routes: vec![route.clone()], ..Default::default() }), done);

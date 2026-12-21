@@ -119,6 +119,7 @@ fn busy_show() -> Snapshot {
         outputs: OutputsView {
             multiview: MultiviewView { down: vec![(route(json!({"syphon": "desk", "multiview": true})), "gone".into())], ..Default::default() },
             routes: vec![route(json!({"window": {"id": 1, "keepAfloat": true}, "multiview": true, "name": "Desk"})), route(json!({"syphon": "wall", "me": "LED", "feed": "clean"})), route(json!({"window": {"id": 2, "display": 1, "fullScreen": true}, "me": "LED"}))],
+            revision: Default::default(),
             displays: vec!["Built-in".into(), "LG".into()],
             frame_rate: FrameRate::new(60000, 1001),
             show_mes: Some(serde_json::from_value(json!({"frameRate": 50, "mes": [{"name": "LED", "dsks": 2, "frameRate": null}, {"name": "STAGE", "dsks": null, "frameRate": "60000/1001"}]})).unwrap()),

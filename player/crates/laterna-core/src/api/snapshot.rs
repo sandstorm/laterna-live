@@ -12,7 +12,7 @@ use serde::Serialize;
 pub use laterna_source::{Param, ParamKind, ParamValue};
 
 use crate::api::answer::Answers;
-use crate::api::command::{BankId, MeId, SceneId, SurfaceView};
+use crate::api::command::{BankId, MeId, RoutingRevision, SceneId, SurfaceView};
 use crate::api::me_view::{MeView, RetryIn};
 use crate::api::music_view::MusicView;
 use crate::api::song_view::{SongFileView, SoundView};
@@ -185,6 +185,8 @@ pub struct SoundInput {
 pub struct OutputsView {
     /// the routing in effect
     pub routes: Vec<Route>,
+    /// ... and which one it is
+    pub revision: RoutingRevision,
     pub multiview: MultiviewView,
     /// the displays connected now, as show.json counts them
     pub displays: Vec<String>,

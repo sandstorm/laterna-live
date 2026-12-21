@@ -4,7 +4,7 @@ import { MULTIVIEW, outputKey } from "./outputs/output.ts";
 import { newMe } from "./mes/me-edits.ts";
 import { findMe } from "./plan/mes.ts";
 import { findOutput } from "./plan/plan.ts";
-import { RoutingModel } from "./routing-model.ts";
+import { LOADED_AGAIN, RoutingModel } from "./routing-model.ts";
 import { testOutputs } from "./test-outputs.ts";
 
 const WINDOW = "window:1";
@@ -70,6 +70,37 @@ describe("an edit", () => {
     await vi.waitFor(() => expect(sent).toHaveLength(2));
     await settled();
     expect([sent[1].routes[0].ftb, sent[1].routes[1].name, model.undoSteps]).toEqual([false, "Keyer", 2]);
+  });
+});
+
+describe("two devices", () => {
+  it("send the routing they edited from, and the next one after their own change", async () => {
+    reply = async () => ({ ok: true, revision: 5 });
+    model.change(WINDOW, { name: "Beamer" });
+    await settled();
+    model.change(WINDOW, { name: "Wall" });
+    await settled();
+    expect(sent.map(({ revision }) => revision)).toEqual([4, 5]);
+  });
+
+  it("take the show's routing again when another device changed it", async () => {
+    info = testOutputs({ revision: 9, routes: testOutputs().routes.map((route) => ({ ...route, name: "Other" })) });
+    reply = async () => ({ ok: false, error: "the routing changed on another device", stale: true });
+    model.change(WINDOW, { name: "Beamer" });
+    await settled();
+    await vi.waitFor(() => expect(model.message).toBe(LOADED_AGAIN));
+    expect([draftOf(WINDOW)!.name, model.undoSteps]).toEqual(["Other", 0]);
+    reply = async () => ({ ok: true, revision: 10 });
+    model.change(WINDOW, { name: "Beamer" });
+    await settled();
+    expect(sent.at(-1)!.revision).toBe(9);
+  });
+
+  it("do not check a drag", async () => {
+    model.adjust(WINDOW, { trim: 0.5 });
+    model.endAdjust();
+    await vi.waitFor(() => expect(sent.length).toBeGreaterThan(0));
+    expect(sent.every(({ adjust, revision }) => adjust && revision === undefined)).toBe(true);
   });
 });
 

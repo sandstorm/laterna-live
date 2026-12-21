@@ -85,6 +85,7 @@ impl Desk {
         let routing = &self.routing;
         OutputsView {
             routes: routing.routes.lock().clone(),
+            revision: self.routing_revision,
             multiview: match &self.multiview {
                 Ok(multiview) => multiview.view(),
                 Err(e) => MultiviewView { error: Some(e.clone()), ..Default::default() },

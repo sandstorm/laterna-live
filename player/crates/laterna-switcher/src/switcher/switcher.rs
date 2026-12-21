@@ -103,6 +103,7 @@ impl Switcher {
             multiview,
             mes: started.slots,
             routing,
+            routing_revision: Default::default(),
             windows: vec![],
             answers: Default::default(),
             published: Instant::now(),

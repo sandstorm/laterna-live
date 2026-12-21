@@ -67,7 +67,7 @@ impl Web {
 
     /// POST /api/outputs: a routing.
     pub(crate) fn set_outputs(&self, routing: Result<RoutingRequest, String>) -> RoutingReply {
-        let failed = |e| RoutingReply { ok: false, error: Some(e), saved: None, partly: None, restarts: None };
+        let failed = |e| RoutingReply { ok: false, error: Some(e), saved: None, partly: None, restarts: None, stale: None, revision: None };
         let request = match routing.map(RoutingRequest::request) {
             Ok(request) => request,
             Err(e) => return failed(e),
@@ -79,8 +79,10 @@ impl Web {
             me_changed();
         }
         match answer {
-            Ok(RouteAnswer { error: None, saved, restarts, .. }) => RoutingReply { ok: true, error: None, saved: Some(saved), partly: None, restarts: restarts.then_some(true) },
-            Ok(RouteAnswer { error: Some(e), partly, .. }) => RoutingReply { ok: false, error: Some(e), saved: None, partly: Some(partly), restarts: None },
+            Ok(RouteAnswer { error: None, saved, restarts, revision, .. }) => RoutingReply { ok: true, error: None, saved: Some(saved), partly: None, restarts: restarts.then_some(true), stale: None, revision: Some(revision.0) },
+            Ok(RouteAnswer { error: Some(e), partly, stale, revision, .. }) => {
+                RoutingReply { ok: false, error: Some(e), saved: None, partly: Some(partly), restarts: None, stale: stale.then_some(true), revision: partly.then_some(revision.0) }
+            }
             Err(e) => failed(e),
         }
     }

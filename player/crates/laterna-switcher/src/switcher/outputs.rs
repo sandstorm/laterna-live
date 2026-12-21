@@ -2,7 +2,7 @@
 //! answers of those that wait for the presenting threads are kept by their own threads (`record`) for the next snapshot.
 
 use laterna_core::api::answer::RequestId;
-use laterna_core::api::command::{IdentifyRequest, MeId, OutputCommand, RouteAnswer, RouteRequest, WizardRequest};
+use laterna_core::api::command::{IdentifyRequest, MeId, OutputCommand, RouteAnswer, RouteRequest, WizardRequest, CHANGED_ELSEWHERE};
 use laterna_core::ports::ConfigStore;
 use laterna_core::show::restart::{self, Drastic};
 use laterna_core::show::route::Route;
@@ -46,7 +46,10 @@ impl Desk {
         }
         let now = self.routing.routes.lock().clone();
         if request.adjust {
-            return self.apply_routes(Some(id), routing::adjusted(&now, &request.routes));
+            return self.apply_keeping_revision(Some(id), routing::adjusted(&now, &request.routes));
+        }
+        if request.revision.is_some_and(|revision| revision != self.routing_revision) {
+            return record(&self.answers, |a| a.with_route(id, RouteAnswer { stale: true, ..refused(CHANGED_ELSEWHERE.into()) }));
         }
         let mes = self.mes_now();
         request.mes = request.mes.filter(|asked| *asked != mes);
@@ -104,10 +107,16 @@ impl Desk {
     /// These routes (checked) from now on: in the snapshot at once, applied on a thread of its own (it waits for every
     /// presenting thread). `id`: who waits for the answer.
     pub(super) fn apply_routes(&mut self, id: Option<RequestId>, routes: Vec<Route>) {
+        self.routing_revision = self.routing_revision.next();
+        self.apply_keeping_revision(id, routes);
+    }
+
+    /// `apply_routes`, but as the same revision: only trims and sections changed.
+    fn apply_keeping_revision(&mut self, id: Option<RequestId>, routes: Vec<Route>) {
         *self.routing.routes.lock() = routes;
-        let (routing, answers) = (self.routing.clone(), self.answers.clone());
+        let (routing, answers, revision) = (self.routing.clone(), self.answers.clone(), self.routing_revision);
         std::thread::spawn(move || {
-            let answer = routing::apply(&routing);
+            let answer = RouteAnswer { revision, ..routing::apply(&routing) };
             match id {
                 Some(id) => record(&answers, |a| a.with_route(id, answer)),
                 None => answer.error.iter().for_each(|e| log::warn!("routing: {}", e)),

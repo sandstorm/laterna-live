@@ -4,4 +4,12 @@
  * POST /api/outputs: applied (and saved), or refused, or applied in part (the outputs that opened run), or saved for the
  * new start of the show that follows (`restarts`).
  */
-export type RoutingReply = { ok: boolean, error?: string, saved?: boolean, partly?: boolean, restarts?: boolean, };
+export type RoutingReply = { ok: boolean, error?: string, saved?: boolean, partly?: boolean, restarts?: boolean, 
+/**
+ * refused: another device changed the routing since it was loaded
+ */
+stale?: boolean, 
+/**
+ * the routing's revision with it (`Outputs::revision`)
+ */
+revision?: number, };

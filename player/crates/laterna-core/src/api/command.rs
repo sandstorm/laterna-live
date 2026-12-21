@@ -313,7 +313,23 @@ pub struct RouteRequest {
     pub adjust: bool,
     /// the operator knows that the show, or an ME, starts again if this takes it (`restart::Drastic`); else such a routing is refused
     pub restart: bool,
+    /// the routing it was edited from: refused if another one was applied since (None: not checked, as for an adjustment)
+    pub revision: Option<RoutingRevision>,
 }
+
+/// Which routing is in effect: one more with every routing applied, also a window opened or closed; an adjustment (a trim, a
+/// section dragged) keeps it. Two devices that edit the routing then do not overwrite each other's. Counts from 0 in each run.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub struct RoutingRevision(pub u64);
+
+impl RoutingRevision {
+    pub fn next(self) -> RoutingRevision {
+        RoutingRevision(self.0 + 1)
+    }
+}
+
+/// Why a routing edited from an older one is refused.
+pub const CHANGED_ELSEWHERE: &str = "the routing changed on another device";
 
 /// How a routing went: applied (and saved), refused, applied in part (the outputs that opened run), or saved for the
 /// start that follows now.
@@ -324,6 +340,10 @@ pub struct RouteAnswer {
     pub saved: bool,
     /// the show ends now and starts again with it
     pub restarts: bool,
+    /// refused as it was edited from an older routing (`CHANGED_ELSEWHERE`): the page takes the routing again
+    pub stale: bool,
+    /// the routing in effect with it
+    pub revision: RoutingRevision,
 }
 
 /// An output that shows the test image: its route, the words for it (name, connection), flashing or not.

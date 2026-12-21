@@ -30,6 +30,10 @@ frameRate: number,
  */
 show: ShowMes | null, 
 /**
+ * which routing `routes` is: a routing request sends it back (`RoutingRequest::revision`)
+ */
+revision: number, 
+/**
  * this run of the process (another when the MEs start again)
  */
 run: number, 

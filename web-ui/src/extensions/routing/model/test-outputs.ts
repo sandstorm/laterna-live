@@ -16,6 +16,7 @@ export function testOutputs(more: Partial<Outputs> = {}): Outputs {
     displays: ["LED wall", "Beamer"],
     frameRate: 50,
     show: { frameRate: 50, mes: [{ name: "STAGE", dsks: null, frameRate: null }, { name: "LED", dsks: 0, frameRate: 30 }] },
+    revision: 4,
     run: 1,
     down: [],
     sizes: [],

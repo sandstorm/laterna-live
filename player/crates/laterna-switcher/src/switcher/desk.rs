@@ -6,7 +6,7 @@ use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
 use laterna_core::api::answer::Answers;
-use laterna_core::api::command::{Command, Inbound, MeId, OutputCommand, RouteAnswer, ShowCommand};
+use laterna_core::api::command::{Command, Inbound, MeId, OutputCommand, RouteAnswer, RoutingRevision, ShowCommand};
 use laterna_core::api::handle::CommandInbox;
 use laterna_core::ports::ShownWindow;
 use laterna_core::show::settings::{ShowMode, WindowMode, NOT_IN_SETUP_MODE};
@@ -59,6 +59,8 @@ pub(super) struct Desk {
     /// The routes in effect and the threads that present, shared with the threads that apply routings and run the
     /// DeckLink setup. Made anew when an ME starts again.
     pub(super) routing: Arc<Routing>,
+    /// Which routing is in effect (`RouteRequest::revision`).
+    pub(super) routing_revision: RoutingRevision,
     /// The open windows as the `Windows` port was last asked to show them (`follow_windows`).
     pub(super) windows: Vec<ShownWindow>,
     /// The settings around the MEs (active ME, editor reload), the controller, the displays.

@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 
 use laterna_base_gl::{self as gl, OffscreenGlContext};
 use laterna_core::api::answer::RequestId;
-use laterna_core::api::command::{Command, InternalCommand, MeCommand, MeEdit, MeId, OutputCommand, RouteAnswer, RouteRequest};
+use laterna_core::api::command::{Command, InternalCommand, MeCommand, MeEdit, MeId, OutputCommand, RouteAnswer, RouteRequest, RoutingRevision};
 use laterna_core::api::handle::SwitcherHandle;
 use laterna_core::ports::{ConfigStore, ShownWindow, Windows, WindowUse};
 use laterna_core::show::brightness::Brightness;
@@ -72,7 +72,8 @@ fn floating() -> Route {
 fn ask(h: &SwitcherHandle, request: RouteRequest) -> RouteAnswer {
     let ask = RequestId::fresh();
     h.send(Command::Outputs(OutputCommand::Route { id: ask, request }));
-    answer(h, ask, |s| s.answers.route.as_ref())
+    // (which revision it is: only where a test looks at it)
+    RouteAnswer { revision: Default::default(), ..answer(h, ask, |s| s.answers.route.as_ref()) }
 }
 
 fn live(routes: Vec<Route>) -> RouteRequest {
@@ -166,6 +167,28 @@ fn windows_are_let_go() {
     assert!(sw.release_windows(&[WindowId(7)]));
     h.send(Command::Me(MeId(0), MeCommand::Cue { scene: id("01-red") }));
     until(&h, "cued afterwards", |s| s.mes[0].view.preview.is_some());
+}
+
+/// Two devices edit the routing: the one that edited an older one is refused and says so; an adjustment is not checked, and a
+/// window opened at the computer is a new routing too.
+#[test]
+fn a_routing_from_an_older_one_is_refused() {
+    let _gl = gl::TEST_LOCK.lock();
+    let gl = OffscreenGlContext::new(16, 16).unwrap();
+    let (sw, _) = start_with_windows(&gl, test_show().0, vec![me("A")], Arc::new(NotedWindows::default()));
+    let h = sw.handle();
+    let loaded = h.snapshot().outputs.revision;
+    let from = |revision: RoutingRevision, routes: Vec<Route>| RouteRequest { revision: Some(revision), ..live(routes) };
+    assert_eq!(ask(&h, from(loaded, vec![of_a(window(2)), floating()])), applied(), "the first device");
+    let refused = ask(&h, from(loaded, vec![of_a(window(3)), floating()]));
+    assert!(refused.stale && refused.error.as_deref().is_some_and(|e| e.contains("another device")), "{:?}", refused);
+    let now = h.snapshot().outputs.revision;
+    assert_eq!(now, loaded.next());
+    assert!(ask(&h, RouteRequest { adjust: true, revision: Some(loaded), ..live(vec![of_a(window(2)), floating()]) }).error.is_none());
+    assert_eq!(h.snapshot().outputs.revision, now, "an adjustment keeps it");
+    h.send(Command::Outputs(OutputCommand::ShowWindow { me: MeId(0), open: false }));
+    until(&h, "closed at the computer", |s| s.outputs.revision != now);
+    assert!(ask(&h, from(now, vec![of_a(window(2)), floating()])).stale);
 }
 
 /// The multiview goes to a Syphon server and, letterboxed to its size, to a card, beside its window; it can be captured

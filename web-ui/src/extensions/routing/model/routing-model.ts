@@ -36,6 +36,7 @@ const MOST_STEPS = 50;
 /** How long failed outputs get to open before they are looked at (ms). */
 const RETRY_MS = 1500;
 export const NOT_REACHABLE = "switcher not reachable";
+export const LOADED_AGAIN = "changed on another device: loaded again";
 
 /**
  * The routing: as the show has it (`applied`) and as it is edited here (`draft`). What can be done while the show runs goes to
@@ -64,6 +65,8 @@ export class RoutingModel {
   #dragged: string | null = null;
   /** what is dragged waits for `apply`: a section on a surface whose new size waits */
   #dragWaits = false;
+  /** which routing `applied` is, as the show counts them: a change edited from an older one is refused */
+  #revision: number | undefined;
 
   constructor(server: RoutingServer) {
     this.#server = server;
@@ -135,6 +138,7 @@ export class RoutingModel {
     if (!now) return this.say(NOT_REACHABLE);
     if (this.#isOld(sends)) return this.load();
     this.#info = now;
+    this.#revision = now.revision;
     this.#applied = this.#draft = appliedPlan(now);
     this.#undo = [];
     this.#acceptAll();
@@ -156,6 +160,7 @@ export class RoutingModel {
     const isSame = sameJson(now, this.#info);
     this.#info = now;
     this.#follow(appliedPlan(now));
+    this.#revision = now.revision;
     if (!isSame) this.#changed.fire();
   }
 
@@ -267,7 +272,9 @@ export class RoutingModel {
     const answer = await work;
     this.#sending = null;
     this.#sends++;
+    if (answer.stale) return this.#loadAgain(answer);
     if (answer.ok || answer.partly) {
+      this.#revision = answer.revision ?? this.#revision;
       this.#applied = asApplied(next);
       if (this.#draft === next) this.#draft = this.#applied;
       this.#acceptAll();
@@ -342,7 +349,9 @@ export class RoutingModel {
   async #send(next: Plan, what: string): Promise<void> {
     const edits: Edits = { draft: this.#draft, undo: this.#undo };
     const answer = await this.#deliver(this.#request(next));
+    if (answer.stale) return void this.#loadAgain(answer);
     if (answer.ok || answer.partly) {
+      this.#revision = answer.revision ?? this.#revision;
       this.#applied = next;
       this.#accepted = edits;
       this.#sayDone(what, answer);
@@ -356,6 +365,15 @@ export class RoutingModel {
     this.#sends++;
     this.#sendChanges();
     this.#changed.fire();
+  }
+
+  /** Another device changed the routing since: what is edited here is dropped, the show's is taken. */
+  async #loadAgain(answer: RoutingReply): Promise<RoutingReply> {
+    this.#sending = null;
+    this.#sends++;
+    await this.load();
+    this.say(LOADED_AGAIN);
+    return answer;
   }
 
   #sayDone(what: string, answer: RoutingReply): void {
@@ -386,7 +404,8 @@ export class RoutingModel {
 
   #request({ routes, frameRate, mes }: Plan): RoutingRequest {
     const isSameRate = frameRate === this.#applied.frameRate;
-    return { routes: [...routes], ...(isSameRate ? {} : { frameRate }), ...(sameJson(mes, this.#applied.mes) ? {} : { mes: [...mes] }) };
+    const revision = this.#revision === undefined ? {} : { revision: this.#revision };
+    return { routes: [...routes], ...(isSameRate ? {} : { frameRate }), ...(sameJson(mes, this.#applied.mes) ? {} : { mes: [...mes] }), ...revision };
   }
 
   #deliver(request: RoutingRequest): Promise<RoutingReply> {

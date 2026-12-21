@@ -39,6 +39,7 @@ export const routing: Extension = {
       if (!window.needsSetup) testImage.stop();
       if (window.screen !== ROUTING) board.stop();
       if (window.screen !== SURFACES) surfaces.stop();
+      if (window.screen !== SHOW) whole.stop();
       if (window.screen === ROUTING) board.start();
       if (window.screen === SURFACES) surfaces.start();
       if (window.screen === SHOW) whole.start();

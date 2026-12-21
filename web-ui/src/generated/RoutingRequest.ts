@@ -6,4 +6,8 @@ import type { Route } from "./Route.ts";
  * A routing (every output of the show), the show's frame rate and MEs from now on (none: as they are); `adjust`: only trims and sections changed (sent while a
  * slider moves); `restart`: the show, or an ME, may start again for it (without: a change that needs that is refused).
  */
-export type RoutingRequest = { routes: Array<Route>, frameRate?: number, mes?: Array<MeEdit>, adjust?: boolean, restart?: boolean, };
+export type RoutingRequest = { routes: Array<Route>, frameRate?: number, mes?: Array<MeEdit>, adjust?: boolean, restart?: boolean, 
+/**
+ * `Outputs::revision` of the routing it was edited from (none: not checked)
+ */
+revision?: number, };

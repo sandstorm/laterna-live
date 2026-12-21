@@ -1,6 +1,6 @@
 //! POST /api/outputs: a routing as the Routing screen edits it.
 
-use laterna_core::api::command::{MeEdit, RouteRequest};
+use laterna_core::api::command::{MeEdit, RouteRequest, RoutingRevision};
 use laterna_core::show::route::Route;
 use laterna_core::FrameRate;
 use serde::Deserialize;
@@ -20,10 +20,13 @@ pub struct RoutingRequest {
     pub adjust: Option<bool>,
     #[ts(optional)]
     pub restart: Option<bool>,
+    /// `Outputs::revision` of the routing it was edited from (none: not checked)
+    #[ts(optional)]
+    pub revision: Option<u64>,
 }
 
 impl RoutingRequest {
     pub fn request(self) -> RouteRequest {
-        RouteRequest { routes: self.routes, frame_rate: self.frame_rate, mes: self.mes, adjust: self.adjust.unwrap_or(false), restart: self.restart.unwrap_or(false) }
+        RouteRequest { routes: self.routes, frame_rate: self.frame_rate, mes: self.mes, adjust: self.adjust.unwrap_or(false), restart: self.restart.unwrap_or(false), revision: self.revision.map(RoutingRevision) }
     }
 }

@@ -27,6 +27,8 @@ pub struct Outputs {
     pub frame_rate: FrameRate,
     /// the MEs as show.json has them; null: no show.json
     pub show: Option<ShowMes>,
+    /// which routing `routes` is: a routing request sends it back (`RoutingRequest::revision`)
+    pub revision: u64,
     /// this run of the process (another when the MEs start again)
     pub run: u64,
     /// the outputs that failed, of every ME and the multiview
@@ -93,6 +95,7 @@ pub fn outputs(snapshot: &Snapshot, devices: Vec<Device>, syphon: bool, saves: b
         displays: snapshot.outputs.displays.clone(),
         frame_rate: snapshot.outputs.frame_rate,
         show: snapshot.outputs.show_mes.clone(),
+        revision: snapshot.outputs.revision.0,
         run,
         down: snapshot.mes.iter().map(|me| &me.view.down).chain([&snapshot.outputs.multiview.down]).flat_map(|down| down_outputs(down)).collect(),
         sizes: snapshot.mes.iter().flat_map(|me| &me.view.sizes).map(|(output, size)| OutputSize { output: output.clone(), size: *size }).collect(),

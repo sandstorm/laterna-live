@@ -4,6 +4,8 @@ import type { RoutingModel } from "../model/routing-model.ts";
 import "./show-screen.css";
 
 const FRAME_RATES = [23.98, 24, 25, 29.97, 30, 50, 59.94, 60];
+/** How often it looks at the show while it is shown: another device may change the frame rate. */
+const REFRESH_MS = 2000;
 
 /** On the screen "Show" of Setup: what holds for the whole show. */
 export class ShowScreen {
@@ -13,18 +15,27 @@ export class ShowScreen {
     <label class="show-screen__row"><span class="show-screen__label">Frame rate</span>${this.#frameRate}</label>
   </section>`;
   readonly #subscription: Disposable;
+  #timer: ReturnType<typeof setInterval> | undefined;
 
   constructor(model: RoutingModel) {
     this.#model = model;
     this.#subscription = model.onDidChange(() => this.#draw());
   }
 
-  /** It is shown: takes what the show has. */
+  /** It is shown: takes what the show has, and follows it. */
   start(): void {
+    if (this.#timer) return;
+    this.#timer = setInterval(() => void this.#model.refresh(), REFRESH_MS);
     void this.#model.refresh();
   }
 
+  stop(): void {
+    clearInterval(this.#timer);
+    this.#timer = undefined;
+  }
+
   dispose(): void {
+    this.stop();
     this.#subscription.dispose();
   }
 
