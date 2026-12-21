@@ -13,14 +13,14 @@ pub use laterna_source::{Param, ParamKind, ParamValue};
 
 use crate::api::answer::Answers;
 use crate::api::command::{BankId, MeId, SurfaceView};
-use crate::api::me_view::MeView;
+use crate::api::me_view::{MeView, RetryIn};
 use crate::api::timeline_view::TimelineView;
 use crate::api::wizard::WizardView;
 use crate::ports::SourceKind;
 use crate::show::catalog::Scene;
-use crate::show::config::{DisplayId, Group, MeName, ShowMes};
+use crate::show::config::{Group, MeName, ShowMes};
 use crate::show::route::Route;
-use crate::show::settings::{AlwaysOnTop, AutoRestart, EditorReload, WindowMode};
+use crate::show::settings::{AutoRestart, EditorReload, WindowMode};
 use crate::show::state::{BeatSettings, PerFrame, ShowState, Values};
 
 #[derive(Clone, Default)]
@@ -43,9 +43,7 @@ pub struct Snapshot {
     pub log: Vec<String>,
     /// a scene saved in the editor reloads on preview only, or on program too
     pub editor_reload: EditorReload,
-    /// the multiview window floats above other windows
-    pub always_on_top: AlwaysOnTop,
-    /// there are windows (the multiview, output windows), or not (--headless)
+    /// there are windows, or not (--headless)
     pub window_mode: WindowMode,
     pub outputs: OutputsView,
     pub surface: SurfaceView,
@@ -74,19 +72,6 @@ pub struct MeSnapshot {
     pub view: Arc<MeView>,
     /// the bank control surfaces show
     pub bank: BankId,
-    /// its output window (None: started without windows)
-    pub window: Option<OutputWindowState>,
-}
-
-/// An ME's output window (HDMI), or the multiview's window, as control surfaces see it.
-#[derive(Clone, Copy, Default, PartialEq, Debug, Serialize)]
-#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
-pub struct OutputWindowState {
-    pub open: bool,
-    /// there is one (perhaps closed)
-    pub has: bool,
-    /// the display it goes to (None: a floating window)
-    pub display: Option<DisplayId>,
 }
 
 /// What is known about a scene besides its folder.
@@ -185,8 +170,7 @@ pub struct SoundInput {
 pub struct OutputsView {
     /// the routing in effect
     pub routes: Vec<Route>,
-    /// the multiview's window
-    pub multiview: OutputWindowState,
+    pub multiview: MultiviewView,
     /// the displays connected now, as show.json counts them
     pub displays: Vec<String>,
     /// the show's frame rate
@@ -195,6 +179,17 @@ pub struct OutputsView {
     pub show_mes: Option<ShowMes>,
     /// the DeckLink setup (None: built without DeckLink)
     pub setup: Option<WizardView>,
+}
+
+/// The outputs that show the multiview, as they are now.
+#[derive(Clone, Default, PartialEq, Debug)]
+pub struct MultiviewView {
+    /// the failed ones and why
+    pub down: Vec<(Route, String)>,
+    /// when they are tried again
+    pub retry_in: RetryIn,
+    /// it stopped: why (the MEs go on)
+    pub error: Option<String>,
 }
 
 #[cfg(test)]

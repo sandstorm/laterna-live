@@ -4,9 +4,9 @@
 use std::path::Path;
 
 use laterna_algo_frametime::FrameRate;
-use serde_json::{Map, Value};
+use serde_json::Value;
 
-use crate::show::config::{MeName, MultiviewWindow, ShowConfig, ShowMes};
+use crate::show::config::{MeName, ShowConfig, ShowMes};
 use crate::show::route::Route;
 use crate::show::state::ShowState;
 use crate::show::timeline::Timeline;
@@ -32,18 +32,18 @@ pub trait TimelineStore: Send + Sync {
 }
 
 /// The show's configuration: read once at the start; the routing, the frame rate and the MEs written back when they
-/// change while it runs. Writing keeps everything else the configuration holds.
+/// change. Writing keeps everything else the configuration holds.
 pub trait ConfigStore: Send + Sync {
     fn read(&self) -> Result<ShowConfig, String>;
     /// The MEs as configured, for a page that edits them (`None`: they cannot be read).
     fn mes(&self) -> Option<ShowMes>;
-    /// The routing from now on: the MEs' outputs, the MEs whose output window changes (`windows`; null: none any more)
-    /// and the multiview's window (None: the show has none).
-    fn save_routes(&self, routes: &[Route], windows: &Map<String, Value>, multiview: Option<&MultiviewWindow>) -> Result<(), String>;
-    fn save_frame_rate(&self, frame_rate: FrameRate) -> Result<(), String>;
+    /// The routing from now on, all outputs.
+    fn save_routes(&self, routes: &[Route]) -> Result<(), String>;
+    /// The routing and the frame rate (None: as it is) the show starts again with; refused if it could not.
+    fn save_for_restart(&self, routes: &[Route], frame_rate: Option<FrameRate>) -> Result<(), String>;
     /// The MEs from now on (as `mes` gives them, with all their settings); the renamed ones, (old, new).
     fn save_mes(&self, mes: &Value) -> Result<Vec<(MeName, MeName)>, String>;
-    /// The configuration as it was before the last `save_mes`, back in place; false: there was none.
+    /// The configuration as it was before the last `save_mes` or `save_for_restart`, back in place; false: there was none.
     fn take_back(&self) -> Result<bool, String>;
 }
 

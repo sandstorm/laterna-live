@@ -1,11 +1,11 @@
-//! A window's EGL surface, and the offscreen frame shown in it scaled to fit.
+//! A window's EGL surface, and pictures shown in it scaled to fit.
 
 use std::ffi::{c_int, c_void};
 
 use crate::egl::EGL_NONE;
-use crate::{GLenum, GLuint, OffscreenGlContext, COLOR_BUFFER_BIT, DRAW_FRAMEBUFFER, FRAMEBUFFER, LINEAR, READ_FRAMEBUFFER};
+use crate::{OffscreenGlContext, Picture, Rows};
 
-/// A window's EGL surface. `present` scales the offscreen frame into it (letterboxed) and swaps.
+/// A window's EGL surface. `OffscreenGlContext::present` shows a picture in it.
 pub struct WindowSurface {
     surface: *mut c_void,
 }
@@ -31,34 +31,18 @@ impl OffscreenGlContext {
         }
     }
 
-    /// Scales the offscreen frame into the window's `w`×`h` pixels (keeping its aspect, black bars) and swaps.
-    pub fn present(&self, win: &WindowSurface, w: i32, h: i32) -> Result<(), String> {
-        self.present_from(win, w, h, self.fbo, self.width, self.height, None)
-    }
-
-    /// `present` from any framebuffer of `src_w`×`src_h`; makes the window's surface current first, so
-    /// several windows can share the context. `interval`: sets the surface's swap interval first (0: no vsync,
-    /// n: every n-th display refresh).
-    pub fn present_from(&self, win: &WindowSurface, w: i32, h: i32, src: GLuint, src_w: i32, src_h: i32, interval: Option<i32>) -> Result<(), String> {
+    /// Shows `picture` in the window's `size` pixels (`Gl::show_picture`) and swaps; makes the window's surface current
+    /// first, so several windows can share the context. `interval`: the surface's swap interval (0: no vsync, n: every
+    /// n-th display refresh).
+    pub fn present(&self, win: &WindowSurface, size: (i32, i32), picture: &Picture, interval: i32) -> Result<(), String> {
         unsafe {
             let egl = &self.egl;
             if (egl.make_current)(egl.dpy, win.surface, win.surface, egl.ctx) == 0 {
                 return Err(format!("eglMakeCurrent (window) failed (0x{:x})", (egl.error)()));
             }
-            if let Some(interval) = interval {
-                (egl.swap_interval)(egl.dpy, interval as c_int);
-            }
-            let g = &self.gl;
-            let scale = (w as f64 / src_w as f64).min(h as f64 / src_h as f64);
-            let (dw, dh) = ((src_w as f64 * scale).round() as i32, (src_h as f64 * scale).round() as i32);
-            let (dx, dy) = ((w - dw) / 2, (h - dh) / 2);
-            (g.BindFramebuffer)(DRAW_FRAMEBUFFER, 0);
-            (g.Viewport)(0, 0, w, h);
-            (g.ClearColor)(0.0, 0.0, 0.0, 1.0);
-            (g.Clear)(COLOR_BUFFER_BIT);
-            (g.BindFramebuffer)(READ_FRAMEBUFFER, src);
-            (g.BlitFramebuffer)(0, 0, src_w, src_h, dx, dy, dx + dw, dy + dh, COLOR_BUFFER_BIT, LINEAR as GLenum);
-            (g.BindFramebuffer)(FRAMEBUFFER, self.fbo);
+            (egl.swap_interval)(egl.dpy, interval as c_int);
+            self.gl.show_picture(picture, 0, size, Rows::BottomUp);
+            self.bind_default();
             if (egl.swap_buffers)(egl.dpy, win.surface) == 0 {
                 return Err(format!("eglSwapBuffers failed (0x{:x})", (egl.error)()));
             }

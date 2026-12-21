@@ -1,9 +1,9 @@
-//! The ports where finished frames go. An `Output` gets a framebuffer of its context after each frame (an ME's feed it
-//! is routed to; GL rows bottom-up): GPU outputs copy it on the GPU, the rest read pixels back. An `OutputFactory`
+//! The ports where finished frames go. An `Output` gets a `Picture` after each frame (what its route shows, an area of a
+//! framebuffer of its context; GL rows bottom-up): GPU outputs copy it on the GPU, the rest read pixels back. An `OutputFactory`
 //! opens the outputs of routes; `OutputError` says what may be done about one that fails.
 
 use laterna_algo_frametime::FrameRate;
-use laterna_base_gl::{GLuint, OffscreenGlContext};
+use laterna_base_gl::{OffscreenGlContext, Picture};
 
 use crate::show::route::Route;
 
@@ -39,8 +39,8 @@ impl From<String> for OutputError {
 }
 
 pub trait Output {
-    /// Sends the frame in framebuffer `src` (of `gl`'s context, `gl`'s size); `index` counts frames from 1.
-    fn present(&mut self, gl: &OffscreenGlContext, src: GLuint, index: u64) -> Result<(), OutputError>;
+    /// Sends `picture` (of `gl`'s context), scaled to the output's size if it has one; `index` counts frames from 1.
+    fn present(&mut self, gl: &OffscreenGlContext, picture: &Picture, index: u64) -> Result<(), OutputError>;
     /// Releases GL resources; called once while the context is still current.
     fn close(&mut self, _gl: &OffscreenGlContext) {}
     /// Lets go of an output that failed, after `close`, without making the caller wait (a card can take seconds to
@@ -50,7 +50,7 @@ pub trait Output {
     fn frame_rate(&self) -> Option<FrameRate> {
         None
     }
-    /// Outputs that need a fixed frame size (a DeckLink video mode).
+    /// Outputs that send one frame size (a DeckLink video mode).
     fn size(&self) -> Option<(i32, i32)> {
         None
     }

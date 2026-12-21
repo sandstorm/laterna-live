@@ -6,8 +6,7 @@ use crate::api::command::*;
 use crate::show::automix::{Automix, Take};
 use crate::show::brightness::Brightness;
 use crate::show::color_wheel::Harmony;
-use crate::show::config::DisplayId;
-use crate::show::settings::{AlwaysOnTop, EditorReload};
+use crate::show::settings::{EditorReload, FullScreen};
 use crate::show::state::{Arrangement, SceneLook, SoundSettings};
 use crate::show::timeline::{ClipId, TimelineEdit};
 use laterna_source::ParamValue;
@@ -87,10 +86,8 @@ fn a_timeline() {
 #[test]
 fn the_outputs() {
     let outputs = |c| Command::Outputs(c);
-    same(r#"{"do": "fullscreen", "me": 1}"#, outputs(OutputCommand::Fullscreen { me: MeId(1) }));
-    same(r#"{"do": "showWindow", "me": 1, "open": true, "display": null}"#, outputs(OutputCommand::ShowWindow { me: MeId(1), open: true, display: None }));
-    same(r#"{"do": "showWindow", "me": 1, "open": false, "display": 2}"#, outputs(OutputCommand::ShowWindow { me: MeId(1), open: false, display: Some(DisplayId(2)) }));
-    same(r#"{"do": "setAlwaysOnTop", "on": false}"#, outputs(OutputCommand::SetAlwaysOnTop { on: AlwaysOnTop(false) }));
+    same(r#"{"do": "fullscreen", "me": 1, "on": true}"#, outputs(OutputCommand::Fullscreen { me: MeId(1), on: FullScreen(true) }));
+    same(r#"{"do": "showWindow", "me": 1, "open": false}"#, outputs(OutputCommand::ShowWindow { me: MeId(1), open: false }));
     same(r#"{"do": "displayRate", "me": 0}"#, outputs(OutputCommand::DisplayRate { me: MeId(0) }));
     same(r#"{"do": "showRate", "me": 0}"#, outputs(OutputCommand::ShowRate { me: MeId(0) }));
     let identify: Command = serde_json::from_str(r#"{"do": "identify", "outputs": [{"route": {"syphon": "x", "me": "LED"}, "lines": ["Syphon", "x"], "flash": true}]}"#).unwrap();

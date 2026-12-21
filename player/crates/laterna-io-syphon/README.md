@@ -45,12 +45,12 @@ Input: a name, then a frame per tick as a framebuffer of a GL context. Example: 
 without a window.
 
 ```rust
-use laterna_base_gl::{OffscreenGlContext, COLOR_BUFFER_BIT, FRAMEBUFFER};
+use laterna_base_gl::{OffscreenGlContext, Picture, COLOR_BUFFER_BIT, FRAMEBUFFER};
 use laterna_core::FrameRate;
 use laterna_core::ports::Output;
 use laterna_io_syphon::SyphonServer;
 
-let ctx = OffscreenGlContext::new(1280, 720)?; // the IOSurface gets the context's size
+let ctx = OffscreenGlContext::new(1280, 720)?; // the IOSurface gets the picture's size
 let mut wall = SyphonServer::new("wall")?; // clients see it as "<this app>/wall"
 for index in 1..=600 {
     unsafe {
@@ -58,7 +58,7 @@ for index in 1..=600 {
         (ctx.gl.ClearColor)(0.0, (index % 60) as f32 / 60.0, 0.3, 1.0); // a green that rises every second
         (ctx.gl.Clear)(COLOR_BUFFER_BIT);
     }
-    wall.present(&ctx, ctx.fbo, index)?; // copies only while a client is connected
+    wall.present(&ctx, &Picture::whole(ctx.fbo, (ctx.width, ctx.height)), index)?; // copies only while a client is connected
     laterna_io_syphon::pump(1.0 / 60.0); // no window: runs the run loop up to 1/60 s, so discovery gets through
 }
 wall.close(&ctx); // the GL side goes while the context is current

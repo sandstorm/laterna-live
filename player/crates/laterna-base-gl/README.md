@@ -41,7 +41,7 @@ The libraries: `$LATERNA_EGL` / `$LATERNA_GLES`, else next to the executable (on
         │                          (GL functions                                   │
         │                           as pointers)                                   │
         │                                                                          ├─► read_rgba() ──► Vec<u8>, top row first
-        └─ share_group() ──► ShareGroup ──► another thread:                        ├─► present_from(&window, …) ──► a window
+        └─ share_group() ──► ShareGroup ──► another thread:                        ├─► present(&window, …) ──► a window
                                             OffscreenGlContext::new_shared         └─► pack::Packer::push ──► BGRA or YUV bytes
                                             (same textures, own framebuffer)            for an output card, 2 frames later
 ```
@@ -77,7 +77,8 @@ let rgba: Vec<u8> = ctx.read_rgba();          // 640 × 360 × 4 bytes, top row 
 assert_eq!(&rgba[..4], &[255, 0, 0, 255]);
 
 // 2. into a window: OffscreenGlContext::for_windows(…), create_window_surface(native_window, vsync),
-//    then every frame present_from(&surface, window_w, window_h, ctx.fbo, 640, 360, None) (scaled, black bars)
+//    then every frame present(&surface, (window_w, window_h), &Picture::whole(ctx.fbo, (640, 360)), interval)
+//    (scaled, black bars; a Picture may also be only an area of a framebuffer)
 
 // 3. for an output card, without waiting: the bytes of the frame from 2 pushes ago
 use laterna_base_gl::pack::{Format, Packer};

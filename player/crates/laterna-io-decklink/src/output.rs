@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use laterna_base_gl::pack::Format;
-use laterna_base_gl::{GLuint, OffscreenGlContext};
+use laterna_base_gl::{FixedSize, OffscreenGlContext, Picture};
 use laterna_core::ports::{Output, OutputError};
 use laterna_core::FrameRate;
 use parking_lot::Mutex;
@@ -25,6 +25,8 @@ pub struct DeckLinkOutput {
     width: i32,
     height: i32,
     rate: Option<FrameRate>,
+    /// pictures of another size than the mode's, scaled
+    fixed_size: FixedSize,
     packer: CardPacker,
     grouped: bool,
     sender: Arc<Sender>,
@@ -108,6 +110,7 @@ impl DeckLinkOutput {
             width: opened.width,
             height: opened.height,
             rate: known_rate.then(|| FrameRate::new(opened.scale as u32, opened.duration as u32)),
+            fixed_size: FixedSize::default(),
             packer: CardPacker::new(opened.width, opened.height, format, key_only),
             grouped: opened.grouped,
             sender,
@@ -137,16 +140,11 @@ impl DeckLinkOutput {
 }
 
 impl Output for DeckLinkOutput {
-    fn present(&mut self, ctx: &OffscreenGlContext, src: GLuint, _index: u64) -> Result<(), OutputError> {
-        if ctx.width != self.width || ctx.height != self.height {
-            return Err(OutputError::GiveUp(format!(
-                "--decklink {}: the patch renders {}x{}, the mode is {}x{} (leave out --width/--height)",
-                self.name, ctx.width, ctx.height, self.width, self.height
-            )));
-        }
+    fn present(&mut self, ctx: &OffscreenGlContext, picture: &Picture, _index: u64) -> Result<(), OutputError> {
         if let Some(e) = self.back.lock().err.take() {
             return Err(OutputError::Retry(e));
         }
+        let src = self.fixed_size.fbo(&ctx.gl, picture, (self.width, self.height)).map_err(OutputError::Reopen)?;
         let packed = self.packer.pack(&ctx.gl, src, &self.back).map_err(OutputError::Reopen)?;
         if let Some((buf, stride)) = packed {
             let frame = Frame { card: self.card, name: self.name.clone(), buf, stride, back: self.back.clone() };
@@ -156,6 +154,7 @@ impl Output for DeckLinkOutput {
     }
 
     fn close(&mut self, ctx: &OffscreenGlContext) {
+        self.fixed_size.delete(&ctx.gl);
         self.packer.delete(&ctx.gl);
     }
 

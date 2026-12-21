@@ -1,0 +1,106 @@
+//! What a new routing takes: most changes are made while the show runs, a few start it again (`Drastic`). The Web UI
+//! collects those until the operator applies them (web-ui/src/extensions/routing/drastic.ts decides as this does).
+
+use laterna_algo_frametime::FrameRate;
+
+use crate::show::route::{Route, Sink};
+
+/// A change the show starts again for: everything is closed in order and opened anew.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Drastic {
+    /// another frame rate of the show
+    FrameRate,
+    /// a DeckLink connector used, no longer used, or in another mode
+    DeckLink,
+    /// a full screen window on another display
+    Display,
+}
+
+impl Drastic {
+    /// In words, for a message.
+    pub fn name(self) -> &'static str {
+        match self {
+            Drastic::FrameRate => "the show's frame rate",
+            Drastic::DeckLink => "a DeckLink output",
+            Drastic::Display => "the display of a full screen window",
+        }
+    }
+
+    /// The first drastic change from the outputs `now` at the show's rate `rate` to `then` at `then_rate` (None: the
+    /// rate stays). None: all of it can be done while the show runs.
+    pub fn first(now: &[Route], rate: FrameRate, then: &[Route], then_rate: Option<FrameRate>) -> Option<Drastic> {
+        if then_rate.is_some_and(|then_rate| then_rate != rate) {
+            return Some(Drastic::FrameRate);
+        }
+        if connectors(now) != connectors(then) {
+            return Some(Drastic::DeckLink);
+        }
+        then.iter().any(|route| moves_full_screen(now, route)).then_some(Drastic::Display)
+    }
+}
+
+/// The DeckLink connectors in use and how.
+fn connectors(routes: &[Route]) -> Vec<&str> {
+    let in_use = routes.iter().filter(|route| route.open);
+    let mut specs: Vec<&str> = in_use.filter_map(|route| if let Sink::DeckLink(spec) = &route.sink { Some(spec.as_str()) } else { None }).collect();
+    specs.sort_unstable();
+    specs
+}
+
+/// `route` is an open full screen window that is full screen on another display in `now`.
+fn moves_full_screen(now: &[Route], route: &Route) -> bool {
+    let fills = |route: &Route| route.sink.window().filter(|_| route.open).and_then(|window| window.fills());
+    let before = now.iter().find(|before| before.sink.is(&route.sink)).and_then(fills);
+    before.zip(fills(route)).is_some_and(|(before, after)| before != after)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::show::config::DisplayId;
+    use crate::show::output_window::{OutputWindow, WindowId};
+    use crate::show::route::{Feed, OutputName, Shown};
+    use crate::show::settings::{FullScreen, KeepAfloat};
+
+    fn window(id: u32, display: usize, full_screen: bool) -> Route {
+        let window = OutputWindow { display: Some(DisplayId(display)), full_screen: FullScreen(full_screen), ..OutputWindow::new(WindowId(id)) };
+        Route::program(Sink::Window(window), "LED")
+    }
+
+    fn card(spec: &str) -> Route {
+        Route::program(Sink::DeckLink(spec.into()), "LED")
+    }
+
+    fn first(now: &[Route], then: &[Route]) -> Option<Drastic> {
+        Drastic::first(now, FrameRate::per_second(50), then, None)
+    }
+
+    #[test]
+    fn what_starts_the_show_again() {
+        let now = [card("0:1080p50:fill"), window(1, 1, true)];
+        let rate = |fps| Drastic::first(&now, FrameRate::per_second(50), &now, Some(FrameRate::per_second(fps)));
+        assert_eq!([rate(50), rate(25)], [None, Some(Drastic::FrameRate)]);
+        assert_eq!(first(&now, &[card("0:1080p25:fill"), window(1, 1, true)]), Some(Drastic::DeckLink), "another mode");
+        assert_eq!(first(&now, &now[1..]), Some(Drastic::DeckLink), "no longer used");
+        assert_eq!(first(&now, &[now[0].clone().with_open(false), now[1].clone()]), Some(Drastic::DeckLink), "switched off");
+        assert_eq!(first(&now, &[now[0].clone(), now[1].clone(), Route::multiview(Sink::DeckLink("1:1080p50:fill".into()))]), Some(Drastic::DeckLink), "one more");
+        assert_eq!(first(&now, &[now[0].clone(), window(1, 2, true)]), Some(Drastic::Display));
+    }
+
+    #[test]
+    fn what_changes_while_the_show_runs() {
+        let now = [card("0:1080p50:fill"), window(1, 1, true)];
+        assert_eq!(first(&now, &[now[1].clone(), now[0].clone()]), None, "the same");
+        let shows = Shown::Me { me: "VIDEO".into(), feed: Feed::Clean, ftb: false };
+        let card = Route { shows, trim: 0.5, ..now[0].clone().with_name(OutputName::new("Beamer")) };
+        assert_eq!(first(&now, &[card, now[1].clone()]), None, "name, brightness, feed, FTB");
+        assert_eq!(first(&now, &now[..1]), None, "a window closed");
+        assert_eq!(first(&now[..1], &now), None, "a window opened");
+        assert_eq!(first(&now, &[now[0].clone(), window(1, 2, false)]), None, "windowed, somewhere else");
+        assert_eq!(first(&[window(1, 0, false)], &[window(1, 2, true)]), None, "full screen");
+        assert_eq!(first(&[window(1, 0, true).with_open(false)], &[window(1, 2, true)]), None, "it was closed");
+        let afloat = OutputWindow { keep_afloat: KeepAfloat(true), ..OutputWindow::new(WindowId(2)) };
+        assert_eq!(first(&[Route::multiview(Sink::Window(OutputWindow::new(WindowId(2))))], &[Route::multiview(Sink::Window(afloat))]), None);
+        assert_eq!(first(&[], &[Route { sink: Sink::DeckLink("0".into()), ..now[0].clone() }.with_open(false)]), None, "a connector set up, not used yet");
+    }
+}

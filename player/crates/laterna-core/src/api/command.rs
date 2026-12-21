@@ -10,11 +10,12 @@ use serde::{Deserialize, Serialize};
 use crate::api::answer::RequestId;
 use crate::api::wizard::WizardAnswer;
 use crate::show::route::Route;
-use crate::show::settings::{AlwaysOnTop, EditorReload};
+use crate::show::output_window::WindowId;
+use crate::show::settings::{EditorReload, FullScreen};
 use crate::show::automix::Automix;
 use crate::show::brightness::Brightness;
 use crate::show::color_wheel::Harmony;
-use crate::show::config::{DisplayId, MeName};
+use crate::show::config::MeName;
 use crate::show::state::{Animation, Arrangement, SceneLook, SoundSettings};
 use crate::show::timeline::TimelineEdit;
 
@@ -133,9 +134,9 @@ pub enum Command {
 /// edited in the editor. There is no JSON for it: a page cannot send one.
 #[derive(PartialEq, Debug)]
 pub enum InternalCommand {
-    /// the ME's output window is open, or hidden, now (the `Windows` port's answer)
-    WindowShown(MeId, bool),
-    /// the displays connected now, in the order `WindowCommand::Show` counts them
+    /// the operator closed this window (its close button)
+    WindowClosed(WindowId),
+    /// the displays connected now, in the order `DisplayId` counts them
     Displays(Vec<String>),
     /// what a hardware control surface shows (the multiview shows it too)
     Surface(SurfaceView),
@@ -248,15 +249,13 @@ pub enum OutputCommand {
     /// the outputs that failed are tried again now (answer: `Answers::retry`)
     #[serde(skip)]
     Retry(RequestId),
-    /// the ME's output window open, fullscreen on its display
-    Fullscreen { me: MeId },
-    /// the ME's output window open (on this display from now on, fullscreen; None: where it is) or hidden
-    ShowWindow { me: MeId, open: bool, display: Option<DisplayId> },
-    /// the multiview window stays above other windows while it floats, or not
-    SetAlwaysOnTop { on: AlwaysOnTop },
-    /// the display of the ME's output window gets a refresh rate that fits the show
+    /// the ME's first window open and full screen, or no longer full screen (an ME without a window gets one)
+    Fullscreen { me: MeId, on: FullScreen },
+    /// the ME's first window open or closed (an ME without a window gets one)
+    ShowWindow { me: MeId, open: bool },
+    /// the display of the ME's first window gets a refresh rate that fits the show
     DisplayRate { me: MeId },
-    /// the show runs at the refresh rate of the ME's output display (until it ends)
+    /// the show runs at the refresh rate of the display of the ME's first window (until it ends)
     ShowRate { me: MeId },
     /// the DeckLink setup started, answered, cancelled or looked at (answer: `Answers::setup`; what it shows:
     /// `OutputsView::setup`)
@@ -264,62 +263,28 @@ pub enum OutputCommand {
     Setup { id: RequestId, request: WizardRequest },
 }
 
-/// Where a window is: fullscreen on a display, or floating on the computer's desktop.
-#[derive(Clone, Copy, PartialEq, Debug)]
-pub enum WindowPlace {
-    Floating,
-    Display(DisplayId),
-}
-
-impl WindowPlace {
-    /// As JSON and the snapshot have it: a display, or none for a floating window.
-    pub fn of(display: Option<DisplayId>) -> WindowPlace {
-        display.map_or(WindowPlace::Floating, WindowPlace::Display)
-    }
-
-    pub fn display(self) -> Option<DisplayId> {
-        match self {
-            WindowPlace::Floating => None,
-            WindowPlace::Display(display) => Some(display),
-        }
-    }
-}
-
-/// What the `Windows` port is asked to do with an ME's output window.
-#[derive(Clone, Copy, PartialEq, Debug)]
-pub enum WindowCommand {
-    /// open, fullscreen on its display
-    Fullscreen,
-    /// open or hide; `place`: there from now on (None: where it is)
-    Show { open: bool, place: Option<WindowPlace> },
-}
-
 /// What a routing request asks for.
 #[derive(Clone, PartialEq, Debug)]
 pub struct RouteRequest {
+    /// all outputs from now on
     pub routes: Vec<Route>,
-    /// per window in `routes` (by index): open or not, and where (None: as it is)
-    pub windows: Vec<WindowRequest>,
-    /// the show's frame rate from now on, saved too
+    /// the show's frame rate from now on (None: as it is)
     pub frame_rate: Option<FrameRate>,
-    /// only trims changed (sent while a slider moves): the windows stay as they are
+    /// only trims changed (sent while a slider moves)
     pub trim: bool,
+    /// the operator knows that the show starts again if this takes it (`restart::Drastic`); else such a routing is refused
+    pub restart: bool,
 }
 
-#[derive(Clone, Copy, PartialEq, Debug)]
-pub struct WindowRequest {
-    /// the route's index
-    pub route: usize,
-    pub open: Option<bool>,
-    pub place: Option<WindowPlace>,
-}
-
-/// How a routing went: applied (and saved), refused, or applied in part (the outputs that opened run).
+/// How a routing went: applied (and saved), refused, applied in part (the outputs that opened run), or saved for the
+/// start that follows now.
 #[derive(Clone, PartialEq, Debug, Default)]
 pub struct RouteAnswer {
     pub error: Option<String>,
     pub partly: bool,
     pub saved: bool,
+    /// the show ends now and starts again with it
+    pub restarts: bool,
 }
 
 /// An output that shows the test image: its route, the words for it (name, connection), flashing or not.

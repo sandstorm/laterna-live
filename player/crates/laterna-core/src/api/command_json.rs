@@ -5,7 +5,7 @@
 //!   {"me": 0, "dsk": 1, "do": "arm", "scene": "lt/a", "armed": true}  one of its DSKs DskCommand
 //!   {"scene": "led/x", "do": "setValue", "name": "speed", "value": 0.5}  a scene     SceneCommand
 //!   {"timeline": "shows/a", "do": "seek", "at": 60.0}                a timeline  TimelineCommand
-//!   {"do": "showWindow", "me": 0, "open": true, "display": null}       the outputs   OutputCommand
+//!   {"do": "showWindow", "me": 0, "open": true}                        the outputs   OutputCommand
 //!   {"do": "tap"}                                                      the tempo     BeatCommand
 //!   {"do": "select", "scene": "led/x"}                                 the show      ShowCommand
 //! ```

@@ -7,8 +7,8 @@ use std::path::PathBuf;
 
 use laterna_algo_frametime::FrameRate;
 
-use crate::show::route::{OutputName, Route, Sink};
-use crate::show::settings::{AlwaysOnTop, AutoRestart};
+use crate::show::route::{Route, Shown};
+use crate::show::settings::AutoRestart;
 
 /// DSKs an ME can have.
 pub const MAX_DSKS: usize = 8;
@@ -18,73 +18,6 @@ pub const MAX_DSKS: usize = 8;
 #[serde(transparent)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct DisplayId(pub usize);
-
-/// An ME's output window (HDMI) as show.json has it ("window" of an ME): fullscreen on a display, or a plain window
-/// (`{"display": 1, "fullscreen": true}`, `{"fullscreen": false}`).
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, serde::Serialize, serde::Deserialize)]
-#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
-pub struct OutputWindow {
-    /// None: the main display
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub display: Option<DisplayId>,
-    #[serde(default)]
-    pub fullscreen: bool,
-}
-
-/// The multiview's window as show.json has it ("multiview" of the show): `{"display": 1, "name": "Desk"}`. Without a
-/// display it floats; by default it is there, floating.
-#[derive(Clone, PartialEq, Debug, serde::Serialize, serde::Deserialize)]
-#[serde(from = "MultiviewJson", into = "MultiviewJson")]
-pub struct MultiviewWindow {
-    /// fullscreen on this display (None: a floating window)
-    pub display: Option<DisplayId>,
-    pub name: Option<OutputName>,
-    /// false: switched off, its settings kept
-    pub open: bool,
-}
-
-impl Default for MultiviewWindow {
-    fn default() -> MultiviewWindow {
-        MultiviewWindow { display: None, name: None, open: true }
-    }
-}
-
-impl MultiviewWindow {
-    /// The multiview's window in `routes` (None: there is none), on `display`.
-    pub fn of(routes: &[Route], display: Option<DisplayId>) -> Option<MultiviewWindow> {
-        let route = routes.iter().find(|route| route.sink == Sink::MultiviewWindow)?;
-        Some(MultiviewWindow { display, name: route.name.clone(), open: route.open })
-    }
-
-    /// The output it is in the routing.
-    pub fn route(&self) -> Route {
-        Route::multiview().with_name(self.name.clone()).with_open(self.open)
-    }
-}
-
-/// `MultiviewWindow` as JSON: what is as by default is left out.
-#[derive(serde::Serialize, serde::Deserialize)]
-#[serde(deny_unknown_fields)]
-struct MultiviewJson {
-    #[serde(skip_serializing_if = "Option::is_none")]
-    display: Option<DisplayId>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    name: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    open: Option<bool>,
-}
-
-impl From<MultiviewJson> for MultiviewWindow {
-    fn from(json: MultiviewJson) -> MultiviewWindow {
-        MultiviewWindow { display: json.display, name: json.name.as_deref().and_then(OutputName::new), open: json.open.unwrap_or(true) }
-    }
-}
-
-impl From<MultiviewWindow> for MultiviewJson {
-    fn from(window: MultiviewWindow) -> MultiviewJson {
-        MultiviewJson { display: window.display, name: window.name.map(|name| name.as_str().to_string()), open: (!window.open).then_some(false) }
-    }
-}
 
 /// The MEs as show.json has them (its "frameRate", and per ME "name", "dsks", "frameRate"), for a page that edits
 /// them.
@@ -116,13 +49,26 @@ pub struct ShowConfig {
     pub frame_rate: Option<FrameRate>,
     /// what drives the show clock (None: the ME with a DeckLink output, else the internal clock; with one ME that ME)
     pub reference: Option<Reference>,
-    /// the multiview's window (None: the show has none)
-    pub multiview: Option<MultiviewWindow>,
-    /// the multiview window above other windows while it floats, or not (None: above)
-    pub always_on_top: Option<AlwaysOnTop>,
-    /// true leaves the display of a fullscreen output as it is set (default, macOS: full HD at the show's frame
-    /// rate while the output is open)
+    /// the outputs that show the multiview
+    pub multiview: Vec<Route>,
+    /// true leaves the display of a full screen window as it is set (default, macOS: full HD at the show's frame
+    /// rate while the window is open)
     pub keep_display_mode: bool,
+}
+
+impl ShowConfig {
+    /// All outputs: the MEs', then the multiview's.
+    pub fn routes(&self) -> Vec<Route> {
+        self.mes.iter().flat_map(|me| &me.routes).chain(&self.multiview).cloned().collect()
+    }
+
+    /// Each output of `routes` to the ME it shows, or to the multiview.
+    pub fn route(&mut self, routes: &[Route]) {
+        for me in &mut self.mes {
+            me.routes = routes.iter().filter(|route| route.shows_me(&me.name)).cloned().collect();
+        }
+        self.multiview = routes.iter().filter(|route| route.shows == Shown::Multiview).cloned().collect();
+    }
 }
 
 /// An ME by its name, as files and the command line name it.
@@ -244,6 +190,4 @@ pub struct MeSpec {
     pub name: MeName,
     pub config: MeConfig,
     pub routes: Vec<Route>,
-    /// an output window (HDMI) for this ME at start
-    pub window: Option<OutputWindow>,
 }

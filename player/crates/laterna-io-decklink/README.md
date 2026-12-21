@@ -34,7 +34,7 @@ keys over the card's own input. Outputs opened together (`open_all`) start on th
  A  playout
  "0:1080p50:fill", "1:1080p50:key"
    ──► DeckLinkOutput::open_all(&[specs]) ──► Vec<DeckLinkOutput>   (each one an Output; one group, started together)
- every frame:  out.present(&ctx, fbo, index)
+ every frame:  out.present(&ctx, &picture, index)
    ──► laterna_base_gl::pack on the GPU (YUV 4:2:2, or BGRA for the keyers; key: alpha as grey)
    ──► read back without waiting (two frames later) ──► the group's sender thread ──► the card's queue ──► cable
    blocks while the queues are full: the card's clock paces the loop (frame_rate())
@@ -48,18 +48,18 @@ which physical connector a device sends on, so the wizard shows a test pattern o
 
 ## A: playout (`DeckLinkOutput`)
 
-Input: specs to open, then a frame per tick, as a framebuffer of a GL context of the mode's size. Example: five
+Input: specs to open, then a frame per tick, as a picture of a GL context (scaled if it has another size than the mode). Example: five
 seconds of a half-transparent red test card as fill + key.
 
 ```rust
-use laterna_base_gl::{OffscreenGlContext, COLOR_BUFFER_BIT, FRAMEBUFFER};
+use laterna_base_gl::{OffscreenGlContext, Picture, COLOR_BUFFER_BIT, FRAMEBUFFER};
 use laterna_core::FrameRate;
 use laterna_core::ports::Output;
 use laterna_io_decklink::DeckLinkOutput;
 
 // fill on device 0, key on device 1; opened together, they start on the same frame
 let mut outs = DeckLinkOutput::open_all(&["0:1080p50:fill", "1:1080p50:key"])?;
-let (w, h) = outs[0].size().unwrap(); // 1920 x 1080: the context must have the mode's size
+let (w, h) = outs[0].size().unwrap(); // 1920 x 1080: a picture of this size is sent as it is
 let ctx = OffscreenGlContext::new(w, h)?;
 for index in 1..=250 {
     // what a source would draw: red at alpha 0.5 (premultiplied, as cables renders: rgb already times alpha)
@@ -69,7 +69,7 @@ for index in 1..=250 {
         (ctx.gl.Clear)(COLOR_BUFFER_BIT);
     }
     for o in outs.iter_mut() {
-        o.present(&ctx, ctx.fbo, index)?; // blocks while the card's queue is full: 250 frames take 5 s
+        o.present(&ctx, &Picture::whole(ctx.fbo, (ctx.width, ctx.height)), index)?; // blocks while the card's queue is full: 250 frames take 5 s
     }
 }
 ```

@@ -3,8 +3,7 @@
 
 use laterna_algo_frametime::FrameRate;
 
-use crate::api::command::{IdentifyRequest, WindowCommand, WindowPlace};
-use crate::show::settings::AlwaysOnTop;
+use crate::show::output_window::{OutputWindow, WindowId};
 
 /// Waits for a display's refreshes without GL (a swap that waits for them holds the lock every context of the share
 /// group needs, on ANGLE).
@@ -19,36 +18,34 @@ pub trait DisplayRefreshes {
 /// possible.
 pub type OpenRefreshes = fn(display: u32) -> Option<Box<dyn DisplayRefreshes>>;
 
-/// The MEs' output windows and the multiview window, which live on the window system's thread: asked from here, they
-/// answer with `InternalCommand::WindowShown` and `InternalCommand::Displays` once they are done.
+/// A window as the show wants it.
+#[derive(Clone, PartialEq, Debug)]
+pub struct ShownWindow {
+    pub window: OutputWindow,
+    pub title: String,
+    /// the size of what it shows: the window's shape, and the mode a display it fills is switched to
+    pub size: (i32, i32),
+    pub frame_rate: FrameRate,
+}
+
+/// The show's windows, which live on the window system's thread: asked from here, they answer with
+/// `InternalCommand::WindowClosed` (the operator closed one) and `InternalCommand::Displays`.
 pub trait Windows: Send + Sync {
-    /// ME `me`'s output window opened, hidden or moved (`WindowCommand`).
-    fn window(&self, me: usize, w: WindowCommand);
-    /// The multiview's window open at `place`, or hidden (the show goes on without it).
-    fn multiview(&self, open: bool, place: WindowPlace);
-    /// The multiview's window shows the test image for the next moment (None: the multiview again).
-    fn identify_multiview(&self, asked: Option<IdentifyRequest>);
-    /// The multiview's window stays above the others while it floats, or not.
-    fn always_on_top(&self, on_top: AlwaysOnTop);
-    /// The display of ME `me`'s output window to a refresh rate that fits `fps`.
-    fn display_rate(&self, me: usize, fps: FrameRate);
-    /// ME `me` runs at `frame_rate` from now on: the display its output window is fullscreen on follows.
-    fn frame_rate(&self, me: usize, frame_rate: FrameRate);
-    /// How often the display of ME `me`'s output window refreshes, Hz (0: no window, or not known).
-    fn refresh_hz(&self, me: usize) -> f64;
+    /// The open windows from now on, all of them: new ones open, others move or close.
+    fn show(&self, windows: Vec<ShownWindow>);
+    /// The display of `window` to a refresh rate that fits `fps`.
+    fn display_rate(&self, window: WindowId, fps: FrameRate);
+    /// How often the display of `window` refreshes, Hz (0: the window is not open, or not known).
+    fn refresh_hz(&self, window: WindowId) -> f64;
 }
 
 /// No windows (a show that runs without a screen).
 pub struct NoWindows;
 
 impl Windows for NoWindows {
-    fn window(&self, _: usize, _: WindowCommand) {}
-    fn multiview(&self, _: bool, _: WindowPlace) {}
-    fn identify_multiview(&self, _: Option<IdentifyRequest>) {}
-    fn always_on_top(&self, _: AlwaysOnTop) {}
-    fn display_rate(&self, _: usize, _: FrameRate) {}
-    fn frame_rate(&self, _: usize, _: FrameRate) {}
-    fn refresh_hz(&self, _: usize) -> f64 {
+    fn show(&self, _: Vec<ShownWindow>) {}
+    fn display_rate(&self, _: WindowId, _: FrameRate) {}
+    fn refresh_hz(&self, _: WindowId) -> f64 {
         0.0
     }
 }

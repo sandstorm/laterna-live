@@ -2,19 +2,17 @@
 
 use laterna_algo_frametime::FrameRate;
 use parking_lot::Mutex;
-use serde_json::{Map, Value};
+use serde_json::Value;
 
 use crate::ports::ConfigStore;
-use crate::show::config::{MeConfig, MeName, MeSpec, MultiviewWindow, ShowConfig, ShowMe, ShowMes};
+use crate::show::config::{MeConfig, MeName, MeSpec, ShowConfig, ShowMe, ShowMes};
 use crate::show::route::Route;
 
 /// What a `MemoryConfig` was given to save.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Saved {
     pub routes: Option<Vec<Route>>,
-    pub windows: Map<String, Value>,
-    /// the multiview's window, once a routing was saved
-    pub multiview: Option<MultiviewWindow>,
+    /// the frame rate of the last `save_for_restart`
     pub frame_rate: Option<FrameRate>,
     pub mes: Option<Value>,
 }
@@ -23,7 +21,7 @@ pub struct Saved {
 /// outputs follow a new name), `saved` what was saved.
 pub struct MemoryConfig {
     config: Mutex<ShowConfig>,
-    /// the configuration before the last `save_mes`
+    /// the configuration before the last `save_mes` or `save_for_restart`
     before: Mutex<Option<ShowConfig>>,
     saved: Mutex<Saved>,
 }
@@ -47,15 +45,19 @@ impl ConfigStore for MemoryConfig {
         let mes = config.mes.iter().map(|me| ShowMe { name: me.name.0.clone(), dsks: me.config.dsks, frame_rate: me.config.frame_rate }).collect();
         Some(ShowMes { frame_rate: config.frame_rate, mes })
     }
-    fn save_routes(&self, routes: &[Route], windows: &Map<String, Value>, multiview: Option<&MultiviewWindow>) -> Result<(), String> {
-        let mut saved = self.saved.lock();
-        saved.routes = Some(routes.to_vec());
-        saved.windows.extend(windows.clone());
-        saved.multiview = multiview.cloned();
+    fn save_routes(&self, routes: &[Route]) -> Result<(), String> {
+        self.saved.lock().routes = Some(routes.to_vec());
+        self.config.lock().route(routes);
         Ok(())
     }
-    fn save_frame_rate(&self, frame_rate: FrameRate) -> Result<(), String> {
-        self.saved.lock().frame_rate = Some(frame_rate);
+    fn save_for_restart(&self, routes: &[Route], frame_rate: Option<FrameRate>) -> Result<(), String> {
+        let before = self.config.lock().clone();
+        self.save_routes(routes)?;
+        if let Some(frame_rate) = frame_rate {
+            self.saved.lock().frame_rate = Some(frame_rate);
+            self.config.lock().frame_rate = Some(frame_rate);
+        }
+        *self.before.lock() = Some(before);
         Ok(())
     }
     fn save_mes(&self, mes: &Value) -> Result<Vec<(MeName, MeName)>, String> {
@@ -88,11 +90,11 @@ impl ConfigStore for MemoryConfig {
 }
 
 /// An ME as `save_mes` takes it (`{"was", "name", "width", "height", "dsks", "frameRate"}`): the old one's routes (on
-/// the new name) and window, the new settings.
+/// the new name), the new settings.
 fn edited_me(me: &Value, old_mes: &[MeSpec]) -> Result<MeSpec, String> {
     let name = MeName::from(me["name"].as_str().ok_or("an ME without a name")?);
     let old = me["was"].as_str().and_then(|was| old_mes.iter().find(|spec| spec.name == was));
-    let mut spec = old.cloned().unwrap_or(MeSpec { name: name.clone(), config: Default::default(), routes: vec![], window: None });
+    let mut spec = old.cloned().unwrap_or(MeSpec { name: name.clone(), config: Default::default(), routes: vec![] });
     let number = |key: &str| me[key].as_u64();
     spec.config = MeConfig {
         width: number("width").map(|w| w as i32),
@@ -100,9 +102,7 @@ fn edited_me(me: &Value, old_mes: &[MeSpec]) -> Result<MeSpec, String> {
         dsks: number("dsks").map(|k| k as usize),
         frame_rate: serde_json::from_value(me["frameRate"].clone()).ok(),
     };
-    for route in spec.routes.iter_mut() {
-        route.me = name.clone();
-    }
+    spec.routes = spec.routes.into_iter().map(|route| route.with_me(&name)).collect();
     spec.name = name;
     Ok(spec)
 }

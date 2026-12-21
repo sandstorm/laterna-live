@@ -17,7 +17,8 @@ the preview and then swaps, FTB fades to black. Frame rates are exact `FrameRate
 ```
  Group  { name: "led", folder: "show/led", restart: None }
  Scene  { id: "led/01-waves", name: "01-waves", group: 0, file: "show/led/01-waves/patch.json" }
- Route  { sink: DeckLink("0:1080p50:fill"), me: "LED", feed: Program, ftb: true, trim: 1.0, open: true }
+ Route  { sink: DeckLink("0:1080p50:fill"), shows: Me { me: "LED", feed: Program, ftb: true }, trim: 1.0, open: true }
+ Route  { sink: Window(OutputWindow { id: 1, display: None, full_screen: false, keep_afloat: true }), shows: Multiview, .. }
  ShowState: arrangement (order, buttons, banks), scenes (SceneLook by id), controls (SceneControls by id), onAir (MeOnAir by ME), selected, beat
  SceneLook { role: Key, name: Some("Name"), auto_restart: None, frame_rate_cap: None, render_scale: None }
  SceneControls: values { "speed": Float(0.5), "tint": Color([1.0, 0.5, 0.0, 1.0]) }   ParamValue by name
@@ -46,9 +47,9 @@ assert!(serde_json::from_value::<Animation>(json!({"mode": "beat", "curve": "wob
 ## Core Idea
 
 ```
- show/   ShowConfig (show.json, checked)   Catalog ── Scene, Group     route::Route (sink, ME, feed)
+ show/   ShowConfig (show.json, checked)   Catalog ── Scene, Group     route::Route (sink, what it shows)
          ShowState (state.json) ── State (owns it while the show runs: change(), PerFrame for the MEs)
-         banks, hue, Costs
+         banks, hue, Costs; restart::Drastic (which new routing starts the show again)
                                   │
  api/    SwitcherHandle::send(Command) ───┼──► CommandInbox::commands()      (whatever plays the show)
          SwitcherHandle::snapshot()  ◄────┴─── CommandInbox::publish(Snapshot { mes: [MeSnapshot { view: MeView }], state, answers, .. })
@@ -104,7 +105,8 @@ let s = handle.snapshot();
 s.mes[0].view.program; s.mes[0].view.preview;  // Option<OnProgram / OnPreview>: on air and next
 s.mes[0].view.down;                    // outputs that failed and why
 s.state.values("led/01-waves");        // the scenes' values, presets, roles: what Store keeps
-s.outputs.routes;                      // the routing in effect
+s.outputs.routes;                      // the routing in effect, windows and the multiview's outputs too
+s.outputs.multiview.down;              // outputs of the multiview that failed
 s.outputs.setup;                       // the DeckLink setup: running, its question now (WizardStep), how it ended
 s.answers.retry.as_ref().filter(|a| a.id == ask); // Some(Answered { id, answer: Ok(()) }) once it is done
 ```

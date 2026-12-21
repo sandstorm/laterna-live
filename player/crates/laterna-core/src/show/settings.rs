@@ -1,5 +1,5 @@
 //! How a show runs, one value type each (the same name on the command line, in show.json and the Web UI):
-//! `WindowMode`, `Startup`, `EditorReload`, `AlwaysOnTop`, `AutoRestart`, `AutomixPicks`,
+//! `WindowMode`, `Startup`, `EditorReload`, `FullScreen`, `KeepAfloat`, `AutoRestart`, `AutomixPicks`,
 //! `TransitionRate`.
 
 use std::time::Duration;
@@ -40,17 +40,17 @@ pub enum EditorReload {
     AlsoProgram,
 }
 
-/// The multiview window floats above other windows (true), or is a normal window.
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+/// An output window fills its display (true), or is a window on it.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
 #[serde(transparent)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
-pub struct AlwaysOnTop(pub bool);
+pub struct FullScreen(pub bool);
 
-impl Default for AlwaysOnTop {
-    fn default() -> AlwaysOnTop {
-        AlwaysOnTop(true)
-    }
-}
+/// An output window stays above the other windows of the computer while it is not full screen (true).
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
+#[serde(transparent)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct KeepAfloat(pub bool);
 
 /// A scene starts from its first frame when it is taken (it waits there while on preview: `held`), or runs on.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
@@ -136,7 +136,7 @@ mod tests {
         assert_eq!(serde_json::to_value(TransitionRate::from_secs(1.5)).unwrap(), json!(1.5));
         assert_eq!(serde_json::to_value(EditorReload::PreviewOnly).unwrap(), json!("preview"));
         assert_eq!(serde_json::to_value(Startup::LastOnAir).unwrap(), json!("lastOnAir"));
-        assert_eq!(serde_json::to_value(AlwaysOnTop(false)).unwrap(), json!(false));
+        assert_eq!(serde_json::to_value(KeepAfloat(false)).unwrap(), json!(false));
         assert_eq!("0.5".parse::<TransitionRate>(), Ok(TransitionRate(Duration::from_millis(500))));
         assert!("-1".parse::<TransitionRate>().is_err());
     }
