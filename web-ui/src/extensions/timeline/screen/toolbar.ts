@@ -50,7 +50,7 @@ export class Toolbar {
     made.snap.classList.toggle("timeline-bar__button--on", snaps);
     made.values.classList.toggle("timeline-bar__button--on", showsLanes);
     made.split.disabled = !session.isEditable;
-    made.remove.disabled = !session.isEditable || !this.#editor.selected;
+    made.remove.disabled = !session.isEditable || !(this.#editor.selected || this.#editor.selectedSong);
     made.undo.disabled = !session.canUndo;
     made.redo.disabled = !session.canRedo;
     this.#drawEases();
@@ -87,8 +87,8 @@ function buttons(editor: Editor) {
     cue: button("PVW", "on the preview of its MEs: it fills the multiview", () => editor.cue()),
     values: button("Values", "the selected clip's keyframes, as lanes under its track (V)", () => editor.toggleLanes()),
     snap: button("Snap", "edges attract (N)", () => editor.toggleSnaps()),
-    split: button("Split", "the clip in two at the playhead (S)", () => editor.split()),
-    remove: button("Delete", "the selected keyframe, else the selected clip (Delete)", () => editor.remove()),
+    split: button("Split", "the clip or song in two at the playhead (S)", () => editor.split()),
+    remove: button("Delete", "the selected keyframe, else the selected clip or song (Delete)", () => editor.remove()),
     undo: button("Undo", "Cmd Z", () => editor.session.undo()),
     redo: button("Redo", "Shift Cmd Z", () => editor.session.redo()),
   };

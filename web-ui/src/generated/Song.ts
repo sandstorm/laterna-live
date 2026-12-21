@@ -2,6 +2,7 @@
 import type { BeatGrid } from "./BeatGrid.ts";
 import type { SongId } from "./SongId.ts";
 import type { SongPart } from "./SongPart.ts";
+import type { SoundOutputId } from "./SoundOutputId.ts";
 
 /**
  * A sound file from `from` on, `length` seconds long, at `start` of the timeline. Its beats and parts are in the
@@ -19,7 +20,11 @@ start: number,
 /**
  * where in the file it begins
  */
-from: number, length: number, grid: BeatGrid, 
+from: number, length: number, 
+/**
+ * the outputs each of the file's channels is heard on (None: as usual, `SoundOutputs::usual`)
+ */
+outputs?: Array<Array<SoundOutputId>>, grid: BeatGrid, 
 /**
  * intro, verse, drop, …, by time
  */

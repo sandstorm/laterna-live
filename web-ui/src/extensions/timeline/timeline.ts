@@ -18,6 +18,11 @@ export const timeline: Extension = {
     const { show, window, controls, subscriptions } = context;
     const editor = new Editor(show, {
       fetchContent: (scene) => getJson<TimelineContent>(`/api/timeline?scene=${encodeURIComponent(scene)}`),
+      fetchPeaks: async (scene, file) => {
+        const response = await fetch(`/api/song/peaks?scene=${encodeURIComponent(scene)}&file=${encodeURIComponent(file)}`);
+        if (!response.ok) throw new Error(`${file}: no waveform`);
+        return new Uint8Array(await response.arrayBuffer());
+      },
       nextFrame: (run) => requestAnimationFrame(run),
       say: (message) => window.showMessage(message),
     });
@@ -29,7 +34,7 @@ export const timeline: Extension = {
     subscriptions.push(
       window.registerScreen({ id: SCREEN, title: "Timelines", hint: "scenes at set times: made and played here", order: 20, element: screen.element }),
       controls.registerSceneExtra((scene) => strip.of(scene)),
-      show.onDidChange(["show", "controls", "live", "timelines"], draw),
+      show.onDidChange(["show", "controls", "live", "timelines", "sound"], draw),
       editor.onDidChange(draw),
       window.onDidChangeScreen(draw),
       everyFrame(() => (window.screen === SCREEN ? screen.tick() : strip.tick())),

@@ -1,8 +1,5 @@
 import type { Clip, Keyframes, Me, Timeline, TrackTarget } from "../../../../generated/index.ts";
-
-/** Clips that overlap by no more than this (seconds) do not: moments are sums, and those are rounded (the show allows a little
- *  more, track.rs). */
-export const ROUNDING = 1e-7;
+import { endOf, ROUNDING } from "./room.ts";
 
 export function sameTarget(a: TrackTarget, b: TrackTarget): boolean {
   return a.me === b.me && (a.dsk ?? null) === (b.dsk ?? null);
@@ -18,10 +15,6 @@ export function trackTargets(mes: readonly Me[], timeline: Timeline | null): Tra
   const known = mes.flatMap((me): TrackTarget[] => [...me.dsks.map((_, dsk) => ({ me: me.name, dsk })), { me: me.name }]);
   const others = (timeline?.tracks ?? []).filter((track) => track.clips.length && !known.some((target) => sameTarget(target, track.target)));
   return [...known, ...others.map((track) => track.target)];
-}
-
-export function endOf(clip: Clip): number {
-  return clip.start + clip.length;
 }
 
 export function clipsOn(timeline: Timeline, target: TrackTarget): Clip[] {
@@ -48,7 +41,7 @@ export function clipAt(timeline: Timeline, target: TrackTarget, time: number): C
 
 /** Where the last clip or song ends. */
 export function endOfAll(timeline: Timeline): number {
-  return Math.max(0, ...allClips(timeline).map(endOf), ...timeline.songs.map((song) => song.start + song.length));
+  return Math.max(0, ...[...allClips(timeline), ...timeline.songs].map(endOf));
 }
 
 /** Whether the show would take the timeline: each clip right in itself, none reaching into the next one (clip.rs, track.rs). */

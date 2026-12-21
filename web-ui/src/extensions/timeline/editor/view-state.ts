@@ -13,6 +13,8 @@ export interface View {
   readonly scene: string | null;
   /** The number of the selected clip. */
   readonly clip: number | null;
+  /** The number of the selected song: a clip or a song is selected, not both. */
+  readonly song: number | null;
   readonly keyframe: SelectedKeyframe | null;
   /** The selected clip's keyframes are open as lanes under its track. */
   readonly showsLanes: boolean;
@@ -26,7 +28,7 @@ const KEPT = "cn-timeline";
 
 export class ViewState {
   readonly #changed = new EventEmitter<void>();
-  #now: View = { scene: kept(KEPT), clip: null, keyframe: null, showsLanes: false, pixelsPerSecond: 20, snaps: true };
+  #now: View = { scene: kept(KEPT), clip: null, song: null, keyframe: null, showsLanes: false, pixelsPerSecond: 20, snaps: true };
 
   readonly onDidChange = this.#changed.event;
 
@@ -44,11 +46,15 @@ export class ViewState {
   /** Opens the timeline of `scene`; `forGood`: also the next time the page is opened. */
   open(scene: string | null, forGood: boolean): void {
     if (forGood) keep(KEPT, scene);
-    if (scene !== this.#now.scene) this.change({ scene, clip: null, keyframe: null });
+    if (scene !== this.#now.scene) this.change({ scene, clip: null, song: null, keyframe: null });
   }
 
-  /** Selects the clip `id` (null: none). */
+  /** Selects the clip `id` (null: nothing is selected). */
   select(id: number | null): void {
-    if (id !== this.#now.clip || this.#now.keyframe) this.change({ clip: id, keyframe: null });
+    this.change({ clip: id, song: null, keyframe: null });
+  }
+
+  selectSong(id: number): void {
+    this.change({ clip: null, song: id, keyframe: null });
   }
 }

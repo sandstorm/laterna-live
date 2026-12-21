@@ -1,15 +1,13 @@
 import type { Clip, Timeline, Track, TrackTarget } from "../../../../generated/index.ts";
-import { allClips, endOf, findClip, ROUNDING, sameTarget } from "./tracks.ts";
-
-/** What is left of a clip and shorter than this (seconds) goes with the rest. */
-const NOTHING = 0.001;
+import { endOf, freeId, makingRoom, NOTHING, type Cut } from "./room.ts";
+import { allClips, findClip, sameTarget } from "./tracks.ts";
 
 /** The timeline with `clip` on `target`, new or in place of the one with its number. The clips there make room: they are
  *  trimmed, split, or gone. (The show only checks: what it is sent has to be finished.) */
 export function withClip(timeline: Timeline, target: TrackTarget, clip: Clip): Timeline {
   const rest = withoutClip(timeline, clip.id);
   const taken = new Set([...allClips(timeline).map((other) => other.id), clip.id]);
-  return withTrack(rest, target, (clips) => [...clips.flatMap((other) => besides(other, clip, taken)), clip]);
+  return withTrack(rest, target, (clips) => makingRoom(clips, clip, CUT, taken));
 }
 
 export function withoutClip(timeline: Timeline, id: number): Timeline {
@@ -45,27 +43,10 @@ export function endingAt(clip: Clip, end: number): Clip {
   return { ...clip, length, fade: Math.min(clip.fade, length) };
 }
 
+const CUT: Cut<Clip> = { startingAt, endingAt };
+
 /** A number for a new clip that no other one has; `like`: always the same one for the same clip and timeline (a clip split
  *  again and again while another is dragged over it must not become a new one each time: the show would load it again). */
 export function freshId(timeline: Timeline, like?: number): number {
   return freeId(new Set(allClips(timeline).map((clip) => clip.id)), like);
-}
-
-function freeId(taken: ReadonlySet<number>, like?: number): number {
-  let id = like === undefined ? Math.floor(Math.random() * 0xffffffff) : (Math.imul(like, 2654435761) + 1) >>> 0;
-  while (taken.has(id)) id = (id + 1) >>> 0;
-  return id;
-}
-
-/** What is left of `clip` when `placed` is put on its track: all, one end, both (the second is a clip of its own), or nothing.
- *  `taken`: the numbers in use, those given here too. */
-function besides(clip: Clip, placed: Clip, taken: Set<number>): Clip[] {
-  if (endOf(clip) <= placed.start + ROUNDING || clip.start >= endOf(placed) - ROUNDING) return [clip];
-  const before = placed.start - clip.start > NOTHING ? [endingAt(clip, placed.start)] : [];
-  if (endOf(clip) - endOf(placed) <= NOTHING) return before;
-  const after = startingAt(clip, endOf(placed));
-  if (!before.length) return [after];
-  const id = freeId(taken, clip.id);
-  taken.add(id);
-  return [...before, { ...after, id }];
 }

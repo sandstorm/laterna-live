@@ -52,6 +52,12 @@ export class TrackPane {
     return clientX >= left && clientX <= right;
   }
 
+  /** Whether the pointer is over the tracks, whichever. */
+  isOverTracks(event: MouseEvent): boolean {
+    const { top, bottom } = this.scroller.getBoundingClientRect();
+    return this.isOver(event) && event.clientY >= top && event.clientY <= bottom;
+  }
+
   /** The edge at `time` that attracts what is dragged (null: none). */
   showLine(time: number | null): void {
     this.#line.hidden = time === null;

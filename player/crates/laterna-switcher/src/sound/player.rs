@@ -1,0 +1,163 @@
+//! `Player`: keeps the sound device open and its queue filled with what the playing timelines have at the moment it is
+//! heard. A device that is not there, or goes, is opened again every two seconds; the show goes on without it.
+
+use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use laterna_base_media::audio::{Speaker, Speakers};
+use laterna_core::api::command::SceneId;
+use laterna_core::show::state::{SoundOutput, SoundOutputs};
+use laterna_core::show::timeline::Song;
+
+use crate::show::timelines::{LiveTimeline, Transport};
+use crate::show::Show;
+use super::playback::{Playback, SongRun, Wanted};
+use super::show_time::ShowTime;
+use super::voice::Gains;
+
+/// Seconds of sound that wait in the device's queue: what a busy computer may be late by.
+const QUEUED: f64 = 0.06;
+/// How often the queue is filled.
+const EVERY: Duration = Duration::from_millis(5);
+/// Between two tries to open a device.
+const RETRY: Duration = Duration::from_secs(2);
+
+pub(super) struct Player {
+    show: Show,
+    speakers: Arc<dyn Speakers>,
+    epoch: Instant,
+    open: Option<Open>,
+    /// why the device did not open, and when that was
+    failed: Option<(DeviceNeed, String, Instant)>,
+}
+
+/// The device the outputs name, and how many of its channels they use.
+#[derive(Clone, PartialEq, Debug)]
+struct DeviceNeed {
+    device: String,
+    channels: usize,
+}
+
+struct Open {
+    need: DeviceNeed,
+    speaker: Box<dyn Speaker>,
+    playback: Playback,
+}
+
+impl DeviceNeed {
+    /// All sound goes to one device: the first output's.
+    fn of(outputs: &SoundOutputs) -> Option<DeviceNeed> {
+        let device = outputs.outputs.first()?.device.clone();
+        let channels = outputs.outputs.iter().filter(|output| output.device == device).map(|output| output.channel as usize).max()?;
+        Some(DeviceNeed { device, channels })
+    }
+}
+
+impl Player {
+    pub(super) fn new(show: Show, speakers: Arc<dyn Speakers>) -> Player {
+        Player { show, speakers, epoch: Instant::now(), open: None, failed: None }
+    }
+
+    pub(super) fn run(mut self, stop: &AtomicBool) {
+        let mut time = ShowTime::new(self.epoch);
+        while !stop.load(Ordering::Relaxed) {
+            if let Some((tick, at)) = self.show.timelines.last_tick() {
+                let now = Instant::now();
+                self.step(time.at(now, tick, at), now);
+            }
+            std::thread::sleep(EVERY);
+        }
+    }
+
+    /// The show clock is at `show_now` seconds.
+    fn step(&mut self, show_now: f64, now: Instant) {
+        let outputs = self.show.state.read(|state| state.sound());
+        let timelines = self.show.timelines.all();
+        // (no song, no device: another program may want it)
+        let songs = timelines.values().any(|live| !live.timeline.songs.is_empty());
+        self.keep_open(DeviceNeed::of(&outputs).filter(|_| songs), now);
+        if let Some(open) = &mut self.open {
+            while open.speaker.queued() < QUEUED {
+                let heard_at = show_now + open.speaker.ahead() - outputs.delay / 1000.0;
+                let wanted = wanted(&self.show, &timelines, &outputs, open, heard_at);
+                let block = open.playback.render(wanted);
+                open.speaker.write(&block);
+            }
+        }
+        let warnings = if songs { self.warnings(&outputs) } else { vec![] };
+        self.show.sound.set(self.open.as_ref().map(|open| open.speaker.what()), warnings);
+    }
+
+    /// The device `need` is open, if it can be.
+    fn keep_open(&mut self, need: Option<DeviceNeed>, now: Instant) {
+        if self.open.as_ref().is_some_and(|open| Some(&open.need) != need.as_ref() || open.speaker.failed()) {
+            self.open = None;
+        }
+        let Some(need) = need.filter(|_| self.open.is_none()) else { return };
+        if self.failed.as_ref().is_some_and(|(failed, _, at)| *failed == need && now.saturating_duration_since(*at) < RETRY) {
+            return;
+        }
+        match self.speakers.open(&need.device, need.channels) {
+            Ok(speaker) => {
+                let playback = Playback::new(speaker.rate(), speaker.channels());
+                (self.open, self.failed) = (Some(Open { need, speaker, playback }), None);
+            }
+            Err(e) => self.failed = Some((need, e, now)),
+        }
+    }
+
+    /// What is not heard, and why.
+    fn warnings(&self, outputs: &SoundOutputs) -> Vec<String> {
+        let failed = self.failed.iter().map(|(_, error, _)| format!("no sound: {}", error));
+        let silent = outputs.outputs.iter().filter_map(|output| self.why_silent(output, outputs));
+        failed.chain(silent).collect()
+    }
+
+    fn why_silent(&self, output: &SoundOutput, outputs: &SoundOutputs) -> Option<String> {
+        let device = |name: &str| if name.is_empty() { "the system's output".to_string() } else { name.to_string() };
+        let first = outputs.outputs.first()?;
+        if output.device != first.device {
+            return Some(format!("\"{}\" is silent: all sound goes to one device, that of \"{}\" ({})", output.name, first.name, device(&first.device)));
+        }
+        let channels = self.open.as_ref()?.speaker.channels();
+        (output.channel as usize > channels).then(|| format!("\"{}\" is silent: {} has {} channels, not {}", output.name, device(&output.device), channels, output.channel))
+    }
+}
+
+/// The songs heard in the next block, which begins when the show clock is at `heard_at`.
+fn wanted(show: &Show, timelines: &BTreeMap<SceneId, LiveTimeline>, outputs: &SoundOutputs, open: &Open, heard_at: f64) -> Vec<Wanted> {
+    let block = open.playback.block();
+    let song = |(scene, live): (&SceneId, &LiveTimeline)| {
+        let Transport::Playing { start, from } = live.transport else { return None };
+        let position = heard_at - start;
+        // (one that begins within the block begins there: silence is before its first sample)
+        let sounds = |song: &&Song| song.start.max(from) < position + block && position < song.end();
+        let song = live.timeline.songs.iter().rfind(sounds)?;
+        let sound = show.songs.sound(scene, song)?;
+        let run = SongRun { timeline: scene.clone(), song: song.id, file: song.file.clone(), origin: start + song.start - song.from };
+        let gains = gains(song, sound.channels(), outputs, open);
+        Some(Wanted { run, at: position - song.start + song.from, sound, gains })
+    };
+    timelines.iter().filter_map(song).collect()
+}
+
+/// How loud each of the song's channels is on each of the device's; an output the device does not have is heard nowhere.
+fn gains(song: &Song, song_channels: usize, outputs: &SoundOutputs, open: &Open) -> Gains {
+    let channels = open.speaker.channels();
+    let mut gains = vec![0.0; song_channels * channels];
+    for (channel, ids) in outputs.of(song_channels, song.outputs.as_ref()).iter().enumerate() {
+        for output in ids.iter().filter_map(|id| outputs.find(*id)) {
+            let to = output.channel as usize - 1;
+            if output.device == open.need.device && to < channels {
+                gains[channel * channels + to] += output.gain();
+            }
+        }
+    }
+    gains
+}
+
+#[cfg(test)]
+#[path = "player_tests.rs"]
+mod tests;

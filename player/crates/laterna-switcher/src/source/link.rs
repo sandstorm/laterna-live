@@ -13,7 +13,7 @@ use laterna_source::{Param, ParamValue};
 use parking_lot::{Condvar, Mutex};
 
 use crate::clock::Tick;
-use crate::show::beat::Beat;
+use crate::show::beat::{Beat, Now};
 use super::frame_ring::{FrameRing, RING};
 
 #[derive(Clone, PartialEq, Debug)]
@@ -48,6 +48,8 @@ pub(super) struct SourceState {
     pub(super) held: bool,
     /// the scene's time (a timeline's clip: where the timeline is); None: it goes on with the ticks
     pub(super) scene_time: Option<f64>,
+    /// the beat and the sound at `scene_time` (a timeline's clip under a song); None: the show's beat now
+    pub(super) heard: Option<Now>,
     /// the scene's time starts again at the next frame (a take, a hot cut)
     pub(super) restart_clock: bool,
     pub(super) textures: [GLuint; RING],
@@ -88,6 +90,7 @@ impl SourceState {
             quit: false,
             held,
             scene_time: None,
+            heard: None,
             restart_clock: false,
             textures: [0; RING],
             cap: FrameRateCap::default(),

@@ -14,6 +14,13 @@
   display: none;
 }
 
+/* the sound files, then the scenes */
+.timelines__library {
+  flex: none;
+  display: flex;
+  gap: 14px;
+}
+
 .timelines__error {
   flex: none;
   color: #ff6a60;

@@ -25,7 +25,7 @@ export const alarms: Extension = {
       if (!lines.length && panel.isConnected) window.closeFlyout();
       morphChildren(panel, [html`<div>${lines.map((line) => html`<div class="alarm-panel__line">${line}</div>`)}</div>`, ...remedies(show, retry)]);
     };
-    subscriptions.push(window.addTo("topbar", button, 90), show.onDidChange(["show", "live"], draw));
+    subscriptions.push(window.addTo("topbar", button, 90), show.onDidChange(["show", "live", "sound"], draw));
     draw();
   },
 };

@@ -41,6 +41,9 @@ impl TimelineStore for MemoryTimelines {
         self.save(file, &Timeline::default());
         Ok(())
     }
+    fn songs(&self, _file: &Path) -> Vec<PathBuf> {
+        vec![]
+    }
     fn save(&self, file: &Path, timeline: &Timeline) {
         self.saved.lock().insert(file.to_path_buf(), timeline.clone());
     }

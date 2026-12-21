@@ -25,7 +25,8 @@
 /* the scenes to drag into a track */
 
 .scene-library {
-  flex: none;
+  flex: 1;
+  min-width: 0;
   display: flex;
   gap: 6px;
   overflow-x: auto;

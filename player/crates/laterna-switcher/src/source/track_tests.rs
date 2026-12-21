@@ -164,7 +164,7 @@ fn the_next_clip_starts_at_its_own_zero() {
     assert_eq!(times(), [0.0], "the next one waits at its first frame");
     // (the show clock takes in the wait)
     seen.frame();
-    seen.set(&timeline, Transport::Playing { start: seen.clock.seconds() - 4.8 });
+    seen.set(&timeline, Transport::play(4.8, seen.clock.seconds(), 0.0));
     for _ in 0..30 {
         seen.frame();
     }
@@ -192,10 +192,29 @@ fn a_scene_stands_and_moves_with_the_timeline() {
     assert!(at(9.0).is_empty(), "it stands");
     assert_eq!(at(17.5), [12.5]);
     assert_eq!(at(6.0), [1.0], "back again");
-    seen.set(&timeline, Transport::Playing { start: seen.clock.seconds() - 6.0 });
+    seen.set(&timeline, Transport::play(6.0, seen.clock.seconds(), 0.0));
     for _ in 0..10 {
         seen.frame();
     }
     let times = times();
     assert!(times.len() > 3 && times[0] >= 1.0 && times[0] < 1.2 && times.is_sorted(), "{:?}", times);
+}
+
+/// Under a song a clip follows its beat, not the show's: the same at the same place, playing or not, sought back and forth.
+#[test]
+fn clips_follow_the_songs_beat() {
+    let _gl = gl::TEST_LOCK.lock();
+    let mut seen = Seen::new(None);
+    let up = json!({"level": {"mode": "beat", "curve": "up", "beats": 4, "from": 0, "to": 1}});
+    let clips = timeline(None, json!([{"id": 1, "start": 0, "length": 60, "scene": "video/03-glow", "preset": 1}]));
+    let song = json!([{"do": "setPreset", "scene": "video/03-glow", "slot": 1, "preset": {"values": {}, "animations": up}},
+        {"do": "putSong", "song": {"id": 1, "file": "a.wav", "start": 10, "length": 20, "grid": {"bpm": 60, "first": 2}}}]);
+    let timeline = clips.edited(serde_json::from_value(song).unwrap()).unwrap();
+    // the first bar at 12 s, four beats of a second each
+    for (at, red) in [(14.0, 128), (13.0, 64), (19.0, 191), (14.0, 128)] {
+        seen.set(&timeline, Transport::Stopped(at));
+        seen.until(&format!("at {} s", at), [red, 255]);
+    }
+    seen.set(&timeline, Transport::Stopped(40.0));
+    seen.until("no song, and the show has no tempo yet", [0, 255]);
 }

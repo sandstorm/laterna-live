@@ -125,7 +125,7 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
     easings, Timer);
   - `base`: `-base-gl` (EGL + GLES3 by dlopen, `OffscreenGlContext`, share groups, GL turns, `RenderTarget`, `pack`),
     `-base-media` (image, png, pixelfont, audio input, video with feature `video`: FFmpeg via ffmpeg-next, planes
-    to a YUV shader, GPU decoding live; `audio/`: spec, sink, input, device (cpal), registry; `video/`: reader, decode_thread,
+    to a YUV shader, GPU decoding live; `audio/`: spec, sink, input, device (cpal), registry, `sound_file` (symphonia), `speaker` (sound out); `video/`: reader, decode_thread,
     `hw/` (macos, linux), `gl/` (upload, bind, convert), `picture/`);
   - `source`: `laterna-source` (the `Source` trait, `Param` and its values `ParamValue`, `Env`: live or a render and the seed, handed to a source when it loads), `-source-cables` (cables.gl in Rust: engine, ops,
     shaders), `-source-isf`, `-source-shadertoy` (on -source-isf);
@@ -146,7 +146,7 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
     an ME, its frame rate, its output window), `show_clock` (`ShowClock`), `timelines` (`Timelines`: the valid version of each, its position on the show clock, locked while on program), `linked` (a timeline of several MEs is cued and taken on all of them), `operator` (`OperatorSettings`); `commands`,
     `outputs`, `mes`, `publish`; `routing`, `setup/` (the DeckLink wizard's run), `measure/` (`run`, `table`), `watchdog` (`Watchdog`: the
     loop's rounds, the main thread's frames, `WatchdogThread`)), `show/`
-    (`Show`: catalog, state, sources, costs, `controls/`, `beat/`, `timelines`: `LiveTimelines`, what the tracks read in every frame), `clock` (the show clock), `source/` (a scene on
+    (`Show`: catalog, state, sources, costs, `controls/`, `beat/`, `timelines`: `LiveTimelines`, what the tracks read in every frame; `songs/`: the sound files read on a thread, their waveforms, beat and levels by position), `sound/` (songs to the sound device on a thread of its own: `player`, `playback`, `voice`, `drift`: follows the show clock; devices behind `Speakers`, a fake one in the tests), `clock` (the show clock), `source/` (a scene on
     its own thread: `SourceThread`, `renderer`, `frame_ring`, `registry`; `track`: a timeline's track as a `Source`, each clip a `SourceThread` of its own that live values do not reach), `me/` (one thread per ME: `frame_loop`,
     pacing, program, transition, loading, act, `dsks` + `dsk_state`, `timeline_keys` (a timeline on program takes the DSKs it has tracks for), feeds, compose, `multiview_tiles` (the program and
     preview tiles the multiview reads), `outputs/` (`me_outputs`, `present`, `reroute`: a new routing, `retry` + `reopen`:
@@ -164,7 +164,7 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
     the page sends laterna-core's `Command`s as JSON (`messages/`: only the routing request, the replies and `ServerMessage`), `Snapshot` to `ui_state/` (`parts`: only what changed is sent, controls per changed scene), their TypeScript generated into `web-ui/src/generated/` by ts-rs
     (`typescript.rs`); `server` (the HTTP threads), `routes`, `web` (`Web`: what every request works with), `ask`
     (requests that wait for their answer), `socket` (the page's WebSocket), `pin`, `address`, `http`, `ui_files` (the
-    compiled-in page and its bundle), `app` (manifest, icon), `images` (image choices and uploads), `show_folder` (`ShowFolder`: what the server asks the binary about the disk), `pairing` (the QR code)), `-control-apc` (the APC Mini MK2: `device`, `layout/`, `pickup`),
+    compiled-in page and its bundle), `app` (manifest, icon), `images` (image choices and uploads), `songs` (sound files into a timeline's folder), `show_folder` (`ShowFolder`: what the server asks the binary about the disk), `pairing` (the QR code)), `-control-apc` (the APC Mini MK2: `device`, `layout/`, `pickup`),
     `-control-editor` (the cables editor's file backend; the binary hands it the native op list).
   In `player/src` (wiring and the main thread, nothing that decides what the show does): `main.rs` (the modules and
   `main`), `cli.rs` (clap: the show's flags, `measure`, `devices`), `run_switcher.rs` (the show config from show.json

@@ -6,8 +6,9 @@ import type { MeId } from "./MeId.ts";
 import type { SceneId } from "./SceneId.ts";
 import type { SceneLook } from "./SceneLook.ts";
 import type { ShowMode } from "./ShowMode.ts";
+import type { SoundOutputs } from "./SoundOutputs.ts";
 
 /**
  * The show as a whole.
  */
-export type ShowCommand = { "do": "rescan" } | { "do": "newTimeline", group: string, name: string, } | { "do": "setArrangement", arrangement: Arrangement, } | { "do": "setLook", scene: SceneId, look: SceneLook, } | { "do": "select", scene: SceneId | null, } | { "do": "activeMe", me: MeId, } | { "do": "bank", me: MeId, bank: BankId, } | { "do": "setEditorReload", reload: EditorReload, } | { "do": "setMode", mode: ShowMode, };
+export type ShowCommand = { "do": "rescan" } | { "do": "newTimeline", group: string, name: string, } | { "do": "setArrangement", arrangement: Arrangement, } | { "do": "setLook", scene: SceneId, look: SceneLook, } | { "do": "setSoundOutputs", outputs: SoundOutputs, } | { "do": "findSoundDevices" } | { "do": "select", scene: SceneId | null, } | { "do": "activeMe", me: MeId, } | { "do": "bank", me: MeId, bank: BankId, } | { "do": "setEditorReload", reload: EditorReload, } | { "do": "setMode", mode: ShowMode, };

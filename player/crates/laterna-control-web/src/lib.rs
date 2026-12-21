@@ -15,6 +15,7 @@ mod routes;
 mod server;
 mod show_folder;
 mod socket;
+mod songs;
 pub mod typescript;
 mod ui_files;
 pub mod ui_state;

@@ -1,6 +1,6 @@
 import type { UiState } from "../../../generated/index.ts";
 
-/** What is wrong now, in lines; a fade to black and the DeckLink wizard first, the sound input last. */
+/** What is wrong now, in lines; a fade to black and the DeckLink wizard first, the songs' outputs and the sound input last. */
 export function alarmLines(state: UiState): string[] {
   const { mes, beat } = state.live;
   const black = mes[fadedToBlack(state) ?? -1];
@@ -10,6 +10,7 @@ export function alarmLines(state: UiState): string[] {
     ...(black ? [`${black.name} is faded to black (FTB)`] : []),
     ...(state.show.setupOffAir ? ["the DeckLink wizard is running (Routing): the DeckLink outputs are off air until it ends"] : []),
     ...problems,
+    ...state.sound.now.warnings,
     ...(deaf ? [`no sound from “${beat.input}”`] : []),
   ];
 }

@@ -42,6 +42,19 @@ is a frame number at a `FrameRate`; a scene's time in seconds is computed from i
 What fails takes only itself down: a scene's panic stays in its source (its last frame stays on air), an output's
 `OutputError` says retry, reopen or give up while the ME goes on, a crash in an ME's frame costs that frame.
 
+## A timeline's songs
+
+```
+ sound files ─► show::songs (loader thread) ─► samples of the songs played soon ─► sound::player ─► Speaker (a device's queue)
+ beside it         │                                                                   ▲
+                   └─► levels, hits (whole song) ─► Songs::now(position) ─► clips      └ the show clock leads: ± 0.2 % speed
+```
+
+`sound::start(&show, speakers)` reads and plays them until its guard is dropped. A timeline is heard once, on however many MEs
+it is, from Play to Stop: a cut stops nothing. Clips under a song follow its beat, levels and hits at the timeline's position, so
+they look the same every time, also while the position is dragged. All sound goes to one device, with as many channels as its
+outputs name (`SoundOutputs` in the show's state); a missing device or channel is a warning in the snapshot.
+
 ## Input
 
 A `Show` (the catalog, the state through a `Store`, a `SourceLoader`), a `Config` (the MEs, the clock, the frame rate)

@@ -1,7 +1,7 @@
 //! The ports where a show is kept: `Store` for its state between runs (`testing::MemoryStore` keeps it in memory),
 //! `TimelineStore` for its timelines (`testing::MemoryTimelines`), `ConfigStore` for its configuration (MEs, groups, routing, frame rate).
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use laterna_algo_frametime::FrameRate;
 use serde_json::Value;
@@ -27,6 +27,8 @@ pub trait TimelineStore: Send + Sync {
     fn create(&self, file: &Path) -> Result<(), String>;
     /// Keeps `timeline` as `file`. Returns at once, as `Store::save` does.
     fn save(&self, file: &Path, timeline: &Timeline);
+    /// The sound files beside `file`, by name: its songs name one of them.
+    fn songs(&self, file: &Path) -> Vec<PathBuf>;
     /// Returns once everything given to `save` is kept (quitting).
     fn flush(&self) {}
 }

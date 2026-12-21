@@ -25,6 +25,8 @@ impl Desk {
             per_frame,
             beat: show.beat.view(),
             timelines: self.timelines.views(self.clock.clock().seconds()),
+            songs: Arc::new(show.songs.view()),
+            sound: show.sound.view(),
             log: (self.ports.log)(40),
             mode: self.operator.mode,
             editor_reload: self.operator.editor_reload,

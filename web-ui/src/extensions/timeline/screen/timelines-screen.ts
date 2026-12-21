@@ -4,18 +4,24 @@ import type { AppWindow } from "../../../hosts/window/window.ts";
 import { ClipStrip } from "../clip-strip/clip-strip.ts";
 import type { Editor } from "../editor/editor.ts";
 import { SceneLibrary } from "../library/scene-library.ts";
+import { SongLibrary } from "../songs/song-library.ts";
+import { SongStrip } from "../songs/song-strip.ts";
+import { UploadSong } from "../songs/upload-song.ts";
 import { TracksView } from "../tracks/tracks-view.ts";
 import { TimelineList } from "./timeline-list.ts";
 import { Toolbar } from "./toolbar.ts";
 import "./timelines-screen.css";
 
-/** The screen: which timeline is open, what plays it, the scenes, the selected clip's values, the tracks. */
+/** The screen: which timeline is open, what plays it, the sound files and scenes, what is selected, the tracks. */
 export class TimelinesScreen {
   readonly #editor: Editor;
   readonly #list: TimelineList;
   readonly #toolbar: Toolbar;
   readonly #error = html`<div class="timelines__error"></div>`;
-  readonly #library: SceneLibrary;
+  readonly #scenes: SceneLibrary;
+  readonly #songs: SongLibrary;
+  readonly #library: HTMLElement;
+  readonly #songStrip: SongStrip;
   readonly #strip: ClipStrip;
   readonly #tracks: TracksView;
   readonly element: HTMLElement;
@@ -28,11 +34,15 @@ export class TimelinesScreen {
     this.#tracks = new TracksView(editor, window);
     this.#list = new TimelineList(editor, window);
     this.#toolbar = new Toolbar(editor, (factor) => this.#tracks.zoom(factor));
-    this.#library = new SceneLibrary(editor, this.#tracks.dragScene);
+    this.#scenes = new SceneLibrary(editor, this.#tracks.dragScene);
+    const upload = new UploadSong(editor, { say: (message) => window.showMessage(message), changed: () => this.draw() });
+    this.#songs = new SongLibrary(editor, upload, this.#tracks.dragFile);
+    this.#library = html`<div class="timelines__library">${this.#songs.element}${this.#scenes.element}</div>`;
+    this.#songStrip = new SongStrip(editor);
     this.#strip = new ClipStrip(editor, controls);
     controls.onDidRegister(() => this.#strip.forget());
     this.element = html`<div class="timelines">
-      ${this.#list.element}${this.#toolbar.element}${this.#error}${this.#library.element}${this.#strip.element}${this.#tracks.element}
+      ${this.#list.element}${this.#toolbar.element}${this.#error}${this.#library}${this.#strip.element}${this.#songStrip.element}${this.#tracks.element}
     </div>`;
   }
 
@@ -53,12 +63,12 @@ export class TimelinesScreen {
     this.#list.choose();
     session.follow(view.now.scene);
     const isOpen = view.now.scene !== null;
-    for (const { element } of [this.#library, this.#strip, this.#tracks]) element.hidden = !isOpen;
+    for (const element of [this.#library, this.#strip.element, this.#songStrip.element, this.#tracks.element]) element.hidden = !isOpen;
     this.#list.draw();
     this.#toolbar.draw();
     const error = session.state?.error;
     this.#error.textContent = error ? `Its file cannot be read, so it cannot be changed here: ${error}` : "";
-    if (isOpen) for (const part of [this.#library, this.#strip, this.#tracks]) part.draw();
+    if (isOpen) for (const part of [this.#songs, this.#scenes, this.#strip, this.#songStrip, this.#tracks]) part.draw();
   }
 
   /** The time goes on between two states. */

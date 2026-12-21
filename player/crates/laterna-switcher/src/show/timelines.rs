@@ -3,6 +3,7 @@
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
+use std::time::Instant;
 
 use arc_swap::{ArcSwap, ArcSwapOption};
 use laterna_core::api::command::SceneId;
@@ -15,8 +16,9 @@ use crate::clock::{Clock, Tick};
 pub enum Transport {
     /// stands at these seconds
     Stopped(f64),
-    /// plays: its start was at these seconds of the show clock
-    Playing { start: f64 },
+    /// plays: its start was at `start` seconds of the show clock; it began `from` seconds after that, and stands there until
+    /// the clock reaches it
+    Playing { start: f64, from: f64 },
 }
 
 impl Transport {
@@ -24,8 +26,13 @@ impl Transport {
     pub fn position(self, now: f64) -> f64 {
         match self {
             Transport::Stopped(position) => position,
-            Transport::Playing { start } => (now - start).max(0.0),
+            Transport::Playing { start, from } => (now - start).max(from),
         }
+    }
+
+    /// Plays on from `position`, `wait` seconds after `now`.
+    pub fn play(position: f64, now: f64, wait: f64) -> Transport {
+        Transport::Playing { start: now + wait - position, from: position }
     }
 
     pub fn playing(self) -> bool {
@@ -36,7 +43,7 @@ impl Transport {
     pub fn moved(self, position: f64, now: f64) -> Transport {
         match self {
             Transport::Stopped(_) => Transport::Stopped(position),
-            Transport::Playing { .. } => Transport::Playing { start: now - position },
+            Transport::Playing { .. } => Transport::Playing { start: now - position, from: position },
         }
     }
 }
@@ -63,6 +70,16 @@ impl LiveTimelines {
     /// The show clock's last tick.
     pub fn tick(&self) -> Tick {
         self.clock.load().as_ref().map(|clock| clock.tick()).unwrap_or_default()
+    }
+
+    /// The show clock's last tick, and when it came (None: before the switcher started).
+    pub fn last_tick(&self) -> Option<(Tick, Instant)> {
+        self.clock.load().as_ref().map(|clock| clock.last())
+    }
+
+    /// All of them as they are now.
+    pub fn all(&self) -> Arc<BTreeMap<SceneId, LiveTimeline>> {
+        self.timelines.load_full()
     }
 
     pub fn set(&self, timelines: BTreeMap<SceneId, LiveTimeline>) {

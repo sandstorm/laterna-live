@@ -84,7 +84,7 @@ function withoutMissing(parts) {
 
 // src/core/show/show.ts
 function isWhole(parts) {
-  return !!(parts.show && parts.controls && parts.live && parts.timelines && parts.log);
+  return !!(parts.show && parts.controls && parts.live && parts.timelines && parts.sound && parts.log);
 }
 var Show = class {
   #delivery;
@@ -1887,6 +1887,7 @@ function alarmLines(state) {
     ...black ? [`${black.name} is faded to black (FTB)`] : [],
     ...state.show.setupOffAir ? ["the DeckLink wizard is running (Routing): the DeckLink outputs are off air until it ends"] : [],
     ...problems,
+    ...state.sound.now.warnings,
     ...deaf ? [`no sound from “${beat2.input}”`] : []
   ];
 }
@@ -1912,18 +1913,18 @@ var alarms = {
   activate({ show: show2, window: window3, subscriptions }) {
     const count2 = html2`<b class="alarm__count"></b>`;
     const first = html2`<span class="alarm__text"></span>`;
-    const button2 = html2`<button class="alarm opens" hidden onclick=${() => window3.openFlyout(button2, panel)}>${count2}${first}</button>`;
+    const button3 = html2`<button class="alarm opens" hidden onclick=${() => window3.openFlyout(button3, panel)}>${count2}${first}</button>`;
     const panel = html2`<div class="alarm-panel"></div>`;
     const retry = new Retry(window3, () => draw());
     const draw = () => {
       const lines2 = alarmLines(show2.state);
-      button2.hidden = lines2.length === 0;
+      button3.hidden = lines2.length === 0;
       count2.textContent = lines2.length > 1 ? `${lines2.length}` : "";
       first.textContent = lines2[0] ?? "";
       if (!lines2.length && panel.isConnected) window3.closeFlyout();
       morphChildren(panel, [html2`<div>${lines2.map((line) => html2`<div class="alarm-panel__line">${line}</div>`)}</div>`, ...remedies(show2, retry)]);
     };
-    subscriptions.push(window3.addTo("topbar", button2, 90), show2.onDidChange(["show", "live"], draw));
+    subscriptions.push(window3.addTo("topbar", button3, 90), show2.onDidChange(["show", "live", "sound"], draw));
     draw();
   }
 };
@@ -1931,14 +1932,14 @@ function remedies(show2, retry) {
   const black = fadedToBlack(show2.state);
   const rate = wrongRate(show2.state);
   const seconds = secondsToRetry(show2.state);
-  const button2 = (text, hint, act) => html2`<button class="alarm-panel__button" title=${hint} onclick=${act}>${text}</button>`;
-  const retryButton = button2("try now", "an ME's DeckLink outputs restart together: black for about a second", () => void retry.now());
+  const button3 = (text, hint, act) => html2`<button class="alarm-panel__button" title=${hint} onclick=${act}>${text}</button>`;
+  const retryButton = button3("try now", "an ME's DeckLink outputs restart together: black for about a second", () => void retry.now());
   retryButton.disabled = retry.running;
   return [
-    ...black === null ? [] : [button2("fade up", null, () => show2.send({ me: black, do: "fadeToBlack", on: false }))],
+    ...black === null ? [] : [button3("fade up", null, () => show2.send({ me: black, do: "fadeToBlack", on: false }))],
     ...rate === null ? [] : [
-      button2(`display → ${rate.fps} Hz`, "the output display goes black for a moment", () => show2.send({ do: "displayRate", me: rate.me })),
-      button2(`show → ${rate.hz} fps`, 'until the switcher ends; for good: "frameRate" in show.json', () => show2.send({ do: "showRate", me: rate.me }))
+      button3(`display → ${rate.fps} Hz`, "the output display goes black for a moment", () => show2.send({ do: "displayRate", me: rate.me })),
+      button3(`show → ${rate.hz} fps`, 'until the switcher ends; for good: "frameRate" in show.json', () => show2.send({ do: "showRate", me: rate.me }))
     ],
     ...seconds === null ? [] : [html2`<span class="alarm-panel__countdown">${seconds > 0 ? `trying again in ${seconds} s` : "trying again now…"}</span>`, retryButton]
   ];
@@ -2097,11 +2098,11 @@ function nameField(value, usual, save) {
   };
   return html2`<input class="field name-field" type="text" maxlength="60" placeholder=${usual} value=${value} enterkeyhint="done" onkeydown=${leaveOnEnter} onchange=${changed}>`;
 }
-function onPress(button2, act) {
-  button2.addEventListener("pointerdown", (event) => {
+function onPress(button3, act) {
+  button3.addEventListener("pointerdown", (event) => {
     if (event.button === 0) act();
   });
-  button2.addEventListener("click", (event) => {
+  button3.addEventListener("click", (event) => {
     if (event.detail === 0) act();
   });
 }
@@ -2111,17 +2112,17 @@ function holdButton(label, act) {
   const letGo = () => {
     clearTimeout(timer);
     timer = void 0;
-    button2.classList.remove("hold-button--holding");
+    button3.classList.remove("hold-button--holding");
   };
   const hold = () => {
     letGo();
     act.hold();
-    button2.classList.add("hold-button--stored");
-    setTimeout(() => button2.classList.remove("hold-button--stored"), 300);
+    button3.classList.add("hold-button--stored");
+    setTimeout(() => button3.classList.remove("hold-button--stored"), 300);
   };
   const press = (event) => {
     event.preventDefault();
-    button2.classList.add("hold-button--holding");
+    button3.classList.add("hold-button--holding");
     timer = setTimeout(hold, HOLD_MS);
   };
   const release = () => {
@@ -2130,8 +2131,8 @@ function holdButton(label, act) {
     if (tapped) act.tap();
   };
   const noMenu = (event) => event.preventDefault();
-  const button2 = html2`<button class="hold-button" title="tap: recall · hold: store" onpointerdown=${press} onpointerup=${release} onpointerleave=${letGo} onpointercancel=${letGo} oncontextmenu=${noMenu}>${label}</button>`;
-  return button2;
+  const button3 = html2`<button class="hold-button" title="tap: recall · hold: store" onpointerdown=${press} onpointerup=${release} onpointerleave=${letGo} onpointercancel=${letGo} oncontextmenu=${noMenu}>${label}</button>`;
+  return button3;
 }
 
 // src/extensions/animations/model/animation.ts
@@ -2280,17 +2281,17 @@ var animations = {
 function animationButton({ show: show2, window: window3 }, scene, param) {
   const isWide = hasFader(param);
   const still = isWide ? "♩ beat" : "♩";
-  const button2 = html2`<button class=${classes("animation-button opens", isWide && "animation-button--wide")} title="fixed, or follow the beat or the sound"
-    onclick=${() => openEditor({ show: show2, window: window3 }, { scene, param, button: button2 })}>${still}</button>`;
+  const button3 = html2`<button class=${classes("animation-button opens", isWide && "animation-button--wide")} title="fixed, or follow the beat or the sound"
+    onclick=${() => openEditor({ show: show2, window: window3 }, { scene, param, button: button3 })}>${still}</button>`;
   const sync = () => {
     const animation = animationOf(show2, scene, param);
     const text = animation ? animationText(animation) : still;
-    if (button2.textContent !== text) button2.textContent = text;
-    button2.classList.toggle("animation-button--on", !!animation);
+    if (button3.textContent !== text) button3.textContent = text;
+    button3.classList.toggle("animation-button--on", !!animation);
   };
-  return { element: button2, sync };
+  return { element: button3, sync };
 }
-function openEditor({ show: show2, window: window3 }, { scene, param, button: button2 }) {
+function openEditor({ show: show2, window: window3 }, { scene, param, button: button3 }) {
   const editor = new AnimationEditor({
     param,
     animation: animationOf(show2, scene, param),
@@ -2301,7 +2302,7 @@ ${param.name}
 animation`, { scene: scene.id, do: "setAnimation", name: param.name, animation }),
     onDraw: () => flyout?.place()
   });
-  const flyout = window3.openFlyout(button2, editor.element);
+  const flyout = window3.openFlyout(button3, editor.element);
   if (flyout) closeWithScene(show2, scene.id, flyout);
 }
 function closeWithScene(show2, scene, flyout) {
@@ -2333,17 +2334,17 @@ var apc = {
 function rowsOf(me) {
   return [...me.dsks.map((_, k) => `dsk${k + 1}`), "pgm", "pvw"];
 }
-function isDskRow(row2) {
-  return row2.startsWith("dsk");
+function isDskRow(row3) {
+  return row3.startsWith("dsk");
 }
-function dskIndex(row2) {
-  return Number(row2.slice(3)) - 1;
+function dskIndex(row3) {
+  return Number(row3.slice(3)) - 1;
 }
-function rowLabel(row2) {
-  return isDskRow(row2) ? `DSK ${row2.slice(3)}` : row2.toUpperCase();
+function rowLabel(row3) {
+  return isDskRow(row3) ? `DSK ${row3.slice(3)}` : row3.toUpperCase();
 }
-function isVisible(arrangement, me, row2, scene) {
-  const settingRow = row2 === "pgm" ? "pvw" : row2;
+function isVisible(arrangement, me, row3, scene) {
+  const settingRow = row3 === "pgm" ? "pvw" : row3;
   const own = arrangement.buttons[me.name]?.[settingRow]?.[scene.id];
   const forAll = arrangement.buttons["*"]?.[settingRow]?.[scene.id];
   return own ?? forAll ?? isDskRow(settingRow) === (scene.look.role === "key");
@@ -2744,13 +2745,13 @@ function groupsIn(state, bank) {
 function bankName(state, me, n, bank) {
   return state.show.arrangement.banks[me.name]?.names?.[n] || groupsIn(state, bank);
 }
-function setVisible(show2, me, { row: row2, scene, visible }) {
+function setVisible(show2, me, { row: row3, scene, visible }) {
   const { arrangement } = show2.state.show;
   const own = arrangement.banks[me.name];
   const kept2 = { ...own, cols: columnCount(show2.state, me), slots: sceneIdsInBanks(show2.state, me) };
   const banks = own?.slots ? arrangement.banks : { ...arrangement.banks, [me.name]: kept2 };
   const buttons2 = { ...arrangement.buttons[me.name] };
-  for (const each of isDskRow(row2) ? [row2] : ["pvw", "pgm"]) buttons2[each] = { ...buttons2[each], [scene.id]: visible };
+  for (const each of isDskRow(row3) ? [row3] : ["pvw", "pgm"]) buttons2[each] = { ...buttons2[each], [scene.id]: visible };
   saveArrangement(show2, { ...arrangement, banks, buttons: { ...arrangement.buttons, [me.name]: buttons2 } });
 }
 function ownBanks(state, me) {
@@ -2760,7 +2761,7 @@ function ownBanks(state, me) {
 }
 function banksByGroup(state, me, cols) {
   const { arrangement, scenes, groups } = state.show;
-  const hasButton = (i) => rowsOf(me).some((row2) => isVisible(arrangement, me, row2, scenes[i]));
+  const hasButton = (i) => rowsOf(me).some((row3) => isVisible(arrangement, me, row3, scenes[i]));
   const placed3 = groups.flatMap((_, group) => columnsInOrder(state, group)).filter(hasButton);
   return Array.from({ length: BANKS }, (_, k) => placed3.slice(k * cols, (k + 1) * cols));
 }
@@ -2795,10 +2796,10 @@ function withBankName(state, me, n, name) {
 }
 function withReset(state, me) {
   const { arrangement, scenes } = state.show;
-  const shown3 = Object.entries(arrangement.buttons[me.name] ?? {}).map(([row2, ids]) => [row2, Object.fromEntries(Object.entries(ids).filter(([, visible]) => visible))]);
+  const shown3 = Object.entries(arrangement.buttons[me.name] ?? {}).map(([row3, ids]) => [row3, Object.fromEntries(Object.entries(ids).filter(([, visible]) => visible))]);
   const own = Object.fromEntries(shown3);
   const kept2 = { ...arrangement, buttons: { ...arrangement.buttons, [me.name]: own } };
-  const hidden = scenes.filter((scene) => !rowsOf(me).some((row2) => isVisible(kept2, me, row2, scene)));
+  const hidden = scenes.filter((scene) => !rowsOf(me).some((row3) => isVisible(kept2, me, row3, scene)));
   const again = Object.fromEntries(hidden.map((scene) => [scene.id, true]));
   const buttons2 = hidden.length ? { ...own, pvw: { ...own.pvw, ...again }, pgm: { ...own.pgm, ...again } } : own;
   const cols = COLUMN_COUNTS.find((count2) => count2 >= columnCount(state, me) && count2 * BANKS >= scenes.length) ?? COLUMN_COUNTS.at(-1);
@@ -2806,10 +2807,10 @@ function withReset(state, me) {
   return { ...withBanks(state, me, { ...rest, cols }), buttons: { ...arrangement.buttons, [me.name]: buttons2 } };
 }
 function rowsBadge(state, me, scene) {
-  const on = ["pvw", ...rowsOf(me).filter(isDskRow)].filter((row2) => isVisible(state.show.arrangement, me, row2, scene));
+  const on = ["pvw", ...rowsOf(me).filter(isDskRow)].filter((row3) => isVisible(state.show.arrangement, me, row3, scene));
   if (!on.length) return "off";
   if (on.length === 1 && on[0] === "pvw") return "";
-  return on.map((row2) => row2 === "pvw" ? "PGM" : `K${row2.slice(3)}`).join(" ");
+  return on.map((row3) => row3 === "pvw" ? "PGM" : `K${row3.slice(3)}`).join(" ");
 }
 function withBanks({ show: { arrangement } }, me, banks) {
   return { ...arrangement, banks: { ...arrangement.banks, [me.name]: banks } };
@@ -3019,10 +3020,10 @@ var ArrangeView = class {
   }
   /** The rows of the ME a scene can have a button on, to switch them. */
   #rowButtons(me, scene) {
-    return ["pvw", ...rowsOf(me).filter(isDskRow)].map((row2) => {
-      const isOn = isVisible(this.#show.state.show.arrangement, me, row2, scene);
-      const toggle = () => setVisible(this.#show, me, { row: row2, scene, visible: !isOn });
-      return html2`<button class=${classes("arrange__row-button", isOn && "arrange__row-button--on")} onclick=${toggle}>${row2 === "pvw" ? "PGM / PVW" : rowLabel(row2)}</button>`;
+    return ["pvw", ...rowsOf(me).filter(isDskRow)].map((row3) => {
+      const isOn = isVisible(this.#show.state.show.arrangement, me, row3, scene);
+      const toggle = () => setVisible(this.#show, me, { row: row3, scene, visible: !isOn });
+      return html2`<button class=${classes("arrange__row-button", isOn && "arrange__row-button--on")} onclick=${toggle}>${row3 === "pvw" ? "PGM / PVW" : rowLabel(row3)}</button>`;
     });
   }
   /** A bank: a button that shows it, its name, its places. */
@@ -3178,7 +3179,7 @@ var automix = {
   activate({ show: show2, window: window3, actions, subscriptions }) {
     const beats = html2`<small class="side-button__note"></small>`;
     const hint = "another scene by itself, on the beat: how often, and with CUT or AUTO (key D)";
-    const button2 = html2`<button class="side-button opens" title=${hint} onclick=${() => actions.run("automix.open")}>AUTOMIX${beats}</button>`;
+    const button3 = html2`<button class="side-button opens" title=${hint} onclick=${() => actions.run("automix.open")}>AUTOMIX${beats}</button>`;
     const panel = html2`<div></div>`;
     const lastTakes = new LastTakes();
     let drawnFrom;
@@ -3187,14 +3188,14 @@ var automix = {
       lastTakes.remember(name, now);
       if (drawnFrom !== void 0 && sameJson(drawnFrom, now)) return;
       drawnFrom = now;
-      button2.classList.toggle("side-button--on", now !== null);
+      button3.classList.toggle("side-button--on", now !== null);
       beats.textContent = now ? `${beatsOf(now.gap)} beats` : "off";
       morphChildren(panel, settings(show2, lastTakes));
     };
     subscriptions.push(
-      window3.addTo("side", button2, 30),
+      window3.addTo("side", button3, 30),
       show2.onDidChange(["show", "live"], draw),
-      actions.register("automix.open", () => window3.openFlyout(button2, panel)),
+      actions.register("automix.open", () => window3.openFlyout(button3, panel)),
       actions.registerKey({ key: "d", action: "automix.open", when: () => window3.takesShowKeys })
     );
     draw();
@@ -3210,7 +3211,7 @@ function settings(show2, lastTakes) {
     const running = show2.activeMe.automix;
     if (running && take) run({ ...running, take });
   });
-  for (const button2 of takes.querySelectorAll("button")) button2.disabled = !now;
+  for (const button3 of takes.querySelectorAll("button")) button3.disabled = !now;
   return fragment`
     <h4>Another scene by itself, every … beats</h4>${segmented(gaps, chosen, (gap) => run(lastTakes.withGap(show2.activeMe.name, gap ?? null)))}
     <h4>Taken with</h4>${takes}
@@ -3406,14 +3407,14 @@ function tempoRow(send) {
   };
   const bpm = html2`<input class="beat-panel__bpm" type="number" min="20" max="400" step="any" inputmode="decimal"
     title="the tempo, beats a minute (a typed one turns auto off)" onchange=${typed}>`;
-  const button2 = (text, hint, command) => html2`<button class="beat-panel__tempo-button" title=${hint} onclick=${() => send(command())}>${text}</button>`;
+  const button3 = (text, hint, command) => html2`<button class="beat-panel__tempo-button" title=${hint} onclick=${() => send(command())}>${text}</button>`;
   let follows = false;
-  const auto = button2("auto", "the tempo follows the sound", () => ({ do: "autoTempo", on: !follows }));
+  const auto = button3("auto", "the tempo follows the sound", () => ({ do: "autoTempo", on: !follows }));
   const element = html2`<div class="beat-panel__tempo">
     ${bpm}
-    ${button2("÷2", "half the tempo", () => ({ do: "scale", scale: "half" }))}
-    ${button2("×2", "twice the tempo", () => ({ do: "scale", scale: "double" }))}
-    ${button2("1 = now", "now is the one (beat 1)", () => ({ do: "resync" }))}
+    ${button3("÷2", "half the tempo", () => ({ do: "scale", scale: "half" }))}
+    ${button3("×2", "twice the tempo", () => ({ do: "scale", scale: "double" }))}
+    ${button3("1 = now", "now is the one (beat 1)", () => ({ do: "resync" }))}
     ${auto}
   </div>`;
   const show2 = (beat2) => {
@@ -3473,26 +3474,26 @@ var BeatClock = class {
 var beat = {
   id: "beat",
   activate({ show: show2, window: window3, subscriptions }) {
-    const button2 = beatButton();
+    const button3 = beatButton();
     const panel = new BeatPanel((command) => show2.send(command));
     const drawPanel = () => {
       if (panel.element.isConnected) panel.show(show2.state.live.beat);
     };
     const open2 = () => {
-      const flyout = window3.openFlyout(button2.element, panel.element);
+      const flyout = window3.openFlyout(button3.element, panel.element);
       if (!flyout) return;
       show2.send({ do: "findInputs" });
       drawPanel();
       flyout.place();
     };
-    button2.element.onclick = open2;
+    button3.element.onclick = open2;
     const tap = html2`<button class="side-button" title="tap along: sets the tempo (from 4 taps on it turns auto off)">TAP</button>`;
     onPress(tap, () => show2.send({ do: "tap" }));
     const draw = () => {
-      button2.show(show2.state.live.beat);
+      button3.show(show2.state.live.beat);
       drawPanel();
     };
-    subscriptions.push(window3.addTo("topbar", button2.element, 20), window3.addTo("side", tap, 20), show2.onDidChange(["live"], draw), button2);
+    subscriptions.push(window3.addTo("topbar", button3.element, 20), window3.addTo("side", tap, 20), show2.onDidChange(["live"], draw), button3);
     draw();
   }
 };
@@ -3602,11 +3603,11 @@ var brightness = {
       value.textContent = `${Math.round(level * 100)}%`;
       element.classList.toggle("brightness--dimmed", level < 0.995);
     };
-    const dragged = (level) => {
+    const dragged2 = (level) => {
       write2(level);
       send(level);
     };
-    const fader = new Fader({ min: 0, max: 1, value: show2.activeMe.brightness, onValue: dragged });
+    const fader = new Fader({ min: 0, max: 1, value: show2.activeMe.brightness, onValue: dragged2 });
     const element = html2`<div class="control control--vertical brightness" title="dims everything this ME sends out (not the multiview)">
       <b class="control__name">bright</b>${value}${fader.element}${fader.number}
     </div>`;
@@ -3784,7 +3785,7 @@ var ColorPicker = class {
     this.#bright.disabled = this.#hex.disabled = isMoved;
     this.#moved.textContent = isMoved ? movedNote ?? "" : "";
     this.#note.textContent = harmony?.note?.() ?? "";
-    this.#harmonies.forEach((button2, k) => button2.classList.toggle("segmented__button--chosen", HARMONIES[k][0] === harmony?.now()));
+    this.#harmonies.forEach((button3, k) => button3.classList.toggle("segmented__button--chosen", HARMONIES[k][0] === harmony?.now()));
     if (this.#held) return;
     const color = this.#colorOf(this.#param);
     this.#now = hsvAfter(this.#now, color);
@@ -3933,7 +3934,7 @@ var BankScroller = class {
     return Math.min(this.#element.children.length - 1, Math.max(0, at));
   }
   #light(bank) {
-    this.#head.querySelectorAll(".bank-button").forEach((button2, k) => button2.classList.toggle("bank-button--shown", k === bank));
+    this.#head.querySelectorAll(".bank-button").forEach((button3, k) => button3.classList.toggle("bank-button--shown", k === bank));
   }
   #onTouch(event) {
     this.#touched = event.touches.length > 0;
@@ -3974,20 +3975,20 @@ var BankScroller = class {
 };
 
 // src/extensions/grid/scene-button.ts
-function sceneButton(show2, { scene, row: row2 }) {
+function sceneButton(show2, { scene, row: row3 }) {
   const name = nameOf(show2.state, scene.id);
-  const picture = row2 === "pvw" ? scene.thumbnail : null;
+  const picture = row3 === "pvw" ? scene.thumbnail : null;
   const press = () => {
-    if (isDskRow(row2)) show2.send(armed(show2, dskIndex(row2), scene.id));
-    else show2.sendToMe({ do: row2 === "pgm" ? "program" : "cue", scene: scene.id });
+    if (isDskRow(row3)) show2.send(armed(show2, dskIndex(row3), scene.id));
+    else show2.sendToMe({ do: row3 === "pgm" ? "program" : "cue", scene: scene.id });
     selectPressed(show2, scene.id);
   };
-  const look = isDskRow(row2) ? "key" : row2;
+  const look = isDskRow(row3) ? "key" : row3;
   return html2`<button class=${classes("scene-button", `scene-button--${look}`, picture && "scene-button--picture")} style=${picture ? `background-image: url("${picture}");` : null}
-      title=${name} data-id=${scene.id} data-row=${row2} onclick=${press}>
+      title=${name} data-id=${scene.id} data-row=${row3} onclick=${press}>
     ${topLine(scene)}
-    ${row2 !== "pgm" ? html2`<span class="scene-button__name">${name}</span>` : null}
-    ${isDskRow(row2) ? halves(show2, scene, dskIndex(row2)) : null}
+    ${row3 !== "pgm" ? html2`<span class="scene-button__name">${name}</span>` : null}
+    ${isDskRow(row3) ? halves(show2, scene, dskIndex(row3)) : null}
   </button>`;
 }
 function selButton(show2, scene) {
@@ -4068,21 +4069,21 @@ var GridView = class {
   #cells(me, bank) {
     const { arrangement, scenes } = this.#show.state.show;
     const cells = bank.map((i) => i === null ? html2`<div></div>` : selButton(this.#show, scenes[i]));
-    for (const row2 of lines(me)) {
+    for (const row3 of lines(me)) {
       for (const i of bank) {
-        if (row2 === null) cells.push(html2`<div></div>`);
-        else if (i === null || !isVisible(arrangement, me, row2, scenes[i])) cells.push(html2`<div class="grid__cell"><div class="grid__empty"></div></div>`);
-        else cells.push(html2`<div class="grid__cell">${sceneButton(this.#show, { scene: scenes[i], row: row2 })}</div>`);
+        if (row3 === null) cells.push(html2`<div></div>`);
+        else if (i === null || !isVisible(arrangement, me, row3, scenes[i])) cells.push(html2`<div class="grid__cell"><div class="grid__empty"></div></div>`);
+        else cells.push(html2`<div class="grid__cell">${sceneButton(this.#show, { scene: scenes[i], row: row3 })}</div>`);
       }
     }
     return cells;
   }
 };
 function lines(me) {
-  return rowsOf(me).flatMap((row2) => row2 === "pgm" && me.dsks.length ? [null, row2] : [row2]);
+  return rowsOf(me).flatMap((row3) => row3 === "pgm" && me.dsks.length ? [null, row3] : [row3]);
 }
 function labels(me) {
-  const rows = lines(me).map((row2) => row2 === null ? html2`<div></div>` : html2`<div class="grid__label" data-stretches>${rowLabel(row2)}</div>`);
+  const rows = lines(me).map((row3) => row3 === null ? html2`<div></div>` : html2`<div class="grid__label" data-stretches>${rowLabel(row3)}</div>`);
   return [html2`<div class="grid__label">BANK</div>`, html2`<div class="grid__rule"></div>`, html2`<div class="grid__label grid__label--sel">SEL</div>`, ...rows];
 }
 
@@ -4110,42 +4111,42 @@ function frameMs(cost) {
 // src/extensions/grid/tally.ts
 function showTally(grid2, show2) {
   const me = show2.activeMe;
-  for (const button2 of grid2.querySelectorAll(".sel-button")) showSel(button2, show2, me);
-  for (const button2 of grid2.querySelectorAll(".scene-button")) {
-    const { id, row: row2 } = button2.dataset;
-    if (row2 === "pgm") button2.classList.toggle("scene-button--on", id === me.program?.scene);
-    else if (row2 === "pvw") {
-      button2.classList.toggle("scene-button--on", id === me.preview?.scene);
-      button2.classList.toggle("scene-button--mixing", me.transitionPosition != null);
-    } else showDsk(button2, me, dskIndex(row2));
+  for (const button3 of grid2.querySelectorAll(".sel-button")) showSel(button3, show2, me);
+  for (const button3 of grid2.querySelectorAll(".scene-button")) {
+    const { id, row: row3 } = button3.dataset;
+    if (row3 === "pgm") button3.classList.toggle("scene-button--on", id === me.program?.scene);
+    else if (row3 === "pvw") {
+      button3.classList.toggle("scene-button--on", id === me.preview?.scene);
+      button3.classList.toggle("scene-button--mixing", me.transitionPosition != null);
+    } else showDsk(button3, me, dskIndex(row3));
   }
 }
-function showSel(button2, { state }, me) {
-  const id = button2.dataset.id;
-  button2.classList.toggle("sel-button--on", id === state.show.selected);
+function showSel(button3, { state }, me) {
+  const id = button3.dataset.id;
+  button3.classList.toggle("sel-button--on", id === state.show.selected);
   const cost = costOn(me, state.live.scenes[id]?.cost, sceneById(state, id)?.look.frameRateCap);
-  showCost(button2, cost ?? { share: 0, short: "", inWords: "" });
+  showCost(button3, cost ?? { share: 0, short: "", inWords: "" });
 }
-function showCost(button2, { share, short, inWords: inWords2 }) {
-  const text = button2.querySelector(".sel-button__cost");
-  const bar = button2.querySelector(".sel-button__share");
+function showCost(button3, { share, short, inWords: inWords2 }) {
+  const text = button3.querySelector(".sel-button__cost");
+  const bar = button3.querySelector(".sel-button__share");
   text.textContent = short;
   text.title = inWords2;
   bar.style.setProperty("--share", String(Math.min(1, share)));
   bar.classList.toggle("sel-button__share--warm", share > 0.4 && share <= 0.75);
   bar.classList.toggle("sel-button__share--hot", share > 0.75);
 }
-function showDsk(button2, me, index) {
+function showDsk(button3, me, index) {
   const dsk = me.dsks[index];
-  const current = dsk?.source === button2.dataset.id && (dsk.tie || dsk.onAir || dsk.level > 0);
+  const current = dsk?.source === button3.dataset.id && (dsk.tie || dsk.onAir || dsk.level > 0);
   const onAir = current && dsk.level > 0;
-  button2.classList.toggle("scene-button--on", current);
-  button2.classList.toggle("scene-button--air", onAir);
-  button2.classList.toggle("scene-button--armed", current && dsk.tie);
-  if (current) writeHalves(button2, { armed: dsk.tie, onAir });
+  button3.classList.toggle("scene-button--on", current);
+  button3.classList.toggle("scene-button--air", onAir);
+  button3.classList.toggle("scene-button--armed", current && dsk.tie);
+  if (current) writeHalves(button3, { armed: dsk.tie, onAir });
 }
-function writeHalves(button2, { armed: armed2, onAir }) {
-  const [secondary, primary] = button2.querySelectorAll(".scene-button__half");
+function writeHalves(button3, { armed: armed2, onAir }) {
+  const [secondary, primary] = button3.querySelectorAll(".scene-button__half");
   write(secondary, armed2 ? "✕ disarm" : "off with take", armed2 ? "✕" : "take");
   write(primary, onAir ? "OFF" : "TO PGM", onAir ? "OFF" : "PGM");
 }
@@ -4381,11 +4382,11 @@ function imageControl(param, target, { extras, onError }) {
   const thumbnails = (scene.images ?? []).map((choice2) => ({ choice: choice2, button: thumbnail(scene.id, choice2, () => choose(choice2)) }));
   const show2 = (chosen) => {
     text.textContent = shortName(String(chosen ?? ""));
-    for (const { choice: choice2, button: button2 } of thumbnails) button2.classList.toggle("image-choice--chosen", choice2 === chosen);
+    for (const { choice: choice2, button: button3 } of thumbnails) button3.classList.toggle("image-choice--chosen", choice2 === chosen);
   };
   const element = html2`<div class="control control--wide image-control" data-param=${param.name}>
     <div class="control__head"><b class="control__name">${param.label}</b>${text}${extras}</div>
-    <div class="image-control__choices">${thumbnails.map(({ button: button2 }) => button2)}${uploadButton(choose, onError)}</div>
+    <div class="image-control__choices">${thumbnails.map(({ button: button3 }) => button3)}${uploadButton(choose, onError)}</div>
   </div>`;
   return { element, param, fader: null, sync: () => show2(target.valueOf(param)) };
 }
@@ -5471,9 +5472,9 @@ var MeSettings = class {
   async #save(dialog, mes2) {
     const buttons2 = dialog.querySelectorAll("button");
     this.#error.textContent = "";
-    for (const button2 of buttons2) button2.disabled = true;
+    for (const button3 of buttons2) button3.disabled = true;
     const result = await this.#context.save(mes2);
-    for (const button2 of buttons2) button2.disabled = false;
+    for (const button3 of buttons2) button3.disabled = false;
     if (result === true) dialog.close();
     else if (typeof result === "string") this.#error.textContent = result;
   }
@@ -5802,8 +5803,8 @@ var Wizard = class {
   }
   /** An answer or cancel: the buttons wait for what comes next. */
   #request(request) {
-    this.#waiting = [...this.#dialog.querySelectorAll("button")].filter((button2) => !button2.disabled);
-    for (const button2 of this.#waiting) button2.disabled = true;
+    this.#waiting = [...this.#dialog.querySelectorAll("button")].filter((button3) => !button3.disabled);
+    for (const button3 of this.#waiting) button3.disabled = true;
     void this.#ask(request);
   }
   /** Asks the show (or tells it something) and shows what it says. */
@@ -5822,7 +5823,7 @@ var Wizard = class {
   #showError(text) {
     this.#dialog?.querySelector(".wizard__error")?.remove();
     this.#dialog?.append(html2`<p class="wizard__text wizard__text--warning wizard__error">${text}</p>`);
-    for (const button2 of this.#waiting) button2.disabled = false;
+    for (const button3 of this.#waiting) button3.disabled = false;
     this.#waiting = [];
   }
   #showState(state) {
@@ -6037,11 +6038,11 @@ function frameRate(look) {
 }
 function resolution(look) {
   const scale = look.renderScale;
-  const scaled = (div, dither2) => withField(look, "renderScale", div > 1 ? { div, dither: dither2 } : void 0);
+  const scaled2 = (div, dither2) => withField(look, "renderScale", div > 1 ? { div, dither: dither2 } : void 0);
   const size = {
     title: "resolution",
     hint: "a change reloads the patch",
-    choices: RESOLUTIONS.map(([div, label]) => ({ label, look: scaled(div, scale?.dither ?? false) })),
+    choices: RESOLUTIONS.map(([div, label]) => ({ label, look: scaled2(div, scale?.dither ?? false) })),
     chosen: RESOLUTIONS.findIndex(([div]) => div === (scale?.div ?? 1))
   };
   if (!scale) return [size];
@@ -6049,8 +6050,8 @@ function resolution(look) {
     title: "dither",
     hint: "a fine noise, so soft gradients show no steps",
     choices: [
-      { label: "off", look: scaled(scale.div, false) },
-      { label: "noise", look: scaled(scale.div, true) }
+      { label: "off", look: scaled2(scale.div, false) },
+      { label: "noise", look: scaled2(scale.div, true) }
     ],
     chosen: scale.dither ? 1 : 0
   };
@@ -6087,10 +6088,10 @@ function menu2(show2, scene, { title, hint, choices, chosen }) {
   return html2`<label class="scene-settings__item" title=${hint ?? null}>${title}<select class="scene-settings__menu" onchange=${choose}>${options}</select></label>`;
 }
 function rowButtons(show2, me, scene) {
-  return ["pvw", ...rowsOf(me).filter(isDskRow)].map((row2) => {
-    const visible = isVisible(show2.state.show.arrangement, me, row2, scene);
-    const flip = () => setVisible(show2, me, { row: row2, scene, visible: !visible });
-    return html2`<button class=${classes("scene-settings__row", visible && "scene-settings__row--on")} onclick=${flip}>${row2 === "pvw" ? "PGM / PVW" : rowLabel(row2)}</button>`;
+  return ["pvw", ...rowsOf(me).filter(isDskRow)].map((row3) => {
+    const visible = isVisible(show2.state.show.arrangement, me, row3, scene);
+    const flip = () => setVisible(show2, me, { row: row3, scene, visible: !visible });
+    return html2`<button class=${classes("scene-settings__row", visible && "scene-settings__row--on")} onclick=${flip}>${row3 === "pvw" ? "PGM / PVW" : rowLabel(row3)}</button>`;
   });
 }
 
@@ -6585,17 +6586,17 @@ var ShowSetupView = class {
     const line = (folder, action) => html2`<div class="show-setup__line" id=${`folder-${folder.folder}`}>
       <div><b>${folder.name}</b><div class="show-setup__path">${folder.folder} · ${count(folder.scenes, "scene")}</div></div>${action}
     </div>`;
-    const button2 = (label, act) => html2`<button class="show-setup__button" disabled=${this.#model.isBusy} onclick=${() => void act()}>${label}</button>`;
-    const inShow = groups.map((group) => line(group, configFile && groups.length > 1 ? button2("take out…", () => this.#remove(group)) : null));
+    const button3 = (label, act) => html2`<button class="show-setup__button" disabled=${this.#model.isBusy} onclick=${() => void act()}>${label}</button>`;
+    const inShow = groups.map((group) => line(group, configFile && groups.length > 1 ? button3("take out…", () => this.#remove(group)) : null));
     if (!configFile) return [...inShow, html2`<p class="show-setup__hint">A folder without show.json is a show of one ME: its folders cannot be changed here.</p>`];
     if (!unused.length) return [...inShow, html2`<p class="show-setup__hint">A folder with scenes that is put into the show's folder can be added here.</p>`];
-    const addable = unused.map((folder) => line(folder, button2("add", () => this.#model.editGroups({ do: "add", name: folder.name, folder: folder.folder }))));
+    const addable = unused.map((folder) => line(folder, button3("add", () => this.#model.editGroups({ do: "add", name: folder.name, folder: folder.folder }))));
     return [...inShow, html2`<h4 class="show-setup__subtitle">Not in the show</h4>`, ...addable];
   }
   #shows({ shows: shows2 }) {
-    const button2 = (label, act) => html2`<button class="show-setup__button" disabled=${this.#model.isBusy} onclick=${act}>${label}</button>`;
+    const button3 = (label, act) => html2`<button class="show-setup__button" disabled=${this.#model.isBusy} onclick=${act}>${label}</button>`;
     const line = ({ name, folder }) => html2`<div class="show-setup__line" id=${`show-${folder}`}>
-      <div><b>${name}</b><div class="show-setup__path">${folder}</div></div>${button2("open…", () => void this.#open(folder))}
+      <div><b>${name}</b><div class="show-setup__path">${folder}</div></div>${button3("open…", () => void this.#open(folder))}
     </div>`;
     const openTyped = () => {
       const { value } = this.element.querySelector(".show-setup__folder");
@@ -6605,7 +6606,7 @@ var ShowSetupView = class {
       if (event.key === "Enter") openTyped();
     };
     const field = html2`<div class="show-setup__line" id="typed-show">
-      <input class="field show-setup__folder" placeholder="or its folder: ~/shows/party" aria-label="folder of another show" autocapitalize="off" autocorrect="off" spellcheck="false" onkeydown=${onEnter}>${button2("open…", openTyped)}
+      <input class="field show-setup__folder" placeholder="or its folder: ~/shows/party" aria-label="folder of another show" autocapitalize="off" autocorrect="off" spellcheck="false" onkeydown=${onEnter}>${button3("open…", openTyped)}
     </div>`;
     return [...shows2.map(line), field];
   }
@@ -6654,8 +6655,133 @@ var showSetup = {
   }
 };
 
-// src/extensions/timeline/model/tracks/tracks.ts
+// src/extensions/sound-outputs/model/outputs.ts
+var USUAL_CHANNELS = 8;
+function withNewOutput(settings3) {
+  const { outputs } = settings3;
+  const last = outputs.at(-1);
+  const id = Math.max(0, ...outputs.map((output2) => output2.id)) + 1;
+  const output = { id, name: `Output ${id}`, device: last?.device ?? "", channel: (last?.channel ?? 0) + 1, level: 0 };
+  return { ...settings3, outputs: [...outputs, output] };
+}
+function withoutOutput(settings3, id) {
+  return { ...settings3, outputs: settings3.outputs.filter((output) => output.id !== id) };
+}
+function withOutput(settings3, id, change) {
+  return { ...settings3, outputs: settings3.outputs.map((output) => output.id === id ? { ...output, ...change } : output) };
+}
+function deviceChoices({ devices }, device) {
+  const there = devices.map(({ name, channels }) => ({ value: name, label: `${name} (${channels} channels)` }));
+  const isKnown = device === "" || devices.some(({ name }) => name === device);
+  return [{ value: "", label: "the system's output" }, ...there, ...isKnown ? [] : [{ value: device, label: `${device} (not there)` }]];
+}
+function channelChoices({ devices }, { device, channel }) {
+  const there = devices.find(({ name }) => name === device)?.channels ?? USUAL_CHANNELS;
+  const channels = Array.from({ length: there }, (_, k) => k + 1);
+  return channel > there ? [...channels, channel] : channels;
+}
+
+// src/extensions/sound-outputs/sound-outputs-view.ts
+var LEVELS = { min: -60, max: 12 };
+var SoundOutputsView = class {
+  #content = html2`<div class="sound-outputs__content"></div>`;
+  element = html2`<section class="sound-outputs"><h3 class="sound-outputs__title">Sound of the songs</h3>${this.#content}</section>`;
+  #act;
+  /** As last drawn: what a field changes is changed in this. */
+  #settings = { outputs: [], delay: 0 };
+  constructor(act) {
+    this.#act = act;
+  }
+  draw({ settings: settings3, now }) {
+    this.#settings = settings3;
+    const button3 = (label, act) => html2`<button class="sound-outputs__button" onclick=${act}>${label}</button>`;
+    morphChildren(this.#content, [
+      ...settings3.outputs.map((output) => this.#line(output, now)),
+      html2`<div class="sound-outputs__actions">${button3("+ output", () => this.#act.change(withNewOutput(this.#settings)))}${button3("find devices", () => this.#act.findDevices())}</div>`,
+      this.#delay(settings3.delay),
+      html2`<p class="sound-outputs__hint">${now.open ? `Open now: ${now.open}.` : "No device is open: one is while a timeline has a song."} All outputs have to be on one device for now.</p>`,
+      ...now.warnings.map((warning2) => html2`<p class="sound-outputs__warning">${warning2}</p>`)
+    ]);
+  }
+  #line(output, now) {
+    const { id, name, device, channel, level } = output;
+    const set = (change) => this.#act.change(withOutput(this.#settings, id, change));
+    const chosen = (event) => event.target.value;
+    const slider = numberInput(LEVELS, level, (value) => set({ level: Math.round(value * 2) / 2 }));
+    slider.setAttribute("aria-label", `level of ${name}`);
+    return html2`<div class="sound-outputs__line" id=${`sound-output-${id}`}>
+      ${nameField(name, `Output ${id}`, (typed) => set({ name: typed || `Output ${id}` }))}
+      <select class="sound-outputs__select" aria-label=${`device of ${name}`} onchange=${(event) => set({ device: chosen(event) })}>
+        ${deviceChoices(now, device).map(({ value, label }) => html2`<option value=${value} selected=${value === device}>${label}</option>`)}
+      </select>
+      <select class="sound-outputs__select" aria-label=${`channel of ${name}`} onchange=${(event) => set({ channel: Number(chosen(event)) })}>
+        ${channelChoices(now, output).map((each) => html2`<option value=${each} selected=${each === channel}>channel ${each}</option>`)}
+      </select>
+      <label class="sound-outputs__level">${slider}<span class="sound-outputs__value">${level.toFixed(1)} dB</span></label>
+      <button class="sound-outputs__button" aria-label=${`remove ${name}`} title="songs are not heard here any more" onclick=${() => this.#act.change(withoutOutput(this.#settings, id))}>remove</button>
+    </div>`;
+  }
+  #delay(delay) {
+    const changed = (event) => {
+      const typed = parseFloat(event.target.value);
+      if (Number.isFinite(typed)) this.#act.change({ ...this.#settings, delay: typed });
+    };
+    return html2`<label class="sound-outputs__delay">Delay <input class="field sound-outputs__number" type="number" step="5" min="-500" max="1000" value=${delay} onchange=${changed}> ms
+      <span class="sound-outputs__note">the sound later, when the wall shows the picture late (below 0: earlier)</span></label>`;
+  }
+};
+
+// src/extensions/sound-outputs/sound-outputs.ts
+var soundOutputs = {
+  id: "sound-outputs",
+  activate({ show: show2, window: window3, subscriptions }) {
+    const view = new SoundOutputsView({
+      change: (settings3) => show2.change(SETTINGS, settings3, { do: "setSoundOutputs", outputs: settings3 }),
+      findDevices: () => show2.send({ do: "findSoundDevices" })
+    });
+    const draw = () => {
+      if (window3.screen === SHOW) view.draw(show2.state.sound);
+    };
+    const open2 = () => {
+      if (window3.screen === SHOW) show2.send({ do: "findSoundDevices" });
+      draw();
+    };
+    subscriptions.push(window3.addTo("show", view.element, 15), show2.onDidChange(["sound"], draw), window3.onDidChangeScreen(open2));
+    draw();
+  }
+};
+var SETTINGS = {
+  key: "soundOutputs",
+  of: (state) => state.sound.settings,
+  with: (state, settings3) => ({ ...state, sound: { ...state.sound, settings: settings3 } })
+};
+
+// src/extensions/timeline/model/tracks/room.ts
 var ROUNDING = 1e-7;
+var NOTHING2 = 1e-3;
+function endOf({ start, length }) {
+  return start + length;
+}
+function makingRoom(pieces, placed3, cut, taken) {
+  return [...pieces.flatMap((piece) => besides(piece, placed3, cut, taken)), placed3].sort((a, b) => a.start - b.start);
+}
+function freeId(taken, like) {
+  let id = like === void 0 ? Math.floor(Math.random() * 4294967295) : Math.imul(like, 2654435761) + 1 >>> 0;
+  while (taken.has(id)) id = id + 1 >>> 0;
+  return id;
+}
+function besides(piece, placed3, cut, taken) {
+  if (endOf(piece) <= placed3.start + ROUNDING || piece.start >= endOf(placed3) - ROUNDING) return [piece];
+  const before = placed3.start - piece.start > NOTHING2 ? [cut.endingAt(piece, placed3.start)] : [];
+  if (endOf(piece) - endOf(placed3) <= NOTHING2) return before;
+  const after = cut.startingAt(piece, endOf(placed3));
+  if (!before.length) return [after];
+  const id = freeId(taken, piece.id);
+  taken.add(id);
+  return [...before, { ...after, id }];
+}
+
+// src/extensions/timeline/model/tracks/tracks.ts
 function sameTarget(a, b) {
   return a.me === b.me && (a.dsk ?? null) === (b.dsk ?? null);
 }
@@ -6666,9 +6792,6 @@ function trackTargets(mes2, timeline2) {
   const known = mes2.flatMap((me) => [...me.dsks.map((_, dsk) => ({ me: me.name, dsk })), { me: me.name }]);
   const others2 = (timeline2?.tracks ?? []).filter((track) => track.clips.length && !known.some((target) => sameTarget(target, track.target)));
   return [...known, ...others2.map((track) => track.target)];
-}
-function endOf(clip) {
-  return clip.start + clip.length;
 }
 function clipsOn(timeline2, target) {
   return timeline2.tracks.find((track) => sameTarget(track.target, target))?.clips ?? [];
@@ -6687,7 +6810,7 @@ function clipAt(timeline2, target, time) {
   return clipsOn(timeline2, target).find((clip) => time >= clip.start - ROUNDING && time < endOf(clip) - ROUNDING);
 }
 function endOfAll(timeline2) {
-  return Math.max(0, ...allClips(timeline2).map(endOf), ...timeline2.songs.map((song) => song.start + song.length));
+  return Math.max(0, ...[...allClips(timeline2), ...timeline2.songs].map(endOf));
 }
 function isRight(timeline2) {
   const follows = (clip, before) => !before || endOf(before) - clip.start <= ROUNDING;
@@ -6699,11 +6822,10 @@ function isRightClip(clip) {
 }
 
 // src/extensions/timeline/model/tracks/placing.ts
-var NOTHING2 = 1e-3;
 function withClip(timeline2, target, clip) {
   const rest = withoutClip(timeline2, clip.id);
   const taken = /* @__PURE__ */ new Set([...allClips(timeline2).map((other) => other.id), clip.id]);
-  return withTrack(rest, target, (clips) => [...clips.flatMap((other) => besides(other, clip, taken)), clip]);
+  return withTrack(rest, target, (clips) => makingRoom(clips, clip, CUT, taken));
 }
 function withoutClip(timeline2, id) {
   return { ...timeline2, tracks: timeline2.tracks.map((track) => ({ ...track, clips: track.clips.filter((clip) => clip.id !== id) })) };
@@ -6729,23 +6851,9 @@ function endingAt(clip, end) {
   const length = end - clip.start;
   return { ...clip, length, fade: Math.min(clip.fade, length) };
 }
+var CUT = { startingAt, endingAt };
 function freshId(timeline2, like) {
   return freeId(new Set(allClips(timeline2).map((clip) => clip.id)), like);
-}
-function freeId(taken, like) {
-  let id = like === void 0 ? Math.floor(Math.random() * 4294967295) : Math.imul(like, 2654435761) + 1 >>> 0;
-  while (taken.has(id)) id = id + 1 >>> 0;
-  return id;
-}
-function besides(clip, placed3, taken) {
-  if (endOf(clip) <= placed3.start + ROUNDING || clip.start >= endOf(placed3) - ROUNDING) return [clip];
-  const before = placed3.start - clip.start > NOTHING2 ? [endingAt(clip, placed3.start)] : [];
-  if (endOf(clip) - endOf(placed3) <= NOTHING2) return before;
-  const after = startingAt(clip, endOf(placed3));
-  if (!before.length) return [after];
-  const id = freeId(taken, clip.id);
-  taken.add(id);
-  return [...before, { ...after, id }];
 }
 
 // src/extensions/timeline/model/values/keyframes.ts
@@ -6823,15 +6931,21 @@ function between(a, b, x) {
 }
 
 // src/extensions/timeline/model/dragging/magnet.ts
-function clipEdges(timeline2, moving) {
-  return allClips(timeline2).filter((clip) => clip.id !== moving).flatMap((clip) => [clip.start, endOf(clip)]);
+function edgesBesides(timeline2, moving) {
+  const clips = allClips(timeline2).filter((clip) => clip.id !== moving.clip);
+  const songs = timeline2.songs.filter((song) => song.id !== moving.song);
+  return [...clips, ...songs].flatMap((piece) => [piece.start, endOf(piece)]);
 }
 function snapped(magnet, edges, time) {
   const free = { time: Math.max(0, time), line: null };
   if (!magnet.reach) return free;
-  const all = [0, magnet.playhead, ...magnet.seconds ? [Math.max(0, Math.round(time))] : [], ...edges];
+  const all = [0, magnet.playhead, ...markNear(magnet, time), ...edges];
   const nearest = all.reduce((best, edge) => Math.abs(edge - time) < Math.abs(best - time) ? edge : best);
   return Math.abs(nearest - time) <= magnet.reach ? { time: nearest, line: nearest } : free;
+}
+function markNear({ beat: beat2, seconds }, time) {
+  const at = beat2?.(time) ?? (seconds ? Math.round(time) : null);
+  return at === null ? [] : [Math.max(0, at)];
 }
 function placed2(magnet, edges, start, length) {
   const byStart = snapped(magnet, edges, start);
@@ -6849,7 +6963,7 @@ function withChangedClip(timeline2, id, change) {
 function draggedKeyframe(before, grip, to, magnet) {
   const clip = findClip(before, grip.clip)?.clip;
   if (!clip) return { timeline: before, line: null, at: grip.from };
-  const { time, line } = snapped(magnet, [...clipEdges(before, null), ...otherMoments(clip, grip.name)], to.time);
+  const { time, line } = snapped(magnet, [...edgesBesides(before, {}), ...otherMoments(clip, grip.name)], to.time);
   const inClip = Math.min(endOf(clip), Math.max(clip.start, time));
   const at = Math.min(clip.length, Math.max(0, inClip - clip.start));
   const move = { from: grip.from, at, value: to.value };
@@ -6860,9 +6974,129 @@ function otherMoments(clip, name) {
   return others2.flatMap(([, keyframes]) => keyframes.map(({ at }) => clip.start + at));
 }
 
+// src/extensions/timeline/model/songs/beats.ts
+var BAR = 4;
+var TEMPO = { min: 30, max: 300 };
+function beatAt(grid2, at) {
+  const { from: from2, seconds } = around(grid2, (pin) => pin.at <= at);
+  return from2.beat + (at - from2.at) / seconds;
+}
+function timeOfBeat(grid2, beat2) {
+  const { from: from2, seconds } = around(grid2, (pin) => pin.beat <= beat2);
+  return from2.at + (beat2 - from2.beat) * seconds;
+}
+function around({ bpm, first, pins }, before) {
+  const start = { beat: 0, at: first };
+  const passed = before(start) ? pins.filter(before) : [];
+  const from2 = passed.at(-1) ?? start;
+  const to = before(start) ? pins[passed.length] : void 0;
+  return { from: from2, seconds: to ? (to.at - from2.at) / (to.beat - from2.beat) : 60 / bpm };
+}
+function nearestBeat(song, time) {
+  const at = time - song.start + song.from;
+  return timeOfBeat(song.grid, Math.round(beatAt(song.grid, at))) - song.from + song.start;
+}
+function barsOf(song, apart2) {
+  let every = BAR;
+  while (every * 60 / song.grid.bpm < apart2) every *= 2;
+  const [first, last] = [song.from, song.from + song.length].map((at) => beatAt(song.grid, at));
+  const from2 = Math.ceil(first / every);
+  const bars = Array.from({ length: Math.max(0, Math.floor(last / every) - from2 + 1) }, (_, k) => timeOfBeat(song.grid, (from2 + k) * every) - song.from);
+  return bars.filter((at) => at < endOf(song) - song.start);
+}
+function withTempo(grid2, bpm) {
+  return { ...grid2, bpm: Math.min(TEMPO.max, Math.max(TEMPO.min, bpm)) };
+}
+function scaled(grid2, by) {
+  const bpm = grid2.bpm * by;
+  if (bpm < TEMPO.min || bpm > TEMPO.max) return grid2;
+  const pins = grid2.pins.map((pin) => ({ ...pin, beat: pin.beat * by })).filter((pin) => Number.isInteger(pin.beat));
+  return { ...grid2, bpm, pins };
+}
+function withFirstBeat(grid2, first) {
+  return { ...grid2, first };
+}
+
+// src/extensions/timeline/model/songs/songs.ts
+var USUAL_BPM = 120;
+function songStartingAt(song, start) {
+  const by = start - song.start;
+  return { ...song, start, from: Math.max(0, song.from + by), length: song.length - by };
+}
+function songEndingAt(song, end) {
+  return { ...song, length: end - song.start };
+}
+var CUT2 = { startingAt: songStartingAt, endingAt: songEndingAt };
+function findSong(timeline2, id) {
+  return timeline2.songs.find((song) => song.id === id);
+}
+function songAt(timeline2, time) {
+  return timeline2.songs.find((song) => time >= song.start && time < endOf(song));
+}
+function withSong(timeline2, song) {
+  const others2 = timeline2.songs.filter((other) => other.id !== song.id);
+  const taken = /* @__PURE__ */ new Set([...timeline2.songs.map(({ id }) => id), song.id]);
+  return { ...timeline2, songs: makingRoom(others2, song, CUT2, taken) };
+}
+function withoutSong(timeline2, id) {
+  return { ...timeline2, songs: timeline2.songs.filter((song) => song.id !== id) };
+}
+function withChangedSong(timeline2, id, change) {
+  return { ...timeline2, songs: timeline2.songs.map((song) => song.id === id ? change(song) : song) };
+}
+function splitSong(timeline2, id, time) {
+  const song = findSong(timeline2, id);
+  if (!song || time <= song.start + NOTHING2 || time >= endOf(song) - NOTHING2) return timeline2;
+  return withSong(timeline2, { ...songStartingAt(song, time), id: freshSongId(timeline2, id) });
+}
+function freshSongId(timeline2, like) {
+  return freeId(new Set(timeline2.songs.map((song) => song.id)), like);
+}
+function newSong(id, { file, seconds, beat: beat2 }, start) {
+  const grid2 = beat2 ? { ...beat2, pins: [] } : { bpm: USUAL_BPM, first: 0, pins: [] };
+  return { id, file, start: Math.max(0, start), from: 0, length: seconds ?? 0, grid: grid2, parts: [] };
+}
+function isReady({ seconds, looking }) {
+  return seconds !== null && !looking;
+}
+function songEdits(before, after) {
+  const removed = before.songs.filter((song) => !findSong(after, song.id)).map(({ id }) => ({ do: "removeSong", id }));
+  const put = after.songs.filter((song) => !sameJson(findSong(before, song.id) ?? null, song)).map((song) => ({ do: "putSong", song }));
+  return [...removed, ...put];
+}
+
+// src/extensions/timeline/songs/peaks.ts
+var RETRY_MS2 = 2e3;
+var Peaks = class {
+  #fetch;
+  #changed = new EventEmitter();
+  #known = /* @__PURE__ */ new Map();
+  constructor(fetch2) {
+    this.#fetch = fetch2;
+  }
+  /** After a waveform came in. */
+  onDidChange = this.#changed.event;
+  /** The waveform of `file` beside the timeline `scene` (null: not here yet; it is asked for). */
+  of(scene, { file, seconds }) {
+    if (seconds === null) return null;
+    const key = JSON.stringify([scene, file, seconds]);
+    if (!this.#known.has(key)) void this.#load(key, scene, file);
+    return this.#known.get(key) ?? null;
+  }
+  async #load(key, scene, file) {
+    this.#known.set(key, null);
+    try {
+      this.#known.set(key, await this.#fetch(scene, file));
+      this.#changed.fire();
+    } catch {
+      setTimeout(() => this.#known.delete(key), RETRY_MS2);
+    }
+  }
+};
+
 // src/extensions/timeline/model/tracks/edits.ts
 function edits(before, after) {
-  return [...clipEdits(before, after), ...presetEdits(before, after)];
+  return [...clipEdits(before, after), ...songEdits(before, after), ...presetEdits(before, after)];
 }
 function applied(timeline2, list2) {
   return list2.reduce(withEdit, timeline2);
@@ -6870,8 +7104,12 @@ function applied(timeline2, list2) {
 function takingBack(before, list2) {
   return list2.flatMap((edit) => {
     if (edit.do === "setPreset") return [{ ...edit, preset: before.presets[edit.scene]?.[edit.slot] ?? null }];
-    const id = edit.do === "putClip" ? edit.clip.id : edit.do === "removeClip" ? edit.id : null;
-    if (id === null) return [];
+    if (edit.do === "putSong" || edit.do === "removeSong") {
+      const id2 = edit.do === "putSong" ? edit.song.id : edit.id;
+      const song = findSong(before, id2);
+      return [song ? { do: "putSong", song } : { do: "removeSong", id: id2 }];
+    }
+    const id = edit.do === "putClip" ? edit.clip.id : edit.id;
     const was = findClip(before, id);
     return [was ? { do: "putClip", ...was } : { do: "removeClip", id }];
   });
@@ -6912,10 +7150,12 @@ function withEdit(timeline2, edit) {
       return withoutClip(timeline2, edit.id);
     case "putClip":
       return withTrack(withoutClip(timeline2, edit.clip.id), edit.target, (clips) => [...clips, edit.clip]);
+    case "putSong":
+      return { ...timeline2, songs: [...withoutSong(timeline2, edit.song.id).songs, edit.song].sort((a, b) => a.start - b.start) };
+    case "removeSong":
+      return withoutSong(timeline2, edit.id);
     case "setPreset":
       return withPreset(timeline2, edit);
-    default:
-      return timeline2;
   }
 }
 function withPreset(timeline2, { scene, slot, preset }) {
@@ -7222,7 +7462,7 @@ var Player = class {
 var KEPT3 = "cn-timeline";
 var ViewState = class {
   #changed = new EventEmitter();
-  #now = { scene: kept(KEPT3), clip: null, keyframe: null, showsLanes: false, pixelsPerSecond: 20, snaps: true };
+  #now = { scene: kept(KEPT3), clip: null, song: null, keyframe: null, showsLanes: false, pixelsPerSecond: 20, snaps: true };
   onDidChange = this.#changed.event;
   get now() {
     return this.#now;
@@ -7236,11 +7476,14 @@ var ViewState = class {
   /** Opens the timeline of `scene`; `forGood`: also the next time the page is opened. */
   open(scene, forGood) {
     if (forGood) keep(KEPT3, scene);
-    if (scene !== this.#now.scene) this.change({ scene, clip: null, keyframe: null });
+    if (scene !== this.#now.scene) this.change({ scene, clip: null, song: null, keyframe: null });
   }
-  /** Selects the clip `id` (null: none). */
+  /** Selects the clip `id` (null: nothing is selected). */
   select(id) {
-    if (id !== this.#now.clip || this.#now.keyframe) this.change({ clip: id, keyframe: null });
+    this.change({ clip: id, song: null, keyframe: null });
+  }
+  selectSong(id) {
+    this.change({ clip: null, song: id, keyframe: null });
   }
 };
 
@@ -7252,14 +7495,19 @@ var Editor = class {
   view = new ViewState();
   player;
   session;
+  peaks;
+  /** Tells the operator something. */
+  say;
   constructor(show2, ports) {
     this.show = show2;
+    this.say = (message) => ports.say(message);
+    this.peaks = new Peaks(ports.fetchPeaks);
     this.player = new Player(show2);
     this.session = new EditingSession(show2, ports);
   }
-  /** After what is open or selected, or what is in the timeline, changed. */
+  /** After what is open or selected, what is in the timeline, or a waveform changed. */
   onDidChange(listener) {
-    return Disposable.from(this.view.onDidChange(listener), this.session.onDidChange(listener));
+    return Disposable.from(this.view.onDidChange(listener), this.session.onDidChange(listener), this.peaks.onDidChange(listener));
   }
   /** The playhead of the open timeline (seconds). */
   get playhead() {
@@ -7273,6 +7521,14 @@ var Editor = class {
     const { timeline: timeline2 } = this.session;
     return timeline2 && findClip(timeline2, this.view.now.clip);
   }
+  get selectedSong() {
+    const { timeline: timeline2 } = this.session;
+    return timeline2 ? findSong(timeline2, this.view.now.song) : void 0;
+  }
+  /** The sound files beside the open timeline. */
+  get songFiles() {
+    return this.show.state.sound.songs[this.view.now.scene ?? ""] ?? [];
+  }
   get selectedKeyframe() {
     const { keyframe } = this.view.now;
     const { selected } = this;
@@ -7281,7 +7537,14 @@ var Editor = class {
   /** What attracts a dragged edge at this scale. */
   get magnet() {
     const { snaps, pixelsPerSecond } = this.view.now;
-    return { reach: snaps ? SNAPS_PX / pixelsPerSecond : 0, playhead: this.playhead, seconds: pixelsPerSecond >= SECONDS_FROM_PX };
+    return { reach: snaps ? SNAPS_PX / pixelsPerSecond : 0, playhead: this.playhead, seconds: pixelsPerSecond >= SECONDS_FROM_PX, beat: (time) => this.#beatNear(time) };
+  }
+  /** The nearest beat of the song at `time`, where beats are far enough apart. */
+  #beatNear(time) {
+    const { timeline: timeline2 } = this.session;
+    const song = timeline2 && songAt(timeline2, time);
+    const isFine = !!song && 60 / song.grid.bpm * this.view.now.pixelsPerSecond >= SECONDS_FROM_PX;
+    return isFine ? nearestBeat(song, time) : null;
   }
   playOrStop() {
     const { scene } = this.view.now;
@@ -7306,28 +7569,35 @@ var Editor = class {
     const me = plays(mes2[activeMe].name) ? activeMe : Math.max(0, mes2.findIndex(({ name }) => plays(name)));
     this.show.send({ me, do: "cue", scene });
   }
-  /** The selected clip in two at the playhead; without one, all that are there. */
+  /** The selected clip or song in two at the playhead; without one, all clips that are there. */
   split() {
-    const { selected, playhead, targets } = this;
+    const { selected, selectedSong: song, playhead, targets } = this;
+    if (song) return this.session.change((now) => splitSong(now, song.id, playhead));
     this.session.change((now) => {
       const clips = selected ? [selected.clip] : targets.flatMap((target) => clipAt(now, target, playhead) ?? []);
       return clips.reduce((next, clip) => split(next, clip.id, playhead), now);
     });
   }
-  /** The selected keyframe goes; without one, the selected clip. */
+  /** The selected keyframe goes; without one, the selected clip or song. */
   remove() {
+    if (this.selectedSong) return this.#removeSong(this.selectedSong.id);
     const { clip: id, keyframe } = this.view.now;
     if (id === null || !this.selected || !this.session.isEditable) return;
     if (this.selectedKeyframe && keyframe) this.session.change((now) => withChangedClip(now, id, (clip) => withoutKeyframe(clip, keyframe.name, keyframe.at)));
     else this.session.change((now) => withoutClip(now, id));
     this.view.select(keyframe ? id : null);
   }
+  #removeSong(id) {
+    if (!this.session.isEditable) return;
+    this.session.change((now) => withoutSong(now, id));
+    this.view.select(null);
+  }
   /** Another way from the selected keyframe to the next one. */
   ease(ease) {
     const { clip: id, keyframe } = this.view.now;
     if (id !== null && keyframe) this.session.change((now) => withChangedClip(now, id, (clip) => withEase(clip, keyframe.name, keyframe.at, ease)));
   }
-  /** Nothing is selected: first no keyframe, then no clip. */
+  /** Nothing is selected: first no keyframe, then no clip or song. */
   deselect() {
     this.view.select(this.view.now.keyframe ? this.view.now.clip : null);
   }
@@ -7520,7 +7790,8 @@ var ClipStrip = class {
   }
   draw() {
     const { selected, session, show: show2 } = this.#editor;
-    if (!selected) return this.#say(session.timeline ? "Click a clip to set its values here. Add one with + in a track, or drag a scene into one." : "");
+    this.element.hidden = !!this.#editor.selectedSong;
+    if (!selected) return this.#say(session.timeline ? "Click a clip to set its values here. Add one with + in a track, or drag a scene or a sound file into one." : "");
     const { clip, target } = selected;
     const scene = sceneById(show2.state, clip.scene);
     if (!scene) return this.#say(`${clip.scene} is not in the show any more.`);
@@ -7575,9 +7846,9 @@ var ClipStrip = class {
       const { at } = target;
       session.change((now) => storingPreset(now, target.clipId, { slot, params, at }));
     };
-    const button2 = holdButton(String(slot), { tap: follow, hold: store });
-    button2.title = "tap: the clip follows it · hold: store";
-    return button2;
+    const button3 = holdButton(String(slot), { tap: follow, hold: store });
+    button3.title = "tap: the clip follows it · hold: store";
+    return button3;
   }
   #sync(clip) {
     const { session } = this.#editor;
@@ -7588,9 +7859,9 @@ var ClipStrip = class {
       control.element.classList.toggle("clip-strip__value--own", setsItself(clip, control.param.name));
     }
     const stored = session.timeline?.presets[clip.scene] ?? {};
-    this.#presets.forEach((button2, k) => {
-      button2.classList.toggle("hold-button--full", !!stored[k + 1]);
-      button2.classList.toggle("clip-strip__preset--followed", clip.preset === k + 1 && !!stored[k + 1]);
+    this.#presets.forEach((button3, k) => {
+      button3.classList.toggle("hold-button--full", !!stored[k + 1]);
+      button3.classList.toggle("clip-strip__preset--followed", clip.preset === k + 1 && !!stored[k + 1]);
     });
   }
 };
@@ -7647,6 +7918,260 @@ var SceneLibrary = class {
   }
 };
 
+// src/extensions/timeline/transport/transport.ts
+var HOLD_MS2 = 800;
+function transport(player, scene) {
+  const play = html2`<button class="transport__button transport__button--play" aria-label="Play or stop" title="play / stop (Space)"></button>`;
+  onPress(play, () => player.playOrStop(scene));
+  const rewind = html2`<button class="transport__button" title="to the start (Home)" onclick=${() => player.seek(scene, 0)}>⇤</button>`;
+  const position = html2`<b class="transport__position"></b>`;
+  const lock = lockButton(player, scene);
+  const sync = () => {
+    const state = player.stateOf(scene);
+    if (!state) return;
+    play.classList.toggle("transport__button--playing", state.playing);
+    position.textContent = timeText(player.positionOf(scene));
+    lock.hidden = !state.onAir;
+    lock.classList.toggle("transport__button--unlocked", !state.locked);
+    lock.textContent = state.locked ? "ON AIR, locked: hold to edit" : "ON AIR: edits show at once. Lock";
+  };
+  sync();
+  return { element: html2`<div class="transport">${play}${rewind}${position}${lock}</div>`, sync };
+}
+function timeText(seconds) {
+  const tenths = Math.floor(seconds * 10 + 0.01);
+  return `${Math.floor(tenths / 600)}:${(tenths % 600 / 10).toFixed(1).padStart(4, "0")}`;
+}
+function lockButton(player, scene) {
+  let holding;
+  const letGo = () => {
+    clearTimeout(holding);
+    button3.classList.remove("transport__button--holding");
+  };
+  const open2 = () => {
+    letGo();
+    player.lock(scene, false);
+  };
+  const press = () => {
+    if (!player.stateOf(scene)?.locked) return player.lock(scene, true);
+    button3.classList.add("transport__button--holding");
+    holding = setTimeout(open2, HOLD_MS2);
+  };
+  const noMenu = (event) => event.preventDefault();
+  const button3 = html2`<button class="transport__button transport__button--lock" onpointerdown=${press} onpointerup=${letGo} onpointerleave=${letGo} onpointercancel=${letGo} oncontextmenu=${noMenu}></button>`;
+  return button3;
+}
+
+// src/extensions/timeline/songs/file-name.ts
+function fileName(file) {
+  return file.replace(/\.[^.]+$/, "");
+}
+
+// src/extensions/timeline/songs/song-library.ts
+var SongLibrary = class {
+  element = html2`<div class="song-library"></div>`;
+  #editor;
+  #drag;
+  #upload;
+  #from = new BuiltFrom();
+  constructor(editor, upload3, drag) {
+    this.#editor = editor;
+    this.#upload = upload3;
+    this.#drag = drag;
+  }
+  draw() {
+    const { songFiles, session } = this.#editor;
+    if (!this.#from.isOutdated(JSON.stringify(songFiles), session.isEditable, this.#upload.isRunning)) return;
+    morphChildren(this.element, [this.#upload.button(), ...songFiles.map((file) => this.#tile(file))]);
+  }
+  #tile(file) {
+    const press = (event) => {
+      if (event.button !== 0 || !isReady(file) || !this.#editor.session.isEditable) return;
+      this.#drag(event, file, html2`<div class="song-tile song-tile--ghost">${songTileContent(file)}</div>`);
+    };
+    const look = classes("song-tile", !isReady(file) && "song-tile--waiting", file.error && "song-tile--failed");
+    return html2`<div class=${look} title=${file.error ?? `${file.file}: drag it into the tracks`} onpointerdown=${press}>${songTileContent(file)}</div>`;
+  }
+};
+function songTileContent(file) {
+  return [html2`<b class="song-tile__name">${fileName(file.file)}</b>`, html2`<span class="song-tile__facts">${facts(file)}</span>`];
+}
+function facts({ error, seconds, looking, beat: beat2 }) {
+  if (error) return "cannot be read";
+  if (seconds === null) return "is read…";
+  const length = timeText(seconds).replace(/\..*$/, "");
+  if (looking) return `${length} · finding its beat…`;
+  return `${length} · ${beat2 ? `${beat2.bpm.toFixed(1)} bpm` : "no clear beat"}`;
+}
+
+// src/extensions/timeline/model/songs/channel-outputs.ts
+function outputsOf({ outputs }, channels, chosen) {
+  const ids = outputs.map(({ id }) => id);
+  const each = (of) => Array.from({ length: channels }, (_, channel) => of(channel));
+  if (chosen) return each((channel) => (chosen[channel] ?? []).filter((id) => ids.includes(id)));
+  return channels === 1 ? [ids.slice(0, 2)] : each((channel) => ids.slice(channel, channel + 1));
+}
+function toggled(heard, channel, output) {
+  const change = (ids) => ids.includes(output) ? ids.filter((id) => id !== output) : [...ids, output];
+  return heard.map((ids, k) => k === channel ? change(ids) : ids);
+}
+
+// src/extensions/timeline/songs/song-box.ts
+function songBox(song, { isSelected, isLocked, file, wave: wave2, px }) {
+  const problem = songProblem(file);
+  const look = classes("song", isSelected && "song--selected", isLocked && "song--locked", problem && "song--missing");
+  return html2`<div class=${look} data-song=${song.id} title=${problem ? `${song.file}: ${problem}` : song.file} style=${{ left: px(song.start), width: px(song.length) }}>
+    ${wave2}
+    <b class="song__name">${fileName(song.file)}${problem ? ` · ${problem}` : ""}</b>
+    <i class="song__edge song__edge--start" data-part="start"></i><i class="song__edge song__edge--end" data-part="end"></i>
+  </div>`;
+}
+function songProblem(file) {
+  return file ? file.error : "its file is not there";
+}
+
+// src/extensions/timeline/songs/song-strip.ts
+var NUDGE = 0.01;
+var SongStrip = class {
+  element = html2`<div class="song-strip" hidden></div>`;
+  #editor;
+  #from = new BuiltFrom();
+  constructor(editor) {
+    this.#editor = editor;
+  }
+  draw() {
+    const { selectedSong: song, session, songFiles } = this.#editor;
+    this.element.hidden = !song;
+    if (!song) return;
+    if (!this.#from.isOutdated(song, JSON.stringify(songFiles), this.#editor.show.state.sound.settings, session.isEditable)) return;
+    const file = songFiles.find((each) => each.file === song.file);
+    const problem = songProblem(file);
+    this.element.classList.toggle("song-strip--locked", !session.isEditable);
+    morphChildren(this.element, [
+      html2`<div class="song-strip__title">${fileName(song.file)}<span class="song-strip__kind">song · ${timeText(song.length)}${song.from > 0 ? ` from ${timeText(song.from)} of the file` : ""}</span></div>`,
+      ...problem ? [html2`<p class="song-strip__problem">It is not heard: ${problem}.</p>`] : [],
+      row2("Tempo", this.#tempo(song, file)),
+      row2("First beat", this.#firstBeat(song)),
+      ...file?.channels ? [row2("Heard on", this.#outputs(song, file.channels))] : []
+    ]);
+  }
+  #tempo(song, file) {
+    const { grid: grid2 } = song;
+    const found = file?.beat;
+    const isFound = !!found && Math.abs(found.bpm - grid2.bpm) < 5e-3 && Math.abs(found.first - grid2.first) < 5e-4;
+    const setGrid = (change) => () => this.#setGrid(song, change);
+    return [
+      this.#number(grid2.bpm, 2, { label: "beats per minute", save: (bpm) => this.#setGrid(song, (now) => withTempo(now, bpm)) }),
+      html2`<span class="song-strip__unit">bpm</span>`,
+      button("÷ 2", "half as many beats", setGrid((now) => scaled(now, 0.5))),
+      button("× 2", "twice as many beats", setGrid((now) => scaled(now, 2))),
+      ...found && !isFound ? [button(`as found: ${found.bpm.toFixed(2)}`, "the tempo and first beat found in the sound", setGrid(() => ({ ...found, pins: [] })))] : []
+    ];
+  }
+  #firstBeat(song) {
+    const { first } = song.grid;
+    const setFirst = (at) => () => this.#setGrid(song, (now) => withFirstBeat(now, at(now.first)));
+    const here = button("at the playhead", "a bar begins where the playhead is", () => this.#firstAtPlayhead(song));
+    return [
+      this.#number(first, 3, { label: "first beat, seconds in the file", save: (at) => this.#setGrid(song, (now) => withFirstBeat(now, at)) }),
+      html2`<span class="song-strip__unit">s</span>`,
+      button("−10 ms", "earlier", setFirst((at) => at - NUDGE)),
+      button("+10 ms", "later", setFirst((at) => at + NUDGE)),
+      here
+    ];
+  }
+  #firstAtPlayhead(song) {
+    const { playhead, session } = this.#editor;
+    const isThere = session.timeline && songAt(session.timeline, playhead)?.id === song.id;
+    if (!isThere) return this.#editor.say("put the playhead on the first beat of a bar in this song");
+    this.#setGrid(song, (now) => withFirstBeat(now, playhead - song.start + song.from));
+  }
+  /** A line per channel of the file, a button per output. */
+  #outputs(song, channels) {
+    const { settings: settings3 } = this.#editor.show.state.sound;
+    const heard = outputsOf(settings3, channels, song.outputs);
+    const line = (ids, channel) => html2`<div class="song-strip__channel">
+      <span class="song-strip__unit">channel ${channel + 1}</span>
+      ${settings3.outputs.map(({ id, name }) => {
+      const isOn = ids.includes(id);
+      return html2`<button class=${classes("song-strip__button", isOn && "song-strip__button--on")} aria-pressed=${String(isOn)} onclick=${() => this.#setOutputs(song, toggled(heard, channel, id))}>${name || `output ${id}`}</button>`;
+    })}
+      ${ids.length ? null : html2`<span class="song-strip__silent">not heard</span>`}
+    </div>`;
+    const usual = song.outputs ? [button("as usual", "the channels on the first outputs, in order", () => this.#setOutputs(song))] : [];
+    return [html2`<div class="song-strip__channels">${heard.map(line)}${usual}</div>`];
+  }
+  #setOutputs(song, outputs) {
+    this.#editor.session.change((now) => withChangedSong(now, song.id, ({ outputs: _before, ...others2 }) => outputs ? { ...others2, outputs } : others2));
+  }
+  #setGrid(song, change) {
+    this.#editor.session.change((now) => withChangedSong(now, song.id, (before) => ({ ...before, grid: change(before.grid) })));
+  }
+  /** A field whose number counts when it is left, or with Enter. */
+  #number(value, digits, { label, save }) {
+    const changed = (event) => {
+      const input = event.target;
+      const typed = parseFloat(input.value.replace(",", "."));
+      if (Number.isFinite(typed)) save(typed);
+      else input.value = value.toFixed(digits);
+    };
+    const leaveOnEnter = (event) => {
+      if (event.key === "Enter") event.target.blur();
+    };
+    return html2`<input class="field song-strip__number" inputmode="decimal" aria-label=${label} value=${value.toFixed(digits)} onchange=${changed} onkeydown=${leaveOnEnter}>`;
+  }
+};
+function row2(label, content) {
+  return html2`<div class="song-strip__row"><span class="song-strip__label">${label}</span><div class="song-strip__content">${content}</div></div>`;
+}
+function button(label, hint, act) {
+  return html2`<button class="song-strip__button" title=${hint} onclick=${act}>${label}</button>`;
+}
+
+// src/extensions/timeline/songs/upload-song.ts
+var UploadSong = class {
+  #editor;
+  #say;
+  #changed;
+  isRunning = false;
+  constructor(editor, { say, changed }) {
+    this.#editor = editor;
+    this.#say = say;
+    this.#changed = changed;
+  }
+  button() {
+    const picked = (event) => {
+      const input = event.target;
+      const [...files2] = input.files ?? [];
+      input.value = "";
+      void this.#all(files2);
+    };
+    return html2`<label class="song-tile song-tile--upload">${this.isRunning ? "uploading…" : "＋ sound file"}
+      <input type="file" accept="audio/*,.wav,.aif,.aiff,.mp3,.flac,.m4a,.aac,.ogg" multiple disabled=${this.isRunning} onchange=${picked} hidden>
+    </label>`;
+  }
+  async #all(files2) {
+    const { scene } = this.#editor.view.now;
+    if (!scene || !files2.length) return;
+    this.#set(true);
+    try {
+      for (const file of files2) await upload2(scene, file);
+    } catch (error) {
+      this.#say(`upload: ${error instanceof Error ? error.message : error}`);
+    }
+    this.#set(false);
+  }
+  #set(isRunning) {
+    this.isRunning = isRunning;
+    this.#changed();
+  }
+};
+async function upload2(scene, file) {
+  const response = await fetch(`/api/song?scene=${encodeURIComponent(scene)}&name=${encodeURIComponent(file.name)}`, { method: "POST", body: file });
+  const reply = await response.json();
+  if (!reply.ok) throw new Error(reply.error ?? "the show did not take it");
+}
+
 // src/extensions/timeline/model/dragging/clip-drag.ts
 var SHORTEST = 0.2;
 var NEW_LENGTH = 8;
@@ -7659,7 +8184,7 @@ function draggedClip(before, grip, to, magnet) {
   if (!found) return { timeline: before, line: null };
   const time = to.time - grip.offset;
   const target = grip.part === "body" ? to.target ?? found.target : found.target;
-  const { clip, line } = moved(found.clip, { part: grip.part, time, edges: clipEdges(before, grip.clip), magnet });
+  const { clip, line } = moved(found.clip, { part: grip.part, time, edges: edgesBesides(before, { clip: grip.clip }), magnet });
   return { timeline: withClip(before, target, clip), line };
 }
 function moved(clip, { part, time, edges, magnet }) {
@@ -7675,7 +8200,7 @@ function moved(clip, { part, time, edges, magnet }) {
 function draggedScene(before, id, scene, { to, magnet }) {
   if (!to.target) return { timeline: before, line: null };
   const { timeline: timeline2, clip } = newClip(before, id, scene);
-  const { time, line } = placed2(magnet, clipEdges(before, id), to.time, clip.length);
+  const { time, line } = placed2(magnet, edgesBesides(before, { clip: id }), to.time, clip.length);
   return { timeline: withClip(timeline2, to.target, { ...clip, start: time }), line };
 }
 function withNewClip(before, id, scene, { time, target }) {
@@ -7708,7 +8233,7 @@ function addScene(editor, window3, { anchor, target, time, x }) {
     session.change((before) => withNewClip(before, id, wanted, { time, target }));
     view.select(id);
   };
-  const row2 = (scene) => {
+  const row3 = (scene) => {
     const { name, picture } = tileContent(show2.state, scene);
     const slots = Object.keys(timeline2.presets[scene.id] ?? sceneToAdd(show2.state, scene.id).presets).map(Number);
     return html2`<div class="add-scene">
@@ -7716,13 +8241,74 @@ function addScene(editor, window3, { anchor, target, time, x }) {
       ${slots.map((slot) => html2`<button class="add-scene__preset" onclick=${() => choose(scene.id, slot)} aria-label=${`${name.textContent} preset ${slot}`}>${slot}</button>`)}
     </div>`;
   };
-  const flyout = window3.openFlyout(anchor, html2`<div><h4>Scene, and its presets</h4>${fittingFirst(clipScenes(show2.state), target).map(row2)}</div>`);
+  placeAt(window3.openFlyout(anchor, html2`<div><h4>Scene, and its presets</h4>${fittingFirst(clipScenes(show2.state), target).map(row3)}</div>`), x);
+}
+function placeAt(flyout, x) {
   if (!flyout || x === void 0) return;
   flyout.element.style.left = `${Math.max(MARGIN2, Math.min(innerWidth - flyout.element.offsetWidth - MARGIN2, x))}px`;
 }
 function fittingFirst(scenes, target) {
   const fits = (scene) => scene.look.role === "key" === (target.dsk !== void 0);
   return [...scenes.filter(fits), ...scenes.filter((scene) => !fits(scene))];
+}
+
+// src/extensions/timeline/songs/add-song.ts
+function addSong(editor, window3, { anchor, time, x }) {
+  const { session, view, songFiles } = editor;
+  const choose = (file) => {
+    window3.closeFlyout();
+    if (!session.timeline) return;
+    const id = freshSongId(session.timeline);
+    session.change((before) => withSong(before, newSong(id, file, time)));
+    view.selectSong(id);
+  };
+  const row3 = (file) => html2`<button class="song-tile song-tile--choice" onclick=${() => choose(file)}>${songTileContent(file)}</button>`;
+  const files2 = songFiles.filter(isReady);
+  const none = html2`<p>No sound file is ready: bring one in with “＋ sound file” above the tracks, or put it into the timeline's folder.</p>`;
+  placeAt(window3.openFlyout(anchor, html2`<div><h4>Song</h4>${files2.length ? files2.map(row3) : none}</div>`), x);
+}
+
+// src/extensions/timeline/songs/wave.ts
+var PER_SECOND = 50;
+var BARS_APART = 12;
+var Waves = class {
+  #drawn = /* @__PURE__ */ new Map();
+  of(wanted) {
+    const { id } = wanted.song;
+    const last = this.#drawn.get(id);
+    if (last && looksSame(last.of, wanted)) return last.element;
+    const element = wave(wanted);
+    this.#drawn.set(id, { of: wanted, element });
+    return element;
+  }
+  /** Forgets the songs that are not there any more. */
+  keepOnly(songs) {
+    const ids = new Set(songs.map(({ id }) => id));
+    this.#drawn = new Map([...this.#drawn].filter(([id]) => ids.has(id)));
+  }
+};
+function looksSame(a, b) {
+  const seen = ({ from: from2, length, grid: grid2 }) => [from2, length, grid2];
+  return a.peaks === b.peaks && a.pixelsPerSecond === b.pixelsPerSecond && sameJson(seen(a.song), seen(b.song));
+}
+function wave({ song, peaks, pixelsPerSecond }) {
+  const bars = barsOf(song, BARS_APART / pixelsPerSecond).map((at) => `M${(at * PER_SECOND).toFixed(2)} 0V2`).join("");
+  return svg2`<svg class="song__wave" preserveAspectRatio="none" viewBox=${`0 0 ${song.length * PER_SECOND} 2`}>
+    ${peaks ? svg2`<path class="song__loudness" d=${outline(peaks, song, pixelsPerSecond)}></path>` : null}
+    <path class="song__bars" d=${bars}></path>
+  </svg>`;
+}
+function outline(peaks, { from: from2, length }, pixelsPerSecond) {
+  const every = Math.max(1, Math.round(PER_SECOND / pixelsPerSecond * 1.5));
+  const first = Math.floor(from2 * PER_SECOND / every) * every;
+  const count2 = Math.ceil(length * PER_SECOND / every) + 1;
+  const points = Array.from({ length: count2 }, (_, k) => {
+    const at = first + k * every;
+    return { x: at - from2 * PER_SECOND, height: Math.max(0, ...peaks.subarray(at, at + every)) / 255 };
+  });
+  const above = points.map(({ x, height }) => `${x.toFixed(1)} ${(1 - height).toFixed(3)}`);
+  const below = points.reverse().map(({ x, height }) => `${x.toFixed(1)} ${(1 + height).toFixed(3)}`);
+  return `M${[...above, ...below].join("L")}Z`;
 }
 
 // src/extensions/timeline/model/values/ranges.ts
@@ -7864,50 +8450,6 @@ function keyframeMoments(clip) {
   return [...new Set(moments)].map(Number).filter((at) => isInside(clip, at));
 }
 
-// src/extensions/timeline/transport/transport.ts
-var HOLD_MS2 = 800;
-function transport(player, scene) {
-  const play = html2`<button class="transport__button transport__button--play" aria-label="Play or stop" title="play / stop (Space)"></button>`;
-  onPress(play, () => player.playOrStop(scene));
-  const rewind = html2`<button class="transport__button" title="to the start (Home)" onclick=${() => player.seek(scene, 0)}>⇤</button>`;
-  const position = html2`<b class="transport__position"></b>`;
-  const lock = lockButton(player, scene);
-  const sync = () => {
-    const state = player.stateOf(scene);
-    if (!state) return;
-    play.classList.toggle("transport__button--playing", state.playing);
-    position.textContent = timeText(player.positionOf(scene));
-    lock.hidden = !state.onAir;
-    lock.classList.toggle("transport__button--unlocked", !state.locked);
-    lock.textContent = state.locked ? "ON AIR, locked: hold to edit" : "ON AIR: edits show at once. Lock";
-  };
-  sync();
-  return { element: html2`<div class="transport">${play}${rewind}${position}${lock}</div>`, sync };
-}
-function timeText(seconds) {
-  const tenths = Math.floor(seconds * 10 + 0.01);
-  return `${Math.floor(tenths / 600)}:${(tenths % 600 / 10).toFixed(1).padStart(4, "0")}`;
-}
-function lockButton(player, scene) {
-  let holding;
-  const letGo = () => {
-    clearTimeout(holding);
-    button2.classList.remove("transport__button--holding");
-  };
-  const open2 = () => {
-    letGo();
-    player.lock(scene, false);
-  };
-  const press = () => {
-    if (!player.stateOf(scene)?.locked) return player.lock(scene, true);
-    button2.classList.add("transport__button--holding");
-    holding = setTimeout(open2, HOLD_MS2);
-  };
-  const noMenu = (event) => event.preventDefault();
-  const button2 = html2`<button class="transport__button transport__button--lock" onpointerdown=${press} onpointerup=${letGo} onpointerleave=${letGo} onpointercancel=${letGo} oncontextmenu=${noMenu}></button>`;
-  return button2;
-}
-
 // src/extensions/timeline/tracks/ruler.ts
 var APART = 56;
 var STEPS = [1, 2, 5, 10, 20, 30, 60];
@@ -7917,6 +8459,34 @@ function ruler(seconds, pixelsPerSecond) {
   return html2`<div class="tracks__ruler">
     ${marks.map((time) => html2`<span class="tracks__time" style=${{ left: `${(time * pixelsPerSecond).toFixed(1)}px` }}>${timeText(time).replace(/\.0$/, "")}</span>`)}
   </div>`;
+}
+
+// src/extensions/timeline/model/songs/song-drag.ts
+var SHORTEST2 = 0.2;
+function songGrip(song, part, time, fileSeconds) {
+  return { song: song.id, part, offset: time - (part === "end" ? endOf(song) : song.start), fileSeconds };
+}
+function draggedSong(before, grip, time, magnet) {
+  const song = findSong(before, grip.song);
+  if (!song) return { timeline: before, line: null };
+  const own = { ...magnet, beat: void 0 };
+  const { song: moved2, line } = dragged(song, grip, { time: time - grip.offset, edges: edgesBesides(before, { song: song.id }), magnet: own });
+  return { timeline: withSong(before, moved2), line };
+}
+function dragged(song, { part, fileSeconds }, { time, edges, magnet }) {
+  if (part === "body") {
+    const to2 = placed2(magnet, edges, time, song.length);
+    return { song: { ...song, start: to2.time }, line: to2.line };
+  }
+  const to = snapped(magnet, edges, time);
+  const [earliest, latest] = part === "end" ? [song.start + SHORTEST2, song.start + (fileSeconds ?? Infinity) - song.from] : [Math.max(0, song.start - song.from), endOf(song) - SHORTEST2];
+  const at = Math.max(earliest, Math.min(latest, to.time));
+  return { song: part === "end" ? songEndingAt(song, at) : songStartingAt(song, at), line: at === to.time ? to.line : null };
+}
+function draggedFile(before, id, file, { time, magnet }) {
+  const song = newSong(id, file, time);
+  const to = placed2(magnet, edgesBesides(before, { song: id }), time, song.length);
+  return { timeline: withSong(before, { ...song, start: to.time }), line: to.line };
 }
 
 // src/extensions/timeline/tracks/pointer-drag.ts
@@ -7963,21 +8533,40 @@ var TrackGestures = class {
   dragScene(down, scene, ghost) {
     const { session, view, show: show2 } = this.#editor;
     const added = sceneToAdd(show2.state, scene);
+    this.#bringIn(down, ghost, {
+      freshId: () => freshId(session.timeline),
+      isOver: (event) => !!this.#pane.pointAt(event).target,
+      put: (before, id, event) => draggedScene(before, id, added, { to: this.#pane.pointAt(event), magnet: this.#editor.magnet }),
+      select: (id) => view.select(id)
+    });
+  }
+  /** A sound file pressed in the library becomes a song as long as it is over the tracks, whichever. */
+  dragFile(down, file, ghost) {
+    const { session, view } = this.#editor;
+    this.#bringIn(down, ghost, {
+      freshId: () => freshSongId(session.timeline),
+      isOver: (event) => this.#pane.isOverTracks(event),
+      put: (before, id, event) => draggedFile(before, id, file, { time: this.#pane.timeAt(event), magnet: this.#editor.magnet }),
+      select: (id) => view.selectSong(id)
+    });
+  }
+  /** Something from a library is in hand: `ghost` beside the tracks, a new clip or song over them. */
+  #bringIn(down, ghost, what) {
+    const { view } = this.#editor;
     let id = 0;
     let isOver = false;
     this.#follow(down, {
       begin: () => {
-        id = freshId(session.timeline);
+        id = what.freshId();
         document.body.append(ghost);
       },
       move: (event, gesture) => {
         ghost.style.left = `${event.clientX + 10}px`;
         ghost.style.top = `${event.clientY + 8}px`;
-        const to = this.#pane.pointAt(event);
-        const { magnet } = this.#editor;
-        ghost.hidden = isOver = !!to.target;
-        const line = this.#drag(gesture, (before) => draggedScene(before, id, added, { to, magnet }));
-        view.select(isOver ? id : null);
+        ghost.hidden = isOver = what.isOver(event);
+        const line = this.#drag(gesture, (before) => isOver ? what.put(before, id, event) : { timeline: before, line: null });
+        if (isOver) what.select(id);
+        else view.select(null);
         return line;
       },
       done: (isKept) => {
@@ -7985,18 +8574,22 @@ var TrackGestures = class {
         if (!isOver || !isKept) view.select(null);
         return isOver && isKept;
       },
-      click: () => this.#window.showMessage(`drag ${ghost.textContent} into a track`)
+      click: () => this.#window.showMessage("drag it into a track")
     });
   }
   #press(event, pressed) {
     if (pressed.closest(".tracks__ruler")) return this.#seek(event);
     const { point } = pressed.dataset;
     if (point !== void 0) return this.#dragKeyframe(event, pressed.closest("[data-value]").dataset.value, Number(point));
+    const song = pressed.closest("[data-song]");
+    if (song) return this.#dragSong(event, Number(song.dataset.song), pressed.dataset.part ?? "body");
     const clip = pressed.closest("[data-clip]");
     if (clip) this.#dragClip(event, Number(clip.dataset.clip), pressed.dataset.part ?? "body");
   }
   #click(pressed) {
     if (pressed.closest(".tracks__ruler, .value-lane")) return;
+    const song = pressed.closest("[data-song]");
+    if (song) return this.#editor.view.selectSong(Number(song.dataset.song));
     const clip = pressed.closest("[data-clip]");
     this.#editor.view.select(clip ? Number(clip.dataset.clip) : null);
   }
@@ -8006,10 +8599,15 @@ var TrackGestures = class {
       if (pressed.dataset.point === void 0) this.#addKeyframe(value, this.#pane.timeAt(event));
       return;
     }
-    const lane = pressed.closest("[data-lane]");
+    if (this.#editor.session.isEditable && !pressed.closest("[data-clip], [data-song]")) this.#addAt(event, pressed);
+  }
+  /** The list of what can be added opens where a track is empty. */
+  #addAt(event, pressed) {
+    const lane = pressed.closest("[data-songs], [data-lane]");
+    if (!lane) return;
     const { time, target } = this.#pane.pointAt(event);
-    if (!lane || !target || pressed.closest("[data-clip]") || !this.#editor.session.isEditable) return;
-    addScene(this.#editor, this.#window, { anchor: lane, target, time, x: event.clientX });
+    if (lane.dataset.songs !== void 0) addSong(this.#editor, this.#window, { anchor: lane, time, x: event.clientX });
+    else if (target) addScene(this.#editor, this.#window, { anchor: lane, target, time, x: event.clientX });
   }
   /** The playhead goes where the pointer is, and along with it. */
   #seek(down) {
@@ -8033,6 +8631,18 @@ var TrackGestures = class {
       }
     });
   }
+  #dragSong(down, id, part) {
+    const { session, view, songFiles } = this.#editor;
+    if (down.pointerType === "touch" && view.now.song !== id) return;
+    const song = session.timeline && findSong(session.timeline, id);
+    if (!song) return;
+    const file = songFiles.find((each) => each.file === song.file);
+    const grip = songGrip(song, part, this.#pane.timeAt(down), file?.seconds ?? null);
+    view.selectSong(id);
+    this.#follow(down, {
+      move: (event, gesture) => this.#drag(gesture, (before) => draggedSong(before, grip, this.#pane.timeAt(event), this.#editor.magnet))
+    });
+  }
   #dragKeyframe(down, name, from2) {
     const { view, selected } = this.#editor;
     if (!selected) return;
@@ -8046,9 +8656,9 @@ var TrackGestures = class {
         const { magnet } = this.#editor;
         let at = from2;
         const line = this.#drag(gesture, (before) => {
-          const dragged = draggedKeyframe(before, { clip: clip.id, name, from: from2 }, to, magnet);
-          at = dragged.at;
-          return dragged;
+          const dragged2 = draggedKeyframe(before, { clip: clip.id, name, from: from2 }, to, magnet);
+          at = dragged2.at;
+          return dragged2;
         });
         view.change({ keyframe: { name, at } });
         return line;
@@ -8074,9 +8684,9 @@ var TrackGestures = class {
   #drag(gesture, how) {
     let line = null;
     gesture.update((before) => {
-      const dragged = how(before);
-      line = dragged.line;
-      return dragged.timeline;
+      const dragged2 = how(before);
+      line = dragged2.line;
+      return dragged2.timeline;
     });
     return line;
   }
@@ -8143,6 +8753,11 @@ var TrackPane = class {
     const { left, right } = this.scroller.getBoundingClientRect();
     return clientX >= left && clientX <= right;
   }
+  /** Whether the pointer is over the tracks, whichever. */
+  isOverTracks(event) {
+    const { top, bottom } = this.scroller.getBoundingClientRect();
+    return this.isOver(event) && event.clientY >= top && event.clientY <= bottom;
+  }
   /** The edge at `time` that attracts what is dragged (null: none). */
   showLine(time) {
     this.#line.hidden = time === null;
@@ -8198,6 +8813,7 @@ var TracksView = class {
   #pane;
   #lanes;
   #gestures;
+  #waves = new Waves();
   #from = new BuiltFrom();
   /** The track with the lanes under it (it stays while a clip is dragged to another one). */
   #laneTarget = null;
@@ -8216,12 +8832,13 @@ var TracksView = class {
     return this.#pane.element;
   }
   dragScene = (down, scene, ghost) => this.#gestures.dragScene(down, scene, ghost);
+  dragFile = (down, file, ghost) => this.#gestures.dragFile(down, file, ghost);
   draw() {
-    const { show: show2, session, view, targets, selected } = this.#editor;
+    const { show: show2, session, view, targets, selected, songFiles } = this.#editor;
     if (!this.#pane.isDragging) this.#laneTarget = view.now.showsLanes && selected ? selected.target : null;
     const seconds = this.#seconds();
     const scenes = JSON.stringify(show2.state.show.scenes.map(({ id, thumbnail: thumbnail2, params }) => [id, thumbnail2, nameOf(show2.state, id), params.length]));
-    if (this.#from.isOutdated(session.timeline, view.now, this.#laneTarget, JSON.stringify(targets), session.isEditable, scenes, seconds)) this.#build(targets, seconds);
+    if (this.#from.isOutdated(session.timeline, view.now, this.#laneTarget, JSON.stringify(targets), session.isEditable, scenes, JSON.stringify(songFiles), this.#peaks().join(), seconds)) this.#build(targets, seconds);
     this.movePlayhead();
   }
   /** The playhead where the timeline is; while it plays the tracks scroll along. */
@@ -8250,10 +8867,32 @@ var TracksView = class {
     const { heads, content } = this.#pane;
     const lanesAt = this.#laneTarget ? targets.findIndex((target) => sameTarget(target, this.#laneTarget)) : -1;
     const lanes = lanesAt < 0 ? { heads: [], lanes: [] } : this.#lanes.build();
-    heads.replaceChildren(html2`<div class="tracks__ruler"></div>`, ...targets.flatMap((target, k) => [this.#head(target), ...k === lanesAt ? lanes.heads : []]));
+    heads.replaceChildren(html2`<div class="tracks__ruler"></div>`, this.#songsHead(), ...targets.flatMap((target, k) => [this.#head(target), ...k === lanesAt ? lanes.heads : []]));
     content.style.width = this.#pane.px(seconds);
     const rows = targets.flatMap((target, k) => [this.#lane(target, k), ...k === lanesAt ? lanes.lanes : []]);
-    content.replaceChildren(ruler(seconds, this.#pane.pixelsPerSecond), ...rows, ...this.#pane.overlays);
+    content.replaceChildren(ruler(seconds, this.#pane.pixelsPerSecond), this.#songsLane(), ...rows, ...this.#pane.overlays);
+  }
+  #songsHead() {
+    const add = html2`<button class="tracks__add" title="a song at the playhead" aria-label="add a song" disabled=${!this.#editor.session.isEditable}
+      onclick=${() => addSong(this.#editor, this.#window, { anchor: add, time: this.#editor.playhead })}>+</button>`;
+    return html2`<div class="tracks__head tracks__head--songs"><span class="tracks__name">Songs</span>${add}</div>`;
+  }
+  #songsLane() {
+    const { session, view, songFiles, peaks } = this.#editor;
+    const { pixelsPerSecond } = this.#pane;
+    const songs = session.timeline?.songs ?? [];
+    this.#waves.keepOnly(songs);
+    const boxes = songs.map((song) => {
+      const file = songFiles.find((each) => each.file === song.file);
+      const wave2 = this.#waves.of({ song, peaks: file ? peaks.of(view.now.scene, file) : null, pixelsPerSecond });
+      return songBox(song, { isLocked: !session.isEditable, isSelected: song.id === view.now.song, file, wave: wave2, px: (seconds) => this.#pane.px(seconds) });
+    });
+    return html2`<div class="tracks__lane tracks__lane--songs" data-songs>${boxes}</div>`;
+  }
+  /** Of which sound files the waveforms are here. */
+  #peaks() {
+    const { view, songFiles, peaks } = this.#editor;
+    return songFiles.filter((file) => peaks.of(view.now.scene ?? "", file)).map(({ file }) => file);
   }
   #head(target) {
     const { session } = this.#editor;
@@ -8372,13 +9011,13 @@ var Toolbar = class {
   constructor(editor, zoom) {
     this.#editor = editor;
     const made = this.#buttons = buttons(editor);
-    this.#eases = new Map(EASES.map(([ease, label, hint]) => [ease, button(label, hint, () => editor.ease(ease))]));
+    this.#eases = new Map(EASES.map(([ease, label, hint]) => [ease, button2(label, hint, () => editor.ease(ease))]));
     this.#easeGroup = html2`<div class="timeline-bar__eases">${[...this.#eases.values()]}</div>`;
     this.element = html2`<div class="timeline-bar">
       ${this.#transport}<div class="timeline-bar__buses">${made.cue}</div>
       <span class="timeline-bar__gap"></span>
       ${this.#easeGroup}${made.values}${made.snap}${made.split}${made.remove}${made.undo}${made.redo}
-      ${button("−", "a longer stretch in view", () => zoom(1 / 1.5))}${button("+", "a shorter stretch in view", () => zoom(1.5))}${button("Fit", "all of it in view", () => zoom(0))}
+      ${button2("−", "a longer stretch in view", () => zoom(1 / 1.5))}${button2("+", "a shorter stretch in view", () => zoom(1.5))}${button2("Fit", "all of it in view", () => zoom(0))}
     </div>`;
   }
   draw() {
@@ -8393,7 +9032,7 @@ var Toolbar = class {
     made.snap.classList.toggle("timeline-bar__button--on", snaps);
     made.values.classList.toggle("timeline-bar__button--on", showsLanes);
     made.split.disabled = !session.isEditable;
-    made.remove.disabled = !session.isEditable || !this.#editor.selected;
+    made.remove.disabled = !session.isEditable || !(this.#editor.selected || this.#editor.selectedSong);
     made.undo.disabled = !session.canUndo;
     made.redo.disabled = !session.canRedo;
     this.#drawEases();
@@ -8423,16 +9062,16 @@ var Toolbar = class {
 };
 function buttons(editor) {
   return {
-    cue: button("PVW", "on the preview of its MEs: it fills the multiview", () => editor.cue()),
-    values: button("Values", "the selected clip's keyframes, as lanes under its track (V)", () => editor.toggleLanes()),
-    snap: button("Snap", "edges attract (N)", () => editor.toggleSnaps()),
-    split: button("Split", "the clip in two at the playhead (S)", () => editor.split()),
-    remove: button("Delete", "the selected keyframe, else the selected clip (Delete)", () => editor.remove()),
-    undo: button("Undo", "Cmd Z", () => editor.session.undo()),
-    redo: button("Redo", "Shift Cmd Z", () => editor.session.redo())
+    cue: button2("PVW", "on the preview of its MEs: it fills the multiview", () => editor.cue()),
+    values: button2("Values", "the selected clip's keyframes, as lanes under its track (V)", () => editor.toggleLanes()),
+    snap: button2("Snap", "edges attract (N)", () => editor.toggleSnaps()),
+    split: button2("Split", "the clip or song in two at the playhead (S)", () => editor.split()),
+    remove: button2("Delete", "the selected keyframe, else the selected clip or song (Delete)", () => editor.remove()),
+    undo: button2("Undo", "Cmd Z", () => editor.session.undo()),
+    redo: button2("Redo", "Shift Cmd Z", () => editor.session.redo())
   };
 }
-function button(label, hint, act) {
+function button2(label, hint, act) {
   return html2`<button class="timeline-bar__button" title=${hint} onclick=${act}>${label}</button>`;
 }
 
@@ -8442,7 +9081,10 @@ var TimelinesScreen = class {
   #list;
   #toolbar;
   #error = html2`<div class="timelines__error"></div>`;
+  #scenes;
+  #songs;
   #library;
+  #songStrip;
   #strip;
   #tracks;
   element;
@@ -8454,11 +9096,15 @@ var TimelinesScreen = class {
     this.#tracks = new TracksView(editor, window3);
     this.#list = new TimelineList(editor, window3);
     this.#toolbar = new Toolbar(editor, (factor) => this.#tracks.zoom(factor));
-    this.#library = new SceneLibrary(editor, this.#tracks.dragScene);
+    this.#scenes = new SceneLibrary(editor, this.#tracks.dragScene);
+    const upload3 = new UploadSong(editor, { say: (message) => window3.showMessage(message), changed: () => this.draw() });
+    this.#songs = new SongLibrary(editor, upload3, this.#tracks.dragFile);
+    this.#library = html2`<div class="timelines__library">${this.#songs.element}${this.#scenes.element}</div>`;
+    this.#songStrip = new SongStrip(editor);
     this.#strip = new ClipStrip(editor, controls);
     controls.onDidRegister(() => this.#strip.forget());
     this.element = html2`<div class="timelines">
-      ${this.#list.element}${this.#toolbar.element}${this.#error}${this.#library.element}${this.#strip.element}${this.#tracks.element}
+      ${this.#list.element}${this.#toolbar.element}${this.#error}${this.#library}${this.#strip.element}${this.#songStrip.element}${this.#tracks.element}
     </div>`;
   }
   draw() {
@@ -8477,12 +9123,12 @@ var TimelinesScreen = class {
     this.#list.choose();
     session.follow(view.now.scene);
     const isOpen = view.now.scene !== null;
-    for (const { element } of [this.#library, this.#strip, this.#tracks]) element.hidden = !isOpen;
+    for (const element of [this.#library, this.#strip.element, this.#songStrip.element, this.#tracks.element]) element.hidden = !isOpen;
     this.#list.draw();
     this.#toolbar.draw();
     const error = session.state?.error;
     this.#error.textContent = error ? `Its file cannot be read, so it cannot be changed here: ${error}` : "";
-    if (isOpen) for (const part of [this.#library, this.#strip, this.#tracks]) part.draw();
+    if (isOpen) for (const part of [this.#songs, this.#scenes, this.#strip, this.#songStrip, this.#tracks]) part.draw();
   }
   /** The time goes on between two states. */
   tick() {
@@ -8522,6 +9168,11 @@ var timeline = {
     const { show: show2, window: window3, controls, subscriptions } = context;
     const editor = new Editor(show2, {
       fetchContent: (scene) => getJson(`/api/timeline?scene=${encodeURIComponent(scene)}`),
+      fetchPeaks: async (scene, file) => {
+        const response = await fetch(`/api/song/peaks?scene=${encodeURIComponent(scene)}&file=${encodeURIComponent(file)}`);
+        if (!response.ok) throw new Error(`${file}: no waveform`);
+        return new Uint8Array(await response.arrayBuffer());
+      },
       nextFrame: (run) => requestAnimationFrame(run),
       say: (message) => window3.showMessage(message)
     });
@@ -8533,7 +9184,7 @@ var timeline = {
     subscriptions.push(
       window3.registerScreen({ id: SCREEN2, title: "Timelines", hint: "scenes at set times: made and played here", order: 20, element: screen.element }),
       controls.registerSceneExtra((scene) => strip.of(scene)),
-      show2.onDidChange(["show", "controls", "live", "timelines"], draw),
+      show2.onDidChange(["show", "controls", "live", "timelines", "sound"], draw),
       editor.onDidChange(draw),
       window3.onDidChangeScreen(draw),
       everyFrame(() => window3.screen === SCREEN2 ? screen.tick() : strip.tick()),
@@ -8659,6 +9310,7 @@ var extensions = [
   timeline,
   routing,
   showSetup,
+  soundOutputs,
   setupMode
 ];
 
@@ -8736,17 +9388,17 @@ function switchControl(param, target, extras) {
   let shown3 = false;
   const show2 = (on) => {
     shown3 = on;
-    button2.classList.toggle("toggle--on", on);
-    button2.setAttribute("aria-pressed", String(on));
-    button2.textContent = on ? "on" : "off";
+    button3.classList.toggle("toggle--on", on);
+    button3.setAttribute("aria-pressed", String(on));
+    button3.textContent = on ? "on" : "off";
   };
   const flip = () => {
     if (target.isMoved(param)) return;
     show2(!shown3);
     target.set(param, shown3);
   };
-  const button2 = html2`<button class="toggle control__button" onclick=${flip}></button>`;
-  return { element: controlBox(param, button2, { extras }), param, fader: null, sync: () => show2(!!target.valueOf(param)) };
+  const button3 = html2`<button class="toggle control__button" onclick=${flip}></button>`;
+  return { element: controlBox(param, button3, { extras }), param, fader: null, sync: () => show2(!!target.valueOf(param)) };
 }
 function choiceControl(param, target, extras) {
   const buttons2 = param.values.map((value, k) => {
@@ -8757,13 +9409,13 @@ function choiceControl(param, target, extras) {
     };
     return html2`<button class="segmented__button" onclick=${choose}>${param.labels[k] ?? String(value)}</button>`;
   });
-  const show2 = (chosen) => buttons2.forEach((button2, k) => button2.classList.toggle("segmented__button--chosen", param.values[k] === chosen));
+  const show2 = (chosen) => buttons2.forEach((button3, k) => button3.classList.toggle("segmented__button--chosen", param.values[k] === chosen));
   const element = controlBox(param, html2`<div class="segmented">${buttons2}</div>`, { extras, more: "control--wide" });
   return { element, param, fader: null, sync: () => show2(target.valueOf(param)) };
 }
 function eventControl(param, target, extras) {
-  const button2 = html2`<button class="control__button" onclick=${() => target.set(param, true)}>fire</button>`;
-  return { element: controlBox(param, button2, { extras }), param, fader: null, sync: () => {
+  const button3 = html2`<button class="control__button" onclick=${() => target.set(param, true)}>fire</button>`;
+  return { element: controlBox(param, button3, { extras }), param, fader: null, sync: () => {
   } };
 }
 

@@ -1,11 +1,12 @@
 import type { Clip, Preset, Timeline, TimelineEdit } from "../../../../generated/index.ts";
 import { sameJson } from "../../../../core/json/json.ts";
+import { findSong, songEdits, withoutSong } from "../songs/songs.ts";
 import { findClip, sameTarget } from "./tracks.ts";
 import { withoutClip, withTrack } from "./placing.ts";
 
-/** What makes `after` of `before`: every clip and preset that differs, as it is then. (Songs: once there are some.) */
+/** What makes `after` of `before`: every clip, song and preset that differs, as it is then. */
 export function edits(before: Timeline, after: Timeline): TimelineEdit[] {
-  return [...clipEdits(before, after), ...presetEdits(before, after)];
+  return [...clipEdits(before, after), ...songEdits(before, after), ...presetEdits(before, after)];
 }
 
 /** The timeline after `list`, as the show carries it out: nothing makes room. */
@@ -17,8 +18,12 @@ export function applied(timeline: Timeline, list: readonly TimelineEdit[]): Time
 export function takingBack(before: Timeline, list: readonly TimelineEdit[]): TimelineEdit[] {
   return list.flatMap((edit): TimelineEdit[] => {
     if (edit.do === "setPreset") return [{ ...edit, preset: before.presets[edit.scene]?.[edit.slot] ?? null }];
-    const id = edit.do === "putClip" ? edit.clip.id : edit.do === "removeClip" ? edit.id : null;
-    if (id === null) return [];
+    if (edit.do === "putSong" || edit.do === "removeSong") {
+      const id = edit.do === "putSong" ? edit.song.id : edit.id;
+      const song = findSong(before, id);
+      return [song ? { do: "putSong", song } : { do: "removeSong", id }];
+    }
+    const id = edit.do === "putClip" ? edit.clip.id : edit.id;
     const was = findClip(before, id);
     return [was ? { do: "putClip", ...was } : { do: "removeClip", id }];
   });
@@ -69,10 +74,12 @@ function withEdit(timeline: Timeline, edit: TimelineEdit): Timeline {
       return withoutClip(timeline, edit.id);
     case "putClip":
       return withTrack(withoutClip(timeline, edit.clip.id), edit.target, (clips) => [...clips, edit.clip]);
+    case "putSong":
+      return { ...timeline, songs: [...withoutSong(timeline, edit.song.id).songs, edit.song].sort((a, b) => a.start - b.start) };
+    case "removeSong":
+      return withoutSong(timeline, edit.id);
     case "setPreset":
       return withPreset(timeline, edit);
-    default:
-      return timeline;
   }
 }
 

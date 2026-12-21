@@ -13,6 +13,7 @@ use super::lenient;
 use super::on_air::MeOnAir;
 use super::scene_controls::SceneControls;
 use super::scene_look::{Role, SceneLook};
+use super::sound_outputs::SoundOutputs;
 
 /// The format's version, written into every file; a file of another version is not read.
 pub const VERSION: u32 = 4;
@@ -21,7 +22,7 @@ pub const VERSION: u32 = 4;
 ///
 /// ```json
 /// {"version": 4, "arrangement": {"order", "buttons", "banks"}, "scenes": {id: look}, "controls": {id: controls},
-///  "onAir": {ME: {"program", "preview", "brightness", "palette"}}, "selected": id | null, "beat": {…} | null}
+///  "onAir": {ME: {"program", "preview", "brightness", "palette"}}, "selected": id | null, "beat": {…} | null, "sound": {…} | null}
 /// ```
 /// A scene not in "scenes" is a background with nothing set. A value or animation that does not parse is left out
 /// with a warning (`lenient`); so is a key this version does not know.
@@ -41,6 +42,8 @@ pub struct ShowState {
     pub(super) selected: Option<SceneId>,
     /// the beat's input and smoothing as last chosen (None: never)
     pub(super) beat: Option<BeatSettings>,
+    /// where songs are heard, as last chosen (None: never)
+    pub(super) sound: Option<SoundOutputs>,
 }
 
 impl Default for ShowState {
@@ -53,6 +56,7 @@ impl Default for ShowState {
             on_air: BTreeMap::new(),
             selected: None,
             beat: None,
+            sound: None,
         }
     }
 }
@@ -81,7 +85,8 @@ impl ShowState {
         let controls = self.controls.into_iter().map(|(id, controls)| (id, controls.cleaned())).filter(|(_, controls)| !controls.is_empty()).collect();
         let on_air = self.on_air.into_iter().map(|(me, on_air)| (me, MeOnAir { brightness: on_air.brightness.rounded(), ..on_air })).collect();
         let beat = self.beat.map(BeatSettings::cleaned);
-        ShowState { version: VERSION, arrangement: self.arrangement.cleaned(), scenes, controls, on_air, beat, ..self }
+        let sound = self.sound.map(SoundOutputs::cleaned);
+        ShowState { version: VERSION, arrangement: self.arrangement.cleaned(), scenes, controls, on_air, beat, sound, ..self }
     }
 
     /// The grid's layout.
@@ -164,6 +169,15 @@ impl ShowState {
 
     pub fn with_beat(self, beat: BeatSettings) -> ShowState {
         ShowState { beat: Some(beat), ..self }
+    }
+
+    /// Where songs are heard.
+    pub fn sound(&self) -> SoundOutputs {
+        self.sound.clone().unwrap_or_default()
+    }
+
+    pub fn with_sound(self, sound: SoundOutputs) -> ShowState {
+        ShowState { sound: Some(sound.cleaned()), ..self }
     }
 
     /// Whether the scene `id` has a button on `row` of ME `me` (`Buttons::shown`, by its role where not set).

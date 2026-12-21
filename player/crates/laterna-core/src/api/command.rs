@@ -16,7 +16,7 @@ use crate::show::automix::Automix;
 use crate::show::brightness::Brightness;
 use crate::show::color_wheel::Harmony;
 use crate::show::config::{GroupEdit, MeName};
-use crate::show::state::{Animation, Arrangement, SceneLook, SoundSettings};
+use crate::show::state::{Animation, Arrangement, SceneLook, SoundOutputs, SoundSettings};
 use crate::show::timeline::TimelineEdit;
 
 /// A scene by its id: its folder below the show root (`Scene::id`). As JSON: the id as text.
@@ -140,6 +140,8 @@ pub enum InternalCommand {
     Displays(Vec<String>),
     /// what a hardware control surface shows (the multiview shows it too)
     Surface(SurfaceView),
+    /// a sound file came into a timeline's folder
+    SongAdded,
     /// a scene was saved (the editor): reloaded where it runs
     SceneSaved(SceneId),
     /// a source parameter of the scene set live in the running copies, not kept (the editor: "port/<op>/<port>")
@@ -159,10 +161,10 @@ impl Command {
                 OutputCommand::DisplayRate { .. } | OutputCommand::ShowRate { .. } => false,
             },
             Command::Show(command) => match command {
-                ShowCommand::Mes { .. } | ShowCommand::Groups { .. } => true,
+                ShowCommand::Mes { .. } | ShowCommand::Groups { .. } | ShowCommand::SetSoundOutputs { .. } => true,
                 ShowCommand::Rescan | ShowCommand::NewTimeline { .. } | ShowCommand::SetArrangement { .. } | ShowCommand::SetLook { .. } => false,
                 ShowCommand::Beat(_) | ShowCommand::Select { .. } | ShowCommand::ActiveMe { .. } | ShowCommand::Bank { .. } => false,
-                ShowCommand::SetEditorReload { .. } | ShowCommand::SetMode { .. } => false,
+                ShowCommand::SetEditorReload { .. } | ShowCommand::SetMode { .. } | ShowCommand::FindSoundDevices => false,
             },
         }
     }
@@ -371,6 +373,10 @@ pub enum ShowCommand {
     /// the tempo and the sound (its JSON is that of the `BeatCommand`: `{"do": "tap"}`)
     #[serde(skip)]
     Beat(BeatCommand),
+    /// where songs are heard from now on, kept in the show's state
+    SetSoundOutputs { outputs: SoundOutputs },
+    /// this computer's sound devices looked for again
+    FindSoundDevices,
     /// the SEL scene, whose controls a SEL strip and faders show
     Select { scene: Option<SceneId> },
     /// the ME control surfaces act on

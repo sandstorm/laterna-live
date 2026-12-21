@@ -125,6 +125,10 @@ impl Beat {
         }
     }
 
+    pub fn settings(&self) -> Settings {
+        self.state.lock().settings.clone()
+    }
+
     // What the sound input reports.
 
     /// The settings, and whether the list of inputs was asked for since the last call.

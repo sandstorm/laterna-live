@@ -56,6 +56,12 @@
   height: 34px;
 }
 
+/* the songs' track */
+.tracks__head--songs,
+.tracks__lane--songs {
+  height: 48px;
+}
+
 .tracks__head {
   display: flex;
   align-items: center;
