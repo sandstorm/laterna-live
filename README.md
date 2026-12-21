@@ -105,6 +105,17 @@ laterna --help                      # all flags (put the show folder first)
 - **Setup › Show** has what holds for the whole show: its frame rate; its folders of scenes (add one, take one out, while it plays: what is on air
   goes on, nothing on the disk is deleted); where its files are; **another show** (asks first: the switcher starts again with it, every output is black for some
   seconds; if it does not start, this one comes back); and the QR code for a tablet.
+- **Timelines** plays scenes at set times, as a video editor: a track per ME and DSK, clips that are dragged in, moved, trimmed, split and
+  undone (⌘Z). A timeline is a scene itself: cue it and take it as any other. On air it is locked until its lock is held.
+- **Songs** have the track on top. Bring sound files in with **＋ sound file** (WAV, AIFF, MP3, FLAC, M4A, OGG; they go into the timeline's
+  folder) and drag them into the tracks: several one after the other, each from anywhere in its file. Music starts at Play, follows
+  the timeline's position and stops only at Stop, never with a cut; it plays once on however many MEs the timeline is. The clips
+  follow the song's beat and levels, the same every time and wherever you scrub to. A selected song shows its tempo and first
+  beat, to be corrected (÷2, ×2, 10 ms earlier or later, "at the playhead"), and which outputs its channels are heard on.
+- **Setup › Show › Sound of the songs** names the outputs ("PA L", "PA R", "Click"): each a channel of a sound device with a level, and one
+  delay for all, for a wall that shows the picture late. A stereo file goes to the first two, one with n channels to the first n. All
+  outputs have to be on **one device** for now. A device that is gone or has too few channels is a warning at the top right; the
+  picture goes on.
 - A show started again has its last program, preview and SEL patch (program is **on air at once**; keys and FTB are off).
   `--fresh` starts black.
 - **The menu** also shows each ME's last minute as two sparklines: **dropped frames** (smooth: none in the last 10 seconds; and why the

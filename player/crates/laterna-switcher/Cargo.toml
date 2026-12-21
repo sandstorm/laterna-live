@@ -7,14 +7,17 @@ description = "The engine that plays a laterna-core show: the show clock, a thre
 [dependencies]
 laterna-core = { path = "../laterna-core" }
 laterna-algo-audio-beat = { path = "../laterna-algo-audio-beat" }
+laterna-algo-audio-levels = { path = "../laterna-algo-audio-levels" }
 laterna-algo-frametime = { path = "../laterna-algo-frametime" }
 laterna-source = { path = "../laterna-source" }
 laterna-base-gl = { path = "../laterna-base-gl" }
-# the pixel font of the outputs' test picture
+# the pixel font of the outputs' test picture; sound files and output devices
 laterna-base-media = { path = "../laterna-base-media", default-features = false }
 arc-swap = "1"
 # a source thread's CPU time
 libc = "0.2"
 log = "0.4"
 parking_lot = "0.12"
+# songs at the sound device's rate, a little faster or slower to stay with the show clock
+rubato = "3"
 serde_json = "1"

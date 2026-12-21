@@ -14,6 +14,7 @@ pub use laterna_source::{Param, ParamKind, ParamValue};
 use crate::api::answer::Answers;
 use crate::api::command::{BankId, MeId, SurfaceView};
 use crate::api::me_view::{MeView, RetryIn};
+use crate::api::song_view::{SongFileView, SoundView};
 use crate::api::timeline_view::TimelineView;
 use crate::api::wizard::WizardView;
 use crate::ports::SourceKind;
@@ -39,6 +40,10 @@ pub struct Snapshot {
     pub beat: BeatView,
     /// the scenes that are timelines
     pub timelines: Vec<TimelineView>,
+    /// the sound files beside the timelines
+    pub songs: Arc<Vec<SongFileView>>,
+    /// where the songs are heard
+    pub sound: SoundView,
     /// the last lines of the log
     pub log: Vec<String>,
     /// the installation can be changed, or not

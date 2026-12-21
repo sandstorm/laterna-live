@@ -40,7 +40,11 @@ export function addScene(editor: Editor, window: AppWindow, { anchor, target, ti
       ${slots.map((slot) => html`<button class="add-scene__preset" onclick=${() => choose(scene.id, slot)} aria-label=${`${name.textContent} preset ${slot}`}>${slot}</button>`)}
     </div>`;
   };
-  const flyout = window.openFlyout(anchor, html`<div><h4>Scene, and its presets</h4>${fittingFirst(clipScenes(show.state), target).map(row)}</div>`);
+  placeAt(window.openFlyout(anchor, html`<div><h4>Scene, and its presets</h4>${fittingFirst(clipScenes(show.state), target).map(row)}</div>`), x);
+}
+
+/** The flyout at the pointer (`x`: px from the left of the page), as far as it fits there. */
+export function placeAt(flyout: ReturnType<AppWindow["openFlyout"]>, x: number | undefined): void {
   if (!flyout || x === undefined) return;
   flyout.element.style.left = `${Math.max(MARGIN, Math.min(innerWidth - flyout.element.offsetWidth - MARGIN, x))}px`;
 }

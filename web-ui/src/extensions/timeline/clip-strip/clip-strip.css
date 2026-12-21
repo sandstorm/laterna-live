@@ -12,6 +12,10 @@
   border-top: 3px solid var(--blue);
 }
 
+.clip-strip[hidden] {
+  display: none;
+}
+
 .clip-strip__head {
   flex: none;
   position: sticky;

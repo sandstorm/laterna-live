@@ -115,6 +115,12 @@ impl Desk {
         let scenes = self.show.catalog.scenes();
         let timelines = scenes.iter().filter(|scene| self.show.sources.is_timeline(scene));
         self.timelines.set_scenes(timelines.map(|scene| (SceneId(scene.id.clone()), scene.file.clone())));
+        self.find_songs();
+    }
+
+    /// The sound files beside them as they are now.
+    fn find_songs(&self) {
+        self.show.songs.set_files(self.timelines.songs());
     }
 
     /// The timelines on air are locked, from the moment they get there.
@@ -134,6 +140,8 @@ impl Desk {
             ShowCommand::SetArrangement { arrangement } => show.state.set_arrangement(arrangement),
             ShowCommand::SetLook { scene, look } => show.state.set_look(scene.as_str(), look),
             ShowCommand::Beat(beat) => show.controls.beat(beat),
+            ShowCommand::SetSoundOutputs { outputs } => show.state.change(|state| state.clone().with_sound(outputs)),
+            ShowCommand::FindSoundDevices => show.sound.find_devices(),
             ShowCommand::Select { scene } => show.state.set_selected(scene),
             ShowCommand::ActiveMe { me } => self.set_active_me(me),
             ShowCommand::Bank { me: MeId(i), bank } => {
@@ -160,6 +168,7 @@ impl Desk {
             InternalCommand::WindowClosed(window) => self.window_closed(window),
             InternalCommand::Displays(displays) => self.operator.displays = displays,
             InternalCommand::Surface(surface) => self.operator.surface = surface,
+            InternalCommand::SongAdded => self.find_songs(),
             InternalCommand::SceneSaved(id) => self.route_saved(id.as_str()),
             InternalCommand::Live { scene, param, value } => {
                 // live in the scene's copies on every ME (on program only when saves reload it too)

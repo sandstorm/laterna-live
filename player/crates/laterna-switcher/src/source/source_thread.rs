@@ -16,7 +16,7 @@ use laterna_source::{Param, ParamValue};
 use parking_lot::{Condvar, Mutex};
 
 use crate::clock::Tick;
-use crate::show::beat::Beat;
+use crate::show::beat::{Beat, Now};
 use super::catch::catch;
 use super::frame_ring::FrameRing;
 use super::link::{Animations, STUCK, SourceState, Status, ThreadLink};
@@ -99,17 +99,18 @@ impl SourceThread {
 
     /// Asks for the next frame (`cap`: how often the scene renders).
     pub fn tick(&self, tick: Tick, cap: FrameRateCap) {
-        self.ask(tick, cap, None);
+        self.ask(tick, cap, None, None);
     }
 
     /// Asks for the frame at `time` (seconds) of the scene, wherever it was before; without another tick it stands.
-    pub fn tick_at(&self, tick: Tick, cap: FrameRateCap, time: f64) {
-        self.ask(tick, cap, Some(time));
+    /// `heard`: the beat and the sound it follows there (None: the show's).
+    pub fn tick_at(&self, tick: Tick, cap: FrameRateCap, time: f64, heard: Option<Now>) {
+        self.ask(tick, cap, Some(time), heard);
     }
 
-    fn ask(&self, tick: Tick, cap: FrameRateCap, scene_time: Option<f64>) {
+    fn ask(&self, tick: Tick, cap: FrameRateCap, scene_time: Option<f64>, heard: Option<Now>) {
         let mut state = self.state();
-        state.scene_time = scene_time;
+        (state.scene_time, state.heard) = (scene_time, heard);
         if tick.n != state.tick.n {
             let renders_every_tick = state.status == Status::Ready && !state.held && cap.fps <= 0.0;
             // the tick before was not begun yet

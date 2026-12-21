@@ -126,7 +126,7 @@ mod tests {
         json!({"version": 1,
             "songs": [
                 {"id": 1, "file": "ready.wav", "start": 6.0, "from": 2.0, "length": 90.0, "grid": {"bpm": 120.0, "first": 3.0, "pins": []}, "parts": [{"at": 3.0, "name": "Intro", "locked": true}]},
-                {"id": 2, "file": "slow.wav", "start": 100.0, "from": 0.0, "length": 60.0, "grid": {"bpm": 60.0, "first": 0.0, "pins": []}, "parts": []},
+                {"id": 2, "file": "slow.wav", "start": 100.0, "from": 0.0, "length": 60.0, "outputs": [[1], [2], [7]], "grid": {"bpm": 60.0, "first": 0.0, "pins": []}, "parts": []},
             ],
             "tracks": [
                 {"target": {"me": "STAGE"}, "clips": [{"id": 1, "start": 0.0, "length": 8.0, "scene": "led/a", "preset": 2, "fade": 0.0}]},

@@ -48,6 +48,18 @@ fn finds_the_tempo_and_the_beat() {
     }
 }
 
+/// A whole recording: its tempo to a hundredth, its beats where they are from the start to the end.
+#[test]
+fn a_whole_song() {
+    let net = Net::new().unwrap();
+    let song = net.whole_song(&music(128.0, 60.0, 44100.0), 44100.0).unwrap();
+    assert!((song.bpm - 128.0).abs() < 0.05, "{song:?}");
+    let off = (song.first * 128.0 / 60.0 + 0.5).rem_euclid(1.0) - 0.5;
+    assert!((off * 60.0 / 128.0).abs() < 0.03, "{song:?}");
+    assert_eq!(net.whole_song(&[], 44100.0), None);
+    assert_eq!(net.whole_song(&vec![0.0; 44100 * 30], 44100.0), None);
+}
+
 /// What it makes of a recording, as it would live: LATERNA_AUDIO=<48 kHz mono f32 raw file> cargo test recording -- --ignored
 /// --nocapture. (ffmpeg -i x.ogg -ac 1 -ar 48000 -f f32le x.raw)
 #[test]

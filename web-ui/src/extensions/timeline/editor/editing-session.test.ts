@@ -3,6 +3,7 @@ import type { Clip, Command, Timeline, TimelineEdit } from "../../../generated/i
 import { Show } from "../../../core/show/show.ts";
 import { testState } from "../../../testing/testing.ts";
 import { applied } from "../model/tracks/edits.ts";
+import { withoutSong, withSong } from "../model/songs/songs.ts";
 import { withClip, withoutClip } from "../model/tracks/placing.ts";
 import { clipsOn, isRight } from "../model/tracks/tracks.ts";
 import { EditingSession } from "./editing-session.ts";
@@ -76,6 +77,23 @@ test("a drag is live, goes out once a frame, and is one step to undo", async () 
   expect([show.here(), show.there(), show.session.canUndo]).toEqual([[[1, 0, 4], [2, 4, 4]], [[1, 0, 4], [2, 4, 4]], false]);
   show.session.redo();
   expect(show.there()).toEqual([[2, 4, 4], [1, 20, 4]]);
+});
+
+test("songs are changed, told and taken back as clips are", async () => {
+  const show = await open(clip(1, 0, 4));
+  const song = (id: number, start: number) => ({ id, file: "a.mp3", start, from: 0, length: 60, grid: { bpm: 120, first: 0, pins: [] }, parts: [] });
+  const songs = () => show.session.timeline!.songs.map(({ id, start, length }) => [id, start, length]);
+  show.session.change((now) => withSong(now, song(7, 0)));
+  show.session.change((now) => withSong(now, song(8, 50)));
+  show.others({ do: "putClip", target: LED, clip: clip(2, 0, 4) });
+  await show.settle();
+  expect([songs(), show.here(LED)]).toEqual([[[7, 0, 50], [8, 50, 60]], [[2, 0, 4]]]);
+  show.session.undo();
+  expect(songs()).toEqual([[7, 0, 60]]);
+  show.session.change((now) => withoutSong(now, 7));
+  show.session.undo();
+  await show.settle();
+  expect([songs(), show.here(LED), show.said]).toEqual([[[7, 0, 60]], [[2, 0, 4]], []]);
 });
 
 test("a drag given up is as if it had not been", async () => {

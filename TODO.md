@@ -23,7 +23,11 @@ To check on the real devices (owner):
 - [ ] APC: fader pickup, LED colours, holding a preset pad to store.
 - [ ] Multiview: the small faders under the preview (never rendered by the agent).
 - [ ] DeckLink: frame rate change, Ctrl+C.
+- [ ] Songs of a timeline: on a real sound card (never tried: tests use a fake one), above all 3 channels, unplugging it, and the delay to the wall.
 - [ ] Beat detection with real music at the input; measure the 59 songs again with the raised limits.
+
+Timelines, still to build: recording fader moves; clips from the APC; pinned beats and parts of a song in the page; outputs on
+several sound devices; a song's own volume, a button that fades the music out; loops; preview on the outputs while building.
 
 To confirm (placed without asking): TAP is the lowest button on the right of the APC; KEY 1 / 2 AUTO are on Shift + red
 button 1 / 2.

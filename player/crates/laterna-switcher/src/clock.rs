@@ -92,6 +92,12 @@ impl Clock {
         self.state.lock().tick
     }
 
+    /// The last tick, and when it came.
+    pub fn last(&self) -> (Tick, Instant) {
+        let state = self.state.lock();
+        (state.tick, state.at)
+    }
+
     /// The show's time now, in seconds: the last tick's.
     pub fn seconds(&self) -> f64 {
         self.tick().seconds()

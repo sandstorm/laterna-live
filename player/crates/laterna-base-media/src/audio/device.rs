@@ -9,7 +9,7 @@ use super::input::Opened;
 use super::sink::Writer;
 use super::spec::{is_default, parse_spec};
 
-fn name_of(device: &cpal::Device) -> String {
+pub(super) fn name_of(device: &cpal::Device) -> String {
     device.description().map(|d| d.name().to_string()).unwrap_or_default()
 }
 

@@ -37,7 +37,8 @@ pub struct RoutingReply {
     pub restarts: Option<bool>,
 }
 
-/// POST /api/upload: the image's value for an image control ("show:images/x.png"), or why not.
+/// POST /api/upload: the image's value for an image control ("show:images/x.png"); POST /api/song: the sound file's name; or why
+/// not.
 #[derive(Serialize, TS)]
 pub struct UploadReply {
     pub ok: bool,

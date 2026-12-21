@@ -52,6 +52,8 @@ pub(super) struct Renderer {
     pub(super) tick: Tick,
     /// the scene's time instead of the one since `start` (`SourceThread::tick_at`)
     pub(super) scene_time: Option<f64>,
+    /// the beat and the sound there, instead of the show's
+    pub(super) heard: Option<Now>,
     pub(super) cap: FrameRateCap,
     /// the tick it rendered last (a capped one does not render every tick)
     pub(super) rendered: Option<FrameTime>,
@@ -113,6 +115,7 @@ impl Renderer {
             restart: true,
             tick: Tick::default(),
             scene_time: None,
+            heard: None,
             cap: FrameRateCap::default(),
             rendered: None,
             vars,
@@ -141,7 +144,7 @@ impl Renderer {
         }
         state.fresh = false;
         self.tick = state.tick;
-        self.scene_time = state.scene_time;
+        (self.scene_time, self.heard) = (state.scene_time, state.heard);
         if std::mem::take(&mut self.restart) {
             self.start = self.tick.at.plus(-1);
             // a capped scene shows its start at once
@@ -182,7 +185,7 @@ impl Renderer {
             state.busy = Some(started);
             if self.first {
                 // (asked for while it loaded: not its start first)
-                self.scene_time = state.scene_time;
+                (self.scene_time, self.heard) = (state.scene_time, state.heard);
             }
         }
         self.gpu_timer_begin(due);
@@ -295,6 +298,9 @@ impl Renderer {
     /// The beat and the sound at this frame (None: nothing follows them).
     fn beat_now(&mut self) -> Option<Now> {
         let beat = self.beat.as_ref().filter(|_| !self.animations.is_empty() || self.palette.is_some())?;
+        if self.heard.is_some() {
+            return self.heard;
+        }
         let ahead = smoothed_ahead(self.ahead, beat.time() - self.tick.seconds());
         self.ahead = Some(ahead);
         Some(beat.now(self.tick.seconds() + ahead))

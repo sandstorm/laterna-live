@@ -8,5 +8,6 @@ pub mod command_json;
 pub mod handle;
 pub mod me_view;
 pub mod snapshot;
+pub mod song_view;
 pub mod timeline_view;
 pub mod wizard;

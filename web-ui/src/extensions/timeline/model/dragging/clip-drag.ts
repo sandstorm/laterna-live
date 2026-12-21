@@ -1,7 +1,8 @@
 import type { Clip, Preset, Timeline, TrackTarget } from "../../../../generated/index.ts";
 import { endingAt, startingAt, withClip } from "../tracks/placing.ts";
-import { clipAt, clipsOn, endOf, findClip } from "../tracks/tracks.ts";
-import { clipEdges, placed, snapped, type Magnet } from "./magnet.ts";
+import { endOf } from "../tracks/room.ts";
+import { clipAt, clipsOn, findClip } from "../tracks/tracks.ts";
+import { edgesBesides, placed, snapped, type Magnet } from "./magnet.ts";
 
 /** The shortest a clip gets by trimming (seconds). */
 const SHORTEST = 0.2;
@@ -42,7 +43,7 @@ export function draggedClip(before: Timeline, grip: ClipGrip, to: DragPoint, mag
   if (!found) return { timeline: before, line: null };
   const time = to.time - grip.offset;
   const target = grip.part === "body" ? (to.target ?? found.target) : found.target;
-  const { clip, line } = moved(found.clip, { part: grip.part, time, edges: clipEdges(before, grip.clip), magnet });
+  const { clip, line } = moved(found.clip, { part: grip.part, time, edges: edgesBesides(before, { clip: grip.clip }), magnet });
   return { timeline: withClip(before, target, clip), line };
 }
 
@@ -70,7 +71,7 @@ export interface SceneToAdd {
 export function draggedScene(before: Timeline, id: number, scene: SceneToAdd, { to, magnet }: { to: DragPoint; magnet: Magnet }): Dragged {
   if (!to.target) return { timeline: before, line: null };
   const { timeline, clip } = newClip(before, id, scene);
-  const { time, line } = placed(magnet, clipEdges(before, id), to.time, clip.length);
+  const { time, line } = placed(magnet, edgesBesides(before, { clip: id }), to.time, clip.length);
   return { timeline: withClip(timeline, to.target, { ...clip, start: time }), line };
 }
 
