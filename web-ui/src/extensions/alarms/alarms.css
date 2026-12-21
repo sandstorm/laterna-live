@@ -8,6 +8,11 @@
   color: #fff;
 }
 
+/* (what was wrong before the switcher was gone) */
+.topbar__offline:not([hidden]) ~ .alarm {
+  display: none;
+}
+
 .alarm__text {
   min-width: 0;
   overflow: hidden;

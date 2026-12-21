@@ -106,18 +106,18 @@ laterna --help                      # all flags (put the show folder first)
 - **Setup › Show** has what holds for the whole show: its frame rate; folders with new scenes (added while it plays: what is on air
   goes on); where its files are; **another show** (asks first: the switcher starts again with it, every output is black for some
   seconds; if it does not start, this one comes back); and the QR code for a tablet.
-- **Timelines** plays scenes at set times, as a video editor: a track per ME and DSK, clips that are dragged in, moved, trimmed, split and
+- **Timelines** plays scenes at set times, as a video editor: a track per ME and DSK, clips that are added with **+** or a double click, moved, trimmed, split and
   undone (⌘Z). A timeline is a scene itself: cue it and take it as any other. On air it is locked until its lock is held.
   Started again, the show has each timeline where it was (at most 5 seconds before, after a crash); it waits for Play.
   **fade out** beside Play lets the music go in 4 seconds, then the timeline stands; Play on another timeline with songs does the same to this one.
   Sound files come in with **+** on the songs' track or dragged from the computer: onto the songs' track (a song there), or anywhere else on the
-  screen (into the library).
-- **Songs** have the track on top. Bring sound files in with **＋ sound file** (WAV, AIFF, MP3, FLAC, M4A, OGG; they go into the timeline's
-  folder) and drag them into the tracks: several one after the other, each from anywhere in its file. Music starts at Play, follows
+  screen (a song at the playhead). The bar over the tracks is dragged to give them more room.
+- **Songs** have the track on top. Bring sound files in with **+** (WAV, AIFF, MP3, FLAC, M4A, OGG; they go into the timeline's
+  folder): several one after the other, each from anywhere in its file. Music starts at Play, follows
   the timeline's position and stops only at Stop, never with a cut; it plays once on however many MEs the timeline is. The clips
   follow the song's beat and levels, the same every time and wherever you scrub to. A selected song shows its tempo and first
   beat, to be corrected (÷2, ×2, 10 ms earlier or later, "at the playhead"), and which outputs its channels are heard on.
-- **Linked folders**, beside **＋ sound file** and under **+** on the songs' track: folders of music anywhere on this computer, nothing is
+- **Linked folders**, under **+** on the songs' track: folders of music anywhere on this computer, nothing is
   copied. Type a folder (`~/Music/set`), then search in it and tap a file. A song names its file `set/late/a.mp3`: on another computer link a
   folder of the same name. Up to 5000 files of a folder are listed; only the chosen ones are read.
 - **Setup › Show › Sound of the songs** names the outputs ("PA L", "PA R", "Click"): each a channel of a sound device with a level, and one

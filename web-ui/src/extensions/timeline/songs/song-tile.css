@@ -1,0 +1,50 @@
+/* A sound file, in the list that + opens */
+.song-tile {
+  box-sizing: border-box;
+  width: 260px;
+  height: 54px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  margin-bottom: 6px;
+  padding: 0 8px;
+  border: 0;
+  background: #1f2a26;
+  color: inherit;
+  text-align: left;
+}
+
+.song-tile__name {
+  overflow: hidden;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.song-tile__facts {
+  overflow: hidden;
+  color: #b9cfc6;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.song-tile--another {
+  align-items: center;
+  background: var(--btn);
+}
+
+/* where a file becomes a song once it is read */
+.song-waiting {
+  position: absolute;
+  inset-block: 4px;
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  border: 1px dashed #b9cfc6;
+  color: #b9cfc6;
+  font-size: 12px;
+  white-space: nowrap;
+  pointer-events: none;
+}

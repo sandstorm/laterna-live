@@ -66,7 +66,7 @@ export class AppWindow {
   readonly #lockedPressed = new EventEmitter<void>();
   #isLocked = false;
   readonly #message = html`<div class="window__message" role="status"></div>`;
-  readonly #offline = html`<div class="window__offline" hidden>switcher not reachable</div>`;
+  readonly #offline = html`<b class="topbar__offline" role="status" data-order="89" hidden>Switcher not reachable</b>`;
   #screen: string;
   #messageEnds: ReturnType<typeof setTimeout> | undefined;
 
@@ -74,10 +74,10 @@ export class AppWindow {
   constructor(root: HTMLElement, screen: string) {
     this.#screen = screen;
     this.#sign = html`<button class="topbar__sign opens" aria-label="menu" title="editor, times, windows, log" onclick=${() => this.openMenu()}>${LOGO()}</button>`;
-    this.#topbar = html`<header class="topbar">${this.#sign}${this.#tabs.top}<span class="topbar__space" data-order="80"></span></header>`;
+    this.#topbar = html`<header class="topbar">${this.#sign}${this.#tabs.top}<span class="topbar__space" data-order="80"></span>${this.#offline}</header>`;
     // (a press on an inert part arrives at the screen around it)
     this.#body.addEventListener("click", ({ target }) => this.#pressed(target));
-    root.replaceChildren(this.#topbar, this.#tabs.ofGroup, this.#body, this.#setupBar, this.#message, this.#offline);
+    root.replaceChildren(this.#topbar, this.#tabs.ofGroup, this.#body, this.#setupBar, this.#message);
     this.registerScreen({ id: LIVE, title: "Live", order: 0, element: this.#live.element, takesShowKeys: true });
     this.registerScreen({ id: SHOW, title: "Show", group: SETUP, needsSetup: true, hint: "frame rate, folders of scenes, another show, a tablet", order: 30, element: this.#ofShow });
     // (an on-screen keyboard pushes the page up; it stays there without this)

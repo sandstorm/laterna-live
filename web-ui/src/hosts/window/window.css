@@ -173,8 +173,24 @@ input[type=range]::-moz-range-thumb {
   flex: none;
 }
 
-.topbar > :not(.topbar__space) {
+.topbar > * {
   flex: none;
+}
+
+/* left of the alarms, and as red */
+.topbar__offline {
+  display: flex;
+  align-items: center;
+  height: var(--top);
+  padding: 0 10px;
+  background: var(--red);
+  color: #fff;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.topbar__offline[hidden] {
+  display: none;
 }
 
 .topbar__space {
@@ -278,14 +294,6 @@ input[type=range]::-moz-range-thumb {
 
 .window__message:empty {
   display: none;
-}
-
-.window__offline {
-  position: fixed;
-  inset: auto 16px 16px auto;
-  background: var(--red);
-  color: #fff;
-  padding: 6px 10px;
 }
 
 /* what is not needed all the time, over the page beside its button */

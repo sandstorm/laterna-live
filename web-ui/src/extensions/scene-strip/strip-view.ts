@@ -12,7 +12,7 @@ import "./scene-strip.css";
 /** The APC's faders that play the SEL scene; its last one is the brightness. */
 const APC_FADERS = 8;
 
-/** The strip: its head, then all controls of the selected scene side by side. Hidden while none is selected. */
+/** The strip: all controls of the selected scene side by side, right of them its head. Hidden while none is selected. */
 export class StripView {
   readonly element = html`<div class="scene-strip" hidden></div>`;
   readonly #show: Show;

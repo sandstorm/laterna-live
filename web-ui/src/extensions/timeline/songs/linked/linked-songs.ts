@@ -15,8 +15,8 @@ export interface FolderServer {
   link(folder: string): Promise<Reply>;
 }
 
-/** Where a file goes that is chosen; `time` null: only into the library. */
-export type LinkedPlace = Omit<AddPlace, "target" | "time"> & { readonly time: number | null };
+/** Where a file goes that is chosen. */
+type LinkedPlace = Omit<AddPlace, "target">;
 
 interface LinkedParts {
   readonly editor: Editor;
@@ -48,11 +48,6 @@ export class LinkedSongs {
     </div>`;
   }
 
-  /** Whether any folder is linked. */
-  get isAny(): boolean {
-    return this.#names.length > 0;
-  }
-
   open(place: LinkedPlace): void {
     const flyout = this.#parts.window.openFlyout(place.anchor, this.#content);
     if (!flyout) return;
@@ -60,7 +55,7 @@ export class LinkedSongs {
     this.#search.value = "";
     this.#draw();
     placeAt(flyout, place.x);
-    const { isAny } = this;
+    const isAny = this.#names.length > 0;
     void this.#load().then(() => {
       flyout.place();
       placeAt(flyout, place.x);
@@ -138,7 +133,7 @@ export class LinkedSongs {
     window.closeFlyout();
     if (!scene || !place) return;
     editor.show.send({ timeline: scene, do: "addSongFile", file });
-    if (place.time !== null) waiting.add({ scene, files: [file], time: place.time });
+    waiting.add({ scene, files: [file], time: place.time });
     waiting.placeReady();
   }
 

@@ -1,0 +1,26 @@
+/* The bar between two parts of a screen */
+.divider {
+  flex: none;
+  height: 14px;
+  margin: 0 0 -6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: ns-resize;
+  touch-action: none;
+}
+
+.divider[hidden] {
+  display: none;
+}
+
+.divider__grip {
+  width: 56px;
+  height: 5px;
+  background: #4a4a4a;
+}
+
+.divider:hover .divider__grip,
+.divider--held .divider__grip {
+  background: var(--blue);
+}

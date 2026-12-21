@@ -1,6 +1,7 @@
 import { clamp01 } from "../../core/values/values.ts";
 import { keep, kept } from "../device-storage/device-storage.ts";
 import { html } from "../dom/dom.ts";
+import { divider } from "../divider/divider.ts";
 import "./live-screen.css";
 
 /** The grid's rows, times their own height. */
@@ -21,7 +22,13 @@ export class LiveScreen {
   readonly grid = html`<div class="live__grid"></div>`;
   readonly side = html`<div class="live__side"><span class="live__side-space" data-order="50"></span></div>`;
   readonly desk = html`<div class="live__desk"></div>`;
-  readonly #divider = html`<div class="live__divider" title="drag: the grid higher or lower (double click: as it was)"><span class="live__divider-grip"></span></div>`;
+  readonly #divider = divider({
+    begin: () => {
+      const from = { rows: this.#shown, perRow: this.#stretchable() };
+      return (down) => this.#want(from.rows + down / from.perRow);
+    },
+    reset: () => this.#want(1),
+  });
   readonly element = html`<div class="live"><div class="live__deck">${this.grid}${this.side}</div>${this.#divider}${this.desk}</div>`;
   /** as chosen by hand (kept on this device) */
   #wanted = clampRows(Number(kept(KEPT)) || 1);
@@ -29,7 +36,6 @@ export class LiveScreen {
 
   constructor() {
     this.#show(this.#wanted);
-    this.#followDivider();
     if (typeof ResizeObserver !== "undefined") new ResizeObserver(() => this.fitRows()).observe(this.desk);
   }
 
@@ -67,26 +73,11 @@ export class LiveScreen {
     const fader = item?.querySelector<HTMLElement>(".fader");
     const box = fader?.parentElement;
     if (!fader || !box) return 0;
-    const head = item!.querySelector<HTMLElement>("[data-desk-head]")?.offsetHeight ?? 0;
-    return head + box.offsetHeight - fader.offsetHeight + LOWEST_FADER + DESK_FRAME;
-  }
-
-  #followDivider(): void {
-    const bar = this.#divider;
-    let from: { y: number; rows: number; perRow: number } | null = null;
-    bar.onpointerdown = (event) => {
-      bar.setPointerCapture(event.pointerId);
-      from = { y: event.clientY, rows: this.#shown, perRow: this.#stretchable() };
-      bar.classList.add("live__divider--held");
-    };
-    bar.onpointermove = (event) => {
-      if (from) this.#want(from.rows + (event.clientY - from.y) / from.perRow);
-    };
-    bar.onpointerup = bar.onpointercancel = () => {
-      from = null;
-      bar.classList.remove("live__divider--held");
-    };
-    bar.ondblclick = () => this.#want(1);
+    const controls = box.offsetHeight - fader.offsetHeight + LOWEST_FADER;
+    const head = item!.querySelector<HTMLElement>("[data-desk-head]");
+    if (!head) return controls + DESK_FRAME;
+    const isBeside = head.getBoundingClientRect().left >= box.getBoundingClientRect().right;
+    return (isBeside ? Math.max(head.offsetHeight, controls) : head.offsetHeight + controls) + DESK_FRAME;
   }
 }
 

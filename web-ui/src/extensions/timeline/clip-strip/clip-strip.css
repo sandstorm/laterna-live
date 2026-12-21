@@ -2,7 +2,7 @@
 
 .clip-strip {
   flex: 1 1 0;
-  min-height: 150px;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   overflow-y: auto;
@@ -10,6 +10,11 @@
   padding: 8px 12px 10px;
   background: var(--panel);
   border-top: 3px solid var(--blue);
+}
+
+/* nothing is selected */
+.clip-strip:not(:has(.clip-strip__head, .clip-strip__note:not(:empty))) {
+  border-color: transparent;
 }
 
 .clip-strip[hidden] {

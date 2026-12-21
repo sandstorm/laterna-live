@@ -31,10 +31,6 @@ export class UploadSong {
     this.element = html<HTMLInputElement>`<input type="file" accept="audio/*,.wav,.aif,.aiff,.mp3,.flac,.m4a,.aac,.ogg" multiple hidden onchange=${() => this.#picked()}>`;
   }
 
-  button(): HTMLElement {
-    return html`<button class="song-tile song-tile--upload" disabled=${this.isRunning} onclick=${() => this.pick(null)}>${this.isRunning ? "uploading…" : "＋ sound file"}</button>`;
-  }
-
   /** Opens the file picker; the files become songs from `time` on (null: they only go into the folder). */
   pick(time: number | null): void {
     this.#time = time;

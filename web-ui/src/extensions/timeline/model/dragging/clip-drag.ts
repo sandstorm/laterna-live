@@ -68,14 +68,6 @@ export interface SceneToAdd {
   readonly preset?: number;
 }
 
-/** `before` with a new clip `id` of the scene, its start at `to` (beside the tracks: without it). */
-export function draggedScene(before: Timeline, id: number, scene: SceneToAdd, { to, magnet }: { to: DragPoint; magnet: Magnet }): Dragged {
-  if (!to.target) return { timeline: before, line: null };
-  const { timeline, clip } = newClip(before, id, scene);
-  const { time, line } = placed(magnet, edgesBesides(before, { clip: id }), to.time, clip.length);
-  return { timeline: withClip(timeline, to.target, { ...clip, start: time }), line };
-}
-
 /** `before` with a new clip `id` of the scene at `time`. An empty place is filled up to the next clip; over another one it takes
  *  its full length. */
 export function withNewClip(before: Timeline, id: number, scene: SceneToAdd, { time, target }: { time: number; target: TrackTarget }): Timeline {

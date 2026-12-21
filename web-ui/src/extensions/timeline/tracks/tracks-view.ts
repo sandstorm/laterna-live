@@ -5,12 +5,10 @@ import type { AppWindow } from "../../../hosts/window/window.ts";
 import { BuiltFrom } from "../built-from.ts";
 import type { Editor } from "../editor/editor.ts";
 import { addScene } from "../library/add-scene.ts";
-import type { DragScene } from "../library/scene-library.ts";
 import { clipsOn, endOfAll, sameTarget, targetName } from "../model/tracks/tracks.ts";
 import { addSong, type SongAdding } from "../songs/add-song.ts";
 import { fileName } from "../songs/file-name.ts";
 import { songBox } from "../songs/song-box.ts";
-import type { DragFile } from "../songs/song-library.ts";
 import { Waves } from "../songs/wave.ts";
 import { ValueLanes } from "../value-lanes/value-lanes.ts";
 import { clipBox } from "./clip-box.ts";
@@ -29,7 +27,6 @@ export class TracksView {
   readonly #adding: SongAdding;
   readonly #pane: TrackPane;
   readonly #lanes: ValueLanes;
-  readonly #gestures: TrackGestures;
   readonly #waves = new Waves();
   readonly #from = new BuiltFrom();
   /** The track with the lanes under it (it stays while a clip is dragged to another one). */
@@ -42,7 +39,7 @@ export class TracksView {
     this.#window = window;
     this.#pane = new TrackPane(editor);
     this.#lanes = new ValueLanes(editor, this.#pane);
-    this.#gestures = new TrackGestures({ adding, pane: this.#pane, lanes: this.#lanes });
+    new TrackGestures({ adding, pane: this.#pane, lanes: this.#lanes });
     followZoomGestures(this.#pane.scroller, ".tracks__ruler", {
       scale: () => this.#pane.pixelsPerSecond,
       zoomTo: (scale, x) => this.#zoomTo(scale, x),
@@ -59,16 +56,12 @@ export class TracksView {
     return isOnSongs && this.#editor.canEditSongs ? this.#pane.pointAt(event).time : null;
   }
 
-  readonly dragScene: DragScene = (down, scene, ghost) => this.#gestures.dragScene(down, scene, ghost);
-
-  readonly dragFile: DragFile = (down, file, ghost) => this.#gestures.dragFile(down, file, ghost);
-
   draw(): void {
     const { show, session, view, targets, selected, songFiles } = this.#editor;
     if (!this.#pane.isDragging) this.#laneTarget = view.now.showsLanes && selected ? selected.target : null;
     const seconds = this.#seconds();
     const scenes = JSON.stringify(show.state.show.scenes.map(({ id, thumbnail, params }) => [id, thumbnail, nameOf(show.state, id), params.length]));
-    if (this.#from.isOutdated(session.timeline, view.now, this.#laneTarget, JSON.stringify(targets), session.isEditable, scenes, JSON.stringify(songFiles), JSON.stringify(this.#adding.waiting.here), this.#peaks().join(), seconds)) this.#build(targets, seconds);
+    if (this.#from.isOutdated(session.timeline, view.now, this.#laneTarget, JSON.stringify(targets), session.isEditable, scenes, JSON.stringify(songFiles), JSON.stringify(this.#adding.waiting.here), this.#adding.upload.isRunning, this.#peaks().join(), seconds)) this.#build(targets, seconds);
     this.movePlayhead();
   }
 
@@ -108,8 +101,9 @@ export class TracksView {
   }
 
   #songsHead(): HTMLElement {
-    const add = html<HTMLButtonElement>`<button class="tracks__add" title="a song at the playhead" aria-label="add a song" disabled=${!this.#editor.canEditSongs}
-      onclick=${() => addSong(this.#adding, { anchor: add, time: this.#editor.playhead })}>+</button>`;
+    const { isRunning } = this.#adding.upload;
+    const add = html<HTMLButtonElement>`<button class="tracks__add" title="a song at the playhead" aria-label="add a song" disabled=${!this.#editor.canEditSongs || isRunning}
+      onclick=${() => addSong(this.#adding, { anchor: add, time: this.#editor.playhead })}>${isRunning ? "…" : "+"}</button>`;
     const { view } = this.#editor;
     const { locksSongs } = view.now;
     const label = locksSongs ? "Unlock songs" : "Lock songs";

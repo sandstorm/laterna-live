@@ -1,4 +1,4 @@
-/* The screen: everything below each other, the clip's values take what is left */
+/* The screen: the head, the selected clip's values, and the tracks take what is left */
 
 .timelines {
   flex: 1;
@@ -14,17 +14,27 @@
   display: none;
 }
 
-/* the sound files, then the scenes */
 /* files from the computer are over it */
 .timelines--takes-files {
   outline: 3px dashed var(--blue);
   outline-offset: -3px;
 }
 
-.timelines__library {
+/* the timelines' tabs and the buttons, in one line where there is room */
+.timelines__head {
   flex: none;
   display: flex;
-  gap: 14px;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+}
+
+.timelines__values {
+  flex: 0 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--panel);
 }
 
 .timelines__error {

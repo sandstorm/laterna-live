@@ -1,8 +1,8 @@
-import type { Song, SongFile, Timeline } from "../../../../generated/index.ts";
+import type { Song, Timeline } from "../../../../generated/index.ts";
 import type { Dragged } from "../dragging/clip-drag.ts";
 import { edgesBesides, placed, snapped, type Magnet } from "../dragging/magnet.ts";
 import { endOf } from "../tracks/room.ts";
-import { findSong, newSong, songEndingAt, songStartingAt, withSong } from "./songs.ts";
+import { findSong, songEndingAt, songStartingAt, withSong } from "./songs.ts";
 
 /** The shortest a song gets by trimming (seconds). */
 const SHORTEST = 0.2;
@@ -40,11 +40,4 @@ function dragged(song: Song, { part, fileSeconds }: SongGrip, { time, edges, mag
   const [earliest, latest] = part === "end" ? [song.start + SHORTEST, song.start + (fileSeconds ?? Infinity) - song.from] : [Math.max(0, song.start - song.from), endOf(song) - SHORTEST];
   const at = Math.max(earliest, Math.min(latest, to.time));
   return { song: part === "end" ? songEndingAt(song, at) : songStartingAt(song, at), line: at === to.time ? to.line : null };
-}
-
-/** `before` with all of `file` as a new song `id`, its start at `time`. */
-export function draggedFile(before: Timeline, id: number, file: SongFile, { time, magnet }: { time: number; magnet: Magnet }): Dragged {
-  const song = newSong(id, file, time);
-  const to = placed(magnet, edgesBesides(before, { song: id }), time, song.length);
-  return { timeline: withSong(before, { ...song, start: to.time }), line: to.line };
 }

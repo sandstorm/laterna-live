@@ -1,32 +1,43 @@
-/* Under the grid, in its columns: the selected scene's head and controls (its faders 1 to 8 under the 8 columns, as on the
-   APC). The faders take the height the head leaves: the window leaves room for one row of them, more scroll */
+/* Under the grid: the selected scene's controls (its faders in the APC's order), right of them its presets
+   and settings. The window leaves room for one row of faders, more scroll */
 .scene-strip {
   flex: 1;
   min-width: 0;
   min-height: 0;
   display: flex;
-  flex-direction: column;
+  gap: 14px;
   scrollbar-width: thin;
   scrollbar-color: #666 transparent;
   overflow-y: auto;
   overscroll-behavior: contain;
   background: var(--panel);
-  padding: 0 0 12px 42px;
+  padding: 8px 12px 12px 42px;
   border-top: 3px solid var(--blue);
 }
 
 .scene-strip__body {
-  display: contents;
-}
-
-.scene-strip__controls {
-  margin-top: 4px;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
 }
 
 .scene-strip__note {
   color: var(--dim);
   font-size: 12px;
   margin: 8px 0 0;
+}
+
+/* (no room beside the controls) */
+@media (max-width: 1000px) {
+  .scene-strip {
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .scene-strip__body {
+    flex: 1 0 auto;
+  }
 }
 
 @media (max-height: 560px) {

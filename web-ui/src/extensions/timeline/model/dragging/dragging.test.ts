@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import type { Clip, Timeline } from "../../../../generated/index.ts";
 import { applied, edits } from "../tracks/edits.ts";
 import { clipsOn, findClip, isRight } from "../tracks/tracks.ts";
-import { draggedClip, draggedScene, gripOf, withNewClip, type ClipPart } from "./clip-drag.ts";
+import { draggedClip, gripOf, withNewClip, type ClipPart } from "./clip-drag.ts";
 import { draggedKeyframe } from "./keyframe-drag.ts";
 import type { Magnet } from "./magnet.ts";
 
@@ -79,14 +79,11 @@ test("an edge attracts the nearer end", () => {
   expect(drag(3, "body", 5, { time: 16, magnet: ON }).line).toBe(null);
 });
 
-test("a scene dragged into a track brings its presets, once", () => {
+test("a new clip brings its scene's presets, once", () => {
   const scene = { scene: "g/b", presets: { 3: { values: { speed: 2 } }, 5: { values: {} } } };
-  const { timeline } = draggedScene(show(), 9, scene, { to: { time: 8, target: LED }, magnet: OFF });
-  expect(clipsOn(timeline, LED).map(({ id, start, length }) => [id, start, length])).toEqual([[3, 5, 3], [9, 8, 8]]);
+  const timeline = withNewClip(show(), 9, scene, { time: 30, target: LED });
   expect([findClip(timeline, 9)?.clip.preset, timeline.presets]).toEqual([3, { "g/b": scene.presets }]);
-  const again = draggedScene(timeline, 10, { scene: "g/b", presets: {} }, { to: { time: 30, target: LED }, magnet: OFF });
-  expect(again.timeline.presets).toEqual(timeline.presets);
-  expect(draggedScene(timeline, 10, scene, { to: { time: 30 }, magnet: OFF }).timeline).toBe(timeline);
+  expect(withNewClip(timeline, 10, { scene: "g/b", presets: {} }, { time: 60, target: LED }).presets).toEqual(timeline.presets);
 });
 
 test("a new clip fills an empty place, over another one it takes its full length", () => {

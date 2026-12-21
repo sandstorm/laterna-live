@@ -1,56 +1,13 @@
-/* The strip's head stays while its controls scroll; the settings' panel hangs under it */
+/* Right of the controls; it stays while they scroll */
 .strip-head {
   flex: none;
+  order: 1;
+  align-self: flex-start;
   position: sticky;
   top: 0;
   z-index: 3;
+  width: 364px;
   background: var(--panel);
-  padding: 8px 12px 2px 0;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.strip-head__name {
-  flex: 1 1 280px;
-  min-width: 0;
-  font-size: 15px;
-}
-
-.strip-head__line {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0 18px;
-  min-height: 40px;
-}
-
-.strip-head__title {
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  font-weight: 800;
-}
-
-.strip-head__kind {
-  color: var(--dim);
-  font-size: 11px;
-  font-weight: 600;
-  margin-left: -12px;
-  text-transform: uppercase;
-  letter-spacing: .08em;
-}
-
-.strip-head__cost {
-  min-width: 0;
-  height: 18px;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  color: var(--dim);
-  font-size: 12px;
 }
 
 .strip-head__presets {
@@ -75,15 +32,19 @@
   color: #ff9b3d;
 }
 
-/* (its children are the head's own: the link, and the panel over the controls) */
-.strip-head__more {
-  display: contents;
+.strip-head__line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-top: 8px;
 }
 
 .strip-head__edit {
   display: inline-flex;
   align-items: center;
-  height: 42px;
+  height: 36px;
+  margin-left: auto;
   padding: 0 12px;
   border-radius: var(--corner);
   background: var(--btn);
@@ -100,9 +61,31 @@
   }
 }
 
-/* (the page scrolls as a whole then; the panel still hangs under it) */
+/* (no room beside the controls: over them, the settings at its right) */
+@media (max-width: 1000px) {
+  .strip-head {
+    order: 0;
+    align-self: stretch;
+    display: flex;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+    width: auto;
+  }
+
+  .strip-head__line {
+    flex: 1;
+    margin-top: 0;
+  }
+
+  .strip-head__panel {
+    flex-basis: 100%;
+  }
+}
+
+/* (the page scrolls as a whole then) */
 @media (max-height: 560px) {
   .strip-head {
-    position: relative;
+    position: static;
   }
 }

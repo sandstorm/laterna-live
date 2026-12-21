@@ -1,15 +1,25 @@
-/* The tracks: their names on the left, the clips on the right */
+/* The tracks: their names on the left, the clips on the right. The rows share the height there is, the ruler and the lanes of values keep
+   theirs; more than fit scroll */
 
 .tracks {
-  flex: none;
-  max-height: 48vh;
+  flex: 1 1 0;
+  min-height: 150px;
   display: grid;
+  grid-template-rows: minmax(min-content, 1fr);
   grid-template-columns: 152px minmax(0, 1fr);
   overflow-y: auto;
   background: var(--panel);
 }
 
+.tracks__heads,
+.tracks__content {
+  display: flex;
+  flex-direction: column;
+}
+
 .tracks__scroller {
+  display: flex;
+  flex-direction: column;
   overflow-x: auto;
   overflow-y: clip;
   overscroll-behavior-x: contain;
@@ -17,6 +27,7 @@
 
 .tracks__content {
   position: relative;
+  flex: 1 0 auto;
   min-width: 100%;
 }
 
@@ -24,6 +35,7 @@
   position: sticky;
   top: 0;
   z-index: 6;
+  flex: none;
   height: 28px;
   background: #242424;
 }
@@ -47,19 +59,23 @@
 
 .tracks__head,
 .tracks__lane {
-  height: 56px;
+  box-sizing: border-box;
+  flex: 56 0 56px;
+  max-height: 140px;
   border-bottom: 1px solid #000;
 }
 
 .tracks__head--key,
 .tracks__lane--key {
-  height: 34px;
+  flex: 34 0 34px;
+  max-height: 85px;
 }
 
 /* the songs' track */
 .tracks__head--songs,
 .tracks__lane--songs {
-  height: 64px;
+  flex: 64 0 64px;
+  max-height: 160px;
 }
 
 .tracks__head {

@@ -1,0 +1,21 @@
+/* A scene as a tile with its picture */
+.scene-tile {
+  position: relative;
+  height: 44px;
+  min-width: 0;
+  background: var(--btn) center / cover;
+  border: 2px solid transparent;
+  padding: 0 6px;
+  display: flex;
+  align-items: flex-end;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.scene-tile__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-shadow: 0 1px 2px #000, 0 0 6px #000;
+  padding-bottom: 3px;
+}

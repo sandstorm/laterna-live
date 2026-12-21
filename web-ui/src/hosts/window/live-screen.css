@@ -40,29 +40,6 @@
   flex: 1 0 10px;
 }
 
-/* the bar between them */
-.live__divider {
-  flex: none;
-  height: 14px;
-  margin: 0 0 -6px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: ns-resize;
-  touch-action: none;
-}
-
-.live__divider-grip {
-  width: 56px;
-  height: 5px;
-  background: #4a4a4a;
-}
-
-.live__divider:hover .live__divider-grip,
-.live__divider--held .live__divider-grip {
-  background: var(--blue);
-}
-
 /* a screen too low for both: the page scrolls as a whole */
 @media (max-height: 560px) {
   html {

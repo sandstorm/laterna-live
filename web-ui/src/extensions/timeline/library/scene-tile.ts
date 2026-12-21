@@ -3,7 +3,7 @@ import { columnsInOrder } from "../../../core/arrangement/arrangement.ts";
 import { controlsOf, nameOf } from "../../../core/scenes/scenes.ts";
 import { html } from "../../../hosts/dom/dom.ts";
 import type { SceneToAdd } from "../model/dragging/clip-drag.ts";
-import "./scene-library.css";
+import "./scene-tile.css";
 
 /** The scenes a clip can show, in the grid's order: all but the timelines. */
 export function clipScenes(state: UiState): Scene[] {

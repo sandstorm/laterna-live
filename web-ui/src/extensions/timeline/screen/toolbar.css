@@ -1,7 +1,7 @@
-/* The row of buttons over the scenes */
+/* The buttons beside the timelines' tabs, under them where there is no room */
 
 .timeline-bar {
-  flex: none;
+  flex: 1 1 auto;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -23,17 +23,6 @@
 .timeline-bar__button--on {
   background: var(--here);
   box-shadow: var(--tab);
-}
-
-.timeline-bar__button--cued {
-  background: var(--green);
-  color: #fff;
-}
-
-.timeline-bar__buses {
-  display: flex;
-  gap: 4px;
-  margin-left: 12px;
 }
 
 .timeline-bar__gap {

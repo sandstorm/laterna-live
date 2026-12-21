@@ -1,29 +1,22 @@
 import type { Scene } from "../../../generated/index.ts";
-import { costInWords } from "../../../core/costs/costs.ts";
 import { sortedJson } from "../../../core/json/json.ts";
-import { controlsOf, nameOf, restartOf, sendToScene } from "../../../core/scenes/scenes.ts";
+import { controlsOf, restartOf, sendToScene } from "../../../core/scenes/scenes.ts";
 import type { Show } from "../../../core/show/show.ts";
-import { fragment, html, morphChildren } from "../../../hosts/dom/dom.ts";
+import { html, morphChildren } from "../../../hosts/dom/dom.ts";
 import { holdButton } from "../../../hosts/widgets/widgets.ts";
 import { settingsLine, settingsPanel } from "./scene-settings.ts";
 import "./strip-head.css";
 
 const PRESET_SLOTS = 14;
 
-/**
- * The strip's head: the scene's name and kind, its settings (the ⚙ opens them), what it costs; its presets with 🎲 and
- * reset; and the way to the editor.
- */
+/** Right of the controls: the scene's presets with 🎲 and reset, its settings (the ⚙ opens them), and the way to the editor. */
 export class StripHead {
   readonly #show: Show;
-  readonly #line = html`<div class="strip-head__line"></div>`;
-  readonly #cost = html`<div class="strip-head__cost"></div>`;
   readonly #presets = html`<div class="strip-head__presets"></div>`;
-  readonly #more = html`<div class="strip-head__more"></div>`;
-  // (data-desk-head: the window leaves room for it over the faders)
-  readonly element = html`<div class="strip-head" data-desk-head>
-    <div class="strip-head__name">${this.#line}${this.#cost}</div>${this.#presets}${this.#more}
-  </div>`;
+  readonly #line = html`<div class="strip-head__line"></div>`;
+  readonly #panel = html`<div class="strip-head__panel"></div>`;
+  // (data-desk-head: the window leaves room for it)
+  readonly element = html`<div class="strip-head" data-desk-head>${this.#presets}${this.#line}${this.#panel}</div>`;
   #slots: HTMLElement[] = [];
   #scene = "";
   #builtFrom = "";
@@ -45,7 +38,6 @@ export class StripHead {
       this.#builtFrom = from;
       this.#build(scene);
     }
-    this.#cost.textContent = this.#cost.title = costInWords(state.live.scenes[scene.id]?.cost);
     const { presets } = controlsOf(state, scene.id);
     this.#slots.forEach((slot, k) => slot.classList.toggle("hold-button--full", !!presets?.[k + 1]));
   }
@@ -55,10 +47,9 @@ export class StripHead {
       this.#settingsOpen = !this.#settingsOpen;
       this.draw(scene);
     };
-    const name = html`<b class="strip-head__title">${nameOf(this.#show.state, scene.id)}</b>`;
-    morphChildren(this.#line, [name, html`<span class="strip-head__kind">${scene.kind}</span>`, settingsLine({ scene, group: this.#show.state.show.groups[scene.group] }, this.#settingsOpen, toggle)]);
-    const edit = scene.edit ? html`<a class="strip-head__edit" href=${scene.edit} target="_blank">edit ↗</a>` : null;
-    morphChildren(this.#more, fragment`${edit}${this.#settingsOpen ? settingsPanel(this.#show, scene) : null}`);
+    const edit = scene.edit ? [html`<a class="strip-head__edit" href=${scene.edit} target="_blank">edit ↗</a>`] : [];
+    morphChildren(this.#line, [settingsLine({ scene, group: this.#show.state.show.groups[scene.group] }, this.#settingsOpen, toggle), ...edit]);
+    morphChildren(this.#panel, this.#settingsOpen ? [settingsPanel(this.#show, scene)] : []);
   }
 
   /** As the APC's two lowest rows: 7 presets and 🎲, 7 presets and reset. */

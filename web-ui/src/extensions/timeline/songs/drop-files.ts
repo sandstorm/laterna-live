@@ -4,14 +4,14 @@ const SOUND = /\.(wav|aiff?|mp3|flac|m4a|aac|ogg)$/i;
 
 interface DropPorts {
   readonly upload: UploadSong;
-  /** The second of the timeline under the pointer, if that is on the songs' track. */
+  /** Where in the timeline they become songs (null: they only go into the folder). */
   timeAt(event: MouseEvent): number | null;
   /** Whether a timeline is open, whose folder takes the files. */
   isOpen(): boolean;
   say(message: string): void;
 }
 
-/** Sound files dragged from the computer onto `element` go into the open timeline's folder; on the songs' track they become songs there. */
+/** Sound files dragged from the computer onto `element` go into the open timeline's folder and become songs. */
 export function takeDroppedFiles(element: HTMLElement, { upload, timeAt, isOpen, say }: DropPorts): void {
   const hasFiles = ({ dataTransfer }: DragEvent) => !!dataTransfer?.types.includes("Files");
   const light = (on: boolean) => element.classList.toggle("timelines--takes-files", on);

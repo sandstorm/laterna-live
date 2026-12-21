@@ -31,9 +31,9 @@ export class ClipStrip {
   }
 
   draw(): void {
-    const { selected, session, show } = this.#editor;
+    const { selected, show } = this.#editor;
     this.element.hidden = !!this.#editor.selectedSong;
-    if (!selected) return this.#say(session.timeline ? "Click a clip to set its values here. Add one with + in a track, or drag a scene or a sound file into one." : "");
+    if (!selected) return this.#say("");
     const { clip, target } = selected;
     const scene = sceneById(show.state, clip.scene);
     if (!scene) return this.#say(`${clip.scene} is not in the show any more.`);

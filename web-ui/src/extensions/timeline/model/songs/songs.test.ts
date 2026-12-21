@@ -4,8 +4,8 @@ import type { Magnet } from "../dragging/magnet.ts";
 import { applied, edits, takingBack } from "../tracks/edits.ts";
 import { barNumber, barsOf, beatAt, beatsOf, nearestBeat, scaled, timeOfBeat, withTempo } from "./beats.ts";
 import { outputsOf, toggled } from "./channel-outputs.ts";
-import { draggedFile, draggedSong, songGrip, type SongPartHeld } from "./song-drag.ts";
-import { findSong, isReady, newSong, splitSong, withChangedSong } from "./songs.ts";
+import { draggedSong, songGrip, type SongPartHeld } from "./song-drag.ts";
+import { findSong, isReady, newSong, splitSong, withChangedSong, withSong } from "./songs.ts";
 
 const OFF: Magnet = { reach: 0, playhead: 0, seconds: false };
 const FILE: SongFile = { file: "c.mp3", error: null, seconds: 60, channels: 2, looking: false, beat: { bpm: 128, first: 0.25 } };
@@ -56,7 +56,7 @@ test("clips, songs and beats attract", () => {
 });
 
 test("a sound file becomes a song with the beat found in it", () => {
-  const { timeline } = draggedFile(show(), 9, FILE, { time: 110, magnet: OFF });
+  const timeline = withSong(show(), newSong(9, FILE, 110));
   expect(findSong(timeline, 9)).toEqual({ id: 9, file: "c.mp3", start: 110, from: 0, length: 60, grid: { bpm: 128, first: 0.25, pins: [] }, parts: [] });
   expect(spans(timeline)[1]).toEqual([2, 80, 30, 0]);
   expect(newSong(9, { ...FILE, beat: null }, -3)).toMatchObject({ start: 0, grid: { bpm: 120, first: 0 } });

@@ -15,7 +15,7 @@ const EASES: readonly (readonly [Ease, string, string])[] = [
 /** What another scale of the tracks is asked for with: times this (0: all of it in view). */
 export type Zoom = (factor: number) => void;
 
-/** The row of buttons: what plays the open timeline, PVW, and what is done with the selected clip or keyframe. */
+/** The row of buttons: what plays the open timeline, and what is done with the selected clip or keyframe. */
 export class Toolbar {
   readonly #editor: Editor;
   readonly #transport = html`<div></div>`;
@@ -31,7 +31,7 @@ export class Toolbar {
     this.#eases = new Map(EASES.map(([ease, label, hint]) => [ease, button(label, hint, () => editor.ease(ease))]));
     this.#easeGroup = html`<div class="timeline-bar__eases">${[...this.#eases.values()]}</div>`;
     this.element = html`<div class="timeline-bar">
-      ${this.#transport}<div class="timeline-bar__buses">${made.cue}</div>
+      ${this.#transport}
       <span class="timeline-bar__gap"></span>
       ${this.#easeGroup}${made.values}${made.snap}${made.split}${made.remove}${made.undo}${made.redo}
       ${button("−", "a longer stretch in view", () => zoom(1 / 1.5))}${button("+", "a shorter stretch in view", () => zoom(1.5))}${button("Fit", "all of it in view", () => zoom(0))}
@@ -39,7 +39,7 @@ export class Toolbar {
   }
 
   draw(): void {
-    const { show, session, view } = this.#editor;
+    const { session, view } = this.#editor;
     const { scene, snaps, showsLanes } = view.now;
     this.element.hidden = !scene;
     if (!scene) return;
@@ -47,7 +47,6 @@ export class Toolbar {
     this.syncTime();
     const made = this.#buttons;
     const canEdit = this.#editor.selectedSong ? this.#editor.canEditSongs : session.isEditable;
-    made.cue.classList.toggle("timeline-bar__button--cued", show.state.live.mes.some((me) => me.preview?.scene === scene));
     made.snap.classList.toggle("timeline-bar__button--on", snaps);
     made.values.classList.toggle("timeline-bar__button--on", showsLanes);
     made.split.disabled = !canEdit;
@@ -85,7 +84,6 @@ export class Toolbar {
 
 function buttons(editor: Editor) {
   return {
-    cue: button("PVW", "on the preview of its MEs", () => editor.cue()),
     values: button("Values", "the selected clip's keyframes, as lanes under its track (V)", () => editor.toggleLanes()),
     snap: button("Snap", "edges attract (N)", () => editor.toggleSnaps()),
     split: button("Split", "the clip or song in two at the playhead (S)", () => editor.split()),

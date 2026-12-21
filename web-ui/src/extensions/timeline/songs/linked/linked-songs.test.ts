@@ -11,7 +11,7 @@ const FOLDERS: SongFolder[] = [{ name: "set", path: "/music/set", files: ["a.mp3
 afterEach(() => document.body.replaceChildren());
 
 /** The list, opened to put a song at `time`. */
-async function open(time: number | null) {
+async function open(time: number) {
   HTMLDialogElement.prototype.showModal ??= () => {};
   HTMLDialogElement.prototype.close ??= () => {};
   const sent: Command[] = [];
@@ -44,15 +44,8 @@ test("a chosen file is read, and becomes a song where + was tapped", async () =>
   expect(add).toHaveBeenCalledWith({ scene: "g/show", files: ["set/late/b.mp3"], time: 12 });
 });
 
-test("from the library it only goes into the library", async () => {
-  const { press, sent, add } = await open(null);
-  press(".linked-songs__row");
-  expect(sent).toHaveLength(1);
-  expect(add).not.toHaveBeenCalled();
-});
-
 test("a folder that is gone is said to be; one with songs in use is unlinked only after a question", async () => {
-  const { element, press, sent } = await open(null);
+  const { element, press, sent } = await open(12);
   expect(element.querySelector(".linked-songs__head--missing")!.textContent).toContain("not found: /usb/gone");
   press('[aria-label="unlink gone"]');
   expect(sent).toEqual([{ do: "unlinkSongFolder", name: "gone" }]);
@@ -66,7 +59,7 @@ test("a folder that is gone is said to be; one with songs in use is unlinked onl
 });
 
 test("a folder that cannot be linked is said, what was typed stays", async () => {
-  const { element, press, said, link } = await open(null);
+  const { element, press, said, link } = await open(12);
   const field = element.querySelector<HTMLInputElement>(".linked-songs__link input")!;
   field.value = "~/nothing";
   press(".linked-songs__link button");
