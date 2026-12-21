@@ -94,23 +94,32 @@ impl OutputWindows {
                 }
                 OutputWindowRequest::AlwaysOnTop(on) => on_top = Some(on),
                 OutputWindowRequest::DisplayRate(i, fps) => {
-                    if let Some(w) = self.windows.get_mut(i) {
-                        w.set_display_rate(fps);
+                    if self.windows.get(i).is_some_and(|w| w.visible().is_some()) {
+                        self.while_released(switcher, |windows| windows[i].set_display_rate(fps));
                     }
                 }
                 OutputWindowRequest::FrameRate(i, fps) => {
-                    if let Some(w) = self.windows.get_mut(i) {
-                        w.set_frame_rate(fps, self.settings);
+                    let Some(w) = self.windows.get_mut(i) else { continue };
+                    w.frame_rate = fps;
+                    let settings = self.settings;
+                    if w.needs_switch(settings) {
+                        self.while_released(switcher, |windows| windows[i].switch_display(settings));
                     }
                 }
             }
         }
         for PendingShow { me, open, fullscreen } in std::mem::take(&mut self.pending) {
-            let Some(w) = self.windows.get_mut(me) else { continue };
+            let Some(w) = self.windows.get(me) else { continue };
+            // a display that changes its mode: no ME presents meanwhile; else only a window that goes is let go
+            let switches = if open { w.switches_when_shown(fullscreen, self.settings) } else { w.switches_when_hidden() };
+            let release: Vec<usize> = if switches { self.shown() } else { self.shown().into_iter().filter(|i| !open && *i == me).collect() };
+            let released = self.release(switcher, &release);
+            let w = &mut self.windows[me];
             let result = if open {
-                w.show(me, fullscreen, el, gl, switcher, self.settings)
+                let settings = OutputWindowSettings { keep_display_mode: self.settings.keep_display_mode || !released, ..self.settings };
+                w.show(me, fullscreen, el, gl, switcher, settings)
             } else {
-                w.hide(me, switcher);
+                w.hide(released);
                 Ok(())
             };
             match result {
@@ -118,6 +127,7 @@ impl OutputWindows {
                 Err(e) => log::warn!("{}: output window: {}", w.name, e),
             }
             switcher.handle().send(InternalCommand::WindowShown(MeId(me), w.visible().is_some()));
+            self.present_again(switcher, &release);
         }
         if let Some(displays) = self.displays.changed(el) {
             switcher.handle().send(InternalCommand::Displays(displays));
@@ -127,6 +137,39 @@ impl OutputWindows {
             self.windows.iter().for_each(MeOutputWindow::check_display);
         }
         on_top
+    }
+
+    /// Runs `change`, which switches a display's mode, while no ME presents to a window; not at all when one does not
+    /// let go of its window.
+    fn while_released(&mut self, switcher: &Switcher, change: impl FnOnce(&mut [MeOutputWindow])) {
+        let shown = self.shown();
+        if self.release(switcher, &shown) {
+            change(&mut self.windows);
+        }
+        self.present_again(switcher, &shown);
+    }
+
+    /// The MEs whose window is shown.
+    fn shown(&self) -> Vec<usize> {
+        (0..self.windows.len()).filter(|i| self.windows[*i].visible().is_some()).collect()
+    }
+
+    /// The MEs `which` let go of their windows; false: not all did.
+    fn release(&self, switcher: &Switcher, which: &[usize]) -> bool {
+        let released = which.is_empty() || switcher.release_windows(which);
+        if !released {
+            log::warn!("an output window is still in use: its display keeps its mode");
+        }
+        released
+    }
+
+    /// The MEs `which` present to their windows again, those that are still shown.
+    fn present_again(&self, switcher: &Switcher, which: &[usize]) {
+        for &me in which {
+            if let Some(o) = self.windows[me].visible() {
+                switcher.present_window(me, Some(o.surface.clone()));
+            }
+        }
     }
 
     /// The ME whose output window `id` is, if it is one.

@@ -12,6 +12,7 @@ use laterna_core::api::me_view::MeView;
 use crate::source::{catch, SourceThread};
 use super::handle::Cmd;
 use super::me::{MAX_CRASHES, Me, Textures};
+use super::outputs::OutSurface;
 
 impl Me {
     /// The frame loop: pace → commands → program → keys → compose → present → publish, until told to quit.
@@ -112,13 +113,10 @@ impl Me {
                 Cmd::Saved { scene, reload } => self.reload_saved(&scene, reload),
                 Cmd::Edit { scene, param, value, reload } => self.edit_value(&scene, &param, value, reload),
                 Cmd::FrameRate(fps) => self.pacing.set_frame_rate(fps),
-                Cmd::Window(window) => {
-                    if window.is_none() {
-                        // the window's surface is no longer this context's
-                        self.gl.make_current_surfaceless();
-                    }
-                    self.outputs.set_window(window);
-                    self.pacing.window_changed();
+                Cmd::Window(window) => self.set_window(window),
+                Cmd::ReleaseWindow(released) => {
+                    self.set_window(None);
+                    let _ = released.send(());
                 }
                 Cmd::Route(routes, phase, ack) => {
                     let _ = ack.send(self.reroute(&routes, phase));
@@ -137,6 +135,16 @@ impl Me {
             self.act(command);
         }
         false
+    }
+
+    /// Presents to `window` from now on (None: to none).
+    fn set_window(&mut self, window: Option<Arc<OutSurface>>) {
+        if window.is_none() {
+            // the window's surface is no longer this context's
+            self.gl.make_current_surfaceless();
+        }
+        self.outputs.set_window(window);
+        self.pacing.window_changed();
     }
 
     /// The transitions one frame on: AUTO (its mix; the take once it ends), the keys' fades, FTB.

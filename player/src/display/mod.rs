@@ -16,7 +16,7 @@ mod mode;
 #[cfg(target_os = "macos")]
 pub use awake::stay_awake;
 #[cfg(target_os = "macos")]
-pub use mac_modes::{check, current, set_rate, switch, Switched};
+pub use mac_modes::{check, current, set_rate, switch, would_switch, Switched};
 pub use mode::wanted_size;
 
 #[cfg(not(target_os = "macos"))]
