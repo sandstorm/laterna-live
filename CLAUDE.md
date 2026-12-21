@@ -101,8 +101,12 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
 - Time: the show clock counts frames at a `FrameRate` (50/1, 60000/1001); a source gets `f64` seconds computed from the
   frame number once per frame (laterna-render: frame k at `FrameTime(k, 60/1)`, bit for bit `k as f64 / 60.0`).
   Measurements (stage times, costs, drops) are `Duration`s; milliseconds only where they are shown.
-- A display's mode changes only while no ME presents to a window (`Switcher::release_windows`, `OutputWindows::while_released`): else the
-  main thread and the MEs can wait for each other for ever.
+- A display's mode changes only while no thread presents to a window on it (`Switcher::release_windows`, `OutputWindows::while_released`):
+  else the main thread and the MEs or the multiview can wait for each other for ever.
+- A picture gets onto an output only through `Gl::show_picture` (laterna-base-gl `picture.rs`): windows, DeckLink and Syphon, an ME's feeds and
+  the multiview.
+- What the show has to start again for is `Drastic` (laterna-core `show/restart.rs`); the page collects the same until Apply
+  (`web-ui/src/extensions/routing/model/plan/drastic.ts`): change both together.
 - Pixels come back to the CPU only through `Gl::read_pixels` and `pack::Readback` (laterna-base-gl `read.rs`): a plain glReadPixels into memory or
   glMapBufferRange can hang every thread on ANGLE / Metal while another context has work it has not sent (the hangs of 2026-12-21).
 - Shader programs are cached by source; uniforms are re-sent when a program changes owner (`uniform_owner`).
@@ -131,7 +135,7 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
     shaders), `-source-isf`, `-source-shadertoy` (on -source-isf);
   - `core`: `laterna-core`, the centre, the show as data and its ports (no threads of its own, no GL calls, no
     files, sockets, devices or windows): `show/` (`config::ShowConfig`, `catalog::Catalog` of `Scene`s,
-    `state::ShowState` of parts (`Arrangement`, `SceneLook`, `SceneControls`, `MeOnAir`) with its JSON, state.json v4 (control values typed: `ParamValue`, `Animation`) and `state::State` that owns it while the show runs, `banks`, `route`, `hue`,
+    `state::ShowState` of parts (`Arrangement`, `SceneLook`, `SceneControls`, `MeOnAir`) with its JSON, state.json v4 (control values typed: `ParamValue`, `Animation`) and `state::State` that owns it while the show runs, `banks`, `route` (a `Route`: a `Sink` and what it shows, `Shown`: an ME's feed or the multiview), `output_window` (`OutputWindow`: a window is an output with an id), `restart` (`Drastic`), `hue`,
     `costs`, `timeline::Timeline`: songs and tracks of clips, what they show at a moment), `api/` (`command::Command` in, scenes by `SceneId`, its JSON in `command_json` (`{"me": 0, "do": "cue", "scene": …}`); `InternalCommand`: what only the show's own parts send; `snapshot::Snapshot` out with its plain views
     (`me_view::MeView`, `BeatView`, …); `answer`: a command that has an answer carries a `RequestId`, its answer comes out in
     `Snapshot::answers`, the latest per kind; `wizard`: the DeckLink setup's question in the snapshot, `WizardView`;
@@ -143,19 +147,20 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
     the ports' signatures;
     `laterna-switcher` (core + base + algo), the engine that plays a show: `switcher/` (`Switcher::start(Config,
     Show, Ports)`; `desk`: the one thread that carries out every `Command` and publishes the `Snapshot`, its parts `me_slot` (`MeSlot`:
-    an ME, its frame rate, its output window), `show_clock` (`ShowClock`), `timelines` (`Timelines`: the valid version of each, its position on the show clock, locked while on program), `linked` (a timeline of several MEs is cued and taken on all of them), `operator` (`OperatorSettings`); `commands`,
-    `outputs`, `mes`, `publish`; `routing`, `setup/` (the DeckLink wizard's run), `measure/` (`run`, `table`), `watchdog` (`Watchdog`: the
+    an ME, its frame rate), `show_clock` (`ShowClock`), `timelines` (`Timelines`: the valid version of each, its position on the show clock, locked while on program), `linked` (a timeline of several MEs is cued and taken on all of them), `operator` (`OperatorSettings`); `commands`,
+    `outputs`, `windows`, `mes`, `publish`; `routing`, `setup/` (the DeckLink wizard's run), `measure/` (`run`, `table`), `watchdog` (`Watchdog`: the
     loop's rounds, the main thread's frames, `WatchdogThread`)), `show/`
     (`Show`: catalog, state, sources, costs, `controls/`, `beat/`, `timelines`: `LiveTimelines`, what the tracks read in every frame; `songs/`: the sound files read on a thread, their waveforms, beat and levels by position), `sound/` (songs to the sound device on a thread of its own: `player`, `playback`, `voice`, `drift`: follows the show clock; devices behind `Speakers`, a fake one in the tests), `clock` (the show clock), `source/` (a scene on
     its own thread: `SourceThread`, `renderer`, `frame_ring`, `registry`; `track`: a timeline's track as a `Source`, each clip a `SourceThread` of its own that live values do not reach), `me/` (one thread per ME: `frame_loop`,
     pacing, program, transition, loading, act, `dsks` + `dsk_state`, `timeline_keys` (a timeline on program takes the DSKs it has tracks for), feeds, compose, `multiview_tiles` (the program and
-    preview tiles the multiview reads), `outputs/` (`me_outputs`, `present`, `reroute`: a new routing, `retry` + `reopen`:
-    failed outputs again, `routing`), health (with `LastSecond`), drop_cause, warnings, automix (`Automixer`: when) + `me_automix` (`MeAutomix`: on,
-    off, the backgrounds it had last)), `render/` (`mixer/`, `multiview`: the
+    preview tiles the multiview reads), `present`, health (with `LastSecond`), drop_cause, warnings, automix (`Automixer`: when) + `me_automix` (`MeAutomix`: on,
+    off, the backgrounds it had last)), `multiview/` (the multiview's own thread, which sends to outputs as an ME does), `outputs/` (`Outputs`: what a thread sends out,
+    with its `windows` and their `surface`s; `presenter`: a presenting thread as the switcher reaches it; `present`, `reroute`: a new routing, `retry` + `reopen`:
+    failed outputs again, `routing`), `render/` (`mixer/`, `multiview`: the
     multiview picture from the frame rings and the snapshot, gpu_timer, `identify/` (`picture`)), `timing`, `testing/`
     (`sources`: a `TestLoader`: red, a control, a crash, a hang; `show`: a show of it; `outputs`: recording outputs);
   - `store` (adapter, implements `Store`, `TimelineStore` and `ConfigStore`, depends only on laterna-core): `-store-folder` (`show_json/`:
-    `ShowJson`, `parse`, `write`, `edit_mes`, `edit_groups`, `startable`; `scan`: the scenes; `show_files`: the files' places, the shows beside, folders with scenes; `folder_store` + `state_file`:
+    `ShowJson`, `parse`, `write`, `edit_mes`, `edit_groups`, `older`: files from before windows were outputs; `scan`: the scenes; `show_files`: the files' places, the shows beside, folders with scenes; `folder_store` + `state_file`:
     `<show>/state.json`; `folder_timelines`: `<group>/<name>/timeline.json`; both written on a thread of their own (`delayed_writer`) by `write_json`, in one step);
   - `io` (adapters, implement `Output`, depend only on laterna-core + base): `-io-decklink` (shim, vendored SDK headers, the
     wizard's logic), `-io-syphon` (`ffi.rs`: the shim; `server`, `client`, `bound_surface`; vendored Syphon core). The binary's features `decklink` / `syphon` turn them on.
@@ -173,15 +178,15 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
   (`SourceKinds`: the three source crates as `SourceLoader`), `show_folder.rs` (a show folder as `Show`),
   `surfaces.rs` (the Web UI, editor, APC, sound input and thumbnails started beside the switcher, `Workers` dropped in
   reverse order), `logger.rs` (`fern`: stderr, the log file, the last lines for the Web UI), `restart.rs` (another
-  number of MEs or another show: start the process again, and back if it does not start), `setup_folder.rs` (`SetupFolder`: the web crate's `ShowFolder`), `menu.rs` (macOS: "Open UI"), `thumbnails/` (the worker; `shot`: laterna-render in a process; `picture`),
+  number of MEs, a drastic routing or another show: start the process again, and back if it does not start), `setup_folder.rs` (`SetupFolder`: the web crate's `ShowFolder`), `menu.rs` (macOS: "Open UI"), `thumbnails/` (the worker; `shot`: laterna-render in a process; `picture`),
   `beat_listener.rs` (the sound input for `Beat`), `display/` (`mode`: modes and advice; macOS: `mac_modes` switching,
   `link`: the display link as `DisplayRefreshes`, `awake`), `window.rs`. In `player/src/shell` (parts, each with
   its own state): `state.rs` (`Shell`: `Phase::Waiting(Start)` → `Running(Live)` → `Closed`), `run.rs` (winit's event
   loop or the headless loop), `events.rs`, `live/` (`Live`: the running show, its `frame`; `start`, `window_events`),
   `keyboard.rs` + `keys.rs` (`Keyboard`: Ctrl, the keys' scene per ME, Q twice; `KeyAction`s → `Command`s),
-  `output_windows/` (`OutputWindows`: the ME output windows for HDMI; `port`: `OutputWindowsPort`, the switcher's
-  `Windows` port, `OutputWindowRequest`; `me_output_window`, `display_mode`, `displays`), `multiview_window.rs`
-  (`MultiviewWindow`: laterna-switcher's `Multiview` in its window, retry, `--screenshots`), `quit.rs` (`Quit`: quit,
+  `output_windows/` (`OutputWindows`: the show's windows, of the MEs and the multiview, drawn into by the presenting threads; `port`:
+  `OutputWindowsPort`, the switcher's `Windows` port; `open_window`, `display_mode`, `displays`), `screenshots.rs`
+  (P, `--screenshots`), `quit.rs` (`Quit`: quit,
   relaunch, a test run's verdict).
   The `laterna` binary (windows, outputs, wiring) is `player/src`; `dev/laterna-render` (render,
   bench, list-ops) links only source + base. Diagnostics are cargo examples in the crate they test

@@ -10,7 +10,8 @@ ports (`SourceLoader`, `OutputFactory`, `Store`, `ConfigStore`, `Windows`).
 
 A scene renders on a thread of its own once something cues it: loading a heavy patch or a slow frame stalls only that
 thread. An ME is a thread too: every tick of the show clock it takes the newest frame of each source it shows,
-mixes program and preview (AUTO), lays the keys over them, composes each output's feed and presents it. The master
+mixes program and preview (AUTO), lays the keys over them, composes each output's feed and presents it. The multiview is drawn by a thread of its own and sent
+to its outputs the same way. The master
 ME (the one with a DeckLink card) or an internal clock thread advances the clock; the others follow its ticks. A tick
 is a frame number at a `FrameRate`; a scene's time in seconds is computed from it once per frame.
 
@@ -32,12 +33,19 @@ is a frame number at a `FrameRate`; a scene's time in seconds is computed from i
      pace ─► commands ─► program (PGM/PVW, AUTO/CUT/FTB) ─► keys ─► compose feeds (Mixer) ─► Output::present
      ─► the program and preview into Frames (a ring of tiles) ─► MeView published
                                ▲ FrameRing (GPU fences, no CPU waits)
+ "multiview" thread, per tick: render::multiview (the MEs' Frames and the Snapshot as one picture) ─► its Outputs
  "source" thread per running scene (source::SourceThread): SourceLoader::load ─► Source::frame per tick
                                (shared between MEs of one size: source::registry)
  watchdog thread: says when an ME, the switcher thread or the window side stops getting through frames
 
- render::Multiview::draw(ctx, &Snapshot) ── the MEs' Frames as one picture, on whatever thread shows it
+ outputs::Outputs, in every presenting thread (the MEs', the multiview's): DeckLink, Syphon and any number of windows.
+     A window is made by the window system's thread (Windows port) and handed over as an OutSurface. One window may pace an ME
+     (vsync), the others never make it wait. Before a display's mode changes, every presenting thread lets go of its windows.
 ```
+
+A new routing (`Command::Outputs`) is made while the show runs, unless it is drastic (`laterna_core`'s `Drastic`: the frame
+rate, a DeckLink output, a full screen window's display): then it is refused, or with `restart` saved, and the switcher ends with
+`Ending::Restart` for the process to start again.
 
 What fails takes only itself down: a scene's panic stays in its source (its last frame stays on air), an output's
 `OutputError` says retry, reopen or give up while the ME goes on, a crash in an ME's frame costs that frame.
@@ -61,21 +69,22 @@ A `Show` (the catalog, the state through a `Store`, a `SourceLoader`), a `Config
 and the `Ports`:
 
 ```rust
-let show = Show::with(catalog, Box::new(store), Arc::new(loader), false)?;
-let ports = Ports { outputs: Arc::new(open_outputs), config: Some(config_store), windows: Arc::new(NoWindows), wizard: None, log: |_| vec![], gl: gl.share_group() };
+let show = Show::with(catalog, Box::new(store), Arc::new(loader), AutoRestart(false))?;
+let ports = Ports { outputs: Arc::new(open_outputs), config: Some(config_store), timelines, windows: Arc::new(NoWindows), wizard: None, log: |_| vec![], gl: gl.share_group() };
 let switcher = Switcher::start(config, show, ports)?;   // returns once the first snapshot is published
 switcher.handle().send(Command::Me(MeId(0), MeCommand::Cut));
 ```
 
 ## Output
 
-Every frame each routed `Output` gets `present(gl, fbo, index)` with its feed in `fbo` (GL rows bottom-up). Besides
-the `Snapshot`, the window side asks:
+Every frame each routed `Output` gets `present(gl, &picture, index)`: its feed or the multiview, which it scales to its own
+size (`Gl::show_picture`). Besides the `Snapshot`, the window side has:
 
 ```rust
-switcher.mes();       // per ME: its Frames (for the multiview), its output window as configured, its frame rate
-switcher.rebuilt();   // MEs started again in place with new settings: new Frames, the output window handed again
-switcher.ending();    // Some(Restart) once another number of MEs is saved, Some(Measured) after a measuring run
+switcher.present_window(id, surface);  // a window is there: the thread whose picture it shows presents to it
+switcher.release_windows(&ids);        // let go of them (true once every thread did), before a display's mode changes
+switcher.capture_multiview();          // the next multiview picture as pixels
+switcher.ending();                     // Some(Restart) once what needs a new start is saved, Some(Measured) after a measuring run
 ```
 
 ## Example: one ME plays a scene into an output
@@ -87,9 +96,9 @@ use laterna_core::api::command::{Command, MeCommand, MeId, SceneId};
 use laterna_core::ports::NoWindows;
 use laterna_core::show::catalog::{Catalog, Scene};
 use laterna_core::show::config::{Group, MeConfig, MeSpec};
-use laterna_core::show::route::{Feed, Route, Sink};
-use laterna_core::show::settings::{AlwaysOnTop, EditorReload, Startup, TransitionRate, WindowMode};
-use laterna_core::testing::MemoryStore;
+use laterna_core::show::route::{Route, Sink};
+use laterna_core::show::settings::{AutoRestart, EditorReload, Startup, TransitionRate, WindowMode};
+use laterna_core::testing::{MemoryStore, MemoryTimelines};
 use laterna_core::FrameRate;
 use laterna_switcher::show::Show;
 use laterna_switcher::switcher::{Config, Ports, Switcher};
@@ -101,12 +110,12 @@ fn main() -> Result<(), String> {
     let scenes = vec![Scene { id: "led/01-red".into(), name: "01-red".into(), group: 0, file: format!("show/led/01-red/{}", RED).into() }];
     let catalog = Catalog::fixed("show".into(), groups, scenes);
     // The show: its state kept in memory, scenes loaded by TestLoader (a real one loads patches and shaders).
-    let show = Show::with(catalog, Box::new(MemoryStore::default()), Arc::new(TestLoader), false)?;
+    let show = Show::with(catalog, Box::new(MemoryStore::default()), Arc::new(TestLoader), AutoRestart(false))?;
 
     // An ME of 64x32 at 25 fps; its program goes to an output that keeps its frames in memory
     // (a recording output takes the place of a Syphon server here).
-    let route = Route { sink: Sink::Syphon("led-out".into()), me: "LED".into(), feed: Feed::Program, ftb: true, trim: 1.0, open: true };
-    let led = MeSpec { name: "LED".into(), config: MeConfig { width: Some(64), height: Some(32), ..Default::default() }, routes: vec![route], window: None };
+    let route = Route::program(Sink::Syphon("led-out".into()), "LED");
+    let led = MeSpec { name: "LED".into(), config: MeConfig { width: Some(64), height: Some(32), ..Default::default() }, routes: vec![route] };
     let config = Config {
         mes: vec![led],
         reference: None,
@@ -116,14 +125,13 @@ fn main() -> Result<(), String> {
         automix: None,
         startup: Startup::Fresh,
         editor_reload: EditorReload::PreviewOnly,
-        multiview: None,
-        always_on_top: AlwaysOnTop(false),
+        multiview: vec![],
         window_mode: WindowMode::Headless,
         measure: None,
     };
-    // The MEs share their frames with this context (a multiview would draw in it).
+    // Every thread's context is made in the share group of this one.
     let gl = OffscreenGlContext::new(16, 16)?;
-    let ports = Ports { outputs: Arc::new(recording_outputs), config: None, windows: Arc::new(NoWindows), wizard: None, log: |_| vec![], gl: gl.share_group() };
+    let ports = Ports { outputs: Arc::new(recording_outputs), config: None, timelines: Arc::new(MemoryTimelines::default()), windows: Arc::new(NoWindows), wizard: None, log: |_| vec![], gl: gl.share_group() };
     let switcher = Switcher::start(config, show, ports)?;
 
     // Cue the scene and cut it on air; a second later the output has had its frames.
