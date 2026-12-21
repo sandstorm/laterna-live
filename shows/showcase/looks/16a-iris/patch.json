@@ -132,67 +132,21 @@
    }
   },
   {
-   "objName": "Ops.Vars.VarSetNumber_v2",
+   "objName": "Ops.Math.Multiply",
    "id": "op6",
    "portsIn": [
     {
-     "name": "Value",
+     "name": "number2",
      "value": 4
     },
-    {
-     "name": "Variable",
-     "value": "gain"
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 390,
-     "y": 1048
-    },
-    "title": "gain  range 0 20"
-   }
-  },
-  {
-   "objName": "Ops.Vars.VarGetNumber_v2",
-   "id": "op7",
-   "portsIn": [
-    {
-     "name": "Variable",
-     "value": "gain"
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 430,
-     "y": 1158
-    }
-   }
-  },
-  {
-   "objName": "Ops.Math.Multiply",
-   "id": "op8",
-   "portsIn": [
     {
      "name": "number1",
      "links": [
       {
        "portIn": "number1",
        "portOut": "Average Volume",
-       "objIn": "op8",
+       "objIn": "op6",
        "objOut": "op5"
-      }
-     ]
-    },
-    {
-     "name": "number2",
-     "links": [
-      {
-       "portIn": "number2",
-       "portOut": "Value",
-       "objIn": "op8",
-       "objOut": "op7"
       }
      ]
     }
@@ -200,14 +154,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 240,
+     "x": 50,
      "y": 1268
     }
    }
   },
   {
    "objName": "Ops.Anim.Smooth",
-   "id": "op9",
+   "id": "op7",
    "portsIn": [
     {
      "name": "Separate inc/dec",
@@ -227,7 +181,7 @@
       {
        "portIn": "Update",
        "portOut": "Trigger Out",
-       "objIn": "op9",
+       "objIn": "op7",
        "objOut": "op5"
       }
      ]
@@ -238,8 +192,8 @@
       {
        "portIn": "Value",
        "portOut": "result",
-       "objIn": "op9",
-       "objOut": "op8"
+       "objIn": "op7",
+       "objOut": "op6"
       }
      ]
     }
@@ -247,14 +201,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 145,
+     "x": 50,
      "y": 1378
     }
    }
   },
   {
    "objName": "Ops.Gl.CanvasInfo",
-   "id": "op10",
+   "id": "op8",
    "portsIn": [],
    "portsOut": [],
    "uiAttribs": {
@@ -266,7 +220,7 @@
   },
   {
    "objName": "Ops.Anim.Timer_v2",
-   "id": "op11",
+   "id": "op9",
    "portsIn": [],
    "portsOut": [],
    "uiAttribs": {
@@ -278,11 +232,11 @@
   },
   {
    "objName": "Ops.Gl.Shader.CustomShader_v2",
-   "id": "op12",
+   "id": "op10",
    "portsIn": [
     {
      "name": "Fragment Code",
-     "value": "IN vec2 texCoord;\nUNI float time; // hidden\nUNI float aspect; // hidden\nUNI float level; // hidden\nUNI float fibers; // range 200 900\nUNI float pupil; // range 0.04 0.3\nUNI vec3 inner; // color\nUNI vec3 outer; // color\nUNI vec3 bg; // color\n\nfloat hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat vnoise(vec2 p)\n{\n    vec2 i = floor(p), f = fract(p);\n    f = f * f * (3.0 - 2.0 * f);\n    return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);\n}\n// distance to a box of half size b with corners rounded by r (negative inside)\nfloat roundBox(vec2 p, vec2 b, float r) { vec2 q = abs(p) - b + r; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r; }\n// sandstorm's rounded diamond: a rounded square turned by 45 degrees, \"s\" from the centre to a corner\nfloat diamond(vec2 p, float s, float r) { p = mat2(0.7071, -0.7071, 0.7071, 0.7071) * p; return roundBox(p, vec2(s * 0.7071), r); }\n\nvec3 finish(vec3 col, vec2 p, float strength)\n{\n    col *= 1.0 - strength * smoothstep(0.35, 0.95, length(p * vec2(0.75, 1.0)));\n    return col + (hash(p * 811.0 + fract(time) * 31.0) - 0.5) * 0.02;\n}\n\n// one ring of fibres: n strands around the circle, each with its own brightness and length, waving a little\nfloat strands(vec2 p, float n, float seed, float start, float lift)\n{\n    float r = length(p);\n    float a = atan(p.y, p.x) / 6.2832 + 0.5 + time * 0.004;\n    a += (vnoise(vec2(r * 9.0 + seed, time * 0.15 + seed)) - 0.5) * 0.012;   // the strands bend\n    float fa = a * n;\n    float id = mod(floor(fa), n);\n    float line = smoothstep(0.5, 0.1, abs(fract(fa) - 0.5));\n    float len = mix(0.18, 0.42, pow(hash(vec2(id, seed)), 1.5)) * lift;\n    float along = (r - start) / len;\n    return line * hash(vec2(id, seed + 3.0)) * smoothstep(0.0, 0.08, along) * (1.0 - smoothstep(0.35, 1.0, along));\n}\n\nvoid main()\n{\n    vec2 tc = vec2(texCoord.x, 1.0 - texCoord.y);\n    vec2 p = (tc - 0.5) * vec2(aspect, 1.0);\n    float r = length(p);\n    // the pupil narrows when it gets loud and breathes a little in silence\n    float pr = pupil * (1.0 - 0.45 * clamp(level, 0.0, 1.0)) * (1.0 + 0.04 * sin(time * 0.8));\n    float lift = 1.0 + 0.35 * level;\n    float f = strands(p, fibers, 1.0, pr, lift) + 0.7 * strands(p, floor(fibers * 0.63), 7.0, pr * 1.1, lift * 0.8);\n    // colour along the radius: hot at the pupil, the outer colour towards the tips\n    float k = smoothstep(pr, pr + 0.3, r);\n    vec3 col = mix(inner * 1.4, outer, k) * f * (0.75 + 0.6 * level);\n    col += inner * 0.9 * exp(-pow((r - pr) / 0.02, 2.0));                    // the bright rim round the pupil\n    col += outer * 0.12 * exp(-r * 4.0);                                      // soft light in the iris\n    col = mix(bg, col + bg, smoothstep(pr - 0.006, pr + 0.004, r));           // the pupil is the dark\n    outColor = vec4(finish(col, p, 0.6), 1.0);\n}"
+     "value": "IN vec2 texCoord;\nUNI float time; // hidden\nUNI float aspect; // hidden\nUNI float level; // hidden\nUNI float fibers; // range 200 900\nUNI float pupil; // range 0.04 0.3\nUNI vec3 colA;\nUNI vec3 colB;\nUNI vec3 colBg;\n\nfloat hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat vnoise(vec2 p)\n{\n    vec2 i = floor(p), f = fract(p);\n    f = f * f * (3.0 - 2.0 * f);\n    return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);\n}\n// distance to a box of half size b with corners rounded by r (negative inside)\nfloat roundBox(vec2 p, vec2 b, float r) { vec2 q = abs(p) - b + r; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r; }\n// sandstorm's rounded diamond: a rounded square turned by 45 degrees, \"s\" from the centre to a corner\nfloat diamond(vec2 p, float s, float r) { p = mat2(0.7071, -0.7071, 0.7071, 0.7071) * p; return roundBox(p, vec2(s * 0.7071), r); }\n\nvec3 finish(vec3 col, vec2 p, float strength)\n{\n    col *= 1.0 - strength * smoothstep(0.35, 0.95, length(p * vec2(0.75, 1.0)));\n    return col + (hash(p * 811.0 + fract(time) * 31.0) - 0.5) * 0.02;\n}\n\n// one ring of fibres: n strands around the circle, each with its own brightness and length, waving a little\nfloat strands(vec2 p, float n, float seed, float start, float lift)\n{\n    float r = length(p);\n    float a = atan(p.y, p.x) / 6.2832 + 0.5 + time * 0.004;\n    a += (vnoise(vec2(r * 9.0 + seed, time * 0.15 + seed)) - 0.5) * 0.012;   // the strands bend\n    float fa = a * n;\n    float id = mod(floor(fa), n);\n    float line = smoothstep(0.5, 0.1, abs(fract(fa) - 0.5));\n    float len = mix(0.18, 0.42, pow(hash(vec2(id, seed)), 1.5)) * lift;\n    float along = (r - start) / len;\n    return line * hash(vec2(id, seed + 3.0)) * smoothstep(0.0, 0.08, along) * (1.0 - smoothstep(0.35, 1.0, along));\n}\n\nvoid main()\n{\n    vec2 tc = vec2(texCoord.x, 1.0 - texCoord.y);\n    vec2 p = (tc - 0.5) * vec2(aspect, 1.0);\n    float r = length(p);\n    // the pupil narrows when it gets loud and breathes a little in silence\n    float pr = pupil * (1.0 - 0.45 * clamp(level, 0.0, 1.0)) * (1.0 + 0.04 * sin(time * 0.8));\n    float lift = 1.0 + 0.35 * level;\n    float f = strands(p, fibers, 1.0, pr, lift) + 0.7 * strands(p, floor(fibers * 0.63), 7.0, pr * 1.1, lift * 0.8);\n    // colour along the radius: hot at the pupil, the outer colour towards the tips\n    float k = smoothstep(pr, pr + 0.3, r);\n    vec3 col = mix(colA * 1.4, colB, k) * f * (0.75 + 0.6 * level);\n    col += colA * 0.9 * exp(-pow((r - pr) / 0.02, 2.0));                    // the bright rim round the pupil\n    col += colB * 0.12 * exp(-r * 4.0);                                      // soft light in the iris\n    col = mix(colBg, col + colBg, smoothstep(pr - 0.006, pr + 0.004, r));           // the pupil is the dark\n    outColor = vec4(finish(col, p, 0.6), 1.0);\n}"
     },
     {
      "name": "fibers",
@@ -293,39 +247,39 @@
      "value": 0.17
     },
     {
-     "name": "inner X",
+     "name": "colA X",
      "value": 0.9137254901960784
     },
     {
-     "name": "inner Y",
+     "name": "colA Y",
      "value": 0.7686274509803922
     },
     {
-     "name": "inner Z",
+     "name": "colA Z",
      "value": 0.25098039215686274
     },
     {
-     "name": "outer X",
+     "name": "colB X",
      "value": 0.788235294117647
     },
     {
-     "name": "outer Y",
+     "name": "colB Y",
      "value": 0.3764705882352941
     },
     {
-     "name": "outer Z",
+     "name": "colB Z",
      "value": 0.3568627450980392
     },
     {
-     "name": "bg X",
+     "name": "colBg X",
      "value": 0.01
     },
     {
-     "name": "bg Y",
+     "name": "colBg Y",
      "value": 0.008
     },
     {
-     "name": "bg Z",
+     "name": "colBg Z",
      "value": 0.01
     },
     {
@@ -334,8 +288,8 @@
       {
        "portIn": "render",
        "portOut": "Next",
-       "objIn": "op12",
-       "objOut": "op9"
+       "objIn": "op10",
+       "objOut": "op7"
       }
      ]
     },
@@ -345,8 +299,8 @@
       {
        "portIn": "level",
        "portOut": "Result",
-       "objIn": "op12",
-       "objOut": "op9"
+       "objIn": "op10",
+       "objOut": "op7"
       }
      ]
     },
@@ -356,8 +310,8 @@
       {
        "portIn": "aspect",
        "portOut": "Aspect Ratio",
-       "objIn": "op12",
-       "objOut": "op10"
+       "objIn": "op10",
+       "objOut": "op8"
       }
      ]
     },
@@ -367,8 +321,8 @@
       {
        "portIn": "time",
        "portOut": "Time",
-       "objIn": "op12",
-       "objOut": "op11"
+       "objIn": "op10",
+       "objOut": "op9"
       }
      ]
     }
@@ -383,7 +337,7 @@
   },
   {
    "objName": "Ops.Gl.Meshes.FullscreenRectangle_v2",
-   "id": "op13",
+   "id": "op11",
    "portsIn": [
     {
      "name": "render",
@@ -391,8 +345,8 @@
       {
        "portIn": "render",
        "portOut": "trigger",
-       "objIn": "op13",
-       "objOut": "op12"
+       "objIn": "op11",
+       "objOut": "op10"
       }
      ]
     }
@@ -407,7 +361,7 @@
   },
   {
    "objName": "Ops.Ui.Comment_v2",
-   "id": "op14",
+   "id": "op12",
    "portsIn": [
     {
      "name": "title",
@@ -428,7 +382,7 @@
   },
   {
    "objName": "Ops.Ui.Area",
-   "id": "op15",
+   "id": "op13",
    "portsIn": [
     {
      "name": "Title",
@@ -453,7 +407,7 @@
   },
   {
    "objName": "Ops.Ui.Comment_v2",
-   "id": "op16",
+   "id": "op14",
    "portsIn": [
     {
      "name": "title",
@@ -474,7 +428,7 @@
   },
   {
    "objName": "Ops.Ui.Area",
-   "id": "op17",
+   "id": "op15",
    "portsIn": [
     {
      "name": "Title",
@@ -491,7 +445,7 @@
     "comment_title": " ",
     "title": "",
     "area": {
-     "w": 780,
+     "w": 635.5,
      "h": 632,
      "id": "area1"
     }
@@ -499,7 +453,7 @@
   },
   {
    "objName": "Ops.Ui.Comment_v2",
-   "id": "op18",
+   "id": "op16",
    "portsIn": [
     {
      "name": "title",
@@ -507,7 +461,7 @@
     },
     {
      "name": "text",
-     "value": "Open Fragment Code: strands() draws one ring of fibres: the\nangle cut into \"fibers\" thin cells, each with its own length and\nbrightness.\nTwo rings with different counts hide the pattern. Try the neos\ncolours: inner cyan, outer blue."
+     "value": "Open Fragment Code: strands() draws one ring of fibres: the\nangle cut into \"fibers\" thin cells, each with its own length and\nbrightness.\nTwo rings with different counts hide the pattern. Try the neos\ncolours: colA cyan, colB blue."
     }
    ],
    "portsOut": [],
@@ -520,7 +474,7 @@
   },
   {
    "objName": "Ops.Ui.Area",
-   "id": "op19",
+   "id": "op17",
    "portsIn": [
     {
      "name": "Title",

@@ -8,8 +8,8 @@ UNI float tiles;   // range 8 40
 UNI float size;    // range 0.3 0.98
 UNI float chaos;   // range 0 1
 UNI float rest;    // range 0 1
-UNI vec3 glow;     // color
-UNI vec3 bg;       // color
+UNI vec3 colA;
+UNI vec3 colBg;
 ` + LOOK_GLSL + MARK_GLSL + `
 // ---------------------------------------------------------------------------------------------------------------
 // The idea. The plane is a grid of square tiles ("tiles" rows per frame height), each tile one photo.
@@ -65,8 +65,8 @@ void main()
     vec2 muv = markUV(tc, vec2(0.5, 0.5), size);
     vec2 inBox = smoothstep(0.0, 0.12, min(muv, 1.0 - muv));                    // fades to 0 at the mark's box: no hard edge
     float halo = markCover(muv, markTexels() * 0.03) * inBox.x * inBox.y;
-    vec3 col = bg * (1.2 - 0.7 * length(p)) + glow * (0.05 + 0.03 * lv) * exp(-length(p) * 2.5);
-    col += glow * halo * 0.25 * asm_;
+    vec3 col = colBg * (1.2 - 0.7 * length(p)) + colA * (0.05 + 0.03 * lv) * exp(-length(p) * 2.5);
+    col += colA * halo * 0.25 * asm_;
 
     // The two nearest tile hits (colour, coverage, depth): tiles are opaque, so two are enough for the edges where
     // one tile overlaps another. Shadows of all layers darken what lies behind.
@@ -147,10 +147,10 @@ void main()
         float lod = log2(max(z * 512.0 / max(onScreen * abs(ct), 1.0), 1.0));
         vec3 pc = photo(idx, off + uv * z, lod);
         // the back side: the photo dark through a coloured card
-        pc = mix(pc, glow * 0.25 + pc * 0.15, back);
+        pc = mix(pc, colA * 0.25 + pc * 0.15, back);
         // light: brighter facing the camera, a sheen across, a thin bright rim
         pc *= 0.75 + 0.3 * abs(ct) + 0.1 * loc.y / half_;
-        pc += glow * exp(-max(inside, 0.0) / (px * 1.5)) * (0.15 + 0.5 * beat * flipSel);
+        pc += colA * exp(-max(inside, 0.0) / (px * 1.5)) * (0.15 + 0.5 * beat * flipSel);
         // depth of field, faked: far tiles sink into the dark and lose colour; swarm tiles dim while the mark stands
         float far_ = max(d - 1.0, 0.0);
         pc = mix(pc, vec3(dot(pc, vec3(0.3, 0.5, 0.2))), clamp(far_ * 0.6, 0.0, 0.6)) * exp(-far_ * 1.1);
@@ -180,7 +180,7 @@ export const LOOKS: Look[] = [{
     While the mark stands, the other tiles keep flying behind it, dimmed.
     In silence it still swarms and gathers; the louder, the wilder the flight; every beat makes tiles flip round and jump.`,
   frag: FRAG,
-  values: { speed: 1, tiles: 22, size: 0.78, chaos: 0.3, rest: 0.18, ...vec3("glow", NEOS.cyan), ...vec3("bg", [0.012, 0.012, 0.03]), useText: true },
+  values: { speed: 1, tiles: 22, size: 0.78, chaos: 0.3, rest: 0.18, ...vec3("colA", NEOS.cyan), ...vec3("colBg", [0.012, 0.012, 0.03]), useText: true },
   mark: { logo: "neoscon", text: "NEOS" },
   images: { photos: "photos-placeholder.jpg" },
   notes: {
@@ -193,7 +193,7 @@ export const LOOKS: Look[] = [{
       Each group is looked up twice: for its mark tiles (onMark(): the mark covers the tile's home cell) and its swarm tiles. To assemble, the mark tiles' depth goes to 1 and their drift to 0: they land on their homes.
       Inside its cell a tile is shrunk, shifted, turned and tilted (the 3D look) and shows a crop of one photo. The two nearest hits are painted over soft shadows.
       Controls: speed (the cycle, 24 s at 1, and the flight), tiles (rows of the grid: more = finer mosaic), size (the mark), chaos (how wild it flies in silence), rest (how bright the swarm stays while the mark stands),
-      glow (rims, halo, the tiles' back sides), bg; useText: the word (on) or the logo (the NeosCon logo: its "N" becomes a mosaic, its thin lettering is thinner than a tile and only leaves a few stray tiles; a bold short word reads best). Cost: twelve cell look-ups per pixel (a few hashes and a mipmap read each), one photo read per tile hit (usually one or two).`,
+      colA (rims, halo, the tiles' back sides), colBg; useText: the word (on) or the logo (the NeosCon logo: its "N" becomes a mosaic, its thin lettering is thinner than a tile and only leaves a few stray tiles; a bold short word reads best). Cost: twelve cell look-ups per pixel (a few hashes and a mipmap read each), one photo read per tile hit (usually one or two).`,
   },
   still: 60,
 }];

@@ -6,9 +6,9 @@
     {"NAME": "speed", "TYPE": "float", "DEFAULT": 0.3, "MIN": 0.0, "MAX": 2.0},
     {"NAME": "density", "TYPE": "float", "DEFAULT": 0.55, "MIN": 0.1, "MAX": 1.0},
     {"NAME": "size", "TYPE": "float", "DEFAULT": 1.0, "MIN": 0.3, "MAX": 2.5},
-    {"NAME": "lightA", "TYPE": "color", "DEFAULT": [0.72, 0.72, 0.77, 1.0]},
-    {"NAME": "lightB", "TYPE": "color", "DEFAULT": [0.35, 0.55, 0.95, 1.0]},
-    {"NAME": "background", "TYPE": "color", "DEFAULT": [0.149, 0.133, 0.294, 1.0]},
+    {"NAME": "colA", "TYPE": "color", "DEFAULT": [0.72, 0.72, 0.77, 1.0]},
+    {"NAME": "colB", "TYPE": "color", "DEFAULT": [0.35, 0.55, 0.95, 1.0]},
+    {"NAME": "colBg", "TYPE": "color", "DEFAULT": [0.149, 0.133, 0.294, 1.0]},
     {"NAME": "brightness", "TYPE": "float", "DEFAULT": 0.8, "MIN": 0.0, "MAX": 2.0}
   ]
 }*/
@@ -30,7 +30,7 @@ vec3 layer(vec2 p, float cell, float depth) {
         float d = length(g - c) / r;
         float disc = smoothstep(1.0, 0.85, d) * (0.6 + 0.4 * smoothstep(0.5, 0.95, d));
         float twinkle = 0.75 + 0.25 * sin(TIME * (0.5 + h) + h * 50.0);
-        acc += mix(lightA.rgb, lightB.rgb, hash(id + 1.9)) * disc * twinkle;
+        acc += mix(colA.rgb, colB.rgb, hash(id + 1.9)) * disc * twinkle;
     }
     return acc;
 }
@@ -38,7 +38,7 @@ vec3 layer(vec2 p, float cell, float depth) {
 void main() {
     vec2 uv = isf_FragNormCoord;
     vec2 p = gl_FragCoord.xy / RENDERSIZE.y;
-    vec3 col = background.rgb * (0.65 + 0.35 * uv.y);
+    vec3 col = colBg.rgb * (0.65 + 0.35 * uv.y);
     // far: small and dim, near: large and faint (out of focus)
     col += 0.35 * brightness * layer(p + vec2(0.0, -TIME * speed * 0.03), 0.06, 1.0);
     col += 0.30 * brightness * layer(p + vec2(0.3, -TIME * speed * 0.06), 0.12, 2.0);

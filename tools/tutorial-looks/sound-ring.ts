@@ -6,9 +6,9 @@ const FRAG = AUDIO_HEAD + `UNI float rings;  // range 12 40
 UNI float height; // range 0 1.5
 UNI float spin;   // range 0 2
 UNI float glow;   // range 0 2
-UNI vec3 colA;    // color
-UNI vec3 colB;    // color
-UNI vec3 bg;      // color
+UNI vec3 colA;
+UNI vec3 colB;
+UNI vec3 colBg;
 ` + LOOK_GLSL + `
 // ---------------------------------------------------------------------------------------------------------------
 // The camera. A point on the floor at angle th on a ring of radius R, lifted by h, lands on the screen at
@@ -66,7 +66,7 @@ void main()
     float lv = clamp(level, 0.0, 1.5);
     float n = floor(rings);
 
-    vec3 col = bg + colA * 0.025 * exp(-pow(length((p - vec2(0.0, Y0)) * vec2(0.6, 1.6)), 2.0) * 3.0);   // a soft light in the ring
+    vec3 col = colBg + colA * 0.025 * exp(-pow(length((p - vec2(0.0, Y0)) * vec2(0.6, 1.6)), 2.0) * 3.0);   // a soft light in the ring
     col += colA * 0.07 * floorGrid(p);
 
     vec3 lines = vec3(0.0);
@@ -132,7 +132,7 @@ export const LOOKS: Look[] = [{
     the spectrum, bass to highs and back, each line turned a little further, so the outer lines look like older shapes.
     Loud = higher and brighter; a beat runs out through the rings as a ripple; in silence the lines breathe low.`,
   frag: FRAG,
-  values: { rings: 30, height: 1, spin: 0.5, glow: 1, ...vec3("colA", [0.55, 0.36, 1.0]), ...vec3("colB", [0.95, 0.78, 1.0]), ...vec3("bg", [0.018, 0.01, 0.035]) },
+  values: { rings: 30, height: 1, spin: 0.5, glow: 1, ...vec3("colA", [0.55, 0.36, 1.0]), ...vec3("colB", [0.95, 0.78, 1.0]), ...vec3("colBg", [0.018, 0.01, 0.035]) },
   notes: {
     audio: `The spectrum is the peaks round the ring (bass and highs both twice, mirrored); the level makes them higher and brighter.
       Each beat sends a ripple from the inner line to the outer one; the sparkles flash with it.`,
@@ -140,7 +140,7 @@ export const LOOKS: Look[] = [{
       main() goes through the rings; for each it finds the two angles (front and back of the ring) whose x is this pixel's x (three fixed-point steps),
       asks ringHeight() how high the ring stands there, and draws a thin glowing line by the distance to that height (dFdx keeps it thin where it is steep).
       ringHeight(): the spectrum around the circle (mirrored), turned per ring, scaled by a noise that runs outwards, plus a calm noise and the beat's ripple.
-      floorGrid() takes the pixel back to the floor for the faint grid. Controls: rings, height, spin (how fast the ring turns), glow (bloom), colA (lines), colB (peaks), bg.
+      floorGrid() takes the pixel back to the floor for the faint grid. Controls: rings, height, spin (how fast the ring turns), glow (bloom), colA (lines), colB (peaks), colBg.
       Cost: rings x 2 arcs per pixel (60 at 30 rings), each a few multiplications; an arc that can not reach the pixel (lines only rise, at most HMAX) is skipped there. Only the few arcs near a pixel read the spectrum and two noises, twice (for the slope).`,
   },
   still: 60,

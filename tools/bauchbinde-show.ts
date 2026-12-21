@@ -8,7 +8,7 @@
 // VarGetString feeds its TextTexture: the switcher's SEL strip shows them as text fields), the shader lays them out and
 // animates them in from the patch's time (Timer_v2). The switcher starts a key from its first frame each time it goes
 // on air, so the animation plays every time; it goes off with the key's cut or fade. Sizes are in pixels of a
-// 1080-line frame and scale with the output height. Colours are ports of the shader op ("accent X/Y/Z" ...).
+// 1080-line frame and scale with the output height. Colours are ports of the shader op ("colA X/Y/Z" ...).
 //
 // NeosCon styles use the NeosCon colours (navy #26224B, lilac grey #B8B7C4) and Source Code Pro Bold (copied from
 // shows/showcase); the neutral ones Arial (Liberation Sans on Linux) in broadcast colours.
@@ -63,8 +63,8 @@ const MAIN_END = `
 }
 `;
 
-const NAVY = { "bar X": 0x26 / 255, "bar Y": 0x22 / 255, "bar Z": 0x4b / 255 };
-const LILAC = { "accent X": 0xb8 / 255, "accent Y": 0xb7 / 255, "accent Z": 0xc4 / 255 };
+const NAVY = { "colBg X": 0x26 / 255, "colBg Y": 0x22 / 255, "colBg Z": 0x4b / 255 };
+const LILAC = { "colA X": 0xb8 / 255, "colA Y": 0xb7 / 255, "colA Z": 0xc4 / 255 };
 
 interface Style {
   name: string;
@@ -82,7 +82,7 @@ const STYLES: Style[] = [
     // a navy bar wipes in from the left behind a lilac edge; the name slides in, the role follows
     name: "neoscon-bar",
     neoscon: true,
-    uniforms: "UNI vec3 bar; // color\nUNI vec3 accent; // color\nUNI float opacity; // range 0 1\n",
+    uniforms: "UNI vec3 colBg;\nUNI vec3 colA;\nUNI float opacity; // range 0 1\n",
     values: { ...NAVY, ...LILAC, opacity: 0.92 },
     nameText: "Alex Beispiel",
     roleText: "Neos Core Team",
@@ -90,20 +90,20 @@ const STYLES: Style[] = [
     float x0 = 110.0, y0 = 120.0, nameH = 78.0, roleH = 46.0, pad = 34.0;
     float bw = max(textW(nameAspect, nameH), textW(roleAspect, roleH)) + 2.0 * pad;
     float edge = ease(0.0, 0.35);
-    pm = over(pm, accent, box(P, vec2(x0 - 12.0, y0), vec2(x0, y0 + 150.0 * edge)));
+    pm = over(pm, colA, box(P, vec2(x0 - 12.0, y0), vec2(x0, y0 + 150.0 * edge)));
     float wipe = ease(0.2, 0.55);
-    pm = over(pm, bar, opacity * box(P, vec2(x0, y0), vec2(x0 + bw * wipe, y0 + 150.0)));
+    pm = over(pm, colBg, opacity * box(P, vec2(x0, y0), vec2(x0 + bw * wipe, y0 + 150.0)));
     float clip = step(P.x, x0 + bw * wipe);
     float n = ease(0.45, 0.5);
     pm = over(pm, vec3(1.0), clip * n * textA(nameTex, nameAspect, P, vec2(x0 + pad - 40.0 * (1.0 - n), y0 + 64.0), nameH));
     float r = ease(0.65, 0.5);
-    pm = over(pm, accent, clip * r * textA(roleTex, roleAspect, P, vec2(x0 + pad - 40.0 * (1.0 - r), y0 + 18.0), roleH));`,
+    pm = over(pm, colA, clip * r * textA(roleTex, roleAspect, P, vec2(x0 + pad - 40.0 * (1.0 - r), y0 + 18.0), roleH));`,
   },
   {
     // a lilac line grows from the left; the name rises out of it (masked at the line), the role drops below it
     name: "neoscon-line",
     neoscon: true,
-    uniforms: "UNI vec3 bar; // color\nUNI vec3 accent; // color\nUNI float plate; // range 0 1\n",
+    uniforms: "UNI vec3 colBg;\nUNI vec3 colA;\nUNI float plate; // range 0 1\n",
     values: { ...NAVY, ...LILAC, plate: 0.75 },
     nameText: "Alex Beispiel",
     roleText: "Talk: Content Repository 2.0",
@@ -114,18 +114,18 @@ const STYLES: Style[] = [
     // a soft navy plate behind it all
     float pl = ease(0.0, 0.4) * plate * smoothstep(0.0, 60.0, P.x - x0 + 60.0) * smoothstep(0.0, 120.0, x0 + lw * g + 80.0 - P.x)
              * box(P, vec2(x0 - 60.0, lineY - 110.0), vec2(x0 + lw + 80.0, lineY + 120.0));
-    pm = over(pm, bar, pl);
+    pm = over(pm, colBg, pl);
     float n = ease(0.35, 0.55);
     pm = over(pm, vec3(1.0), step(lineY + 4.0, P.y) * textA(nameTex, nameAspect, P, vec2(x0, lineY + 6.0 - 90.0 * (1.0 - n)), nameH));
     float r = ease(0.55, 0.55);
-    pm = over(pm, accent, step(P.y, lineY - 4.0) * textA(roleTex, roleAspect, P, vec2(x0, lineY - 62.0 + 70.0 * (1.0 - r)), roleH));
-    pm = over(pm, accent, box(P, vec2(x0, lineY - 2.5), vec2(x0 + lw * g, lineY + 2.5)));`,
+    pm = over(pm, colA, step(P.y, lineY - 4.0) * textA(roleTex, roleAspect, P, vec2(x0, lineY - 62.0 + 70.0 * (1.0 - r)), roleH));
+    pm = over(pm, colA, box(P, vec2(x0, lineY - 2.5), vec2(x0 + lw * g, lineY + 2.5)));`,
   },
   {
     // no plate: white text with a soft navy shadow, fading up
     name: "neoscon-minimal",
     neoscon: true,
-    uniforms: "UNI vec3 bar; // color\nUNI vec3 accent; // color\n",
+    uniforms: "UNI vec3 colBg;\nUNI vec3 colA;\n",
     values: { ...NAVY, ...LILAC },
     nameText: "Alex Beispiel",
     roleText: "NEOSCON 2027",
@@ -141,16 +141,16 @@ const STYLES: Style[] = [
         vec2 o = vec2(4.0, -4.0) + 5.0 * vec2(cos(a), sin(a));
         sh += textA(nameTex, nameAspect, P - o, no, nameH) * n + textA(roleTex, roleAspect, P - o, ro, roleH) * r;
     }
-    pm = over(pm, bar, clamp(sh / 8.0, 0.0, 1.0) * 0.8);
+    pm = over(pm, colBg, clamp(sh / 8.0, 0.0, 1.0) * 0.8);
     pm = over(pm, vec3(1.0), n * textA(nameTex, nameAspect, P, no, nameH));
-    pm = over(pm, accent, r * textA(roleTex, roleAspect, P, ro, roleH));`,
+    pm = over(pm, colA, r * textA(roleTex, roleAspect, P, ro, roleH));`,
   },
   {
     // classic TV: a white name bar, a coloured role bar under it, wiping in one after the other
     name: "neutral-classic",
     neoscon: false,
-    uniforms: "UNI vec3 accent; // color\nUNI vec3 ink; // color\n",
-    values: { "accent X": 0.78, "accent Y": 0.07, "accent Z": 0.12, "ink X": 0.08, "ink Y": 0.08, "ink Z": 0.1 },
+    uniforms: "UNI vec3 colA;\nUNI vec3 colB;\n",
+    values: { "colA X": 0.78, "colA Y": 0.07, "colA Z": 0.12, "colB X": 0.08, "colB Y": 0.08, "colB Z": 0.1 },
     nameText: "Jamie Muster",
     roleText: "Moderation",
     body: `
@@ -160,16 +160,16 @@ const STYLES: Style[] = [
     vec2 nlo = vec2(x0, 170.0), nhi = vec2(x0 + nw * a, 170.0 + 80.0);
     vec2 rlo = vec2(x0, 118.0), rhi = vec2(x0 + rw * b, 118.0 + 52.0);
     pm = over(pm, vec3(1.0), box(P, nlo, nhi));
-    pm = over(pm, ink, box(P, nlo, nhi) * textA(nameTex, nameAspect, P, vec2(x0 + pad, 170.0 + 6.0), nameH));
-    pm = over(pm, accent, box(P, rlo, rhi));
+    pm = over(pm, colB, box(P, nlo, nhi) * textA(nameTex, nameAspect, P, vec2(x0 + pad, 170.0 + 6.0), nameH));
+    pm = over(pm, colA, box(P, rlo, rhi));
     pm = over(pm, vec3(1.0), box(P, rlo, rhi) * textA(roleTex, roleAspect, P, vec2(x0 + pad, 118.0 + 4.0), roleH));`,
   },
   {
     // an accent block slides in; the texts come out from behind it
     name: "neutral-block",
     neoscon: false,
-    uniforms: "UNI vec3 accent; // color\nUNI vec3 plateColor;\nUNI float plate; // range 0 1\n",
-    values: { "accent X": 0.0, "accent Y": 0.55, "accent Z": 0.9, "plateColor X": 0.05, "plateColor Y": 0.06, "plateColor Z": 0.08, plate: 0.8 },
+    uniforms: "UNI vec3 colA;\nUNI vec3 colBg;\nUNI float plate; // range 0 1\n",
+    values: { "colA X": 0.0, "colA Y": 0.55, "colA Z": 0.9, "colBg X": 0.05, "colBg Y": 0.06, "colBg Z": 0.08, plate: 0.8 },
     nameText: "Jamie Muster",
     roleText: "Head of Engineering, Example GmbH",
     body: `
@@ -180,33 +180,33 @@ const STYLES: Style[] = [
     float tw = max(textW(nameAspect, nameH), textW(roleAspect, roleH)) + 60.0;
     float o = ease(0.3, 0.6);
     float right = bx + blockW + tw * o;
-    pm = over(pm, plateColor, plate * box(P, vec2(bx + blockW, y0), vec2(right, y0 + h)));
+    pm = over(pm, colBg, plate * box(P, vec2(bx + blockW, y0), vec2(right, y0 + h)));
     float behind = step(bx + blockW, P.x);
     pm = over(pm, vec3(1.0), behind * textA(nameTex, nameAspect, P, vec2(bx + blockW + 28.0 - tw * (1.0 - o), y0 + 58.0), nameH));
     pm = over(pm, vec3(0.8), behind * textA(roleTex, roleAspect, P, vec2(bx + blockW + 30.0 - tw * (1.0 - o), y0 + 16.0), roleH));
-    pm = over(pm, accent, box(P, vec2(bx, y0), vec2(bx + blockW, y0 + h)));`,
+    pm = over(pm, colA, box(P, vec2(bx, y0), vec2(bx + blockW, y0 + h)));`,
   },
   {
     // news style: a full-width bar rises from the bottom edge, the name and the role on one line
     name: "neutral-news",
     neoscon: false,
-    uniforms: "UNI vec3 accent; // color\nUNI vec3 bar; // color\n",
-    values: { "accent X": 0.95, "accent Y": 0.7, "accent Z": 0.1, "bar X": 0.06, "bar Y": 0.09, "bar Z": 0.16 },
+    uniforms: "UNI vec3 colA;\nUNI vec3 colBg;\n",
+    values: { "colA X": 0.95, "colA Y": 0.7, "colA Z": 0.1, "colBg X": 0.06, "colBg Y": 0.09, "colBg Z": 0.16 },
     nameText: "Jamie Muster",
     roleText: "live aus Dresden",
     body: `
     float h = 96.0, nameH = 62.0, roleH = 50.0;
     float up = ease(0.0, 0.45);
     float top = 60.0 + h * up;
-    pm = over(pm, bar, 0.94 * box(P, vec2(0.0, 60.0), vec2(W, top)));
-    pm = over(pm, accent, box(P, vec2(0.0, top - 6.0), vec2(W * ease(0.15, 0.6), top)));
+    pm = over(pm, colBg, 0.94 * box(P, vec2(0.0, 60.0), vec2(W, top)));
+    pm = over(pm, colA, box(P, vec2(0.0, top - 6.0), vec2(W * ease(0.15, 0.6), top)));
     float clip = box(P, vec2(0.0, 60.0), vec2(W, top - 6.0));
     float t = ease(0.35, 0.45);
     float x0 = 120.0;
     float y = 60.0 + (h - 6.0 - nameH) * 0.5 - 50.0 * (1.0 - t);
     pm = over(pm, vec3(1.0), clip * textA(nameTex, nameAspect, P, vec2(x0, y), nameH));
     float rx = x0 + textW(nameAspect, nameH) + 36.0;
-    pm = over(pm, accent, clip * box(P, vec2(rx - 18.0, y + 12.0), vec2(rx - 14.0, y + nameH - 12.0)));
+    pm = over(pm, colA, clip * box(P, vec2(rx - 18.0, y + 12.0), vec2(rx - 14.0, y + nameH - 12.0)));
     pm = over(pm, vec3(0.85), clip * textA(roleTex, roleAspect, P, vec2(rx, y + 4.0), roleH));`,
   },
 ];

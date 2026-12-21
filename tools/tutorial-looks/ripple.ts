@@ -8,9 +8,9 @@ UNI float speed; // range 0 3
 UNI float tear; // range 0 1
 UNI float size; // range 0.3 1
 UNI bool dark;   // off: dark ink on pale paper, on: light on black with bloom
-UNI vec3 paper; // color
-UNI vec3 ink; // color
-UNI vec3 edge; // color
+UNI vec3 colBg;
+UNI vec3 colA;
+UNI vec3 colB;
 ` + LOOK_GLSL + MARK_GLSL + `
 // ---------------------------------------------------------------------------------------------------------------
 // The idea, in four steps:
@@ -98,15 +98,15 @@ void main()
     {
         // light on black: white slivers, a bloom of the edge colour round them
         vec3 bgc = vec3(0.012, 0.01, 0.02);
-        col = bgc + edge * glow * 0.55 + vec3(1.0) * shape * (0.85 + 0.15 * lv);
+        col = bgc + colB * glow * 0.55 + vec3(1.0) * shape * (0.85 + 0.15 * lv);
         col = finish(col, p, 0.6);
     }
     else
     {
         // dark ink on pale paper; the magenta bleeds out of the edges onto the paper (multiplied, like a print)
-        vec3 pap = paper * (0.96 + 0.04 * vnoise(p * 3.0 + time * 0.05));
-        vec3 tint = mix(vec3(1.0), edge, clamp(glow, 0.0, 1.0));
-        col = mix(pap * tint, ink, shape);
+        vec3 pap = colBg * (0.96 + 0.04 * vnoise(p * 3.0 + time * 0.05));
+        vec3 tint = mix(vec3(1.0), colB, clamp(glow, 0.0, 1.0));
+        col = mix(pap * tint, colA, shape);
         // film grain, stronger than finish()'s: the reference's printed look
         col += (hash(p * 977.0 + fract(time * 7.0) * 13.0) - 0.5) * 0.06;
         col = finish(col, p, 0.25);
@@ -122,7 +122,7 @@ export const LOOKS: Look[] = [{
     the rings. Dark ink on pale lilac paper with a magenta glow at the edges; the switch dark gives light on black.
     Loud = more torn, faster rings; every beat sends a strong wave out from the centre.`,
   frag: FRAG,
-  values: { rings: 110, speed: 1, tear: 0.7, size: 0.8, dark: false, useText: false, ...vec3("paper", [0.93, 0.87, 0.93]), ...vec3("ink", [0.05, 0.03, 0.08]), ...vec3("edge", [0.95, 0.25, 0.75]) },
+  values: { rings: 110, speed: 1, tear: 0.7, size: 0.8, dark: false, useText: false, ...vec3("colBg", [0.93, 0.87, 0.93]), ...vec3("colA", [0.05, 0.03, 0.08]), ...vec3("colB", [0.95, 0.25, 0.75]) },
   mark: { logo: "neoscon", text: "NEOS" },
   notes: {
     audio: `The rings always travel outwards. The level tears the letters further apart and pushes the strips
@@ -131,7 +131,7 @@ export const LOOKS: Look[] = [{
       (the rings: every ring reads from another place, so strokes break into strips), lowers it across each ring (the
       strips taper: the tear) and returns a number; main() cuts it at 0.5 (hard edge, anti-aliased with fwidth). The
       glow is the same field read through a blurred mark (a coarser mipmap level), plus a wide halo of the mark.
-      Controls: rings (how dense), speed, tear (0 = clean letters), size, dark (the black variant), paper, ink, edge.
+      Controls: rings (how dense), speed, tear (0 = clean letters), size, dark (the black variant), colA the ink, colB the glow at its edges, colBg the paper.
       Cost: three reads of the mark and two noises per pixel: cheap.`,
   },
   still: 60,

@@ -12,9 +12,9 @@ UNI float density; // range 60 220   particle rows over the frame's height: more
 UNI float rays;    // range 0 1.5    how far the god rays reach
 UNI float shine;   // range 0 3      how bright the light behind the letters is
 UNI float sparks;  // range 0 1      how many sparks fly out
-UNI vec3 colA;     // color          the particles
-UNI vec3 colB;     // color          the light and its rays
-UNI vec3 bg;       // color          the dark behind everything
+UNI vec3 colA;     // the particles
+UNI vec3 colB;     // the light and its rays
+UNI vec3 colBg;       // the dark behind everything
 ` + LOOK_GLSL + MARK_GLSL + `
 // How much of the mark lies at a frame position (tc: 0..1, y up). texels: how blurred (in the mark's own pixels);
 // a blurred read is a mipmap level, so it costs one texture read whatever the blur.
@@ -110,7 +110,7 @@ void main()
     vec2 pc = (tc - c) * vec2(aspect, 1.0);
     float rc = length(pc);
     float light = shine * (0.7 + 0.8 * lv + 0.4 * beat);
-    vec3 col = bg + colB * 0.08 * exp(-rc * 2.5);
+    vec3 col = colBg + colB * 0.08 * exp(-rc * 2.5);
     col += colB * light * (0.45 * exp(-rc * rc / 0.02) + 0.2 * exp(-rc * 7.0));
     col += vec3(1.0, 0.9, 0.7) * light * 0.6 * exp(-rc * rc / 0.0015);
 
@@ -152,9 +152,9 @@ UNI float size;    // range 0.3 1    how wide the mark is (share of the frame's 
 UNI float beams;   // range 0 2      how strong the beams out of the dots are
 UNI float blocks;  // range 0 1      how many moving pixel blocks light up beside the mark
 UNI float glow;    // range 0 1      the soft glow round every lit dot
-UNI vec3 colA;     // color          the LEDs
-UNI vec3 colB;     // color          the beams
-UNI vec3 bg;       // color          the dark between the dots
+UNI vec3 colA;     // the LEDs
+UNI vec3 colB;     // the beams
+UNI vec3 colBg;       // the dark between the dots
 ` + LOOK_GLSL + MARK_GLSL + `
 // A cluster of LEDs that fires a beam: where (frame position, on a dot's centre) and how strong (0 = not firing).
 // Up to five at once: three on the beat, two slow ones that come and go by themselves (silence keeps living).
@@ -257,7 +257,7 @@ void main()
     float hot = exp(-d * d / 0.025);
     vec3 led = mix(colA * 0.55, colA, smoothstep(0.0, 0.6, on));
     led = mix(led, vec3(1.0, 0.93, 0.75), smoothstep(0.7, 1.4, on) * hot);   // very bright LEDs burn nearly white
-    vec3 col = bg + led * lum * disc * (0.75 + 0.5 * hot);
+    vec3 col = colBg + led * lum * disc * (0.75 + 0.5 * hot);
     // glow: a soft halo round lit dots (stays inside the cell, so neighbours do not need to be asked)
     col += colA * glow * on * 0.35 * exp(-d * d / 0.09);
     // a big soft glow under the lit mark, so the wall looks lit from inside
@@ -281,7 +281,7 @@ export const LOOKS: Look[] = [
     frag: PARTICLES_FRAG,
     values: {
       size: 0.8, density: 140, rays: 0.9, shine: 1.0, sparks: 0.6, useText: false,
-      ...vec3("colA", [1.0, 0.72, 0.32]), ...vec3("colB", [1.0, 0.45, 0.12]), ...vec3("bg", [0.025, 0.014, 0.008]),
+      ...vec3("colA", [1.0, 0.72, 0.32]), ...vec3("colB", [1.0, 0.45, 0.12]), ...vec3("colBg", [0.025, 0.014, 0.008]),
     },
     mark: { logo: "neoscon", text: "LIGHT" },
     notes: {
@@ -289,7 +289,7 @@ export const LOOKS: Look[] = [
       shader: `Open Fragment Code. main() paints in layers: the light and its glow, godRays() (noise on a circle for the shafts, a 24-step walk to
         the light for the letters' shadows), the letters dark in front, three layers of particles(), a starfield, sparksAt().
         particles(): every grid cell holds one particle that shows only where the mark is (markCover at the cell's size); a beat scales the layer up.
-        Controls: size (the mark), density (particle rows: finer letters), rays (their reach), shine (the light), sparks, colA particles, colB light, bg.
+        Controls: size (the mark), density (particle rows: finer letters), rays (their reach), shine (the light), sparks, colA particles, colB light, colBg.
         Cost: about 33 texture reads a pixel (24 for the shadows), fine at 1080p50.`,
     },
     still: 60,
@@ -304,7 +304,7 @@ export const LOOKS: Look[] = [
     frag: DOTS_FRAG,
     values: {
       rows: 48, size: 0.8, beams: 1.0, blocks: 0.4, glow: 0.6, useText: false,
-      ...vec3("colA", [1.0, 0.62, 0.18]), ...vec3("colB", [1.0, 0.75, 0.4]), ...vec3("bg", [0.012, 0.008, 0.006]),
+      ...vec3("colA", [1.0, 0.62, 0.18]), ...vec3("colB", [1.0, 0.75, 0.4]), ...vec3("colBg", [0.012, 0.008, 0.006]),
     },
     mark: { logo: "neoscon", text: "LIGHT" },
     notes: {
@@ -312,7 +312,7 @@ export const LOOKS: Look[] = [
       shader: `Open Fragment Code. main() first picks the clusters that fire (srcAt / srcOn): three on the beat (the beat's moment, hashed:
         new places each beat), two slow ones (each lives 4 s, half a slot apart: silence still gets a slow beam). Then the dot grid: each pixel asks its own dot how lit it is
         (the mark at the dot's size, moving blocks from noise, the equaliser from spectrum(), the clusters), draws a round LED with a hot centre,
-        and beam() adds the streaks (noise on a circle, sharpened). Controls: rows (dot size), size (the mark), beams, blocks, glow, colA LEDs, colB beams, bg.
+        and beam() adds the streaks (noise on a circle, sharpened). Controls: rows (dot size), size (the mark), beams, blocks, glow, colA LEDs, colB beams, colBg.
         Cost: 2 texture reads and up to 5 beams (6 noise reads each) a pixel: cheap.`,
     },
     still: 120,

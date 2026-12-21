@@ -317,7 +317,7 @@
    "portsIn": [
     {
      "name": "Fragment Code",
-     "value": "IN vec2 texCoord;\nUNI sampler2D logo;\nUNI float logoAspect; // hidden\nUNI float aspect; // hidden\nUNI float scale; // hidden\nUNI float appear; // hidden\nUNI float fade; // hidden\nUNI float size; // range 0.08 0.3\nUNI vec3 col; // color\nUNI vec3 accent; // color\nUNI float shadow; // range 0 1\n\nvoid main()\n{\n    vec2 tc = vec2(texCoord.x, 1.0 - texCoord.y);\n    // the logo's box: its right edge and top edge at the safe area (3.5 % in), scaled from that corner\n    float w = size * scale;\n    float h = w * aspect / logoAspect;\n    vec2 corner = vec2(0.965, 0.94);\n    vec2 uv = (tc - (corner - vec2(w, h))) / vec2(w, h);\n    float inside = step(0.0, uv.x) * step(uv.x, 1.0) * step(0.0, uv.y) * step(uv.y, 1.0);\n    float a = texture(logo, clamp(uv, 0.0, 1.0)).a * inside;\n    // a soft dark shadow around it (a small mip level = a blurred logo, free): readable over a bright program\n    vec2 c = clamp(uv, 0.0, 1.0);\n    float halo = textureLod(logo, c, 4.5).a * exp(-length((uv - c) * vec2(w, h) * vec2(aspect, 1.0)) * 40.0);\n    // three pixel squares stepping down left of the logo, like the corners on neos.io; they pop in one after the other\n    float px = h * 0.24;                                // their size, in frame heights\n    float stair = 0.0;\n    for (int k = 0; k < 3; k++)\n    {\n        vec2 at = vec2(corner.x - w - px / aspect * (1.4 + float(k)), corner.y - px * (1.0 + float(k)));\n        vec2 d = (tc - at) * vec2(aspect, 1.0);\n        float on = step(float(k) * 0.25 + 0.25, appear);\n        stair = max(stair, on * step(0.0, d.x) * step(d.x, px) * step(0.0, d.y) * step(d.y, px));\n    }\n    vec3 rgb = mix(col, accent, stair * (1.0 - a));\n    float alpha = max(max(a, stair), halo * shadow * 0.6);\n    rgb = mix(vec3(0.0), rgb, max(a, stair) / max(alpha, 0.001));\n    outColor = vec4(rgb, alpha * fade);\n}"
+     "value": "IN vec2 texCoord;\nUNI sampler2D logo;\nUNI float logoAspect; // hidden\nUNI float aspect; // hidden\nUNI float scale; // hidden\nUNI float appear; // hidden\nUNI float fade; // hidden\nUNI float size; // range 0.08 0.3\nUNI vec3 colA;\nUNI vec3 colB;\nUNI float shadow; // range 0 1\n\nvoid main()\n{\n    vec2 tc = vec2(texCoord.x, 1.0 - texCoord.y);\n    // the logo's box: its right edge and top edge at the safe area (3.5 % in), scaled from that corner\n    float w = size * scale;\n    float h = w * aspect / logoAspect;\n    vec2 corner = vec2(0.965, 0.94);\n    vec2 uv = (tc - (corner - vec2(w, h))) / vec2(w, h);\n    float inside = step(0.0, uv.x) * step(uv.x, 1.0) * step(0.0, uv.y) * step(uv.y, 1.0);\n    float a = texture(logo, clamp(uv, 0.0, 1.0)).a * inside;\n    // a soft dark shadow around it (a small mip level = a blurred logo, free): readable over a bright program\n    vec2 c = clamp(uv, 0.0, 1.0);\n    float halo = textureLod(logo, c, 4.5).a * exp(-length((uv - c) * vec2(w, h) * vec2(aspect, 1.0)) * 40.0);\n    // three pixel squares stepping down left of the logo, like the corners on neos.io; they pop in one after the other\n    float px = h * 0.24;                                // their size, in frame heights\n    float stair = 0.0;\n    for (int k = 0; k < 3; k++)\n    {\n        vec2 at = vec2(corner.x - w - px / aspect * (1.4 + float(k)), corner.y - px * (1.0 + float(k)));\n        vec2 d = (tc - at) * vec2(aspect, 1.0);\n        float on = step(float(k) * 0.25 + 0.25, appear);\n        stair = max(stair, on * step(0.0, d.x) * step(d.x, px) * step(0.0, d.y) * step(d.y, px));\n    }\n    vec3 rgb = mix(colA, colB, stair * (1.0 - a));\n    float alpha = max(max(a, stair), halo * shadow * 0.6);\n    rgb = mix(vec3(0.0), rgb, max(a, stair) / max(alpha, 0.001));\n    outColor = vec4(rgb, alpha * fade);\n}"
     },
     {
      "name": "size",
@@ -328,27 +328,27 @@
      "value": 0.7
     },
     {
-     "name": "col X",
+     "name": "colA X",
      "value": 0.96
     },
     {
-     "name": "col Y",
+     "name": "colA Y",
      "value": 0.96
     },
     {
-     "name": "col Z",
+     "name": "colA Z",
      "value": 1
     },
     {
-     "name": "accent X",
+     "name": "colB X",
      "value": 0.37254901960784315
     },
     {
-     "name": "accent Y",
+     "name": "colB Y",
      "value": 0.796078431372549
     },
     {
-     "name": "accent Z",
+     "name": "colB Z",
      "value": 0.9607843137254902
     },
     {
@@ -563,7 +563,7 @@
     },
     {
      "name": "text",
-     "value": "The shader uses only the logo's alpha (its shape) and paints it\nin \"col\": any logo, also a dark one, works on a dark program.\nThe shadow is the logo blurred (a small mipmap level, free on\nthe GPU): readable over a bright program too.\nThree pixel squares in \"accent\" pop in one after the other as\nthe logo appears (\"appear\" = the pop keyframes).\nsize, col, accent and shadow are SEL controls; scale and fade\ncome from the animations."
+     "value": "The shader uses only the logo's alpha (its shape) and paints it\nin \"col\": any logo, also a dark one, works on a dark program.\nThe shadow is the logo blurred (a small mipmap level, free on\nthe GPU): readable over a bright program too.\nThree pixel squares in \"accent\" pop in one after the other as\nthe logo appears (\"appear\" = the pop keyframes).\nsize, colA (the logo), colB (the squares) and shadow are SEL\ncontrols; scale and fade come from the animations."
     }
    ],
    "portsOut": [],

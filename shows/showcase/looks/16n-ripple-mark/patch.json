@@ -156,67 +156,21 @@
    }
   },
   {
-   "objName": "Ops.Vars.VarSetNumber_v2",
+   "objName": "Ops.Math.Multiply",
    "id": "op7",
    "portsIn": [
     {
-     "name": "Value",
+     "name": "number2",
      "value": 4
     },
-    {
-     "name": "Variable",
-     "value": "gain"
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 390,
-     "y": 1308
-    },
-    "title": "gain  range 0 20"
-   }
-  },
-  {
-   "objName": "Ops.Vars.VarGetNumber_v2",
-   "id": "op8",
-   "portsIn": [
-    {
-     "name": "Variable",
-     "value": "gain"
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 430,
-     "y": 1418
-    }
-   }
-  },
-  {
-   "objName": "Ops.Math.Multiply",
-   "id": "op9",
-   "portsIn": [
     {
      "name": "number1",
      "links": [
       {
        "portIn": "number1",
        "portOut": "Average Volume",
-       "objIn": "op9",
+       "objIn": "op7",
        "objOut": "op5"
-      }
-     ]
-    },
-    {
-     "name": "number2",
-     "links": [
-      {
-       "portIn": "number2",
-       "portOut": "Value",
-       "objIn": "op9",
-       "objOut": "op8"
       }
      ]
     }
@@ -224,14 +178,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 810,
+     "x": 470,
      "y": 1528
     }
    }
   },
   {
    "objName": "Ops.Anim.Smooth",
-   "id": "op10",
+   "id": "op8",
    "portsIn": [
     {
      "name": "Separate inc/dec",
@@ -251,7 +205,7 @@
       {
        "portIn": "Update",
        "portOut": "trigger 0",
-       "objIn": "op10",
+       "objIn": "op8",
        "objOut": "op6"
       }
      ]
@@ -262,8 +216,8 @@
       {
        "portIn": "Value",
        "portOut": "result",
-       "objIn": "op10",
-       "objOut": "op9"
+       "objIn": "op8",
+       "objOut": "op7"
       }
      ]
     }
@@ -271,14 +225,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 430,
+     "x": 390,
      "y": 1638
     }
    }
   },
   {
    "objName": "Ops.Array.ArrayGetNumber",
-   "id": "op11",
+   "id": "op9",
    "portsIn": [
     {
      "name": "index",
@@ -290,7 +244,7 @@
       {
        "portIn": "array",
        "portOut": "FFT Array",
-       "objIn": "op11",
+       "objIn": "op9",
        "objOut": "op5"
       }
      ]
@@ -299,14 +253,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 470,
+     "x": 810,
      "y": 1528
     }
    }
   },
   {
    "objName": "Ops.Math.Divide",
-   "id": "op12",
+   "id": "op10",
    "portsIn": [
     {
      "name": "number2",
@@ -318,8 +272,8 @@
       {
        "portIn": "number1",
        "portOut": "value",
-       "objIn": "op12",
-       "objOut": "op11"
+       "objIn": "op10",
+       "objOut": "op9"
       }
      ]
     }
@@ -327,14 +281,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 770,
+     "x": 810,
      "y": 1638
     }
    }
   },
   {
    "objName": "Ops.Anim.Smooth",
-   "id": "op13",
+   "id": "op11",
    "portsIn": [
     {
      "name": "Separate inc/dec",
@@ -354,7 +308,7 @@
       {
        "portIn": "Update",
        "portOut": "trigger 1",
-       "objIn": "op13",
+       "objIn": "op11",
        "objOut": "op6"
       }
      ]
@@ -365,8 +319,8 @@
       {
        "portIn": "Value",
        "portOut": "result",
-       "objIn": "op13",
-       "objOut": "op12"
+       "objIn": "op11",
+       "objOut": "op10"
       }
      ]
     }
@@ -374,14 +328,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 410,
+     "x": 730,
      "y": 1748
     }
    }
   },
   {
    "objName": "Ops.Anim.Smooth",
-   "id": "op14",
+   "id": "op12",
    "portsIn": [
     {
      "name": "Separate inc/dec",
@@ -401,8 +355,8 @@
       {
        "portIn": "Update",
        "portOut": "Next",
-       "objIn": "op14",
-       "objOut": "op10"
+       "objIn": "op12",
+       "objOut": "op8"
       }
      ]
     },
@@ -412,8 +366,8 @@
       {
        "portIn": "Value",
        "portOut": "Result",
-       "objIn": "op14",
-       "objOut": "op10"
+       "objIn": "op12",
+       "objOut": "op8"
       }
      ]
     }
@@ -421,14 +375,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 1090,
+     "x": 390,
      "y": 1748
     }
    }
   },
   {
    "objName": "Ops.Anim.Smooth",
-   "id": "op15",
+   "id": "op13",
    "portsIn": [
     {
      "name": "Inc factor",
@@ -440,7 +394,7 @@
       {
        "portIn": "Update",
        "portOut": "trigger 2",
-       "objIn": "op15",
+       "objIn": "op13",
        "objOut": "op6"
       }
      ]
@@ -451,8 +405,8 @@
       {
        "portIn": "Value",
        "portOut": "result",
-       "objIn": "op15",
-       "objOut": "op12"
+       "objIn": "op13",
+       "objOut": "op10"
       }
      ]
     }
@@ -460,14 +414,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 750,
+     "x": 1070,
      "y": 1748
     }
    }
   },
   {
    "objName": "Ops.Vars.VarSetNumber_v2",
-   "id": "op16",
+   "id": "op14",
    "portsIn": [
     {
      "name": "Value",
@@ -481,7 +435,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 730,
+     "x": 390,
      "y": 1308
     },
     "title": "threshold  range 0 0.5"
@@ -489,7 +443,7 @@
   },
   {
    "objName": "Ops.Vars.VarGetNumber_v2",
-   "id": "op17",
+   "id": "op15",
    "portsIn": [
     {
      "name": "Variable",
@@ -499,14 +453,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 770,
+     "x": 430,
      "y": 1418
     }
    }
   },
   {
    "objName": "Ops.Math.Sum",
-   "id": "op18",
+   "id": "op16",
    "portsIn": [
     {
      "name": "number1",
@@ -514,8 +468,8 @@
       {
        "portIn": "number1",
        "portOut": "Result",
-       "objIn": "op18",
-       "objOut": "op15"
+       "objIn": "op16",
+       "objOut": "op13"
       }
      ]
     },
@@ -525,8 +479,8 @@
       {
        "portIn": "number2",
        "portOut": "Value",
-       "objIn": "op18",
-       "objOut": "op17"
+       "objIn": "op16",
+       "objOut": "op15"
       }
      ]
     }
@@ -534,14 +488,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 760,
+     "x": 750,
      "y": 1858
     }
    }
   },
   {
    "objName": "Ops.Math.Compare.GreaterThan",
-   "id": "op19",
+   "id": "op17",
    "portsIn": [
     {
      "name": "number1",
@@ -549,8 +503,8 @@
       {
        "portIn": "number1",
        "portOut": "result",
-       "objIn": "op19",
-       "objOut": "op12"
+       "objIn": "op17",
+       "objOut": "op10"
       }
      ]
     },
@@ -560,6 +514,73 @@
       {
        "portIn": "number2",
        "portOut": "result",
+       "objIn": "op17",
+       "objOut": "op16"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 780,
+     "y": 1968
+    }
+   }
+  },
+  {
+   "objName": "Ops.Boolean.TriggerChangedTrue",
+   "id": "op18",
+   "portsIn": [
+    {
+     "name": "Value",
+     "links": [
+      {
+       "portIn": "Value",
+       "portOut": "result",
+       "objIn": "op18",
+       "objOut": "op17"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 780,
+     "y": 2078
+    }
+   }
+  },
+  {
+   "objName": "Ops.Anim.SimpleAnim_v2",
+   "id": "op19",
+   "portsIn": [
+    {
+     "name": "duration",
+     "value": 0.5
+    },
+    {
+     "name": "Wait for Reset",
+     "value": false
+    },
+    {
+     "name": "exe",
+     "links": [
+      {
+       "portIn": "exe",
+       "portOut": "trigger 3",
+       "objIn": "op19",
+       "objOut": "op6"
+      }
+     ]
+    },
+    {
+     "name": "reset",
+     "links": [
+      {
+       "portIn": "reset",
+       "portOut": "Next",
        "objIn": "op19",
        "objOut": "op18"
       }
@@ -569,13 +590,13 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 765,
-     "y": 1968
+     "x": 415,
+     "y": 2188
     }
    }
   },
   {
-   "objName": "Ops.Boolean.TriggerChangedTrue",
+   "objName": "Ops.Math.OneMinus",
    "id": "op20",
    "portsIn": [
     {
@@ -593,81 +614,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 765,
-     "y": 2078
-    }
-   }
-  },
-  {
-   "objName": "Ops.Anim.SimpleAnim_v2",
-   "id": "op21",
-   "portsIn": [
-    {
-     "name": "duration",
-     "value": 0.5
-    },
-    {
-     "name": "Wait for Reset",
-     "value": false
-    },
-    {
-     "name": "exe",
-     "links": [
-      {
-       "portIn": "exe",
-       "portOut": "trigger 3",
-       "objIn": "op21",
-       "objOut": "op6"
-      }
-     ]
-    },
-    {
-     "name": "reset",
-     "links": [
-      {
-       "portIn": "reset",
-       "portOut": "Next",
-       "objIn": "op21",
-       "objOut": "op20"
-      }
-     ]
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 407.5,
-     "y": 2188
-    }
-   }
-  },
-  {
-   "objName": "Ops.Math.OneMinus",
-   "id": "op22",
-   "portsIn": [
-    {
-     "name": "Value",
-     "links": [
-      {
-       "portIn": "Value",
-       "portOut": "result",
-       "objIn": "op22",
-       "objOut": "op21"
-      }
-     ]
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 407.5,
+     "x": 415,
      "y": 2298
     }
    }
   },
   {
    "objName": "Ops.Gl.ArrayToTexture_v2",
-   "id": "op23",
+   "id": "op21",
    "portsIn": [
     {
      "name": "Source Structure",
@@ -687,7 +641,7 @@
       {
        "portIn": "array",
        "portOut": "FFT Array",
-       "objIn": "op23",
+       "objIn": "op21",
        "objOut": "op5"
       }
      ]
@@ -698,7 +652,7 @@
       {
        "portIn": "Update",
        "portOut": "trigger 4",
-       "objIn": "op23",
+       "objIn": "op21",
        "objOut": "op6"
       }
      ]
@@ -714,7 +668,7 @@
   },
   {
    "objName": "Ops.Gl.Texture_v3",
-   "id": "op24",
+   "id": "op22",
    "portsIn": [
     {
      "name": "File",
@@ -739,7 +693,7 @@
   },
   {
    "objName": "Ops.Html.FontFile_v2",
-   "id": "op25",
+   "id": "op23",
    "portsIn": [
     {
      "name": "file",
@@ -760,7 +714,7 @@
   },
   {
    "objName": "Ops.Vars.VarSetString_v2",
-   "id": "op26",
+   "id": "op24",
    "portsIn": [
     {
      "name": "Value",
@@ -781,7 +735,7 @@
   },
   {
    "objName": "Ops.Vars.VarGetString",
-   "id": "op27",
+   "id": "op25",
    "portsIn": [
     {
      "name": "Variable",
@@ -798,7 +752,7 @@
   },
   {
    "objName": "Ops.Gl.Textures.TextTexture_v6",
-   "id": "op28",
+   "id": "op26",
    "portsIn": [
     {
      "name": "Draw Mesh",
@@ -834,8 +788,8 @@
       {
        "portIn": "text",
        "portOut": "Value",
-       "objIn": "op28",
-       "objOut": "op27"
+       "objIn": "op26",
+       "objOut": "op25"
       }
      ]
     },
@@ -845,7 +799,7 @@
       {
        "portIn": "Render",
        "portOut": "trigger 1",
-       "objIn": "op28",
+       "objIn": "op26",
        "objOut": "op3"
       }
      ]
@@ -861,35 +815,35 @@
   },
   {
    "objName": "Ops.Gl.CanvasInfo",
-   "id": "op29",
+   "id": "op27",
    "portsIn": [],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
      "x": 1310,
-     "y": 2934
+     "y": 2960
     }
    }
   },
   {
    "objName": "Ops.Anim.Timer_v2",
-   "id": "op30",
+   "id": "op28",
    "portsIn": [],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
      "x": 1650,
-     "y": 2934
+     "y": 2960
     }
    }
   },
   {
    "objName": "Ops.Gl.Shader.CustomShader_v2",
-   "id": "op31",
+   "id": "op29",
    "portsIn": [
     {
      "name": "Fragment Code",
-     "value": "IN vec2 texCoord;\nUNI float time;   // hidden: seconds since the patch started\nUNI float aspect; // hidden: width / height of the frame\nUNI float level;  // hidden: loudness, smoothed (fast up, slow down), x gain: 0 silence, ~1 loud, can exceed 1\nUNI float energy; // hidden: the level over a longer stretch: rises in ~3 s, falls back in ~8 s (builds up)\nUNI float bass;   // hidden: the kick / bass band (~100 Hz), 0..1, fast up, falls in ~0.3 s\nUNI float beat;   // hidden: 1 on each bass beat, falling to 0 in 0.5 s (an envelope); 0 between beats\nUNI sampler2D fft; // the spectrum: one row, x 0..1 = low..high frequencies (linear), values 0..255 (float texture)\nUNI sampler2D logo;   // the logo (alpha = its shape), mipmapped\nUNI float logoAspect; // hidden\nUNI sampler2D textTex; // the text, white on transparent, mipmapped\nUNI float textAspect; // hidden\nUNI bool useText;     // off: the logo, on: the text\nUNI float rings; // range 20 160\nUNI float speed; // range 0 3\nUNI float tear; // range 0 1\nUNI float size; // range 0.3 1\nUNI bool dark;   // off: dark ink on pale paper, on: light on black with bloom\nUNI vec3 paper; // color\nUNI vec3 ink; // color\nUNI vec3 edge; // color\n\nfloat hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat hash1(float n) { return fract(sin(n * 91.345) * 47453.5453); }\nfloat vnoise(vec2 p)\n{\n    vec2 i = floor(p), f = fract(p);\n    f = f * f * (3.0 - 2.0 * f);\n    return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);\n}\nfloat fbm(vec2 p)\n{\n    float s = 0.0, a = 0.5;\n    for (int i = 0; i < 4; i++) { s += a * vnoise(p); p = p * 2.03 + 17.0; a *= 0.5; }\n    return s;\n}\n// the spectrum at f (0 = lowest, 1 = highest), 0..1; f is bent (pow) so the bass and mids get most of the range\nfloat spectrum(float f)\n{\n    return clamp(texture(fft, vec2(pow(clamp(f, 0.0, 1.0), 1.8) * 0.6 + 0.002, 0.5)).r / 255.0, 0.0, 1.0);\n}\n// vignette and a little grain: depth, and no banding in dark gradients on big screens. p: centred, y -0.5..0.5\nvec3 finish(vec3 col, vec2 p, float strength)\n{\n    col *= 1.0 - strength * smoothstep(0.35, 0.95, length(p * vec2(0.75, 1.0)));\n    return col + (hash(p * 811.0 + fract(time) * 31.0) - 0.5) * 0.02;\n}\n\nfloat markAspect() { return useText ? textAspect : logoAspect; }\n// where a frame position (0..1, y up) lies on the mark (0..1 inside): centred at pos, \"size\" of the frame's width wide\nvec2 markUV(vec2 tc, vec2 pos, float size)\n{\n    float w = size * aspect;\n    return (tc - pos) * vec2(aspect, 1.0) / vec2(w, w / markAspect()) + 0.5;\n}\n// the mark's alpha at uv (0 outside)\nfloat markAlpha(vec2 uv)\n{\n    if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return 0.0;\n    return useText ? texture(textTex, uv).a : texture(logo, uv).a;\n}\n// how much of an area \"texels\" mark pixels wide the mark covers (a mipmap level: blurred, cheap), 0 outside\nfloat markCover(vec2 uv, float texels)\n{\n    if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return 0.0;\n    float lod = max(0.0, log2(texels));\n    return useText ? textureLod(textTex, uv, lod).a : textureLod(logo, uv, lod).a;\n}\n// the mark's width in its own pixels (for markCover's \"texels\")\nfloat markTexels() { return useText ? float(textureSize(textTex, 0).x) : float(textureSize(logo, 0).x); }\n\n// ---------------------------------------------------------------------------------------------------------------\n// The idea, in four steps:\n//  1. Rings: a sawtooth of the distance to a centre point. Its phase runs with time, so the rings travel outwards.\n//  2. Displace: read the mark (logo or text) a little off, pushed by those rings. Each ring reads from another\n//     place, so the strokes are cut into strips that no longer line up, as if a sound wave passed through them.\n//  3. Tear: lower the mark's (slightly blurred) coverage more and more across each ring. Each strip of a stroke\n//     tapers to a point: teeth and slivers along the rings.\n//  4. Cut: everything above 0.5 is ink, the rest is paper. One hard edge, anti-aliased with fwidth().\n// The colour comes last: paper, ink, and a magenta glow that bleeds out of the edges (the same field, read blurred).\n// ---------------------------------------------------------------------------------------------------------------\n\n// the centre of the rings: slightly off the middle, wandering slowly (in centred coordinates, y -0.5..0.5)\nvec2 ringCentre()\n{\n    return vec2(-0.12 + 0.18 * sin(time * 0.11), 0.04 + 0.08 * cos(time * 0.083));\n}\n\n// where the mark sits: \"size\" of the frame's width wide, but never taller than 70 % of the frame (a short word)\nfloat markSize()\n{\n    return min(size, 0.7 * markAspect() / aspect);\n}\n// its centre (pos.y smaller = lower). The text texture has room for descenders below the capitals: move it down a little,\n// by a part of its height, so the capitals sit in the middle.\nvec2 markPos()\n{\n    return vec2(0.5, useText ? 0.5 - 0.2 * markSize() * aspect / markAspect() : 0.5);\n}\n\n// the field before the cut, at centred position p. Above 0.5 = ink.\n//   r, phase: distance to the ring centre and the rings' phase; push: how far the rings displace; tr: the tear amount;\n//   blur: how blurred the mark is read, in its own pixels (2: sharp, 16: for the glow)\nfloat field(vec2 p, float r, float phase, float push, float tr, float blur)\n{\n    // step 1: the rings as a sawtooth, -0.5..0.5 across each ring (plus a little noise: not perfectly round).\n    // A sawtooth, not a sine: it jumps at the ring's border, so neighbouring rings read the mark from different places\n    // and every stroke is cut into strips that no longer line up (the comb).\n    vec2 dir = (p - ringCentre()) / max(r, 1e-4);\n    float n = vnoise(p * 5.0 + time * 0.1) - 0.5;\n    float saw = fract((r * rings - phase) / 6.2832 + n * 0.25) - 0.5;\n    // step 2: displace along the radius, and a little sideways, by the sawtooth\n    vec2 q = p + (dir + 0.4 * vec2(-dir.y, dir.x)) * saw * push;\n    vec2 tc = q / vec2(aspect, 1.0) + 0.5;\n    vec2 uv = markUV(tc, markPos(), markSize());\n    // the mark barely blurred (blur 2: two of its pixels): a soft edge for the tear to eat into, thin strokes stay\n    float m = markCover(uv, blur);\n    // step 3: the cut rises across each ring: at its inner side the full stroke, at its outer side almost nothing.\n    // So each strip of a stroke tapers to a point: slivers, like a sound wave drawn through the letters.\n    float v = m - tr * 0.45 * (saw + 0.5);\n    // thin arcs of the rings outside the letters (where the sawtooth jumps), near the centre only\n    float arcs = smoothstep(0.4, 0.5, abs(saw)) * smoothstep(0.45, 0.02, r) * 0.8;\n    return max(v, arcs);\n}\n\nvoid main()\n{\n    vec2 tc = vec2(texCoord.x, 1.0 - texCoord.y);\n    vec2 p = (tc - 0.5) * vec2(aspect, 1.0);\n    float lv = clamp(level, 0.0, 1.5);\n\n    float r = length(p - ringCentre());\n    // the rings run outwards all the time, at a steady pace (time x a factor that changed with the level would jump)\n    float phase = time * speed * 3.0;\n    // a beat sends one strong wave out from the centre: a band of extra push at radius rb, fading as it travels\n    float rb = (1.0 - beat) * 1.1;\n    float wave = beat * exp(-pow((r - rb) / 0.08, 2.0));\n    float push = 0.02 + 0.02 * lv + 0.05 * wave + 0.015 * bass;\n    // silence: a light tear (still readable); loud: the letters break apart\n    float tr = tear * (0.35 + 0.65 * clamp(lv, 0.0, 1.0)) + 0.3 * wave;\n\n    float v = field(p, r, phase, push, tr, 2.0);\n    // the same field read through a blurred mark (16 of its pixels): where the glow bleeds out\n    float soft = field(p, r, phase, push, tr, 16.0);\n    float aa = fwidth(v) * 0.75 + 1e-4;\n    float shape = smoothstep(0.5 - aa, 0.5 + aa, v);\n    // the edge glow: the blurred field round the shape, plus a wide halo of the whole mark (a coarse mipmap level)\n    float near = smoothstep(0.0, 0.5, soft);\n    vec2 uv = markUV(tc, markPos(), markSize());\n    float halo = markCover(uv, markTexels() * 0.05);\n    float glow = near * (0.75 + 0.3 * lv) + halo * 0.3 * (0.6 + 0.6 * lv) + 0.2 * wave;\n\n    vec3 col;\n    if (dark)\n    {\n        // light on black: white slivers, a bloom of the edge colour round them\n        vec3 bgc = vec3(0.012, 0.01, 0.02);\n        col = bgc + edge * glow * 0.55 + vec3(1.0) * shape * (0.85 + 0.15 * lv);\n        col = finish(col, p, 0.6);\n    }\n    else\n    {\n        // dark ink on pale paper; the magenta bleeds out of the edges onto the paper (multiplied, like a print)\n        vec3 pap = paper * (0.96 + 0.04 * vnoise(p * 3.0 + time * 0.05));\n        vec3 tint = mix(vec3(1.0), edge, clamp(glow, 0.0, 1.0));\n        col = mix(pap * tint, ink, shape);\n        // film grain, stronger than finish()'s: the reference's printed look\n        col += (hash(p * 977.0 + fract(time * 7.0) * 13.0) - 0.5) * 0.06;\n        col = finish(col, p, 0.25);\n    }\n    outColor = vec4(col, 1.0);\n}"
+     "value": "IN vec2 texCoord;\nUNI float time;   // hidden: seconds since the patch started\nUNI float aspect; // hidden: width / height of the frame\nUNI float level;  // hidden: loudness, smoothed (fast up, slow down), x 4: 0 silence, ~1 loud, can exceed 1\nUNI float energy; // hidden: the level over a longer stretch: rises in ~3 s, falls back in ~8 s (builds up)\nUNI float bass;   // hidden: the kick / bass band (~100 Hz), 0..1, fast up, falls in ~0.3 s\nUNI float beat;   // hidden: 1 on each bass beat, falling to 0 in 0.5 s (an envelope); 0 between beats\nUNI sampler2D fft; // the spectrum: one row, x 0..1 = low..high frequencies (linear), values 0..255 (float texture)\nUNI sampler2D logo;   // the logo (alpha = its shape), mipmapped\nUNI float logoAspect; // hidden\nUNI sampler2D textTex; // the text, white on transparent, mipmapped\nUNI float textAspect; // hidden\nUNI bool useText;     // off: the logo, on: the text\nUNI float rings; // range 20 160\nUNI float speed; // range 0 3\nUNI float tear; // range 0 1\nUNI float size; // range 0.3 1\nUNI bool dark;   // off: dark ink on pale paper, on: light on black with bloom\nUNI vec3 colBg;\nUNI vec3 colA;\nUNI vec3 colB;\n\nfloat hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat hash1(float n) { return fract(sin(n * 91.345) * 47453.5453); }\nfloat vnoise(vec2 p)\n{\n    vec2 i = floor(p), f = fract(p);\n    f = f * f * (3.0 - 2.0 * f);\n    return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);\n}\nfloat fbm(vec2 p)\n{\n    float s = 0.0, a = 0.5;\n    for (int i = 0; i < 4; i++) { s += a * vnoise(p); p = p * 2.03 + 17.0; a *= 0.5; }\n    return s;\n}\n// the spectrum at f (0 = lowest, 1 = highest), 0..1; f is bent (pow) so the bass and mids get most of the range\nfloat spectrum(float f)\n{\n    return clamp(texture(fft, vec2(pow(clamp(f, 0.0, 1.0), 1.8) * 0.6 + 0.002, 0.5)).r / 255.0, 0.0, 1.0);\n}\n// vignette and a little grain: depth, and no banding in dark gradients on big screens. p: centred, y -0.5..0.5\nvec3 finish(vec3 col, vec2 p, float strength)\n{\n    col *= 1.0 - strength * smoothstep(0.35, 0.95, length(p * vec2(0.75, 1.0)));\n    return col + (hash(p * 811.0 + fract(time) * 31.0) - 0.5) * 0.02;\n}\n\nfloat markAspect() { return useText ? textAspect : logoAspect; }\n// where a frame position (0..1, y up) lies on the mark (0..1 inside): centred at pos, \"size\" of the frame's width wide\nvec2 markUV(vec2 tc, vec2 pos, float size)\n{\n    float w = size * aspect;\n    return (tc - pos) * vec2(aspect, 1.0) / vec2(w, w / markAspect()) + 0.5;\n}\n// the mark's alpha at uv (0 outside)\nfloat markAlpha(vec2 uv)\n{\n    if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return 0.0;\n    return useText ? texture(textTex, uv).a : texture(logo, uv).a;\n}\n// how much of an area \"texels\" mark pixels wide the mark covers (a mipmap level: blurred, cheap), 0 outside\nfloat markCover(vec2 uv, float texels)\n{\n    if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return 0.0;\n    float lod = max(0.0, log2(texels));\n    return useText ? textureLod(textTex, uv, lod).a : textureLod(logo, uv, lod).a;\n}\n// the mark's width in its own pixels (for markCover's \"texels\")\nfloat markTexels() { return useText ? float(textureSize(textTex, 0).x) : float(textureSize(logo, 0).x); }\n\n// ---------------------------------------------------------------------------------------------------------------\n// The idea, in four steps:\n//  1. Rings: a sawtooth of the distance to a centre point. Its phase runs with time, so the rings travel outwards.\n//  2. Displace: read the mark (logo or text) a little off, pushed by those rings. Each ring reads from another\n//     place, so the strokes are cut into strips that no longer line up, as if a sound wave passed through them.\n//  3. Tear: lower the mark's (slightly blurred) coverage more and more across each ring. Each strip of a stroke\n//     tapers to a point: teeth and slivers along the rings.\n//  4. Cut: everything above 0.5 is ink, the rest is paper. One hard edge, anti-aliased with fwidth().\n// The colour comes last: paper, ink, and a magenta glow that bleeds out of the edges (the same field, read blurred).\n// ---------------------------------------------------------------------------------------------------------------\n\n// the centre of the rings: slightly off the middle, wandering slowly (in centred coordinates, y -0.5..0.5)\nvec2 ringCentre()\n{\n    return vec2(-0.12 + 0.18 * sin(time * 0.11), 0.04 + 0.08 * cos(time * 0.083));\n}\n\n// where the mark sits: \"size\" of the frame's width wide, but never taller than 70 % of the frame (a short word)\nfloat markSize()\n{\n    return min(size, 0.7 * markAspect() / aspect);\n}\n// its centre (pos.y smaller = lower). The text texture has room for descenders below the capitals: move it down a little,\n// by a part of its height, so the capitals sit in the middle.\nvec2 markPos()\n{\n    return vec2(0.5, useText ? 0.5 - 0.2 * markSize() * aspect / markAspect() : 0.5);\n}\n\n// the field before the cut, at centred position p. Above 0.5 = ink.\n//   r, phase: distance to the ring centre and the rings' phase; push: how far the rings displace; tr: the tear amount;\n//   blur: how blurred the mark is read, in its own pixels (2: sharp, 16: for the glow)\nfloat field(vec2 p, float r, float phase, float push, float tr, float blur)\n{\n    // step 1: the rings as a sawtooth, -0.5..0.5 across each ring (plus a little noise: not perfectly round).\n    // A sawtooth, not a sine: it jumps at the ring's border, so neighbouring rings read the mark from different places\n    // and every stroke is cut into strips that no longer line up (the comb).\n    vec2 dir = (p - ringCentre()) / max(r, 1e-4);\n    float n = vnoise(p * 5.0 + time * 0.1) - 0.5;\n    float saw = fract((r * rings - phase) / 6.2832 + n * 0.25) - 0.5;\n    // step 2: displace along the radius, and a little sideways, by the sawtooth\n    vec2 q = p + (dir + 0.4 * vec2(-dir.y, dir.x)) * saw * push;\n    vec2 tc = q / vec2(aspect, 1.0) + 0.5;\n    vec2 uv = markUV(tc, markPos(), markSize());\n    // the mark barely blurred (blur 2: two of its pixels): a soft edge for the tear to eat into, thin strokes stay\n    float m = markCover(uv, blur);\n    // step 3: the cut rises across each ring: at its inner side the full stroke, at its outer side almost nothing.\n    // So each strip of a stroke tapers to a point: slivers, like a sound wave drawn through the letters.\n    float v = m - tr * 0.45 * (saw + 0.5);\n    // thin arcs of the rings outside the letters (where the sawtooth jumps), near the centre only\n    float arcs = smoothstep(0.4, 0.5, abs(saw)) * smoothstep(0.45, 0.02, r) * 0.8;\n    return max(v, arcs);\n}\n\nvoid main()\n{\n    vec2 tc = vec2(texCoord.x, 1.0 - texCoord.y);\n    vec2 p = (tc - 0.5) * vec2(aspect, 1.0);\n    float lv = clamp(level, 0.0, 1.5);\n\n    float r = length(p - ringCentre());\n    // the rings run outwards all the time, at a steady pace (time x a factor that changed with the level would jump)\n    float phase = time * speed * 3.0;\n    // a beat sends one strong wave out from the centre: a band of extra push at radius rb, fading as it travels\n    float rb = (1.0 - beat) * 1.1;\n    float wave = beat * exp(-pow((r - rb) / 0.08, 2.0));\n    float push = 0.02 + 0.02 * lv + 0.05 * wave + 0.015 * bass;\n    // silence: a light tear (still readable); loud: the letters break apart\n    float tr = tear * (0.35 + 0.65 * clamp(lv, 0.0, 1.0)) + 0.3 * wave;\n\n    float v = field(p, r, phase, push, tr, 2.0);\n    // the same field read through a blurred mark (16 of its pixels): where the glow bleeds out\n    float soft = field(p, r, phase, push, tr, 16.0);\n    float aa = fwidth(v) * 0.75 + 1e-4;\n    float shape = smoothstep(0.5 - aa, 0.5 + aa, v);\n    // the edge glow: the blurred field round the shape, plus a wide halo of the whole mark (a coarse mipmap level)\n    float near = smoothstep(0.0, 0.5, soft);\n    vec2 uv = markUV(tc, markPos(), markSize());\n    float halo = markCover(uv, markTexels() * 0.05);\n    float glow = near * (0.75 + 0.3 * lv) + halo * 0.3 * (0.6 + 0.6 * lv) + 0.2 * wave;\n\n    vec3 col;\n    if (dark)\n    {\n        // light on black: white slivers, a bloom of the edge colour round them\n        vec3 bgc = vec3(0.012, 0.01, 0.02);\n        col = bgc + colB * glow * 0.55 + vec3(1.0) * shape * (0.85 + 0.15 * lv);\n        col = finish(col, p, 0.6);\n    }\n    else\n    {\n        // dark ink on pale paper; the magenta bleeds out of the edges onto the paper (multiplied, like a print)\n        vec3 pap = colBg * (0.96 + 0.04 * vnoise(p * 3.0 + time * 0.05));\n        vec3 tint = mix(vec3(1.0), colB, clamp(glow, 0.0, 1.0));\n        col = mix(pap * tint, colA, shape);\n        // film grain, stronger than finish()'s: the reference's printed look\n        col += (hash(p * 977.0 + fract(time * 7.0) * 13.0) - 0.5) * 0.06;\n        col = finish(col, p, 0.25);\n    }\n    outColor = vec4(col, 1.0);\n}"
     },
     {
      "name": "rings",
@@ -916,39 +870,39 @@
      "value": false
     },
     {
-     "name": "paper X",
+     "name": "colBg X",
      "value": 0.93
     },
     {
-     "name": "paper Y",
+     "name": "colBg Y",
      "value": 0.87
     },
     {
-     "name": "paper Z",
+     "name": "colBg Z",
      "value": 0.93
     },
     {
-     "name": "ink X",
+     "name": "colA X",
      "value": 0.05
     },
     {
-     "name": "ink Y",
+     "name": "colA Y",
      "value": 0.03
     },
     {
-     "name": "ink Z",
+     "name": "colA Z",
      "value": 0.08
     },
     {
-     "name": "edge X",
+     "name": "colB X",
      "value": 0.95
     },
     {
-     "name": "edge Y",
+     "name": "colB Y",
      "value": 0.25
     },
     {
-     "name": "edge Z",
+     "name": "colB Z",
      "value": 0.75
     },
     {
@@ -957,7 +911,7 @@
       {
        "portIn": "render",
        "portOut": "trigger 2",
-       "objIn": "op31",
+       "objIn": "op29",
        "objOut": "op3"
       }
      ]
@@ -968,8 +922,8 @@
       {
        "portIn": "level",
        "portOut": "Result",
-       "objIn": "op31",
-       "objOut": "op10"
+       "objIn": "op29",
+       "objOut": "op8"
       }
      ]
     },
@@ -979,8 +933,8 @@
       {
        "portIn": "energy",
        "portOut": "Result",
-       "objIn": "op31",
-       "objOut": "op14"
+       "objIn": "op29",
+       "objOut": "op12"
       }
      ]
     },
@@ -990,8 +944,8 @@
       {
        "portIn": "bass",
        "portOut": "Result",
-       "objIn": "op31",
-       "objOut": "op13"
+       "objIn": "op29",
+       "objOut": "op11"
       }
      ]
     },
@@ -1001,8 +955,8 @@
       {
        "portIn": "beat",
        "portOut": "Result",
-       "objIn": "op31",
-       "objOut": "op22"
+       "objIn": "op29",
+       "objOut": "op20"
       }
      ]
     },
@@ -1012,8 +966,8 @@
       {
        "portIn": "fft",
        "portOut": "Texture out",
-       "objIn": "op31",
-       "objOut": "op23"
+       "objIn": "op29",
+       "objOut": "op21"
       }
      ]
     },
@@ -1023,8 +977,8 @@
       {
        "portIn": "logo",
        "portOut": "Texture",
-       "objIn": "op31",
-       "objOut": "op24"
+       "objIn": "op29",
+       "objOut": "op22"
       }
      ]
     },
@@ -1034,8 +988,8 @@
       {
        "portIn": "logoAspect",
        "portOut": "Aspect Ratio",
-       "objIn": "op31",
-       "objOut": "op24"
+       "objIn": "op29",
+       "objOut": "op22"
       }
      ]
     },
@@ -1045,8 +999,8 @@
       {
        "portIn": "textTex",
        "portOut": "texture",
-       "objIn": "op31",
-       "objOut": "op28"
+       "objIn": "op29",
+       "objOut": "op26"
       }
      ]
     },
@@ -1056,8 +1010,8 @@
       {
        "portIn": "textAspect",
        "portOut": "Aspect",
-       "objIn": "op31",
-       "objOut": "op28"
+       "objIn": "op29",
+       "objOut": "op26"
       }
      ]
     },
@@ -1067,8 +1021,8 @@
       {
        "portIn": "time",
        "portOut": "Time",
-       "objIn": "op31",
-       "objOut": "op30"
+       "objIn": "op29",
+       "objOut": "op28"
       }
      ]
     },
@@ -1078,7 +1032,31 @@
       {
        "portIn": "aspect",
        "portOut": "Aspect Ratio",
-       "objIn": "op31",
+       "objIn": "op29",
+       "objOut": "op27"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 1480,
+     "y": 3070
+    }
+   }
+  },
+  {
+   "objName": "Ops.Gl.Meshes.FullscreenRectangle_v2",
+   "id": "op30",
+   "portsIn": [
+    {
+     "name": "render",
+     "links": [
+      {
+       "portIn": "render",
+       "portOut": "trigger",
+       "objIn": "op30",
        "objOut": "op29"
       }
      ]
@@ -1088,37 +1066,13 @@
    "uiAttribs": {
     "translate": {
      "x": 1480,
-     "y": 3044
-    }
-   }
-  },
-  {
-   "objName": "Ops.Gl.Meshes.FullscreenRectangle_v2",
-   "id": "op32",
-   "portsIn": [
-    {
-     "name": "render",
-     "links": [
-      {
-       "portIn": "render",
-       "portOut": "trigger",
-       "objIn": "op32",
-       "objOut": "op31"
-      }
-     ]
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 1480,
-     "y": 3154
+     "y": 3180
     }
    }
   },
   {
    "objName": "Ops.Ui.Comment_v2",
-   "id": "op33",
+   "id": "op31",
    "portsIn": [
     {
      "name": "title",
@@ -1139,7 +1093,7 @@
   },
   {
    "objName": "Ops.Ui.Area",
-   "id": "op34",
+   "id": "op32",
    "portsIn": [
     {
      "name": "Title",
@@ -1164,7 +1118,7 @@
   },
   {
    "objName": "Ops.Ui.Comment_v2",
-   "id": "op35",
+   "id": "op33",
    "portsIn": [
     {
      "name": "title",
@@ -1172,7 +1126,7 @@
     },
     {
      "name": "text",
-     "value": "The rings always travel outwards. The level tears the letters\nfurther apart and pushes the strips\nfurther; a beat sends one strong ring wave out from the centre;\nbass adds a little push. Silence: torn a little, readable.\nAudioAnalyzer_v2 measures the input every frame. level: loudness\nx gain, smoothed (lesson 06). bass: the band at ~100 Hz.\nbeat: 1 when the bass jumps above its own average + threshold\n(lesson 07), falling to 0 in half a second.\nThe spectrum goes to the GPU as a texture (lesson 08). gain and\nthreshold are SEL controls: set them at the sound check."
+     "value": "The rings always travel outwards. The level tears the letters\nfurther apart and pushes the strips\nfurther; a beat sends one strong ring wave out from the centre;\nbass adds a little push. Silence: torn a little, readable.\nAudioAnalyzer_v2 measures the input every frame. level: loudness\nx 4, smoothed (lesson 06). bass: the band at ~100 Hz.\nbeat: 1 when the bass jumps above its own average + threshold\n(lesson 07), falling to 0 in half a second.\nThe spectrum goes to the GPU as a texture (lesson 08). threshold\nis an SEL control (lower = more beats)."
     }
    ],
    "portsOut": [],
@@ -1185,7 +1139,7 @@
   },
   {
    "objName": "Ops.Ui.Area",
-   "id": "op36",
+   "id": "op34",
    "portsIn": [
     {
      "name": "Title",
@@ -1202,7 +1156,7 @@
     "comment_title": " ",
     "title": "",
     "area": {
-     "w": 1440,
+     "w": 1420,
      "h": 1500,
      "id": "area1"
     }
@@ -1210,7 +1164,7 @@
   },
   {
    "objName": "Ops.Ui.Comment_v2",
-   "id": "op37",
+   "id": "op35",
    "portsIn": [
     {
      "name": "title",
@@ -1231,7 +1185,7 @@
   },
   {
    "objName": "Ops.Ui.Area",
-   "id": "op38",
+   "id": "op36",
    "portsIn": [
     {
      "name": "Title",
@@ -1256,7 +1210,7 @@
   },
   {
    "objName": "Ops.Ui.Comment_v2",
-   "id": "op39",
+   "id": "op37",
    "portsIn": [
     {
      "name": "title",
@@ -1264,7 +1218,7 @@
     },
     {
      "name": "text",
-     "value": "field() is the whole look: it reads the mark displaced by a\nsawtooth of the distance to ringCentre()\n(the rings: every ring reads from another place, so strokes\nbreak into strips), lowers it across each ring (the\nstrips taper: the tear) and returns a number; main() cuts it at\n0.5 (hard edge, anti-aliased with fwidth). The\nglow is the same field read through a blurred mark (a coarser\nmipmap level), plus a wide halo of the mark.\nControls: rings (how dense), speed, tear (0 = clean letters),\nsize, dark (the black variant), paper, ink, edge.\nCost: three reads of the mark and two noises per pixel: cheap."
+     "value": "field() is the whole look: it reads the mark displaced by a\nsawtooth of the distance to ringCentre()\n(the rings: every ring reads from another place, so strokes\nbreak into strips), lowers it across each ring (the\nstrips taper: the tear) and returns a number; main() cuts it at\n0.5 (hard edge, anti-aliased with fwidth). The\nglow is the same field read through a blurred mark (a coarser\nmipmap level), plus a wide halo of the mark.\nControls: rings (how dense), speed, tear (0 = clean letters),\nsize, dark (the black variant), colA the ink, colB the glow at\nits edges, colBg the paper.\nCost: three reads of the mark and two noises per pixel: cheap."
     }
    ],
    "portsOut": [],
@@ -1277,7 +1231,7 @@
   },
   {
    "objName": "Ops.Ui.Area",
-   "id": "op40",
+   "id": "op38",
    "portsIn": [
     {
      "name": "Title",
@@ -1295,7 +1249,7 @@
     "title": "",
     "area": {
      "w": 740,
-     "h": 756,
+     "h": 782,
      "id": "area3"
     }
    }

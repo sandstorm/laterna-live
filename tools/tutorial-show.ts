@@ -304,10 +304,10 @@ UNI float hy; // hidden
 UNI float aspect; // hidden
 UNI float time; // hidden
 UNI float size; // range 4 20
-UNI vec3 colA; // color
-UNI vec3 colB; // color
-UNI vec3 dots; // color
-UNI vec3 bg; // color
+UNI vec3 colA;
+UNI vec3 colB;
+UNI vec3 colC;
+UNI vec3 colBg;
 ` + SHAPES_GLSL + `
 void main()
 {
@@ -339,16 +339,16 @@ void main()
     vec2 up = transpose(mat2(0.7071, -0.7071, 0.7071, 0.7071)) * q;
     float slope = 0.72 + 0.9 * dot(up, vec2(-0.45, 0.8));
     float edge = smoothstep(-0.09, -0.01, dd) * max(dot(normalize(up + 1e-4), vec2(-0.45, 0.8)), 0.0);
-    vec3 stone = bg * 1.4 + mix(dots, colA, 0.35) * (0.03 + 0.05 * n + 0.15 * calm);
+    vec3 stone = colBg * 1.4 + mix(colC, colA, 0.35) * (0.03 + 0.05 * n + 0.15 * calm);
     vec3 col3 = stone * (1.0 - 0.7 * tail);
     float warm = clamp(front * 1.6 + core, 0.0, 1.0);                  // coral takes over from petrol, they do not add up to grey
     col3 += colB * tail * (0.6 + 0.4 * n) * (1.0 - warm);
     col3 += colA * warm * 0.95;
-    col3 += dots * step(0.86, n) * (front * 0.8 + tail * 0.4);          // a few glint
-    col3 = col3 * slope + (dots * 0.1 + colA * front * 0.5 + colB * tail * 0.4) * edge;
+    col3 += colC * step(0.86, n) * (front * 0.8 + tail * 0.4);          // a few glint
+    col3 = col3 * slope + (colC * 0.1 + colA * front * 0.5 + colB * tail * 0.4) * edge;
     // the glow of the ring in the gaps between the diamonds
     float ring = exp(-abs(length(p - h) - reach) * 5.0) * env;
-    vec3 col = mix(bg * 0.5 + (colA * ring + colB * tail * 0.35) * 0.3, col3, mask);
+    vec3 col = mix(colBg * 0.5 + (colA * ring + colB * tail * 0.35) * 0.3, col3, mask);
     col += colA * exp(-dot(p - h, p - h) * 3.0) * env * env * 0.35;
     col *= 1.0 - 0.5 * smoothstep(0.7, 2.2, length(p * vec2(0.8, 1.0)));
     outColor = vec4(col + (hash(tc * 913.0 + fract(time)) - 0.5) * 0.015, 1.0);
@@ -360,10 +360,10 @@ const MOSAIC_LEVEL_FRAG = "IN vec2 texCoord;\n" + `UNI float level; // hidden
 UNI float aspect; // hidden
 UNI float time; // hidden
 UNI float tiles; // range 4 24
-UNI vec3 navy; // color
-UNI vec3 blue; // color
-UNI vec3 lit; // color
-UNI vec3 accent; // color
+UNI vec3 colBg;
+UNI vec3 colA;
+UNI vec3 colB;
+UNI vec3 colC;
 ` + SHAPES_GLSL + `
 void main()
 {
@@ -374,14 +374,14 @@ void main()
     // the calm mosaic: navy at the edges, royal blue in the middle, every tile its own shade, slowly breathing
     vec2 c = (cell + 0.5) / tiles - vec2(aspect * 0.5, 0.5);
     float r = length(c * vec2(1.0 / aspect, 1.0) * 1.6);
-    vec3 base = mix(blue * 0.55, navy * 0.6, smoothstep(0.0, 1.0, r));
+    vec3 base = mix(colA * 0.55, colBg * 0.6, smoothstep(0.0, 1.0, r));
     base *= 0.85 + 0.3 * n + 0.08 * sin(time * 0.4 + n * 6.28);
     // the level lights the tiles from the middle outwards; the ragged edge comes from each tile's own offset
     float reach = level * 1.15 - r + (n - 0.5) * 0.18;
     float on = smoothstep(0.0, 0.08, reach);
-    vec3 col = mix(base, lit * (0.6 + 0.4 * n), on);
+    vec3 col = mix(base, colB * (0.6 + 0.4 * n), on);
     // a few tiles at the edge of the light turn into the accent colour, like the cards on neos.io
-    col = mix(col, accent, step(0.93, n) * smoothstep(0.0, 0.05, reach) * (1.0 - smoothstep(0.08, 0.25, reach)));
+    col = mix(col, colC, step(0.93, n) * smoothstep(0.0, 0.05, reach) * (1.0 - smoothstep(0.08, 0.25, reach)));
     // a hairline between the tiles
     vec2 f = fract(p);
     float edge = step(0.03, f.x) * step(0.03, f.y);
@@ -397,8 +397,8 @@ UNI float scale; // hidden
 UNI float appear; // hidden
 UNI float fade; // hidden
 UNI float size; // range 0.08 0.3
-UNI vec3 col; // color
-UNI vec3 accent; // color
+UNI vec3 colA;
+UNI vec3 colB;
 UNI float shadow; // range 0 1
 
 void main()
@@ -424,7 +424,7 @@ void main()
         float on = step(float(k) * 0.25 + 0.25, appear);
         stair = max(stair, on * step(0.0, d.x) * step(d.x, px) * step(0.0, d.y) * step(d.y, px));
     }
-    vec3 rgb = mix(col, accent, stair * (1.0 - a));
+    vec3 rgb = mix(colA, colB, stair * (1.0 - a));
     float alpha = max(max(a, stair), halo * shadow * 0.6);
     rgb = mix(vec3(0.0), rgb, max(a, stair) / max(alpha, 0.001));
     outColor = vec4(rgb, alpha * fade);
@@ -615,14 +615,14 @@ function audioLevel(): Lesson {
     AudioInput_v3 is the machine's audio input (the switcher's default input device); AudioAnalyzer_v2 measures it every frame.
     Average Volume is the loudness (the mean of the spectrum, 0 = silence; RMS Volume looks right but never drops below 0.5 in cables). Raw it jitters: Smooth with a fast rise and a slow fall is what our eyes expect from light.`);
   const seq = start(L, { clear: [0.02, 0.02, 0.06] });
-  L.part("The level: gain and Smooth", `
-    gain: the SEL control: how much the level counts. Set it at the sound check, with the real PA, not in the office.
+  L.part("The level: x 4 and Smooth", `
+    x 4: Average Volume stays low, even with loud music; this brings loud to about 1. A quiet input: raise its level in the switcher
+    (a tap on the tempo), once for all scenes, at the sound check. How strongly this scene reacts: its fader audio (SEL).
     Smooth: it follows a rise almost at once (1.5) and falls back slowly (12). Higher factor = slower. Careful: in cables the two names are swapped: Dec factor sets the rise, Inc factor the fall.
     VizNumber shows the level in the editor; MapRange turns it into a size.`);
   const an = audio(L, [seq, "trigger 0"], { "FFT size": 1024, Smoothing: 0.5 });
-  const gain = L.number("gain", 4, [0, 20]);
-  const amp = L.op("Ops.Math.Multiply");
-  L.link(an, "Average Volume", amp, "number1").link(gain, "Value", amp, "number2");
+  const amp = L.op("Ops.Math.Multiply", { number2: 4 });
+  L.link(an, "Average Volume", amp, "number1");
   const smooth = L.op("Ops.Anim.Smooth", { "Separate inc/dec": true, "Inc factor": 12, "Dec factor": 1.5 });
   L.link(an, "Trigger Out", smooth, "Update").link(amp, "result", smooth, "Value");
   L.at(1, 5);
@@ -688,19 +688,18 @@ function bassAndBeat(): Lesson {
 
 const SPECTRUM_FRAG = "IN vec2 texCoord;\n" + `UNI sampler2D fft;
 UNI float bars; // range 8 96
-UNI float gain; // range 0 4
 UNI float mirror; // range 0 1
 UNI float idle; // range 0 0.3
 UNI float time; // hidden
-UNI vec3 colLow; // color
-UNI vec3 colMid; // color
-UNI vec3 colHigh; // color
-UNI vec3 bg; // color
+UNI vec3 colA;
+UNI vec3 colB;
+UNI vec3 colC;
+UNI vec3 colBg;
 
 float level(float bar)
 {
     // the FFT values are 0 .. 255 (a float texture): scaled here, per pixel, instead of in an array op on the CPU
-    float v = clamp(texture(fft, vec2(pow(bar, 1.6) * 0.5 + 0.002, 0.5)).r / 255.0 * gain, 0.0, 1.0);
+    float v = clamp(texture(fft, vec2(pow(bar, 1.6) * 0.5 + 0.002, 0.5)).r / 255.0 * 1.6, 0.0, 1.0);
     // silence is not black: a low shimmer keeps the screen alive in pauses
     return max(v, idle * (0.6 + 0.4 * sin(time * 1.3 + bar * 17.0)));
 }
@@ -723,9 +722,9 @@ void main()
     float inSeg = step(0.22, fract(y * segs));
     float on = step(seg, v) * inBar * inSeg;
     // colour by height: low, mid, high
-    vec3 c = seg < 0.5 ? mix(colLow, colMid, seg * 2.0) : mix(colMid, colHigh, seg * 2.0 - 1.0);
+    vec3 c = seg < 0.5 ? mix(colA, colB, seg * 2.0) : mix(colB, colC, seg * 2.0 - 1.0);
     // background: a dark navy gradient, brighter towards the floor, and a soft glow above loud bars
-    vec3 col = bg * (0.6 + 0.6 * exp(-abs(tc.y - floorY) * 6.0));
+    vec3 col = colBg * (0.6 + 0.6 * exp(-abs(tc.y - floorY) * 6.0));
     col += c * 0.18 * v * exp(-max(0.0, y - v) * 6.0) * inBar * (reflected ? 0.0 : 1.0);
     col = mix(col, c, on * (reflected ? 0.22 * (1.0 - y) : 1.0));
     col += vec3(0.6, 0.8, 1.0) * 0.25 * exp(-abs(tc.y - floorY) * 400.0);  // the floor line
@@ -746,10 +745,10 @@ function spectrumShader(): Lesson {
   const tex = L.op("Ops.Gl.ArrayToTexture_v2", { "Source Structure": "MONO", Size: "Row", Filter: "linear" });
   L.link(an, "FFT Array", tex, "array").link(an, "Trigger Out", tex, "Update");
   L.part("The shader", `
-    Open it (Fragment Code): bars, gain, mirror, idle and the colours are its uniforms. Edit the code in the editor; the switcher reloads on save.
+    Open it (Fragment Code): bars, mirror, idle and the colours are its uniforms. Edit the code in the editor; the switcher reloads on save.
     Each bar is a stack of LED segments, coloured by height (low, mid, high); below the floor line its reflection, faint. A soft glow over loud bars.`);
   const timer = L.op("Ops.Anim.Timer_v2");
-  const sh = L.op("Ops.Gl.Shader.CustomShader_v2", { "Fragment Code": SPECTRUM_FRAG, bars: 48, gain: 1.6, mirror: 1, idle: 0.08, ...vec3("colLow", [0.15, 0.25, 1]), ...vec3("colMid", NEOS.cyan), ...vec3("colHigh", NEOS.yellow), ...vec3("bg", NEOS.navy.map((v) => v * 0.5)) });
+  const sh = L.op("Ops.Gl.Shader.CustomShader_v2", { "Fragment Code": SPECTRUM_FRAG, bars: 48, mirror: 1, idle: 0.08, ...vec3("colA", [0.15, 0.25, 1]), ...vec3("colB", NEOS.cyan), ...vec3("colC", NEOS.yellow), ...vec3("colBg", NEOS.navy.map((v) => v * 0.5)) });
   const full = L.op(FULL);
   L.link(tex, "Next", sh, "render").link(sh, "trigger", full, "render").link(tex, "Texture out", sh, "fft").link(timer, "Time", sh, "time");
   return L;
@@ -909,11 +908,11 @@ function logoBug(): Lesson {
     The shader uses only the logo's alpha (its shape) and paints it in "col": any logo, also a dark one, works on a dark program.
     The shadow is the logo blurred (a small mipmap level, free on the GPU): readable over a bright program too.
     Three pixel squares in "accent" pop in one after the other as the logo appears ("appear" = the pop keyframes).
-    size, col, accent and shadow are SEL controls; scale and fade come from the animations.`);
+    size, colA (the logo), colB (the squares) and shadow are SEL controls; scale and fade come from the animations.`);
   const tex = L.op("Ops.Gl.Texture_v3", { File: "logo.png", Filter: "mipmap", Wrap: "clamp to edge" });
   const info = L.op("Ops.Gl.CanvasInfo");
   L.at(1, 0);
-  const sh = L.op("Ops.Gl.Shader.CustomShader_v2", { "Fragment Code": BUG_FRAG, size: 0.16, shadow: 0.7, ...vec3("col", [0.96, 0.96, 1]), ...vec3("accent", NEOS.cyan) });
+  const sh = L.op("Ops.Gl.Shader.CustomShader_v2", { "Fragment Code": BUG_FRAG, size: 0.16, shadow: 0.7, ...vec3("colA", [0.96, 0.96, 1]), ...vec3("colB", NEOS.cyan) });
   const full = L.op(FULL);
   L.link(out, "trigger", sh, "render").link(sh, "trigger", full, "render");
   L.link(tex, "Texture", sh, "logo").link(tex, "Aspect Ratio", sh, "logoAspect").link(info, "Aspect Ratio", sh, "aspect");
@@ -994,7 +993,7 @@ function manyInstanced(): Lesson {
 const FIELD_FRAG = `IN vec2 texCoord;
 UNI float count; // range 100 100000
 UNI float twinkle; // range 0 1
-UNI vec3 dotColor; // color
+UNI vec3 colA;
 UNI float time; // hidden
 UNI float aspect; // hidden
 
@@ -1015,7 +1014,7 @@ void main()
     float on = 1.0 - smoothstep(0.012 - aa, 0.012 + aa, d);
     // every dot its own twinkle: per-dot animation costs nothing extra here
     on *= 1.0 - twinkle * 0.5 * (1.0 + sin(time * 3.0 + hash(cell + 5.0) * 6.2832));
-    outColor = vec4(dotColor * on, 1.0);
+    outColor = vec4(colA * on, 1.0);
 }`;
 
 function manyShader(): Lesson {
@@ -1027,7 +1026,7 @@ function manyShader(): Lesson {
     The positions come from a hash of the grid cell instead of an array: shaders compute, they do not look things up in long lists.`);
   L.part("The shader", "Open Fragment Code: a grid of cells, a random point per cell (a hash), the distance to it = inside the dot or not. fwidth(p.y) = one pixel: the edge is smoothed over it.");
   const info = L.op("Ops.Gl.CanvasInfo");
-  const sh = L.op("Ops.Gl.Shader.CustomShader_v2", { "Fragment Code": FIELD_FRAG, count: 2000, twinkle: 0.5, "dotColor X": DOT_RGB[0], "dotColor Y": DOT_RGB[1], "dotColor Z": DOT_RGB[2] });
+  const sh = L.op("Ops.Gl.Shader.CustomShader_v2", { "Fragment Code": FIELD_FRAG, count: 2000, twinkle: 0.5, "colA X": DOT_RGB[0], "colA Y": DOT_RGB[1], "colA Z": DOT_RGB[2] });
   const full = L.op(FULL);
   L.link(seq, "trigger 0", sh, "render").link(sh, "trigger", full, "render");
   L.link(count, "Value", sh, "count").link(timer, "Time", sh, "time").link(info, "Aspect Ratio", sh, "aspect");
@@ -1215,8 +1214,8 @@ UNI float size; // range 0.1 0.9
 UNI float posX; // range 0 1
 UNI float posY; // range 0 1
 UNI float grain; // range 3 60
-UNI vec3 col; // color
-UNI vec3 edgeCol; // color
+UNI vec3 colA;
+UNI vec3 colB;
 ` + LOGO_GLSL + `
 void main()
 {
@@ -1231,7 +1230,7 @@ void main()
     float shown = smoothstep(n - 0.015, n + 0.015, front);
     // a glowing edge at the front, only while it moves
     float edge = (1.0 - smoothstep(0.0, 0.1, abs(front - n))) * smoothstep(0.0, 0.05, progress) * (1.0 - smoothstep(0.92, 1.0, progress));
-    outColor = vec4(mix(col, edgeCol * 1.6, edge), a * max(shown, edge));
+    outColor = vec4(mix(colA, colB * 1.6, edge), a * max(shown, edge));
 }`;
 
 function logoDissolve(): Lesson {
@@ -1253,7 +1252,7 @@ function logoDissolve(): Lesson {
   const info = L.op("Ops.Gl.CanvasInfo");
   L.at(1, 0);
   const sh = L.op("Ops.Gl.Shader.CustomShader_v2", { "Fragment Code": DISSOLVE_FRAG, size: 0.5, posX: 0.5, posY: 0.5, grain: 14,
-    "col X": 1, "col Y": 1, "col Z": 1, "edgeCol X": LOGO_ORANGE[0], "edgeCol Y": LOGO_ORANGE[1], "edgeCol Z": LOGO_ORANGE[2] });
+    "colA X": 1, "colA Y": 1, "colA Z": 1, "colB X": LOGO_ORANGE[0], "colB Y": LOGO_ORANGE[1], "colB Z": LOGO_ORANGE[2] });
   const full = L.op(FULL);
   L.link(out, "trigger", sh, "render").link(sh, "trigger", full, "render");
   L.link(logo, "Texture", sh, "logo").link(logo, "Aspect Ratio", sh, "logoAspect").link(info, "Aspect Ratio", sh, "aspect").link(progress, "result", sh, "progress");
@@ -1272,7 +1271,7 @@ UNI float posX; // range 0 1
 UNI float posY; // range 0 1
 UNI float hold; // range 2 30
 UNI float style; // range 0 2
-UNI vec3 col; // color
+UNI vec3 colA;
 ` + LOGO_GLSL + `
 void main()
 {
@@ -1309,7 +1308,7 @@ void main()
         float aB = logoAlpha(logoB, logoUV(tc, vec2(posX, posY), size, aspect, aspectB));
         a = mix(aA, aB, step(0.5, which));
     }
-    outColor = vec4(col, a * fade);
+    outColor = vec4(colA, a * fade);
 }`;
 
 function logoMorph(): Lesson {
@@ -1332,7 +1331,7 @@ function logoMorph(): Lesson {
   const info = L.op("Ops.Gl.CanvasInfo");
   const timer = L.op("Ops.Anim.Timer_v2");
   L.at(1, 0);
-  const sh = L.op("Ops.Gl.Shader.CustomShader_v2", { "Fragment Code": MORPH_FRAG, size: 0.2, posX: 0.85, posY: 0.88, hold: 8, style: 0, "col X": 1, "col Y": 1, "col Z": 1 });
+  const sh = L.op("Ops.Gl.Shader.CustomShader_v2", { "Fragment Code": MORPH_FRAG, size: 0.2, posX: 0.85, posY: 0.88, hold: 8, style: 0, "colA X": 1, "colA Y": 1, "colA Z": 1 });
   const full = L.op(FULL);
   L.link(out, "trigger", sh, "render").link(sh, "trigger", full, "render");
   L.link(a, "Texture", sh, "logoA").link(b, "Texture", sh, "logoB").link(a, "Aspect Ratio", sh, "aspectA").link(b, "Aspect Ratio", sh, "aspectB");
@@ -1342,12 +1341,11 @@ function logoMorph(): Lesson {
 
 // ---- 8 brand looks ----------------------------------------------------------------------------------------------
 
-/** The level of the audio input, smoothed (lesson 06) and scaled by a SEL control "gain"; returns the Smooth op (out "Result", trigger "Next") */
+/** The level of the audio input, smoothed (lesson 06), x 4: loud is about 1; returns the Smooth op (out "Result", trigger "Next") */
 function loudness(L: Lesson, seq: string): string {
   const an = audio(L, [seq, "trigger 0"], { "FFT size": 1024, Smoothing: 0.5 });
-  const gain = L.number("gain", 4, [0, 20]);
-  const amp = L.op("Ops.Math.Multiply");
-  L.link(an, "Average Volume", amp, "number1").link(gain, "Value", amp, "number2");
+  const amp = L.op("Ops.Math.Multiply", { number2: 4 });
+  L.link(an, "Average Volume", amp, "number1");
   const smooth = L.op("Ops.Anim.Smooth", { "Separate inc/dec": true, "Inc factor": 12, "Dec factor": 1.5 });
   L.link(an, "Trigger Out", smooth, "Update").link(amp, "result", smooth, "Value");
   return smooth;
@@ -1360,14 +1358,14 @@ function neosMosaic(): Lesson {
     One shader draws all tiles; the level of the room lights them from the middle outwards, every tile with its own small offset, so the edge is ragged.
     Silence: a calm, slowly breathing mosaic. Loud: cyan light spreading out, a few yellow tiles at its edge.`);
   const seq = start(L, { clear: [0.02, 0.02, 0.06] });
-  L.part("The level", "Audio level as in lesson 06: gain (SEL) x Average Volume, Smooth: fast up, slow down.");
+  L.part("The level", "Audio level as in lesson 06: Average Volume x 4, Smooth: fast up, slow down.");
   const level = loudness(L, seq);
   L.part("The shader", `
-    Open Fragment Code: tiles = how many rows; navy, blue = the calm mosaic; lit, accent = the light. All SEL controls.
+    Open Fragment Code: tiles = how many rows; colBg, colA = the calm mosaic; colB, colC = the light. All SEL controls.
     hash(cell) gives every tile its own random number: its shade, its breathing, its offset in the light.`);
   const info = L.op("Ops.Gl.CanvasInfo");
   const timer = L.op("Ops.Anim.Timer_v2");
-  const sh = L.op("Ops.Gl.Shader.CustomShader_v2", { "Fragment Code": MOSAIC_LEVEL_FRAG, tiles: 9, ...vec3("navy", NEOS.navy), ...vec3("blue", NEOS.blue), ...vec3("lit", NEOS.cyan), ...vec3("accent", NEOS.yellow) });
+  const sh = L.op("Ops.Gl.Shader.CustomShader_v2", { "Fragment Code": MOSAIC_LEVEL_FRAG, tiles: 9, ...vec3("colBg", NEOS.navy), ...vec3("colA", NEOS.blue), ...vec3("colB", NEOS.cyan), ...vec3("colC", NEOS.yellow) });
   const full = L.op(FULL);
   L.link(level, "Next", sh, "render").link(sh, "trigger", full, "render");
   L.link(level, "Result", sh, "level").link(info, "Aspect Ratio", sh, "aspect").link(timer, "Time", sh, "time");
@@ -1392,10 +1390,10 @@ function sandstormHits(): Lesson {
   L.link(seq, "trigger 0", env, "exe").link(ry, "next", env, "reset");
   L.part("The shader", `
     Open Fragment Code: the grid is turned by 45 degrees; behind says how long ago the ring passed a diamond, everything else follows from it.
-    grow, hx, hy come from the beat; size (rows of diamonds) and the colours are SEL controls: colA the front, colB the tail, dots the stones.`);
+    grow, hx, hy come from the beat; size (rows of diamonds) and the colours are SEL controls: colA the front, colB the tail, colC the stones, colBg the dark.`);
   const info = L.op("Ops.Gl.CanvasInfo");
   const timer = L.op("Ops.Anim.Timer_v2");
-  const sh = L.op("Ops.Gl.Shader.CustomShader_v2", { "Fragment Code": HITS_FRAG, size: 9, ...vec3("colA", SAND.coral), ...vec3("colB", [0.06, 0.46, 0.66]), ...vec3("dots", SAND.sand), ...vec3("bg", SAND.dark) });
+  const sh = L.op("Ops.Gl.Shader.CustomShader_v2", { "Fragment Code": HITS_FRAG, size: 9, ...vec3("colA", SAND.coral), ...vec3("colB", [0.06, 0.46, 0.66]), ...vec3("colC", SAND.sand), ...vec3("colBg", SAND.dark) });
   const full = L.op(FULL);
   L.link(env, "Next", sh, "render").link(sh, "trigger", full, "render");
   L.link(env, "result", sh, "grow").link(rx, "result", sh, "hx").link(ry, "result", sh, "hy").link(info, "Aspect Ratio", sh, "aspect").link(timer, "Time", sh, "time");
@@ -1409,15 +1407,15 @@ UNI float aspect; // hidden
 UNI float level; // hidden
 UNI float columns; // range 16 80
 UNI float speed; // range 0 1
-UNI vec3 hot; // color
-UNI vec3 warm; // color
+UNI vec3 colA;
+UNI vec3 colB;
 ` + SHAPES_GLSL + `
 // light as heat: black, a deep warm brown, the warm colour, the hot colour, almost white at the top
 vec3 heat(float i)
 {
-    vec3 c = mix(vec3(0.0), warm * 0.35, smoothstep(0.0, 0.3, i));
-    c = mix(c, warm, smoothstep(0.2, 0.6, i));
-    c = mix(c, hot, smoothstep(0.5, 0.95, i));
+    vec3 c = mix(vec3(0.0), colB * 0.35, smoothstep(0.0, 0.3, i));
+    c = mix(c, colB, smoothstep(0.2, 0.6, i));
+    c = mix(c, colA, smoothstep(0.5, 0.95, i));
     return c + vec3(1.0, 0.95, 0.85) * 0.35 * smoothstep(0.9, 1.4, i);
 }
 
@@ -1453,10 +1451,10 @@ UNI float level; // hidden
 UNI float tiles; // range 4 30
 UNI float speed; // range 0 2
 UNI float reach; // range 0.5 6
-UNI vec3 base; // color
-UNI vec3 lit; // color
-UNI vec3 rim; // color
-UNI vec3 bg; // color
+UNI vec3 colC;
+UNI vec3 colA;
+UNI vec3 colB;
+UNI vec3 colBg;
 ` + SHAPES_GLSL + `
 void main()
 {
@@ -1477,13 +1475,13 @@ void main()
     float inside = 1.0 - smoothstep(-aa, aa, d);
     float edge = smoothstep(-0.09, 0.0, d);
     float facing = dot(normalize(f + 1e-4), vec2(-0.6, 0.8));
-    vec3 tile = mix(base, lit, smoothstep(0.0, 1.0, prox)) * (0.8 + 0.3 * hash(cell));
-    tile += rim * edge * max(facing, 0.0) * (0.35 + prox);
+    vec3 tile = mix(colC, colA, smoothstep(0.0, 1.0, prox)) * (0.8 + 0.3 * hash(cell));
+    tile += colB * edge * max(facing, 0.0) * (0.35 + prox);
     tile *= 1.0 - 0.35 * edge * max(-facing, 0.0);
-    vec3 col = mix(bg * 0.4, tile, inside);
+    vec3 col = mix(colBg * 0.4, tile, inside);
     // glow around the lit tiles, fading with distance
-    col += lit * prox * 0.25;
-    col = mix(col, bg, smoothstep(1.2, 3.5, z));
+    col += colA * prox * 0.25;
+    col = mix(col, colBg, smoothstep(1.2, 3.5, z));
     col *= 1.0 - 0.4 * smoothstep(0.4, 1.0, length(p * vec2(0.7, 1.2)));
     col += (hash(tc * 577.0 + fract(time) * 23.0) - 0.5) * 0.02;
     outColor = vec4(col, 1.0);
@@ -1503,7 +1501,7 @@ function glowColumns(): Lesson {
     Try columns 24 for big bokeh dots, or cyan and blue for a neos.io version.`);
   const info = L.op("Ops.Gl.CanvasInfo");
   const timer = L.op("Ops.Anim.Timer_v2");
-  const sh = L.op("Ops.Gl.Shader.CustomShader_v2", { "Fragment Code": COLUMNS_FRAG, columns: 44, speed: 0.12, ...vec3("hot", SAND.sand), ...vec3("warm", [0.85, 0.32, 0.08]) });
+  const sh = L.op("Ops.Gl.Shader.CustomShader_v2", { "Fragment Code": COLUMNS_FRAG, columns: 44, speed: 0.12, ...vec3("colA", SAND.sand), ...vec3("colB", [0.85, 0.32, 0.08]) });
   const full = L.op(FULL);
   L.link(level, "Next", sh, "render").link(sh, "trigger", full, "render");
   L.link(level, "Result", sh, "level").link(info, "Aspect Ratio", sh, "aspect").link(timer, "Time", sh, "time");
@@ -1524,7 +1522,7 @@ function tileFloor(): Lesson {
     tiles, speed, reach and the four colours are SEL controls.`);
   const info = L.op("Ops.Gl.CanvasInfo");
   const timer = L.op("Ops.Anim.Timer_v2");
-  const sh = L.op("Ops.Gl.Shader.CustomShader_v2", { "Fragment Code": FLOOR_FRAG, tiles: 12, speed: 0.4, reach: 2.2, ...vec3("base", NEOS.navy.map((v) => v * 0.9)), ...vec3("lit", NEOS.cyan), ...vec3("rim", [0.25, 0.4, 1]), ...vec3("bg", [0.01, 0.01, 0.04]) });
+  const sh = L.op("Ops.Gl.Shader.CustomShader_v2", { "Fragment Code": FLOOR_FRAG, tiles: 12, speed: 0.4, reach: 2.2, ...vec3("colC", NEOS.navy.map((v) => v * 0.9)), ...vec3("colA", NEOS.cyan), ...vec3("colB", [0.25, 0.4, 1]), ...vec3("colBg", [0.01, 0.01, 0.04]) });
   const full = L.op(FULL);
   L.link(level, "Next", sh, "render").link(sh, "trigger", full, "render");
   L.link(level, "Result", sh, "level").link(info, "Aspect Ratio", sh, "aspect").link(timer, "Time", sh, "time");
@@ -1566,9 +1564,9 @@ vec3 finish(vec3 col, vec2 p, float strength)
 
 const IRIS_FRAG = LOOK_HEAD + `UNI float fibers; // range 200 900
 UNI float pupil; // range 0.04 0.3
-UNI vec3 inner; // color
-UNI vec3 outer; // color
-UNI vec3 bg; // color
+UNI vec3 colA;
+UNI vec3 colB;
+UNI vec3 colBg;
 ` + SHAPES_GLSL + LOOK_TAIL + `
 // one ring of fibres: n strands around the circle, each with its own brightness and length, waving a little
 float strands(vec2 p, float n, float seed, float start, float lift)
@@ -1595,18 +1593,18 @@ void main()
     float f = strands(p, fibers, 1.0, pr, lift) + 0.7 * strands(p, floor(fibers * 0.63), 7.0, pr * 1.1, lift * 0.8);
     // colour along the radius: hot at the pupil, the outer colour towards the tips
     float k = smoothstep(pr, pr + 0.3, r);
-    vec3 col = mix(inner * 1.4, outer, k) * f * (0.75 + 0.6 * level);
-    col += inner * 0.9 * exp(-pow((r - pr) / 0.02, 2.0));                    // the bright rim round the pupil
-    col += outer * 0.12 * exp(-r * 4.0);                                      // soft light in the iris
-    col = mix(bg, col + bg, smoothstep(pr - 0.006, pr + 0.004, r));           // the pupil is the dark
+    vec3 col = mix(colA * 1.4, colB, k) * f * (0.75 + 0.6 * level);
+    col += colA * 0.9 * exp(-pow((r - pr) / 0.02, 2.0));                    // the bright rim round the pupil
+    col += colB * 0.12 * exp(-r * 4.0);                                      // soft light in the iris
+    col = mix(colBg, col + colBg, smoothstep(pr - 0.006, pr + 0.004, r));           // the pupil is the dark
     outColor = vec4(finish(col, p, 0.6), 1.0);
 }`;
 
 const WARP_FRAG = LOOK_HEAD + `UNI float streaks; // range 60 400
 UNI float speed; // range 0 3
-UNI vec3 core; // color
-UNI vec3 tail; // color
-UNI vec3 bg; // color
+UNI vec3 colA;
+UNI vec3 colB;
+UNI vec3 colBg;
 ` + SHAPES_GLSL + LOOK_TAIL + `
 // one layer of streaks: each angle cell may hold a streak flying outwards; log(r) makes them speed up near the edge
 vec3 layer(vec2 p, float n, float seed, float t)
@@ -1621,7 +1619,7 @@ vec3 layer(vec2 p, float n, float seed, float t)
     float len = 0.25 + 0.4 * hash(vec2(id, seed + 5.0));
     float body = smoothstep(1.0 - len, 1.0, u) * smoothstep(1.0, 0.985, u); // a bright head, a long tail behind it
     float on = step(0.35, hash(vec2(id, seed + 9.0)));
-    return mix(tail, core, pow(body, 3.0)) * body * line * on * smoothstep(0.02, 0.25, r);
+    return mix(colB, colA, pow(body, 3.0)) * body * line * on * smoothstep(0.02, 0.25, r);
 }
 
 void main()
@@ -1632,17 +1630,17 @@ void main()
     vec3 col = layer(p, streaks, 1.0, t) + 0.7 * layer(p, floor(streaks * 0.61), 4.0, t * 0.8);
     float r = length(p);
     col *= 1.0 + 1.2 * level;
-    col += core * 0.5 * exp(-r * 18.0) * (0.6 + level) + tail * 0.12 * exp(-r * 4.0);  // light at the vanishing point
-    outColor = vec4(finish(bg + col, p, 0.5), 1.0);
+    col += colA * 0.5 * exp(-r * 18.0) * (0.6 + level) + colB * 0.12 * exp(-r * 4.0);  // light at the vanishing point
+    outColor = vec4(finish(colBg + col, p, 0.5), 1.0);
 }`;
 
 const CONTOUR_FRAG = LOOK_HEAD + `UNI float lines; // range 8 60
 UNI float speed; // range 0 1
 UNI float scale; // range 0.5 4
 UNI float sparkle; // range 0 1
-UNI vec3 low; // color
-UNI vec3 high; // color
-UNI vec3 bg; // color
+UNI vec3 colA;
+UNI vec3 colB;
+UNI vec3 colBg;
 ` + SHAPES_GLSL + LOOK_TAIL + `
 float fbm(vec2 p)
 {
@@ -1668,8 +1666,8 @@ void main()
     float glow = exp(-d / aa * 0.35) * (0.25 + 0.35 * level);
     float major = step(4.5, mod(floor(v + 0.5), 5.0));
     float hn = smoothstep(0.32, 0.68, h);
-    vec3 c = mix(low, high, hn);
-    vec3 col = bg + c * (line * (0.45 + 0.55 * major) + glow) * (0.8 + 0.5 * level) + c * 0.07 * hn * hn;   // + a faint fill: the hills glow a little
+    vec3 c = mix(colA, colB, hn);
+    vec3 col = colBg + c * (line * (0.45 + 0.55 * major) + glow) * (0.8 + 0.5 * level) + c * 0.07 * hn * hn;   // + a faint fill: the hills glow a little
     // sparkle: here and there a short piece of line flares up and fades, each spot on its own beat
     vec2 g = p * 26.0;
     vec2 cell = floor(g);
@@ -1689,9 +1687,9 @@ UNI float rows; // range 30 140
 UNI float size; // range 0.2 0.9
 UNI float wave; // range 0 1
 UNI float split; // range 0 3
-UNI vec3 colA; // color
-UNI vec3 colB; // color
-UNI vec3 bg; // color
+UNI vec3 colA;
+UNI vec3 colB;
+UNI vec3 colBg;
 ` + LOGO_GLSL + `
 // one print of dots: each dot as big as the logo is dense under it, a slow wave running through the sizes
 float dots(vec2 tc, vec2 shift)
@@ -1713,7 +1711,7 @@ void main()
     vec2 tc = vec2(texCoord.x, 1.0 - texCoord.y);
     // two prints of the same dots, a little apart, like a misregistered print; louder = further apart
     vec2 o = vec2(0.6 + split * (0.6 + level), 0.3) / rows / vec2(aspect, 1.0) * 0.5;
-    vec3 col = min(bg + colA * dots(tc, o) + colB * dots(tc, -o), vec3(1.0));
+    vec3 col = min(colBg + colA * dots(tc, o) + colB * dots(tc, -o), vec3(1.0));
     vec2 p = (tc - 0.5) * vec2(aspect, 1.0);
     col *= 1.0 - 0.5 * smoothstep(0.4, 1.0, length(p * vec2(0.7, 1.0)));
     outColor = vec4(col, 1.0);
@@ -1725,9 +1723,9 @@ UNI float aspect; // hidden
 UNI float time; // hidden
 UNI float sparks; // range 40 300
 UNI float reach; // range 0.2 1.2
-UNI vec3 hot; // color
-UNI vec3 cool; // color
-UNI vec3 bg; // color
+UNI vec3 colA;
+UNI vec3 colB;
+UNI vec3 colBg;
 ` + SHAPES_GLSL + `
 // one ring of sparks: each angle cell holds one spark flying out at its own speed, a streak behind it
 float sparksAt(vec2 p, float n, float s, float age)
@@ -1752,13 +1750,13 @@ void main()
     float age = 1.0 - env;                                             // 0 at the beat, 1 when it has died away
     float fade = env * env;
     float s = sparksAt(p, sparks, seed, age) + sparksAt(p * 1.15, floor(sparks * 0.7), seed + 13.0, age);
-    vec3 col = mix(cool, hot, fade) * s * (0.25 + fade);
-    col += hot * exp(-length(p) * 14.0) * fade * 1.5;                  // the flash at the centre
+    vec3 col = mix(colB, colA, fade) * s * (0.25 + fade);
+    col += colA * exp(-length(p) * 14.0) * fade * 1.5;                  // the flash at the centre
     // between beats a slow dust, so the screen is never black
     vec2 g = p * 40.0 + vec2(time * 0.3, 0.0);
     float dust = smoothstep(0.08, 0.0, length(fract(g) - 0.5)) * step(0.85, hash(floor(g)));
-    col += cool * dust * 0.25 * (0.6 + 0.4 * sin(time + hash(floor(g)) * 6.0));
-    col = bg + col;
+    col += colB * dust * 0.25 * (0.6 + 0.4 * sin(time + hash(floor(g)) * 6.0));
+    col = colBg + col;
     col *= 1.0 - 0.5 * smoothstep(0.4, 1.0, length(p * vec2(0.75, 1.0)));
     col += (hash(tc * 911.0 + fract(time) * 7.0) - 0.5) * 0.02;
     outColor = vec4(col, 1.0);
@@ -1769,10 +1767,10 @@ function iris(): Lesson {
     After Ducky 3D's eye animations: thousands of fine fibres round a dark pupil, like an iris seen up close.
     The pupil narrows when the room gets loud and the fibres grow and brighten; in silence it breathes slowly.
     A good calm background for talks: it hardly moves, but it is clearly alive.`, IRIS_FRAG,
-    { fibers: 520, pupil: 0.17, ...vec3("inner", NEOS.yellow), ...vec3("outer", SAND.coral), ...vec3("bg", [0.01, 0.008, 0.01]) },
+    { fibers: 520, pupil: 0.17, ...vec3("colA", NEOS.yellow), ...vec3("colB", SAND.coral), ...vec3("colBg", [0.01, 0.008, 0.01]) },
     { level: "Audio level as in lesson 06: it narrows the pupil and lengthens the fibres.",
       shader: `Open Fragment Code: strands() draws one ring of fibres: the angle cut into "fibers" thin cells, each with its own length and brightness.
-        Two rings with different counts hide the pattern. Try the neos colours: inner cyan, outer blue.` });
+        Two rings with different counts hide the pattern. Try the neos colours: colA cyan, colB blue.` });
 }
 
 function warp(): Lesson {
@@ -1780,10 +1778,10 @@ function warp(): Lesson {
     After Ducky 3D's light-speed intros: streaks of light rushing out of a vanishing point, as if flying through stars.
     Each streak lives in one thin slice of the circle; log(r) makes it slow far away and fast near the edge, which reads as depth.
     Loud = faster and brighter. A strong opener or walk-in loop.`, WARP_FRAG,
-    { streaks: 220, speed: 0.6, ...vec3("core", [0.85, 0.95, 1]), ...vec3("tail", NEOS.blue.map((v) => v * 1.6)), ...vec3("bg", [0.005, 0.005, 0.02]) },
+    { streaks: 220, speed: 0.6, ...vec3("colA", [0.85, 0.95, 1]), ...vec3("colB", NEOS.blue.map((v) => v * 1.6)), ...vec3("colBg", [0.005, 0.005, 0.02]) },
     { level: "Audio level as in lesson 06: it speeds the flight up and makes the streaks brighter.",
       shader: `Open Fragment Code: layer() is one set of streaks (each angle cell holds a streak or none); two layers with different counts.
-        speed and streaks are SEL controls; core is the colour of a streak's head, tail the colour behind it.` });
+        speed and streaks are SEL controls; colA is the colour of a streak's head, colB the colour behind it.` });
 }
 
 function contours(): Lesson {
@@ -1791,10 +1789,10 @@ function contours(): Lesson {
     After Ducky 3D's abstract Eevee loops: glowing contour lines of a slowly flowing landscape, like a living map.
     The landscape is noise (fbm: noise at four scales added up); each line is where its height crosses a step. Every fifth line is brighter.
     fwidth() keeps the lines one pixel thin at any size. Very calm: a background for long talks.`, CONTOUR_FRAG,
-    { lines: 32, speed: 0.05, scale: 1.6, sparkle: 0.5, ...vec3("low", NEOS.purple.map((v) => v * 1.6)), ...vec3("high", NEOS.cyan), ...vec3("bg", [0.015, 0.01, 0.035]) },
+    { lines: 32, speed: 0.05, scale: 1.6, sparkle: 0.5, ...vec3("colA", NEOS.purple.map((v) => v * 1.6)), ...vec3("colB", NEOS.cyan), ...vec3("colBg", [0.015, 0.01, 0.035]) },
     { level: "Audio level as in lesson 06: the lines glow brighter when it is loud.",
       shader: `Open Fragment Code: h is the height; v = h x lines; a line is where v is close to a whole number.
-        lines, speed (very slow: 0.05) and scale are SEL controls; low and high colour the valleys and the hills.` });
+        lines, speed (very slow: 0.05) and scale are SEL controls; colA and colB colour the valleys and the hills.` });
 }
 
 function halftone(): Lesson {
@@ -1813,7 +1811,7 @@ function halftone(): Lesson {
   const timer = L.op("Ops.Anim.Timer_v2");
   L.part("The shader", `Open Fragment Code: dots() is one print: a grid "rows" high; each dot asks how much of its cell the logo covers (a mipmap level, lesson 14).
     The picture adds two prints shifted against each other. rows, size, wave, split and the colours are SEL controls.`);
-  const sh = L.op("Ops.Gl.Shader.CustomShader_v2", { "Fragment Code": HALFTONE_FRAG, rows: 110, size: 0.7, wave: 0.6, split: 1, ...vec3("colA", NEOS.cyan), ...vec3("colB", [0.95, 0.35, 0.6]), ...vec3("bg", [0.015, 0.012, 0.03]) });
+  const sh = L.op("Ops.Gl.Shader.CustomShader_v2", { "Fragment Code": HALFTONE_FRAG, rows: 110, size: 0.7, wave: 0.6, split: 1, ...vec3("colA", NEOS.cyan), ...vec3("colB", [0.95, 0.35, 0.6]), ...vec3("colBg", [0.015, 0.012, 0.03]) });
   const full = L.op(FULL);
   L.link(level, "Next", sh, "render").link(sh, "trigger", full, "render");
   L.link(logo, "Texture", sh, "logo").link(logo, "Aspect Ratio", sh, "logoAspect");
@@ -1838,10 +1836,10 @@ function burst(): Lesson {
   const env = L.op("Ops.Anim.SimpleAnim_v2", { start: 1, end: 0, duration: 1.2, "Wait for Reset": false });
   L.link(seq, "trigger 0", env, "exe").link(rnd, "next", env, "reset");
   L.part("The shader", `Open Fragment Code: sparksAt() is one ring of sparks; go is how far a spark has flown (fast out, slowing down), its streak lies behind it.
-    sparks, reach and the colours are SEL controls: hot at the beat, cool as it fades.`);
+    sparks, reach and the colours are SEL controls: colA at the beat, colB as it fades.`);
   const info = L.op("Ops.Gl.CanvasInfo");
   const timer = L.op("Ops.Anim.Timer_v2");
-  const sh = L.op("Ops.Gl.Shader.CustomShader_v2", { "Fragment Code": BURST_FRAG, sparks: 160, reach: 0.75, ...vec3("hot", SAND.cream), ...vec3("cool", SAND.coral), ...vec3("bg", SAND.dark.map((v) => v * 0.6)) });
+  const sh = L.op("Ops.Gl.Shader.CustomShader_v2", { "Fragment Code": BURST_FRAG, sparks: 160, reach: 0.75, ...vec3("colA", SAND.cream), ...vec3("colB", SAND.coral), ...vec3("colBg", SAND.dark.map((v) => v * 0.6)) });
   const full = L.op(FULL);
   L.link(env, "Next", sh, "render").link(sh, "trigger", full, "render");
   L.link(env, "result", sh, "env").link(rnd, "result", sh, "seed").link(info, "Aspect Ratio", sh, "aspect").link(timer, "Time", sh, "time");
@@ -1881,9 +1879,9 @@ UNI float size; // range 0.2 0.9
 
 const RAYS_FRAG = LOGO_HEAD + `UNI float rays; // range 0 1.5
 UNI float shine; // range 0 4
-UNI vec3 colA; // color
-UNI vec3 colB; // color
-UNI vec3 bg; // color
+UNI vec3 colA;
+UNI vec3 colB;
+UNI vec3 colBg;
 ` + LOGO_GLSL + `
 // the light the logo gives off at a frame position: its shape, a little blurred (a coarser mipmap level), coloured left to right
 vec3 emit(vec2 q, float texels)
@@ -1909,7 +1907,7 @@ void main()
         total += w;
         w *= 0.965;
     }
-    vec3 col = bg + acc / total * shine * (1.0 + 0.8 * level);
+    vec3 col = colBg + acc / total * shine * (1.0 + 0.8 * level);
     col += emit(tc, 64.0) * 0.35;                                    // a soft halo round the letters
     // the logo itself on top, almost white, a hint of its colour
     vec2 uv = logoUV(tc, vec2(0.5), size, aspect, logoAspect);
@@ -1922,9 +1920,9 @@ void main()
 
 const EMBERS_FRAG = LOGO_HEAD + `UNI float density; // range 20 120
 UNI float rise; // range 0 0.3
-UNI vec3 hot; // color
-UNI vec3 cool; // color
-UNI vec3 bg; // color
+UNI vec3 colA;
+UNI vec3 colB;
+UNI vec3 colBg;
 ` + LOGO_GLSL + `
 // how much a frame position lies on the logo's outline (a band round its edges, so wide that embers find it) and inside it
 vec2 logoAt(vec2 q)
@@ -1957,7 +1955,7 @@ vec3 embers(vec2 tc, float n, float speed, float seed)
     // a sharp core and a faint glow, of the same size on screen whatever the density (n)
     float r = length(g - cell - home) / n * 1080.0 * (0.8 + 0.5 * hash(cell + seed + 5.0));
     float px = 1080.0 * fwidth(tc.y);
-    return mix(cool, hot, l.x) * b * (1.3 * (1.0 - smoothstep(1.7 - px, 1.7 + px, r)) + 0.35 * exp(-r / 6.0));
+    return mix(colB, colA, l.x) * b * (1.3 * (1.0 - smoothstep(1.7 - px, 1.7 + px, r)) + 0.35 * exp(-r / 6.0));
 }
 
 void main()
@@ -1968,7 +1966,7 @@ void main()
     vec2 l = logoAt(tc);
     // the outline itself: a fine line that flickers along its length like a fuse, a little glow, the inside barely lit
     float fuse = 0.45 + 0.55 * smoothstep(0.3, 0.75, hash(floor(tc * 90.0) + floor(time * 3.0)) * 0.3 + 0.5 + 0.5 * sin(tc.x * 23.0 + tc.y * 17.0 - time * 1.7) * 0.7);
-    col += bg + hot * edgeLine(tc, 1.6) * fuse * (0.75 + 0.6 * level) + hot * l.x * 0.07 * (1.0 + level) + cool * l.y * 0.1;
+    col += colBg + colA * edgeLine(tc, 1.6) * fuse * (0.75 + 0.6 * level) + colA * l.x * 0.07 * (1.0 + level) + colB * l.y * 0.1;
     vec2 p = (tc - 0.5) * vec2(aspect, 1.0);
     col *= 1.0 - 0.45 * smoothstep(0.4, 1.0, length(p * vec2(0.7, 1.0)));
     outColor = vec4(col + (hash(tc * 577.0 + fract(time) * 9.0) - 0.5) * 0.02, 1.0);
@@ -1977,10 +1975,10 @@ void main()
 const BLOBS_FRAG = LOOK_HEAD + `UNI float blobs; // range 2 10
 UNI float speed; // range 0 1
 UNI float soft; // range 0.02 0.4
-UNI vec3 colA; // color
-UNI vec3 colB; // color
-UNI vec3 colC; // color
-UNI vec3 bg; // color
+UNI vec3 colA;
+UNI vec3 colB;
+UNI vec3 colC;
+UNI vec3 colBg;
 ` + SHAPES_GLSL + LOOK_TAIL + `
 // smooth minimum: two shapes melt into each other within k
 float smin(float a, float b, float k) { float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0); return mix(b, a, h) - k * h * (1.0 - h); }
@@ -2007,7 +2005,7 @@ vec3 behind(vec2 q)
     vec2 g = abs(fract(q * 14.0) - 0.5);
     float lines = smoothstep(0.47, 0.5, max(g.x, g.y));
     float field = vnoise(q * 2.0 + time * 0.05);
-    return bg + mix(colA, colC, field) * (0.08 + 0.1 * field) + colB * lines * 0.22;
+    return colBg + mix(colA, colC, field) * (0.08 + 0.1 * field) + colB * lines * 0.22;
 }
 
 void main()
@@ -2040,9 +2038,9 @@ void main()
 
 const CELLS_FRAG = LOOK_HEAD + `UNI float cells; // range 2 16
 UNI float speed; // range 0 1
-UNI vec3 membrane; // color
-UNI vec3 nucleus; // color
-UNI vec3 bg; // color
+UNI vec3 colA;
+UNI vec3 colB;
+UNI vec3 colBg;
 ` + SHAPES_GLSL + LOOK_TAIL + `
 vec2 hash2(vec2 p) { return vec2(hash(p), hash(p + 17.3)); }
 
@@ -2078,7 +2076,7 @@ void main()
     // a second, bigger layer far behind: depth
     vec2 w = voronoi(g * 0.45 + 31.0);
     float far = exp(-w.y / 0.1) * 0.12;
-    vec3 col = bg + membrane * (wall * 0.9 + glow + far) + nucleus * (nuc * 0.5 + inner) * (0.8 + 0.6 * level);
+    vec3 col = colBg + colA * (wall * 0.9 + glow + far) + colB * (nuc * 0.5 + inner) * (0.8 + 0.6 * level);
     outColor = vec4(finish(col, p, 0.7), 1.0);
 }`;
 
@@ -2087,7 +2085,7 @@ function logoRays(): Lesson {
     The logo glows, and shafts of light stream out of its letters, as if a light stood behind it; the source wanders slowly, so the rays sweep.
     The trick (volumetric light, the 2D way): each pixel walks 64 steps towards the light source and adds up the logo's light it passes.
     Loud = longer, brighter rays. An opener or a sponsor moment.`, RAYS_FRAG,
-    { size: 0.55, rays: 0.8, shine: 1.6, ...vec3("colA", NEOS.cyan), ...vec3("colB", NEOS.purple.map((v) => v * 1.8)), ...vec3("bg", [0.005, 0.005, 0.02]) },
+    { size: 0.55, rays: 0.8, shine: 1.6, ...vec3("colA", NEOS.cyan), ...vec3("colB", NEOS.purple.map((v) => v * 1.8)), ...vec3("colBg", [0.005, 0.005, 0.02]) },
     [LOGO, "neoscon.png"],
     { level: "Audio level as in lesson 06: the rays grow longer and brighter when it is loud.",
       shader: `Open Fragment Code: emit() is the logo's light at a place; the loop walks towards the source c and adds it up, weaker with each step.
@@ -2099,11 +2097,11 @@ function logoEmbers(): Lesson {
     Embers rise through the dark; when one crosses the logo's outline it flares up. The outline is drawn by the sparks passing through it.
     No particles on the CPU: every cell of a moving grid holds one ember; the shader works out where it is and asks the logo how bright it should be.
     Three layers of embers, near ones bigger and faster, give depth. Loud = brighter.`, EMBERS_FRAG,
-    { size: 0.75, density: 45, rise: 0.05, ...vec3("hot", SAND.sand), ...vec3("cool", SAND.coral.map((v) => v * 0.8)), ...vec3("bg", SAND.dark.map((v) => v * 0.5)) },
+    { size: 0.75, density: 45, rise: 0.05, ...vec3("colA", SAND.sand), ...vec3("colB", SAND.coral.map((v) => v * 0.8)), ...vec3("colBg", SAND.dark.map((v) => v * 0.5)) },
     [SANDSTORM, "sandstorm.png"],
     { level: "Audio level as in lesson 06: the embers burn brighter when it is loud.",
       shader: `Open Fragment Code: logoAt() says how much a place lies on the outline (x) and inside the logo (y); edgeLine() is the sharp line; embers() is one layer.
-        density, rise (speed), size and the colours are SEL controls: hot on the outline, cool elsewhere.` });
+        density, rise (speed), size and the colours are SEL controls: colA on the outline, colB elsewhere.` });
 }
 
 function blobs(): Lesson {
@@ -2111,7 +2109,7 @@ function blobs(): Lesson {
     After Ducky 3D's organic loops: blobs of glass drifting and melting into each other; the grid behind them bends through the glass, its colours split a little at the rims.
     The melting is a smooth minimum (smin) of circle distances. The light pretends they are round in depth: a normal from the distance's slope,
     which bends what lies behind (refraction, each colour a little differently), plus a highlight and a soap-film shimmer at the rims. Loud = the blobs swell.`, BLOBS_FRAG,
-    { blobs: 7, speed: 0.25, soft: 0.16, ...vec3("colA", NEOS.blue.map((v) => v * 1.3)), ...vec3("colB", NEOS.cyan), ...vec3("colC", NEOS.purple.map((v) => v * 1.8)), ...vec3("bg", [0.01, 0.008, 0.03]) },
+    { blobs: 7, speed: 0.25, soft: 0.16, ...vec3("colA", NEOS.blue.map((v) => v * 1.3)), ...vec3("colB", NEOS.cyan), ...vec3("colC", NEOS.purple.map((v) => v * 1.8)), ...vec3("colBg", [0.01, 0.008, 0.03]) },
     { level: "Audio level as in lesson 06: the blobs swell.",
       shader: `Open Fragment Code: field() is the distance to the blobs (smin melts them); grad its slope, n the normal for the light.
         blobs (how many), speed, soft (how far they melt) and the colours are SEL controls.` });
@@ -2122,7 +2120,7 @@ function cells(): Lesson {
     Living cells as under a microscope: glowing walls in coral, a sand-coloured nucleus in each, a second layer of bigger cells far behind.
     Voronoi: every grid cell holds one moving point, and a pixel belongs to the nearest one; the walls lie where two are equally near.
     Noise bends the walls, so nothing looks computed. Loud = the walls glow.`, CELLS_FRAG,
-    { cells: 5, speed: 0.4, ...vec3("membrane", SAND.coral), ...vec3("nucleus", SAND.sand), ...vec3("bg", SAND.deep) },
+    { cells: 5, speed: 0.4, ...vec3("colA", SAND.coral), ...vec3("colB", SAND.sand), ...vec3("colBg", SAND.deep) },
     { level: "Audio level as in lesson 06: the walls glow brighter.",
       shader: `Open Fragment Code: voronoi() returns the distance to the nearest point (the nucleus) and to the wall.
         cells (how many across), speed and the colours are SEL controls. Try petrol walls on black.` });
@@ -2200,7 +2198,7 @@ function levelToVar(L: Lesson, level: string, v: string, lo: number, hi: number)
 /** the background colour under a dark picture: Color_v2, blend lighten (dark parts take it, bright ones stay) */
 function backdrop(L: Lesson, c: number[]): string {
   const op = L.op("Ops.Gl.ImageCompose.Color_v2", { Amount: 1, "Blend Mode": "lighten" });
-  linkRGB(L, colorVar(L, "bg", c), op);
+  linkRGB(L, colorVar(L, "colBg", c), op);
   return op;
 }
 
@@ -2220,8 +2218,8 @@ function irisOps(): Lesson {
     inner: the colour near the pupil, outer: further out (both fade to dark at the edge). bg: the background.`);
   const fibers = L.number("fibers", 420, [100, 1000]);
   const pupilSize = L.number("pupil", 0.3, [0.12, 0.5]);
-  const inner = colorVar(L, "inner", NEOS.yellow);
-  const outer = colorVar(L, "outer", SAND.coral);
+  const inner = colorVar(L, "colA", NEOS.yellow);
+  const outer = colorVar(L, "colB", SAND.coral);
   L.part("Camera", `RenderToTexture (4x MSAA) -> Perspective (45 degrees; cables puts the camera at 0, 0, 2 looking down -Z).
     Transform: the eye 0.15 behind the origin, turning slowly around its axis (time x 4 degrees); two SineAnims tilt it (rotX, rotY):
     it looks around, and the tilt shows that it is 3D. A Sequence then draws the fibre mesh, the six rings and the pupil.`);
@@ -2244,7 +2242,7 @@ function irisOps(): Lesson {
     thicker or thinner, so the rings overlap and blur into one another. A second RandomNumbersArray (Mode ABCD: r g b a per fibre) is the Colors
     array: MeshInstancer multiplies the material's colour by it, so every fibre is a little brighter, darker, redder.
     MeshInstancer draws all fibres of a ring at once; its Scale follows the level.
-    Each ring sits 0.06 further back (the iris is a shallow bowl) and has its own BasicMaterial colour: inner x 1, x 0.75, outer x 1,
+    Each ring sits 0.06 further back (the iris is a shallow bowl) and has its own BasicMaterial colour: colA (inner) x 1, x 0.75, colB (outer) x 1,
     x 0.65, x 0.35, x 0.14: golden at the pupil, coral, dark at the edge.`);
   const grow = levelTo(L, level, 1, 1.3);
   const shades: [[string, string][], number][] = [[inner, 1], [inner, 0.75], [outer, 1], [outer, 0.65], [outer, 0.35], [outer, 0.14]];
@@ -2262,7 +2260,7 @@ function irisOps(): Lesson {
     L.link(ring, "Points", inst, "positions").link(ring, "Rotation", inst, "Rotations").link(rnd, "Array Out", inst, "Scale Array").link(grow, "result", inst, "Scale");
   });
   L.part("The pupil", `A black Circle_v4 a little in front of the fibres: the pupil. Its radius is pupil .. pupil x 0.6 with the level (it narrows when loud).
-    A thin ring just outside it (radius x 1.045, innerRadius 0.97: they do not overlap) in inner x 2 is its glowing rim.`);
+    A thin ring just outside it (radius x 1.045, innerRadius 0.97: they do not overlap) in colA x 2 is its glowing rim.`);
   const front = L.op("Ops.Graphics.Transform", { posZ: 0.03 });
   const black = L.op("Ops.Gl.Shader.BasicMaterial_v3", { r: 0, g: 0, b: 0, a: 1 });
   const disc = L.op(CIRCLE, { radius: 0.3, segments: 96 });
@@ -2372,9 +2370,9 @@ function glassCubesOps(): Lesson {
   const glass = L.number("glass", 0.85, [0, 1]);
   const sway = L.number("sway", 18, [0, 35]);
   const speed = L.number("speed", 0.3, [0, 1]);
-  const lineRgb = colorVar(L, "lines", NEOS.green);
-  const glowRgb = colorVar(L, "glow", [0.55, 1, 0.75]);
-  const bgRgb = colorVar(L, "bg", [0.006, 0.022, 0.024]);
+  const lineRgb = colorVar(L, "colA", NEOS.green);
+  const glowRgb = colorVar(L, "colB", [0.55, 1, 0.75]);
+  const bgRgb = colorVar(L, "colBg", [0.006, 0.022, 0.024]);
   L.part("1 · The glass texture", `A small texture (256 x 256) for the slabs: Color fills it dark grey, GridTexture with one cell draws a white frame
     around it (lighten: the frame stays, the inside keeps the grey), a Gradient darkens it towards the top. The slab material uses it twice:
     as colour and as opacity (its brightness), so the frame is solid and the middle is see-through glass.`);
@@ -2433,7 +2431,7 @@ function glassCubesOps(): Lesson {
   });
   L.part("4 · The glass slabs", `BasicMaterial with the glass texture as texture (colorized by the colour) and as opacity (Luminance): see-through
     glass with solid edges; its alpha is "glass". Repeat_v2 (slabs times) puts slab k at z = (k + 0.5) x size / slabs - size / 2, back to front.
-    Its colour: glow x brightness x flare. Brightness: MapRange from 0.2 (the back slab) to 1.3 (the front one); flare: the level mapped to 0.9 .. 2.2
+    Its colour: colB x brightness x flare. Brightness: MapRange from 0.2 (the back slab) to 1.3 (the front one); flare: the level mapped to 0.9 .. 2.2
     (above 1 the colour saturates to white, and the glow picks it up). Cube_v2: 0.7 x size wide, 0.85 x size high, 0.02 thin.`);
   const slabMat = L.op("Ops.Gl.Shader.BasicMaterial_v3", { r: 1, g: 1, b: 1, a: 0.7, colorizeTexture: true, "Alpha Mask Source": "Luminance" });
   L.link(gc, "texture_out", slabMat, "texture").link(gc, "texture_out", slabMat, "textureOpacity").link(glass, "Value", slabMat, "a");
@@ -2455,7 +2453,7 @@ function glassCubesOps(): Lesson {
   const slab = L.op("Ops.Graphics.Meshes.Cube_v2", { Width: 1.1, Height: 1.4, Length: 0.02 });
   L.link(slabMat, "trigger", rep, "Execute").link(rep, "Next", slabT, "render").link(z, "result", slabT, "posZ").link(slabT, "trigger", slab, "Render");
   L.link(times(L, [size, "Value"], 0.7), "result", slab, "Width").link(times(L, [size, "Value"], 0.85), "result", slab, "Height");
-  L.part("5 · Fog", "Fog_v4 by the depth (RenderToTexture's textureDepth): from 3 units on towards bg, all of it at 9. Near and far plane as in Perspective.");
+  L.part("5 · Fog", "Fog_v4 by the depth (RenderToTexture's textureDepth): from 3 units on towards colBg, all of it at 9. Near and far plane as in Perspective.");
   const fogC = L.op(COMPOSE);
   const fog = L.op("Ops.Gl.ImageCompose.Fog_v4", { "Fog Start": 3, "Fog End": 9, "Fog Density": 1, nearplane: 0.1, farplane: 20, "Fog A": 1 });
   linkRGB(L, bgRgb, fog, ["Fog R", "Fog G", "Fog B"]);
@@ -2490,14 +2488,14 @@ function logoStreaksOps(): Lesson {
   L.part("The level", "Audio level as in lesson 06: loud = faster flight and more glow.");
   const level = loudness(L, seq);
   L.part("Controls", `speed: flight speed when quiet (units per second; loud is up to 3x). spread: how far from the axis the streaks fly.
-    size: the logo's width. streakA: most streaks, streakB: the few warm ones, logoCol: the logo. bg: the background and the fog.`);
+    size: the logo's width. colA: most streaks, colB: the few warm ones, colC: the logo. colBg: the background and the fog.`);
   const speed = L.number("speed", 5, [0, 20]);
   const spread = L.number("spread", 2.2, [0.8, 5]);
   const size = L.number("size", 1.8, [0.5, 3]);
-  const colA = colorVar(L, "streakA", [0.42, 1, 0.86]);
-  const colB = colorVar(L, "streakB", SAND.sand);
-  const logoCol = colorVar(L, "logoCol", [0.85, 1, 0.97]);
-  const bgRgb = colorVar(L, "bg", [0.004, 0.012, 0.02]);
+  const colA = colorVar(L, "colA", [0.42, 1, 0.86]);
+  const colB = colorVar(L, "colB", SAND.sand);
+  const logoCol = colorVar(L, "colC", [0.85, 1, 0.97]);
+  const bgRgb = colorVar(L, "colBg", [0.004, 0.012, 0.02]);
   L.part("1 · The flight", `Delta of the Timer: the seconds since the last frame (negative: Delta counts old - new). Times the speed (more when loud,
     MapRange: -speed .. -3 x speed) gives the way of this frame; AddUp adds it up every frame. That is the distance flown: speeding up never jumps.
     Modulo 24: the streak field is 24 deep, after 24 it starts over.`);
@@ -2518,7 +2516,7 @@ function logoStreaksOps(): Lesson {
     a ring around the axis, few points near the middle. RandomNumbersArray3 (0 .. 1) through a second TransformArray3 (only Z, x 24, -24) gives
     each a depth; ArrayMathArray + adds both. A third random array (0.3 .. 1) scales each streak: thinner, shorter, all a bit different.
     Cube_v2 (0.02 x 0.02 x 2.4, Render Mesh off) is only the shape: MeshInstancer draws it at every place. BasicMaterial: plain light, no shading.
-    Repeat (2): the field twice, the second 24 further back; Transform moves both by the flown distance. Two fields: 600 in streakA, 60 in streakB.`);
+    Repeat (2): the field twice, the second 24 further back; Transform moves both by the flown distance. Two fields: 600 in colA, 60 in colB.`);
   const field = (k: number, count: number, rgb: [string, string][]) => {
     L.at(k + 1, 0);
     const mat = L.op("Ops.Gl.Shader.BasicMaterial_v3", { a: 1 });
@@ -2544,7 +2542,7 @@ function logoStreaksOps(): Lesson {
   };
   field(0, 600, colA);
   field(1, 60, colB);
-  L.part("4 · The logo", `Drawn last, in the middle of the scene (z 0, 2 in front of the camera), so streaks fly past it. BasicMaterial in logoCol;
+  L.part("4 · The logo", `Drawn last, in the middle of the scene (z 0, 2 in front of the camera), so streaks fly past it. BasicMaterial in colC;
     the logo only gives the shape: textureOpacity with Alpha Mask Source A. Rectangle: width = size, height = size / the logo's Aspect Ratio.
     Transform: the logo swells a little when loud.`);
   L.at(3, 0);
@@ -2558,13 +2556,13 @@ function logoStreaksOps(): Lesson {
   L.link(scene, "trigger 2", lt, "render").link(pulse, "result", lt, "scale").link(lt, "trigger", lm, "render").link(lm, "trigger", rect, "render");
   L.link(logo, "Texture", lm, "textureOpacity").link(size, "Value", hgt, "number1").link(logo, "Aspect Ratio", hgt, "number2");
   L.link(size, "Value", rect, "width").link(hgt, "result", rect, "height");
-  L.part("5 · Fog", "Fog_v4 by depth: far streaks fade into bg, from 2 units on, all of it at 22. Near and far plane as in Perspective (0.6, 60).");
+  L.part("5 · Fog", "Fog_v4 by depth: far streaks fade into colBg, from 2 units on, all of it at 22. Near and far plane as in Perspective (0.6, 60).");
   const fogC = L.op(COMPOSE);
   const fog = L.op("Ops.Gl.ImageCompose.Fog_v4", { "Fog Start": 2, "Fog End": 22, "Fog Density": 1, nearplane: 0.6, farplane: 60, "Fog A": 1 });
   linkRGB(L, bgRgb, fog, ["Fog R", "Fog G", "Fog B"]);
   L.link(rtt, "texture", fogC, "Base Texture").link(fogC, "Next", fog, "render").link(rtt, "textureDepth", fog, "Depth Texture");
   L.part("6 · Glow and finish", `A wide glow (lesson 09; the level brightens it), ZoomBlur on it from the centre: the glow is drawn out into rays along
-    the flight. A soft CircleTexture in streakA behind the logo is its light. The background "bg" (lighten), chromatic aberration, vignette, grain.`);
+    the flight. A soft CircleTexture in colA behind the logo is its light. The background colBg (lighten), chromatic aberration, vignette, grain.`);
   const [small, boost] = glow(L, [fogC, "texture_out"], 6, 1.3);
   const g = levelTo(L, level, 1.3, 3);
   L.link(g, "result", boost, "r").link(g, "result", boost, "g").link(g, "result", boost, "b");
@@ -2597,9 +2595,8 @@ function sound(L: Lesson, trigger: [string, string]) {
   const an = audio(L, trigger, { "FFT size": 1024, Smoothing: 0.5 });
   const each = L.seq([an, "Trigger Out"]);
   // the level: lesson 06
-  const gain = L.number("gain", 4, [0, 20]);
-  const amp = L.op("Ops.Math.Multiply");
-  L.link(an, "Average Volume", amp, "number1").link(gain, "Value", amp, "number2");
+  const amp = L.op("Ops.Math.Multiply", { number2: 4 });
+  L.link(an, "Average Volume", amp, "number1");
   const level = L.op("Ops.Anim.Smooth", { "Separate inc/dec": true, "Inc factor": 12, "Dec factor": 1.5 });
   L.link(each, "trigger 0", level, "Update").link(amp, "result", level, "Value");
   // the bass (~100 Hz, 0..1): fast up, down in about 0.3 s
@@ -2639,9 +2636,9 @@ function audioLook(look: Look): Lesson {
   L.intro(look.title, look.intro);
   const seq = start(L, { clear: [0, 0, 0] });
   L.part("The sound", `${look.notes.audio}
-    AudioAnalyzer_v2 measures the input every frame. level: loudness x gain, smoothed (lesson 06). bass: the band at ~100 Hz.
+    AudioAnalyzer_v2 measures the input every frame. level: loudness x 4, smoothed (lesson 06). bass: the band at ~100 Hz.
     beat: 1 when the bass jumps above its own average + threshold (lesson 07), falling to 0 in half a second.
-    The spectrum goes to the GPU as a texture (lesson 08). gain and threshold are SEL controls: set them at the sound check.`);
+    The spectrum goes to the GPU as a texture (lesson 08). threshold is an SEL control (lower = more beats).`);
   const inputs = sound(L, [seq, "trigger 0"]);
   if (look.mark) {
     L.part("Logo or text", `Both go into the shader; its switch useText (SEL) picks one. The logo is an image control in SEL (its alpha is the shape),

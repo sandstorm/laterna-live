@@ -25,7 +25,7 @@ fragment shader.
 All four have the same frame:
 
 ```
-Sequence ─trigger 0→ AudioAnalyzer (level: Average Volume × gain → Smooth, lesson 06)   [15b: the beat of lesson 05]
+Sequence ─trigger 0→ AudioAnalyzer (level: Average Volume × 4 → Smooth, lesson 06)   [15b: the beat of lesson 05]
 Smooth ─Next→ CustomShader_v2 ─trigger→ FullscreenRectangle
               level, CanvasInfo aspect, Timer time → uniforms;  the rest are SEL controls
 ```
@@ -54,5 +54,5 @@ They cost the same at 9 or 30 tiles. That is lesson 13 again.
 ## Show notes
 
 - Backgrounds behind a speaker: keep them dark (lesson 04). 15a, 15d and 15e get bright when the room is loud: use
-  them between talks and in music breaks, or turn `gain` down.
+  them between talks and in music breaks, or turn `audio` down.
 - Brand colours on screen: check them on the real projector or LED wall. Saturated blues and corals shift most.

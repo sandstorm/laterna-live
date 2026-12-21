@@ -40,7 +40,7 @@ idea of each, at a fraction of the work. 3D renders take seconds a frame; these 
 All shader versions but 16f have the frame of the [brand looks](brand.md):
 
 ```
-Sequence ─trigger 0→ AudioAnalyzer (level: Average Volume × gain → Smooth, lesson 06)
+Sequence ─trigger 0→ AudioAnalyzer (level: Average Volume × 4 → Smooth, lesson 06)
 Smooth ─Next→ CustomShader_v2 ─trigger→ FullscreenRectangle
               level, CanvasInfo aspect, Timer time → uniforms;  the rest are SEL controls
 16e, 16g, 16h: + Texture_v3 (the logo) → logo, logoAspect
@@ -142,7 +142,7 @@ Ten more looks after Blender loops (reference stills the owner collected), each 
 ### The frame they share
 
 ```
-Sequence ─trigger 0→ AudioAnalyzer ─→ level (Average Volume × gain → Smooth, lesson 06) → energy (Smooth: ~3 s up, ~8 s down)
+Sequence ─trigger 0→ AudioAnalyzer ─→ level (Average Volume × 4 → Smooth, lesson 06) → energy (Smooth: ~3 s up, ~8 s down)
                                     ─→ bass (FFT[2] / 255 → Smooth: fast up, ~0.3 s down)
                                     ─→ beat (bass > its average + threshold → SimpleAnim 0→1 in 0.5 s → OneMinus, lesson 07)
                                     ─→ fft (ArrayToTexture: the spectrum as a texture, lesson 08)
@@ -153,7 +153,7 @@ Sequence ─trigger 0→ AudioAnalyzer ─→ level (Average Volume × gain → 
 
 The looks with letters (16n, 16o, 16q, 16r, 16w) get the logo **and** a text; the switch `useText` in SEL picks one,
 the logo is an image control, `text` a text control. Bold short words tear, glitter and light up best; thin logo
-lettering (the "CONFERENCE" of NeosCon) is near the limit of the dots and tiles. `gain` and `threshold` (SEL) set how
+lettering (the "CONFERENCE" of NeosCon) is near the limit of the dots and tiles. `audio` and `threshold` (SEL) set how
 strongly the sound counts and how easily a beat fires: set them at the sound check. The shaders and their descriptions
 live in `tools/tutorial-looks/` (one file per idea; `look.ts` has what they share), the frame in
 `tools/tutorial-show.ts` (`audioLook`).

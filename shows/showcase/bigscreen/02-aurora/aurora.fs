@@ -6,9 +6,9 @@
     {"NAME": "speed", "TYPE": "float", "DEFAULT": 0.25, "MIN": 0.0, "MAX": 1.5},
     {"NAME": "curtains", "TYPE": "long", "VALUES": [2, 3, 4, 5], "LABELS": ["2", "3", "4", "5"], "DEFAULT": 3},
     {"NAME": "height", "TYPE": "float", "DEFAULT": 0.55, "MIN": 0.2, "MAX": 0.9},
-    {"NAME": "low", "TYPE": "color", "DEFAULT": [0.10, 0.85, 0.65, 1.0]},
-    {"NAME": "high", "TYPE": "color", "DEFAULT": [0.55, 0.30, 0.85, 1.0]},
-    {"NAME": "sky", "TYPE": "color", "DEFAULT": [0.03, 0.03, 0.08, 1.0]},
+    {"NAME": "colA", "TYPE": "color", "DEFAULT": [0.10, 0.85, 0.65, 1.0]},
+    {"NAME": "colB", "TYPE": "color", "DEFAULT": [0.55, 0.30, 0.85, 1.0]},
+    {"NAME": "colBg", "TYPE": "color", "DEFAULT": [0.03, 0.03, 0.08, 1.0]},
     {"NAME": "brightness", "TYPE": "float", "DEFAULT": 1.0, "MIN": 0.0, "MAX": 2.0},
     {"NAME": "stars", "TYPE": "bool", "DEFAULT": true}
   ]
@@ -30,7 +30,7 @@ void main() {
     float aspect = RENDERSIZE.x / RENDERSIZE.y;
     float x = uv.x * aspect;
     float t = TIME * speed;
-    vec3 col = mix(sky.rgb * 1.6, sky.rgb, uv.y);
+    vec3 col = mix(colBg.rgb * 1.6, colBg.rgb, uv.y);
     if (stars) {
         vec2 g = floor(gl_FragCoord.xy / 3.0);
         float s = step(0.997, hash(g)) * (0.5 + 0.5 * sin(TIME * 2.0 + hash(g + 7.0) * 40.0));
@@ -45,7 +45,7 @@ void main() {
         float above = uv.y - edge;
         float rays = 0.55 + 0.45 * noise2(vec2(x * 14.0 + fk * 3.0, t * 1.5 + fk));
         float band = exp(-max(above, 0.0) * (5.0 + 2.0 * fk)) * smoothstep(-0.02, 0.01, above);
-        vec3 c = mix(low.rgb, high.rgb, clamp(above * 3.0, 0.0, 1.0));
+        vec3 c = mix(colA.rgb, colB.rgb, clamp(above * 3.0, 0.0, 1.0));
         col += c * band * rays * brightness * (0.55 - 0.08 * fk);
     }
     col += (hash(gl_FragCoord.xy + fract(TIME) * 61.0) - 0.5) / 255.0;

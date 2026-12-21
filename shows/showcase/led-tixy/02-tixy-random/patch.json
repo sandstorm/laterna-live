@@ -64,7 +64,7 @@
    "portsIn": [
     {
      "name": "Fragment Code",
-     "value": "IN vec2 texCoord;\nUNI float resX; // hidden\nUNI float resY; // hidden\nUNI float time; // hidden\nUNI float bpm; // range 20 180\nUNI float param1; // range 0 4\nUNI float rows; // range 8 64\nUNI float square; // range 0 1\nUNI float glow; // range 0 2\nUNI vec3 color1; // color\nUNI vec3 color2; // color\nUNI sampler2D iChannel0;\nUNI float beat; // hidden: 1 on a beat, falling to 0\nUNI float shade1Sensitivity; // range 0 1\nUNI float shade2Sensitivity; // range 0 1\n{{MODULES_HEAD}}\n\n#define PI 3.14159265\n#define P param1\n\nfloat W; // the wall's width in its pixels (it is 256 high)\n\nfloat hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\n// the sound at x: 0 = low, 1 = high notes; 0..1\nfloat spectrum(float x) { return clamp((texture(iChannel0, vec2(pow(clamp(x, 0.0, 1.0), 1.7) * 0.6 + 0.004, 0.25)).r - 0.15) / 0.75, 0.0, 1.0); }\n\nfloat f(vec2 p, float t)\n{\n    float s = 64.0;\n    vec2 b = floor(p / s);\n    if (hash(b + 3.7) > 0.35) { s = 32.0; b = floor(p / s) + 100.0; }\n    if (hash(b + 9.1) > 0.6) { s = 16.0; b = floor(p / s) + 300.0; }\n    float at = t * 0.5 + hash(b + 5.3);           // the blocks do not all turn at once\n    float k = floor(at);\n    float v = mix(hash(b + k * 17.0), hash(b + (k + 1.0) * 17.0), smoothstep(0.75, 1.0, fract(at))) * 2.0 - 1.0;\n    float on = smoothstep(0.75 - 0.35 * P, 1.0, abs(v));\n    return sign(v) * (0.12 + 0.88 * on);\n}\n\nvoid main()\n{\n    W = 256.0 * resX / resY;\n    float t = time * bpm / 60.0;\n    vec2 p = texCoord * vec2(W, 256.0);\n    float size = 256.0 / max(rows, 1.0);\n    vec2 cell = floor(p / size);\n    vec2 q = p / size - cell - 0.5;              // in the dot's own square, -0.5..0.5\n\n    // the sound: the bass lifts color1, a beat color2, and makes every dot jump a little\n    float bass = clamp((texture(iChannel0, vec2(2.5 / 512.0, 0.25)).r - 0.3) / 0.6, 0.0, 1.0);\n    vec3 c1 = color1 * (1.0 - shade1Sensitivity * (1.0 - bass));\n    vec3 c2 = color2 * (1.0 - shade2Sensitivity * (1.0 - beat));\n\n    float v = clamp(f((cell + 0.5) * size, t), -1.0, 1.0);\n    float m = abs(v);\n    vec3 tint = v >= 0.0 ? c1 : c2;\n    // the dot: its size is the value; a rounded square between circle (square 0) and tile (square 1)\n    float r = 0.46 * sqrt(m) * (0.88 + 0.12 * beat);\n    float corner = r * (1.0 - 0.85 * square);\n    vec2 d = abs(q) - (r - corner);\n    float dist = length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - corner;\n    float aa = 256.0 / resY / size;               // one pixel of the output\n    float mask = 1.0 - smoothstep(-0.5 * aa, 0.5 * aa, dist);\n    // big dots are bright and get a hot core, small ones sink into the dark\n    vec3 lit = tint * (0.3 + 0.8 * m);\n    lit += (0.35 * smoothstep(0.7, 1.0, m) * exp(-dot(q, q) * 14.0)) * (tint + 0.35);\n    vec3 col = lit * mask;\n    // the light between the dots: the same formula, smooth, faint\n    float s = clamp(f(p, t), -1.0, 1.0);\n    col += (s >= 0.0 ? c1 : c2) * s * s * 0.16 * glow * (1.0 - mask);\n    {{MODULE_COLOR}}\n    outColor = vec4(col, 1.0);\n}\n"
+     "value": "IN vec2 texCoord;\nUNI float resX; // hidden\nUNI float resY; // hidden\nUNI float time; // hidden\nUNI float bpm; // range 20 180\nUNI float param1; // range 0 4\nUNI float rows; // range 8 64\nUNI float square; // range 0 1\nUNI float glow; // range 0 2\nUNI vec3 colA;\nUNI vec3 colB;\nUNI sampler2D iChannel0;\nUNI float beat; // hidden: 1 on a beat, falling to 0\nUNI float shade1Sensitivity; // range 0 1\nUNI float shade2Sensitivity; // range 0 1\n{{MODULES_HEAD}}\n\n#define PI 3.14159265\n#define P param1\n\nfloat W; // the wall's width in its pixels (it is 256 high)\n\nfloat hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\n// the sound at x: 0 = low, 1 = high notes; 0..1\nfloat spectrum(float x) { return clamp((texture(iChannel0, vec2(pow(clamp(x, 0.0, 1.0), 1.7) * 0.6 + 0.004, 0.25)).r - 0.15) / 0.75, 0.0, 1.0); }\n\nfloat f(vec2 p, float t)\n{\n    float s = 64.0;\n    vec2 b = floor(p / s);\n    if (hash(b + 3.7) > 0.35) { s = 32.0; b = floor(p / s) + 100.0; }\n    if (hash(b + 9.1) > 0.6) { s = 16.0; b = floor(p / s) + 300.0; }\n    float at = t * 0.5 + hash(b + 5.3);           // the blocks do not all turn at once\n    float k = floor(at);\n    float v = mix(hash(b + k * 17.0), hash(b + (k + 1.0) * 17.0), smoothstep(0.75, 1.0, fract(at))) * 2.0 - 1.0;\n    float on = smoothstep(0.75 - 0.35 * P, 1.0, abs(v));\n    return sign(v) * (0.12 + 0.88 * on);\n}\n\nvoid main()\n{\n    W = 256.0 * resX / resY;\n    float t = time * bpm / 60.0;\n    vec2 p = texCoord * vec2(W, 256.0);\n    float size = 256.0 / max(rows, 1.0);\n    vec2 cell = floor(p / size);\n    vec2 q = p / size - cell - 0.5;              // in the dot's own square, -0.5..0.5\n\n    // the sound: the bass lifts colA, a beat colB, and makes every dot jump a little\n    float bass = clamp((texture(iChannel0, vec2(2.5 / 512.0, 0.25)).r - 0.3) / 0.6, 0.0, 1.0);\n    vec3 c1 = colA * (1.0 - shade1Sensitivity * (1.0 - bass));\n    vec3 c2 = colB * (1.0 - shade2Sensitivity * (1.0 - beat));\n\n    float v = clamp(f((cell + 0.5) * size, t), -1.0, 1.0);\n    float m = abs(v);\n    vec3 tint = v >= 0.0 ? c1 : c2;\n    // the dot: its size is the value; a rounded square between circle (square 0) and tile (square 1)\n    float r = 0.46 * sqrt(m) * (0.88 + 0.12 * beat);\n    float corner = r * (1.0 - 0.85 * square);\n    vec2 d = abs(q) - (r - corner);\n    float dist = length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - corner;\n    float aa = 256.0 / resY / size;               // one pixel of the output\n    float mask = 1.0 - smoothstep(-0.5 * aa, 0.5 * aa, dist);\n    // big dots are bright and get a hot core, small ones sink into the dark\n    vec3 lit = tint * (0.3 + 0.8 * m);\n    lit += (0.35 * smoothstep(0.7, 1.0, m) * exp(-dot(q, q) * 14.0)) * (tint + 0.35);\n    vec3 col = lit * mask;\n    // the light between the dots: the same formula, smooth, faint\n    float s = clamp(f(p, t), -1.0, 1.0);\n    col += (s >= 0.0 ? c1 : c2) * s * s * 0.16 * glow * (1.0 - mask);\n    {{MODULE_COLOR}}\n    outColor = vec4(col, 1.0);\n}\n"
     },
     {
      "name": "bpm",
@@ -87,27 +87,27 @@
      "value": 1
     },
     {
-     "name": "color1 X",
+     "name": "colA X",
      "value": 1
     },
     {
-     "name": "color1 Y",
+     "name": "colA Y",
      "value": 0.62
     },
     {
-     "name": "color1 Z",
+     "name": "colA Z",
      "value": 0.15
     },
     {
-     "name": "color2 X",
+     "name": "colB X",
      "value": 1
     },
     {
-     "name": "color2 Y",
+     "name": "colB Y",
      "value": 0.2
     },
     {
-     "name": "color2 Z",
+     "name": "colB Z",
      "value": 0.5
     },
     {

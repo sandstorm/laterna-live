@@ -10,10 +10,10 @@ UNI float thick;   // range 0.4 2
 UNI float speed;   // range 0 2
 UNI float bend;    // range 0 2
 UNI float glow;    // range 0.2 2
-UNI vec3 colA;     // color
-UNI vec3 colB;     // color
-UNI vec3 colC;     // color
-UNI vec3 bg;       // color
+UNI vec3 colA;
+UNI vec3 colB;
+UNI vec3 colC;
+UNI vec3 colBg;
 ` + LOOK_GLSL + `
 // THE IDEA
 // Glass is invisible by itself: you see it only by what it does to the things behind it. So first we need something
@@ -41,7 +41,7 @@ float gBand[6];    // six spectrum bands, read once per pixel (backdrop() runs u
 vec3 backdrop(vec2 q)
 {
     float t = time * speed * 0.16;
-    vec3 col = bg * (1.0 + 0.6 * smoothstep(0.6, -0.4, q.y));            // a little lighter towards the bottom
+    vec3 col = colBg * (1.0 + 0.6 * smoothstep(0.6, -0.4, q.y));            // a little lighter towards the bottom
     float lv = gLevel;
     for (int i = 0; i < 6; i++)
     {
@@ -166,7 +166,7 @@ void main()
         // Fresnel (Schlick): 4 % mirror face-on, all mirror at the rim. It mirrors a dark room lit from above
         vec3 N = normalize(vec3(across * s, nz));
         float F = 0.04 + 0.96 * pow(1.0 - nz, 5.0);
-        vec3 env = mix(bg * 2.0, vec3(0.75, 0.82, 0.95), smoothstep(-0.2, 0.8, N.y)) + (colA + colB) * 0.15 * glow;
+        vec3 env = mix(colBg * 2.0, vec3(0.75, 0.82, 0.95), smoothstep(-0.2, 0.8, N.y)) + (colA + colB) * 0.15 * glow;
         vec3 glassCol = mix(body, env, F);
         // a dark line just inside the rim: there the glass bends the view so far it sees only the dark edge of the room
         glassCol *= 1.0 - 0.55 * exp(-pow((abs(s) - 0.9) / 0.05, 2.0));
@@ -192,10 +192,10 @@ const FLUTED_FRAG = AUDIO_HEAD + `UNI float ribs;    // range 10 90
 UNI float bend;    // range 0 2
 UNI float speed;   // range 0 2
 UNI float blur;    // range 0.5 2
-UNI vec3 colA;     // color
-UNI vec3 colB;     // color
-UNI vec3 colC;     // color
-UNI vec3 bg;       // color
+UNI vec3 colA;
+UNI vec3 colB;
+UNI vec3 colC;
+UNI vec3 colBg;
 ` + LOOK_GLSL + `
 // THE IDEA
 // Behind the glass: a soft, blurred field of coloured blobs (gaussians on slow paths). In front: reeded glass, a row
@@ -211,7 +211,7 @@ UNI vec3 bg;       // color
 vec3 scene(vec2 q)
 {
     float t = time * speed * 0.18;
-    vec3 col = bg;
+    vec3 col = colBg;
     for (int i = 0; i < 7; i++)
     {
         float fi = float(i);
@@ -220,7 +220,7 @@ vec3 scene(vec2 q)
         float band = spectrum(fi / 6.0);
         float r = (0.11 + 0.09 * hash1(fi + 1.0)) * blur * (1.0 + 0.35 * band + 0.15 * level);
         vec3 bc = fi < 2.5 ? colA : fi < 4.5 ? colB : colC;           // sky blue, teal, mint
-        if (i == 6) bc = bg * 0.3;                                      // one dark blob: deep shadow drifting through
+        if (i == 6) bc = colBg * 0.3;                                      // one dark blob: deep shadow drifting through
         float k = smoothstep(1.0, 0.15, length(q - c) / (r * 1.7));   // soft, but with a body: not a pure gaussian
         col = mix(col, bc * (0.95 + 0.5 * band + 0.35 * level), k * (i == 6 ? 0.85 : 0.9));
     }
@@ -275,13 +275,13 @@ export const LOOKS: Look[] = [
       The glass is clear: you see the room through every tube, but magnified, flipped and split into colour fringes, with bright rims, a sharp white highlight and a soft caustic below. Tubes in front bend the ones behind.
       The light blobs follow the spectrum and glow with the level, the bass swells the tubes, a beat sends a soft glint along every second tube. In silence the tubes and the light drift slowly.`,
     frag: CABLES_FRAG,
-    values: { cables: 7, thick: 1.0, speed: 0.5, bend: 1.0, glow: 1.0, ...vec3("colA", [0.3, 0.95, 0.72]), ...vec3("colB", [0.5, 0.3, 0.95]), ...vec3("colC", SAND.coral), ...vec3("bg", [0.012, 0.014, 0.04]) },
+    values: { cables: 7, thick: 1.0, speed: 0.5, bend: 1.0, glow: 1.0, ...vec3("colA", [0.3, 0.95, 0.72]), ...vec3("colB", [0.5, 0.3, 0.95]), ...vec3("colC", SAND.coral), ...vec3("colBg", [0.012, 0.014, 0.04]) },
     notes: {
       audio: "spectrum: each light blob behind the glass is one band, it grows and brightens with it. level: the whole room glows brighter. bass: the tubes swell and move on. beat: a soft glint runs along every second tube.",
       shader: `Open Fragment Code: backdrop() is the room (six blobs, bokeh dots); tube() gives a tube's distance d, radius and the direction across it;
         main() draws the tubes far to near: s = d / radius, the lens (backdrop() looked up on the far side of the centre line, twice: red and blue bend differently),
         backTubes() (the tubes behind, bent the same way), then Fresnel, the dark inner rim line, the highlight (spec), the rim light and the glint.
-        cables (how many), thick, speed, bend (how strongly the glass bends), glow (how bright the room is) and the colours colA, colB, colC, bg are SEL controls.`,
+        cables (how many), thick, speed, bend (how strongly the glass bends), glow (how bright the room is) and the colours colA, colB, colC, colBg are SEL controls.`,
     },
     still: 60,
   },
@@ -292,7 +292,7 @@ export const LOOKS: Look[] = [
       Each rib is a small lens and shows its own squeezed, flipped slice of what lies behind, so the picture turns into stripes with shading and thin bright lines.
       The blobs follow the spectrum (each one band) and the level; the bass bends the ribs harder, a beat sends a soft wave across them. In silence the colours flow slowly.`,
     frag: FLUTED_FRAG,
-    values: { ribs: 40, bend: 1.0, speed: 0.6, blur: 1.2, ...vec3("colA", NEOS.cyan), ...vec3("colB", [0.1, 0.6, 0.65]), ...vec3("colC", [0.55, 0.9, 0.7]), ...vec3("bg", [0.01, 0.02, 0.05]) },
+    values: { ribs: 40, bend: 1.0, speed: 0.6, blur: 1.2, ...vec3("colA", NEOS.cyan), ...vec3("colB", [0.1, 0.6, 0.65]), ...vec3("colC", [0.55, 0.9, 0.7]), ...vec3("colBg", [0.01, 0.02, 0.05]) },
     notes: {
       audio: "spectrum: each blob behind the glass is one band and brightens and grows with it. level: all brighter. bass: the ribs bend harder. beat: a soft wave runs across the ribs.",
       shader: `Open Fragment Code: scene() is the blurred background (seven gaussian blobs); main() finds the rib (fract of x * ribs) and the place across it (f),

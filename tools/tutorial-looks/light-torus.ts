@@ -10,9 +10,9 @@ UNI float speed;       // range 0 2
 UNI float lines;       // range 16 96
 UNI float glow;        // range 0 2
 UNI float fly;         // range 0 1
-UNI vec3 colA;         // color
-UNI vec3 colB;         // color
-UNI vec3 bg;           // color
+UNI vec3 colA;
+UNI vec3 colB;
+UNI vec3 colBg;
 ` + LOOK_GLSL + `
 // ---------------------------------------------------------------------------------------------------------------
 // The idea. The shape is not a solid: it is a see-through shell of light lines, like a long exposure of lights
@@ -354,7 +354,7 @@ void main()
     col += colA * 0.05 * glow * exp(-mind * 7.0) * (0.8 + lv) * (1.0 - 0.5 * e);
     col += colB * 0.05 * exp(-length(p) * 3.0) * (1.0 - e);
     col = 1.0 - exp(-col * 1.1);           // soft tone map: overlaps glow instead of clipping
-    outColor = vec4(finish(bg + col, p, 0.55), 1.0);
+    outColor = vec4(finish(colBg + col, p, 0.55), 1.0);
 }`;
 
 export const LOOKS: Look[] = [{
@@ -366,7 +366,7 @@ export const LOOKS: Look[] = [{
   frag: FRAG,
   values: {
     shape: 0, speed: 0.7, lines: 56, glow: 1, fly: 0,
-    ...vec3("colA", [0.22, 0.62, 1.0]), ...vec3("colB", [0.35, 1.0, 0.72]), ...vec3("bg", [0.004, 0.016, 0.02]),
+    ...vec3("colA", [0.22, 0.62, 1.0]), ...vec3("colB", [0.35, 1.0, 0.72]), ...vec3("colBg", [0.004, 0.016, 0.02]),
   },
   notes: {
     audio: "The level brightens every line and lengthens the highlights' tails (and gives the flying camera a little surge); the bass swells the shape and lifts the sheet's waves; each beat sends a bright band once along all long lines. The spectrum sets each long line's brightness (line number = frequency).",

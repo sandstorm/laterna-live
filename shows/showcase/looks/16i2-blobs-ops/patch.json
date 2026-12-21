@@ -132,67 +132,21 @@
    }
   },
   {
-   "objName": "Ops.Vars.VarSetNumber_v2",
+   "objName": "Ops.Math.Multiply",
    "id": "op6",
    "portsIn": [
     {
-     "name": "Value",
+     "name": "number2",
      "value": 4
     },
-    {
-     "name": "Variable",
-     "value": "gain"
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 3610,
-     "y": 1152
-    },
-    "title": "gain  range 0 20"
-   }
-  },
-  {
-   "objName": "Ops.Vars.VarGetNumber_v2",
-   "id": "op7",
-   "portsIn": [
-    {
-     "name": "Variable",
-     "value": "gain"
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 3650,
-     "y": 1262
-    }
-   }
-  },
-  {
-   "objName": "Ops.Math.Multiply",
-   "id": "op8",
-   "portsIn": [
     {
      "name": "number1",
      "links": [
       {
        "portIn": "number1",
        "portOut": "Average Volume",
-       "objIn": "op8",
+       "objIn": "op6",
        "objOut": "op5"
-      }
-     ]
-    },
-    {
-     "name": "number2",
-     "links": [
-      {
-       "portIn": "number2",
-       "portOut": "Value",
-       "objIn": "op8",
-       "objOut": "op7"
       }
      ]
     }
@@ -200,14 +154,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 3460,
+     "x": 3270,
      "y": 1372
     }
    }
   },
   {
    "objName": "Ops.Anim.Smooth",
-   "id": "op9",
+   "id": "op7",
    "portsIn": [
     {
      "name": "Separate inc/dec",
@@ -227,7 +181,7 @@
       {
        "portIn": "Update",
        "portOut": "Trigger Out",
-       "objIn": "op9",
+       "objIn": "op7",
        "objOut": "op5"
       }
      ]
@@ -238,8 +192,8 @@
       {
        "portIn": "Value",
        "portOut": "result",
-       "objIn": "op9",
-       "objOut": "op8"
+       "objIn": "op7",
+       "objOut": "op6"
       }
      ]
     }
@@ -247,14 +201,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 3365,
+     "x": 3270,
      "y": 1482
     }
    }
   },
   {
    "objName": "Ops.Vars.VarSetNumber_v2",
-   "id": "op10",
+   "id": "op8",
    "portsIn": [
     {
      "name": "Value",
@@ -276,7 +230,7 @@
   },
   {
    "objName": "Ops.Vars.VarGetNumber_v2",
-   "id": "op11",
+   "id": "op9",
    "portsIn": [
     {
      "name": "Variable",
@@ -293,7 +247,7 @@
   },
   {
    "objName": "Ops.Vars.VarSetNumber_v2",
-   "id": "op12",
+   "id": "op10",
    "portsIn": [
     {
      "name": "Value",
@@ -315,7 +269,7 @@
   },
   {
    "objName": "Ops.Vars.VarGetNumber_v2",
-   "id": "op13",
+   "id": "op11",
    "portsIn": [
     {
      "name": "Variable",
@@ -332,7 +286,7 @@
   },
   {
    "objName": "Ops.Vars.VarSetNumber_v2",
-   "id": "op14",
+   "id": "op12",
    "portsIn": [
     {
      "name": "Value",
@@ -354,7 +308,7 @@
   },
   {
    "objName": "Ops.Vars.VarGetNumber_v2",
-   "id": "op15",
+   "id": "op13",
    "portsIn": [
     {
      "name": "Variable",
@@ -371,7 +325,7 @@
   },
   {
    "objName": "Ops.Vars.VarSetNumber_v2",
-   "id": "op16",
+   "id": "op14",
    "portsIn": [
     {
      "name": "Value",
@@ -393,7 +347,7 @@
   },
   {
    "objName": "Ops.Vars.VarGetNumber_v2",
-   "id": "op17",
+   "id": "op15",
    "portsIn": [
     {
      "name": "Variable",
@@ -410,7 +364,7 @@
   },
   {
    "objName": "Ops.Math.Multiply",
-   "id": "op18",
+   "id": "op16",
    "portsIn": [
     {
      "name": "number2",
@@ -422,8 +376,8 @@
       {
        "portIn": "number1",
        "portOut": "Value",
-       "objIn": "op18",
-       "objOut": "op17"
+       "objIn": "op16",
+       "objOut": "op15"
       }
      ]
     }
@@ -438,7 +392,7 @@
   },
   {
    "objName": "Ops.Vars.VarSetNumber_v2",
-   "id": "op19",
+   "id": "op17",
    "portsIn": [
     {
      "name": "Value",
@@ -460,7 +414,7 @@
   },
   {
    "objName": "Ops.Vars.VarGetNumber_v2",
-   "id": "op20",
+   "id": "op18",
    "portsIn": [
     {
      "name": "Variable",
@@ -477,7 +431,7 @@
   },
   {
    "objName": "Ops.Math.Multiply",
-   "id": "op21",
+   "id": "op19",
    "portsIn": [
     {
      "name": "number2",
@@ -489,8 +443,8 @@
       {
        "portIn": "number1",
        "portOut": "Value",
-       "objIn": "op21",
-       "objOut": "op20"
+       "objIn": "op19",
+       "objOut": "op18"
       }
      ]
     }
@@ -505,7 +459,7 @@
   },
   {
    "objName": "Ops.Vars.VarSetNumber_v2",
-   "id": "op22",
+   "id": "op20",
    "portsIn": [
     {
      "name": "Value",
@@ -527,7 +481,7 @@
   },
   {
    "objName": "Ops.Vars.VarGetNumber_v2",
-   "id": "op23",
+   "id": "op21",
    "portsIn": [
     {
      "name": "Variable",
@@ -544,7 +498,7 @@
   },
   {
    "objName": "Ops.Math.Multiply",
-   "id": "op24",
+   "id": "op22",
    "portsIn": [
     {
      "name": "number2",
@@ -556,8 +510,8 @@
       {
        "portIn": "number1",
        "portOut": "Value",
-       "objIn": "op24",
-       "objOut": "op23"
+       "objIn": "op22",
+       "objOut": "op21"
       }
      ]
     }
@@ -572,7 +526,7 @@
   },
   {
    "objName": "Ops.Vars.VarSetNumber_v2",
-   "id": "op25",
+   "id": "op23",
    "portsIn": [
     {
      "name": "Value",
@@ -594,7 +548,7 @@
   },
   {
    "objName": "Ops.Vars.VarGetNumber_v2",
-   "id": "op26",
+   "id": "op24",
    "portsIn": [
     {
      "name": "Variable",
@@ -611,7 +565,7 @@
   },
   {
    "objName": "Ops.Vars.VarSetNumber_v2",
-   "id": "op27",
+   "id": "op25",
    "portsIn": [
     {
      "name": "Value",
@@ -633,7 +587,7 @@
   },
   {
    "objName": "Ops.Vars.VarGetNumber_v2",
-   "id": "op28",
+   "id": "op26",
    "portsIn": [
     {
      "name": "Variable",
@@ -650,7 +604,7 @@
   },
   {
    "objName": "Ops.Vars.VarSetNumber_v2",
-   "id": "op29",
+   "id": "op27",
    "portsIn": [
     {
      "name": "Value",
@@ -672,7 +626,7 @@
   },
   {
    "objName": "Ops.Vars.VarGetNumber_v2",
-   "id": "op30",
+   "id": "op28",
    "portsIn": [
     {
      "name": "Variable",
@@ -689,7 +643,7 @@
   },
   {
    "objName": "Ops.Gl.ImageCompose.ImageCompose_v4",
-   "id": "op31",
+   "id": "op29",
    "portsIn": [
     {
      "name": "Size",
@@ -709,7 +663,7 @@
       {
        "portIn": "Render",
        "portOut": "trigger 1",
-       "objIn": "op31",
+       "objIn": "op29",
        "objOut": "op3"
       }
      ]
@@ -725,7 +679,7 @@
   },
   {
    "objName": "Ops.Gl.ImageCompose.Gradient_v2",
-   "id": "op32",
+   "id": "op30",
    "portsIn": [
     {
      "name": "Type",
@@ -749,8 +703,8 @@
       {
        "portIn": "r",
        "portOut": "result",
-       "objIn": "op32",
-       "objOut": "op18"
+       "objIn": "op30",
+       "objOut": "op16"
       }
      ]
     },
@@ -760,8 +714,8 @@
       {
        "portIn": "g",
        "portOut": "result",
-       "objIn": "op32",
-       "objOut": "op21"
+       "objIn": "op30",
+       "objOut": "op19"
       }
      ]
     },
@@ -771,8 +725,8 @@
       {
        "portIn": "b",
        "portOut": "result",
-       "objIn": "op32",
-       "objOut": "op24"
+       "objIn": "op30",
+       "objOut": "op22"
       }
      ]
     },
@@ -782,8 +736,8 @@
       {
        "portIn": "r2",
        "portOut": "result",
-       "objIn": "op32",
-       "objOut": "op33"
+       "objIn": "op30",
+       "objOut": "op31"
       }
      ]
     },
@@ -793,8 +747,8 @@
       {
        "portIn": "g2",
        "portOut": "result",
-       "objIn": "op32",
-       "objOut": "op34"
+       "objIn": "op30",
+       "objOut": "op32"
       }
      ]
     },
@@ -804,8 +758,8 @@
       {
        "portIn": "b2",
        "portOut": "result",
-       "objIn": "op32",
-       "objOut": "op35"
+       "objIn": "op30",
+       "objOut": "op33"
       }
      ]
     },
@@ -815,8 +769,8 @@
       {
        "portIn": "r3",
        "portOut": "Value",
-       "objIn": "op32",
-       "objOut": "op26"
+       "objIn": "op30",
+       "objOut": "op24"
       }
      ]
     },
@@ -826,8 +780,8 @@
       {
        "portIn": "g3",
        "portOut": "Value",
-       "objIn": "op32",
-       "objOut": "op28"
+       "objIn": "op30",
+       "objOut": "op26"
       }
      ]
     },
@@ -837,8 +791,8 @@
       {
        "portIn": "b3",
        "portOut": "Value",
-       "objIn": "op32",
-       "objOut": "op30"
+       "objIn": "op30",
+       "objOut": "op28"
       }
      ]
     },
@@ -848,8 +802,8 @@
       {
        "portIn": "Render",
        "portOut": "Next",
-       "objIn": "op32",
-       "objOut": "op31"
+       "objIn": "op30",
+       "objOut": "op29"
       }
      ]
     }
@@ -859,6 +813,62 @@
     "translate": {
      "x": 3810,
      "y": 2150
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.Multiply",
+   "id": "op31",
+   "portsIn": [
+    {
+     "name": "number2",
+     "value": 0.25
+    },
+    {
+     "name": "number1",
+     "links": [
+      {
+       "portIn": "number1",
+       "portOut": "result",
+       "objIn": "op31",
+       "objOut": "op16"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 3650,
+     "y": 2040
+    }
+   }
+  },
+  {
+   "objName": "Ops.Math.Multiply",
+   "id": "op32",
+   "portsIn": [
+    {
+     "name": "number2",
+     "value": 0.25
+    },
+    {
+     "name": "number1",
+     "links": [
+      {
+       "portIn": "number1",
+       "portOut": "result",
+       "objIn": "op32",
+       "objOut": "op19"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 3990,
+     "y": 2040
     }
    }
   },
@@ -877,63 +887,7 @@
        "portIn": "number1",
        "portOut": "result",
        "objIn": "op33",
-       "objOut": "op18"
-      }
-     ]
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 3650,
-     "y": 2040
-    }
-   }
-  },
-  {
-   "objName": "Ops.Math.Multiply",
-   "id": "op34",
-   "portsIn": [
-    {
-     "name": "number2",
-     "value": 0.25
-    },
-    {
-     "name": "number1",
-     "links": [
-      {
-       "portIn": "number1",
-       "portOut": "result",
-       "objIn": "op34",
-       "objOut": "op21"
-      }
-     ]
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 3990,
-     "y": 2040
-    }
-   }
-  },
-  {
-   "objName": "Ops.Math.Multiply",
-   "id": "op35",
-   "portsIn": [
-    {
-     "name": "number2",
-     "value": 0.25
-    },
-    {
-     "name": "number1",
-     "links": [
-      {
-       "portIn": "number1",
-       "portOut": "result",
-       "objIn": "op35",
-       "objOut": "op24"
+       "objOut": "op22"
       }
      ]
     }
@@ -948,7 +902,7 @@
   },
   {
    "objName": "Ops.Gl.ImageCompose.CircleTexture_v4",
-   "id": "op36",
+   "id": "op34",
    "portsIn": [
     {
      "name": "Size",
@@ -1000,8 +954,8 @@
       {
        "portIn": "Render",
        "portOut": "Next",
-       "objIn": "op36",
-       "objOut": "op32"
+       "objIn": "op34",
+       "objOut": "op30"
       }
      ]
     }
@@ -1016,7 +970,7 @@
   },
   {
    "objName": "Ops.Gl.RenderToTexture_v3",
-   "id": "op37",
+   "id": "op35",
    "portsIn": [
     {
      "name": "MSAA",
@@ -1028,7 +982,7 @@
       {
        "portIn": "render",
        "portOut": "trigger 2",
-       "objIn": "op37",
+       "objIn": "op35",
        "objOut": "op3"
       }
      ]
@@ -1044,7 +998,7 @@
   },
   {
    "objName": "Ops.Gl.Perspective",
-   "id": "op38",
+   "id": "op36",
    "portsIn": [
     {
      "name": "fov y",
@@ -1064,8 +1018,8 @@
       {
        "portIn": "render",
        "portOut": "trigger",
-       "objIn": "op38",
-       "objOut": "op37"
+       "objIn": "op36",
+       "objOut": "op35"
       }
      ]
     }
@@ -1080,7 +1034,7 @@
   },
   {
    "objName": "Ops.Anim.Timer_v2",
-   "id": "op39",
+   "id": "op37",
    "portsIn": [],
    "portsOut": [],
    "uiAttribs": {
@@ -1092,7 +1046,7 @@
   },
   {
    "objName": "Ops.Math.Multiply",
-   "id": "op40",
+   "id": "op38",
    "portsIn": [
     {
      "name": "number1",
@@ -1100,8 +1054,8 @@
       {
        "portIn": "number1",
        "portOut": "Time",
-       "objIn": "op40",
-       "objOut": "op39"
+       "objIn": "op38",
+       "objOut": "op37"
       }
      ]
     },
@@ -1111,8 +1065,8 @@
       {
        "portIn": "number2",
        "portOut": "Value",
-       "objIn": "op40",
-       "objOut": "op13"
+       "objIn": "op38",
+       "objOut": "op11"
       }
      ]
     }
@@ -1127,7 +1081,7 @@
   },
   {
    "objName": "Ops.Graphics.Transform",
-   "id": "op41",
+   "id": "op39",
    "portsIn": [
     {
      "name": "render",
@@ -1135,8 +1089,8 @@
       {
        "portIn": "render",
        "portOut": "trigger",
-       "objIn": "op41",
-       "objOut": "op38"
+       "objIn": "op39",
+       "objOut": "op36"
       }
      ]
     },
@@ -1146,8 +1100,8 @@
       {
        "portIn": "rotY",
        "portOut": "result",
-       "objIn": "op41",
-       "objOut": "op42"
+       "objIn": "op39",
+       "objOut": "op40"
       }
      ]
     }
@@ -1162,7 +1116,7 @@
   },
   {
    "objName": "Ops.Math.Multiply",
-   "id": "op42",
+   "id": "op40",
    "portsIn": [
     {
      "name": "number2",
@@ -1174,8 +1128,8 @@
       {
        "portIn": "number1",
        "portOut": "result",
-       "objIn": "op42",
-       "objOut": "op40"
+       "objIn": "op40",
+       "objOut": "op38"
       }
      ]
     }
@@ -1190,7 +1144,7 @@
   },
   {
    "objName": "Ops.Gl.ImageCompose.ImageCompose_v4",
-   "id": "op43",
+   "id": "op41",
    "portsIn": [
     {
      "name": "Size",
@@ -1210,7 +1164,7 @@
       {
        "portIn": "Render",
        "portOut": "trigger 0",
-       "objIn": "op43",
+       "objIn": "op41",
        "objOut": "op3"
       }
      ]
@@ -1226,7 +1180,7 @@
   },
   {
    "objName": "Ops.Gl.ImageCompose.Color_v2",
-   "id": "op44",
+   "id": "op42",
    "portsIn": [
     {
      "name": "r",
@@ -1254,8 +1208,8 @@
       {
        "portIn": "render",
        "portOut": "Next",
-       "objIn": "op44",
-       "objOut": "op43"
+       "objIn": "op42",
+       "objOut": "op41"
       }
      ]
     }
@@ -1270,7 +1224,7 @@
   },
   {
    "objName": "Ops.Gl.Shader.MatCapMaterial_v3",
-   "id": "op45",
+   "id": "op43",
    "portsIn": [
     {
      "name": "Normal Map Intensity",
@@ -1282,8 +1236,8 @@
       {
        "portIn": "Normal",
        "portOut": "texture_out",
-       "objIn": "op45",
-       "objOut": "op43"
+       "objIn": "op43",
+       "objOut": "op41"
       }
      ]
     },
@@ -1293,8 +1247,8 @@
       {
        "portIn": "Render",
        "portOut": "trigger",
-       "objIn": "op45",
-       "objOut": "op41"
+       "objIn": "op43",
+       "objOut": "op39"
       }
      ]
     },
@@ -1304,8 +1258,8 @@
       {
        "portIn": "MatCap",
        "portOut": "texture_out",
-       "objIn": "op45",
-       "objOut": "op31"
+       "objIn": "op43",
+       "objOut": "op29"
       }
      ]
     }
@@ -1320,7 +1274,7 @@
   },
   {
    "objName": "Ops.Gl.ShaderEffects.PerlinAreaDeform_v4",
-   "id": "op46",
+   "id": "op44",
    "portsIn": [
     {
      "name": "Scale",
@@ -1337,8 +1291,8 @@
       {
        "portIn": "Strength",
        "portOut": "result",
-       "objIn": "op46",
-       "objOut": "op48"
+       "objIn": "op44",
+       "objOut": "op46"
       }
      ]
     },
@@ -1356,8 +1310,8 @@
       {
        "portIn": "render",
        "portOut": "Next",
-       "objIn": "op46",
-       "objOut": "op45"
+       "objIn": "op44",
+       "objOut": "op43"
       }
      ]
     },
@@ -1367,8 +1321,8 @@
       {
        "portIn": "Scroll Z",
        "portOut": "result",
-       "objIn": "op46",
-       "objOut": "op40"
+       "objIn": "op44",
+       "objOut": "op38"
       }
      ]
     }
@@ -1383,7 +1337,7 @@
   },
   {
    "objName": "Ops.Graphics.Meshes.Sphere_v3",
-   "id": "op47",
+   "id": "op45",
    "portsIn": [
     {
      "name": "radius",
@@ -1392,8 +1346,8 @@
       {
        "portIn": "radius",
        "portOut": "Value",
-       "objIn": "op47",
-       "objOut": "op11"
+       "objIn": "op45",
+       "objOut": "op9"
       }
      ]
     },
@@ -1411,8 +1365,8 @@
       {
        "portIn": "render",
        "portOut": "trigger",
-       "objIn": "op47",
-       "objOut": "op46"
+       "objIn": "op45",
+       "objOut": "op44"
       }
      ]
     }
@@ -1427,7 +1381,7 @@
   },
   {
    "objName": "Ops.Math.MapRange",
-   "id": "op48",
+   "id": "op46",
    "portsIn": [
     {
      "name": "old min",
@@ -1443,8 +1397,8 @@
       {
        "portIn": "value",
        "portOut": "Result",
-       "objIn": "op48",
-       "objOut": "op9"
+       "objIn": "op46",
+       "objOut": "op7"
       }
      ]
     },
@@ -1454,8 +1408,8 @@
       {
        "portIn": "new min",
        "portOut": "result",
-       "objIn": "op48",
-       "objOut": "op49"
+       "objIn": "op46",
+       "objOut": "op47"
       }
      ]
     },
@@ -1465,8 +1419,8 @@
       {
        "portIn": "new max",
        "portOut": "result",
-       "objIn": "op48",
-       "objOut": "op50"
+       "objIn": "op46",
+       "objOut": "op48"
       }
      ]
     }
@@ -1481,7 +1435,7 @@
   },
   {
    "objName": "Ops.Math.Multiply",
-   "id": "op49",
+   "id": "op47",
    "portsIn": [
     {
      "name": "number2",
@@ -1493,8 +1447,8 @@
       {
        "portIn": "number1",
        "portOut": "Value",
-       "objIn": "op49",
-       "objOut": "op15"
+       "objIn": "op47",
+       "objOut": "op13"
       }
      ]
     }
@@ -1509,7 +1463,7 @@
   },
   {
    "objName": "Ops.Math.Multiply",
-   "id": "op50",
+   "id": "op48",
    "portsIn": [
     {
      "name": "number2",
@@ -1521,8 +1475,8 @@
       {
        "portIn": "number1",
        "portOut": "Value",
-       "objIn": "op50",
-       "objOut": "op15"
+       "objIn": "op48",
+       "objOut": "op13"
       }
      ]
     }
@@ -1537,7 +1491,7 @@
   },
   {
    "objName": "Ops.Gl.ImageCompose.ImageCompose_v4",
-   "id": "op51",
+   "id": "op49",
    "portsIn": [
     {
      "name": "Size",
@@ -1557,8 +1511,8 @@
       {
        "portIn": "Base Texture",
        "portOut": "texture",
-       "objIn": "op51",
-       "objOut": "op37"
+       "objIn": "op49",
+       "objOut": "op35"
       }
      ]
     },
@@ -1568,7 +1522,7 @@
       {
        "portIn": "Render",
        "portOut": "trigger 3",
-       "objIn": "op51",
+       "objIn": "op49",
        "objOut": "op3"
       }
      ]
@@ -1584,7 +1538,7 @@
   },
   {
    "objName": "Ops.Gl.ImageCompose.Blur",
-   "id": "op52",
+   "id": "op50",
    "portsIn": [
     {
      "name": "amount",
@@ -1596,8 +1550,8 @@
       {
        "portIn": "render",
        "portOut": "Next",
-       "objIn": "op52",
-       "objOut": "op51"
+       "objIn": "op50",
+       "objOut": "op49"
       }
      ]
     }
@@ -1612,7 +1566,7 @@
   },
   {
    "objName": "Ops.Gl.ImageCompose.Math.RgbMath",
-   "id": "op53",
+   "id": "op51",
    "portsIn": [
     {
      "name": "Operation",
@@ -1636,8 +1590,8 @@
       {
        "portIn": "Render",
        "portOut": "trigger",
-       "objIn": "op53",
-       "objOut": "op52"
+       "objIn": "op51",
+       "objOut": "op50"
       }
      ]
     }
@@ -1652,7 +1606,7 @@
   },
   {
    "objName": "Ops.Gl.ImageCompose.ImageCompose_v4",
-   "id": "op54",
+   "id": "op52",
    "portsIn": [
     {
      "name": "Base Texture",
@@ -1660,8 +1614,8 @@
       {
        "portIn": "Base Texture",
        "portOut": "texture",
-       "objIn": "op54",
-       "objOut": "op37"
+       "objIn": "op52",
+       "objOut": "op35"
       }
      ]
     },
@@ -1671,7 +1625,7 @@
       {
        "portIn": "Render",
        "portOut": "trigger 4",
-       "objIn": "op54",
+       "objIn": "op52",
        "objOut": "op3"
       }
      ]
@@ -1687,7 +1641,7 @@
   },
   {
    "objName": "Ops.Gl.ImageCompose.DrawImage_v3",
-   "id": "op55",
+   "id": "op53",
    "portsIn": [
     {
      "name": "amount",
@@ -1703,8 +1657,8 @@
       {
        "portIn": "render",
        "portOut": "Next",
-       "objIn": "op55",
-       "objOut": "op54"
+       "objIn": "op53",
+       "objOut": "op52"
       }
      ]
     },
@@ -1714,8 +1668,8 @@
       {
        "portIn": "Image",
        "portOut": "texture_out",
-       "objIn": "op55",
-       "objOut": "op51"
+       "objIn": "op53",
+       "objOut": "op49"
       }
      ]
     }
@@ -1730,7 +1684,7 @@
   },
   {
    "objName": "Ops.Gl.ImageCompose.Color_v2",
-   "id": "op56",
+   "id": "op54",
    "portsIn": [
     {
      "name": "Amount",
@@ -1746,8 +1700,8 @@
       {
        "portIn": "r",
        "portOut": "Value",
-       "objIn": "op56",
-       "objOut": "op58"
+       "objIn": "op54",
+       "objOut": "op56"
       }
      ]
     },
@@ -1757,8 +1711,8 @@
       {
        "portIn": "g",
        "portOut": "Value",
-       "objIn": "op56",
-       "objOut": "op60"
+       "objIn": "op54",
+       "objOut": "op58"
       }
      ]
     },
@@ -1768,8 +1722,8 @@
       {
        "portIn": "b",
        "portOut": "Value",
-       "objIn": "op56",
-       "objOut": "op62"
+       "objIn": "op54",
+       "objOut": "op60"
       }
      ]
     },
@@ -1779,8 +1733,8 @@
       {
        "portIn": "render",
        "portOut": "trigger",
-       "objIn": "op56",
-       "objOut": "op55"
+       "objIn": "op54",
+       "objOut": "op53"
       }
      ]
     }
@@ -1795,7 +1749,7 @@
   },
   {
    "objName": "Ops.Vars.VarSetNumber_v2",
-   "id": "op57",
+   "id": "op55",
    "portsIn": [
     {
      "name": "Value",
@@ -1803,7 +1757,7 @@
     },
     {
      "name": "Variable",
-     "value": "bg R"
+     "value": "colBg R"
     }
    ],
    "portsOut": [],
@@ -1812,16 +1766,16 @@
      "x": 7490,
      "y": 1884
     },
-    "title": "bg R  range 0 1"
+    "title": "colBg R  range 0 1"
    }
   },
   {
    "objName": "Ops.Vars.VarGetNumber_v2",
-   "id": "op58",
+   "id": "op56",
    "portsIn": [
     {
      "name": "Variable",
-     "value": "bg R"
+     "value": "colBg R"
     }
    ],
    "portsOut": [],
@@ -1834,7 +1788,7 @@
   },
   {
    "objName": "Ops.Vars.VarSetNumber_v2",
-   "id": "op59",
+   "id": "op57",
    "portsIn": [
     {
      "name": "Value",
@@ -1842,7 +1796,7 @@
     },
     {
      "name": "Variable",
-     "value": "bg G"
+     "value": "colBg G"
     }
    ],
    "portsOut": [],
@@ -1851,16 +1805,16 @@
      "x": 7830,
      "y": 1884
     },
-    "title": "bg G  range 0 1"
+    "title": "colBg G  range 0 1"
    }
   },
   {
    "objName": "Ops.Vars.VarGetNumber_v2",
-   "id": "op60",
+   "id": "op58",
    "portsIn": [
     {
      "name": "Variable",
-     "value": "bg G"
+     "value": "colBg G"
     }
    ],
    "portsOut": [],
@@ -1873,7 +1827,7 @@
   },
   {
    "objName": "Ops.Vars.VarSetNumber_v2",
-   "id": "op61",
+   "id": "op59",
    "portsIn": [
     {
      "name": "Value",
@@ -1881,7 +1835,7 @@
     },
     {
      "name": "Variable",
-     "value": "bg B"
+     "value": "colBg B"
     }
    ],
    "portsOut": [],
@@ -1890,16 +1844,16 @@
      "x": 8170,
      "y": 1884
     },
-    "title": "bg B  range 0 1"
+    "title": "colBg B  range 0 1"
    }
   },
   {
    "objName": "Ops.Vars.VarGetNumber_v2",
-   "id": "op62",
+   "id": "op60",
    "portsIn": [
     {
      "name": "Variable",
-     "value": "bg B"
+     "value": "colBg B"
     }
    ],
    "portsOut": [],
@@ -1912,7 +1866,7 @@
   },
   {
    "objName": "Ops.Gl.ImageCompose.Vignette_v3",
-   "id": "op63",
+   "id": "op61",
    "portsIn": [
     {
      "name": "Radius",
@@ -1936,8 +1890,8 @@
       {
        "portIn": "Render",
        "portOut": "trigger",
-       "objIn": "op63",
-       "objOut": "op56"
+       "objIn": "op61",
+       "objOut": "op54"
       }
      ]
     }
@@ -1952,7 +1906,7 @@
   },
   {
    "objName": "Ops.Gl.ImageCompose.Noise.Grain",
-   "id": "op64",
+   "id": "op62",
    "portsIn": [
     {
      "name": "Amount",
@@ -1972,8 +1926,8 @@
       {
        "portIn": "Render",
        "portOut": "Trigger",
-       "objIn": "op64",
-       "objOut": "op63"
+       "objIn": "op62",
+       "objOut": "op61"
       }
      ]
     }
@@ -1988,7 +1942,7 @@
   },
   {
    "objName": "Ops.Gl.Meshes.FullscreenRectangle_v2",
-   "id": "op65",
+   "id": "op63",
    "portsIn": [
     {
      "name": "render",
@@ -1996,7 +1950,7 @@
       {
        "portIn": "render",
        "portOut": "trigger 5",
-       "objIn": "op65",
+       "objIn": "op63",
        "objOut": "op3"
       }
      ]
@@ -2007,8 +1961,8 @@
       {
        "portIn": "Texture",
        "portOut": "texture_out",
-       "objIn": "op65",
-       "objOut": "op54"
+       "objIn": "op63",
+       "objOut": "op52"
       }
      ]
     }
@@ -2023,7 +1977,7 @@
   },
   {
    "objName": "Ops.Ui.Comment_v2",
-   "id": "op66",
+   "id": "op64",
    "portsIn": [
     {
      "name": "title",
@@ -2044,7 +1998,7 @@
   },
   {
    "objName": "Ops.Ui.Area",
-   "id": "op67",
+   "id": "op65",
    "portsIn": [
     {
      "name": "Title",
@@ -2069,7 +2023,7 @@
   },
   {
    "objName": "Ops.Ui.Comment_v2",
-   "id": "op68",
+   "id": "op66",
    "portsIn": [
     {
      "name": "title",
@@ -2090,7 +2044,7 @@
   },
   {
    "objName": "Ops.Ui.Area",
-   "id": "op69",
+   "id": "op67",
    "portsIn": [
     {
      "name": "Title",
@@ -2107,7 +2061,7 @@
     "comment_title": " ",
     "title": "",
     "area": {
-     "w": 780,
+     "w": 618.5,
      "h": 606,
      "id": "area1"
     }
@@ -2115,7 +2069,7 @@
   },
   {
    "objName": "Ops.Ui.Comment_v2",
-   "id": "op70",
+   "id": "op68",
    "portsIn": [
     {
      "name": "title",
@@ -2136,7 +2090,7 @@
   },
   {
    "objName": "Ops.Ui.Area",
-   "id": "op71",
+   "id": "op69",
    "portsIn": [
     {
      "name": "Title",
@@ -2161,7 +2115,7 @@
   },
   {
    "objName": "Ops.Ui.Comment_v2",
-   "id": "op72",
+   "id": "op70",
    "portsIn": [
     {
      "name": "title",
@@ -2182,7 +2136,7 @@
   },
   {
    "objName": "Ops.Ui.Area",
-   "id": "op73",
+   "id": "op71",
    "portsIn": [
     {
      "name": "Title",
@@ -2207,7 +2161,7 @@
   },
   {
    "objName": "Ops.Ui.Comment_v2",
-   "id": "op74",
+   "id": "op72",
    "portsIn": [
     {
      "name": "title",
@@ -2228,7 +2182,7 @@
   },
   {
    "objName": "Ops.Ui.Area",
-   "id": "op75",
+   "id": "op73",
    "portsIn": [
     {
      "name": "Title",
@@ -2253,7 +2207,7 @@
   },
   {
    "objName": "Ops.Ui.Comment_v2",
-   "id": "op76",
+   "id": "op74",
    "portsIn": [
     {
      "name": "title",
@@ -2274,7 +2228,7 @@
   },
   {
    "objName": "Ops.Ui.Area",
-   "id": "op77",
+   "id": "op75",
    "portsIn": [
     {
      "name": "Title",

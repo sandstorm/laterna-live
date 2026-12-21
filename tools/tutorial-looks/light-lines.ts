@@ -11,10 +11,10 @@ UNI float speed;  // range 0 2
 UNI float angle;  // range 0 1.2
 UNI float build;  // range 0 1
 UNI float glow;   // range 0 2
-UNI vec3 colA;    // color
-UNI vec3 colB;    // color
-UNI vec3 colC;    // color
-UNI vec3 bg;      // color
+UNI vec3 colA;
+UNI vec3 colB;
+UNI vec3 colC;
+UNI vec3 colBg;
 ` + LOOK_GLSL + `
 // ---------------------------------------------------------------------------------------------------------------
 // The idea. Every line follows the same rule: y = (its number / lines) x halfWidth(x). halfWidth is small at a
@@ -176,10 +176,10 @@ void main()
 
     // the room: a faint coloured haze along the horizon, so the far end is never a hole
     float hz = exp(-abs(q.y) * 7.0) * smoothstep(-0.3, 0.6, r.x / length(r)) * angle;
-    col += mix(bg * 6.0, colB, 0.25) * hz * 0.12;
+    col += mix(colBg * 6.0, colB, 0.25) * hz * 0.12;
 
     col = 1.0 - exp(-col * 1.2);                                 // soft tone map: the bands glow instead of clipping
-    col = bg + col;
+    col = colBg + col;
     col += (hash(tc * 1213.0 + fract(time * 7.0)) - 0.5) * 0.025; // a little extra fine grain
     outColor = vec4(finish(col, p, 0.5), 1.0);
 }`;
@@ -191,7 +191,7 @@ export const LOOKS: Look[] = [{
     Mostly green, with cyan, deep blue, yellow and orange-red lines. The music builds it up: in loud passages lines grow out of the waists one after another, more layers fade in, the bundle widens and the light runs faster; in quiet passages it slowly falls back to a few calm lines.
     The kick squeezes the waists, every beat sends a pulse out along the lines and shoots a new line out, and loud passages push the camera forward.`,
   frag: FRAG,
-  values: { lines: 80, pinch: 0.035, spread: 0.85, speed: 0.6, angle: 0.75, build: 0, glow: 1, ...vec3("colA", [0.25, 0.95, 0.35]), ...vec3("colB", [0.1, 0.25, 1.0]), ...vec3("colC", [1.0, 0.82, 0.25]), ...vec3("bg", [0.006, 0.02, 0.012]) },
+  values: { lines: 80, pinch: 0.035, spread: 0.85, speed: 0.6, angle: 0.75, build: 0, glow: 1, ...vec3("colA", [0.25, 0.95, 0.35]), ...vec3("colB", [0.1, 0.25, 1.0]), ...vec3("colC", [1.0, 0.82, 0.25]), ...vec3("colBg", [0.006, 0.02, 0.012]) },
   notes: {
     audio: "The energy (the level over a few seconds) builds the picture up (lines grow out of the waists, up to four layers, wider, faster, brighter) and lets it fall back slowly when it gets quiet; rising level also pushes the camera forward. The bass squeezes the waists, the beat sends a pulse out along half the lines, shoots a not yet built line out and flashes the waist bands. Each line has its own band of the spectrum (middle lines low, outer lines high): it pushes the line outwards and brightens it.",
     shader: `Open Fragment Code. main() sets the build B (energy, at least build), makes the camera ray and hits four planes of lines (hitPlane); layer() draws the lines on one plane: it turns the hit point's height into a line number (o), measures the distance to the nearest lines and decides how far each line has grown (reach). lineColour() gives each line its colour.

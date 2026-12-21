@@ -8,7 +8,7 @@
 //   1: RenderToTexture_v3 -> CustomShader_v2 (the scene) -> FullscreenRectangle_v2
 //   2: CustomShader_v2 "post" (the texture, kaleidoscope + mirror) -> FullscreenRectangle_v2
 // Timer_v2 gives the time (seconds), CanvasInfo the resolution. What the openrndr show changed live is a port on a
-// shader op: bpm (time runs in beats, like openrndr's BeatClock phase); for the tixy scenes color1, color2, param1
+// shader op: bpm (time runs in beats, like openrndr's BeatClock phase); for the tixy scenes colA, colB, param1
 // (the "CUSTOM Value" fader) and the audio sensitivities; on "post" segments (kaleidoscope, 0 = off) and mirror.
 //
 // - tixy: tools/tixy-scenes.ts (after the formulas of Main.kt shaderScript()). shade1 is the level of the spectrum around

@@ -223,30 +223,30 @@
    "portsIn": [
     {
      "name": "Fragment Code",
-     "value": "IN vec2 texCoord;\nUNI float time;\nUNI float resX;\nUNI float resY;\nUNI sampler2D nameTex;\nUNI float nameAspect;\nUNI sampler2D roleTex;\nUNI float roleAspect;\n{{MODULES_HEAD}}\n\n// TextTexture's texture is the line box: its height is the font size plus padding; texts are drawn by that height\nfloat textA(sampler2D t, float aspect, vec2 P, vec2 origin, float h)\n{\n    vec2 uv = (P - origin) / vec2(h * max(aspect, 1e-3), h);\n    if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) return 0.0;\n    return texture(t, uv).a;\n}\nfloat textW(float aspect, float h) { return h * aspect; }\n// 0..1 from t0 over d seconds, eased out\nfloat ease(float t0, float d) { float x = clamp((time - t0) / d, 0.0, 1.0); return 1.0 - pow(1.0 - x, 3.0); }\nfloat box(vec2 P, vec2 lo, vec2 hi) { return step(lo.x, P.x) * step(lo.y, P.y) * step(P.x, hi.x) * step(P.y, hi.y); }\n// premultiplied \"over\": colour c with coverage a over pm\nvec4 over(vec4 pm, vec3 c, float a) { return vec4(c * a, a) + pm * (1.0 - a); }\nUNI vec3 accent; // color\nUNI vec3 ink; // color\n\nvoid main()\n{\n    float u = resY / 1080.0;\n    vec2 P = vec2(texCoord.x, 1.0 - texCoord.y) * vec2(resX, resY) / u;\n    float W = resX / u;\n    vec4 pm = vec4(0.0);\n\n    float x0 = 140.0, nameH = 70.0, roleH = 44.0, pad = 26.0;\n    float nw = textW(nameAspect, nameH) + 2.0 * pad, rw = textW(roleAspect, roleH) + 2.0 * pad;\n    float a = ease(0.0, 0.45), b = ease(0.2, 0.45);\n    vec2 nlo = vec2(x0, 170.0), nhi = vec2(x0 + nw * a, 170.0 + 80.0);\n    vec2 rlo = vec2(x0, 118.0), rhi = vec2(x0 + rw * b, 118.0 + 52.0);\n    pm = over(pm, vec3(1.0), box(P, nlo, nhi));\n    pm = over(pm, ink, box(P, nlo, nhi) * textA(nameTex, nameAspect, P, vec2(x0 + pad, 170.0 + 6.0), nameH));\n    pm = over(pm, accent, box(P, rlo, rhi));\n    pm = over(pm, vec3(1.0), box(P, rlo, rhi) * textA(roleTex, roleAspect, P, vec2(x0 + pad, 118.0 + 4.0), roleH));\n    vec4 col = vec4(pm.a > 0.0 ? pm.rgb / pm.a : vec3(0.0), pm.a);\n    {{MODULE_COLOR}}\n    outColor = col;\n}\n"
+     "value": "IN vec2 texCoord;\nUNI float time;\nUNI float resX;\nUNI float resY;\nUNI sampler2D nameTex;\nUNI float nameAspect;\nUNI sampler2D roleTex;\nUNI float roleAspect;\n{{MODULES_HEAD}}\n\n// TextTexture's texture is the line box: its height is the font size plus padding; texts are drawn by that height\nfloat textA(sampler2D t, float aspect, vec2 P, vec2 origin, float h)\n{\n    vec2 uv = (P - origin) / vec2(h * max(aspect, 1e-3), h);\n    if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) return 0.0;\n    return texture(t, uv).a;\n}\nfloat textW(float aspect, float h) { return h * aspect; }\n// 0..1 from t0 over d seconds, eased out\nfloat ease(float t0, float d) { float x = clamp((time - t0) / d, 0.0, 1.0); return 1.0 - pow(1.0 - x, 3.0); }\nfloat box(vec2 P, vec2 lo, vec2 hi) { return step(lo.x, P.x) * step(lo.y, P.y) * step(P.x, hi.x) * step(P.y, hi.y); }\n// premultiplied \"over\": colour c with coverage a over pm\nvec4 over(vec4 pm, vec3 c, float a) { return vec4(c * a, a) + pm * (1.0 - a); }\nUNI vec3 colA;\nUNI vec3 colB;\n\nvoid main()\n{\n    float u = resY / 1080.0;\n    vec2 P = vec2(texCoord.x, 1.0 - texCoord.y) * vec2(resX, resY) / u;\n    float W = resX / u;\n    vec4 pm = vec4(0.0);\n\n    float x0 = 140.0, nameH = 70.0, roleH = 44.0, pad = 26.0;\n    float nw = textW(nameAspect, nameH) + 2.0 * pad, rw = textW(roleAspect, roleH) + 2.0 * pad;\n    float a = ease(0.0, 0.45), b = ease(0.2, 0.45);\n    vec2 nlo = vec2(x0, 170.0), nhi = vec2(x0 + nw * a, 170.0 + 80.0);\n    vec2 rlo = vec2(x0, 118.0), rhi = vec2(x0 + rw * b, 118.0 + 52.0);\n    pm = over(pm, vec3(1.0), box(P, nlo, nhi));\n    pm = over(pm, colB, box(P, nlo, nhi) * textA(nameTex, nameAspect, P, vec2(x0 + pad, 170.0 + 6.0), nameH));\n    pm = over(pm, colA, box(P, rlo, rhi));\n    pm = over(pm, vec3(1.0), box(P, rlo, rhi) * textA(roleTex, roleAspect, P, vec2(x0 + pad, 118.0 + 4.0), roleH));\n    vec4 col = vec4(pm.a > 0.0 ? pm.rgb / pm.a : vec3(0.0), pm.a);\n    {{MODULE_COLOR}}\n    outColor = col;\n}\n"
     },
     {
-     "name": "accent X",
+     "name": "colA X",
      "value": 0.78
     },
     {
-     "name": "accent Y",
+     "name": "colA Y",
      "value": 0.07
     },
     {
-     "name": "accent Z",
+     "name": "colA Z",
      "value": 0.12
     },
     {
-     "name": "ink X",
+     "name": "colB X",
      "value": 0.08
     },
     {
-     "name": "ink Y",
+     "name": "colB Y",
      "value": 0.08
     },
     {
-     "name": "ink Z",
+     "name": "colB Z",
      "value": 0.1
     },
     {

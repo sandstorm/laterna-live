@@ -196,15 +196,11 @@
    "portsIn": [
     {
      "name": "Fragment Code",
-     "value": "IN vec2 texCoord;\nUNI sampler2D fft;\nUNI float bars; // range 8 96\nUNI float gain; // range 0 4\nUNI float mirror; // range 0 1\nUNI float idle; // range 0 0.3\nUNI float time; // hidden\nUNI vec3 colLow; // color\nUNI vec3 colMid; // color\nUNI vec3 colHigh; // color\nUNI vec3 bg; // color\n\nfloat level(float bar)\n{\n    // the FFT values are 0 .. 255 (a float texture): scaled here, per pixel, instead of in an array op on the CPU\n    float v = clamp(texture(fft, vec2(pow(bar, 1.6) * 0.5 + 0.002, 0.5)).r / 255.0 * gain, 0.0, 1.0);\n    // silence is not black: a low shimmer keeps the screen alive in pauses\n    return max(v, idle * (0.6 + 0.4 * sin(time * 1.3 + bar * 17.0)));\n}\n\nvoid main()\n{\n    vec2 tc = vec2(texCoord.x, 1.0 - texCoord.y);\n    float x = tc.x;\n    if (mirror > 0.5) x = abs(x * 2.0 - 1.0);\n    float bar = floor(x * bars) / bars;\n    float v = level(bar);\n    // the floor line at 30 % of the height: bars above, their reflection below\n    float floorY = 0.3;\n    bool reflected = tc.y < floorY;\n    float y = reflected ? (floorY - tc.y) * 1.6 : (tc.y - floorY) / (1.0 - floorY - 0.08);\n    // each bar is a stack of segments, like an LED meter: lit up to the level\n    float segs = 28.0;\n    float seg = floor(y * segs) / segs;\n    float inBar = step(0.18, fract(x * bars)) * step(fract(x * bars), 0.92);\n    float inSeg = step(0.22, fract(y * segs));\n    float on = step(seg, v) * inBar * inSeg;\n    // colour by height: low, mid, high\n    vec3 c = seg < 0.5 ? mix(colLow, colMid, seg * 2.0) : mix(colMid, colHigh, seg * 2.0 - 1.0);\n    // background: a dark navy gradient, brighter towards the floor, and a soft glow above loud bars\n    vec3 col = bg * (0.6 + 0.6 * exp(-abs(tc.y - floorY) * 6.0));\n    col += c * 0.18 * v * exp(-max(0.0, y - v) * 6.0) * inBar * (reflected ? 0.0 : 1.0);\n    col = mix(col, c, on * (reflected ? 0.22 * (1.0 - y) : 1.0));\n    col += vec3(0.6, 0.8, 1.0) * 0.25 * exp(-abs(tc.y - floorY) * 400.0);  // the floor line\n    outColor = vec4(col, 1.0);\n}"
+     "value": "IN vec2 texCoord;\nUNI sampler2D fft;\nUNI float bars; // range 8 96\nUNI float mirror; // range 0 1\nUNI float idle; // range 0 0.3\nUNI float time; // hidden\nUNI vec3 colA;\nUNI vec3 colB;\nUNI vec3 colC;\nUNI vec3 colBg;\n\nfloat level(float bar)\n{\n    // the FFT values are 0 .. 255 (a float texture): scaled here, per pixel, instead of in an array op on the CPU\n    float v = clamp(texture(fft, vec2(pow(bar, 1.6) * 0.5 + 0.002, 0.5)).r / 255.0 * 1.6, 0.0, 1.0);\n    // silence is not black: a low shimmer keeps the screen alive in pauses\n    return max(v, idle * (0.6 + 0.4 * sin(time * 1.3 + bar * 17.0)));\n}\n\nvoid main()\n{\n    vec2 tc = vec2(texCoord.x, 1.0 - texCoord.y);\n    float x = tc.x;\n    if (mirror > 0.5) x = abs(x * 2.0 - 1.0);\n    float bar = floor(x * bars) / bars;\n    float v = level(bar);\n    // the floor line at 30 % of the height: bars above, their reflection below\n    float floorY = 0.3;\n    bool reflected = tc.y < floorY;\n    float y = reflected ? (floorY - tc.y) * 1.6 : (tc.y - floorY) / (1.0 - floorY - 0.08);\n    // each bar is a stack of segments, like an LED meter: lit up to the level\n    float segs = 28.0;\n    float seg = floor(y * segs) / segs;\n    float inBar = step(0.18, fract(x * bars)) * step(fract(x * bars), 0.92);\n    float inSeg = step(0.22, fract(y * segs));\n    float on = step(seg, v) * inBar * inSeg;\n    // colour by height: low, mid, high\n    vec3 c = seg < 0.5 ? mix(colA, colB, seg * 2.0) : mix(colB, colC, seg * 2.0 - 1.0);\n    // background: a dark navy gradient, brighter towards the floor, and a soft glow above loud bars\n    vec3 col = colBg * (0.6 + 0.6 * exp(-abs(tc.y - floorY) * 6.0));\n    col += c * 0.18 * v * exp(-max(0.0, y - v) * 6.0) * inBar * (reflected ? 0.0 : 1.0);\n    col = mix(col, c, on * (reflected ? 0.22 * (1.0 - y) : 1.0));\n    col += vec3(0.6, 0.8, 1.0) * 0.25 * exp(-abs(tc.y - floorY) * 400.0);  // the floor line\n    outColor = vec4(col, 1.0);\n}"
     },
     {
      "name": "bars",
      "value": 48
-    },
-    {
-     "name": "gain",
-     "value": 1.6
     },
     {
      "name": "mirror",
@@ -215,51 +211,51 @@
      "value": 0.08
     },
     {
-     "name": "colLow X",
+     "name": "colA X",
      "value": 0.15
     },
     {
-     "name": "colLow Y",
+     "name": "colA Y",
      "value": 0.25
     },
     {
-     "name": "colLow Z",
+     "name": "colA Z",
      "value": 1
     },
     {
-     "name": "colMid X",
+     "name": "colB X",
      "value": 0.37254901960784315
     },
     {
-     "name": "colMid Y",
+     "name": "colB Y",
      "value": 0.796078431372549
     },
     {
-     "name": "colMid Z",
+     "name": "colB Z",
      "value": 0.9607843137254902
     },
     {
-     "name": "colHigh X",
+     "name": "colC X",
      "value": 0.9137254901960784
     },
     {
-     "name": "colHigh Y",
+     "name": "colC Y",
      "value": 0.7686274509803922
     },
     {
-     "name": "colHigh Z",
+     "name": "colC Z",
      "value": 0.25098039215686274
     },
     {
-     "name": "bg X",
+     "name": "colBg X",
      "value": 0.08235294117647059
     },
     {
-     "name": "bg Y",
+     "name": "colBg Y",
      "value": 0.07254901960784314
     },
     {
-     "name": "bg Z",
+     "name": "colBg Z",
      "value": 0.1568627450980392
     },
     {
@@ -430,7 +426,7 @@
     },
     {
      "name": "text",
-     "value": "Open it (Fragment Code): bars, gain, mirror, idle and the\ncolours are its uniforms. Edit the code in the editor; the\nswitcher reloads on save.\nEach bar is a stack of LED segments, coloured by height (low,\nmid, high); below the floor line its reflection, faint. A soft\nglow over loud bars."
+     "value": "Open it (Fragment Code): bars, mirror, idle and the colours are\nits uniforms. Edit the code in the editor; the switcher reloads\non save.\nEach bar is a stack of LED segments, coloured by height (low,\nmid, high); below the floor line its reflection, faint. A soft\nglow over loud bars."
     }
    ],
    "portsOut": [],
@@ -460,7 +456,7 @@
     "comment_title": " ",
     "title": "",
     "area": {
-     "w": 627,
+     "w": 635.5,
      "h": 626,
      "id": "area2"
     }

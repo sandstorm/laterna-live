@@ -173,7 +173,7 @@
    "portsIn": [
     {
      "name": "Fragment Code",
-     "value": "IN vec2 texCoord;\nUNI float count; // range 100 100000\nUNI float twinkle; // range 0 1\nUNI vec3 dotColor; // color\nUNI float time; // hidden\nUNI float aspect; // hidden\n\nfloat hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\n\nvoid main()\n{\n    // this pixel in scene units (y from -1.125 to 1.125), turned back by the field's angle (3 degrees a second)\n    vec2 p = (texCoord - 0.5) * vec2(aspect, 1.0) * 2.25;\n    float a = -radians(time * 3.0);\n    p = mat2(cos(a), sin(a), -sin(a), cos(a)) * p;\n    // one dot per grid cell, at a random place in it: count dots over the 4.4 x 2.4 the other versions fill\n    float perUnit = sqrt(count / (4.4 * 2.4));\n    vec2 cell = floor(p * perUnit);\n    vec2 centre = (cell + 0.2 + 0.6 * vec2(hash(cell), hash(cell + 17.0))) / perUnit;\n    float d = length(p - centre);\n    float aa = fwidth(p.y); // one pixel in scene units (fwidth(d) would jump at the cell borders)\n    float on = 1.0 - smoothstep(0.012 - aa, 0.012 + aa, d);\n    // every dot its own twinkle: per-dot animation costs nothing extra here\n    on *= 1.0 - twinkle * 0.5 * (1.0 + sin(time * 3.0 + hash(cell + 5.0) * 6.2832));\n    outColor = vec4(dotColor * on, 1.0);\n}"
+     "value": "IN vec2 texCoord;\nUNI float count; // range 100 100000\nUNI float twinkle; // range 0 1\nUNI vec3 colA;\nUNI float time; // hidden\nUNI float aspect; // hidden\n\nfloat hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\n\nvoid main()\n{\n    // this pixel in scene units (y from -1.125 to 1.125), turned back by the field's angle (3 degrees a second)\n    vec2 p = (texCoord - 0.5) * vec2(aspect, 1.0) * 2.25;\n    float a = -radians(time * 3.0);\n    p = mat2(cos(a), sin(a), -sin(a), cos(a)) * p;\n    // one dot per grid cell, at a random place in it: count dots over the 4.4 x 2.4 the other versions fill\n    float perUnit = sqrt(count / (4.4 * 2.4));\n    vec2 cell = floor(p * perUnit);\n    vec2 centre = (cell + 0.2 + 0.6 * vec2(hash(cell), hash(cell + 17.0))) / perUnit;\n    float d = length(p - centre);\n    float aa = fwidth(p.y); // one pixel in scene units (fwidth(d) would jump at the cell borders)\n    float on = 1.0 - smoothstep(0.012 - aa, 0.012 + aa, d);\n    // every dot its own twinkle: per-dot animation costs nothing extra here\n    on *= 1.0 - twinkle * 0.5 * (1.0 + sin(time * 3.0 + hash(cell + 5.0) * 6.2832));\n    outColor = vec4(colA * on, 1.0);\n}"
     },
     {
      "name": "count",
@@ -192,15 +192,15 @@
      "value": 0.5
     },
     {
-     "name": "dotColor X",
+     "name": "colA X",
      "value": 1
     },
     {
-     "name": "dotColor Y",
+     "name": "colA Y",
      "value": 0.85
     },
     {
-     "name": "dotColor Z",
+     "name": "colA Z",
      "value": 0.6
     },
     {

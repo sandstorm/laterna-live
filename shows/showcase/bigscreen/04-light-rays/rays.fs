@@ -7,9 +7,9 @@
     {"NAME": "source", "TYPE": "point2D", "DEFAULT": [0.5, 1.02], "MIN": [0.0, 0.3], "MAX": [1.0, 1.5]},
     {"NAME": "beams", "TYPE": "float", "DEFAULT": 9.0, "MIN": 3.0, "MAX": 30.0},
     {"NAME": "spread", "TYPE": "float", "DEFAULT": 0.8, "MIN": 0.1, "MAX": 1.0},
-    {"NAME": "light", "TYPE": "color", "DEFAULT": [0.55, 0.78, 1.0, 1.0]},
-    {"NAME": "light2", "LABEL": "second light", "TYPE": "color", "DEFAULT": [0.95, 0.32, 0.72, 1.0]},
-    {"NAME": "haze", "TYPE": "color", "DEFAULT": [0.07, 0.06, 0.19, 1.0]},
+    {"NAME": "colA", "TYPE": "color", "DEFAULT": [0.55, 0.78, 1.0, 1.0]},
+    {"NAME": "colB", "TYPE": "color", "DEFAULT": [0.95, 0.32, 0.72, 1.0]},
+    {"NAME": "colBg", "TYPE": "color", "DEFAULT": [0.07, 0.06, 0.19, 1.0]},
     {"NAME": "smoke", "TYPE": "float", "DEFAULT": 0.7, "MIN": 0.0, "MAX": 1.0},
     {"NAME": "dust", "TYPE": "float", "DEFAULT": 0.6, "MIN": 0.0, "MAX": 1.0},
     {"NAME": "brightness", "TYPE": "float", "DEFAULT": 0.9, "MIN": 0.0, "MAX": 2.0}
@@ -56,9 +56,9 @@ void main() {
     float s = fbm(w + 1.2 * vec2(fbm(w * 0.9 + t * 0.2), fbm(w * 0.9 + 31.0 - t * 0.15)));
     float seen = mix(0.6, smoothstep(0.2, 0.8, s) * 1.5, smoke);
     float fall = 1.1 / (1.0 + dist * dist * 1.1);
-    vec3 beam = (light.rgb * r1 + light2.rgb * r2 * 0.85) * cone * fall * brightness;
+    vec3 beam = (colA.rgb * r1 + colB.rgb * r2 * 0.85) * cone * fall * brightness;
 
-    vec3 col = haze.rgb * (0.35 + 0.35 * uv.y + 0.6 * s * smoke);
+    vec3 col = colBg.rgb * (0.35 + 0.35 * uv.y + 0.6 * s * smoke);
     col += beam * seen;
     // dust: specks drifting slowly, lit only inside a beam
     for (int k = 0; k < 2; k++) {
@@ -72,7 +72,7 @@ void main() {
         col += beam * dust * step(0.72, h) * max(glint, 0.0) * 2.2 * (1.0 - smoothstep(0.6, 2.4, r));
     }
     // the lamp: a hot core, a halo and a wide flat flare
-    vec3 lamp = mix(light.rgb, light2.rgb, 0.3);
+    vec3 lamp = mix(colA.rgb, colB.rgb, 0.3);
     float core = exp(-dist * 26.0) * 1.6 + exp(-dist * 7.0) * 0.5 + 0.12 * exp(-dist * 2.2);
     float flare = exp(-abs(d.y) * 90.0) * exp(-abs(d.x) * 3.0) * 0.45;
     col += (lamp * (core + flare) + vec3(exp(-dist * 34.0))) * brightness;

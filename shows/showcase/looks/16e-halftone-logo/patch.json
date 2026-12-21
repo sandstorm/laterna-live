@@ -132,67 +132,21 @@
    }
   },
   {
-   "objName": "Ops.Vars.VarSetNumber_v2",
+   "objName": "Ops.Math.Multiply",
    "id": "op6",
    "portsIn": [
     {
-     "name": "Value",
+     "name": "number2",
      "value": 4
     },
-    {
-     "name": "Variable",
-     "value": "gain"
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 1570,
-     "y": 1100
-    },
-    "title": "gain  range 0 20"
-   }
-  },
-  {
-   "objName": "Ops.Vars.VarGetNumber_v2",
-   "id": "op7",
-   "portsIn": [
-    {
-     "name": "Variable",
-     "value": "gain"
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 1610,
-     "y": 1210
-    }
-   }
-  },
-  {
-   "objName": "Ops.Math.Multiply",
-   "id": "op8",
-   "portsIn": [
     {
      "name": "number1",
      "links": [
       {
        "portIn": "number1",
        "portOut": "Average Volume",
-       "objIn": "op8",
+       "objIn": "op6",
        "objOut": "op5"
-      }
-     ]
-    },
-    {
-     "name": "number2",
-     "links": [
-      {
-       "portIn": "number2",
-       "portOut": "Value",
-       "objIn": "op8",
-       "objOut": "op7"
       }
      ]
     }
@@ -200,14 +154,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 1420,
+     "x": 1230,
      "y": 1320
     }
    }
   },
   {
    "objName": "Ops.Anim.Smooth",
-   "id": "op9",
+   "id": "op7",
    "portsIn": [
     {
      "name": "Separate inc/dec",
@@ -227,7 +181,7 @@
       {
        "portIn": "Update",
        "portOut": "Trigger Out",
-       "objIn": "op9",
+       "objIn": "op7",
        "objOut": "op5"
       }
      ]
@@ -238,8 +192,8 @@
       {
        "portIn": "Value",
        "portOut": "result",
-       "objIn": "op9",
-       "objOut": "op8"
+       "objIn": "op7",
+       "objOut": "op6"
       }
      ]
     }
@@ -247,14 +201,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 1325,
+     "x": 1230,
      "y": 1430
     }
    }
   },
   {
    "objName": "Ops.Gl.Texture_v3",
-   "id": "op10",
+   "id": "op8",
    "portsIn": [
     {
      "name": "File",
@@ -279,7 +233,7 @@
   },
   {
    "objName": "Ops.Gl.CanvasInfo",
-   "id": "op11",
+   "id": "op9",
    "portsIn": [],
    "portsOut": [],
    "uiAttribs": {
@@ -291,7 +245,7 @@
   },
   {
    "objName": "Ops.Anim.Timer_v2",
-   "id": "op12",
+   "id": "op10",
    "portsIn": [],
    "portsOut": [],
    "uiAttribs": {
@@ -303,11 +257,11 @@
   },
   {
    "objName": "Ops.Gl.Shader.CustomShader_v2",
-   "id": "op13",
+   "id": "op11",
    "portsIn": [
     {
      "name": "Fragment Code",
-     "value": "IN vec2 texCoord;\nUNI sampler2D logo;\nUNI float logoAspect; // hidden\nUNI float aspect; // hidden\nUNI float time; // hidden\nUNI float level; // hidden\nUNI float rows; // range 30 140\nUNI float size; // range 0.2 0.9\nUNI float wave; // range 0 1\nUNI float split; // range 0 3\nUNI vec3 colA; // color\nUNI vec3 colB; // color\nUNI vec3 bg; // color\n\nfloat hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat vnoise(vec2 p)\n{\n    vec2 i = floor(p), f = fract(p);\n    f = f * f * (3.0 - 2.0 * f);\n    return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);\n}\n// where a frame position (0..1) lies on the logo (0..1 inside): the logo centred at pos, as wide as size x the frame\nvec2 logoUV(vec2 tc, vec2 pos, float size, float aspect, float logoAspect)\n{\n    float w = size * aspect;\n    return (tc - pos) * vec2(aspect, 1.0) / vec2(w, w / logoAspect) + 0.5;\n}\n// the logo's alpha = its shape (its colours are not used)\nfloat logoAlpha(sampler2D t, vec2 uv)\n{\n    if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return 0.0;\n    return texture(t, uv).a;\n}\n// how much of an area \"texels\" logo pixels wide the logo covers: a mipmap level holds exactly that (made at upload)\nfloat logoCover(sampler2D t, vec2 uv, float texels)\n{\n    if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return 0.0;\n    return textureLod(t, uv, max(0.0, log2(texels))).a;\n}\n\n// one print of dots: each dot as big as the logo is dense under it, a slow wave running through the sizes\nfloat dots(vec2 tc, vec2 shift)\n{\n    vec2 p = (tc + shift) * vec2(aspect, 1.0) * rows;\n    vec2 cell = floor(p);\n    vec2 home = (cell + 0.5) / rows / vec2(aspect, 1.0);\n    float texels = float(textureSize(logo, 0).x) / (size * aspect * rows);\n    float a = logoCover(logo, logoUV(home, vec2(0.5), size, aspect, logoAspect), texels);\n    vec2 c = (home - 0.5) * vec2(aspect, 1.0);\n    float w = 0.5 + 0.5 * sin(length(c) * 14.0 - time * 1.6 + c.x * 3.0);\n    float r = 0.48 * sqrt(a) * (1.0 - wave * 0.55 * w) * (1.0 + 0.25 * level) + 0.06 * (1.0 - a) * w * wave;\n    float aa = fwidth(p.y);\n    return 1.0 - smoothstep(r - aa, r + aa, length(fract(p) - 0.5));\n}\n\nvoid main()\n{\n    vec2 tc = vec2(texCoord.x, 1.0 - texCoord.y);\n    // two prints of the same dots, a little apart, like a misregistered print; louder = further apart\n    vec2 o = vec2(0.6 + split * (0.6 + level), 0.3) / rows / vec2(aspect, 1.0) * 0.5;\n    vec3 col = min(bg + colA * dots(tc, o) + colB * dots(tc, -o), vec3(1.0));\n    vec2 p = (tc - 0.5) * vec2(aspect, 1.0);\n    col *= 1.0 - 0.5 * smoothstep(0.4, 1.0, length(p * vec2(0.7, 1.0)));\n    outColor = vec4(col, 1.0);\n}"
+     "value": "IN vec2 texCoord;\nUNI sampler2D logo;\nUNI float logoAspect; // hidden\nUNI float aspect; // hidden\nUNI float time; // hidden\nUNI float level; // hidden\nUNI float rows; // range 30 140\nUNI float size; // range 0.2 0.9\nUNI float wave; // range 0 1\nUNI float split; // range 0 3\nUNI vec3 colA;\nUNI vec3 colB;\nUNI vec3 colBg;\n\nfloat hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat vnoise(vec2 p)\n{\n    vec2 i = floor(p), f = fract(p);\n    f = f * f * (3.0 - 2.0 * f);\n    return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);\n}\n// where a frame position (0..1) lies on the logo (0..1 inside): the logo centred at pos, as wide as size x the frame\nvec2 logoUV(vec2 tc, vec2 pos, float size, float aspect, float logoAspect)\n{\n    float w = size * aspect;\n    return (tc - pos) * vec2(aspect, 1.0) / vec2(w, w / logoAspect) + 0.5;\n}\n// the logo's alpha = its shape (its colours are not used)\nfloat logoAlpha(sampler2D t, vec2 uv)\n{\n    if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return 0.0;\n    return texture(t, uv).a;\n}\n// how much of an area \"texels\" logo pixels wide the logo covers: a mipmap level holds exactly that (made at upload)\nfloat logoCover(sampler2D t, vec2 uv, float texels)\n{\n    if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return 0.0;\n    return textureLod(t, uv, max(0.0, log2(texels))).a;\n}\n\n// one print of dots: each dot as big as the logo is dense under it, a slow wave running through the sizes\nfloat dots(vec2 tc, vec2 shift)\n{\n    vec2 p = (tc + shift) * vec2(aspect, 1.0) * rows;\n    vec2 cell = floor(p);\n    vec2 home = (cell + 0.5) / rows / vec2(aspect, 1.0);\n    float texels = float(textureSize(logo, 0).x) / (size * aspect * rows);\n    float a = logoCover(logo, logoUV(home, vec2(0.5), size, aspect, logoAspect), texels);\n    vec2 c = (home - 0.5) * vec2(aspect, 1.0);\n    float w = 0.5 + 0.5 * sin(length(c) * 14.0 - time * 1.6 + c.x * 3.0);\n    float r = 0.48 * sqrt(a) * (1.0 - wave * 0.55 * w) * (1.0 + 0.25 * level) + 0.06 * (1.0 - a) * w * wave;\n    float aa = fwidth(p.y);\n    return 1.0 - smoothstep(r - aa, r + aa, length(fract(p) - 0.5));\n}\n\nvoid main()\n{\n    vec2 tc = vec2(texCoord.x, 1.0 - texCoord.y);\n    // two prints of the same dots, a little apart, like a misregistered print; louder = further apart\n    vec2 o = vec2(0.6 + split * (0.6 + level), 0.3) / rows / vec2(aspect, 1.0) * 0.5;\n    vec3 col = min(colBg + colA * dots(tc, o) + colB * dots(tc, -o), vec3(1.0));\n    vec2 p = (tc - 0.5) * vec2(aspect, 1.0);\n    col *= 1.0 - 0.5 * smoothstep(0.4, 1.0, length(p * vec2(0.7, 1.0)));\n    outColor = vec4(col, 1.0);\n}"
     },
     {
      "name": "rows",
@@ -350,15 +304,15 @@
      "value": 0.6
     },
     {
-     "name": "bg X",
+     "name": "colBg X",
      "value": 0.015
     },
     {
-     "name": "bg Y",
+     "name": "colBg Y",
      "value": 0.012
     },
     {
-     "name": "bg Z",
+     "name": "colBg Z",
      "value": 0.03
     },
     {
@@ -367,8 +321,8 @@
       {
        "portIn": "render",
        "portOut": "Next",
-       "objIn": "op13",
-       "objOut": "op9"
+       "objIn": "op11",
+       "objOut": "op7"
       }
      ]
     },
@@ -378,8 +332,8 @@
       {
        "portIn": "logo",
        "portOut": "Texture",
-       "objIn": "op13",
-       "objOut": "op10"
+       "objIn": "op11",
+       "objOut": "op8"
       }
      ]
     },
@@ -389,8 +343,8 @@
       {
        "portIn": "logoAspect",
        "portOut": "Aspect Ratio",
-       "objIn": "op13",
-       "objOut": "op10"
+       "objIn": "op11",
+       "objOut": "op8"
       }
      ]
     },
@@ -400,8 +354,8 @@
       {
        "portIn": "level",
        "portOut": "Result",
-       "objIn": "op13",
-       "objOut": "op9"
+       "objIn": "op11",
+       "objOut": "op7"
       }
      ]
     },
@@ -411,8 +365,8 @@
       {
        "portIn": "aspect",
        "portOut": "Aspect Ratio",
-       "objIn": "op13",
-       "objOut": "op11"
+       "objIn": "op11",
+       "objOut": "op9"
       }
      ]
     },
@@ -422,8 +376,8 @@
       {
        "portIn": "time",
        "portOut": "Time",
-       "objIn": "op13",
-       "objOut": "op12"
+       "objIn": "op11",
+       "objOut": "op10"
       }
      ]
     }
@@ -438,7 +392,7 @@
   },
   {
    "objName": "Ops.Gl.Meshes.FullscreenRectangle_v2",
-   "id": "op14",
+   "id": "op12",
    "portsIn": [
     {
      "name": "render",
@@ -446,8 +400,8 @@
       {
        "portIn": "render",
        "portOut": "trigger",
-       "objIn": "op14",
-       "objOut": "op13"
+       "objIn": "op12",
+       "objOut": "op11"
       }
      ]
     }
@@ -462,7 +416,7 @@
   },
   {
    "objName": "Ops.Ui.Comment_v2",
-   "id": "op15",
+   "id": "op13",
    "portsIn": [
     {
      "name": "title",
@@ -483,7 +437,7 @@
   },
   {
    "objName": "Ops.Ui.Area",
-   "id": "op16",
+   "id": "op14",
    "portsIn": [
     {
      "name": "Title",
@@ -508,7 +462,7 @@
   },
   {
    "objName": "Ops.Ui.Comment_v2",
-   "id": "op17",
+   "id": "op15",
    "portsIn": [
     {
      "name": "title",
@@ -529,7 +483,7 @@
   },
   {
    "objName": "Ops.Ui.Area",
-   "id": "op18",
+   "id": "op16",
    "portsIn": [
     {
      "name": "Title",
@@ -546,7 +500,7 @@
     "comment_title": " ",
     "title": "",
     "area": {
-     "w": 780,
+     "w": 627,
      "h": 632,
      "id": "area1"
     }
@@ -554,7 +508,7 @@
   },
   {
    "objName": "Ops.Ui.Comment_v2",
-   "id": "op19",
+   "id": "op17",
    "portsIn": [
     {
      "name": "title",
@@ -575,7 +529,7 @@
   },
   {
    "objName": "Ops.Ui.Area",
-   "id": "op20",
+   "id": "op18",
    "portsIn": [
     {
      "name": "Title",
@@ -600,7 +554,7 @@
   },
   {
    "objName": "Ops.Ui.Comment_v2",
-   "id": "op21",
+   "id": "op19",
    "portsIn": [
     {
      "name": "title",
@@ -621,7 +575,7 @@
   },
   {
    "objName": "Ops.Ui.Area",
-   "id": "op22",
+   "id": "op20",
    "portsIn": [
     {
      "name": "Title",

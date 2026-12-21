@@ -35,7 +35,7 @@ export type Look = {
  *  declares; a look that needs only some may leave the others out. */
 export const AUDIO_HEAD = "IN vec2 texCoord;\n" + `UNI float time;   // hidden: seconds since the patch started
 UNI float aspect; // hidden: width / height of the frame
-UNI float level;  // hidden: loudness, smoothed (fast up, slow down), x gain: 0 silence, ~1 loud, can exceed 1
+UNI float level;  // hidden: loudness, smoothed (fast up, slow down), x 4: 0 silence, ~1 loud, can exceed 1
 UNI float energy; // hidden: the level over a longer stretch: rises in ~3 s, falls back in ~8 s (builds up)
 UNI float bass;   // hidden: the kick / bass band (~100 Hz), 0..1, fast up, falls in ~0.3 s
 UNI float beat;   // hidden: 1 on each bass beat, falling to 0 in 0.5 s (an envelope); 0 between beats

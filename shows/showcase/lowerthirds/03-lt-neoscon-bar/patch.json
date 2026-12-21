@@ -238,30 +238,30 @@
    "portsIn": [
     {
      "name": "Fragment Code",
-     "value": "IN vec2 texCoord;\nUNI float time;\nUNI float resX;\nUNI float resY;\nUNI sampler2D nameTex;\nUNI float nameAspect;\nUNI sampler2D roleTex;\nUNI float roleAspect;\n{{MODULES_HEAD}}\n\n// TextTexture's texture is the line box: its height is the font size plus padding; texts are drawn by that height\nfloat textA(sampler2D t, float aspect, vec2 P, vec2 origin, float h)\n{\n    vec2 uv = (P - origin) / vec2(h * max(aspect, 1e-3), h);\n    if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) return 0.0;\n    return texture(t, uv).a;\n}\nfloat textW(float aspect, float h) { return h * aspect; }\n// 0..1 from t0 over d seconds, eased out\nfloat ease(float t0, float d) { float x = clamp((time - t0) / d, 0.0, 1.0); return 1.0 - pow(1.0 - x, 3.0); }\nfloat box(vec2 P, vec2 lo, vec2 hi) { return step(lo.x, P.x) * step(lo.y, P.y) * step(P.x, hi.x) * step(P.y, hi.y); }\n// premultiplied \"over\": colour c with coverage a over pm\nvec4 over(vec4 pm, vec3 c, float a) { return vec4(c * a, a) + pm * (1.0 - a); }\nUNI vec3 bar; // color\nUNI vec3 accent; // color\nUNI float opacity; // range 0 1\n\nvoid main()\n{\n    float u = resY / 1080.0;\n    vec2 P = vec2(texCoord.x, 1.0 - texCoord.y) * vec2(resX, resY) / u;\n    float W = resX / u;\n    vec4 pm = vec4(0.0);\n\n    float x0 = 110.0, y0 = 120.0, nameH = 78.0, roleH = 46.0, pad = 34.0;\n    float bw = max(textW(nameAspect, nameH), textW(roleAspect, roleH)) + 2.0 * pad;\n    float edge = ease(0.0, 0.35);\n    pm = over(pm, accent, box(P, vec2(x0 - 12.0, y0), vec2(x0, y0 + 150.0 * edge)));\n    float wipe = ease(0.2, 0.55);\n    pm = over(pm, bar, opacity * box(P, vec2(x0, y0), vec2(x0 + bw * wipe, y0 + 150.0)));\n    float clip = step(P.x, x0 + bw * wipe);\n    float n = ease(0.45, 0.5);\n    pm = over(pm, vec3(1.0), clip * n * textA(nameTex, nameAspect, P, vec2(x0 + pad - 40.0 * (1.0 - n), y0 + 64.0), nameH));\n    float r = ease(0.65, 0.5);\n    pm = over(pm, accent, clip * r * textA(roleTex, roleAspect, P, vec2(x0 + pad - 40.0 * (1.0 - r), y0 + 18.0), roleH));\n    vec4 col = vec4(pm.a > 0.0 ? pm.rgb / pm.a : vec3(0.0), pm.a);\n    {{MODULE_COLOR}}\n    outColor = col;\n}\n"
+     "value": "IN vec2 texCoord;\nUNI float time;\nUNI float resX;\nUNI float resY;\nUNI sampler2D nameTex;\nUNI float nameAspect;\nUNI sampler2D roleTex;\nUNI float roleAspect;\n{{MODULES_HEAD}}\n\n// TextTexture's texture is the line box: its height is the font size plus padding; texts are drawn by that height\nfloat textA(sampler2D t, float aspect, vec2 P, vec2 origin, float h)\n{\n    vec2 uv = (P - origin) / vec2(h * max(aspect, 1e-3), h);\n    if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) return 0.0;\n    return texture(t, uv).a;\n}\nfloat textW(float aspect, float h) { return h * aspect; }\n// 0..1 from t0 over d seconds, eased out\nfloat ease(float t0, float d) { float x = clamp((time - t0) / d, 0.0, 1.0); return 1.0 - pow(1.0 - x, 3.0); }\nfloat box(vec2 P, vec2 lo, vec2 hi) { return step(lo.x, P.x) * step(lo.y, P.y) * step(P.x, hi.x) * step(P.y, hi.y); }\n// premultiplied \"over\": colour c with coverage a over pm\nvec4 over(vec4 pm, vec3 c, float a) { return vec4(c * a, a) + pm * (1.0 - a); }\nUNI vec3 colBg;\nUNI vec3 colA;\nUNI float opacity; // range 0 1\n\nvoid main()\n{\n    float u = resY / 1080.0;\n    vec2 P = vec2(texCoord.x, 1.0 - texCoord.y) * vec2(resX, resY) / u;\n    float W = resX / u;\n    vec4 pm = vec4(0.0);\n\n    float x0 = 110.0, y0 = 120.0, nameH = 78.0, roleH = 46.0, pad = 34.0;\n    float bw = max(textW(nameAspect, nameH), textW(roleAspect, roleH)) + 2.0 * pad;\n    float edge = ease(0.0, 0.35);\n    pm = over(pm, colA, box(P, vec2(x0 - 12.0, y0), vec2(x0, y0 + 150.0 * edge)));\n    float wipe = ease(0.2, 0.55);\n    pm = over(pm, colBg, opacity * box(P, vec2(x0, y0), vec2(x0 + bw * wipe, y0 + 150.0)));\n    float clip = step(P.x, x0 + bw * wipe);\n    float n = ease(0.45, 0.5);\n    pm = over(pm, vec3(1.0), clip * n * textA(nameTex, nameAspect, P, vec2(x0 + pad - 40.0 * (1.0 - n), y0 + 64.0), nameH));\n    float r = ease(0.65, 0.5);\n    pm = over(pm, colA, clip * r * textA(roleTex, roleAspect, P, vec2(x0 + pad - 40.0 * (1.0 - r), y0 + 18.0), roleH));\n    vec4 col = vec4(pm.a > 0.0 ? pm.rgb / pm.a : vec3(0.0), pm.a);\n    {{MODULE_COLOR}}\n    outColor = col;\n}\n"
     },
     {
-     "name": "bar X",
+     "name": "colBg X",
      "value": 0.14901960784313725
     },
     {
-     "name": "bar Y",
+     "name": "colBg Y",
      "value": 0.13333333333333333
     },
     {
-     "name": "bar Z",
+     "name": "colBg Z",
      "value": 0.29411764705882354
     },
     {
-     "name": "accent X",
+     "name": "colA X",
      "value": 0.7215686274509804
     },
     {
-     "name": "accent Y",
+     "name": "colA Y",
      "value": 0.7176470588235294
     },
     {
-     "name": "accent Z",
+     "name": "colA Z",
      "value": 0.7686274509803922
     },
     {

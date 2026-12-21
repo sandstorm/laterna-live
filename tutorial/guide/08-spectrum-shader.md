@@ -24,12 +24,11 @@ and a comment on the uniform's line says how:
 
 ```glsl
 UNI float bars; // range 8 96      → a slider from 8 to 96
-UNI float gain; // range 0 4
 UNI float idle; // range 0 0.3
-UNI vec3 colLow; // color          → a colour picker
-UNI vec3 colMid; // color
-UNI vec3 colHigh; // color
-UNI vec3 bg; // color
+UNI vec3 colA;                     → a colour (a vec3 whose name contains "col")
+UNI vec3 colB;
+UNI vec3 colC;
+UNI vec3 colBg;
 UNI float time; // hidden          → no control (it is linked anyway)
 ```
 
@@ -45,7 +44,7 @@ uses only the lower half of the spectrum (`u × 0.5`, where music lives) and spr
 ## Segments, colour and reflection
 
 Each bar is cut into 28 segments (`fract(y * segs)`): a segment lights when it is below the level. Its colour comes
-from its height: colLow → colMid → colHigh (neos.io blue, cyan, yellow). Below the floor line (30 % of the height) the
+from its height: colA → colB → colC (neos.io blue, cyan, yellow). Below the floor line (30 % of the height) the
 same bars are drawn upside down at 22 %: the reflection. A soft glow above loud bars and a light floor line finish it.
 
 ## Never black in silence
@@ -60,7 +59,7 @@ In silence every bar still shows a low, slowly moving level. During a pause the 
 
 The whole picture is **one GPU pass**: the shader runs for every pixel at once. The CPU's work is uploading the 512
 FFT values as a one-row texture. The values go in raw (0 … 255, a float texture) and the shader scales them
-(`/ 255.0 * gain`): an array op in between (MapRangeArray) would loop over all 512 values on the CPU every frame for
+(`/ 255.0 * 1.6`): an array op in between (MapRangeArray) would loop over all 512 values on the CPU every frame for
 something the GPU does for free. 48 or 128 bars cost the same, since the cost is per pixel. A shader is often cheaper
 than the twenty ops that would build the same picture from meshes.
 

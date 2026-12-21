@@ -28,7 +28,7 @@ out ─trigger→ CustomShader_v2 → FullscreenRectangle
   works on a dark programme without a plate; no light version needed.
 - **A soft shadow:** a blurred copy of the logo (a small mipmap level, made once at upload) darkens what is behind it,
   so the logo stays readable over a bright programme. `shadow` 0 turns it off.
-- **The pixel staircase:** three squares in `accent` step down left of the logo, like the corners on neos.io. They
+- **The pixel staircase:** three squares in `colB` step down left of the logo, like the corners on neos.io. They
   pop in one after the other while the logo appears.
 
 ## The image is a control

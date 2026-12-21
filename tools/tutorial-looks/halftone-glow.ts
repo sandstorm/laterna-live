@@ -8,9 +8,9 @@ const FRAG = AUDIO_HEAD + MARK_HEAD + `UNI float rows; // range 30 140
 UNI float size; // range 0.3 1.2
 UNI float blur; // range 0.5 4
 UNI float glow; // range 0 2
-UNI vec3 core; // color
-UNI vec3 edge; // color
-UNI vec3 bg; // color
+UNI vec3 colA;
+UNI vec3 colB;
+UNI vec3 colBg;
 ` + LOOK_GLSL + MARK_GLSL + `
 // ---------------------------------------------------------------------------------------------------------------
 // The idea:
@@ -91,17 +91,17 @@ void main()
     // the gradient map: outside -> faint violet, edge -> mint, core -> white with a lilac hint
     float t = clamp(mix(near, wide, 0.6), 0.0, 1.0);
     vec3 dim = vec3(0.22, 0.14, 0.38);
-    vec3 c = mix(dim, edge, smoothstep(0.05, 0.4, t));
-    c = mix(c, core, smoothstep(0.5, 0.85, t));
+    vec3 c = mix(dim, colB, smoothstep(0.05, 0.4, t));
+    c = mix(c, colA, smoothstep(0.5, 0.85, t));
     float bright = mix(0.35, 1.0, smoothstep(0.02, 0.3, t)) * (1.0 + 0.4 * ring);
 
-    vec3 col = bg + c * bright * (dotA + halo * glow * 0.35);
+    vec3 col = colBg + c * bright * (dotA + halo * glow * 0.35);
     // the big glow: the mark very blurred, in the edge colour, swelling with the level, a little more on a beat
     // (four reads a little apart: one read of so coarse a mipmap level shows its blocks)
     vec2 o = vec2(b * 2.5 / rows) / vec2(aspect, 1.0);
     float bloom = 0.25 * (cover(tc + o, b * 8.0) + cover(tc - o, b * 8.0)
                         + cover(tc + vec2(o.x, -o.y), b * 8.0) + cover(tc + vec2(-o.x, o.y), b * 8.0));
-    col += mix(edge, core, 0.3) * bloom * glow * (0.12 + 0.25 * lv + 0.1 * beat);
+    col += mix(colB, colA, 0.3) * bloom * glow * (0.12 + 0.25 * lv + 0.1 * beat);
     outColor = vec4(finish(col, p, 0.6), 1.0);
 }`;
 
@@ -113,7 +113,7 @@ export const LOOKS: Look[] = [{
     around it, all glowing. A slow wave runs through the dot sizes and the grid drifts. Loud = the stroke swells;
     the bass makes the dots pulse; every beat sends a ring of bigger dots out from the centre.`,
   frag: FRAG,
-  values: { rows: 90, size: 0.9, blur: 3, glow: 1, useText: false, ...vec3("core", [0.9, 0.84, 1.0]), ...vec3("edge", [0.35, 1.0, 0.75]), ...vec3("bg", [0.012, 0.01, 0.02]) },
+  values: { rows: 90, size: 0.9, blur: 3, glow: 1, useText: false, ...vec3("colA", [0.9, 0.84, 1.0]), ...vec3("colB", [0.35, 1.0, 0.75]), ...vec3("colBg", [0.012, 0.01, 0.02]) },
   mark: { logo: "neoscon", text: "a" },
   notes: {
     audio: `The level blurs the letter more (the stroke swells, the glow grows); the bass makes the dots pulse;
@@ -121,7 +121,7 @@ export const LOOKS: Look[] = [{
     shader: `main() cuts the frame into cells (rows); each cell reads the mark twice through cover(): a little
       blurred for the dot size, more blurred for the colour (core / edge / outside: a gradient map). cover() picks a
       mipmap level a few cells wide, so the blur costs nothing. A last cover() gives the wide glow.
-      Controls: rows (dot density), size, blur (how far the dots fade out of the stroke), glow, core, edge, bg.
+      Controls: rows (dot density), size, blur (how far the dots fade out of the stroke), glow, colA (core), colB (edge), colBg.
       Cost: four texture reads and a little arithmetic per pixel: cheap.`,
   },
   still: 60,

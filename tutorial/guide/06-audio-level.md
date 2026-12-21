@@ -12,7 +12,7 @@ A circle, its halo and a thin yellow diamond (the neos.io colours) that grow wit
 
 ```
 AudioInput_v3 ─Audio Out→ AudioAnalyzer_v2  (triggered every frame from the Sequence)
-AudioAnalyzer Average Volume × gain (VarSetNumber "gain" = 4) → Smooth (separate inc/dec: Dec factor 1.5, Inc factor 12)
+AudioAnalyzer Average Volume × 4 → Smooth (separate inc/dec: Dec factor 1.5, Inc factor 12)
 Smooth result → MapRange (0…1 → 0.35…1.4) → scale of halo, core and diamond;  → VizNumber (to see the value)
 ```
 
@@ -26,11 +26,12 @@ Smooth result → MapRange (0…1 → 0.35…1.4) → scale of halo, core and di
   divides a rise by the Dec factor). Here Dec factor 1.5 (up almost at once), Inc factor 12 (down slowly).
 - **VizNumber** shows a number on the op in the editor: indispensable when tuning audio.
 
-## Gain
+## How loud is loud
 
-`gain` is an SEL control. The level depends on the input: a desk feed at line level, a quiet talk, a loud band all
-give different numbers. Set the gain at the sound check, with the real sound system, so that the loudest part of the
-show just reaches the top.
+The level depends on the input: a desk feed at line level, a quiet talk, a loud band all give different numbers. Set
+it in the switcher, not in the patch: a tap on the tempo in the top line opens the sound input with its `level`, one
+for all scenes. Set it at the sound check, with the real sound system, so that the loudest part of the show just
+reaches the top. How strongly one scene reacts is its first SEL fader, `audio` (0 % = not at all).
 
 ## Cost
 

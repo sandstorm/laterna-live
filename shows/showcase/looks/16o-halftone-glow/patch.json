@@ -156,67 +156,21 @@
    }
   },
   {
-   "objName": "Ops.Vars.VarSetNumber_v2",
+   "objName": "Ops.Math.Multiply",
    "id": "op7",
    "portsIn": [
     {
-     "name": "Value",
+     "name": "number2",
      "value": 4
     },
-    {
-     "name": "Variable",
-     "value": "gain"
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 390,
-     "y": 1308
-    },
-    "title": "gain  range 0 20"
-   }
-  },
-  {
-   "objName": "Ops.Vars.VarGetNumber_v2",
-   "id": "op8",
-   "portsIn": [
-    {
-     "name": "Variable",
-     "value": "gain"
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 430,
-     "y": 1418
-    }
-   }
-  },
-  {
-   "objName": "Ops.Math.Multiply",
-   "id": "op9",
-   "portsIn": [
     {
      "name": "number1",
      "links": [
       {
        "portIn": "number1",
        "portOut": "Average Volume",
-       "objIn": "op9",
+       "objIn": "op7",
        "objOut": "op5"
-      }
-     ]
-    },
-    {
-     "name": "number2",
-     "links": [
-      {
-       "portIn": "number2",
-       "portOut": "Value",
-       "objIn": "op9",
-       "objOut": "op8"
       }
      ]
     }
@@ -224,14 +178,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 810,
+     "x": 470,
      "y": 1528
     }
    }
   },
   {
    "objName": "Ops.Anim.Smooth",
-   "id": "op10",
+   "id": "op8",
    "portsIn": [
     {
      "name": "Separate inc/dec",
@@ -251,7 +205,7 @@
       {
        "portIn": "Update",
        "portOut": "trigger 0",
-       "objIn": "op10",
+       "objIn": "op8",
        "objOut": "op6"
       }
      ]
@@ -262,8 +216,8 @@
       {
        "portIn": "Value",
        "portOut": "result",
-       "objIn": "op10",
-       "objOut": "op9"
+       "objIn": "op8",
+       "objOut": "op7"
       }
      ]
     }
@@ -271,14 +225,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 430,
+     "x": 390,
      "y": 1638
     }
    }
   },
   {
    "objName": "Ops.Array.ArrayGetNumber",
-   "id": "op11",
+   "id": "op9",
    "portsIn": [
     {
      "name": "index",
@@ -290,7 +244,7 @@
       {
        "portIn": "array",
        "portOut": "FFT Array",
-       "objIn": "op11",
+       "objIn": "op9",
        "objOut": "op5"
       }
      ]
@@ -299,14 +253,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 470,
+     "x": 810,
      "y": 1528
     }
    }
   },
   {
    "objName": "Ops.Math.Divide",
-   "id": "op12",
+   "id": "op10",
    "portsIn": [
     {
      "name": "number2",
@@ -318,8 +272,8 @@
       {
        "portIn": "number1",
        "portOut": "value",
-       "objIn": "op12",
-       "objOut": "op11"
+       "objIn": "op10",
+       "objOut": "op9"
       }
      ]
     }
@@ -327,14 +281,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 770,
+     "x": 810,
      "y": 1638
     }
    }
   },
   {
    "objName": "Ops.Anim.Smooth",
-   "id": "op13",
+   "id": "op11",
    "portsIn": [
     {
      "name": "Separate inc/dec",
@@ -354,7 +308,7 @@
       {
        "portIn": "Update",
        "portOut": "trigger 1",
-       "objIn": "op13",
+       "objIn": "op11",
        "objOut": "op6"
       }
      ]
@@ -365,8 +319,8 @@
       {
        "portIn": "Value",
        "portOut": "result",
-       "objIn": "op13",
-       "objOut": "op12"
+       "objIn": "op11",
+       "objOut": "op10"
       }
      ]
     }
@@ -374,14 +328,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 410,
+     "x": 730,
      "y": 1748
     }
    }
   },
   {
    "objName": "Ops.Anim.Smooth",
-   "id": "op14",
+   "id": "op12",
    "portsIn": [
     {
      "name": "Separate inc/dec",
@@ -401,8 +355,8 @@
       {
        "portIn": "Update",
        "portOut": "Next",
-       "objIn": "op14",
-       "objOut": "op10"
+       "objIn": "op12",
+       "objOut": "op8"
       }
      ]
     },
@@ -412,8 +366,8 @@
       {
        "portIn": "Value",
        "portOut": "Result",
-       "objIn": "op14",
-       "objOut": "op10"
+       "objIn": "op12",
+       "objOut": "op8"
       }
      ]
     }
@@ -421,14 +375,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 1090,
+     "x": 390,
      "y": 1748
     }
    }
   },
   {
    "objName": "Ops.Anim.Smooth",
-   "id": "op15",
+   "id": "op13",
    "portsIn": [
     {
      "name": "Inc factor",
@@ -440,7 +394,7 @@
       {
        "portIn": "Update",
        "portOut": "trigger 2",
-       "objIn": "op15",
+       "objIn": "op13",
        "objOut": "op6"
       }
      ]
@@ -451,8 +405,8 @@
       {
        "portIn": "Value",
        "portOut": "result",
-       "objIn": "op15",
-       "objOut": "op12"
+       "objIn": "op13",
+       "objOut": "op10"
       }
      ]
     }
@@ -460,14 +414,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 750,
+     "x": 1070,
      "y": 1748
     }
    }
   },
   {
    "objName": "Ops.Vars.VarSetNumber_v2",
-   "id": "op16",
+   "id": "op14",
    "portsIn": [
     {
      "name": "Value",
@@ -481,7 +435,7 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 730,
+     "x": 390,
      "y": 1308
     },
     "title": "threshold  range 0 0.5"
@@ -489,7 +443,7 @@
   },
   {
    "objName": "Ops.Vars.VarGetNumber_v2",
-   "id": "op17",
+   "id": "op15",
    "portsIn": [
     {
      "name": "Variable",
@@ -499,14 +453,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 770,
+     "x": 430,
      "y": 1418
     }
    }
   },
   {
    "objName": "Ops.Math.Sum",
-   "id": "op18",
+   "id": "op16",
    "portsIn": [
     {
      "name": "number1",
@@ -514,8 +468,8 @@
       {
        "portIn": "number1",
        "portOut": "Result",
-       "objIn": "op18",
-       "objOut": "op15"
+       "objIn": "op16",
+       "objOut": "op13"
       }
      ]
     },
@@ -525,8 +479,8 @@
       {
        "portIn": "number2",
        "portOut": "Value",
-       "objIn": "op18",
-       "objOut": "op17"
+       "objIn": "op16",
+       "objOut": "op15"
       }
      ]
     }
@@ -534,14 +488,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 760,
+     "x": 750,
      "y": 1858
     }
    }
   },
   {
    "objName": "Ops.Math.Compare.GreaterThan",
-   "id": "op19",
+   "id": "op17",
    "portsIn": [
     {
      "name": "number1",
@@ -549,8 +503,8 @@
       {
        "portIn": "number1",
        "portOut": "result",
-       "objIn": "op19",
-       "objOut": "op12"
+       "objIn": "op17",
+       "objOut": "op10"
       }
      ]
     },
@@ -560,6 +514,73 @@
       {
        "portIn": "number2",
        "portOut": "result",
+       "objIn": "op17",
+       "objOut": "op16"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 780,
+     "y": 1968
+    }
+   }
+  },
+  {
+   "objName": "Ops.Boolean.TriggerChangedTrue",
+   "id": "op18",
+   "portsIn": [
+    {
+     "name": "Value",
+     "links": [
+      {
+       "portIn": "Value",
+       "portOut": "result",
+       "objIn": "op18",
+       "objOut": "op17"
+      }
+     ]
+    }
+   ],
+   "portsOut": [],
+   "uiAttribs": {
+    "translate": {
+     "x": 780,
+     "y": 2078
+    }
+   }
+  },
+  {
+   "objName": "Ops.Anim.SimpleAnim_v2",
+   "id": "op19",
+   "portsIn": [
+    {
+     "name": "duration",
+     "value": 0.5
+    },
+    {
+     "name": "Wait for Reset",
+     "value": false
+    },
+    {
+     "name": "exe",
+     "links": [
+      {
+       "portIn": "exe",
+       "portOut": "trigger 3",
+       "objIn": "op19",
+       "objOut": "op6"
+      }
+     ]
+    },
+    {
+     "name": "reset",
+     "links": [
+      {
+       "portIn": "reset",
+       "portOut": "Next",
        "objIn": "op19",
        "objOut": "op18"
       }
@@ -569,13 +590,13 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 765,
-     "y": 1968
+     "x": 415,
+     "y": 2188
     }
    }
   },
   {
-   "objName": "Ops.Boolean.TriggerChangedTrue",
+   "objName": "Ops.Math.OneMinus",
    "id": "op20",
    "portsIn": [
     {
@@ -593,81 +614,14 @@
    "portsOut": [],
    "uiAttribs": {
     "translate": {
-     "x": 765,
-     "y": 2078
-    }
-   }
-  },
-  {
-   "objName": "Ops.Anim.SimpleAnim_v2",
-   "id": "op21",
-   "portsIn": [
-    {
-     "name": "duration",
-     "value": 0.5
-    },
-    {
-     "name": "Wait for Reset",
-     "value": false
-    },
-    {
-     "name": "exe",
-     "links": [
-      {
-       "portIn": "exe",
-       "portOut": "trigger 3",
-       "objIn": "op21",
-       "objOut": "op6"
-      }
-     ]
-    },
-    {
-     "name": "reset",
-     "links": [
-      {
-       "portIn": "reset",
-       "portOut": "Next",
-       "objIn": "op21",
-       "objOut": "op20"
-      }
-     ]
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 407.5,
-     "y": 2188
-    }
-   }
-  },
-  {
-   "objName": "Ops.Math.OneMinus",
-   "id": "op22",
-   "portsIn": [
-    {
-     "name": "Value",
-     "links": [
-      {
-       "portIn": "Value",
-       "portOut": "result",
-       "objIn": "op22",
-       "objOut": "op21"
-      }
-     ]
-    }
-   ],
-   "portsOut": [],
-   "uiAttribs": {
-    "translate": {
-     "x": 407.5,
+     "x": 415,
      "y": 2298
     }
    }
   },
   {
    "objName": "Ops.Gl.ArrayToTexture_v2",
-   "id": "op23",
+   "id": "op21",
    "portsIn": [
     {
      "name": "Source Structure",
@@ -687,7 +641,7 @@
       {
        "portIn": "array",
        "portOut": "FFT Array",
-       "objIn": "op23",
+       "objIn": "op21",
        "objOut": "op5"
       }
      ]
@@ -698,7 +652,7 @@
       {
        "portIn": "Update",
        "portOut": "trigger 4",
-       "objIn": "op23",
+       "objIn": "op21",
        "objOut": "op6"
       }
      ]
@@ -714,7 +668,7 @@
   },
   {
    "objName": "Ops.Gl.Texture_v3",
-   "id": "op24",
+   "id": "op22",
    "portsIn": [
     {
      "name": "File",
@@ -739,7 +693,7 @@
   },
   {
    "objName": "Ops.Html.FontFile_v2",
-   "id": "op25",
+   "id": "op23",
    "portsIn": [
     {
      "name": "file",
@@ -760,7 +714,7 @@
   },
   {
    "objName": "Ops.Vars.VarSetString_v2",
-   "id": "op26",
+   "id": "op24",
    "portsIn": [
     {
      "name": "Value",
@@ -781,7 +735,7 @@
   },
   {
    "objName": "Ops.Vars.VarGetString",
-   "id": "op27",
+   "id": "op25",
    "portsIn": [
     {
      "name": "Variable",
@@ -798,7 +752,7 @@
   },
   {
    "objName": "Ops.Gl.Textures.TextTexture_v6",
-   "id": "op28",
+   "id": "op26",
    "portsIn": [
     {
      "name": "Draw Mesh",
@@ -834,8 +788,8 @@
       {
        "portIn": "text",
        "portOut": "Value",
-       "objIn": "op28",
-       "objOut": "op27"
+       "objIn": "op26",
+       "objOut": "op25"
       }
      ]
     },
@@ -845,7 +799,7 @@
       {
        "portIn": "Render",
        "portOut": "trigger 1",
-       "objIn": "op28",
+       "objIn": "op26",
        "objOut": "op3"
       }
      ]
@@ -861,7 +815,7 @@
   },
   {
    "objName": "Ops.Gl.CanvasInfo",
-   "id": "op29",
+   "id": "op27",
    "portsIn": [],
    "portsOut": [],
    "uiAttribs": {
@@ -873,7 +827,7 @@
   },
   {
    "objName": "Ops.Anim.Timer_v2",
-   "id": "op30",
+   "id": "op28",
    "portsIn": [],
    "portsOut": [],
    "uiAttribs": {
@@ -885,11 +839,11 @@
   },
   {
    "objName": "Ops.Gl.Shader.CustomShader_v2",
-   "id": "op31",
+   "id": "op29",
    "portsIn": [
     {
      "name": "Fragment Code",
-     "value": "IN vec2 texCoord;\nUNI float time;   // hidden: seconds since the patch started\nUNI float aspect; // hidden: width / height of the frame\nUNI float level;  // hidden: loudness, smoothed (fast up, slow down), x gain: 0 silence, ~1 loud, can exceed 1\nUNI float energy; // hidden: the level over a longer stretch: rises in ~3 s, falls back in ~8 s (builds up)\nUNI float bass;   // hidden: the kick / bass band (~100 Hz), 0..1, fast up, falls in ~0.3 s\nUNI float beat;   // hidden: 1 on each bass beat, falling to 0 in 0.5 s (an envelope); 0 between beats\nUNI sampler2D fft; // the spectrum: one row, x 0..1 = low..high frequencies (linear), values 0..255 (float texture)\nUNI sampler2D logo;   // the logo (alpha = its shape), mipmapped\nUNI float logoAspect; // hidden\nUNI sampler2D textTex; // the text, white on transparent, mipmapped\nUNI float textAspect; // hidden\nUNI bool useText;     // off: the logo, on: the text\nUNI float rows; // range 30 140\nUNI float size; // range 0.3 1.2\nUNI float blur; // range 0.5 4\nUNI float glow; // range 0 2\nUNI vec3 core; // color\nUNI vec3 edge; // color\nUNI vec3 bg; // color\n\nfloat hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat hash1(float n) { return fract(sin(n * 91.345) * 47453.5453); }\nfloat vnoise(vec2 p)\n{\n    vec2 i = floor(p), f = fract(p);\n    f = f * f * (3.0 - 2.0 * f);\n    return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);\n}\nfloat fbm(vec2 p)\n{\n    float s = 0.0, a = 0.5;\n    for (int i = 0; i < 4; i++) { s += a * vnoise(p); p = p * 2.03 + 17.0; a *= 0.5; }\n    return s;\n}\n// the spectrum at f (0 = lowest, 1 = highest), 0..1; f is bent (pow) so the bass and mids get most of the range\nfloat spectrum(float f)\n{\n    return clamp(texture(fft, vec2(pow(clamp(f, 0.0, 1.0), 1.8) * 0.6 + 0.002, 0.5)).r / 255.0, 0.0, 1.0);\n}\n// vignette and a little grain: depth, and no banding in dark gradients on big screens. p: centred, y -0.5..0.5\nvec3 finish(vec3 col, vec2 p, float strength)\n{\n    col *= 1.0 - strength * smoothstep(0.35, 0.95, length(p * vec2(0.75, 1.0)));\n    return col + (hash(p * 811.0 + fract(time) * 31.0) - 0.5) * 0.02;\n}\n\nfloat markAspect() { return useText ? textAspect : logoAspect; }\n// where a frame position (0..1, y up) lies on the mark (0..1 inside): centred at pos, \"size\" of the frame's width wide\nvec2 markUV(vec2 tc, vec2 pos, float size)\n{\n    float w = size * aspect;\n    return (tc - pos) * vec2(aspect, 1.0) / vec2(w, w / markAspect()) + 0.5;\n}\n// the mark's alpha at uv (0 outside)\nfloat markAlpha(vec2 uv)\n{\n    if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return 0.0;\n    return useText ? texture(textTex, uv).a : texture(logo, uv).a;\n}\n// how much of an area \"texels\" mark pixels wide the mark covers (a mipmap level: blurred, cheap), 0 outside\nfloat markCover(vec2 uv, float texels)\n{\n    if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return 0.0;\n    float lod = max(0.0, log2(texels));\n    return useText ? textureLod(textTex, uv, lod).a : textureLod(logo, uv, lod).a;\n}\n// the mark's width in its own pixels (for markCover's \"texels\")\nfloat markTexels() { return useText ? float(textureSize(textTex, 0).x) : float(textureSize(logo, 0).x); }\n\n// ---------------------------------------------------------------------------------------------------------------\n// The idea:\n//  - Cut the frame into square cells, \"rows\" of them from top to bottom. Each cell draws one round dot.\n//  - The dot asks the mark how bright it is around the cell's centre, blurred (a mipmap level a few cells wide).\n//    Bright = a big dot, dark = a tiny one. The blur makes the dots shrink gradually towards the stroke's edges.\n//  - The same blurred value picks the colour (a gradient map): deep inside the stroke the core colour (white, a hint\n//    of lilac), near its edges the edge colour (mint), outside a faint violet. That is what makes it look lit.\n//  - Glow: every dot gets a soft halo, and the whole mark a wide one (an even coarser mipmap level).\n// The mark is read only per cell (all pixels of a cell ask the same place), so it costs four texture reads a pixel.\n// ---------------------------------------------------------------------------------------------------------------\n\n// how wide the mark is (a part of the frame's width). The text (one letter) fills the frame's height: its texture\n// is a whole line (room above and below a small letter), so it is made about twice the frame's height.\n// The logo is wide: it fits the width.\nfloat markSize()\n{\n    return useText ? size * 2.1 * markAspect() / aspect : min(size, 0.95 * markAspect() / aspect);\n}\n// where the mark's centre sits (pos.y smaller = lower). The text texture is a whole line, the letter sits high in\n// it: move the text down by a part of its height so the letter is in the middle (found by looking)\nvec2 markPos()\n{\n    return vec2(0.5, useText ? 0.5 - 0.09 * markSize() * aspect / markAspect() : 0.5);\n}\n\n// the mark around frame position tc (0..1, y down), blurred over \"cells\" dot cells.\n// Not markCover(): that is 0 outside the mark's rectangle, and a blur must reach out of it. Here the position is\n// held at the rectangle's border and the value fades with the distance beyond it, over the blur's width.\nfloat cover(vec2 tc, float cells)\n{\n    vec2 uv = markUV(tc, markPos(), markSize());\n    // one cell in the mark's own pixels: the mark's width in pixels / its width in cells\n    float texels = markTexels() / (markSize() * aspect * rows) * cells;\n    float lod = max(0.0, log2(texels));\n    vec2 inside = clamp(uv, 0.0, 1.0);\n    // how far outside, in the mark's pixels (uv.y is stretched by the mark's aspect)\n    float beyond = length((uv - inside) * vec2(1.0, 1.0 / markAspect())) * markTexels();\n    float a = useText ? textureLod(textTex, inside, lod).a : textureLod(logo, inside, lod).a;\n    return a * exp(-beyond / max(texels * 0.5, 1.0));\n}\n\nvoid main()\n{\n    vec2 tc = vec2(texCoord.x, 1.0 - texCoord.y);\n    vec2 p = (tc - 0.5) * vec2(aspect, 1.0);\n    float lv = clamp(level, 0.0, 1.5);\n\n    // the grid drifts slowly (never quite still); g counts cells\n    vec2 g = p * rows + vec2(time * 0.35, time * 0.12);\n    vec2 cell = floor(g);\n    vec2 home = (cell + 0.5 - vec2(time * 0.35, time * 0.12)) / rows;   // the cell's centre, centred coordinates\n    vec2 homeTc = home / vec2(aspect, 1.0) + 0.5;\n\n    // the glyph under the cell: a little blurred (the dot size) and much blurred (the colour, and how far the dots\n    // reach out of the stroke). Louder = more blur: the stroke swells.\n    float b = blur * (1.0 + 0.4 * lv);\n    float near = cover(homeTc, b * 0.5);\n    float wide = cover(homeTc, b * 2.0);\n\n    // the dot's radius, in cells (0.5 = touching its neighbours):\n    float dist = length(home);\n    float drift = 0.5 + 0.5 * sin(dist * 9.0 - time * 1.1 + home.x * 4.0);   // a slow wave through the sizes\n    float rb = (1.0 - beat) * 1.2;                                           // a beat: a ring running out from the centre\n    float ring = beat * exp(-pow((dist - rb) / 0.07, 2.0));\n    float rad = 0.06 + 0.04 * drift                                          // tiny dots everywhere, even outside\n              + 0.38 * pow(min(near * (1.0 + 0.5 * lv), 1.0), 0.6) * (0.8 + 0.2 * drift) // the glyph (louder: fuller)\n              + 0.10 * wide * bass                                           // bass: the dots pulse\n              + 0.14 * ring;\n    rad = min(rad, 0.47);   // never quite touching: the core stays a grid of dots\n\n    // the dot: a disc around the cell's centre, its edge anti-aliased one pixel wide\n    float d = length(fract(g) - 0.5);\n    float aa = fwidth(g.x);\n    float dotA = 1.0 - smoothstep(rad - aa, rad + aa, d);\n    float halo = exp(-pow(max(d - rad, 0.0) / (0.12 + 0.1 * lv), 2.0)) * (1.0 - dotA);\n\n    // the gradient map: outside -> faint violet, edge -> mint, core -> white with a lilac hint\n    float t = clamp(mix(near, wide, 0.6), 0.0, 1.0);\n    vec3 dim = vec3(0.22, 0.14, 0.38);\n    vec3 c = mix(dim, edge, smoothstep(0.05, 0.4, t));\n    c = mix(c, core, smoothstep(0.5, 0.85, t));\n    float bright = mix(0.35, 1.0, smoothstep(0.02, 0.3, t)) * (1.0 + 0.4 * ring);\n\n    vec3 col = bg + c * bright * (dotA + halo * glow * 0.35);\n    // the big glow: the mark very blurred, in the edge colour, swelling with the level, a little more on a beat\n    // (four reads a little apart: one read of so coarse a mipmap level shows its blocks)\n    vec2 o = vec2(b * 2.5 / rows) / vec2(aspect, 1.0);\n    float bloom = 0.25 * (cover(tc + o, b * 8.0) + cover(tc - o, b * 8.0)\n                        + cover(tc + vec2(o.x, -o.y), b * 8.0) + cover(tc + vec2(-o.x, o.y), b * 8.0));\n    col += mix(edge, core, 0.3) * bloom * glow * (0.12 + 0.25 * lv + 0.1 * beat);\n    outColor = vec4(finish(col, p, 0.6), 1.0);\n}"
+     "value": "IN vec2 texCoord;\nUNI float time;   // hidden: seconds since the patch started\nUNI float aspect; // hidden: width / height of the frame\nUNI float level;  // hidden: loudness, smoothed (fast up, slow down), x 4: 0 silence, ~1 loud, can exceed 1\nUNI float energy; // hidden: the level over a longer stretch: rises in ~3 s, falls back in ~8 s (builds up)\nUNI float bass;   // hidden: the kick / bass band (~100 Hz), 0..1, fast up, falls in ~0.3 s\nUNI float beat;   // hidden: 1 on each bass beat, falling to 0 in 0.5 s (an envelope); 0 between beats\nUNI sampler2D fft; // the spectrum: one row, x 0..1 = low..high frequencies (linear), values 0..255 (float texture)\nUNI sampler2D logo;   // the logo (alpha = its shape), mipmapped\nUNI float logoAspect; // hidden\nUNI sampler2D textTex; // the text, white on transparent, mipmapped\nUNI float textAspect; // hidden\nUNI bool useText;     // off: the logo, on: the text\nUNI float rows; // range 30 140\nUNI float size; // range 0.3 1.2\nUNI float blur; // range 0.5 4\nUNI float glow; // range 0 2\nUNI vec3 colA;\nUNI vec3 colB;\nUNI vec3 colBg;\n\nfloat hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat hash1(float n) { return fract(sin(n * 91.345) * 47453.5453); }\nfloat vnoise(vec2 p)\n{\n    vec2 i = floor(p), f = fract(p);\n    f = f * f * (3.0 - 2.0 * f);\n    return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);\n}\nfloat fbm(vec2 p)\n{\n    float s = 0.0, a = 0.5;\n    for (int i = 0; i < 4; i++) { s += a * vnoise(p); p = p * 2.03 + 17.0; a *= 0.5; }\n    return s;\n}\n// the spectrum at f (0 = lowest, 1 = highest), 0..1; f is bent (pow) so the bass and mids get most of the range\nfloat spectrum(float f)\n{\n    return clamp(texture(fft, vec2(pow(clamp(f, 0.0, 1.0), 1.8) * 0.6 + 0.002, 0.5)).r / 255.0, 0.0, 1.0);\n}\n// vignette and a little grain: depth, and no banding in dark gradients on big screens. p: centred, y -0.5..0.5\nvec3 finish(vec3 col, vec2 p, float strength)\n{\n    col *= 1.0 - strength * smoothstep(0.35, 0.95, length(p * vec2(0.75, 1.0)));\n    return col + (hash(p * 811.0 + fract(time) * 31.0) - 0.5) * 0.02;\n}\n\nfloat markAspect() { return useText ? textAspect : logoAspect; }\n// where a frame position (0..1, y up) lies on the mark (0..1 inside): centred at pos, \"size\" of the frame's width wide\nvec2 markUV(vec2 tc, vec2 pos, float size)\n{\n    float w = size * aspect;\n    return (tc - pos) * vec2(aspect, 1.0) / vec2(w, w / markAspect()) + 0.5;\n}\n// the mark's alpha at uv (0 outside)\nfloat markAlpha(vec2 uv)\n{\n    if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return 0.0;\n    return useText ? texture(textTex, uv).a : texture(logo, uv).a;\n}\n// how much of an area \"texels\" mark pixels wide the mark covers (a mipmap level: blurred, cheap), 0 outside\nfloat markCover(vec2 uv, float texels)\n{\n    if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return 0.0;\n    float lod = max(0.0, log2(texels));\n    return useText ? textureLod(textTex, uv, lod).a : textureLod(logo, uv, lod).a;\n}\n// the mark's width in its own pixels (for markCover's \"texels\")\nfloat markTexels() { return useText ? float(textureSize(textTex, 0).x) : float(textureSize(logo, 0).x); }\n\n// ---------------------------------------------------------------------------------------------------------------\n// The idea:\n//  - Cut the frame into square cells, \"rows\" of them from top to bottom. Each cell draws one round dot.\n//  - The dot asks the mark how bright it is around the cell's centre, blurred (a mipmap level a few cells wide).\n//    Bright = a big dot, dark = a tiny one. The blur makes the dots shrink gradually towards the stroke's edges.\n//  - The same blurred value picks the colour (a gradient map): deep inside the stroke the core colour (white, a hint\n//    of lilac), near its edges the edge colour (mint), outside a faint violet. That is what makes it look lit.\n//  - Glow: every dot gets a soft halo, and the whole mark a wide one (an even coarser mipmap level).\n// The mark is read only per cell (all pixels of a cell ask the same place), so it costs four texture reads a pixel.\n// ---------------------------------------------------------------------------------------------------------------\n\n// how wide the mark is (a part of the frame's width). The text (one letter) fills the frame's height: its texture\n// is a whole line (room above and below a small letter), so it is made about twice the frame's height.\n// The logo is wide: it fits the width.\nfloat markSize()\n{\n    return useText ? size * 2.1 * markAspect() / aspect : min(size, 0.95 * markAspect() / aspect);\n}\n// where the mark's centre sits (pos.y smaller = lower). The text texture is a whole line, the letter sits high in\n// it: move the text down by a part of its height so the letter is in the middle (found by looking)\nvec2 markPos()\n{\n    return vec2(0.5, useText ? 0.5 - 0.09 * markSize() * aspect / markAspect() : 0.5);\n}\n\n// the mark around frame position tc (0..1, y down), blurred over \"cells\" dot cells.\n// Not markCover(): that is 0 outside the mark's rectangle, and a blur must reach out of it. Here the position is\n// held at the rectangle's border and the value fades with the distance beyond it, over the blur's width.\nfloat cover(vec2 tc, float cells)\n{\n    vec2 uv = markUV(tc, markPos(), markSize());\n    // one cell in the mark's own pixels: the mark's width in pixels / its width in cells\n    float texels = markTexels() / (markSize() * aspect * rows) * cells;\n    float lod = max(0.0, log2(texels));\n    vec2 inside = clamp(uv, 0.0, 1.0);\n    // how far outside, in the mark's pixels (uv.y is stretched by the mark's aspect)\n    float beyond = length((uv - inside) * vec2(1.0, 1.0 / markAspect())) * markTexels();\n    float a = useText ? textureLod(textTex, inside, lod).a : textureLod(logo, inside, lod).a;\n    return a * exp(-beyond / max(texels * 0.5, 1.0));\n}\n\nvoid main()\n{\n    vec2 tc = vec2(texCoord.x, 1.0 - texCoord.y);\n    vec2 p = (tc - 0.5) * vec2(aspect, 1.0);\n    float lv = clamp(level, 0.0, 1.5);\n\n    // the grid drifts slowly (never quite still); g counts cells\n    vec2 g = p * rows + vec2(time * 0.35, time * 0.12);\n    vec2 cell = floor(g);\n    vec2 home = (cell + 0.5 - vec2(time * 0.35, time * 0.12)) / rows;   // the cell's centre, centred coordinates\n    vec2 homeTc = home / vec2(aspect, 1.0) + 0.5;\n\n    // the glyph under the cell: a little blurred (the dot size) and much blurred (the colour, and how far the dots\n    // reach out of the stroke). Louder = more blur: the stroke swells.\n    float b = blur * (1.0 + 0.4 * lv);\n    float near = cover(homeTc, b * 0.5);\n    float wide = cover(homeTc, b * 2.0);\n\n    // the dot's radius, in cells (0.5 = touching its neighbours):\n    float dist = length(home);\n    float drift = 0.5 + 0.5 * sin(dist * 9.0 - time * 1.1 + home.x * 4.0);   // a slow wave through the sizes\n    float rb = (1.0 - beat) * 1.2;                                           // a beat: a ring running out from the centre\n    float ring = beat * exp(-pow((dist - rb) / 0.07, 2.0));\n    float rad = 0.06 + 0.04 * drift                                          // tiny dots everywhere, even outside\n              + 0.38 * pow(min(near * (1.0 + 0.5 * lv), 1.0), 0.6) * (0.8 + 0.2 * drift) // the glyph (louder: fuller)\n              + 0.10 * wide * bass                                           // bass: the dots pulse\n              + 0.14 * ring;\n    rad = min(rad, 0.47);   // never quite touching: the core stays a grid of dots\n\n    // the dot: a disc around the cell's centre, its edge anti-aliased one pixel wide\n    float d = length(fract(g) - 0.5);\n    float aa = fwidth(g.x);\n    float dotA = 1.0 - smoothstep(rad - aa, rad + aa, d);\n    float halo = exp(-pow(max(d - rad, 0.0) / (0.12 + 0.1 * lv), 2.0)) * (1.0 - dotA);\n\n    // the gradient map: outside -> faint violet, edge -> mint, core -> white with a lilac hint\n    float t = clamp(mix(near, wide, 0.6), 0.0, 1.0);\n    vec3 dim = vec3(0.22, 0.14, 0.38);\n    vec3 c = mix(dim, colB, smoothstep(0.05, 0.4, t));\n    c = mix(c, colA, smoothstep(0.5, 0.85, t));\n    float bright = mix(0.35, 1.0, smoothstep(0.02, 0.3, t)) * (1.0 + 0.4 * ring);\n\n    vec3 col = colBg + c * bright * (dotA + halo * glow * 0.35);\n    // the big glow: the mark very blurred, in the edge colour, swelling with the level, a little more on a beat\n    // (four reads a little apart: one read of so coarse a mipmap level shows its blocks)\n    vec2 o = vec2(b * 2.5 / rows) / vec2(aspect, 1.0);\n    float bloom = 0.25 * (cover(tc + o, b * 8.0) + cover(tc - o, b * 8.0)\n                        + cover(tc + vec2(o.x, -o.y), b * 8.0) + cover(tc + vec2(-o.x, o.y), b * 8.0));\n    col += mix(colB, colA, 0.3) * bloom * glow * (0.12 + 0.25 * lv + 0.1 * beat);\n    outColor = vec4(finish(col, p, 0.6), 1.0);\n}"
     },
     {
      "name": "rows",
@@ -912,39 +866,39 @@
      "value": false
     },
     {
-     "name": "core X",
+     "name": "colA X",
      "value": 0.9
     },
     {
-     "name": "core Y",
+     "name": "colA Y",
      "value": 0.84
     },
     {
-     "name": "core Z",
+     "name": "colA Z",
      "value": 1
     },
     {
-     "name": "edge X",
+     "name": "colB X",
      "value": 0.35
     },
     {
-     "name": "edge Y",
+     "name": "colB Y",
      "value": 1
     },
     {
-     "name": "edge Z",
+     "name": "colB Z",
      "value": 0.75
     },
     {
-     "name": "bg X",
+     "name": "colBg X",
      "value": 0.012
     },
     {
-     "name": "bg Y",
+     "name": "colBg Y",
      "value": 0.01
     },
     {
-     "name": "bg Z",
+     "name": "colBg Z",
      "value": 0.02
     },
     {
@@ -953,7 +907,7 @@
       {
        "portIn": "render",
        "portOut": "trigger 2",
-       "objIn": "op31",
+       "objIn": "op29",
        "objOut": "op3"
       }
      ]
@@ -964,8 +918,8 @@
       {
        "portIn": "level",
        "portOut": "Result",
-       "objIn": "op31",
-       "objOut": "op10"
+       "objIn": "op29",
+       "objOut": "op8"
       }
      ]
     },
@@ -975,8 +929,8 @@
       {
        "portIn": "energy",
        "portOut": "Result",
-       "objIn": "op31",
-       "objOut": "op14"
+       "objIn": "op29",
+       "objOut": "op12"
       }
      ]
     },
@@ -986,8 +940,8 @@
       {
        "portIn": "bass",
        "portOut": "Result",
-       "objIn": "op31",
-       "objOut": "op13"
+       "objIn": "op29",
+       "objOut": "op11"
       }
      ]
     },
@@ -997,8 +951,8 @@
       {
        "portIn": "beat",
        "portOut": "Result",
-       "objIn": "op31",
-       "objOut": "op22"
+       "objIn": "op29",
+       "objOut": "op20"
       }
      ]
     },
@@ -1008,8 +962,8 @@
       {
        "portIn": "fft",
        "portOut": "Texture out",
-       "objIn": "op31",
-       "objOut": "op23"
+       "objIn": "op29",
+       "objOut": "op21"
       }
      ]
     },
@@ -1019,8 +973,8 @@
       {
        "portIn": "logo",
        "portOut": "Texture",
-       "objIn": "op31",
-       "objOut": "op24"
+       "objIn": "op29",
+       "objOut": "op22"
       }
      ]
     },
@@ -1030,8 +984,8 @@
       {
        "portIn": "logoAspect",
        "portOut": "Aspect Ratio",
-       "objIn": "op31",
-       "objOut": "op24"
+       "objIn": "op29",
+       "objOut": "op22"
       }
      ]
     },
@@ -1041,8 +995,8 @@
       {
        "portIn": "textTex",
        "portOut": "texture",
-       "objIn": "op31",
-       "objOut": "op28"
+       "objIn": "op29",
+       "objOut": "op26"
       }
      ]
     },
@@ -1052,8 +1006,8 @@
       {
        "portIn": "textAspect",
        "portOut": "Aspect",
-       "objIn": "op31",
-       "objOut": "op28"
+       "objIn": "op29",
+       "objOut": "op26"
       }
      ]
     },
@@ -1063,8 +1017,8 @@
       {
        "portIn": "time",
        "portOut": "Time",
-       "objIn": "op31",
-       "objOut": "op30"
+       "objIn": "op29",
+       "objOut": "op28"
       }
      ]
     },
@@ -1074,8 +1028,8 @@
       {
        "portIn": "aspect",
        "portOut": "Aspect Ratio",
-       "objIn": "op31",
-       "objOut": "op29"
+       "objIn": "op29",
+       "objOut": "op27"
       }
      ]
     }
@@ -1090,7 +1044,7 @@
   },
   {
    "objName": "Ops.Gl.Meshes.FullscreenRectangle_v2",
-   "id": "op32",
+   "id": "op30",
    "portsIn": [
     {
      "name": "render",
@@ -1098,8 +1052,8 @@
       {
        "portIn": "render",
        "portOut": "trigger",
-       "objIn": "op32",
-       "objOut": "op31"
+       "objIn": "op30",
+       "objOut": "op29"
       }
      ]
     }
@@ -1114,7 +1068,7 @@
   },
   {
    "objName": "Ops.Ui.Comment_v2",
-   "id": "op33",
+   "id": "op31",
    "portsIn": [
     {
      "name": "title",
@@ -1135,7 +1089,7 @@
   },
   {
    "objName": "Ops.Ui.Area",
-   "id": "op34",
+   "id": "op32",
    "portsIn": [
     {
      "name": "Title",
@@ -1160,7 +1114,7 @@
   },
   {
    "objName": "Ops.Ui.Comment_v2",
-   "id": "op35",
+   "id": "op33",
    "portsIn": [
     {
      "name": "title",
@@ -1168,7 +1122,7 @@
     },
     {
      "name": "text",
-     "value": "The level blurs the letter more (the stroke swells, the glow\ngrows); the bass makes the dots pulse;\nevery beat sends a ring of bigger, brighter dots out from the\ncentre.\nAudioAnalyzer_v2 measures the input every frame. level: loudness\nx gain, smoothed (lesson 06). bass: the band at ~100 Hz.\nbeat: 1 when the bass jumps above its own average + threshold\n(lesson 07), falling to 0 in half a second.\nThe spectrum goes to the GPU as a texture (lesson 08). gain and\nthreshold are SEL controls: set them at the sound check."
+     "value": "The level blurs the letter more (the stroke swells, the glow\ngrows); the bass makes the dots pulse;\nevery beat sends a ring of bigger, brighter dots out from the\ncentre.\nAudioAnalyzer_v2 measures the input every frame. level: loudness\nx 4, smoothed (lesson 06). bass: the band at ~100 Hz.\nbeat: 1 when the bass jumps above its own average + threshold\n(lesson 07), falling to 0 in half a second.\nThe spectrum goes to the GPU as a texture (lesson 08). threshold\nis an SEL control (lower = more beats)."
     }
    ],
    "portsOut": [],
@@ -1181,7 +1135,7 @@
   },
   {
    "objName": "Ops.Ui.Area",
-   "id": "op36",
+   "id": "op34",
    "portsIn": [
     {
      "name": "Title",
@@ -1198,7 +1152,7 @@
     "comment_title": " ",
     "title": "",
     "area": {
-     "w": 1440,
+     "w": 1420,
      "h": 1500,
      "id": "area1"
     }
@@ -1206,7 +1160,7 @@
   },
   {
    "objName": "Ops.Ui.Comment_v2",
-   "id": "op37",
+   "id": "op35",
    "portsIn": [
     {
      "name": "title",
@@ -1227,7 +1181,7 @@
   },
   {
    "objName": "Ops.Ui.Area",
-   "id": "op38",
+   "id": "op36",
    "portsIn": [
     {
      "name": "Title",
@@ -1252,7 +1206,7 @@
   },
   {
    "objName": "Ops.Ui.Comment_v2",
-   "id": "op39",
+   "id": "op37",
    "portsIn": [
     {
      "name": "title",
@@ -1260,7 +1214,7 @@
     },
     {
      "name": "text",
-     "value": "main() cuts the frame into cells (rows); each cell reads the\nmark twice through cover(): a little\nblurred for the dot size, more blurred for the colour (core /\nedge / outside: a gradient map). cover() picks a\nmipmap level a few cells wide, so the blur costs nothing. A last\ncover() gives the wide glow.\nControls: rows (dot density), size, blur (how far the dots fade\nout of the stroke), glow, core, edge, bg.\nCost: four texture reads and a little arithmetic per pixel:\ncheap."
+     "value": "main() cuts the frame into cells (rows); each cell reads the\nmark twice through cover(): a little\nblurred for the dot size, more blurred for the colour (core /\nedge / outside: a gradient map). cover() picks a\nmipmap level a few cells wide, so the blur costs nothing. A last\ncover() gives the wide glow.\nControls: rows (dot density), size, blur (how far the dots fade\nout of the stroke), glow, colA (core), colB (edge), colBg.\nCost: four texture reads and a little arithmetic per pixel:\ncheap."
     }
    ],
    "portsOut": [],
@@ -1273,7 +1227,7 @@
   },
   {
    "objName": "Ops.Ui.Area",
-   "id": "op40",
+   "id": "op38",
    "portsIn": [
     {
      "name": "Title",
