@@ -21,7 +21,8 @@ pub struct Frames {
     pub ring: FrameRing,
     /// how far the ME got (`timing::Lap::last`)
     pub mark: Arc<std::sync::atomic::AtomicU64>,
-    /// the multiview takes every this many frames (set by it): the ME writes its tiles only for those, the live picture comes first
+    /// the multiview takes every this many frames (set by it; 0: nobody looks at it): the ME writes its tiles only for those, the
+    /// live picture comes first
     pub stride: AtomicU32,
 }
 

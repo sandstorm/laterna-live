@@ -147,7 +147,7 @@ impl Me {
 
     /// The transition bar at `position`: preview mixes over program as far as the bar is from where it rests (the scene on
     /// preview starting as its fresh copy when it leaves there); at its other end the take, with the tied keys, and the bar
-    /// rests there; back where it rests, nothing changed. While an AUTO runs, or without preview, it does nothing.
+    /// rests there; back where it rests, nothing changed. Tied keys fade with it. While an AUTO runs, or without preview, it does nothing.
     fn move_bar(&mut self, position: BarPosition) {
         let transition = &self.program.transition;
         if transition.running() || self.program.pvw.is_none() {
@@ -163,7 +163,9 @@ impl Me {
             self.cut_tied();
             self.swap();
         } else {
-            self.program.transition.set_bar(Some(mix).filter(|mix| *mix > 0.001));
+            let mix = Some(mix).filter(|mix| *mix > 0.001);
+            self.program.transition.set_bar(mix);
+            self.keys_follow_bar(mix);
         }
     }
 

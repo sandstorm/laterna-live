@@ -50,6 +50,15 @@ impl Dsk {
         self.went_out(played);
     }
 
+    /// Tied, while the transition bar is moved: as far on or off as the bar mixes. A key that goes off with its out animation stays up
+    /// until the take, where that plays.
+    fn follow_bar(&mut self, mix: Option<f64>) {
+        if self.state.on() && self.out_seconds().is_some() {
+            return;
+        }
+        self.state.follow_bar(mix);
+    }
+
     fn take(&mut self) {
         let played = self.state.take(Instant::now(), self.out_seconds());
         self.went_out(played);
@@ -169,6 +178,14 @@ impl Me {
     /// A DSK is tied to the next take.
     pub(super) fn tied(&self) -> bool {
         self.dsks.iter().any(|key| key.state.tie())
+    }
+
+    /// The tied keys as far as the transition bar mixes (None: back where it rests); those coming on air start.
+    pub(super) fn keys_follow_bar(&mut self, mix: Option<f64>) {
+        for key in self.dsks.iter_mut() {
+            key.follow_bar(mix);
+        }
+        self.start_keys();
     }
 
     /// A CUT: the tied keys go on or off with it (their tie used up; going off with their out animation if they

@@ -56,11 +56,12 @@ impl MultiviewTiles {
         &self.frames
     }
 
-    /// Whether the multiview takes this frame (it takes every `stride`-th): decided once a frame, before `program`.
+    /// Whether the multiview takes this frame (it takes every `stride`-th, none while nobody looks at it): decided once a frame, before `program`.
     pub(super) fn next_frame(&mut self) {
-        let stride = self.frames.stride.load(std::sync::atomic::Ordering::Relaxed).max(1);
-        self.since = (self.since + 1) % stride;
-        self.is_due = self.since == 0;
+        // (0: nobody looks at the multiview)
+        let stride = self.frames.stride.load(std::sync::atomic::Ordering::Relaxed);
+        self.since = (self.since + 1) % stride.max(1);
+        self.is_due = stride > 0 && self.since == 0;
     }
 
     /// The multiview takes this frame: its tiles are written (else neither the preview is composed nor a tile written).

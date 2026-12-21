@@ -40,8 +40,13 @@ pub(super) struct MultiviewThread {
     failed: Option<(String, Instant)>,
     views: Arc<ArcSwap<MultiviewView>>,
     mark: Arc<AtomicU64>,
+    /// Ticks since someone looks at it (an output, a window, a capture); 0: nobody, the MEs write no tiles.
+    seen_for: u32,
     gl: OffscreenGlContext,
 }
+
+/// Ticks after the MEs write tiles again before a capture is taken: older tiles may be in the ring.
+const FRESH_AFTER: u32 = 4;
 
 impl MultiviewThread {
     /// The thread's state, made in a GL turn; with serialized GL its context is current only during a turn.
@@ -53,19 +58,22 @@ impl MultiviewThread {
         if guard.is_some() {
             gl.release_current();
         }
-        Ok(MultiviewThread { outputs, drawn: None, frames, captures: vec![], show, clock, frame_rate, tick: Tick::default(), index: 0, failed: None, views, mark, gl })
+        Ok(MultiviewThread { outputs, drawn: None, frames, captures: vec![], show, clock, frame_rate, tick: Tick::default(), index: 0, failed: None, views, mark, seen_for: 0, gl })
     }
 
     /// A picture at every tick of the show clock, until told to quit.
     pub(super) fn run(mut self, received: Receiver<Cmd>) {
         loop {
             self.mark.fetch_add(0x100, Ordering::Relaxed);
-            // (above 30 fps every second tick: the live picture comes first; the MEs write their tiles for those only)
-            let stride = if self.frame_rate.fps() > 31.0 { 2 } else { 1 };
+            // (above 30 fps every second tick: the live picture comes first; the MEs write their tiles for those only; none
+            // while nobody looks)
+            let seen = self.outputs.routes().next().is_some() || !self.captures.is_empty();
+            self.seen_for = if seen { self.seen_for.saturating_add(1) } else { 0 };
+            let stride = if !seen { 0 } else if self.frame_rate.fps() > 31.0 { 2 } else { 1 };
             for frames in &self.frames {
                 frames.stride.store(stride, Ordering::Relaxed);
             }
-            self.tick = self.clock.wait_after(self.tick.n + stride as u64 - 1, self.frame_rate);
+            self.tick = self.clock.wait_after(self.tick.n + stride.max(1) as u64 - 1, self.frame_rate);
             let _turn = self.gl.turn();
             if self.follow_commands(&received) {
                 break;
@@ -106,7 +114,9 @@ impl MultiviewThread {
 
     /// One picture to every output, if there is one; to those who wait for a capture too.
     fn frame(&mut self) -> Result<(), String> {
-        if self.outputs.routes().next().is_none() && self.captures.is_empty() {
+        let shown = self.outputs.routes().next().is_some();
+        // (a capture alone waits until the MEs wrote tiles again: older ones may be in the ring)
+        if !shown && (self.captures.is_empty() || self.seen_for < FRESH_AFTER) {
             return Ok(());
         }
         let scale = self.scale_wanted();

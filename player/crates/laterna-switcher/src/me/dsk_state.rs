@@ -98,6 +98,16 @@ impl DskState {
         false
     }
 
+    /// Tied, while the transition bar is moved: as far on (or off) as the bar mixes (`mix` None: back where it rests). Not
+    /// while it fades or plays out.
+    pub fn follow_bar(&mut self, mix: Option<f64>) {
+        if !self.tie || self.fade.is_some() || self.out.is_some() {
+            return;
+        }
+        let mix = mix.unwrap_or(0.0).clamp(0.0, 1.0);
+        self.level = if self.on { 1.0 - mix } else { mix };
+    }
+
     /// A take with the key tied: a cut, or its out animation when it goes off (true).
     pub fn take(&mut self, now: Instant, out: Option<f64>) -> bool {
         let played = self.play_out(now, out);
@@ -188,6 +198,22 @@ mod tests {
         assert!(k.take(t0, Some(0.2)));
         let mut k = DskState::default();
         assert!(!k.take(t0, Some(0.2)) && k.on && k.level == 1.0);
+    }
+
+    #[test]
+    fn tied_it_follows_the_bar() {
+        let mut coming = DskState { tie: true, ..Default::default() };
+        coming.follow_bar(Some(0.3));
+        assert!((coming.level - 0.3).abs() < 1e-9 && coming.shows());
+        coming.follow_bar(None);
+        assert_eq!(coming.level, 0.0, "the bar back where it rests: off again");
+        let mut going = DskState { tie: true, ..on() };
+        going.follow_bar(Some(0.25));
+        assert!((going.level - 0.75).abs() < 1e-9);
+        assert!(!going.take(Instant::now(), None) && !going.on && going.level == 0.0, "at the take: off");
+        let mut free = on();
+        free.follow_bar(Some(0.5));
+        assert_eq!(free.level, 1.0, "not tied: untouched");
     }
 
     #[test]
