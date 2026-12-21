@@ -3708,10 +3708,8 @@ function setRows(scale) {
   keep("cn-rows", ui.rows.toFixed(3));
 }
 function stretchable() {
-  const grid = document.querySelector("#grid .page");
-  if (!grid) return 1;
-  const heights = getComputedStyle(grid).gridTemplateRows.split(" ").map(parseFloat);
-  const fixed = 42 + heights.filter((h) => h === 4).length * 4;
+  const heights = getComputedStyle(byId("labels")).gridTemplateRows.split(" ").map((h) => parseFloat(h) || 0);
+  const fixed = 34 + 5 + 42 + heights.filter((h) => h === 4).length * 4;
   return Math.max(1, (heights.reduce((a, b) => a + b, 0) - fixed) / ui.rows);
 }
 setRows(ui.rows);

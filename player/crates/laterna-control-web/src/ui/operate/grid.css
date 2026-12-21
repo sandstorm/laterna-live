@@ -7,13 +7,14 @@
 .src .capb { display: inline-block; margin-left: 5px; padding: 0 4px; border-radius: 3px; background: rgba(0,0,0,.6); color: var(--yellow); font-size: 10px; }
 /* the grid with its labels at the left; at the right, as on the APC, the MEs at the top, CUT beside PGM and AUTO beside PVW */
 .deck { flex: none; display: grid; grid-template-columns: 34px minmax(0, 1fr) 84px; gap: 8px; } .deck[hidden] { display: none; }
-.side { display: flex; flex-direction: column; gap: 6px; }
-.side button { position: relative; overflow: hidden; font-weight: 800; font-size: 19px; letter-spacing: .04em; height: 76px; padding: 0; flex: none; }
+/* (as high as the grid, never higher: its buttons get lower with the rows) */
+.side { display: flex; flex-direction: column; gap: 6px; height: 0; min-height: 100%; }
+.side button { position: relative; overflow: hidden; font-weight: 800; font-size: 19px; letter-spacing: .04em; height: clamp(48px, calc(76px * var(--rows, 1)), 76px); padding: 0; flex: none; }
 .side button small { display: block; font-size: 11px; font-weight: 600; letter-spacing: 0; color: var(--dim); }
 .side button.lit { background: var(--red); color: #fff; } .side button.lit small { color: #fff; }
 .side .prog { position: absolute; left: 0; bottom: 0; height: 5px; width: 0; background: #fff; }
-#mes { display: flex; flex-direction: column; gap: 6px; margin-bottom: auto; }
-#mes button { height: 42px; font-size: 13px; letter-spacing: 0; white-space: nowrap; text-overflow: ellipsis; padding: 0 6px; } #mes button.on { background: var(--yellow); color: #000; }
+#mes { display: flex; flex-direction: column; gap: 6px; margin-bottom: auto; min-height: 0; }
+#mes button { flex: 0 1 42px; height: auto; min-height: 20px; font-size: 13px; letter-spacing: 0; white-space: nowrap; text-overflow: ellipsis; padding: 0 6px; } #mes button.on { background: var(--yellow); color: #000; }
 /* one column per patch of the bank; they keep a width one can hit: a small screen scrolls sideways */
 .gridwrap { display: grid; row-gap: 6px; min-width: 0; }
 .grid.head { grid-template-rows: 34px 5px; }
@@ -90,7 +91,8 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
 .selb { width: 100%; height: 100%; font-size: 11px; font-weight: 800; letter-spacing: .1em; color: #7fb0ff; border-radius: 4px 4px 8px 8px; background: #1d2a3f; box-shadow: inset 0 3px 0 var(--blue); }
 .rule { align-self: center; height: 1px; background: #3a3a3a; } .rule.all { grid-column: 1 / -1; } .rl.sel { color: #7fb0ff; }
 .selb.on { background: var(--blue); color: #fff; }
-/* the banks side by side, snapping to one (pages.ts); a bank out of sight is not drawn */
+/* the banks side by side, snapping to one (pages.ts); a bank out of sight is not drawn, and says no height of its own: the one
+   in sight gives it (a remembered one would hold the grid open when the divider makes the rows lower) */
 .pages { display: flex; gap: 6px; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; }
 .pages::-webkit-scrollbar { display: none; }
-.page { flex: 0 0 100%; scroll-snap-align: start; scroll-snap-stop: always; content-visibility: auto; contain-intrinsic-size: auto 400px; }
+.page { flex: 0 0 100%; scroll-snap-align: start; scroll-snap-stop: always; content-visibility: auto; contain-intrinsic-size: 0 0; }

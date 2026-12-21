@@ -15,11 +15,10 @@ function setRows(scale: number): void {
 
 /** The scene rows' height at their own size (px): what a drag stretches. */
 function stretchable(): number {
-  const grid = document.querySelector<HTMLElement>("#grid .page");
-  if (!grid) return 1;
-  const heights = getComputedStyle(grid).gridTemplateRows.split(" ").map(parseFloat);
-  // SEL and the gap between the DSKs and PGM keep their height
-  const fixed = 42 + heights.filter((h) => h === 4).length * 4;
+  // (the labels have the grid's rows; a bank out of sight has none)
+  const heights = getComputedStyle(byId("labels")).gridTemplateRows.split(" ").map((h) => parseFloat(h) || 0);
+  // the bank row, its line, SEL and the gap between the DSKs and PGM keep their height
+  const fixed = 34 + 5 + 42 + heights.filter((h) => h === 4).length * 4;
   return Math.max(1, (heights.reduce((a, b) => a + b, 0) - fixed) / ui.rows);
 }
 
