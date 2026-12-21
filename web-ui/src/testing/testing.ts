@@ -11,6 +11,11 @@ export function testState(): UiState {
     controls: {},
     live: { mes: [testMe("STAGE")], beat: {}, surface: { device: null, me: "STAGE", bank: 0, firstColumn: 0, selected: null, faders: [] }, scenes: {} },
     timelines: [],
+    sound: {
+      settings: { outputs: [{ id: 1, name: "Left", device: "", channel: 1, level: 0 }, { id: 2, name: "Right", device: "", channel: 2, level: 0 }], delay: 0 },
+      now: { devices: [], open: null, warnings: [] },
+      songs: {},
+    },
     log: [],
   } as unknown as UiState;
 }

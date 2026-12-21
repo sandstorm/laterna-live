@@ -17,7 +17,7 @@ export interface Shared<T> {
 
 /** Whether `parts` is a whole state, as the first message is. */
 export function isWhole(parts: StateParts): parts is UiState {
-  return !!(parts.show && parts.controls && parts.live && parts.timelines && parts.log);
+  return !!(parts.show && parts.controls && parts.live && parts.timelines && parts.sound && parts.log);
 }
 
 /** How the show is reached: the page's connection, or a test. */

@@ -1,0 +1,83 @@
+/* A song on the songs' track */
+
+.song {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  overflow: hidden;
+  background: #1f2a26;
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .25);
+  cursor: grab;
+  touch-action: pan-x pan-y;
+}
+
+/* its file is gone, or cannot be read */
+.song--missing {
+  background: #4a1613;
+}
+
+.song--selected {
+  z-index: 2;
+  box-shadow: inset 0 0 0 3px var(--blue);
+  touch-action: none;
+}
+
+.song--locked {
+  cursor: default;
+}
+
+.song__wave {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.song__loudness {
+  fill: #7fb8a4;
+}
+
+/* where its bars begin */
+.song__bars {
+  fill: none;
+  stroke: rgba(255, 255, 255, .3);
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+}
+
+.song__name {
+  position: absolute;
+  top: 3px;
+  left: 15px;
+  font-size: 12px;
+  text-shadow: 0 0 3px #000, 0 0 5px #000, 0 1px 2px #000;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.song__edge {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 12px;
+  cursor: ew-resize;
+}
+
+.song__edge--start {
+  left: 0;
+}
+
+.song__edge--end {
+  right: 0;
+}
+
+.song--selected .song__edge {
+  background: var(--blue);
+}
+
+.song--locked .song__edge {
+  display: none;
+}

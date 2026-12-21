@@ -1,0 +1,107 @@
+/* The outputs songs are heard on: a line each, as the show's other settings with the title at the left */
+.sound-outputs {
+  display: grid;
+  grid-template-columns: 160px minmax(0, 1fr);
+  gap: 8px;
+  margin-top: 16px;
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
+}
+
+.sound-outputs__title {
+  margin: 0;
+  font-size: inherit;
+  font-weight: inherit;
+  color: var(--dim);
+}
+
+.sound-outputs__line {
+  display: grid;
+  grid-template-columns: minmax(90px, 1fr) minmax(120px, 1.4fr) 120px minmax(140px, 1.4fr) auto;
+  align-items: center;
+  gap: 8px;
+  max-width: 980px;
+  min-height: 52px;
+}
+
+.sound-outputs__line .field {
+  box-sizing: border-box;
+  width: 100%;
+  height: 44px;
+}
+
+.sound-outputs__select {
+  width: 100%;
+  height: 44px;
+  padding: 0 8px;
+  border: 0;
+  background: var(--btn);
+  box-shadow: var(--raised);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.sound-outputs__level {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sound-outputs__level input {
+  flex: 1;
+  min-width: 0;
+}
+
+.sound-outputs__value {
+  width: 64px;
+  color: var(--dim);
+  font-size: 13px;
+  text-align: right;
+}
+
+.sound-outputs__button {
+  height: 44px;
+  padding: 0 14px;
+}
+
+.sound-outputs__actions {
+  display: flex;
+  gap: 8px;
+  margin: 8px 0 16px;
+}
+
+.sound-outputs__delay {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.sound-outputs__number {
+  width: 92px;
+  height: 44px;
+}
+
+.sound-outputs__note,
+.sound-outputs__hint {
+  color: var(--dim);
+  font-size: 13px;
+}
+
+.sound-outputs__warning {
+  margin: 4px 0;
+  padding: 8px 10px;
+  border-left: 3px solid var(--yellow);
+  background: var(--panel);
+}
+
+@media (max-width: 900px) {
+  .sound-outputs {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sound-outputs__line {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}

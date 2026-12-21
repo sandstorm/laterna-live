@@ -7,6 +7,10 @@ import type { Editor } from "../editor/editor.ts";
 import { addScene } from "../library/add-scene.ts";
 import type { DragScene } from "../library/scene-library.ts";
 import { clipsOn, endOfAll, sameTarget, targetName } from "../model/tracks/tracks.ts";
+import { addSong } from "../songs/add-song.ts";
+import { songBox } from "../songs/song-box.ts";
+import type { DragFile } from "../songs/song-library.ts";
+import { Waves } from "../songs/wave.ts";
 import { ValueLanes } from "../value-lanes/value-lanes.ts";
 import { clipBox } from "./clip-box.ts";
 import { ruler } from "./ruler.ts";
@@ -17,13 +21,14 @@ import { followZoomGestures } from "./zoom-gestures.ts";
 /** The most pixels a second gets. */
 const LARGEST_SCALE = 400;
 
-/** The tracks: per ME its keys and its background, the clips on them, the ruler above; under the selected clip's track its keyframes. */
+/** The tracks: the songs, then per ME its keys and its background, the clips on them, the ruler above; under the selected clip's track its keyframes. */
 export class TracksView {
   readonly #editor: Editor;
   readonly #window: AppWindow;
   readonly #pane: TrackPane;
   readonly #lanes: ValueLanes;
   readonly #gestures: TrackGestures;
+  readonly #waves = new Waves();
   readonly #from = new BuiltFrom();
   /** The track with the lanes under it (it stays while a clip is dragged to another one). */
   #laneTarget: TrackTarget | null = null;
@@ -46,12 +51,14 @@ export class TracksView {
 
   readonly dragScene: DragScene = (down, scene, ghost) => this.#gestures.dragScene(down, scene, ghost);
 
+  readonly dragFile: DragFile = (down, file, ghost) => this.#gestures.dragFile(down, file, ghost);
+
   draw(): void {
-    const { show, session, view, targets, selected } = this.#editor;
+    const { show, session, view, targets, selected, songFiles } = this.#editor;
     if (!this.#pane.isDragging) this.#laneTarget = view.now.showsLanes && selected ? selected.target : null;
     const seconds = this.#seconds();
     const scenes = JSON.stringify(show.state.show.scenes.map(({ id, thumbnail, params }) => [id, thumbnail, nameOf(show.state, id), params.length]));
-    if (this.#from.isOutdated(session.timeline, view.now, this.#laneTarget, JSON.stringify(targets), session.isEditable, scenes, seconds)) this.#build(targets, seconds);
+    if (this.#from.isOutdated(session.timeline, view.now, this.#laneTarget, JSON.stringify(targets), session.isEditable, scenes, JSON.stringify(songFiles), this.#peaks().join(), seconds)) this.#build(targets, seconds);
     this.movePlayhead();
   }
 
@@ -84,10 +91,35 @@ export class TracksView {
     const { heads, content } = this.#pane;
     const lanesAt = this.#laneTarget ? targets.findIndex((target) => sameTarget(target, this.#laneTarget!)) : -1;
     const lanes = lanesAt < 0 ? { heads: [], lanes: [] } : this.#lanes.build();
-    heads.replaceChildren(html`<div class="tracks__ruler"></div>`, ...targets.flatMap((target, k) => [this.#head(target), ...(k === lanesAt ? lanes.heads : [])]));
+    heads.replaceChildren(html`<div class="tracks__ruler"></div>`, this.#songsHead(), ...targets.flatMap((target, k) => [this.#head(target), ...(k === lanesAt ? lanes.heads : [])]));
     content.style.width = this.#pane.px(seconds);
     const rows = targets.flatMap((target, k) => [this.#lane(target, k), ...(k === lanesAt ? lanes.lanes : [])]);
-    content.replaceChildren(ruler(seconds, this.#pane.pixelsPerSecond), ...rows, ...this.#pane.overlays);
+    content.replaceChildren(ruler(seconds, this.#pane.pixelsPerSecond), this.#songsLane(), ...rows, ...this.#pane.overlays);
+  }
+
+  #songsHead(): HTMLElement {
+    const add = html<HTMLButtonElement>`<button class="tracks__add" title="a song at the playhead" aria-label="add a song" disabled=${!this.#editor.session.isEditable}
+      onclick=${() => addSong(this.#editor, this.#window, { anchor: add, time: this.#editor.playhead })}>+</button>`;
+    return html`<div class="tracks__head tracks__head--songs"><span class="tracks__name">Songs</span>${add}</div>`;
+  }
+
+  #songsLane(): HTMLElement {
+    const { session, view, songFiles, peaks } = this.#editor;
+    const { pixelsPerSecond } = this.#pane;
+    const songs = session.timeline?.songs ?? [];
+    this.#waves.keepOnly(songs);
+    const boxes = songs.map((song) => {
+      const file = songFiles.find((each) => each.file === song.file);
+      const wave = this.#waves.of({ song, peaks: file ? peaks.of(view.now.scene!, file) : null, pixelsPerSecond });
+      return songBox(song, { isLocked: !session.isEditable, isSelected: song.id === view.now.song, file, wave, px: (seconds) => this.#pane.px(seconds) });
+    });
+    return html`<div class="tracks__lane tracks__lane--songs" data-songs>${boxes}</div>`;
+  }
+
+  /** Of which sound files the waveforms are here. */
+  #peaks(): string[] {
+    const { view, songFiles, peaks } = this.#editor;
+    return songFiles.filter((file) => peaks.of(view.now.scene ?? "", file)).map(({ file }) => file);
   }
 
   #head(target: TrackTarget): HTMLElement {

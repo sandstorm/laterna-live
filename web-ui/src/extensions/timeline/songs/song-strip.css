@@ -1,0 +1,96 @@
+/* The selected song: its beat and its outputs */
+
+.song-strip {
+  flex: 1 1 0;
+  min-height: 150px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 8px 12px 10px;
+  background: var(--panel);
+  border-top: 3px solid var(--blue);
+}
+
+.song-strip[hidden] {
+  display: none;
+}
+
+.song-strip__title {
+  height: 40px;
+  line-height: 40px;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.song-strip__kind {
+  margin-left: 8px;
+  color: var(--dim);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.song-strip__problem {
+  margin: 0 0 8px;
+  color: #ff6a60;
+}
+
+.song-strip__row {
+  display: grid;
+  grid-template-columns: 100px minmax(0, 1fr);
+  gap: 8px;
+  padding: 4px 0;
+}
+
+.song-strip__label {
+  line-height: 44px;
+  color: var(--dim);
+}
+
+.song-strip__content,
+.song-strip__channel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.song-strip__channels {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}
+
+.song-strip__number {
+  width: 92px;
+  height: 44px;
+}
+
+.song-strip__unit {
+  min-width: 34px;
+  color: var(--dim);
+  font-size: 13px;
+}
+
+.song-strip__channel .song-strip__unit {
+  width: 76px;
+}
+
+.song-strip__button {
+  min-width: 56px;
+  height: 44px;
+  padding: 0 12px;
+}
+
+.song-strip__button--on {
+  background: var(--here);
+  box-shadow: var(--tab);
+}
+
+.song-strip__silent {
+  color: var(--yellow);
+  font-size: 13px;
+}
+
+.song-strip--locked .song-strip__content {
+  opacity: .5;
+  pointer-events: none;
+}

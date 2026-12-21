@@ -39,6 +39,7 @@ An adapter: it implements laterna-core's `Store` and `ConfigStore` ports and dep
 - **What there is to choose**: `shows_beside(root)`, `folders_with_scenes(root, source_file)`; only folders that hold a show or
   scenes are named. `ShowJson::startable()`: whether a show would start.
 - **`Vec<Scene>`** from `scan`: id = the folder relative to `root`, '/'-separated.
+- **A timeline's songs**: `FolderTimelines::songs(file)`, the sound files beside its `timeline.json`.
 - **`ShowState`** from `load()`: state.json, else the defaults (every scene a background).
 - **Files**: `<show>/state.json` (pretty JSON, version 4; a file of another version is kept as `state.json.broken`); `show.json` when `save_mes` / `save_groups` / `save_routes` /
   `save_frame_rate` write it, the one before the MEs or groups changed kept as `show.json.before`. `write_json(file, &json)` writes any of the

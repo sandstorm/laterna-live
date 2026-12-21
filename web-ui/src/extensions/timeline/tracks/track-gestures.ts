@@ -1,3 +1,4 @@
+import type { SongFile, Timeline } from "../../../generated/index.ts";
 import { sceneById } from "../../../core/scenes/scenes.ts";
 import type { AppWindow } from "../../../hosts/window/window.ts";
 import type { Editor } from "../editor/editor.ts";
@@ -6,10 +7,13 @@ import { addScene } from "../library/add-scene.ts";
 import { sceneToAdd } from "../library/scene-tile.ts";
 import { draggedClip, draggedScene, gripOf, type ClipPart, type Dragged } from "../model/dragging/clip-drag.ts";
 import { draggedKeyframe, withChangedClip } from "../model/dragging/keyframe-drag.ts";
+import { draggedFile, draggedSong, songGrip, type SongPartHeld } from "../model/songs/song-drag.ts";
+import { findSong, freshSongId } from "../model/songs/songs.ts";
 import { freshId } from "../model/tracks/placing.ts";
 import { findClip } from "../model/tracks/tracks.ts";
 import { keyframeAt, withKeyframe } from "../model/values/keyframes.ts";
 import { valueOf } from "../model/values/clip-values.ts";
+import { addSong } from "../songs/add-song.ts";
 import type { ValueLanes } from "../value-lanes/value-lanes.ts";
 import { followPointer } from "./pointer-drag.ts";
 import type { TrackPane } from "./track-pane.ts";
@@ -22,7 +26,8 @@ export interface TrackParts {
   readonly lanes: ValueLanes;
 }
 
-/** What a pointer does on the tracks: it selects and drags clips and keyframes, seeks on the ruler, brings in scenes. */
+/** What a pointer does on the tracks: it selects and drags clips, songs and keyframes, seeks on the ruler, brings in scenes and sound
+ *  files. */
 export class TrackGestures {
   readonly #editor: Editor;
   readonly #window: AppWindow;
@@ -43,21 +48,42 @@ export class TrackGestures {
   dragScene(down: PointerEvent, scene: string, ghost: HTMLElement): void {
     const { session, view, show } = this.#editor;
     const added = sceneToAdd(show.state, scene);
+    this.#bringIn(down, ghost, {
+      freshId: () => freshId(session.timeline!),
+      isOver: (event) => !!this.#pane.pointAt(event).target,
+      put: (before, id, event) => draggedScene(before, id, added, { to: this.#pane.pointAt(event), magnet: this.#editor.magnet }),
+      select: (id) => view.select(id),
+    });
+  }
+
+  /** A sound file pressed in the library becomes a song as long as it is over the tracks, whichever. */
+  dragFile(down: PointerEvent, file: SongFile, ghost: HTMLElement): void {
+    const { session, view } = this.#editor;
+    this.#bringIn(down, ghost, {
+      freshId: () => freshSongId(session.timeline!),
+      isOver: (event) => this.#pane.isOverTracks(event),
+      put: (before, id, event) => draggedFile(before, id, file, { time: this.#pane.timeAt(event), magnet: this.#editor.magnet }),
+      select: (id) => view.selectSong(id),
+    });
+  }
+
+  /** Something from a library is in hand: `ghost` beside the tracks, a new clip or song over them. */
+  #bringIn(down: PointerEvent, ghost: HTMLElement, what: Incoming): void {
+    const { view } = this.#editor;
     let id = 0;
     let isOver = false;
     this.#follow(down, {
       begin: () => {
-        id = freshId(session.timeline!);
+        id = what.freshId();
         document.body.append(ghost);
       },
       move: (event, gesture) => {
         ghost.style.left = `${event.clientX + 10}px`;
         ghost.style.top = `${event.clientY + 8}px`;
-        const to = this.#pane.pointAt(event);
-        const { magnet } = this.#editor;
-        ghost.hidden = isOver = !!to.target;
-        const line = this.#drag(gesture, (before) => draggedScene(before, id, added, { to, magnet }));
-        view.select(isOver ? id : null);
+        ghost.hidden = isOver = what.isOver(event);
+        const line = this.#drag(gesture, (before) => (isOver ? what.put(before, id, event) : { timeline: before, line: null }));
+        if (isOver) what.select(id);
+        else view.select(null);
         return line;
       },
       done: (isKept) => {
@@ -65,7 +91,7 @@ export class TrackGestures {
         if (!isOver || !isKept) view.select(null);
         return isOver && isKept;
       },
-      click: () => this.#window.showMessage(`drag ${ghost.textContent} into a track`),
+      click: () => this.#window.showMessage("drag it into a track"),
     });
   }
 
@@ -73,12 +99,16 @@ export class TrackGestures {
     if (pressed.closest(".tracks__ruler")) return this.#seek(event);
     const { point } = pressed.dataset;
     if (point !== undefined) return this.#dragKeyframe(event, pressed.closest<HTMLElement>("[data-value]")!.dataset.value!, Number(point));
+    const song = pressed.closest<HTMLElement>("[data-song]");
+    if (song) return this.#dragSong(event, Number(song.dataset.song), (pressed.dataset.part ?? "body") as SongPartHeld);
     const clip = pressed.closest<HTMLElement>("[data-clip]");
     if (clip) this.#dragClip(event, Number(clip.dataset.clip), (pressed.dataset.part ?? "body") as ClipPart);
   }
 
   #click(pressed: HTMLElement): void {
     if (pressed.closest(".tracks__ruler, .value-lane")) return;
+    const song = pressed.closest<HTMLElement>("[data-song]");
+    if (song) return this.#editor.view.selectSong(Number(song.dataset.song));
     const clip = pressed.closest<HTMLElement>("[data-clip]");
     this.#editor.view.select(clip ? Number(clip.dataset.clip) : null);
   }
@@ -89,10 +119,16 @@ export class TrackGestures {
       if (pressed.dataset.point === undefined) this.#addKeyframe(value, this.#pane.timeAt(event));
       return;
     }
-    const lane = pressed.closest<HTMLElement>("[data-lane]");
+    if (this.#editor.session.isEditable && !pressed.closest("[data-clip], [data-song]")) this.#addAt(event, pressed);
+  }
+
+  /** The list of what can be added opens where a track is empty. */
+  #addAt(event: MouseEvent, pressed: HTMLElement): void {
+    const lane = pressed.closest<HTMLElement>("[data-songs], [data-lane]");
+    if (!lane) return;
     const { time, target } = this.#pane.pointAt(event);
-    if (!lane || !target || pressed.closest("[data-clip]") || !this.#editor.session.isEditable) return;
-    addScene(this.#editor, this.#window, { anchor: lane, target, time, x: event.clientX });
+    if (lane.dataset.songs !== undefined) addSong(this.#editor, this.#window, { anchor: lane, time, x: event.clientX });
+    else if (target) addScene(this.#editor, this.#window, { anchor: lane, target, time, x: event.clientX });
   }
 
   /** The playhead goes where the pointer is, and along with it. */
@@ -116,6 +152,19 @@ export class TrackGestures {
         const { magnet } = this.#editor;
         return this.#drag(gesture, (before) => draggedClip(before, grip, to, magnet));
       },
+    });
+  }
+
+  #dragSong(down: PointerEvent, id: number, part: SongPartHeld): void {
+    const { session, view, songFiles } = this.#editor;
+    if (down.pointerType === "touch" && view.now.song !== id) return;
+    const song = session.timeline && findSong(session.timeline, id);
+    if (!song) return;
+    const file = songFiles.find((each) => each.file === song.file);
+    const grip = songGrip(song, part, this.#pane.timeAt(down), file?.seconds ?? null);
+    view.selectSong(id);
+    this.#follow(down, {
+      move: (event, gesture) => this.#drag(gesture, (before) => draggedSong(before, grip, this.#pane.timeAt(event), this.#editor.magnet)),
     });
   }
 
@@ -159,7 +208,7 @@ export class TrackGestures {
   }
 
   /** The timeline is what `how` makes of it; the edge that attracts what is dragged. */
-  #drag(gesture: Gesture, how: (before: Parameters<typeof draggedClip>[0]) => Dragged): number | null {
+  #drag(gesture: Gesture, how: (before: Timeline) => Dragged): number | null {
     let line: number | null = null;
     gesture.update((before) => {
       const dragged = how(before);
@@ -192,6 +241,16 @@ export class TrackGestures {
     };
     followPointer(down, this.#pane.element, { move, done });
   }
+}
+
+/** What comes in from a library. */
+interface Incoming {
+  /** The number of what it becomes. */
+  freshId(): number;
+  isOver(event: PointerEvent): boolean;
+  /** `before` with it where the pointer is. */
+  put(before: Timeline, id: number, event: PointerEvent): Dragged;
+  select(id: number): void;
 }
 
 /** A drag that changes the timeline. */
