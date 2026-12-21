@@ -14,7 +14,7 @@ use crate::show::settings::{AlwaysOnTop, EditorReload};
 use crate::show::automix::Automix;
 use crate::show::brightness::Brightness;
 use crate::show::color_wheel::Harmony;
-use crate::show::config::{DisplayId, MeName};
+use crate::show::config::{DisplayId, GroupEdit, MeName};
 use crate::show::state::{Animation, Arrangement, SceneLook, SoundSettings};
 use crate::show::timeline::TimelineEdit;
 
@@ -396,6 +396,10 @@ pub enum ShowCommand {
     /// starts the show again (answer: `Answers::mes`)
     #[serde(skip)]
     Mes { id: RequestId, mes: Vec<MeEdit> },
+    /// a folder of scenes added to the show or taken from it (show.json's "groups"), while it plays: what is on air
+    /// goes on (answer: `Answers::groups`)
+    #[serde(skip)]
+    Groups { id: RequestId, edit: GroupEdit },
 }
 
 /// An ME as it is to be saved: its name before (None: a new ME), its name, size, DSKs and frame rate (None: not

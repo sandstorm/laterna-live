@@ -46,6 +46,21 @@ pub fn pair_show() -> Show {
     Show::with(catalog, Box::new(Arc::new(MemoryStore::new(ShowState::default()))), Arc::new(TestLoader), laterna_core::show::settings::AutoRestart(false)).expect("a test show")
 }
 
+/// A show of two groups, "video" (`video/01-red`, RED) and "songs" (`songs/01-red`, RED, and `songs/02-timeline`, a
+/// timeline); a scan finds the scenes of the groups it is given.
+pub fn grouped_show() -> Show {
+    let root = PathBuf::from("/test");
+    let group = |name: &str| Group { name: name.into(), folder: root.join(name), auto_restart: None };
+    let groups = vec![group("video"), group("songs")];
+    let scan = |_: &std::path::Path, groups: &[Group]| {
+        let scene = |group: usize, name: &str, file: &str| Scene { id: format!("{}/{}", groups[group].name, name), name: name.into(), group, file: groups[group].folder.join(name).join(file) };
+        let of = |(at, group): (usize, &Group)| if group.name == "songs" { vec![scene(at, "01-red", RED), scene(at, "02-timeline", TIMELINE)] } else { vec![scene(at, "01-red", RED)] };
+        Ok(groups.iter().enumerate().flat_map(of).collect())
+    };
+    let catalog = Catalog::new(root.clone(), groups, Box::new(scan)).expect("test scenes");
+    Show::with(catalog, Box::new(Arc::new(MemoryStore::new(ShowState::default()))), Arc::new(TestLoader), laterna_core::show::settings::AutoRestart(false)).expect("a test show")
+}
+
 /// A source thread of the test source `file` in `gl`'s share group.
 pub fn spawn(name: &str, file: &str, size: (i32, i32), scale: RenderScale, held: bool, gl: &OffscreenGlContext) -> SourceThread {
     let spec = SourceSpec { name: name.into(), file: file.into(), loader: Arc::new(TestLoader), size, scale, held };

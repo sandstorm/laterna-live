@@ -10,7 +10,7 @@ use laterna_core::api::handle::SwitcherHandle;
 use laterna_core::api::snapshot::Snapshot;
 use laterna_core::ports::{ConfigStore, NoWindows, Windows};
 use laterna_core::show::brightness::Brightness;
-use laterna_core::show::config::{DisplayId, MeConfig, MeName, MeSpec, MultiviewWindow, ShowConfig};
+use laterna_core::show::config::{DisplayId, GroupEdit, MeConfig, MeName, MeSpec, MultiviewWindow, ShowConfig};
 use laterna_core::show::palette::KeepsColors;
 use laterna_core::show::route::{Feed, OutputName, Route, Sink};
 use laterna_core::show::settings::{AlwaysOnTop, EditorReload, Startup, TransitionRate, WindowMode};
@@ -21,7 +21,7 @@ use serde_json::json;
 
 use crate::clock::FrameRate;
 use crate::show::Show;
-use crate::testing::{pair_show, read_pixel, recorded, recording_outputs, test_show, timeline_show};
+use crate::testing::{grouped_show, pair_show, read_pixel, recorded, recording_outputs, test_show, timeline_show};
 use super::{Config, Ending, Ports, Switcher};
 
 fn me(name: &str) -> MeSpec {
@@ -329,6 +329,38 @@ fn another_number_of_mes_restarts_it() {
     assert_eq!(saved.saved().mes, Some(json!(mes)));
     assert_eq!(sw.ending(), Some(Ending::Restart));
     assert!(sw.rebuilt().is_empty());
+}
+
+/// A folder of scenes leaves the show and comes back while it plays: its scene stays on air. Not while a timeline of it
+/// is on program.
+#[test]
+fn folders_come_and_go_on_air() {
+    let _gl = gl::TEST_LOCK.lock();
+    let gl = OffscreenGlContext::new(16, 16).unwrap();
+    let (sw, _) = start_show(&gl, grouped_show(), vec![me("A")]);
+    let h = sw.handle();
+    let edit = |edit: GroupEdit| {
+        let ask = RequestId::fresh();
+        h.send(Command::Show(ShowCommand::Groups { id: ask, edit }));
+        answer(&h, ask, |s| s.answers.groups.as_ref())
+    };
+    let program = |scene: &str| {
+        h.send(Command::Me(MeId(0), MeCommand::Program { scene: scene.into() }));
+        until(&h, scene, |s| rows(s).0.as_deref() == Some(scene));
+    };
+    let scenes = || h.snapshot().scenes.iter().map(|scene| scene.id.clone()).collect::<Vec<_>>();
+    let remove = || GroupEdit::Remove { folder: "songs".into() };
+    program("songs/02-timeline");
+    assert!(edit(remove()).unwrap_err().contains("on air"));
+    program("songs/01-red");
+    assert_eq!(edit(remove()), Ok(()));
+    assert_eq!((scenes(), h.snapshot().timelines.len()), (vec!["video/01-red".to_string()], 0));
+    std::thread::sleep(Duration::from_millis(300));
+    let now = h.snapshot();
+    assert_eq!((rows(&now).0.as_deref(), now.mes[0].view.error.clone()), (Some("songs/01-red"), None), "still on air");
+    assert!(edit(GroupEdit::Remove { folder: "video".into() }).unwrap_err().contains("no scene left"));
+    assert_eq!(edit(GroupEdit::Add { name: "songs".into(), folder: "/test/songs".into() }), Ok(()));
+    assert_eq!((scenes().len(), sw.ending()), (3, None));
 }
 
 /// The same number of MEs with other settings: the ME is started again in place (a new name, size and keys), what

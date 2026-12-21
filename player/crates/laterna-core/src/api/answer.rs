@@ -36,6 +36,8 @@ pub struct Answers {
     pub retry: Option<Answered<Result<(), String>>>,
     /// `ShowCommand::Mes`
     pub mes: Option<Answered<Result<(), String>>>,
+    /// `ShowCommand::Groups`
+    pub groups: Option<Answered<Result<(), String>>>,
     /// `OutputCommand::Setup`: Err when the setup could not do it (start twice, built without DeckLink); what it
     /// shows is `OutputsView::setup`
     pub setup: Option<Answered<Result<(), String>>>,
@@ -52,6 +54,10 @@ impl Answers {
 
     pub fn with_mes(self, id: RequestId, answer: Result<(), String>) -> Answers {
         Answers { mes: Some(Answered { id, answer }), ..self }
+    }
+
+    pub fn with_groups(self, id: RequestId, answer: Result<(), String>) -> Answers {
+        Answers { groups: Some(Answered { id, answer }), ..self }
     }
 
     pub fn with_setup(self, id: RequestId, answer: Result<(), String>) -> Answers {
