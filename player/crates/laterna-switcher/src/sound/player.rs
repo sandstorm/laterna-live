@@ -25,8 +25,12 @@ use super::tape::{DcBlock, Tape, TapeSong};
 use super::test_sound::TestSound;
 use super::voice::{Gains, BLOCK};
 
-/// Seconds of sound that wait in a device's queue: what a busy computer may be late by.
+/// Seconds of sound that wait in a device's queue: what a busy computer may be late by. The PA's sound is planned ahead on
+/// the show clock, so its queue costs no lag that is heard: it keeps the margin.
 const QUEUED: f64 = 0.06;
+/// The queue of a device that has only monitor outputs: the scrub follows the hand, so its lag is heard; a dropout there only
+/// the operator hears (owner 2026-12-22: shorter). Four blocks of 48 kHz, filled every 5 ms.
+const QUEUED_MONITOR: f64 = 0.022;
 /// How often the queues are filled.
 const EVERY: Duration = Duration::from_millis(5);
 /// Between two tries to open a device.
@@ -158,13 +162,14 @@ impl Player {
         let Player { show, open, test, monitor: monitored, .. } = self;
         for open in open.iter_mut() {
             let (is_pa, is_monitor) = (devices.pa.as_ref() == Some(&open.need.device), devices.monitor.as_ref() == Some(&open.need.device));
-            while open.speaker.queued() < QUEUED {
+            let queued = if is_pa { QUEUED } else { QUEUED_MONITOR };
+            while open.speaker.queued() < queued {
                 let mut block = vec![0.0; BLOCK * open.speaker.channels()];
                 if is_pa {
                     add(&mut block, &pa_block(show, &timelines, &outputs, music, test, open, show_now));
                 }
                 if is_monitor {
-                    add(&mut block, &monitor_block(show, monitored, &timelines, &outputs, open, (show_now, sound_now)));
+                    add(&mut block, &monitor_block(show, monitored, &timelines, &outputs, open, (show_now, sound_now), queued));
                 }
                 open.speaker.write(&block);
             }
@@ -234,7 +239,7 @@ fn pa_block(show: &Show, timelines: &BTreeMap<SceneId, LiveTimeline>, outputs: &
 
 /// The monitor's next block on `open`: the timeline it follows while that plays, else its scrub. `now`: the show clock's seconds and
 /// the sound's.
-fn monitor_block(show: &Show, monitor: &mut Monitor, timelines: &BTreeMap<SceneId, LiveTimeline>, outputs: &SoundOutputs, open: &mut Open, now: (f64, f64)) -> Vec<f32> {
+fn monitor_block(show: &Show, monitor: &mut Monitor, timelines: &BTreeMap<SceneId, LiveTimeline>, outputs: &SoundOutputs, open: &mut Open, now: (f64, f64), queued: f64) -> Vec<f32> {
     let to: Vec<&SoundOutput> = outputs.of_role(SoundRole::Monitor).collect();
     let followed = monitor.timeline(timelines);
     let playing = followed.as_ref().is_some_and(|(_, live)| live.transport.playing());
@@ -248,7 +253,7 @@ fn monitor_block(show: &Show, monitor: &mut Monitor, timelines: &BTreeMap<SceneI
         monitor.scrub.reset();
     }
     let Some((scene, live)) = followed.filter(|_| !playing && !monitor.scrub.is_silent()) else { return block };
-    let near = now.1 + open.speaker.queued() - QUEUED - FOLLOW;
+    let near = now.1 + open.speaker.queued() - queued - FOLLOW;
     let stretches = monitor.scrub.advance(near, open.monitor.block());
     let tape = Tape { songs: live.timeline.songs.iter().filter_map(|song| tape_song(show, &scene, song, &to, open)).collect() };
     let mut scrubbed = tape.read(&stretches, BLOCK, open.speaker.channels());
