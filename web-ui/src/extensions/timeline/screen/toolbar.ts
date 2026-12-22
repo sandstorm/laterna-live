@@ -1,7 +1,9 @@
 import type { Ease } from "../../../generated/index.ts";
 import { html } from "../../../hosts/dom/dom.ts";
 import type { Editor } from "../editor/editor.ts";
-import { sceneById } from "../../../core/scenes/scenes.ts";
+import { nameOf, sceneById } from "../../../core/scenes/scenes.ts";
+import { timeText } from "../model/transport/time-text.ts";
+import type { View } from "../editor/view-state.ts";
 import { jumps } from "../model/values/keyframes.ts";
 import { transport } from "../transport/transport.ts";
 import "./toolbar.css";
@@ -25,6 +27,7 @@ export class Toolbar {
   readonly #buttons: ReturnType<typeof buttons>;
   readonly #eases: Map<Ease, HTMLButtonElement>;
   readonly #easeGroup: HTMLElement;
+  readonly #marks = html`<span class="timeline-bar__marks"></span>`;
   readonly element: HTMLElement;
   #playing: { scene: string; sync(): void } | null = null;
 
@@ -34,7 +37,7 @@ export class Toolbar {
     this.#eases = new Map(EASES.map(([ease, label, hint]) => [ease, button(label, hint, () => editor.ease(ease))]));
     this.#easeGroup = html`<div class="timeline-bar__eases">${[...this.#eases.values()]}</div>`;
     this.element = html`<div class="timeline-bar">
-      ${this.#transport}
+      ${this.#transport}${this.#marks}
       <span class="timeline-bar__gap"></span>
       ${this.#easeGroup}${made.values}${made.snap}${made.split}${made.remove}${made.undo}${made.redo}
       ${button("Zoom −", "Longer stretch", () => zoom.by(1 / 1.5))}${button("Zoom +", "Shorter stretch", () => zoom.by(1.5))}${button("Fit", "All of it", () => zoom.by(0))}${made.fitSelected}
@@ -58,6 +61,7 @@ export class Toolbar {
     made.fitSelected.disabled = !(this.#editor.selected || this.#editor.selectedSong);
     made.redo.disabled = !session.canRedo;
     this.#drawEases();
+    this.#marks.textContent = marksText(view.now, (scene) => nameOf(this.#editor.show.state, scene));
   }
 
   /** The position, between two states too. */
@@ -84,6 +88,13 @@ export class Toolbar {
       each.classList.toggle("timeline-bar__button--on", ease === (onlyJumps ? "hold" : keyframe.ease));
     }
   }
+}
+
+/** The marks and the source of the Speed Editor's Source mode, in a line (empty: none). */
+export function marksText({ marks, source }: View, nameOf: (scene: string) => string): string {
+  const parts = [marks.in !== null && `In ${timeText(marks.in)}`, marks.out !== null && `Out ${timeText(marks.out)}`];
+  if (source) parts.unshift(`Source ${nameOf(source.scene)}${source.preset ? ` · ${source.preset}` : ""}${source.length ? ` · ${source.length.toFixed(1)} s` : source.inAt !== null ? " · In" : ""}`);
+  return parts.filter(Boolean).join(" · ");
 }
 
 function buttons(editor: Editor, zoom: Zoom) {

@@ -4118,6 +4118,18 @@ input.trim__slider::-moz-range-thumb {
   }
 }
 
+/* src/extensions/speed-editor/speed-editor.css */
+.speed-editor {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--dim);
+  padding: 2px 8px;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+
 /* src/extensions/sound-outputs/sound-outputs.css */
 .sound-outputs {
   display: grid;
@@ -4204,6 +4216,27 @@ input.trim__slider::-moz-range-thumb {
   .sound-outputs__line {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
+}
+
+/* src/extensions/timeline/library/scene-tile.css */
+.scene-tile {
+  position: relative;
+  height: 44px;
+  min-width: 0;
+  background: var(--btn) center / cover;
+  border: 2px solid transparent;
+  padding: 0 6px;
+  display: flex;
+  align-items: flex-end;
+  font-size: 11px;
+  font-weight: 600;
+}
+.scene-tile__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-shadow: 0 1px 2px #000, 0 0 6px #000;
+  padding-bottom: 3px;
 }
 
 /* src/extensions/timeline/clip-strip/keyframe-nav.css */
@@ -4326,27 +4359,6 @@ input.trim__slider::-moz-range-thumb {
 }
 .clip-strip__values .fader-number {
   display: none;
-}
-
-/* src/extensions/timeline/library/scene-tile.css */
-.scene-tile {
-  position: relative;
-  height: 44px;
-  min-width: 0;
-  background: var(--btn) center / cover;
-  border: 2px solid transparent;
-  padding: 0 6px;
-  display: flex;
-  align-items: flex-end;
-  font-size: 11px;
-  font-weight: 600;
-}
-.scene-tile__name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  text-shadow: 0 1px 2px #000, 0 0 6px #000;
-  padding-bottom: 3px;
 }
 
 /* src/extensions/timeline/library/add-scene.css */
@@ -5179,6 +5191,12 @@ input.trim__slider::-moz-range-thumb {
   display: flex;
   gap: 4px;
   margin-right: 12px;
+}
+.timeline-bar__marks {
+  margin-left: 12px;
+  font-size: 13px;
+  color: var(--dim);
+  white-space: nowrap;
 }
 
 /* src/extensions/timeline/screen/timelines-screen.css */

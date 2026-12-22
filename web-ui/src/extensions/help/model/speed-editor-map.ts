@@ -16,30 +16,31 @@ export interface SpeedEditorFunction {
 const BOTH = (text: string) => ({ source: text, timeline: text });
 const CAMS = ["CAM1", "CAM2", "CAM3", "CAM4", "CAM5", "CAM6", "CAM7", "CAM8", "CAM9"];
 
-/** The key map, in the order the help lists it. */
+/** The key map, in the order the help lists it: what extensions/speed-editor (model/key-map.ts) does with each key. A key works on the
+ *  page that has the Timelines screen with a timeline open; of two such pages the one used last. */
 export const SPEED_EDITOR_MAP: readonly SpeedEditorFunction[] = [
-  { id: "mode", title: "SOURCE / TIMELINE", keys: ["SOURCE", "TIMELINE"], ...BOTH("What the keys work on: the source (a scene with a preset) or the timeline.") },
-  { id: "jog-mode", title: "SHTL / JOG / SCRL", keys: ["SHTL", "JOG", "SCRL"], ...BOTH("What the wheel does. SHTL: runs at the speed it is turned. JOG: steps. SCRL: fast through all. Lit: the one on.") },
-  { id: "wheel", title: "Wheel", keys: ["WHEEL"], source: "Steps through the bank's scenes.", timeline: "Moves the playhead. After TRIM, ROLL, SLIP or TRANS DUR: changes that." },
-  { id: "cams", title: "CAM 1–9", keys: CAMS, source: "The bank's scenes 1 to 9 as the source, on PVW. Lit: the source.", timeline: null },
-  { id: "play", title: "STOP/PLAY", keys: ["STOP/PLAY"], source: "Plays the source on PVW, or stops.", timeline: "Plays from the playhead, or stops." },
-  { id: "marks", title: "IN / OUT", keys: ["IN", "OUT"], source: "Where the clip starts and ends: its length.", timeline: "Marks a part of the timeline." },
-  { id: "esc", title: "ESC", keys: ["ESC"], ...BOTH("Clears the marks.") },
-  { id: "insert", title: "SMART INSRT", keys: ["SMART INSRT"], source: "Puts the source in at the playhead; later clips move on.", timeline: null },
-  { id: "append", title: "APPND", keys: ["APPND"], source: "Puts the source after the last clip.", timeline: null },
+  { id: "mode", title: "SOURCE / TIMELINE", keys: ["SOURCE", "TIMELINE"], ...BOTH("SOURCE: the selected clip's scene, else the bank's first, is the source, on PVW. TIMELINE: the timeline back on PVW.") },
+  { id: "jog-mode", title: "SHTL / JOG / SCRL", keys: ["SHTL", "JOG", "SCRL"], ...BOTH("What the wheel does. SHTL: runs, faster the further it is turned. JOG: frame by frame. SCRL: fast. Lit: the one on; none while it edits.") },
+  { id: "wheel", title: "Wheel", keys: ["WHEEL"], source: "Steps through the active ME's scenes, bank after bank.", timeline: "Moves the playhead. After TRIM, ROLL, SLIP or TRANS DUR: changes that, one undo step per turn." },
+  { id: "cams", title: "CAM 1–9", keys: CAMS, source: "The bank's scenes 1 to 9 as the source, on PVW. Again: its next preset. Lit: the source.", timeline: "Picks the source, as in SOURCE." },
+  { id: "play", title: "STOP/PLAY", keys: ["STOP/PLAY"], ...BOTH("Plays the timeline from the playhead, or stops. While shuttling: stops the shuttle.") },
+  { id: "marks", title: "IN / OUT", keys: ["IN", "OUT"], source: "Pressed while the source plays: In to Out is its clip's length (else 8 s).", timeline: "In and Out at the playhead: the next source fills them." },
+  { id: "esc", title: "ESC", keys: ["ESC"], ...BOTH("Clears the marks; the wheel moves the playhead again.") },
+  { id: "insert", title: "SMART INSRT", keys: ["SMART INSRT"], source: "Puts the source in at the edit nearest the playhead; later clips move on.", timeline: null },
+  { id: "append", title: "APPND", keys: ["APPND"], source: "Puts the source after the last clip of the track.", timeline: null },
   { id: "ripple-overwrite", title: "RIPL O/WR", keys: ["RIPL O/WR"], source: "Replaces the clip at the playhead; later clips move.", timeline: null },
-  { id: "source-overwrite", title: "SRC O/WR", keys: ["SRC O/WR"], source: "Puts the source over what is at the playhead.", timeline: null },
-  { id: "place-on-top", title: "PLACE ON TOP", keys: ["PLACE ON TOP"], source: "Puts the source on a track above, at the playhead.", timeline: null },
-  { id: "trim", title: "TRIM IN / TRIM OUT", keys: ["TRIM IN", "TRIM OUT"], source: null, timeline: "Then the wheel moves the start or the end of the clip at the playhead." },
-  { id: "roll", title: "ROLL", keys: ["ROLL"], source: null, timeline: "Then the wheel moves the edit between two clips." },
-  { id: "slip", title: "SLIP SRC / SLIP DEST", keys: ["SLIP SRC", "SLIP DEST"], source: null, timeline: "Then the wheel moves what plays in the clip (SRC), or the clip between its neighbours (DEST)." },
-  { id: "split", title: "SPLIT", keys: ["SPLIT"], source: null, timeline: "Cuts the clip at the playhead in two." },
-  { id: "ripple-delete", title: "RIPL DEL", keys: ["RIPL DEL"], source: null, timeline: "Deletes the clip at the playhead; the gap closes." },
-  { id: "snap", title: "SNAP", keys: ["SNAP"], source: null, timeline: "Snaps to the beats; dissolves count in beats. Lit: on." },
+  { id: "source-overwrite", title: "SRC O/WR", keys: ["SRC O/WR"], source: "Puts the source over what is at the playhead (or at In).", timeline: null },
+  { id: "place-on-top", title: "PLACE ON TOP", keys: ["PLACE ON TOP"], source: "Puts the source on the ME's first key track, at the playhead.", timeline: null },
+  { id: "trim", title: "TRIM IN / TRIM OUT", keys: ["TRIM IN", "TRIM OUT"], source: null, timeline: "Then the wheel moves the start or end of the selected clip (else the one at the playhead); later clips follow. Again: back." },
+  { id: "roll", title: "ROLL", keys: ["ROLL"], source: null, timeline: "Then the wheel moves the edit nearest the playhead: one clip ends, the next starts there." },
+  { id: "slip", title: "SLIP SRC / SLIP DEST", keys: ["SLIP SRC", "SLIP DEST"], source: null, timeline: "Then the wheel moves the clip's keyframes inside it (SRC), or the clip between its neighbours (DEST)." },
+  { id: "split", title: "SPLIT", keys: ["SPLIT"], source: null, timeline: "Cuts the selected clip, else all clips, at the playhead." },
+  { id: "ripple-delete", title: "RIPL DEL", keys: ["RIPL DEL"], source: null, timeline: "Deletes the selected clip, else the one at the playhead; the gap closes." },
+  { id: "snap", title: "SNAP", keys: ["SNAP"], source: null, timeline: "Edges and beats attract; dissolves count in quarter beats. Lit: on." },
   { id: "full-view", title: "FULL VIEW", keys: ["FULL VIEW"], source: null, timeline: "Fits the whole timeline." },
-  { id: "close-up", title: "CLOSE UP", keys: ["CLOSE UP"], source: null, timeline: "Fits the clip at the playhead." },
-  { id: "transitions", title: "CUT / DIS / SMTH CUT", keys: ["CUT", "DIS", "SMTH CUT"], source: null, timeline: "The edit nearest the playhead: a cut, a dissolve, or a short dissolve. Lit: what it has." },
-  { id: "transition-length", title: "TRANS DUR", keys: ["TRANS DUR"], source: null, timeline: "Then the wheel sets the dissolve's length: beats with SNAP, else seconds." },
+  { id: "close-up", title: "CLOSE UP", keys: ["CLOSE UP"], source: null, timeline: "Fits the selected clip." },
+  { id: "transitions", title: "CUT / DIS / SMTH CUT / TRANS", keys: ["CUT", "DIS", "SMTH CUT", "TRANS"], source: null, timeline: "The selected dissolve, else the edit nearest the playhead: a cut, a dissolve (DIS, TRANS) or a 2-frame one. Lit: CUT or DIS, what it is." },
+  { id: "transition-length", title: "TRANS DUR", keys: ["TRANS DUR"], source: null, timeline: "Then the wheel makes that dissolve longer or shorter: quarter beats with SNAP, else frames." },
 ];
 
 /** What `key` does in `mode`, or null. */

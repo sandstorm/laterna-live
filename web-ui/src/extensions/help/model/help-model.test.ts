@@ -46,7 +46,7 @@ test("the Speed Editor has its 43 keys and the wheel", () => {
 
 test("a key does what its mode says; keys the map leaves out do nothing", () => {
   expect(keyFunction("CAM3", "source")?.id).toBe("cams");
-  expect(keyFunction("CAM3", "timeline")).toBeNull();
+  expect(keyFunction("CAM3", "timeline")?.id).toBe("cams");
   expect(keyFunction("TRIM IN", "timeline")?.id).toBe("trim");
   expect(keyFunction("ESC", "source")?.text).toBe(keyFunction("ESC", "timeline")?.text);
   expect(keyFunction("SYNC BIN", "source")).toBeNull();
@@ -56,7 +56,7 @@ test("a key does what its mode says; keys the map leaves out do nothing", () => 
 test("the list of a mode holds only what does something there", () => {
   const timeline = entriesFor("timeline").map(({ id }) => id);
   expect(timeline).toContain("transitions");
-  expect(timeline).not.toContain("cams");
+  expect(timeline).not.toContain("insert");
   expect(entriesFor("source").map(({ id }) => id)).not.toContain("split");
 });
 

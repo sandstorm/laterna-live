@@ -35,3 +35,11 @@
   gap: 4px;
   margin-right: 12px;
 }
+
+/* the In and Out marks and the Speed Editor's source */
+.timeline-bar__marks {
+  margin-left: 12px;
+  font-size: 13px;
+  color: var(--dim);
+  white-space: nowrap;
+}
