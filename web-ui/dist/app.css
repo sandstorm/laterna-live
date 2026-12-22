@@ -1839,6 +1839,10 @@ input[type=range]::-moz-range-thumb {
   letter-spacing: .02em;
   pointer-events: none;
 }
+.device__key-label--second {
+  fill: #ff9a1f;
+  font-size: 8px;
+}
 .device__led {
   fill: #444;
 }
@@ -4537,6 +4541,142 @@ input.trim__slider::-moz-range-thumb {
   pointer-events: none;
 }
 
+/* src/extensions/timeline/source-tape/source-tape.css */
+.source-tape {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px 12px;
+  background: var(--panel);
+  border-top: 3px solid #ff9a1f;
+}
+.source-tape[hidden] {
+  display: none;
+}
+.source-tape__head {
+  flex: none;
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  color: #ddd;
+  font-size: 14px;
+}
+.source-tape__title {
+  color: #ff9a1f;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.source-tape__name {
+  font-weight: 600;
+}
+.source-tape__marks {
+  color: #aaa;
+  font-variant-numeric: tabular-nums;
+}
+.source-tape__window {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 90px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: #111;
+}
+.source-tape__strip {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  will-change: transform;
+}
+.source-tape__scene {
+  position: absolute;
+  top: 18px;
+  bottom: 8px;
+  box-sizing: border-box;
+  border: 1px solid #000;
+  border-radius: 4px;
+  background-color: #333;
+  background-size: cover;
+  background-position: center;
+  opacity: 0.55;
+}
+.source-tape__scene--current {
+  opacity: 1;
+  box-shadow: inset 0 0 0 3px #ff9a1f;
+}
+.source-tape__label {
+  position: absolute;
+  bottom: 6px;
+  left: 8px;
+  padding: 1px 6px;
+  border-radius: 3px;
+  background: rgb(0 0 0 / 65%);
+  color: #fff;
+  font-size: 12px;
+}
+.source-tape__tick {
+  position: absolute;
+  top: 0;
+  width: 1px;
+  height: 6px;
+  background: #555;
+}
+.source-tape__tick--scene {
+  height: 14px;
+  background: #aaa;
+}
+.source-tape__range {
+  position: absolute;
+  top: 14px;
+  bottom: 4px;
+  background: rgb(255 255 255 / 14%);
+  border-top: 2px solid #fff;
+  pointer-events: none;
+}
+.source-tape__range[hidden],
+.source-tape__mark[hidden] {
+  display: none;
+}
+.source-tape__mark {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: #fff;
+  color: #fff;
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 14px;
+  text-indent: 4px;
+  white-space: nowrap;
+}
+.source-tape__mark--out {
+  direction: rtl;
+  text-indent: 4px;
+}
+.source-tape__playhead {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--light);
+  pointer-events: none;
+}
+.source-tape__playhead::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -6px;
+  border: 7px solid transparent;
+  border-top-color: var(--light);
+}
+
 /* src/extensions/timeline/songs/song-tile.css */
 .song-tile {
   box-sizing: border-box;
@@ -4709,6 +4849,10 @@ input.trim__slider::-moz-range-thumb {
   box-shadow: inset 0 0 0 3px var(--blue);
   touch-action: none;
 }
+.clip--moving {
+  z-index: 3;
+  box-shadow: inset 0 0 0 3px #ff9a1f;
+}
 .clip--locked {
   cursor: default;
 }
@@ -4854,6 +4998,41 @@ input.trim__slider::-moz-range-thumb {
 }
 .dissolve--locked .dissolve__edge {
   display: none;
+}
+
+/* src/extensions/timeline/tracks/smart-edit.css */
+.smart-edit {
+  position: absolute;
+  left: 0;
+  z-index: 7;
+  pointer-events: none;
+  --smart-edit-color: #fff;
+}
+.smart-edit[hidden] {
+  display: none;
+}
+.smart-edit--arrow {
+  top: 14px;
+  width: 0;
+  height: 0;
+  margin-left: -7px;
+  border-top: 12px solid var(--smart-edit-color);
+  border-right: 7px solid transparent;
+  border-left: 7px solid transparent;
+  filter: drop-shadow(0 0 2px #000);
+}
+.smart-edit--handle {
+  width: 4px;
+  margin-left: -2px;
+  border-radius: 2px;
+  background: var(--smart-edit-color);
+  box-shadow: 0 0 0 1px #000, 0 0 8px var(--smart-edit-color);
+}
+.smart-edit--marked {
+  --smart-edit-color: #ff9a1f;
+}
+.smart-edit--trimming {
+  --smart-edit-color: #3ddc5a;
 }
 
 /* src/extensions/timeline/tracks/tracks.css */

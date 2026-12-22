@@ -1,12 +1,27 @@
 import { expect, test } from "vitest";
-import type { SpeedEditorInput } from "../../../generated/index.ts";
-import { changes, RAW_PER_STEP } from "./input-changes.ts";
-import { press, shuttleSpeed, START, turn, WHEEL, type Deck } from "./key-map.ts";
+import type { SpeedEditorInput, SpeedEditorKey } from "../../../generated/index.ts";
+import { changes, QUARTER_TURN_UNITS, RAW_PER_STEP } from "./input-changes.ts";
+import { DOUBLE_MS, follow, settle, shuttling, START, wheelOf, type Deck, type Happened } from "./key-map.ts";
 import { batteryText, isLow } from "./battery.ts";
 import { lights } from "./lights.ts";
+import { gain, GEAR, isSlow, paced, shuttleSpeed } from "./wheel-gear.ts";
 
-const input = (presses: SpeedEditorInput["presses"], jog = 0): SpeedEditorInput => ({ device: "Speed Editor", link: "usb", battery: null, held: [], presses, jog });
+const input = (presses: SpeedEditorInput["presses"], jog = 0): SpeedEditorInput => ({ device: "Speed Editor", link: "usb", battery: null, held: [], presses, jog, shuttle: 0 });
 const actions = (run: { action: string; args: readonly unknown[] }[]) => run.map(({ action, args }) => [action, ...args]);
+const NOTHING: Happened = { pressed: [], held: [], steps: 0, shuttle: 0, at: 0, pace: null };
+
+/** Runs what happened one after the other: the actions of each, and the deck at the end. */
+function play(...all: Partial<Happened>[]): { deck: Deck; runs: unknown[][][] } {
+  let deck = START;
+  const runs = all.map((happened) => {
+    const next = follow(deck, { ...NOTHING, ...happened });
+    deck = next.deck;
+    return actions(next.run);
+  });
+  return { deck, runs };
+}
+
+const degrees = (angle: number) => (angle / 90) * QUARTER_TURN_UNITS;
 
 test("every press counts, also two between two states; the wheel in its steps", () => {
   const now = changes(input({ cut: 1 }), input({ cut: 3, split: 1 }, 2 * RAW_PER_STEP));
@@ -14,46 +29,67 @@ test("every press counts, also two between two states; the wheel in its steps", 
   expect(changes(input({ cut: 5 }), input({ cut: 1 })).pressed).toEqual([]);
 });
 
-test("the wheel moves the playhead as JOG, SCRL and SHTL say", () => {
-  expect(actions(turn(START, 10, "timeline").run)).toEqual([["timeline.seekBy", 10 * WHEEL.jog]]);
-  const scroll = press(START, "scroll", 0).deck;
-  expect(actions(turn(scroll, -2, "timeline").run)).toEqual([["timeline.seekBy", -2 * WHEEL.scroll]]);
-  const shuttle = press(START, "shuttle", 100).deck;
-  expect(turn(shuttle, 8, "timeline").run).toEqual([]);
-  expect(shuttleSpeed(shuttle, 108)).toBe(2);
-  expect(shuttleSpeed(shuttle, 10_000)).toBe(WHEEL.fastestShuttle);
-  const stopped = press(shuttle, "stopPlay", 108);
-  expect([stopped.run, shuttleSpeed(stopped.deck, 108)]).toEqual([[], 0]);
-  expect(actions(press(stopped.deck, "stopPlay", 108).run)).toEqual([["timeline.play"]]);
+test("JOG: a step a frame when turned slowly, faster when turned fast; SCRL the same in coarse steps", () => {
+  const slow = paced(null, 1, 0);
+  expect([gain(slow), isSlow(slow)]).toEqual([1, true]);
+  let fast = slow;
+  for (let at = 16; at < 200; at += 16) fast = paced(fast, 1, at);
+  expect(fast.stepsPerSecond).toBeGreaterThan(40);
+  expect([gain(fast) > 4, gain(fast) <= GEAR.most, isSlow(fast)]).toEqual([true, true, false]);
+  expect(paced(fast, 1, 1000).stepsPerSecond, "after a pause it starts slow").toBeLessThan(GEAR.slowBelow);
+  expect(play({ steps: 2, pace: slow }).runs).toEqual([[["timeline.nudge", 2, false, true]]]);
+  expect(play({ pressed: ["scroll"] }, { steps: -1, pace: fast }).runs[1]).toEqual([["timeline.nudge", -gain(fast), true, false]]);
 });
 
-test("a trim key gives the wheel to the clip's edge until it is pressed again or ESC", () => {
-  const trimming = press(START, "trimOut", 0);
-  expect(actions(trimming.run)).toEqual([["timeline.endWheelEdit"]]);
-  expect(actions(turn(trimming.deck, 5, "timeline").run)).toEqual([["timeline.wheelEdit", "trimOut", 5 * WHEEL.jog]]);
-  expect(press(trimming.deck, "trimOut", 0).deck.wheel).toBe("jog");
-  const back = press(press(trimming.deck, "roll", 0).deck, "escape", 0);
-  expect([back.deck.wheel, actions(back.run)]).toEqual(["jog", [["timeline.endWheelEdit"], ["timeline.clearMarks"]]]);
+test("SHTL: the wheel says where it stands; the angle sets the speed; STOP/PLAY stops it until it is back in the middle", () => {
+  expect([shuttleSpeed(degrees(1)), shuttleSpeed(degrees(20)), shuttleSpeed(degrees(-30)), shuttleSpeed(degrees(85))]).toEqual([0, 1, -2, 64]);
+  expect(shuttleSpeed(degrees(3)), "just off the middle: about a quarter").toBeLessThan(0.35);
+  const { deck } = play({ pressed: ["shuttle"] });
+  expect([wheelOf(START), wheelOf(deck)]).toEqual(["relative", "absolute"]);
+  expect(play({ pressed: ["shuttle"] }, { steps: 3 }).runs[1], "steps do not move it").toEqual([]);
+  expect(shuttling(deck, degrees(40))).toBe(4);
+  const stopped = follow(deck, { ...NOTHING, pressed: ["stopPlay"], shuttle: degrees(40) });
+  expect([stopped.run, shuttling(stopped.deck, degrees(40))]).toEqual([[], 0]);
+  const back = follow(stopped.deck, { ...NOTHING, shuttle: 0 }).deck;
+  expect(shuttling(back, degrees(40)), "back in the middle: it goes again").toBe(4);
+  expect(actions(follow(START, { ...NOTHING, pressed: ["stopPlay"] }).run)).toEqual([["timeline.play"]]);
 });
 
-test("in Source mode the wheel goes from scene to scene, the CAM keys pick one, the edit keys put it in", () => {
-  let deck: Deck = START;
-  const steps = [4, 4, 5];
-  const run = steps.flatMap((by) => {
-    const next = turn(deck, by, "source");
-    deck = next.deck;
-    return actions(next.run);
-  });
-  expect(run).toEqual([["timeline.stepSource", 1], ["timeline.stepSource", 1]]);
-  expect(actions(press(START, "cam3", 0).run)).toEqual([["timeline.pickSource", 2]]);
-  expect(actions(press(START, "placeOnTop", 0).run)).toEqual([["timeline.putSource", "placeOnTop"]]);
-  expect(press(START, "audioLevel", 0).run).toEqual([]);
+test("an edit key works while held: down begins, the wheel edits, up confirms", () => {
+  const held = (...keys: SpeedEditorKey[]) => ({ held: keys });
+  const { deck, runs } = play({ pressed: ["trimOut"], ...held("trimOut") }, { ...held("trimOut"), steps: 5 }, held());
+  expect(runs).toEqual([[["timeline.holdWheelEdit", "trimOut"]], [["timeline.wheelEdit", "trimOut", 5]], [["timeline.endWheelEdit"]]]);
+  expect([deck.editing, deck.navigation]).toEqual([null, "jog"]);
+  const shuttle = play({ pressed: ["shuttle"] }, { pressed: ["transitionDuration"], ...held("transitionDuration") });
+  expect([shuttle.deck.editing, wheelOf(shuttle.deck)], "the wheel counts steps while it edits").toEqual(["transitionDuration", "relative"]);
+  const quick = play({ pressed: ["roll"], ...held("roll"), steps: 2 });
+  expect(quick.runs[0], "a turn that came with the key").toEqual([["timeline.holdWheelEdit", "roll"], ["timeline.wheelEdit", "roll", 2]]);
 });
 
-test("the lights: the wheel's way, SNAP, the cut at the playhead, the source's CAM", () => {
+test("double presses: ROLL twice and held is SLIDE, SPLIT twice and held is MOVE, ESC twice is UNDO, FULL VIEW twice is RVW", () => {
+  const twice = (key: SpeedEditorKey, gap = 100) => play({ pressed: [key], held: [key], at: 0 }, { held: [], at: 50 }, { pressed: [key], held: [key], at: gap });
+  expect(twice("roll").runs[2]).toEqual([["timeline.holdWheelEdit", "slide"]]);
+  expect(twice("roll", DOUBLE_MS + 1).runs[2], "too late: a roll again").toEqual([["timeline.holdWheelEdit", "roll"]]);
+  const move = twice("split");
+  expect([move.runs[0], move.runs[2], move.deck.editing, move.deck.waiting]).toEqual([[], [["timeline.holdWheelEdit", "move"]], "move", null]);
+  expect(twice("escape").runs.flat()).toEqual([["timeline.clearMarks"], ["timeline.undo"]]);
+  expect(play({ pressed: ["escape", "escape", "escape", "escape"] }).runs[0], "each further double press: once more").toEqual([["timeline.clearMarks"], ["timeline.undo"], ["timeline.clearMarks"], ["timeline.undo"]]);
+  expect(twice("fullView").runs.flat()).toEqual([["timeline.fullView"], ["timeline.fullView"], ["timeline.review"]]);
+  expect(twice("transitionDuration").runs[2]).toEqual([["timeline.setTransition"], ["timeline.holdWheelEdit", "transitionDuration"]]);
+  expect(twice("cut").runs.flat(), "a key without a double press does its work twice").toEqual([["timeline.cut"], ["timeline.cut"]]);
+});
+
+test("SPLIT once waits whether a second press follows, then splits", () => {
+  const { deck } = play({ pressed: ["split"], at: 1000 });
+  expect(settle(deck, 1000 + DOUBLE_MS - 1).run).toEqual([]);
+  const settled = settle(deck, 1000 + DOUBLE_MS);
+  expect([actions(settled.run), settled.deck.waiting]).toEqual([[["timeline.splitOrJoin"]], null]);
+});
+
+test("the lights: the wheel's way, SNAP, the cut at the Smart Indicator, the source's CAM", () => {
   const facts = { isOpen: true, snaps: true, playing: false, source: { column: 1 }, cut: "dissolve" as const };
   expect(lights(START, facts)).toEqual(["jog", "snap", "dissolve", "cam2"]);
-  expect(lights(press(START, "trimIn", 0).deck, { ...facts, snaps: false, source: null, cut: null })).toEqual([]);
+  expect(lights({ ...START, editing: "trimIn" }, { ...facts, snaps: false, source: null, cut: null })).toEqual([]);
   expect(lights(START, { ...facts, isOpen: false })).toEqual([]);
   expect(lights(START, null)).toEqual([]);
 });

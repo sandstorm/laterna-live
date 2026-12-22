@@ -258,6 +258,12 @@
   pointer-events: none;
 }
 
+/* the second label: what a double press does */
+.device__key-label--second {
+  fill: #ff9a1f;
+  font-size: 8px;
+}
+
 .device__led {
   fill: #444;
 }

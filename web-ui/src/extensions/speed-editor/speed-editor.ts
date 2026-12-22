@@ -1,30 +1,33 @@
-import type { SpeedEditorInput, SpeedEditorKey } from "../../generated/index.ts";
+import type { SpeedEditorInput } from "../../generated/index.ts";
 import { Disposable } from "../../core/disposable/disposable.ts";
 import type { Show } from "../../core/show/show.ts";
 import type { Actions } from "../../hosts/actions/actions.ts";
 import { html } from "../../hosts/dom/dom.ts";
 import type { Extension } from "../../hosts/extension-host/extension-host.ts";
 import { changes } from "./model/input-changes.ts";
-import { press, shuttleSpeed, START, turn, type ActionCall, type Deck, type Wheel } from "./model/key-map.ts";
+import { follow, settle, shuttling, START, wheelOf, type ActionCall, type Deck, type Navigation, type WheelEdit } from "./model/key-map.ts";
+import { paced, type Pace } from "./model/wheel-gear.ts";
 import { batteryText, isLow } from "./model/battery.ts";
 import { lights, type EditingFacts } from "./model/lights.ts";
 import "./speed-editor.css";
 
 /** How often the page says that it still edits with the Speed Editor (ms; the show forgets it after 3 s). */
 const STILL_HERE_MS = 1000;
-/** How often a shuttle moves the playhead (ms). */
-const SHUTTLE_MS = 100;
+/** How often a shuttle moves the playhead, and a waiting press is looked at (ms). */
+const TICK_MS = 50;
 
-const WHEEL_NAMES: Record<Wheel, string> = {
+const WHEEL_NAMES: Record<Navigation | WheelEdit, string> = {
   shuttle: "SHTL",
   jog: "JOG",
   scroll: "SCRL",
   trimIn: "TRIM IN",
   trimOut: "TRIM OUT",
   roll: "ROLL",
+  slide: "SLIDE",
   slipSource: "SLIP SRC",
   slipDestination: "SLIP DEST",
   transitionDuration: "TRANS DUR",
+  move: "MOVE",
 };
 
 /**
@@ -41,13 +44,14 @@ export const speedEditor: Extension = {
       desk.follow();
       chip.hidden = !desk.isHeld;
       const battery = batteryText(show.state.live.speedEditor.input);
-      chip.textContent = desk.isHeld ? [desk.isSource ? "SOURCE" : "TIMELINE", WHEEL_NAMES[desk.deck.wheel], battery].filter(Boolean).join(" · ") : "";
+      const { editing, navigation } = desk.deck;
+      chip.textContent = desk.isHeld ? [desk.isSource ? "SOURCE" : "TIMELINE", WHEEL_NAMES[editing ?? navigation], battery].filter(Boolean).join(" · ") : "";
       chip.classList.toggle("speed-editor--low", desk.isHeld && isLow(show.state.live.speedEditor.input));
     };
     const take = () => desk.take();
     document.addEventListener("pointerdown", take, true);
     document.addEventListener("keydown", take, true);
-    const timers = [setInterval(() => desk.sayStillHere(), STILL_HERE_MS), setInterval(() => desk.shuttle(SHUTTLE_MS / 1000), SHUTTLE_MS)];
+    const timers = [setInterval(() => desk.sayStillHere(), STILL_HERE_MS), setInterval(() => desk.tick(TICK_MS / 1000), TICK_MS)];
     subscriptions.push(
       window.addTo("topbar", chip, 70),
       show.onDidChange(["live"], draw),
@@ -65,7 +69,7 @@ export const speedEditor: Extension = {
   },
 };
 
-/** The Speed Editor as this page has it: who has it, what was pressed since, its wheel, its lights. */
+/** The Speed Editor as this page has it: who has it, what was pressed since, how fast its wheel turns, its lights. */
 class SpeedEditorDesk {
   readonly #show: Show;
   readonly #actions: Actions;
@@ -73,6 +77,7 @@ class SpeedEditorDesk {
   readonly #page = Math.random().toString(36).slice(2, 12);
   #deck: Deck = START;
   #seen: SpeedEditorInput | null = null;
+  #pace: Pace | null = null;
   #lit: string | null = null;
 
   constructor(show: Show, actions: Actions) {
@@ -98,7 +103,7 @@ class SpeedEditorDesk {
   follow(): void {
     const { input, page } = this.#show.state.live.speedEditor;
     const facts = this.#facts();
-    if (this.#seen && page === this.#page && facts?.isOpen) this.#take(changes(this.#seen, input), input.jog, facts);
+    if (this.#seen && page === this.#page && facts?.isOpen) this.#take(changes(this.#seen, input), input);
     this.#seen = input;
     this.#light(false);
   }
@@ -113,26 +118,24 @@ class SpeedEditorDesk {
     this.#light(false);
   }
 
-  /** While shuttling the playhead goes on by itself; `seconds` passed. */
-  shuttle(seconds: number): void {
-    const speed = shuttleSpeed(this.#deck, this.#seen?.jog ?? 0);
-    const facts = this.#facts();
-    if (speed && facts?.isOpen && this.isHeld) this.#run([{ action: "timeline.seekBy", args: [speed * seconds] }]);
+  /** `seconds` passed: a press that waited for a second one does its work; while shuttling the playhead goes on by itself. */
+  tick(seconds: number): void {
+    if (!this.isHeld || !this.#facts()?.isOpen) return;
+    this.#apply(settle(this.#deck, performance.now()));
+    const speed = shuttling(this.#deck, this.#seen?.shuttle ?? 0);
+    if (speed) this.#run([{ action: "timeline.seekBy", args: [speed * seconds] }]);
   }
 
-  #take({ pressed, steps }: ReturnType<typeof changes>, jog: number, facts: EditingFacts): void {
-    for (const key of pressed) this.#press(key, jog);
-    if (!steps) return;
-    // (a key pressed meanwhile may have changed the mode)
-    const next = turn(this.#deck, steps, (pressed.length ? this.#facts() : facts)?.source ? "source" : "timeline");
-    this.#deck = next.deck;
-    this.#run(next.run);
+  #take({ pressed, steps }: ReturnType<typeof changes>, input: SpeedEditorInput): void {
+    const at = performance.now();
+    if (steps) this.#pace = paced(this.#pace, steps, at);
+    this.#apply(follow(this.#deck, { pressed, held: input.held, steps, shuttle: input.shuttle, at, pace: this.#pace }));
   }
 
-  #press(key: SpeedEditorKey, jog: number): void {
-    const next = press(this.#deck, key, jog);
+  #apply(next: { deck: Deck; run: ActionCall[] }): void {
     this.#deck = next.deck;
     this.#run(next.run);
+    this.#light(false);
   }
 
   /** Runs the actions there are (the dissolves' may not be there yet). */
@@ -155,10 +158,11 @@ class SpeedEditorDesk {
     // (a page that closed its timeline darkens the keys once; one that never had it says nothing)
     if (!(isOpen || (isMine && !take))) return;
     const keys = isOpen ? lights(this.#deck, facts) : [];
-    const said = JSON.stringify(keys);
+    const wheel = isOpen ? wheelOf(this.#deck) : "relative";
+    const said = JSON.stringify([keys, wheel]);
     if (!take && said === this.#lit) return;
     this.#lit = said;
-    this.#show.send({ do: "speedEditorLights", page: this.#page, lights: keys, take });
+    this.#show.send({ do: "speedEditorLights", page: this.#page, lights: keys, wheel, take });
   }
 
 }

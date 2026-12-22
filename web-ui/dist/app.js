@@ -1957,7 +1957,7 @@ function isNoteSeen(show2) {
 function remedies(show2, retry, draw) {
   const black = fadedToBlack(show2.state);
   const rate = wrongRate(show2.state);
-  const seconds = secondsToRetry(show2.state);
+  const seconds2 = secondsToRetry(show2.state);
   const button3 = (text, hint, act) => html2`<button class="alarm-panel__button" title=${hint} onclick=${act}>${text}</button>`;
   const retryButton = button3("try now", "an ME's DeckLink outputs restart together: black for about a second", () => void retry.now());
   retryButton.disabled = retry.running;
@@ -1967,7 +1967,7 @@ function remedies(show2, retry, draw) {
       button3(`display → ${rate.fps} Hz`, "the output display goes black for a moment", () => show2.send({ do: "displayRate", me: rate.me })),
       button3(`show → ${rate.hz} fps`, 'until the switcher ends; for good: "frameRate" in show.json', () => show2.send({ do: "showRate", me: rate.me }))
     ],
-    ...seconds === null ? [] : [html2`<span class="alarm-panel__countdown">${seconds > 0 ? `trying again in ${seconds} s` : "trying again now…"}</span>`, retryButton],
+    ...seconds2 === null ? [] : [html2`<span class="alarm-panel__countdown">${seconds2 > 0 ? `trying again in ${seconds2} s` : "trying again now…"}</span>`, retryButton],
     ...isNoteSeen(show2) ? [] : [button3("seen", "the start note goes", () => {
       keep(SEEN_NOTE, startNoteKey(show2.state));
       draw();
@@ -2150,7 +2150,7 @@ function holdButton(label2, act) {
     button3.classList.add("hold-button--stored");
     setTimeout(() => button3.classList.remove("hold-button--stored"), 300);
   };
-  const press2 = (event) => {
+  const press = (event) => {
     event.preventDefault();
     button3.classList.add("hold-button--holding");
     timer = setTimeout(hold, HOLD_MS);
@@ -2161,7 +2161,7 @@ function holdButton(label2, act) {
     if (tapped) act.tap();
   };
   const noMenu = (event) => event.preventDefault();
-  const button3 = html2`<button class="hold-button" title="tap: recall · hold: store" onpointerdown=${press2} onpointerup=${release} onpointerleave=${letGo} onpointercancel=${letGo} oncontextmenu=${noMenu}>${label2}</button>`;
+  const button3 = html2`<button class="hold-button" title="tap: recall · hold: store" onpointerdown=${press} onpointerup=${release} onpointerleave=${letGo} onpointercancel=${letGo} oncontextmenu=${noMenu}>${label2}</button>`;
   return button3;
 }
 
@@ -2941,10 +2941,10 @@ var TileDrag = class {
       column: Number(tile.dataset.column),
       rect: tile.getBoundingClientRect()
     }));
-    const follow = (type, act) => document.addEventListener(type, (each) => each.pointerId === event.pointerId && act(each), { signal: this.#listening.signal });
-    follow("pointermove", (each) => this.#move(each));
-    follow("pointerup", () => this.#end(true));
-    follow("pointercancel", () => this.#end(false));
+    const follow2 = (type, act) => document.addEventListener(type, (each) => each.pointerId === event.pointerId && act(each), { signal: this.#listening.signal });
+    follow2("pointermove", (each) => this.#move(each));
+    follow2("pointerup", () => this.#end(true));
+    follow2("pointercancel", () => this.#end(false));
   }
   #move(pointer) {
     const [dx, dy] = [pointer.clientX - this.#start.clientX, pointer.clientY - this.#start.clientY];
@@ -3002,7 +3002,7 @@ var TileDrag = class {
     stock.classList.toggle("arrange__stock--over", to === null);
     this.#showHole(after && to ? this.#onPage(to).rect : null);
     if (from2) this.#onPage(from2).tile.style.opacity = to === void 0 ? "" : "0";
-    for (const moved2 of movedScenes(slots, after ?? slots, after ? move : { ...move, to: null })) this.#shift(moved2.from, moved2.to);
+    for (const moved3 of movedScenes(slots, after ?? slots, after ? move : { ...move, to: null })) this.#shift(moved3.from, moved3.to);
   }
   #showHole(rect) {
     this.#hole.hidden = !rect;
@@ -3393,12 +3393,12 @@ function meterColor({ clipping, peak }) {
   return peak > -3 && "beat-panel__meter-bar--hot";
 }
 function timeRow(send, { name, hint, longest }) {
-  const milliseconds = (seconds) => `${Math.round(seconds * 1e3)} ms`;
+  const milliseconds = (seconds2) => `${Math.round(seconds2 * 1e3)} ms`;
   const slide2 = () => {
-    const seconds = Math.max(1e-3, longest * Number(range.value) ** 3);
-    value.textContent = milliseconds(seconds);
+    const seconds2 = Math.max(1e-3, longest * Number(range.value) ** 3);
+    value.textContent = milliseconds(seconds2);
     fillTrack(range);
-    send(name === "attack" ? { do: "sound", attack: seconds } : { do: "sound", release: seconds });
+    send(name === "attack" ? { do: "sound", attack: seconds2 } : { do: "sound", release: seconds2 });
   };
   const range = html2`<input class="beat-panel__slider" type="range" min="0" max="1" step="0.005" title=${hint} oninput=${slide2}>`;
   const value = html2`<b class="beat-panel__value"></b>`;
@@ -3827,12 +3827,12 @@ var ColorDisc = class {
   }
 };
 function dot(color, pick) {
-  const press2 = (event) => {
+  const press = (event) => {
     event.stopPropagation();
     pick?.(color);
   };
   const name = color.label.replace(/^col(?=.)/, "");
-  return html2`<button class=${classes("color-disc__dot", !pick && "color-disc__dot--picked")} title=${color.label} onpointerdown=${press2}>${name}</button>`;
+  return html2`<button class=${classes("color-disc__dot", !pick && "color-disc__dot--picked")} title=${color.label} onpointerdown=${press}>${name}</button>`;
 }
 
 // src/extensions/colors/color-picker.ts
@@ -3959,11 +3959,11 @@ function open({ show: show2, window: window3 }, { param, target, anchor }) {
   pick(param);
   const flyout = window3.openFlyout(anchor, place4);
   if (!flyout) return;
-  const follow = () => {
+  const follow2 = () => {
     if (target.isShown?.() === false || !hasColor(target, param)) flyout.close();
     else picker?.sync();
   };
-  const following = Disposable.from(show2.onDidChange(PARTS, follow), target.onDidChange?.(follow) ?? new Disposable(() => {
+  const following = Disposable.from(show2.onDidChange(PARTS, follow2), target.onDidChange?.(follow2) ?? new Disposable(() => {
   }));
   flyout.onDidClose(() => {
     following.dispose();
@@ -4088,14 +4088,14 @@ function bankTally(me, ids) {
 function sceneButton(show2, { scene, row: row6 }) {
   const name = nameOf(show2.state, scene.id);
   const picture2 = row6 === "pvw" ? scene.thumbnail : null;
-  const press2 = () => {
+  const press = () => {
     if (isDskRow(row6)) show2.send(armed(show2, dskIndex(row6), scene.id));
     else show2.sendToMe({ do: row6 === "pgm" ? "program" : "cue", scene: scene.id });
     selectPressed(show2, scene.id);
   };
   const look = isDskRow(row6) ? "key" : row6;
   return html2`<button class=${classes("scene-button", `scene-button--${look}`, picture2 && "scene-button--picture")} style=${picture2 ? `background-image: url("${picture2}");` : null}
-      title=${name} data-id=${scene.id} data-row=${row6} onclick=${press2}>
+      title=${name} data-id=${scene.id} data-row=${row6} onclick=${press}>
     ${topLine(scene)}
     ${scene.kind === "timeline" ? timelineSign() : null}
     ${row6 !== "pgm" ? html2`<span class="scene-button__name">${name}</span>` : null}
@@ -4124,12 +4124,12 @@ function topLine(scene) {
 }
 function halves(show2, scene, dsk) {
   const half = (cls, act) => {
-    const press2 = (event) => {
+    const press = (event) => {
       event.stopPropagation();
       act();
       selectPressed(show2, scene.id);
     };
-    return html2`<span class=${classes("scene-button__half", cls)} onclick=${press2}></span>`;
+    return html2`<span class=${classes("scene-button__half", cls)} onclick=${press}></span>`;
   };
   return html2`<div class="scene-button__halves">
     ${half("scene-button__half--arm", () => show2.send(armed(show2, dsk, scene.id)))}
@@ -4332,12 +4332,12 @@ function sparkline({ title, hint, marks, value, note }) {
     <span class="sparkline__value">${value}<small class="sparkline__note">${note}</small></span>
   </div>`;
 }
-function withTip(mark3, tip) {
-  mark3.append(svg2`<title>${tip}</title>`);
-  return mark3;
+function withTip(mark4, tip) {
+  mark4.append(svg2`<title>${tip}</title>`);
+  return mark4;
 }
-function secondsAgo(seconds) {
-  return seconds ? `${seconds} s ago` : "now";
+function secondsAgo(seconds2) {
+  return seconds2 ? `${seconds2} s ago` : "now";
 }
 
 // src/extensions/health/dropped-frames.ts
@@ -4659,28 +4659,28 @@ function mark2(page, part) {
 var BOTH = (text) => ({ source: text, timeline: text });
 var CAMS = ["CAM1", "CAM2", "CAM3", "CAM4", "CAM5", "CAM6", "CAM7", "CAM8", "CAM9"];
 var SPEED_EDITOR_MAP = [
-  { id: "mode", title: "SOURCE / TIMELINE", keys: ["SOURCE", "TIMELINE"], ...BOTH("SOURCE: the selected clip's scene, else the bank's first, is the source, on PVW. TIMELINE: the timeline back on PVW.") },
-  { id: "jog-mode", title: "SHTL / JOG / SCRL", keys: ["SHTL", "JOG", "SCRL"], ...BOTH("What the wheel does. SHTL: runs, faster the further it is turned. JOG: frame by frame. SCRL: fast. Lit: the one on; none while it edits.") },
-  { id: "wheel", title: "Wheel", keys: ["WHEEL"], source: "Steps through the active ME's scenes, bank after bank.", timeline: "Moves the playhead. After TRIM, ROLL, SLIP or TRANS DUR: changes that, one undo step per turn." },
-  { id: "cams", title: "CAM 1–9", keys: CAMS, source: "The bank's scenes 1 to 9 as the source, on PVW. Again: its next preset. Lit: the source.", timeline: "Picks the source, as in SOURCE." },
-  { id: "play", title: "STOP/PLAY", keys: ["STOP/PLAY"], ...BOTH("Plays the timeline from the playhead, or stops. While shuttling: stops the shuttle.") },
-  { id: "marks", title: "IN / OUT", keys: ["IN", "OUT"], source: "Pressed while the source plays: In to Out is its clip's length (else 8 s).", timeline: "In and Out at the playhead: the next source fills them." },
-  { id: "esc", title: "ESC", keys: ["ESC"], ...BOTH("Clears the marks; the wheel moves the playhead again.") },
-  { id: "insert", title: "SMART INSRT", keys: ["SMART INSRT"], source: "Puts the source in at the edit nearest the playhead; later clips move on.", timeline: null },
-  { id: "append", title: "APPND", keys: ["APPND"], source: "Puts the source after the last clip of the track.", timeline: null },
+  { id: "mode", title: "SOURCE / TIMELINE", keys: ["SOURCE", "TIMELINE"], ...BOTH("SOURCE: the source tape over the tracks, its scene on PVW. TIMELINE: the clip's values again, the timeline on PVW.") },
+  { id: "jog-mode", title: "SHTL / JOG / SCRL", keys: ["SHTL", "JOG", "SCRL"], ...BOTH("What the wheel does. SHTL: runs, faster the further it is turned (¼× to 64×). JOG: frame by frame, faster when turned fast. SCRL: half seconds. Lit: the one on.") },
+  { id: "wheel", title: "Wheel", keys: ["WHEEL"], source: "Moves the source playhead along the tape: every scene 8 s. With SNAP it holds at each scene's start.", timeline: "Moves the playhead. With SNAP under a song: beat by beat (SCRL: bars), the edits on the way; without a song it holds at each edit when turned slowly." },
+  { id: "cams", title: "CAM 1–9", keys: CAMS, source: "The tape at the bank's scene 1 to 9. Again: its next preset. Lit: the source.", timeline: "Picks the source, as in SOURCE." },
+  { id: "play", title: "STOP/PLAY", keys: ["STOP/PLAY"], source: "Runs the source playhead, or stops it. While shuttling: stops the shuttle.", timeline: "Plays the timeline from the playhead, or stops. While shuttling: stops the shuttle; it goes again from the middle." },
+  { id: "marks", title: "IN / OUT · CLR", keys: ["IN", "OUT"], source: "In or Out on the tape at the source playhead: the clip. Twice: that mark cleared.", timeline: "In and Out at the playhead: the next source fills them. Twice: that mark cleared." },
+  { id: "esc", title: "ESC · UNDO", keys: ["ESC"], ...BOTH("Clears the marks. Twice: undo; every further double press one step more.") },
+  { id: "insert", title: "SMART INSRT", keys: ["SMART INSRT"], source: "Puts the clip in at the Smart Indicator; later clips move on.", timeline: null },
+  { id: "append", title: "APPND", keys: ["APPND"], source: "Puts the clip after the last clip of the track.", timeline: null },
   { id: "ripple-overwrite", title: "RIPL O/WR", keys: ["RIPL O/WR"], source: "Replaces the clip at the playhead; later clips move.", timeline: null },
-  { id: "source-overwrite", title: "SRC O/WR", keys: ["SRC O/WR"], source: "Puts the source over what is at the playhead (or at In).", timeline: null },
-  { id: "place-on-top", title: "PLACE ON TOP", keys: ["PLACE ON TOP"], source: "Puts the source on the ME's first key track, at the playhead.", timeline: null },
-  { id: "trim", title: "TRIM IN / TRIM OUT", keys: ["TRIM IN", "TRIM OUT"], source: null, timeline: "Then the wheel moves the start or end of the selected clip (else the one at the playhead); later clips follow. Again: back." },
-  { id: "roll", title: "ROLL", keys: ["ROLL"], source: null, timeline: "Then the wheel moves the edit nearest the playhead: one clip ends, the next starts there." },
-  { id: "slip", title: "SLIP SRC / SLIP DEST", keys: ["SLIP SRC", "SLIP DEST"], source: null, timeline: "Then the wheel moves the clip's keyframes inside it (SRC), or the clip between its neighbours (DEST)." },
-  { id: "split", title: "SPLIT", keys: ["SPLIT"], source: null, timeline: "Cuts the selected clip, else all clips, at the playhead." },
+  { id: "source-overwrite", title: "SRC O/WR", keys: ["SRC O/WR"], source: "Puts the clip over what is at the playhead (or at In).", timeline: null },
+  { id: "place-on-top", title: "PLACE ON TOP", keys: ["PLACE ON TOP"], source: "Puts the clip on the ME's first key track, at the playhead.", timeline: null },
+  { id: "trim", title: "TRIM IN / TRIM OUT", keys: ["TRIM IN", "TRIM OUT"], source: "Held, the wheel moves the source's In or Out.", timeline: "Held, the wheel moves the start of the clip after the Smart Indicator, or the end of the one before; later clips follow. In green." },
+  { id: "roll", title: "ROLL · SLIDE", keys: ["ROLL"], source: null, timeline: "Held, the wheel moves the edit at the Smart Indicator: one clip ends, the next starts there. Twice and held: the clip slides between its neighbours." },
+  { id: "slip", title: "SLIP SRC / SLIP DEST", keys: ["SLIP SRC", "SLIP DEST"], source: null, timeline: "Held, the wheel moves the keyframes inside the clip before the Smart Indicator (SRC) or after it (DEST). In orange." },
+  { id: "split", title: "SPLIT · MOVE", keys: ["SPLIT"], source: null, timeline: "Cuts all clips at the playhead; on a cut of one clip joins it again. Twice and held: the wheel moves the selected clip from edit to edit." },
   { id: "ripple-delete", title: "RIPL DEL", keys: ["RIPL DEL"], source: null, timeline: "Deletes the selected clip, else the one at the playhead; the gap closes." },
-  { id: "snap", title: "SNAP", keys: ["SNAP"], source: null, timeline: "Edges and beats attract; dissolves count in quarter beats. Lit: on." },
-  { id: "full-view", title: "FULL VIEW", keys: ["FULL VIEW"], source: null, timeline: "Fits the whole timeline." },
-  { id: "close-up", title: "CLOSE UP", keys: ["CLOSE UP"], source: null, timeline: "Fits the selected clip." },
-  { id: "transitions", title: "CUT / DIS / SMTH CUT / TRANS", keys: ["CUT", "DIS", "SMTH CUT", "TRANS"], source: null, timeline: "The selected dissolve, else the edit nearest the playhead: a cut, a dissolve (DIS, TRANS) or a 2-frame one. Lit: CUT or DIS, what it is." },
-  { id: "transition-length", title: "TRANS DUR", keys: ["TRANS DUR"], source: null, timeline: "Then the wheel makes that dissolve longer or shorter: quarter beats with SNAP, else frames." }
+  { id: "snap", title: "SNAP", keys: ["SNAP"], source: null, timeline: "Snaps to the song's beats: the wheel, trims and moves go by beats, dissolves by quarter beats. Lit: on." },
+  { id: "full-view", title: "FULL VIEW · RVW", keys: ["FULL VIEW"], source: "The multiview: the source whole, or its tiles.", timeline: "The multiview: the timeline's preview whole, or its tiles. Twice: plays the last edit from 2 s before to 2 s after, then back." },
+  { id: "close-up", title: "CLOSE UP", keys: ["CLOSE UP"], source: null, timeline: "Fits the selected clip. Twice: the whole timeline." },
+  { id: "transitions", title: "CUT / DIS / SMTH CUT / TRANS", keys: ["CUT", "DIS", "SMTH CUT", "TRANS"], source: null, timeline: "The selected dissolve, else the edit at the Smart Indicator: a cut, a dissolve (DIS, TRANS) or a 2-frame one. Lit: CUT or DIS, what it is." },
+  { id: "transition-length", title: "TRANS DUR · SET", keys: ["TRANS DUR"], source: null, timeline: "Held, the wheel makes that dissolve longer or shorter: quarter beats with SNAP, else frames. Twice: its length is the usual one." }
 ];
 function keyFunction(key, mode) {
   const entry = SPEED_EDITOR_MAP.find(({ keys: keys4 }) => keys4.includes(key));
@@ -4694,6 +4694,7 @@ function row(block, y, keys4, more = {}) {
   const w = more.w ?? 1;
   return keys4.map((key, k) => ({ key, block, x: k * w, y, ...more }));
 }
+var SECONDS2 = { ESC: "UNDO", "FULL VIEW": "RVW", IN: "CLR", OUT: "CLR", ROLL: "SLIDE", SPLIT: "MOVE", "TRANS DUR": "SET" };
 var LEDS = /* @__PURE__ */ new Set(["CLOSE UP", "CUT", "DIS", "SMTH CUT", "TRANS", "SNAP", ...CAMS, "LIVE O/WR", "VIDEO ONLY", "AUDIO ONLY", "SHTL", "JOG", "SCRL"]);
 var SPEED_EDITOR_KEYS = [
   ...row("edit", 0, ["SMART INSRT", "APPND", "RIPL O/WR"]),
@@ -4711,7 +4712,7 @@ var SPEED_EDITOR_KEYS = [
   ...row("right", 0, ["SOURCE", "TIMELINE"], { w: 1.5 }),
   ...row("right", 1, ["SHTL", "JOG", "SCRL"]),
   { key: "WHEEL", block: "right", x: 0, y: 2, w: 3, h: 3.25 }
-].map((key) => LEDS.has(key.key) ? { ...key, led: true } : key);
+].map((key) => ({ ...key, ...LEDS.has(key.key) && { led: true }, ...SECONDS2[key.key] && { second: SECONDS2[key.key] } }));
 var EXAMPLE_LIT = {
   source: ["JOG", "CAM3"],
   timeline: ["JOG", "DIS", "SNAP"]
@@ -4752,7 +4753,8 @@ function keyCap(key, mode) {
   return svg2`<g class=${`device__part device__key${look}`} data-part=${part} data-key=${key.key}>
     <rect class="device__cap device__cap--key" x=${x} y=${y} width=${w} height=${h} rx="5"/>
     ${key.led ? svg2`<rect class=${`device__led${lit ? " device__led--lit" : ""}`} x=${x + w / 2 - 9} y=${y + 6} width="18" height="3" rx="1.5"/>` : null}
-    ${lines2.map((line, k) => svg2`<text class="device__key-label" x=${x + w / 2} y=${y + h / 2 + 4 + (k - (lines2.length - 1) / 2) * 11}>${line}</text>`)}
+    ${lines2.map((line, k) => svg2`<text class="device__key-label" x=${x + w / 2} y=${y + h / 2 + 4 + (k - (lines2.length - 1) / 2) * 11 - (key.second ? 5 : 0)}>${line}</text>`)}
+    ${key.second ? svg2`<text class="device__key-label device__key-label--second" x=${x + w / 2} y=${y + h - 8}>${key.second}</text>` : null}
   </g>`;
 }
 function wheel(key, mode) {
@@ -4970,9 +4972,9 @@ var Peaks = class {
   /** After a waveform came in. */
   onDidChange = this.#changed.event;
   /** The waveform of a `file` of the timeline `scene`, or of the music player (null: not here yet; it is asked for). */
-  of(scene, { file, seconds }) {
-    if (seconds === null) return null;
-    const key = JSON.stringify([scene, file, seconds]);
+  of(scene, { file, seconds: seconds2 }) {
+    if (seconds2 === null) return null;
+    const key = JSON.stringify([scene, file, seconds2]);
     if (!this.#known.has(key)) void this.#load(key, scene, file);
     return this.#known.get(key) ?? null;
   }
@@ -5299,18 +5301,18 @@ function currentSong({ songs, current }) {
 }
 
 // src/extensions/music-player/model/playlist.ts
-function clockText(seconds) {
-  const whole = Math.floor(seconds);
+function clockText(seconds2) {
+  const whole = Math.floor(seconds2);
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
 }
-function gainText(gain) {
-  const whole = Math.round(gain);
+function gainText(gain2) {
+  const whole = Math.round(gain2);
   return `${whole > 0 ? "+" : whole < 0 ? "−" : "±"}${Math.abs(whole)} dB`;
 }
 function movedTo(songs, song, to) {
   const others2 = songs.filter(({ id }) => id !== song);
-  const moved2 = songs.filter(({ id }) => id === song);
-  return [...others2.slice(0, to), ...moved2, ...others2.slice(to)];
+  const moved3 = songs.filter(({ id }) => id === song);
+  return [...others2.slice(0, to), ...moved3, ...others2.slice(to)];
 }
 function songAfter(songs, song) {
   return songs[songs.findIndex(({ id }) => id === song) + 1]?.id ?? null;
@@ -5339,9 +5341,9 @@ var MusicButton = class {
     this.element.classList.toggle("music-button--playing", this.#isRunning);
   }
   showPosition(music, position) {
-    const seconds = currentSong(music)?.seconds;
-    this.#left.textContent = seconds ? `-${clockText(seconds - position)}` : "";
-    this.#progress.style.transform = `scaleX(${seconds ? position / seconds : 0})`;
+    const seconds2 = currentSong(music)?.seconds;
+    this.#left.textContent = seconds2 ? `-${clockText(seconds2 - position)}` : "";
+    this.#progress.style.transform = `scaleX(${seconds2 ? position / seconds2 : 0})`;
   }
 };
 function showPlaying(button3, running) {
@@ -5450,11 +5452,11 @@ var PlaylistView = class {
     if (y > bottom - EDGE) this.element.scrollTop += SCROLL;
   }
 };
-function facts({ error, seconds, gain }, { matchLoudness }) {
+function facts({ error, seconds: seconds2, gain: gain2 }, { matchLoudness }) {
   if (error) return "cannot be read";
-  if (seconds === null) return "…";
-  const matched = matchLoudness && gain !== null ? html2`<span class="playlist__gain">${gainText(gain)}</span>` : null;
-  return [matched, html2`<span class="playlist__length">${clockText(seconds)}</span>`];
+  if (seconds2 === null) return "…";
+  const matched = matchLoudness && gain2 !== null ? html2`<span class="playlist__gain">${gainText(gain2)}</span>` : null;
+  return [matched, html2`<span class="playlist__length">${clockText(seconds2)}</span>`];
 }
 
 // src/extensions/music-player/model/overview.ts
@@ -5567,8 +5569,8 @@ var MusicPanel = class {
     this.#playlist.draw(music);
   }
   showPosition(music, position) {
-    const seconds = currentSong(music)?.seconds;
-    this.#time.textContent = seconds ? `${clockText(position)} / ${clockText(seconds)}` : "";
+    const seconds2 = currentSong(music)?.seconds;
+    this.#time.textContent = seconds2 ? `${clockText(position)} / ${clockText(seconds2)}` : "";
     this.#wave.showPosition(position);
   }
   #buttons(music) {
@@ -5721,13 +5723,13 @@ function isRunning2(job) {
 }
 function songChoices({ songs }) {
   const files2 = /* @__PURE__ */ new Map();
-  for (const { file, seconds, error } of songs) {
-    if (seconds !== null && !error && !files2.has(file)) files2.set(file, `${file} · ${minutes(seconds)}`);
+  for (const { file, seconds: seconds2, error } of songs) {
+    if (seconds2 !== null && !error && !files2.has(file)) files2.set(file, `${file} · ${minutes(seconds2)}`);
   }
   return [...files2].map(([file, label2]) => ({ file, label: label2 }));
 }
-function minutes(seconds) {
-  const whole = Math.round(seconds);
+function minutes(seconds2) {
+  const whole = Math.round(seconds2);
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
 }
 function startInterruption(kind, mes2) {
@@ -5752,15 +5754,15 @@ function gainRows(audio, scenes, by) {
     return { scene: id, name: scene?.look.name || scene?.name || id, reaction, unrest, old: scene?.look.audioGain ?? 1, new: measured2 === null ? null : asSet(measured2) };
   });
 }
-function asSet(gain) {
-  return Math.abs(gain - 1) < ROUGHLY_ONE ? 1 : gain;
+function asSet(gain2) {
+  return Math.abs(gain2 - 1) < ROUGHLY_ONE ? 1 : gain2;
 }
 function changedLooks(rows, scenes) {
-  return rows.flatMap(({ scene: id, old, new: gain }) => {
+  return rows.flatMap(({ scene: id, old, new: gain2 }) => {
     const scene = scenes.find((each) => each.id === id);
-    if (!scene || gain === null || gain === old) return [];
+    if (!scene || gain2 === null || gain2 === old) return [];
     const { audioGain: _, ...rest } = scene.look;
-    return [{ scene, look: gain === 1 ? rest : { ...rest, audioGain: gain } }];
+    return [{ scene, look: gain2 === 1 ? rest : { ...rest, audioGain: gain2 } }];
   });
 }
 
@@ -5857,14 +5859,14 @@ function row3(label2, content) {
 }
 function table(rows) {
   const percent2 = (value) => value.toFixed(2);
-  const gain = (value) => value.toFixed(2);
+  const gain2 = (value) => value.toFixed(2);
   return html2`<table class="renders__table">
     <thead><tr><th>Scene</th><th class="renders__number">Reaction %</th><th class="renders__number">Flicker %</th><th class="renders__number">Gain</th></tr></thead>
     <tbody>${rows.map((row6) => html2`<tr class=${row6.new !== null && row6.new !== row6.old ? "renders__changed" : ""}>
       <td>${row6.name}</td>
       <td class="renders__number">${percent2(row6.reaction)}</td>
       <td class="renders__number">${percent2(row6.unrest)}</td>
-      <td class="renders__number">${row6.new === null ? "none" : `${gain(row6.old)} → ${gain(row6.new)}`}</td>
+      <td class="renders__number">${row6.new === null ? "none" : `${gain2(row6.old)} → ${gain2(row6.new)}`}</td>
     </tr>`)}</tbody>
   </table>`;
 }
@@ -5886,7 +5888,7 @@ var renders = {
       if (window3.screen === SHOW) view.draw(show2.state);
     };
     let said = "";
-    const follow = () => {
+    const follow2 = () => {
       const now = JSON.stringify(show2.state.live.renderJob ?? null);
       if (now !== said) draw();
       said = now;
@@ -5894,7 +5896,7 @@ var renders = {
     subscriptions.push(
       window3.addTo("show", view.element, 25),
       window3.addTo("setupbar", view.bar, 30),
-      show2.onDidChange(["live"], follow),
+      show2.onDidChange(["live"], follow2),
       show2.onDidChange(["music", "show"], draw),
       window3.onDidChangeScreen(draw)
     );
@@ -6094,9 +6096,9 @@ function addMe(plan, me) {
   return { ...plan, mes: [...plan.mes, me] };
 }
 function changeMe(plan, name, changed) {
-  const follow = (each) => each.me === name ? { ...each, me: changed.name } : each;
-  const routes = plan.routes.map((route) => route.multiview ? route : follow(route));
-  return { ...plan, mes: plan.mes.map((me) => me.name === name ? changed : me), surfaces: plan.surfaces.map(follow), routes };
+  const follow2 = (each) => each.me === name ? { ...each, me: changed.name } : each;
+  const routes = plan.routes.map((route) => route.multiview ? route : follow2(route));
+  return { ...plan, mes: plan.mes.map((me) => me.name === name ? changed : me), surfaces: plan.surfaces.map(follow2), routes };
 }
 function removeMe(plan, name) {
   const routes = plan.routes.filter((route) => route.multiview || route.me !== name);
@@ -8438,7 +8440,7 @@ var routing = {
     const bar = new SetupBar({ model, testImage, changes: changes2 });
     const board = new RoutingScreen(model, show2, { testImage, changes: changes2, dialogs });
     const whole = new ShowScreen(model);
-    const follow = () => {
+    const follow2 = () => {
       changes2.close();
       if (!window3.needsSetup) testImage.stop();
       if (window3.screen !== ROUTING) board.stop();
@@ -8455,9 +8457,9 @@ var routing = {
       window3.addTo("setupbar", dialogs, 20),
       window3.registerScreen({ id: ROUTING, title: "Routing", group: SETUP, needsSetup: true, hint: "which output shows what; MEs, surfaces", order: 20, element: board.element }),
       window3.addTo("show", whole.element, 10),
-      window3.onDidChangeScreen(follow)
+      window3.onDidChangeScreen(follow2)
     );
-    follow();
+    follow2();
   }
 };
 
@@ -9193,73 +9195,93 @@ var showSetup = {
     const address = location.pathname + location.search;
     const view = new ShowSetupView(model, show2, () => history.replaceState(null, "", `${address}#${SHOW}`));
     if (location.hash === `#${SHOW}`) history.replaceState(null, "", address);
-    const follow = () => {
+    const follow2 = () => {
       if (window3.screen === SHOW) void model.load();
       else view.closeDialogs();
     };
-    subscriptions.push(view, window3.addTo("show", view.element, 20), window3.addTo("show", view.tablet, 30), window3.onDidChangeScreen(follow));
-    follow();
+    subscriptions.push(view, window3.addTo("show", view.element, 20), window3.addTo("show", view.tablet, 30), window3.onDidChangeScreen(follow2));
+    follow2();
   }
 };
 
 // src/extensions/speed-editor/model/input-changes.ts
 var RAW_PER_STEP = 360;
+var QUARTER_TURN_UNITS = 4096;
 function changes(before, now) {
   const keys4 = Object.keys(now.presses).sort();
   const pressed = keys4.flatMap((key) => Array(Math.max(0, (now.presses[key] ?? 0) - (before.presses[key] ?? 0))).fill(key));
   return { pressed, steps: (now.jog - before.jog) / RAW_PER_STEP };
 }
 
-// src/extensions/speed-editor/model/key-map.ts
-var START = { wheel: "jog", navigation: "jog", shuttleRest: 0, sourceTurn: 0 };
-var WHEEL = {
-  /** seconds per step: JOG, and every edit by the wheel */
-  jog: 0.04,
-  /** seconds per step: SCRL */
-  scroll: 0.5,
-  /** times as fast as playing per step away from where shuttling stands still */
-  shuttle: 0.25,
-  /** the fastest shuttle, both ways */
-  fastestShuttle: 16,
-  /** a dissolve's steps (frames, or quarter beats when snapping) per step: TRANS DUR */
-  transition: 0.5,
-  /** steps from one scene to the next in Source mode */
-  perScene: 6
+// src/extensions/speed-editor/model/wheel-gear.ts
+var GEAR = {
+  /** turned slower than this (steps a second) a step is one step: a frame, a beat */
+  accelerateFrom: 10,
+  /** the most steps one step of the wheel makes when it is turned fast */
+  most: 8,
+  /** how steeply it gets faster (the gain grows as the speed to this power) */
+  steepness: 1.5,
+  /** turned slower than this (steps a second) it is slow: with SNAP the playhead holds at edits */
+  slowBelow: 6,
+  /** a turn after a pause this long (s) starts slow */
+  pause: 0.3
 };
+var SHUTTLE = {
+  /** closer to the middle than this (degrees) it stands still */
+  deadDegrees: 2,
+  /** at this angle (degrees) it plays at the speed of playing */
+  normalAt: 20,
+  /** every this many degrees more it goes twice as fast (less: half) */
+  doublingDegrees: 10,
+  slowest: 0.25,
+  fastest: 64
+};
+function paced(pace, steps2, at) {
+  const seconds2 = pace ? (at - pace.at) / 1e3 : Infinity;
+  if (!pace || seconds2 >= GEAR.pause) return { stepsPerSecond: Math.abs(steps2) / GEAR.pause, at };
+  const now = Math.abs(steps2) / Math.max(seconds2, 0.015);
+  return { stepsPerSecond: (now + pace.stepsPerSecond) / 2, at };
+}
+function gain(pace) {
+  const rate = pace?.stepsPerSecond ?? 0;
+  return Math.max(1, Math.min(GEAR.most, (rate / GEAR.accelerateFrom) ** GEAR.steepness));
+}
+function isSlow(pace) {
+  return (pace?.stepsPerSecond ?? 0) < GEAR.slowBelow;
+}
+function shuttleSpeed(position) {
+  const degrees = Math.abs(position) / QUARTER_TURN_UNITS * 90;
+  if (degrees < SHUTTLE.deadDegrees) return 0;
+  const speed = 2 ** ((degrees - SHUTTLE.normalAt) / SHUTTLE.doublingDegrees);
+  return Math.sign(position) * Math.max(SHUTTLE.slowest, Math.min(SHUTTLE.fastest, speed));
+}
+
+// src/extensions/speed-editor/model/key-map.ts
+var DOUBLE_MS = 400;
+var START = { navigation: "jog", editing: null, last: null, doubled: null, waiting: null, halted: false };
 var call = (action, ...args) => ({ action: `timeline.${action}`, args });
 var runs = (...calls) => () => ({ run: calls });
-var wheel2 = (mode) => (deck, jog) => {
-  const isNavigation = mode === "shuttle" || mode === "jog" || mode === "scroll";
-  const next = isNavigation ? { ...deck, wheel: mode, navigation: mode, shuttleRest: jog } : { ...deck, wheel: deck.wheel === mode ? deck.navigation : mode };
-  return { deck: next, run: [call("endWheelEdit")] };
-};
-var stopPlay = (deck, jog) => deck.wheel === "shuttle" && shuttleSpeed(deck, jog) !== 0 ? { deck: { ...deck, shuttleRest: jog } } : { run: [call("play")] };
-var escape = (deck) => ({ deck: { ...deck, wheel: deck.navigation }, run: [call("endWheelEdit"), call("clearMarks")] });
+var navigate = (navigation) => (deck) => ({ deck: { ...deck, navigation, halted: false } });
+var stopPlay = (deck, shuttle) => isShuttling(deck, shuttle) ? { deck: { ...deck, halted: true } } : { run: [call("play")] };
 var cam = (column) => runs(call("pickSource", column));
 var KEYS = {
   source: runs(call("sourceMode", true)),
   timeline: runs(call("sourceMode", false)),
-  shuttle: wheel2("shuttle"),
-  jog: wheel2("jog"),
-  scroll: wheel2("scroll"),
-  trimIn: wheel2("trimIn"),
-  trimOut: wheel2("trimOut"),
-  roll: wheel2("roll"),
-  slipSource: wheel2("slipSource"),
-  slipDestination: wheel2("slipDestination"),
-  transitionDuration: wheel2("transitionDuration"),
+  shuttle: navigate("shuttle"),
+  jog: navigate("jog"),
+  scroll: navigate("scroll"),
   in: runs(call("markIn")),
   out: runs(call("markOut")),
-  escape,
+  escape: runs(call("clearMarks")),
   stopPlay,
   cut: runs(call("cut")),
   dissolve: runs(call("dissolve")),
   transition: runs(call("dissolve")),
   smoothCut: runs(call("smoothCut")),
-  split: runs(call("split")),
+  split: runs(call("splitOrJoin")),
   rippleDelete: runs(call("rippleDelete")),
   snap: runs(call("snap")),
-  fullView: runs(call("fitAll")),
+  fullView: runs(call("fullView")),
   closeUp: runs(call("fitSelected")),
   smartInsert: runs(call("putSource", "smartInsert")),
   append: runs(call("putSource", "append")),
@@ -9276,26 +9298,79 @@ var KEYS = {
   cam8: cam(7),
   cam9: cam(8)
 };
-function press(deck, key, jog) {
-  const step = KEYS[key]?.(deck, jog) ?? {};
-  return { deck: step.deck ?? deck, run: step.run ?? [] };
+var DOUBLES = {
+  escape: runs(call("undo")),
+  // (the first press turned the full view; the review shows it whole by itself)
+  fullView: runs(call("fullView"), call("review")),
+  in: runs(call("clearMark", "in")),
+  out: runs(call("clearMark", "out")),
+  transitionDuration: runs(call("setTransition")),
+  closeUp: runs(call("fitAll"))
+};
+var WAITS = ["split"];
+var HELD = {
+  trimIn: ["trimIn", "trimIn"],
+  trimOut: ["trimOut", "trimOut"],
+  roll: ["roll", "slide"],
+  slipSource: ["slipSource", "slipSource"],
+  slipDestination: ["slipDestination", "slipDestination"],
+  transitionDuration: ["transitionDuration", "transitionDuration"],
+  split: [null, "move"]
+};
+function follow(deck, happened) {
+  const pressed = happened.pressed.reduce((now, key) => pressedOnce(now, key, happened), { deck, run: [] });
+  const editing = editOf(happened.held, pressed.deck.doubled);
+  const turned2 = editing ?? deck.editing;
+  const run = [...pressed.run];
+  if (editing && editing !== deck.editing) run.push(...deck.editing ? [call("endWheelEdit")] : [], call("holdWheelEdit", editing));
+  if (happened.steps) run.push(...turn(pressed.deck, turned2, happened));
+  if (deck.editing && editing !== deck.editing && !editing) run.push(call("endWheelEdit"));
+  const halted = pressed.deck.halted && Math.abs(shuttleSpeed(happened.shuttle)) > 0;
+  return { deck: { ...pressed.deck, editing, halted }, run };
 }
-function turn(deck, steps2, mode) {
-  const { wheel: wheel3 } = deck;
-  if (wheel3 === "transitionDuration") return { deck, run: [call("wheelEdit", wheel3, steps2 * WHEEL.transition)] };
-  if (wheel3 !== "shuttle" && wheel3 !== "jog" && wheel3 !== "scroll") return { deck, run: [call("wheelEdit", wheel3, steps2 * WHEEL.jog)] };
-  if (mode === "source") return throughScenes(deck, steps2);
-  return { deck, run: wheel3 === "shuttle" ? [] : [call("seekBy", steps2 * WHEEL[wheel3])] };
+function settle(deck, at) {
+  const { waiting } = deck;
+  if (!waiting || at - waiting.at < DOUBLE_MS) return { deck, run: [] };
+  const step = KEYS[waiting.key]?.(deck, 0) ?? {};
+  return { deck: { ...step.deck ?? deck, waiting: null }, run: step.run ?? [] };
 }
-function throughScenes(deck, steps2) {
-  const turned2 = deck.sourceTurn + steps2;
-  const scenes = Math.trunc(turned2 / WHEEL.perScene);
-  return { deck: { ...deck, sourceTurn: turned2 - scenes * WHEEL.perScene }, run: scenes ? [call("stepSource", scenes)] : [] };
+function wheelOf(deck) {
+  return deck.navigation === "shuttle" && !deck.editing ? "absolute" : "relative";
 }
-function shuttleSpeed(deck, jog) {
-  if (deck.wheel !== "shuttle") return 0;
-  const speed = Math.round((jog - deck.shuttleRest) * WHEEL.shuttle * 4) / 4;
-  return Math.max(-WHEEL.fastestShuttle, Math.min(WHEEL.fastestShuttle, speed));
+function shuttling(deck, shuttle) {
+  return isShuttling(deck, shuttle) ? shuttleSpeed(shuttle) : 0;
+}
+function isShuttling(deck, shuttle) {
+  return deck.navigation === "shuttle" && !deck.editing && !deck.halted && shuttleSpeed(shuttle) !== 0;
+}
+function pressedOnce({ deck, run }, key, { at, shuttle }) {
+  const isDouble = isSecondPress(deck, key, at);
+  const marked = { ...deck, last: isDouble ? null : { key, at }, doubled: isDouble ? key : null, waiting: null };
+  const waits = WAITS.includes(key);
+  if (!isDouble && waits) return { deck: { ...marked, waiting: { key, at } }, run };
+  const step = stepOf(key, isDouble, waits)?.(marked, shuttle);
+  return { deck: step?.deck ?? marked, run: [...run, ...step?.run ?? []] };
+}
+function isSecondPress({ last }, key, at) {
+  return last?.key === key && at - last.at <= DOUBLE_MS;
+}
+function stepOf(key, isDouble, waits) {
+  if (!isDouble) return KEYS[key];
+  return DOUBLES[key] ?? (waits ? void 0 : KEYS[key]);
+}
+function editOf(held, doubled) {
+  for (const key of held) {
+    const edits2 = HELD[key];
+    const edit = edits2?.[key === doubled ? 1 : 0];
+    if (edit) return edit;
+  }
+  return null;
+}
+function turn(deck, editing, { steps: steps2, pace }) {
+  const geared = steps2 * gain(pace);
+  if (editing) return [call("wheelEdit", editing, geared)];
+  if (deck.navigation === "shuttle") return [];
+  return [call("nudge", geared, deck.navigation === "scroll", isSlow(pace))];
 }
 
 // src/extensions/speed-editor/model/battery.ts
@@ -9314,7 +9389,7 @@ function lights(deck, facts4) {
   if (!facts4?.isOpen) return [];
   const column = facts4.source?.column;
   return [
-    ...deck.wheel === deck.navigation ? [deck.navigation] : [],
+    ...deck.editing === null ? [deck.navigation] : [],
     ...facts4.snaps ? ["snap"] : [],
     ...facts4.cut ? [facts4.cut] : [],
     ...column != null && column < CAMS2.length ? [CAMS2[column]] : []
@@ -9323,7 +9398,7 @@ function lights(deck, facts4) {
 
 // src/extensions/speed-editor/speed-editor.ts
 var STILL_HERE_MS = 1e3;
-var SHUTTLE_MS = 100;
+var TICK_MS2 = 50;
 var WHEEL_NAMES = {
   shuttle: "SHTL",
   jog: "JOG",
@@ -9331,9 +9406,11 @@ var WHEEL_NAMES = {
   trimIn: "TRIM IN",
   trimOut: "TRIM OUT",
   roll: "ROLL",
+  slide: "SLIDE",
   slipSource: "SLIP SRC",
   slipDestination: "SLIP DEST",
-  transitionDuration: "TRANS DUR"
+  transitionDuration: "TRANS DUR",
+  move: "MOVE"
 };
 var speedEditor = {
   id: "speed-editor",
@@ -9344,13 +9421,14 @@ var speedEditor = {
       desk.follow();
       chip.hidden = !desk.isHeld;
       const battery = batteryText(show2.state.live.speedEditor.input);
-      chip.textContent = desk.isHeld ? [desk.isSource ? "SOURCE" : "TIMELINE", WHEEL_NAMES[desk.deck.wheel], battery].filter(Boolean).join(" · ") : "";
+      const { editing, navigation } = desk.deck;
+      chip.textContent = desk.isHeld ? [desk.isSource ? "SOURCE" : "TIMELINE", WHEEL_NAMES[editing ?? navigation], battery].filter(Boolean).join(" · ") : "";
       chip.classList.toggle("speed-editor--low", desk.isHeld && isLow(show2.state.live.speedEditor.input));
     };
     const take = () => desk.take();
     document.addEventListener("pointerdown", take, true);
     document.addEventListener("keydown", take, true);
-    const timers = [setInterval(() => desk.sayStillHere(), STILL_HERE_MS), setInterval(() => desk.shuttle(SHUTTLE_MS / 1e3), SHUTTLE_MS)];
+    const timers = [setInterval(() => desk.sayStillHere(), STILL_HERE_MS), setInterval(() => desk.tick(TICK_MS2 / 1e3), TICK_MS2)];
     subscriptions.push(
       window3.addTo("topbar", chip, 70),
       show2.onDidChange(["live"], draw),
@@ -9374,6 +9452,7 @@ var SpeedEditorDesk = class {
   #page = Math.random().toString(36).slice(2, 12);
   #deck = START;
   #seen = null;
+  #pace = null;
   #lit = null;
   constructor(show2, actions) {
     this.#show = show2;
@@ -9394,7 +9473,7 @@ var SpeedEditorDesk = class {
   follow() {
     const { input, page } = this.#show.state.live.speedEditor;
     const facts4 = this.#facts();
-    if (this.#seen && page === this.#page && facts4?.isOpen) this.#take(changes(this.#seen, input), input.jog, facts4);
+    if (this.#seen && page === this.#page && facts4?.isOpen) this.#take(changes(this.#seen, input), input);
     this.#seen = input;
     this.#light(false);
   }
@@ -9406,23 +9485,22 @@ var SpeedEditorDesk = class {
     this.#lit = null;
     this.#light(false);
   }
-  /** While shuttling the playhead goes on by itself; `seconds` passed. */
-  shuttle(seconds) {
-    const speed = shuttleSpeed(this.#deck, this.#seen?.jog ?? 0);
-    const facts4 = this.#facts();
-    if (speed && facts4?.isOpen && this.isHeld) this.#run([{ action: "timeline.seekBy", args: [speed * seconds] }]);
+  /** `seconds` passed: a press that waited for a second one does its work; while shuttling the playhead goes on by itself. */
+  tick(seconds2) {
+    if (!this.isHeld || !this.#facts()?.isOpen) return;
+    this.#apply(settle(this.#deck, performance.now()));
+    const speed = shuttling(this.#deck, this.#seen?.shuttle ?? 0);
+    if (speed) this.#run([{ action: "timeline.seekBy", args: [speed * seconds2] }]);
   }
-  #take({ pressed, steps: steps2 }, jog, facts4) {
-    for (const key of pressed) this.#press(key, jog);
-    if (!steps2) return;
-    const next = turn(this.#deck, steps2, (pressed.length ? this.#facts() : facts4)?.source ? "source" : "timeline");
+  #take({ pressed, steps: steps2 }, input) {
+    const at = performance.now();
+    if (steps2) this.#pace = paced(this.#pace, steps2, at);
+    this.#apply(follow(this.#deck, { pressed, held: input.held, steps: steps2, shuttle: input.shuttle, at, pace: this.#pace }));
+  }
+  #apply(next) {
     this.#deck = next.deck;
     this.#run(next.run);
-  }
-  #press(key, jog) {
-    const next = press(this.#deck, key, jog);
-    this.#deck = next.deck;
-    this.#run(next.run);
+    this.#light(false);
   }
   /** Runs the actions there are (the dissolves' may not be there yet). */
   #run(calls) {
@@ -9441,10 +9519,11 @@ var SpeedEditorDesk = class {
     const isOpen = !!facts4?.isOpen;
     if (!(isOpen || isMine && !take)) return;
     const keys4 = isOpen ? lights(this.#deck, facts4) : [];
-    const said = JSON.stringify(keys4);
+    const wheel2 = isOpen ? wheelOf(this.#deck) : "relative";
+    const said = JSON.stringify([keys4, wheel2]);
     if (!take && said === this.#lit) return;
     this.#lit = said;
-    this.#show.send({ do: "speedEditorLights", page: this.#page, lights: keys4, take });
+    this.#show.send({ do: "speedEditorLights", page: this.#page, lights: keys4, wheel: wheel2, take });
   }
 };
 
@@ -9609,12 +9688,12 @@ function splitSong(timeline2, id, time) {
 function freshSongId(timeline2, like) {
   return freeId(new Set(timeline2.songs.map((song) => song.id)), like);
 }
-function newSong(id, { file, seconds, beat: beat2 }, start) {
+function newSong(id, { file, seconds: seconds2, beat: beat2 }, start) {
   const grid2 = beat2 ? { ...beat2, pins: [] } : { bpm: USUAL_BPM, first: 0, pins: [] };
-  return { id, file, start: Math.max(0, start), from: 0, length: seconds ?? 0, grid: grid2, parts: [] };
+  return { id, file, start: Math.max(0, start), from: 0, length: seconds2 ?? 0, grid: grid2, parts: [] };
 }
-function isReady({ seconds, looking }) {
-  return seconds !== null && !looking;
+function isReady({ seconds: seconds2, looking }) {
+  return seconds2 !== null && !looking;
 }
 function songEdits(before, after) {
   const removed = before.songs.filter((song) => !findSong(after, song.id)).map(({ id }) => ({ do: "removeSong", id }));
@@ -9697,9 +9776,9 @@ function split(timeline2, id, time) {
 function startingAt(clip, start) {
   const by = start - clip.start;
   if (by > 0 && clip.dissolve !== void 0) return startingAt(withoutDissolve(clip), start);
-  const moved2 = Object.entries(clip.keyframes ?? {}).map(([name, keyframes]) => [name, keyframes.map((keyframe) => ({ ...keyframe, at: keyframe.at - by }))]);
+  const moved3 = Object.entries(clip.keyframes ?? {}).map(([name, keyframes]) => [name, keyframes.map((keyframe) => ({ ...keyframe, at: keyframe.at - by }))]);
   const length = clip.length - by;
-  return { ...clip, start, length, fade: by > 0 ? 0 : clip.fade, fadeOut: Math.min(clip.fadeOut, length), keyframes: Object.fromEntries(moved2) };
+  return { ...clip, start, length, fade: by > 0 ? 0 : clip.fade, fadeOut: Math.min(clip.fadeOut, length), keyframes: Object.fromEntries(moved3) };
 }
 function endingAt(clip, end) {
   const length = end - clip.start;
@@ -9730,13 +9809,9 @@ function editsOn(timeline2, target) {
   const clips = clipsOn(timeline2, target);
   return clips.slice(1).flatMap((clip, k) => follows(clips[k], clip) ? [{ target, clip, before: clips[k] }] : []);
 }
-function editOf(timeline2, id) {
+function editOf2(timeline2, id) {
   const found2 = findClip(timeline2, id);
   return (found2 && editsOn(timeline2, found2.target).find((edit) => edit.clip.id === id)) ?? null;
-}
-function editNear(timeline2, targets, time, fits = () => true) {
-  const all = targets.flatMap((target) => editsOn(timeline2, target)).filter(fits);
-  return all.reduce((best, edit) => !best || Math.abs(edit.clip.start - time) < Math.abs(best.clip.start - time) ? edit : best, null);
 }
 function longestDissolve(timeline2, edit) {
   const after = editsOn(timeline2, edit.target).find((other) => other.before.id === edit.clip.id);
@@ -9791,17 +9866,23 @@ function withoutDissolve2(clip) {
 // src/extensions/timeline/cut-actions.ts
 function cutActions(actions, editor, { isShown, fitAll }) {
   const all = [
-    ["seekBy", (seconds) => editor.seekBy(seconds)],
+    ["seekBy", (seconds2) => editor.seekBy(seconds2)],
+    ["nudge", (steps2, coarse, slow) => editor.navigation.nudge(steps2, coarse, slow)],
     ["markIn", () => editor.mark("in")],
     ["markOut", () => editor.mark("out")],
     ["clearMarks", () => editor.clearMarks()],
-    ["wheelEdit", (edit, seconds) => editor.wheel.turn(edit, seconds)],
+    ["clearMark", (which) => editor.clearMark(which)],
+    ["holdWheelEdit", (edit) => editor.wheel.hold(edit)],
+    ["wheelEdit", (edit, steps2) => editor.wheel.turn(edit, steps2)],
     ["endWheelEdit", () => editor.wheel.end()],
     ["rippleDelete", () => editor.rippleDelete()],
+    ["splitOrJoin", () => editor.splitOrJoin()],
+    ["fullView", () => editor.toggleFullView()],
+    ["review", () => editor.review.start()],
+    ["setTransition", () => editor.transitions.setUsual()],
     ["fitAll", fitAll],
     ["sourceMode", (on) => editor.deck.turn(on)],
     ["pickSource", (column) => editor.deck.pick(column)],
-    ["stepSource", (by) => editor.deck.step(by)],
     ["putSource", (edit) => editor.deck.put(edit)],
     ["facts", (reply) => reply(facts2(editor, isShown()))]
   ];
@@ -9811,7 +9892,7 @@ function facts2(editor, isShown) {
   const { view, session, deck } = editor;
   const { timeline: timeline2 } = session;
   const source = view.now.source;
-  const edit = editor.transitions.selected ?? (timeline2 && editNear(timeline2, editor.selected ? [editor.selected.target] : editor.targets, editor.playhead));
+  const edit = timeline2 && editor.transitions.changed;
   return {
     isOpen: isShown && view.now.scene !== null,
     snaps: view.now.snaps,
@@ -9863,10 +9944,10 @@ function withoutKeyframe(clip, name, at) {
   return left.length ? next : { ...next, values: { ...next.values, [name]: there.value } };
 }
 function movingKeyframe(clip, name, { from: from2, at, value }) {
-  const moved2 = keyframeAt(clip, name, from2);
-  if (!moved2) return clip;
-  const left = others(clip, name, moved2).filter((keyframe) => Math.abs(keyframe.at - at) >= NEAR2);
-  return withKeyframes(clip, name, [...left, { ...moved2, at, value: value ?? moved2.value }]);
+  const moved3 = keyframeAt(clip, name, from2);
+  if (!moved3) return clip;
+  const left = others(clip, name, moved3).filter((keyframe) => Math.abs(keyframe.at - at) >= NEAR2);
+  return withKeyframes(clip, name, [...left, { ...moved3, at, value: value ?? moved3.value }]);
 }
 function withEase(clip, name, at, ease) {
   const there = keyframeAt(clip, name, at);
@@ -9911,8 +9992,8 @@ function snapped(magnet, edges, time) {
   const nearest2 = all.reduce((best, edge) => Math.abs(edge - time) < Math.abs(best - time) ? edge : best);
   return Math.abs(nearest2 - time) <= magnet.reach ? { time: nearest2, line: nearest2 } : free;
 }
-function markNear({ beat: beat2, seconds }, time) {
-  const at = beat2?.(time) ?? (seconds ? Math.round(time) : null);
+function markNear({ beat: beat2, seconds: seconds2 }, time) {
+  const at = beat2?.(time) ?? (seconds2 ? Math.round(time) : null);
   return at === null ? [] : [Math.max(0, at)];
 }
 function placed2(magnet, edges, start, length) {
@@ -9946,12 +10027,12 @@ function otherMoments(clip, name) {
 var BAR = 4;
 var TEMPO = { min: 30, max: 300 };
 function beatAt(grid2, at) {
-  const { from: from2, seconds } = around(grid2, (pin) => pin.at <= at);
-  return from2.beat + (at - from2.at) / seconds;
+  const { from: from2, seconds: seconds2 } = around(grid2, (pin) => pin.at <= at);
+  return from2.beat + (at - from2.at) / seconds2;
 }
 function timeOfBeat(grid2, beat2) {
-  const { from: from2, seconds } = around(grid2, (pin) => pin.beat <= beat2);
-  return from2.at + (beat2 - from2.beat) * seconds;
+  const { from: from2, seconds: seconds2 } = around(grid2, (pin) => pin.beat <= beat2);
+  return from2.at + (beat2 - from2.beat) * seconds2;
 }
 function around({ bpm, first, pins }, before) {
   const start = { beat: 0, at: first };
@@ -10020,10 +10101,10 @@ var slide = (timeline2, id, by) => onTrack(timeline2, id, (clips, k) => {
   const right = neighbour(after, (other) => other.start - endOf(clip) <= ROUNDING);
   const earliest = !before ? 0 : left.touches ? before.start + SHORTEST : endOf(before);
   const latest = !after ? Infinity : (right.touches ? endOf(after) - SHORTEST : after.start) - clip.length;
-  const moved2 = { ...clip, start: Math.min(latest, Math.max(earliest, clip.start + by)) };
-  const gives = left.touches ? [endingAt(before, moved2.start)] : left.list;
-  const follows2 = right.touches ? [startingAt(after, endOf(moved2))] : right.list;
-  return [...clips.slice(0, Math.max(0, k - 1)), ...gives, moved2, ...follows2, ...clips.slice(k + 2)];
+  const moved3 = { ...clip, start: Math.min(latest, Math.max(earliest, clip.start + by)) };
+  const gives = left.touches ? [endingAt(before, moved3.start)] : left.list;
+  const follows2 = right.touches ? [startingAt(after, endOf(moved3))] : right.list;
+  return [...clips.slice(0, Math.max(0, k - 1)), ...gives, moved3, ...follows2, ...clips.slice(k + 2)];
 });
 function neighbour(clip, touches) {
   return clip ? { touches: touches(clip), list: [clip] } : { touches: false, list: [] };
@@ -10056,6 +10137,68 @@ function cutNear(timeline2, target, time) {
     { at: endOf(clip), clip, coming: false }
   ]);
   return cuts.reduce((best, cut) => !best || Math.abs(cut.at - time) <= Math.abs(best.at - time) + ROUNDING ? cut : best, null);
+}
+
+// src/extensions/timeline/model/tracks/moves.ts
+var SAME_MOMENT = 1e-6;
+function moved(timeline2, id, places) {
+  const found2 = findClip(timeline2, id);
+  if (!found2 || !places) return timeline2;
+  const { clip, target } = found2;
+  const clips = clipsOn(timeline2, target);
+  const from2 = clips.findIndex((each) => each.id === id);
+  const to = Math.max(0, Math.min(clips.length - 1, from2 + places));
+  if (to === from2) return timeline2;
+  const without = rippleDelete(timeline2, id);
+  const rest = clipsOn(without, target);
+  const at = to > from2 ? endOf(rest[to - 1]) : rest[to].start;
+  const made = withTrack(without, target, (now) => shiftedFrom(now, at - ROUNDING, clip.length));
+  return withClip(made, target, { ...withoutDissolve3(clip), start: at });
+}
+function splitAt(timeline2, target, time, near) {
+  const clips = clipsOn(timeline2, target);
+  const k = clips.findIndex((clip, j) => j > 0 && Math.abs(clip.start - time) <= near && isSplit(clips[j - 1], clip));
+  return k < 0 ? null : { first: clips[k - 1], second: clips[k] };
+}
+function joined(timeline2, { first, second }) {
+  const found2 = findClip(timeline2, first.id);
+  if (!found2) return timeline2;
+  const one = { ...first, length: endOf(second) - first.start, fadeOut: second.fadeOut };
+  return withTrack(timeline2, found2.target, (clips) => clips.filter((clip) => clip.id !== second.id).map((clip) => clip.id === first.id ? one : clip));
+}
+function isSplit(first, second) {
+  const same = (a, b) => JSON.stringify(a ?? {}) === JSON.stringify(b ?? {});
+  const touches = Math.abs(endOf(first) - second.start) <= ROUNDING * 10;
+  const isPlain = !second.dissolve && second.fade === 0 && first.fadeOut === 0;
+  return touches && isPlain && first.scene === second.scene && first.preset === second.preset && same(first.values, second.values) && same(moments(first, first.length), moments(second, 0));
+}
+function moments(clip, by) {
+  const round2 = (at) => Math.round((at - by) / SAME_MOMENT) * SAME_MOMENT;
+  return Object.fromEntries(Object.entries(clip.keyframes ?? {}).map(([name, list3]) => [name, list3.map((keyframe) => ({ ...keyframe, at: round2(keyframe.at) }))]));
+}
+function withoutDissolve3(clip) {
+  const { dissolve: _dissolve, ...rest } = clip;
+  return rest;
+}
+
+// src/extensions/timeline/model/tracks/smart-edit.ts
+function smartEdit(timeline2, targets, time) {
+  const all = targets.flatMap((target) => editsOf(timeline2, target));
+  return all.reduce((best, edit) => !best || Math.abs(edit.at - time) < Math.abs(best.at - time) - ROUNDING ? edit : best, null);
+}
+function editsOf(timeline2, target) {
+  const clips = clipsOn(timeline2, target);
+  return clips.flatMap((clip, k) => {
+    const before = clips[k - 1];
+    const after = clips[k + 1];
+    const touches = (a, b) => !!a && Math.abs(endOf(a) - b.start) <= 1e-3;
+    const start = touches(before, clip) ? [] : [{ target, at: clip.start, before: null, after: clip }];
+    const end = { target, at: endOf(clip), before: clip, after: after && touches(clip, after) ? after : null };
+    return [...start, end];
+  });
+}
+function asEdit({ target, before, after }) {
+  return before && after ? { target, before, clip: after } : null;
 }
 
 // src/extensions/timeline/model/tracks/edits.ts
@@ -10382,8 +10525,8 @@ var EditingSession = class {
 };
 
 // src/extensions/timeline/model/transport/time-text.ts
-function timeText(seconds) {
-  const tenths = Math.floor(seconds * 10 + 0.01);
+function timeText(seconds2) {
+  const tenths = Math.floor(seconds2 * 10 + 0.01);
   return `${Math.floor(tenths / 600)}:${(tenths % 600 / 10).toFixed(1).padStart(4, "0")}`;
 }
 
@@ -10495,10 +10638,10 @@ function draggedClip(before, grip, to, magnet) {
   if (!found2) return { timeline: before, line: null };
   const time = to.time - grip.offset;
   const target = grip.part === "body" ? to.target ?? found2.target : found2.target;
-  const { clip, line } = moved(found2.clip, { part: grip.part, time, edges: edgesBesides(before, { clip: grip.clip }), magnet });
+  const { clip, line } = moved2(found2.clip, { part: grip.part, time, edges: edgesBesides(before, { clip: grip.clip }), magnet });
   return { timeline: withClip(before, target, clip), line };
 }
-function moved(clip, { part, time, edges, magnet }) {
+function moved2(clip, { part, time, edges, magnet }) {
   if (part === "fade") return { clip: { ...clip, fade: Math.min(clip.length - clip.fadeOut, Math.max(0, time - clip.start)) }, line: null };
   if (part === "fadeOut") return { clip: { ...clip, fadeOut: Math.min(clip.length - clip.fade, Math.max(0, endOf(clip) - time)) }, line: null };
   if (part === "body") {
@@ -10523,6 +10666,52 @@ function newClip(before, id, { scene, presets, preset }) {
   const timeline2 = own || first === void 0 ? before : { ...before, presets: { ...before.presets, [scene]: slots } };
   return { timeline: timeline2, clip: { id, start: 0, length: NEW_LENGTH, scene, fade: 0, fadeOut: 0, ...slot !== void 0 && { preset: slot } } };
 }
+
+// src/extensions/timeline/model/navigation/source-tape.ts
+var SCENE_SECONDS = 8;
+var SHORTEST3 = 0.2;
+var SourceTape = class {
+  scenes;
+  constructor(scenes) {
+    this.scenes = scenes;
+  }
+  get length() {
+    return this.scenes.length * SCENE_SECONDS;
+  }
+  /** `at` on the tape: not before its start, not after the last scene's last moment. */
+  clamp(at) {
+    return Math.max(0, Math.min(this.length - SHORTEST3, at));
+  }
+  /** The scene at `at` (null: the tape is empty). */
+  sceneAt(at) {
+    return this.scenes[this.#indexAt(at)] ?? null;
+  }
+  /** Where `scene` begins on the tape (null: not on it). */
+  startOf(scene) {
+    const k = this.scenes.indexOf(scene);
+    return k < 0 ? null : k * SCENE_SECONDS;
+  }
+  /** Where the scenes begin: where a slow turn pauses with SNAP. */
+  get starts() {
+    return this.scenes.map((_, k) => k * SCENE_SECONDS);
+  }
+  /** The clip the source makes: from In (else the start of the scene at Out, else under the playhead) to Out (else the end of
+   *  that scene). Its scene is the one at its start. */
+  clip({ at, in: from2, out }) {
+    const start = from2 ?? this.#index0(out ?? at) * SCENE_SECONDS;
+    const scene = this.sceneAt(start);
+    if (!scene) return null;
+    const end = out !== null && out > start ? out : (this.#indexAt(start) + 1) * SCENE_SECONDS;
+    return { scene, length: Math.max(SHORTEST3, end - start) };
+  }
+  #indexAt(at) {
+    return Math.max(0, Math.min(this.scenes.length - 1, Math.floor(at / SCENE_SECONDS)));
+  }
+  /** (An Out at the very end of a scene belongs to it.) */
+  #index0(at) {
+    return this.#indexAt(at - SHORTEST3 / 2);
+  }
+};
 
 // src/extensions/timeline/model/tracks/source-edits.ts
 function withSourceClip(timeline2, clip, edit, { target, above, at }) {
@@ -10556,7 +10745,7 @@ var KEPT4 = "cn-timeline";
 var KEPT_LOCK = "cn-timeline-songs-locked";
 var ViewState = class {
   #changed = new EventEmitter();
-  #now = { scene: kept(KEPT4), clip: null, song: null, keyframe: null, dissolve: null, showsLanes: false, pixelsPerSecond: 20, locksSongs: kept(KEPT_LOCK) !== null, snaps: true, marks: NO_MARKS, source: null };
+  #now = { scene: kept(KEPT4), clip: null, song: null, keyframe: null, dissolve: null, showsLanes: false, pixelsPerSecond: 20, locksSongs: kept(KEPT_LOCK) !== null, snaps: true, marks: NO_MARKS, source: null, fullView: true };
   onDidChange = this.#changed.event;
   get now() {
     return this.#now;
@@ -10590,9 +10779,10 @@ var ViewState = class {
 };
 
 // src/extensions/timeline/editor/source-deck.ts
-var NEW_LENGTH2 = 8;
+var PLAY_TICK_MS = 100;
 var SourceDeck = class {
   #editor;
+  #playing;
   constructor(editor) {
     this.#editor = editor;
   }
@@ -10604,16 +10794,22 @@ var SourceDeck = class {
     const { show: show2 } = this.#editor;
     return sceneIdsInBanks(show2.state, show2.activeMe)[show2.activeMe.bank] ?? [];
   }
-  /** Source mode on: the selected clip's scene, else the bank's first, is the source. Off: the timeline is on PVW again. */
+  /** The scenes of all of the active ME's banks, one after the other. */
+  get tape() {
+    const { show: show2 } = this.#editor;
+    return new SourceTape(sceneIdsInBanks(show2.state, show2.activeMe).flat().filter((id) => id !== null));
+  }
+  get isPlaying() {
+    return this.#playing !== void 0;
+  }
+  /** Source mode on: the tape at the selected clip's scene, else at the bank's first. Off: the timeline is on PVW again. */
   turn(on) {
-    if (!on) {
-      if (this.source) this.#editor.view.change({ source: null });
-      this.#editor.cue();
-      return;
-    }
+    if (!on) return this.#off();
     if (this.source) return;
-    const scene = this.#editor.selected?.clip.scene ?? this.bank.find((id) => id !== null);
-    if (scene) this.#choose({ scene, preset: this.#editor.selected?.clip.preset, inAt: null, length: null });
+    const { selected } = this.#editor;
+    const scene = selected?.clip.scene ?? this.bank.find((id) => id !== null);
+    const at = scene ? this.tape.startOf(scene) : null;
+    if (at !== null) this.#moveTo(at, { in: null, out: null }, selected?.clip.preset);
   }
   /** The scene in `column` of the bank; the one that is the source already: its next preset. */
   pick(column) {
@@ -10621,43 +10817,71 @@ var SourceDeck = class {
     if (!scene) return this.#editor.say(`column ${column + 1}: no scene`);
     const now = this.source;
     if (now?.scene === scene) return this.#editor.view.change({ source: { ...now, preset: this.#nextPreset(now) } });
-    this.#choose({ scene, inAt: null, length: null });
+    const at = this.tape.startOf(scene);
+    if (at !== null) this.#moveTo(at, { in: null, out: null });
   }
-  /** The scene `by` places on among those of all banks. */
-  step(by) {
-    const { show: show2 } = this.#editor;
-    const all = sceneIdsInBanks(show2.state, show2.activeMe).flat().filter((id) => id !== null);
-    if (!all.length) return;
-    const at = Math.max(0, all.indexOf(this.source?.scene ?? ""));
-    this.#choose({ scene: all[((at + by) % all.length + all.length) % all.length], inAt: null, length: null });
-  }
-  markIn() {
+  /** The source playhead `seconds` on (back: negative). */
+  moveBy(seconds2) {
     const { source } = this;
-    if (source) this.#editor.view.change({ source: { ...source, inAt: performance.now(), length: null } });
+    if (source) this.moveTo(source.at + seconds2);
   }
-  markOut() {
+  moveTo(at) {
+    if (this.source) this.#moveTo(at, this.source, this.source.preset);
+  }
+  /** In or Out at the source playhead. */
+  mark(which) {
     const { source } = this;
-    if (source?.inAt != null) this.#editor.view.change({ source: { ...source, length: Math.max(0.2, (performance.now() - source.inAt) / 1e3) } });
+    if (source) this.#editor.view.change({ source: { ...source, [which]: source.at } });
+  }
+  /** In or Out (at the playhead when not set) `seconds` later: TRIM IN / TRIM OUT in Source mode. */
+  moveMark(which, seconds2) {
+    const { source } = this;
+    if (source) this.#editor.view.change({ source: { ...source, [which]: this.tape.clamp((source[which] ?? source.at) + seconds2) } });
+  }
+  clearMarks() {
+    const { source } = this;
+    if (source) this.#editor.view.change({ source: { ...source, in: null, out: null } });
+  }
+  /** The source playhead runs as the time goes, or stops. */
+  playOrStop() {
+    if (this.#playing !== void 0) return this.#stop();
+    this.#playing = setInterval(() => {
+      const before = this.source?.at;
+      this.moveBy(PLAY_TICK_MS / 1e3);
+      if (this.source?.at === before) this.#stop();
+    }, PLAY_TICK_MS);
   }
   /** The source's clip into the timeline as `edit` says, selected; the playhead after it. */
   put(edit) {
     const { source } = this;
     const { session, view, show: show2 } = this.#editor;
     const now = session.timeline;
-    if (!source || !now) return;
+    const clip = source && this.tape.clip(source);
+    if (!source || !clip || !now) return;
     const { marks } = view.now;
-    const length = marks.in !== null && marks.out !== null && marks.out > marks.in ? marks.out - marks.in : source.length ?? NEW_LENGTH2;
+    const length = marks.in !== null && marks.out !== null && marks.out > marks.in ? marks.out - marks.in : clip.length;
+    const preset = clip.scene === source.scene ? source.preset : void 0;
     const place4 = { ...this.#place(), at: marks.in ?? this.#editor.playhead };
     const id = freshId(now);
     let end = place4.at;
     session.change((before) => {
-      const made = newClip(before, id, sceneToAdd(show2.state, source.scene, source.preset));
+      const made = newClip(before, id, sceneToAdd(show2.state, clip.scene, preset));
       const put = withSourceClip(made.timeline, { ...made.clip, length }, edit, place4);
       end = endOf(put.clip);
       return withFittingDissolves(put.timeline);
     });
-    view.change({ clip: id, song: null, keyframe: null, dissolve: null, marks: NO_MARKS });
+    view.change({ clip: id, song: null, keyframe: null, dissolve: null, marks: NO_MARKS, source: { ...source, in: null, out: null } });
+    this.#editor.noteEdit(end);
     this.#editor.seek(end);
+  }
+  #off() {
+    this.#stop();
+    if (this.source) this.#editor.view.change({ source: null });
+    this.#editor.cue();
+  }
+  #stop() {
+    clearInterval(this.#playing);
+    this.#playing = void 0;
   }
   /** The selected clip's track, else the active ME's background; above it the ME's first key. */
   #place() {
@@ -10666,10 +10890,17 @@ var SourceDeck = class {
     const above = target.dsk === void 0 && me?.dsks.length ? { me: target.me, dsk: 0 } : null;
     return { target, above };
   }
-  #choose(source) {
-    this.#editor.view.change({ source });
+  /** The playhead at `at` with these marks; another scene under it goes on PVW (with its first preset). */
+  #moveTo(at, marks, preset) {
+    const { tape } = this;
+    const clamped = tape.clamp(at);
+    const scene = tape.sceneAt(clamped);
+    if (!scene) return;
+    const isOther = scene !== this.source?.scene;
+    this.#editor.view.change({ source: { scene, preset: isOther && this.source ? void 0 : preset, at: clamped, in: marks.in, out: marks.out } });
+    if (!isOther) return;
     const { show: show2 } = this.#editor;
-    show2.send({ me: show2.state.show.activeMe, do: "cue", scene: source.scene });
+    show2.send({ me: show2.state.show.activeMe, do: "cue", scene });
   }
   #nextPreset(source) {
     const { session, show: show2 } = this.#editor;
@@ -10684,13 +10915,15 @@ var SourceDeck = class {
 var FALLBACK_RATE = 50;
 var Transitions = class {
   #editor;
+  /** set by TRANS DUR pressed twice (null: a beat when snapping, else a second) */
+  #usual = null;
   constructor(editor) {
     this.#editor = editor;
   }
   /** The selected dissolve's edit (null: none is selected, or it is gone). */
   get selected() {
     const { timeline: timeline2 } = this.#editor.session;
-    const edit = timeline2 && editOf(timeline2, this.#editor.view.now.dissolve);
+    const edit = timeline2 && editOf2(timeline2, this.#editor.view.now.dissolve);
     return edit && dissolveOf(edit.clip) > 0 ? edit : null;
   }
   /** How a dissolve on `edit` is measured: by beats when snapping, else by the frames of its ME. */
@@ -10698,9 +10931,25 @@ var Transitions = class {
     const me = this.#editor.show.state.live.mes.find(({ name }) => name === edit.target.me);
     return { snaps: this.#editor.view.now.snaps, frameRate: me?.frameRate || FALLBACK_RATE };
   }
-  /** A dissolve of the usual length on the edit (a beat when snapping, else a second); one that is there stays. */
+  /** A dissolve of the usual length on the edit (a beat when snapping, else a second, or as SET made it); one that is there stays. */
   dissolve() {
-    this.#set((timeline2, edit) => dissolveOf(edit.clip) > 0 ? dissolveOf(edit.clip) : defaultDissolve(timeline2, edit, this.measureOf(edit)));
+    this.#set((timeline2, edit) => dissolveOf(edit.clip) > 0 ? dissolveOf(edit.clip) : this.#usualAt(timeline2, edit));
+  }
+  /** The dissolve that TRANS DUR changes is the usual length from now on (SET). */
+  setUsual() {
+    const edit = this.lengthened;
+    const { timeline: timeline2 } = this.#editor.session;
+    if (!edit || !timeline2) return this.#editor.say("no dissolve there");
+    const seconds2 = dissolveOf(edit.clip);
+    const beat2 = this.#editor.view.now.snaps ? beatSecondsAt(timeline2, edit.clip.start) : null;
+    this.#usual = { seconds: seconds2, beats: beat2 && seconds2 / beat2 };
+  }
+  #usualAt(timeline2, edit) {
+    const measure = this.measureOf(edit);
+    const usual = this.#usual;
+    if (!usual) return defaultDissolve(timeline2, edit, measure);
+    const beat2 = measure.snaps && usual.beats ? beatSecondsAt(timeline2, edit.clip.start) : null;
+    return measured(timeline2, edit, beat2 && usual.beats ? usual.beats * beat2 : usual.seconds, measure);
   }
   /** A hard cut instead of the dissolve. */
   cut() {
@@ -10715,9 +10964,13 @@ var Transitions = class {
     const edit = this.lengthened;
     if (edit && by) this.#editor.session.change((now) => this.longer(now, edit, by));
   }
-  /** The dissolve whose length a key or a wheel changes: the selected one, else the one nearest the playhead (null: none). */
+  /** The dissolve whose length a key or a wheel changes: the selected one, else the one at the Smart Indicator (null: none). */
   get lengthened() {
     return this.selected ?? this.#near((each) => dissolveOf(each.clip) > 0);
+  }
+  /** The edit CUT, DIS and SMTH CUT change: the selected dissolve's, else the one at the Smart Indicator (null: none). */
+  get changed() {
+    return this.selected ?? this.#near(() => true);
   }
   /** `timeline` with the dissolve on `edit` `by` steps longer than it is there (a wheel adds up its turns from where it began). */
   longer(timeline2, edit, by) {
@@ -10732,80 +10985,239 @@ var Transitions = class {
   }
   /** The edit gets the dissolve `lengthOf` gives it, and is selected when it has one. */
   #set(lengthOf) {
-    const edit = this.selected ?? this.#near(() => true);
-    if (!edit) return;
+    const edit = this.changed;
+    if (!edit) return this.#editor.say("no edit there");
     this.#editor.session.change((now) => withEdit2(now, edit, (fresh) => withDissolve(now, fresh, lengthOf(now, fresh))));
-    const isDissolve = dissolveOf(editOf(this.#editor.session.timeline, edit.clip.id)?.clip ?? edit.clip) > 0;
+    const isDissolve = dissolveOf(editOf2(this.#editor.session.timeline, edit.clip.id)?.clip ?? edit.clip) > 0;
     this.#editor.view.selectDissolve(isDissolve ? edit.clip.id : null);
+    this.#editor.noteEdit(edit.clip.start);
   }
-  /** Of those edits that `fits`, the one nearest the playhead: on the selected clip's track, or on any. */
+  /** The edit at the Smart Indicator, if it is one between two clips and `fits`. */
   #near(fits) {
-    const { session, selected, targets, playhead } = this.#editor;
-    return session.timeline && editNear(session.timeline, selected ? [selected.target] : targets, playhead, fits);
+    const smart = this.#editor.smartEdit;
+    const edit = smart && asEdit(smart);
+    return edit && fits(edit) ? edit : null;
   }
 };
 function withEdit2(timeline2, edit, change) {
-  const fresh = editOf(timeline2, edit.clip.id);
+  const fresh = editOf2(timeline2, edit.clip.id);
   return fresh ? change(fresh) : timeline2;
 }
 
+// src/extensions/timeline/model/navigation/marks.ts
+var SAME = 1e-3;
+function stepThrough(marks, time, count2) {
+  const sorted = [...new Set(marks)].sort((a, b) => a - b);
+  if (count2 > 0) {
+    const ahead = sorted.filter((mark4) => mark4 > time + SAME);
+    return ahead[Math.min(count2, ahead.length) - 1] ?? time;
+  }
+  const behind = sorted.filter((mark4) => mark4 < time - SAME).reverse();
+  return behind[Math.min(-count2, behind.length) - 1] ?? time;
+}
+function beatsAround(song, time, every, reach) {
+  const inFile = (at) => at - song.start + song.from;
+  const here = Math.floor(beatAt(song.grid, inFile(time)) / every);
+  const numbers = Array.from({ length: 2 * reach + 3 }, (_, k) => (here - reach - 1 + k) * every);
+  return numbers.map((beat2) => timeOfBeat(song.grid, beat2) - song.from + song.start).filter((at) => at >= song.start - SAME && at <= endOf(song) + SAME);
+}
+function stopOnTheWay(stops, time, seconds2) {
+  const [from2, to] = seconds2 > 0 ? [time + SAME, time + seconds2] : [time + seconds2, time - SAME];
+  const passed = stops.filter((stop) => stop >= from2 && stop <= to).sort((a, b) => a - b);
+  return (seconds2 > 0 ? passed[0] : passed.at(-1)) ?? null;
+}
+
+// src/extensions/timeline/editor/navigation.ts
+var COARSE_SECONDS = 0.5;
+var PAUSE_STEPS = 4;
+var AIMED_MS = 500;
+var BAR2 = 4;
+var Navigation = class {
+  #editor;
+  /** steps that did not make a whole beat yet */
+  #carry = 0;
+  /** steps the playhead still holds at an edit */
+  #pause = 0;
+  #aimed = null;
+  constructor(editor) {
+    this.#editor = editor;
+  }
+  /** The wheel turned `steps` (geared): `coarse` SCRL, else JOG; `slow`: turned slowly. */
+  nudge(steps2, coarse, slow) {
+    const left = this.#afterPause(steps2);
+    if (!left) return;
+    const ground = this.#ground();
+    if (ground.song) return this.#throughBeats(ground, left, coarse ? BAR2 : 1);
+    this.#carry = 0;
+    const seconds2 = left * (coarse ? COARSE_SECONDS : 1 / this.#editor.frameRate);
+    const stop = this.#editor.view.now.snaps && slow ? stopOnTheWay(ground.stops, ground.time, seconds2) : null;
+    if (stop !== null) this.#pause = PAUSE_STEPS;
+    this.#go(stop ?? ground.time + seconds2);
+  }
+  /** The playhead `seconds` on (back: negative), from where the last move went: SHTL. */
+  seekBy(seconds2) {
+    this.#go(this.#ground().time + seconds2);
+  }
+  /** The steps left after the playhead held at an edit. */
+  #afterPause(steps2) {
+    const held = Math.min(this.#pause, Math.abs(steps2));
+    this.#pause -= held;
+    return Math.sign(steps2) * (Math.abs(steps2) - held);
+  }
+  #throughBeats({ time, stops, song }, steps2, every) {
+    const count2 = this.#carry + steps2;
+    const whole = Math.trunc(count2);
+    this.#carry = count2 - whole;
+    if (!whole || !song) return;
+    const beats = beatsAround(song, time, every, Math.abs(whole));
+    this.#go(stepThrough([...beats, ...stops], time, whole));
+  }
+  #ground() {
+    const editor = this.#editor;
+    const { source, snaps } = editor.view.now;
+    const said = source ? source.at : editor.playhead;
+    const time = this.#aimed && performance.now() - this.#aimed.when < AIMED_MS ? this.#aimed.at : said;
+    if (source) return { time, stops: editor.deck.tape.starts, song: null };
+    const timeline2 = editor.session.timeline;
+    const stops = timeline2 ? editor.targets.flatMap((target) => editsOf(timeline2, target).map(({ at }) => at)) : [];
+    const song = snaps && timeline2 && songAt(timeline2, time) || null;
+    return { time, stops, song };
+  }
+  #go(at) {
+    const editor = this.#editor;
+    this.#aimed = { at: Math.max(0, at), when: performance.now() };
+    if (editor.view.now.source) editor.deck.moveTo(at);
+    else editor.seek(at);
+  }
+};
+
+// src/extensions/timeline/editor/review.ts
+var ROLL_SECONDS = 2;
+var START_MS = 300;
+var Review = class {
+  #editor;
+  #running = null;
+  constructor(editor) {
+    this.#editor = editor;
+  }
+  get isRunning() {
+    return this.#running !== null;
+  }
+  start() {
+    const editor = this.#editor;
+    const { scene, fullView } = editor.view.now;
+    if (!scene || editor.view.now.source) return;
+    this.stop();
+    const at = editor.lastEdit ?? editor.smartEdit?.at ?? editor.playhead;
+    const from2 = Math.max(0, at - ROLL_SECONDS);
+    const back = editor.playhead;
+    editor.view.change({ fullView: true });
+    editor.seek(from2);
+    if (!editor.session.state?.playing) editor.player.playOrStop(scene);
+    const timer = setTimeout(() => this.stop(), (at + ROLL_SECONDS - from2) * 1e3 + START_MS);
+    this.#running = { back, fullView, timer };
+  }
+  /** It ends (early: STOP/PLAY): the timeline stands where it stood, the view as it was. */
+  stop() {
+    const running = this.#running;
+    if (!running) return;
+    this.#running = null;
+    clearTimeout(running.timer);
+    const editor = this.#editor;
+    const { scene } = editor.view.now;
+    if (scene && editor.session.state?.playing) editor.player.playOrStop(scene);
+    editor.seek(running.back);
+    editor.view.change({ fullView: running.fullView });
+  }
+};
+
 // src/extensions/timeline/editor/wheel-edits.ts
-var TRIMS = { trimIn: trimStart, trimOut: trimEnd, roll, slipSource: slip, slipDestination: slide };
-var PAUSE_MS = 800;
+var TRIMS = { trimIn: trimStart, trimOut: trimEnd, roll, slide, slipSource: slip, slipDestination: slip };
+var STEPS_PER_PLACE = 3;
 var WheelEdits = class {
   #editor;
+  #changed = new EventEmitter();
   #turning = null;
   constructor(editor) {
     this.#editor = editor;
   }
-  /** The clip `edit` is made to (`Editor.clipToEdit`) changes by `by` seconds more; a dissolve by `by` steps (frames, or quarter
-   *  beats when snapping). The dissolves that do not fit any more are shortened. */
-  turn(edit, by) {
+  /** After an edit began or ended. */
+  onDidChange = this.#changed.event;
+  /** The edit under way and its clip (null: none). */
+  get now() {
+    return this.#turning && { edit: this.#turning.edit, clip: this.#turning.clip };
+  }
+  /** Its key went down: the edit begins on the clip there is now (it is selected). */
+  hold(edit) {
+    if (!this.#isOnMarks(edit)) this.#follow(edit);
+  }
+  /** The wheel turned `steps` while the key of `edit` is held. In Source mode TRIM IN and TRIM OUT move the source's marks. */
+  turn(edit, steps2) {
+    if (this.#isOnMarks(edit)) return this.#editor.deck.moveMark(edit === "trimIn" ? "in" : "out", steps2 / this.#editor.frameRate);
     const turning = this.#follow(edit);
     if (!turning) return;
-    turning.by += by;
-    const total = turning.by;
-    turning.gesture.update((before) => withFittingDissolves(this.#changed(before, edit, turning.clip, total)));
-    clearTimeout(turning.pause);
-    turning.pause = setTimeout(() => this.end(), PAUSE_MS);
+    turning.steps += steps2;
+    const units = { snaps: this.#editor.view.now.snaps, frameRate: this.#editor.frameRate, steps: turning.steps };
+    turning.gesture.update((before) => withFittingDissolves(this.#edited(before, edit, turning.clip, units)));
   }
-  /** The edit under way is over. */
+  /** The key came up: the edit is one step to undo. */
   end() {
     const turning = this.#turning;
+    if (!turning) return;
     this.#turning = null;
-    clearTimeout(turning?.pause);
-    turning?.gesture.end();
+    turning.gesture.end();
+    const timeline2 = this.#editor.session.timeline;
+    const clip = timeline2 && findClip(timeline2, turning.clip)?.clip;
+    if (clip) this.#editor.noteEdit(turning.edit === "trimOut" || turning.edit === "roll" ? endOf(clip) : clip.start);
+    this.#changed.fire();
   }
-  #changed(before, edit, clip, by) {
-    if (edit !== "transitionDuration") return TRIMS[edit](before, clip, by);
+  #isOnMarks(edit) {
+    return !!this.#editor.view.now.source && (edit === "trimIn" || edit === "trimOut");
+  }
+  #edited(before, edit, clip, units) {
+    if (edit === "transitionDuration") return this.#longer(before, clip, units.steps);
+    if (edit === "move") return moved(before, clip, Math.trunc(units.steps / STEPS_PER_PLACE));
+    const found2 = findClip(before, clip)?.clip;
+    return found2 ? TRIMS[edit](before, clip, seconds(before, edit, found2, units)) : before;
+  }
+  #longer(before, clip, steps2) {
     const { transitions } = this.#editor;
     const dissolve = transitions.lengthened;
-    return dissolve && dissolve.clip.id === clip ? transitions.longer(before, dissolve, by) : before;
+    return dissolve && dissolve.clip.id === clip ? transitions.longer(before, dissolve, steps2) : before;
   }
-  /** The edit under way, or a new one when it was another edit or clip. */
+  /** The edit under way, or a new one when it was another edit. */
   #follow(edit) {
-    const clip = this.#clipOf(edit);
-    const turning = this.#turning;
-    if (turning && turning.edit === edit && turning.clip === clip) return turning;
+    if (this.#turning?.edit === edit) return this.#turning;
     this.end();
+    const clip = this.#clipOf(edit);
     if (clip === null) {
       this.#editor.say(edit === "transitionDuration" ? "no dissolve there" : "no clip there");
       return null;
     }
     const gesture = this.#editor.session.begin();
-    this.#turning = gesture && { edit, clip, gesture, by: 0, pause: void 0 };
+    this.#turning = gesture && { edit, clip, gesture, steps: 0 };
+    this.#changed.fire();
     return this.#turning;
   }
   /** The clip the edit changes: for a dissolve the clip after its edit. */
   #clipOf(edit) {
     if (edit === "transitionDuration") return this.#editor.transitions.lengthened?.clip.id ?? null;
-    return this.#editor.clipToEdit(edit === "roll" ? "cut" : "clip");
+    return this.#editor.clipToEdit(edit);
   }
 };
+function seconds(before, edit, clip, { snaps, frameRate: frameRate2, steps: steps2 }) {
+  const edge = edit === "trimOut" || edit === "roll" ? endOf(clip) : edit === "slide" ? clip.start : null;
+  const song = snaps ? songAt(before, edge ?? clip.start) : void 0;
+  if (!song) return steps2 / frameRate2;
+  const count2 = Math.round(steps2);
+  if (edge === null) return count2 * 60 / song.grid.bpm;
+  return stepThrough(beatsAround(song, edge, 1, Math.abs(count2)), edge, count2) - edge;
+}
 
 // src/extensions/timeline/editor/editor.ts
 var SNAPS_PX = 9;
 var SECONDS_FROM_PX = 14;
+var FALLBACK_RATE2 = 50;
 var Editor = class {
   show;
   view = new ViewState();
@@ -10820,6 +11232,12 @@ var Editor = class {
   wheel = new WheelEdits(this);
   /** Source mode: a scene to put into the timeline. */
   deck = new SourceDeck(this);
+  /** The playhead moved by a wheel. */
+  navigation = new Navigation(this);
+  /** The last edit played again (RVW). */
+  review = new Review(this);
+  /** Where the last edit by a controller was (seconds; null: none since the page opened): RVW plays it. */
+  #lastEdit = null;
   constructor(show2, ports) {
     this.show = show2;
     this.say = (message) => ports.say(message);
@@ -10829,7 +11247,7 @@ var Editor = class {
   }
   /** After what is open or selected, what is in the timeline, or a waveform changed. */
   onDidChange(listener) {
-    return Disposable.from(this.view.onDidChange(listener), this.session.onDidChange(listener), this.peaks.onDidChange(listener));
+    return Disposable.from(this.view.onDidChange(listener), this.session.onDidChange(listener), this.peaks.onDidChange(listener), this.wheel.onDidChange(listener));
   }
   /** The playhead of the open timeline (seconds). */
   get playhead() {
@@ -10851,17 +11269,42 @@ var Editor = class {
   get editTarget() {
     return this.selected?.target ?? { me: this.show.activeMe.name };
   }
-  /** The clip an edit by the wheel changes: the selected one, else the one at the playhead on `editTarget` (it is selected). `cut`:
-   *  the clip that ends at the cut nearest the playhead (a roll moves that cut). null: there is none. */
-  clipToEdit(what) {
+  /** The Smart Indicator: the edit nearest the playhead on the selected clip's track, else on any (null: no clips). */
+  get smartEdit() {
+    const { timeline: timeline2 } = this.session;
+    return timeline2 && smartEdit(timeline2, this.selected ? [this.selected.target] : this.targets, this.playhead);
+  }
+  /** Frames per second of the active ME: a step of the wheel. */
+  get frameRate() {
+    return this.show.state.live.mes[this.show.state.show.activeMe]?.frameRate || FALLBACK_RATE2;
+  }
+  /** The clip an edit by the wheel changes, as in Resolve's cut page, at the Smart Indicator: TRIM IN the clip that starts there,
+   *  TRIM OUT and ROLL the one that ends there, SLIP SRC the one before it, SLIP DEST the one after; SLIDE and MOVE the selected
+   *  clip, else the one at the playhead. It is selected. null: there is none. */
+  clipToEdit(edit) {
     const { timeline: timeline2 } = this.session;
     if (!timeline2) return null;
-    const target = this.editTarget;
-    const cut = cutNear(timeline2, target, this.playhead);
-    const ending = cut && clipsOn(timeline2, target).find((clip2) => Math.abs(endOf(clip2) - cut.at) <= ROUNDING);
-    const clip = what === "cut" ? ending : this.selected?.clip ?? clipAt(timeline2, target, this.playhead);
+    const smart = this.smartEdit;
+    const atPlayhead = () => this.selected?.clip ?? clipAt(timeline2, this.editTarget, this.playhead) ?? smart?.after;
+    const byEdit = {
+      trimIn: () => smart?.after ?? smart?.before,
+      trimOut: () => smart?.before ?? smart?.after,
+      roll: () => smart?.before,
+      slipSource: () => smart?.before ?? smart?.after,
+      slipDestination: () => smart?.after ?? smart?.before,
+      slide: atPlayhead,
+      move: atPlayhead
+    };
+    const clip = byEdit[edit]() ?? null;
     if (clip && clip.id !== this.view.now.clip) this.view.select(clip.id);
     return clip?.id ?? null;
+  }
+  get lastEdit() {
+    return this.#lastEdit;
+  }
+  /** A controller edited at `at`: RVW plays it. */
+  noteEdit(at) {
+    this.#lastEdit = at;
   }
   /** Whether the songs can be changed now: not while their track is locked. */
   get canEditSongs() {
@@ -10888,7 +11331,10 @@ var Editor = class {
     const isFine = !!song && 60 / song.grid.bpm * this.view.now.pixelsPerSecond >= SECONDS_FROM_PX;
     return isFine ? nearestBeat(song, time) : null;
   }
+  /** Plays or stops; in Source mode the source tape; a review ends. */
   playOrStop() {
+    if (this.review.isRunning) return this.review.stop();
+    if (this.view.now.source) return this.deck.playOrStop();
     const { scene } = this.view.now;
     if (scene) this.player.playOrStop(scene);
   }
@@ -10896,17 +11342,40 @@ var Editor = class {
     const { scene } = this.view.now;
     if (scene) this.player.seek(scene, at);
   }
-  /** The playhead `seconds` on (back: negative). */
-  seekBy(seconds) {
-    this.seek(this.playhead + seconds);
+  /** The playhead `seconds` on (back: negative); in Source mode the source playhead. */
+  seekBy(seconds2) {
+    this.navigation.seekBy(seconds2);
   }
   /** The In (`"in"`) or Out mark at the playhead; in Source mode the source's. */
   mark(which) {
-    if (this.view.now.source) return which === "in" ? this.deck.markIn() : this.deck.markOut();
+    if (this.view.now.source) return this.deck.mark(which);
     this.view.change({ marks: { ...this.view.now.marks, [which]: this.playhead } });
   }
+  /** No marks: the timeline's, and the source's. */
   clearMarks() {
+    this.deck.clearMarks();
     this.view.change({ marks: NO_MARKS });
+  }
+  /** No In (`"in"`) or no Out mark; in Source mode the source's. */
+  clearMark(which) {
+    const { source, marks } = this.view.now;
+    if (source) this.view.change({ source: { ...source, [which]: null } });
+    else this.view.change({ marks: { ...marks, [which]: null } });
+  }
+  /** The multiview shows the preview whole, or its tiles again (FULL VIEW). */
+  toggleFullView() {
+    this.view.change({ fullView: !this.view.now.fullView });
+  }
+  /** SPLIT on the Speed Editor: all clips at the playhead in two; where the playhead is at a split, its parts are one again. */
+  splitOrJoin() {
+    const { timeline: timeline2 } = this.session;
+    if (!timeline2) return;
+    const near = 1 / this.frameRate;
+    const splits = this.targets.flatMap((target) => splitAt(timeline2, target, this.playhead, near) ?? []);
+    const at = this.playhead;
+    if (splits.length) this.session.change((now) => splits.reduce(joined, now));
+    else this.session.change((now) => this.targets.flatMap((target) => clipAt(now, target, at) ?? []).reduce((next, clip) => split(next, clip.id, at), now));
+    this.noteEdit(at);
   }
   /** The selected clip goes, else the one at the playhead; the clips after it on its track close the gap. */
   rippleDelete() {
@@ -10915,6 +11384,7 @@ var Editor = class {
     if (!clip) return;
     this.session.change((now) => withFittingDissolves(rippleDelete(now, clip.id)));
     this.view.select(null);
+    this.noteEdit(clip.start);
   }
   /** To the next whole second (`by` 1) or the one before (-1). */
   step(by) {
@@ -10981,6 +11451,7 @@ var SAY_AGAIN_MS = 1e3;
 var EditedTimeline = class {
   #editor;
   #said = null;
+  #saidView = null;
   #cued = null;
   #sayAgain;
   constructor(editor) {
@@ -10988,7 +11459,7 @@ var EditedTimeline = class {
   }
   /** `scene`: the one open on this screen now; null: another screen is shown, or none is open. */
   follow(scene) {
-    if (scene !== this.#said) this.#say(scene);
+    if (scene !== this.#said || scene !== null && this.#view !== this.#saidView) this.#say(scene);
     if (scene !== null) this.#cueOnce(scene);
   }
   dispose() {
@@ -10996,14 +11467,19 @@ var EditedTimeline = class {
   }
   #say(scene) {
     const { show: show2 } = this.#editor;
-    if (this.#said !== null) show2.send({ do: "closeTimeline", scene: this.#said });
+    if (this.#said !== null && this.#said !== scene) show2.send({ do: "closeTimeline", scene: this.#said });
+    if (scene !== this.#said) this.#cued = null;
     this.#said = scene;
-    this.#cued = null;
+    this.#saidView = this.#view;
     clearInterval(this.#sayAgain);
     if (scene === null) return;
-    const say = () => show2.send({ do: "editTimeline", scene });
+    const say = () => show2.send({ do: "editTimeline", scene, view: this.#view });
     say();
     this.#sayAgain = setInterval(say, SAY_AGAIN_MS);
+  }
+  get #view() {
+    const { fullView, source } = this.#editor.view.now;
+    return !fullView ? "tiles" : source ? "preview" : "timeline";
   }
   /** (Its MEs are known once its tracks are here.) */
   #cueOnce(scene) {
@@ -11049,8 +11525,8 @@ function keyframeBeside(timeline2, id, name, { time, by }) {
   const found2 = findClip(timeline2, id);
   if (!found2) return void 0;
   const ofScene = clipsOn(timeline2, found2.target).filter((clip) => clip.scene === found2.clip.scene);
-  const moments = ofScene.flatMap((clip) => keyframesOf(clip, name).filter(({ at }) => isInside(clip, at)).map(({ at }) => ({ clip: clip.id, time: clip.start + at })));
-  return moments.filter((moment) => (moment.time - time) * by > 0.03).sort((a, b) => (a.time - b.time) * by)[0];
+  const moments2 = ofScene.flatMap((clip) => keyframesOf(clip, name).filter(({ at }) => isInside(clip, at)).map(({ at }) => ({ clip: clip.id, time: clip.start + at })));
+  return moments2.filter((moment) => (moment.time - time) * by > 0.03).sort((a, b) => (a.time - b.time) * by)[0];
 }
 
 // src/extensions/timeline/clip-strip/clip-target.ts
@@ -11245,14 +11721,14 @@ var ClipStrip = class {
   }
   #preset(target, params, slot) {
     const { session } = this.#editor;
-    const follow = () => {
+    const follow2 = () => {
       if (session.timeline?.presets[target.scene.id]?.[slot]) target.change((clip) => ({ ...clip, preset: slot, values: {} }));
     };
     const store = () => {
       const { at } = target;
       session.change((now) => storingPreset(now, target.clipId, { slot, params, at }));
     };
-    const button3 = holdButton(String(slot), { tap: follow, hold: store });
+    const button3 = holdButton(String(slot), { tap: follow2, hold: store });
     button3.title = "tap: the clip follows it · hold: store";
     return button3;
   }
@@ -11373,13 +11849,13 @@ function toggled(heard, channel, output) {
 
 // src/extensions/timeline/songs/song-box.ts
 var NUMBERS_APART = 52;
-function songBox(song, { isSelected, isLocked, file, wave: wave2, pixelsPerSecond, px }) {
+function songBox(song, { isSelected, isLocked, file, wave: wave2, pixelsPerSecond, px: px2 }) {
   const problem = songProblem(file);
   const look = classes("song", isSelected && "song--selected", isLocked && "song--locked", problem && "song--missing");
   const numbers = barsOf(song, NUMBERS_APART / pixelsPerSecond).filter((at) => barNumber(song, at) > 0);
-  return html2`<div class=${look} data-song=${song.id} title=${problem ? `${song.file}: ${problem}` : song.file} style=${{ left: px(song.start), width: px(song.length) }}>
+  return html2`<div class=${look} data-song=${song.id} title=${problem ? `${song.file}: ${problem}` : song.file} style=${{ left: px2(song.start), width: px2(song.length) }}>
     ${wave2}
-    ${numbers.map((at) => html2`<i class="song__number" style=${{ left: px(at) }}>${barNumber(song, at)}</i>`)}
+    ${numbers.map((at) => html2`<i class="song__number" style=${{ left: px2(at) }}>${barNumber(song, at)}</i>`)}
     <b class="song__name">${fileName(song.file)}${problem ? ` · ${problem}` : ""}<span class="song__tempo">${tempoText(song.grid.bpm)} BPM</span></b>
     <i class="song__edge song__edge--start" data-part="start"></i><i class="song__edge song__edge--end" data-part="end"></i>
   </div>`;
@@ -11593,14 +12069,81 @@ var WaitingSongs = class {
   }
 };
 
+// src/extensions/timeline/source-tape/source-tape-view.ts
+var PIXELS_PER_SECOND = 40;
+var SourceTapeView = class {
+  #editor;
+  #head = html2`<div class="source-tape__head"></div>`;
+  #strip = html2`<div class="source-tape__strip"></div>`;
+  #range = html2`<div class="source-tape__range" hidden></div>`;
+  #marks = { in: mark3("in"), out: mark3("out") };
+  #scenes = [];
+  #from = new BuiltFrom();
+  element = html2`<div class="source-tape" hidden>
+    ${this.#head}
+    <div class="source-tape__window">${this.#strip}<div class="source-tape__playhead"></div></div>
+  </div>`;
+  constructor(editor) {
+    this.#editor = editor;
+  }
+  draw() {
+    const { view, deck, show: show2 } = this.#editor;
+    const { source } = view.now;
+    this.element.hidden = !source;
+    if (!source) return;
+    const { tape } = deck;
+    const thumbnails = tape.scenes.map((scene) => sceneById(show2.state, scene)?.thumbnail ?? "");
+    if (this.#from.isOutdated(tape.scenes.join(), thumbnails.join(), JSON.stringify(show2.state.show.scenes.map(({ id }) => nameOf(show2.state, id))))) this.#build(tape.scenes, thumbnails);
+    const window3 = this.#strip.parentElement;
+    const middle = (window3.clientWidth || 1200) / 2;
+    this.#strip.style.transform = `translateX(${(middle - source.at * PIXELS_PER_SECOND).toFixed(1)}px)`;
+    this.#scenes.forEach((each, k) => each.classList.toggle("source-tape__scene--current", tape.scenes[k] === source.scene));
+    this.#showMarks(source.in, source.out);
+    const clip = tape.clip(source);
+    const preset = source.preset ? ` · preset ${source.preset}` : "";
+    const marks = [source.in !== null && `In ${timeText(source.in)}`, source.out !== null && `Out ${timeText(source.out)}`, clip && `${clip.length.toFixed(2)} s`].filter(Boolean).join(" · ");
+    this.#head.replaceChildren(html2`<b class="source-tape__title">Source</b>`, html2`<span class="source-tape__name">${nameOf(show2.state, source.scene)}${preset}</span>`, html2`<span class="source-tape__marks">${marks}</span>`);
+  }
+  #build(scenes, thumbnails) {
+    const { show: show2 } = this.#editor;
+    this.#scenes.length = 0;
+    this.#scenes.push(
+      ...scenes.map((scene, k) => {
+        const picture2 = thumbnails[k] ? { backgroundImage: `url("${thumbnails[k]}")` } : {};
+        return html2`<div class="source-tape__scene" style=${{ left: px(k * SCENE_SECONDS), width: px(SCENE_SECONDS), ...picture2 }}>
+          <span class="source-tape__label">${nameOf(show2.state, scene)}</span>
+        </div>`;
+      })
+    );
+    const seconds2 = Array.from({ length: scenes.length * SCENE_SECONDS }, (_, k) => html2`<i class=${classes("source-tape__tick", k % SCENE_SECONDS === 0 && "source-tape__tick--scene")} style=${{ left: px(k) }}></i>`);
+    this.#strip.replaceChildren(...this.#scenes, ...seconds2, this.#range, this.#marks.in, this.#marks.out);
+  }
+  #showMarks(from2, to) {
+    for (const [which, at] of [["in", from2], ["out", to]]) {
+      this.#marks[which].hidden = at === null;
+      if (at !== null) this.#marks[which].style.left = px(at);
+    }
+    this.#range.hidden = from2 === null && to === null;
+    const start = from2 ?? to ?? 0;
+    this.#range.style.left = px(Math.min(start, to ?? start));
+    this.#range.style.width = px(from2 !== null && to !== null ? Math.max(0, to - from2) : 0);
+  }
+};
+function mark3(which) {
+  return html2`<i class=${`source-tape__mark source-tape__mark--${which}`} hidden>${which === "in" ? "IN" : "OUT"}</i>`;
+}
+function px(seconds2) {
+  return `${(seconds2 * PIXELS_PER_SECOND).toFixed(1)}px`;
+}
+
 // src/extensions/timeline/songs/song-tile.ts
 function songTileContent(file) {
   return [html2`<b class="song-tile__name">${fileName(file.file)}</b>`, html2`<span class="song-tile__facts">${facts3(file)}</span>`];
 }
-function facts3({ error, seconds, looking, beat: beat2 }) {
+function facts3({ error, seconds: seconds2, looking, beat: beat2 }) {
   if (error) return "cannot be read";
-  if (seconds === null) return "is read…";
-  const length = timeText(seconds).replace(/\..*$/, "");
+  if (seconds2 === null) return "is read…";
+  const length = timeText(seconds2).replace(/\..*$/, "");
   if (looking) return `${length} · finding its beat…`;
   return `${length} · ${beat2 ? `${beat2.bpm.toFixed(1)} bpm` : "no clear beat"}`;
 }
@@ -11655,7 +12198,7 @@ function looksSame(a, b) {
   return a.peaks === b.peaks && a.pixelsPerSecond === b.pixelsPerSecond && sameJson(seen(a.song), seen(b.song));
 }
 function wave({ song, peaks, pixelsPerSecond }) {
-  const lines2 = (moments) => moments.map((at) => `M${(at * PER_SECOND).toFixed(2)} 0V2`).join("");
+  const lines2 = (moments2) => moments2.map((at) => `M${(at * PER_SECOND).toFixed(2)} 0V2`).join("");
   return svg2`<svg class="song__wave" preserveAspectRatio="none" viewBox=${`0 0 ${song.length * PER_SECOND} 2`}>
     ${peaks ? svg2`<path class="song__loudness" d=${outline2(peaks, song, pixelsPerSecond)}></path>` : null}
     <path class="song__beats" d=${lines2(beatsOf2(song, BEATS_APART / pixelsPerSecond))}></path>
@@ -11792,19 +12335,19 @@ function emptyLane() {
 }
 
 // src/extensions/timeline/tracks/clip-box.ts
-function clipBox(state, clip, { isSelected, isLocked, px }) {
+function clipBox(state, clip, { isSelected, isLocked, px: px2 }) {
   const scene = sceneById(state, clip.scene);
   const label2 = labelOf2(state, clip);
   const look = classes("clip", isSelected && "clip--selected", !scene && "clip--missing", isLocked && "clip--locked");
   const picture2 = scene?.thumbnail ? { backgroundImage: `url("${scene.thumbnail}")` } : {};
-  return html2`<div class=${look} data-clip=${clip.id} title=${scene ? label2 : `${clip.scene}: not in the show`} style=${{ left: px(clip.start), width: px(clip.length), ...picture2 }}>
-    ${clip.fade > 0 ? html2`<i class="clip__fade" style=${{ width: px(clip.fade) }}></i>` : null}
-    ${clip.fadeOut > 0 ? html2`<i class="clip__fade clip__fade--out" style=${{ width: px(clip.fadeOut) }}></i>` : null}
+  return html2`<div class=${look} data-clip=${clip.id} title=${scene ? label2 : `${clip.scene}: not in the show`} style=${{ left: px2(clip.start), width: px2(clip.length), ...picture2 }}>
+    ${clip.fade > 0 ? html2`<i class="clip__fade" style=${{ width: px2(clip.fade) }}></i>` : null}
+    ${clip.fadeOut > 0 ? html2`<i class="clip__fade clip__fade--out" style=${{ width: px2(clip.fadeOut) }}></i>` : null}
     <b class="clip__name">${label2}</b>
-    ${keyframeMoments(clip).map((at) => html2`<i class="clip__keyframe" style=${{ left: px(at) }}></i>`)}
+    ${keyframeMoments(clip).map((at) => html2`<i class="clip__keyframe" style=${{ left: px2(at) }}></i>`)}
     <i class="clip__edge clip__edge--start" data-part="start"></i><i class="clip__edge clip__edge--end" data-part="end"></i>
-    ${clip.dissolve ? null : html2`<i class="clip__fade-handle" data-part="fade" style=${{ left: px(clip.fade) }}></i>`}
-    <i class="clip__fade-handle clip__fade-handle--out" data-part="fadeOut" style=${{ right: px(clip.fadeOut) }}></i>
+    ${clip.dissolve ? null : html2`<i class="clip__fade-handle" data-part="fade" style=${{ left: px2(clip.fade) }}></i>`}
+    <i class="clip__fade-handle clip__fade-handle--out" data-part="fadeOut" style=${{ right: px2(clip.fadeOut) }}></i>
   </div>`;
 }
 function labelOf2(state, clip) {
@@ -11812,14 +12355,14 @@ function labelOf2(state, clip) {
   return `${nameOf(state, clip.scene)}${clip.preset ? ` ${clip.preset}` : ""}${isOwn ? " *" : ""}`;
 }
 function keyframeMoments(clip) {
-  const moments = Object.values(clip.keyframes ?? {}).flatMap((keyframes) => keyframes.map(({ at }) => at.toFixed(2)));
-  return [...new Set(moments)].map(Number).filter((at) => isInside(clip, at));
+  const moments2 = Object.values(clip.keyframes ?? {}).flatMap((keyframes) => keyframes.map(({ at }) => at.toFixed(2)));
+  return [...new Set(moments2)].map(Number).filter((at) => isInside(clip, at));
 }
 
 // src/extensions/timeline/tracks/dissolve-box.ts
-function dissolveBox(clip, { isSelected, isLocked, px }) {
+function dissolveBox(clip, { isSelected, isLocked, px: px2 }) {
   const look = classes("dissolve", isSelected && "dissolve--selected", isLocked && "dissolve--locked");
-  return html2`<div class=${look} data-dissolve=${clip.id} title="Dissolve" style=${{ left: px(seenFrom(clip)), width: px(dissolveOf(clip)) }}>
+  return html2`<div class=${look} data-dissolve=${clip.id} title="Dissolve" style=${{ left: px2(seenFrom(clip)), width: px2(dissolveOf(clip)) }}>
     ${svg2`<svg class="dissolve__bow" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0L100 100M0 100L100 0" vector-effect="non-scaling-stroke"></path></svg>`}
     <i class="dissolve__edge dissolve__edge--start" data-part="start"></i><i class="dissolve__edge dissolve__edge--end" data-part="end"></i>
   </div>`;
@@ -11857,19 +12400,65 @@ function place3(parent, children) {
   });
 }
 
+// src/extensions/timeline/tracks/smart-edit-marker.ts
+var MOVES_CLIP = ["slipSource", "slipDestination", "slide", "move"];
+function isTrimming(edit) {
+  return !!edit && !MOVES_CLIP.includes(edit);
+}
+var SmartEditMarker = class {
+  #editor;
+  #arrow = html2`<div class="smart-edit smart-edit--arrow" title="Edit" hidden></div>`;
+  #handle = html2`<div class="smart-edit smart-edit--handle" hidden></div>`;
+  constructor(editor) {
+    this.#editor = editor;
+  }
+  /** What lies over the rows. */
+  get elements() {
+    return [this.#arrow, this.#handle];
+  }
+  /** Where the indicator is now, over the lanes in `content` (`data-lane` k: the k-th of the editor's targets). */
+  place(content, px2) {
+    const editor = this.#editor;
+    const smart = editor.smartEdit;
+    const editing = editor.wheel.now;
+    this.#outline(content, editing && !isTrimming(editing.edit) ? editing.clip : null);
+    const lane = smart && this.#laneOf(content, smart.target);
+    for (const part of this.elements) part.hidden = !lane;
+    if (!smart || !lane) return;
+    this.#look(px2(smart.at), editor.view.now.marks.in !== null, isTrimming(editing?.edit));
+    this.#handle.style.top = `${lane.offsetTop}px`;
+    this.#handle.style.height = `${lane.offsetHeight}px`;
+  }
+  #look(x, isMarked, isTrimmed) {
+    const look = classes("smart-edit", isMarked && "smart-edit--marked", isTrimmed && "smart-edit--trimming");
+    for (const part of this.elements) {
+      part.className = `${look} ${part === this.#arrow ? "smart-edit--arrow" : "smart-edit--handle"}`;
+      part.style.transform = `translateX(${x})`;
+    }
+  }
+  #laneOf(content, target) {
+    const k = this.#editor.targets.findIndex((each) => sameTarget(each, target));
+    return content.querySelector(`[data-lane="${k}"]`);
+  }
+  #outline(content, clip) {
+    for (const each of content.querySelectorAll(".clip--moving")) if (Number(each.dataset.clip) !== clip) each.classList.remove("clip--moving");
+    if (clip !== null) content.querySelector(`[data-clip="${clip}"]`)?.classList.add("clip--moving");
+  }
+};
+
 // src/extensions/timeline/tracks/ruler.ts
 var APART = 56;
 var STEPS = [1, 2, 5, 10, 20, 30, 60];
-function ruler(seconds, pixelsPerSecond) {
+function ruler(seconds2, pixelsPerSecond) {
   const every = STEPS.find((step) => step * pixelsPerSecond >= APART) ?? 120;
-  const marks = Array.from({ length: Math.ceil(seconds / every) }, (_, k) => k * every);
+  const marks = Array.from({ length: Math.ceil(seconds2 / every) }, (_, k) => k * every);
   return html2`<div class="tracks__ruler">
     ${marks.map((time) => html2`<span class="tracks__time" style=${{ left: `${(time * pixelsPerSecond).toFixed(1)}px` }}>${timeText(time).replace(/\.0$/, "")}</span>`)}
   </div>`;
 }
 
 // src/extensions/timeline/model/songs/song-drag.ts
-var SHORTEST3 = 0.2;
+var SHORTEST4 = 0.2;
 function songGrip(song, part, time, fileSeconds) {
   return { song: song.id, part, offset: time - (part === "end" ? endOf(song) : song.start), fileSeconds };
 }
@@ -11877,8 +12466,8 @@ function draggedSong(before, grip, time, magnet) {
   const song = findSong(before, grip.song);
   if (!song) return { timeline: before, line: null };
   const own = { ...magnet, beat: void 0 };
-  const { song: moved2, line } = dragged(song, grip, { time: time - grip.offset, edges: edgesBesides(before, { song: song.id }), magnet: own });
-  return { timeline: withSong(before, moved2), line };
+  const { song: moved3, line } = dragged(song, grip, { time: time - grip.offset, edges: edgesBesides(before, { song: song.id }), magnet: own });
+  return { timeline: withSong(before, moved3), line };
 }
 function dragged(song, { part, fileSeconds }, { time, edges, magnet }) {
   if (part === "body") {
@@ -11886,7 +12475,7 @@ function dragged(song, { part, fileSeconds }, { time, edges, magnet }) {
     return { song: { ...song, start: to2.time }, line: to2.line };
   }
   const to = snapped(magnet, edges, time);
-  const [earliest, latest] = part === "end" ? [song.start + SHORTEST3, song.start + (fileSeconds ?? Infinity) - song.from] : [Math.max(0, song.start - song.from), endOf(song) - SHORTEST3];
+  const [earliest, latest] = part === "end" ? [song.start + SHORTEST4, song.start + (fileSeconds ?? Infinity) - song.from] : [Math.max(0, song.start - song.from), endOf(song) - SHORTEST4];
   const at = Math.max(earliest, Math.min(latest, to.time));
   return { song: part === "end" ? songEndingAt(song, at) : songStartingAt(song, at), line: at === to.time ? to.line : null };
 }
@@ -11971,7 +12560,7 @@ var TrackGestures = class {
   #dragDissolve(down, id) {
     const { session, view, transitions } = this.#editor;
     if (down.pointerType === "touch" && view.now.dissolve !== id) return;
-    const edit = session.timeline && editOf(session.timeline, id);
+    const edit = session.timeline && editOf2(session.timeline, id);
     if (!edit) return;
     view.selectDissolve(id);
     this.#follow(down, {
@@ -12089,8 +12678,8 @@ var TrackPane = class {
   get overlays() {
     return [this.#line, this.playhead];
   }
-  px(seconds) {
-    return `${(seconds * this.pixelsPerSecond).toFixed(1)}px`;
+  px(seconds2) {
+    return `${(seconds2 * this.pixelsPerSecond).toFixed(1)}px`;
   }
   timeAt(event) {
     return (event.clientX - this.content.getBoundingClientRect().left) / this.pixelsPerSecond;
@@ -12197,6 +12786,7 @@ var TracksView = class {
   #lanes;
   #waves = new Waves();
   #from = new BuiltFrom();
+  #smart;
   /** The track with the lanes under it (it stays while a clip is dragged to another one). */
   #laneTarget = null;
   constructor(adding) {
@@ -12205,6 +12795,7 @@ var TracksView = class {
     this.#editor = editor;
     this.#window = window3;
     this.#pane = new TrackPane(editor);
+    this.#smart = new SmartEditMarker(editor);
     this.#lanes = new ValueLanes(editor, this.#pane);
     new TrackGestures({ adding, pane: this.#pane, lanes: this.#lanes });
     followZoomGestures(this.#pane.scroller, ".tracks__ruler", {
@@ -12223,16 +12814,17 @@ var TracksView = class {
   draw() {
     const { show: show2, session, view, targets, selected, songFiles } = this.#editor;
     if (!this.#pane.isDragging) this.#laneTarget = view.now.showsLanes && selected ? selected.target : null;
-    const seconds = this.#seconds();
+    const seconds2 = this.#seconds();
     const scenes = JSON.stringify(show2.state.show.scenes.map(({ id, thumbnail: thumbnail2, params }) => [id, thumbnail2, nameOf(show2.state, id), params.length]));
-    if (this.#from.isOutdated(session.timeline, view.now, this.#laneTarget, JSON.stringify(targets), session.isEditable, scenes, JSON.stringify(songFiles), JSON.stringify(this.#adding.waiting.here), this.#adding.upload.isRunning, this.#peaks().join(), seconds)) this.#build(targets, seconds);
+    if (this.#from.isOutdated(session.timeline, view.now, this.#laneTarget, JSON.stringify(targets), session.isEditable, scenes, JSON.stringify(songFiles), JSON.stringify(this.#adding.waiting.here), this.#adding.upload.isRunning, this.#peaks().join(), seconds2)) this.#build(targets, seconds2);
     this.movePlayhead();
   }
-  /** The playhead where the timeline is; while it plays the tracks scroll along. */
+  /** The playhead where the timeline is, and the Smart Indicator; while it plays the tracks scroll along. */
   movePlayhead() {
     const { playhead, session } = this.#editor;
     const x = playhead * this.#pane.pixelsPerSecond;
     this.#pane.playhead.style.transform = `translateX(${x.toFixed(1)}px)`;
+    this.#smart.place(this.#pane.content, (seconds2) => this.#pane.px(seconds2));
     this.#lanes.sync();
     if (!session.state?.playing || this.#pane.isDragging) return;
     const { scrollLeft, clientWidth } = this.#pane.scroller;
@@ -12262,14 +12854,14 @@ var TracksView = class {
     this.#editor.view.change({ pixelsPerSecond: Math.min(LARGEST_SCALE, Math.max(smallest, scale)) });
     scroller.scrollLeft = at * this.#pane.pixelsPerSecond - x;
   }
-  #build(targets, seconds) {
+  #build(targets, seconds2) {
     const { heads, content } = this.#pane;
     const lanesAt = this.#laneTarget ? targets.findIndex((target) => sameTarget(target, this.#laneTarget)) : -1;
     const lanes = lanesAt < 0 ? { heads: [], lanes: [] } : this.#lanes.build();
     heads.replaceChildren(this.#corner(), this.#songsHead(), ...targets.flatMap((target, k) => [this.#head(target), ...k === lanesAt ? lanes.heads : []]));
-    content.style.width = this.#pane.px(seconds);
+    content.style.width = this.#pane.px(seconds2);
     const rows = targets.flatMap((target, k) => [this.#lane(target, k), ...k === lanesAt ? lanes.lanes : []]);
-    showRows(content, [ruler(seconds, this.#pane.pixelsPerSecond), this.#songsLane(), ...rows, ...this.#pane.overlays]);
+    showRows(content, [ruler(seconds2, this.#pane.pixelsPerSecond), this.#songsLane(), ...rows, ...this.#pane.overlays, ...this.#smart.elements]);
   }
   /** Over the tracks' names: what is added, at the playhead (a scene on the selected clip's track, else the first). */
   #corner() {
@@ -12297,7 +12889,7 @@ var TracksView = class {
     const boxes = songs.map((song) => {
       const file = songFiles.find((each) => each.file === song.file);
       const wave2 = this.#waves.of({ song, peaks: file ? peaks.of(view.now.scene, file) : null, pixelsPerSecond });
-      return songBox(song, { isLocked: !this.#editor.canEditSongs, isSelected: song.id === view.now.song, file, wave: wave2, pixelsPerSecond, px: (seconds) => this.#pane.px(seconds) });
+      return songBox(song, { isLocked: !this.#editor.canEditSongs, isSelected: song.id === view.now.song, file, wave: wave2, pixelsPerSecond, px: (seconds2) => this.#pane.px(seconds2) });
     });
     const waiting = this.#adding.waiting.here.map(({ files: files2, time }) => html2`<div class="song-waiting" style=${`left: ${this.#pane.px(time)}`}>${fileName(files2[0])} is read…</div>`);
     return html2`<div class="tracks__lane tracks__lane--songs" data-songs>${boxes}${waiting}</div>`;
@@ -12312,7 +12904,7 @@ var TracksView = class {
   }
   #lane(target, k) {
     const { show: show2, session, view } = this.#editor;
-    const look = { isLocked: !session.isEditable, px: (seconds) => this.#pane.px(seconds) };
+    const look = { isLocked: !session.isEditable, px: (seconds2) => this.#pane.px(seconds2) };
     const clips = session.timeline ? clipsOn(session.timeline, target) : [];
     return html2`<div class=${classes("tracks__lane", target.dsk !== void 0 && "tracks__lane--key")} data-lane=${k}>
       ${clips.map((clip) => clipBox(show2.state, clip, { ...look, isSelected: clip.id === view.now.clip }))}
@@ -12442,13 +13034,13 @@ function lockButton(player, scene) {
     letGo();
     player.lock(scene, false);
   };
-  const press2 = () => {
+  const press = () => {
     if (!player.stateOf(scene)?.locked) return player.lock(scene, true);
     button3.classList.add("transport__button--holding");
     holding = setTimeout(open2, HOLD_MS3);
   };
   const noMenu = (event) => event.preventDefault();
-  const button3 = html2`<button class="transport__button transport__button--lock" onpointerdown=${press2} onpointerup=${letGo} onpointerleave=${letGo} onpointercancel=${letGo} oncontextmenu=${noMenu}></button>`;
+  const button3 = html2`<button class="transport__button transport__button--lock" onpointerdown=${press} onpointerup=${letGo} onpointerleave=${letGo} onpointercancel=${letGo} oncontextmenu=${noMenu}></button>`;
   return button3;
 }
 
@@ -12523,7 +13115,7 @@ var Toolbar = class {
 };
 function marksText({ marks, source }, nameOf3) {
   const parts = [marks.in !== null && `In ${timeText(marks.in)}`, marks.out !== null && `Out ${timeText(marks.out)}`];
-  if (source) parts.unshift(`Source ${nameOf3(source.scene)}${source.preset ? ` · ${source.preset}` : ""}${source.length ? ` · ${source.length.toFixed(1)} s` : source.inAt !== null ? " · In" : ""}`);
+  if (source) parts.unshift(`Source ${nameOf3(source.scene)}${source.preset ? ` · ${source.preset}` : ""}`);
   return parts.filter(Boolean).join(" · ");
 }
 function buttons(editor, zoom) {
@@ -12582,6 +13174,7 @@ var TimelinesScreen = class {
   #error = html2`<div class="timelines__error"></div>`;
   #songStrip;
   #strip;
+  #tape;
   #values;
   #tracks;
   #upload;
@@ -12602,7 +13195,8 @@ var TimelinesScreen = class {
     this.#toolbar = new Toolbar(editor, { by: (factor) => this.#tracks.zoom(factor), fitSelected: () => this.#tracks.fitSelected() });
     this.#songStrip = new SongStrip(editor);
     this.#strip = new ClipStrip(editor, controls);
-    this.#values = new ValuesPanel(this.#strip.element, this.#songStrip.element);
+    this.#tape = new SourceTapeView(editor);
+    this.#values = new ValuesPanel(this.#strip.element, this.#songStrip.element, this.#tape.element);
     controls.onDidRegister(() => this.#strip.forget());
     this.element = html2`<div class="timelines">
       <div class="timelines__head">${this.#list.element}${this.#toolbar.element}</div>${this.#error}${this.#values.element}${this.#values.divider}${this.#tracks.element}${this.#upload.element}
@@ -12645,7 +13239,8 @@ var TimelinesScreen = class {
     this.#toolbar.draw();
     const error = session.state?.error;
     this.#error.textContent = error ? `Its file cannot be read, so it cannot be changed here: ${error}` : "";
-    if (isOpen) for (const part of [this.#strip, this.#songStrip, this.#tracks]) part.draw();
+    if (isOpen) for (const part of [this.#strip, this.#songStrip, this.#tracks, this.#tape]) part.draw();
+    if (isOpen && view.now.source) for (const strip of [this.#strip, this.#songStrip]) strip.element.hidden = true;
   }
   /** The time goes on between two states. */
   tick() {

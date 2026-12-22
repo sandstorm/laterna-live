@@ -36,7 +36,8 @@ function keyCap(key: SpeedEditorKey, mode: SpeedEditorMode): SVGElement {
   return svg`<g class=${`device__part device__key${look}`} data-part=${part} data-key=${key.key}>
     <rect class="device__cap device__cap--key" x=${x} y=${y} width=${w} height=${h} rx="5"/>
     ${key.led ? svg`<rect class=${`device__led${lit ? " device__led--lit" : ""}`} x=${x + w / 2 - 9} y=${y + 6} width="18" height="3" rx="1.5"/>` : null}
-    ${lines.map((line, k) => svg`<text class="device__key-label" x=${x + w / 2} y=${y + h / 2 + 4 + (k - (lines.length - 1) / 2) * 11}>${line}</text>`)}
+    ${lines.map((line, k) => svg`<text class="device__key-label" x=${x + w / 2} y=${y + h / 2 + 4 + (k - (lines.length - 1) / 2) * 11 - (key.second ? 5 : 0)}>${line}</text>`)}
+    ${key.second ? svg`<text class="device__key-label device__key-label--second" x=${x + w / 2} y=${y + h - 8}>${key.second}</text>` : null}
   </g>`;
 }
 

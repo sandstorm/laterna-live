@@ -1,13 +1,11 @@
-import type { SpeedEditorKey } from "../../../generated/index.ts";
+import type { SpeedEditorKey, SpeedEditorWheel } from "../../../generated/index.ts";
+import { gain, isSlow, shuttleSpeed, type Pace } from "./wheel-gear.ts";
 
-/** What the wheel moves: the playhead (three ways, as in Resolve), a clip's edges or contents, or a transition's length. */
-export type Wheel = Navigation | "trimIn" | "trimOut" | "roll" | "slipSource" | "slipDestination" | "transitionDuration";
-
-/** The playhead: at a speed (SHTL), frame by frame (JOG), fast (SCRL). In Source mode: through the scenes. */
+/** What the wheel moves when no edit key is held: the playhead at a speed (SHTL), by frames (JOG), by seconds (SCRL). */
 export type Navigation = "shuttle" | "jog" | "scroll";
 
-/** Source mode: edits put the source into the timeline; Timeline mode: edits change it. The page says which it is. */
-export type Mode = "source" | "timeline";
+/** What the wheel edits while a key is held (the timeline extension's `WheelEdit`). */
+export type WheelEdit = "trimIn" | "trimOut" | "roll" | "slide" | "slipSource" | "slipDestination" | "transitionDuration" | "move";
 
 /** An action of the page to run (`timeline.split`, …), with what it is given. One that is not there is left out. */
 export interface ActionCall {
@@ -15,85 +13,74 @@ export interface ActionCall {
   readonly args: readonly unknown[];
 }
 
+/** A second press of a key this soon (ms) after the first is a double press (Resolve's "double press"). */
+export const DOUBLE_MS = 400;
+
 /** The Speed Editor's own state on this page. */
 export interface Deck {
-  readonly wheel: Wheel;
-  /** the way the playhead goes when the wheel moves it (the last of SHTL, JOG, SCRL) */
   readonly navigation: Navigation;
-  /** the wheel (steps) where shuttling stands still */
-  readonly shuttleRest: number;
-  /** steps turned in Source mode that did not make a whole scene yet */
-  readonly sourceTurn: number;
+  /** the edit made while its key is held (null: the wheel moves the playhead) */
+  readonly editing: WheelEdit | null;
+  /** the last key pressed, and when (ms): the next press of it soon after is a double press */
+  readonly last: { readonly key: SpeedEditorKey; readonly at: number } | null;
+  /** the key whose last press was a double press (null: none) */
+  readonly doubled: SpeedEditorKey | null;
+  /** a press that does something only if no second one follows (SPLIT: a second one is MOVE), and when (ms) */
+  readonly waiting: { readonly key: SpeedEditorKey; readonly at: number } | null;
+  /** SHTL stopped by STOP/PLAY: it stands until the wheel is back in the middle */
+  readonly halted: boolean;
 }
 
-export const START: Deck = { wheel: "jog", navigation: "jog", shuttleRest: 0, sourceTurn: 0 };
+export const START: Deck = { navigation: "jog", editing: null, last: null, doubled: null, waiting: null, halted: false };
 
-/** How far the wheel goes (in its steps, `RAW_PER_STEP`): to be tuned on the device. */
-export const WHEEL = {
-  /** seconds per step: JOG, and every edit by the wheel */
-  jog: 0.04,
-  /** seconds per step: SCRL */
-  scroll: 0.5,
-  /** times as fast as playing per step away from where shuttling stands still */
-  shuttle: 0.25,
-  /** the fastest shuttle, both ways */
-  fastestShuttle: 16,
-  /** a dissolve's steps (frames, or quarter beats when snapping) per step: TRANS DUR */
-  transition: 0.5,
-  /** steps from one scene to the next in Source mode */
-  perScene: 6,
-};
-
-/** What a key press does: actions to run and the deck after it. `jog`: where the wheel is (steps). */
-export type KeyStep = (deck: Deck, jog: number) => { deck?: Deck; run?: ActionCall[] };
+/** What came from the device since the last time: keys pressed, keys held now, the wheel's steps, where it stands (SHTL), when. */
+export interface Happened {
+  readonly pressed: readonly SpeedEditorKey[];
+  readonly held: readonly SpeedEditorKey[];
+  readonly steps: number;
+  readonly shuttle: number;
+  readonly at: number;
+  readonly pace: Pace | null;
+}
 
 const call = (action: string, ...args: unknown[]): ActionCall => ({ action: `timeline.${action}`, args });
+
+/** What a key press does: actions to run and the deck after it. */
+type KeyStep = (deck: Deck, shuttle: number) => { deck?: Deck; run?: ActionCall[] };
+
 const runs =
   (...calls: ActionCall[]): KeyStep =>
   () => ({ run: calls });
 
-/** A wheel mode: chosen, or (pressed again) back to the playhead. The edit under way ends. */
-const wheel =
-  (mode: Wheel): KeyStep =>
-  (deck, jog) => {
-    const isNavigation = mode === "shuttle" || mode === "jog" || mode === "scroll";
-    const next = isNavigation ? { ...deck, wheel: mode, navigation: mode, shuttleRest: jog } : { ...deck, wheel: deck.wheel === mode ? deck.navigation : mode };
-    return { deck: next, run: [call("endWheelEdit")] };
-  };
+const navigate =
+  (navigation: Navigation): KeyStep =>
+  (deck) => ({ deck: { ...deck, navigation, halted: false } });
 
 /** STOP/PLAY: a shuttle stops; else it plays or stops. */
-const stopPlay: KeyStep = (deck, jog) => (deck.wheel === "shuttle" && shuttleSpeed(deck, jog) !== 0 ? { deck: { ...deck, shuttleRest: jog } } : { run: [call("play")] });
-
-/** ESC: no marks, the wheel moves the playhead again. */
-const escape: KeyStep = (deck) => ({ deck: { ...deck, wheel: deck.navigation }, run: [call("endWheelEdit"), call("clearMarks")] });
+const stopPlay: KeyStep = (deck, shuttle) => (isShuttling(deck, shuttle) ? { deck: { ...deck, halted: true } } : { run: [call("play")] });
 
 const cam = (column: number): KeyStep => runs(call("pickSource", column));
 
-/** What each key does, in both modes (the page's README has the table for people). Keys not here do nothing. */
+/** What each key does when pressed once (the page's README has the table for people). The edit keys do their work while held
+ *  (`HELD`). Keys not here do nothing. */
 export const KEYS: Partial<Record<SpeedEditorKey, KeyStep>> = {
   source: runs(call("sourceMode", true)),
   timeline: runs(call("sourceMode", false)),
-  shuttle: wheel("shuttle"),
-  jog: wheel("jog"),
-  scroll: wheel("scroll"),
-  trimIn: wheel("trimIn"),
-  trimOut: wheel("trimOut"),
-  roll: wheel("roll"),
-  slipSource: wheel("slipSource"),
-  slipDestination: wheel("slipDestination"),
-  transitionDuration: wheel("transitionDuration"),
+  shuttle: navigate("shuttle"),
+  jog: navigate("jog"),
+  scroll: navigate("scroll"),
   in: runs(call("markIn")),
   out: runs(call("markOut")),
-  escape,
+  escape: runs(call("clearMarks")),
   stopPlay,
   cut: runs(call("cut")),
   dissolve: runs(call("dissolve")),
   transition: runs(call("dissolve")),
   smoothCut: runs(call("smoothCut")),
-  split: runs(call("split")),
+  split: runs(call("splitOrJoin")),
   rippleDelete: runs(call("rippleDelete")),
   snap: runs(call("snap")),
-  fullView: runs(call("fitAll")),
+  fullView: runs(call("fullView")),
   closeUp: runs(call("fitSelected")),
   smartInsert: runs(call("putSource", "smartInsert")),
   append: runs(call("putSource", "append")),
@@ -111,31 +98,101 @@ export const KEYS: Partial<Record<SpeedEditorKey, KeyStep>> = {
   cam9: cam(8),
 };
 
-/** After `key` was pressed. */
-export function press(deck: Deck, key: SpeedEditorKey, jog: number): { deck: Deck; run: ActionCall[] } {
-  const step = KEYS[key]?.(deck, jog) ?? {};
-  return { deck: step.deck ?? deck, run: step.run ?? [] };
+/** What a second press soon after the first does, as printed under the key (ESC: UNDO, FULL VIEW: RVW, IN/OUT: CLR, TRANS DUR: SET,
+ *  CLOSE UP: the whole timeline in view). The first press did its own already. */
+export const DOUBLES: Partial<Record<SpeedEditorKey, KeyStep>> = {
+  escape: runs(call("undo")),
+  // (the first press turned the full view; the review shows it whole by itself)
+  fullView: runs(call("fullView"), call("review")),
+  in: runs(call("clearMark", "in")),
+  out: runs(call("clearMark", "out")),
+  transitionDuration: runs(call("setTransition")),
+  closeUp: runs(call("fitAll")),
+};
+
+/** Keys whose single press waits whether a second one follows (SPLIT pressed twice and held is MOVE, not two splits). */
+const WAITS: readonly SpeedEditorKey[] = ["split"];
+
+/** The edit each key makes while held; pressed twice and held, the second one (ROLL: SLIDE, SPLIT: MOVE). */
+const HELD: Partial<Record<SpeedEditorKey, readonly [WheelEdit | null, WheelEdit]>> = {
+  trimIn: ["trimIn", "trimIn"],
+  trimOut: ["trimOut", "trimOut"],
+  roll: ["roll", "slide"],
+  slipSource: ["slipSource", "slipSource"],
+  slipDestination: ["slipDestination", "slipDestination"],
+  transitionDuration: ["transitionDuration", "transitionDuration"],
+  split: [null, "move"],
+};
+
+/** The deck and the actions after what `happened`. */
+export function follow(deck: Deck, happened: Happened): { deck: Deck; run: ActionCall[] } {
+  const pressed = happened.pressed.reduce((now, key) => pressedOnce(now, key, happened), { deck, run: [] as ActionCall[] });
+  const editing = editOf(happened.held, pressed.deck.doubled);
+  const turned = editing ?? deck.editing;
+  const run = [...pressed.run];
+  if (editing && editing !== deck.editing) run.push(...(deck.editing ? [call("endWheelEdit")] : []), call("holdWheelEdit", editing));
+  if (happened.steps) run.push(...turn(pressed.deck, turned, happened));
+  if (deck.editing && editing !== deck.editing && !editing) run.push(call("endWheelEdit"));
+  const halted = pressed.deck.halted && Math.abs(shuttleSpeed(happened.shuttle)) > 0;
+  return { deck: { ...pressed.deck, editing, halted }, run };
 }
 
-/** After the wheel turned `steps` (it is at `jog` now), in `mode`. Shuttling is not here: it goes on by itself (`shuttleSpeed`). */
-export function turn(deck: Deck, steps: number, mode: Mode): { deck: Deck; run: ActionCall[] } {
-  const { wheel } = deck;
-  if (wheel === "transitionDuration") return { deck, run: [call("wheelEdit", wheel, steps * WHEEL.transition)] };
-  if (wheel !== "shuttle" && wheel !== "jog" && wheel !== "scroll") return { deck, run: [call("wheelEdit", wheel, steps * WHEEL.jog)] };
-  if (mode === "source") return throughScenes(deck, steps);
-  return { deck, run: wheel === "shuttle" ? [] : [call("seekBy", steps * WHEEL[wheel])] };
+/** A press that waited long enough without a second one does its work now (`at`, ms). */
+export function settle(deck: Deck, at: number): { deck: Deck; run: ActionCall[] } {
+  const { waiting } = deck;
+  if (!waiting || at - waiting.at < DOUBLE_MS) return { deck, run: [] };
+  const step = KEYS[waiting.key]?.(deck, 0) ?? {};
+  return { deck: { ...(step.deck ?? deck), waiting: null }, run: step.run ?? [] };
 }
 
-/** In Source mode the wheel goes from scene to scene. */
-function throughScenes(deck: Deck, steps: number): { deck: Deck; run: ActionCall[] } {
-  const turned = deck.sourceTurn + steps;
-  const scenes = Math.trunc(turned / WHEEL.perScene);
-  return { deck: { ...deck, sourceTurn: turned - scenes * WHEEL.perScene }, run: scenes ? [call("stepSource", scenes)] : [] };
+/** How the wheel is to report: where it stands while it shuttles, else its steps. */
+export function wheelOf(deck: Deck): SpeedEditorWheel {
+  return deck.navigation === "shuttle" && !deck.editing ? "absolute" : "relative";
 }
 
-/** How fast the playhead goes while shuttling, with the wheel at `jog` (times as fast as playing; back: negative). */
-export function shuttleSpeed(deck: Deck, jog: number): number {
-  if (deck.wheel !== "shuttle") return 0;
-  const speed = Math.round((jog - deck.shuttleRest) * WHEEL.shuttle * 4) / 4;
-  return Math.max(-WHEEL.fastestShuttle, Math.min(WHEEL.fastestShuttle, speed));
+/** How fast the playhead goes while shuttling, with the wheel at `shuttle` (times as fast as playing; back: negative). */
+export function shuttling(deck: Deck, shuttle: number): number {
+  return isShuttling(deck, shuttle) ? shuttleSpeed(shuttle) : 0;
+}
+
+function isShuttling(deck: Deck, shuttle: number): boolean {
+  return deck.navigation === "shuttle" && !deck.editing && !deck.halted && shuttleSpeed(shuttle) !== 0;
+}
+
+/** After `key` went down: its single or double press. */
+function pressedOnce({ deck, run }: { deck: Deck; run: ActionCall[] }, key: SpeedEditorKey, { at, shuttle }: Happened): { deck: Deck; run: ActionCall[] } {
+  const isDouble = isSecondPress(deck, key, at);
+  const marked: Deck = { ...deck, last: isDouble ? null : { key, at }, doubled: isDouble ? key : null, waiting: null };
+  const waits = WAITS.includes(key);
+  if (!isDouble && waits) return { deck: { ...marked, waiting: { key, at } }, run };
+  const step = stepOf(key, isDouble, waits)?.(marked, shuttle);
+  return { deck: step?.deck ?? marked, run: [...run, ...(step?.run ?? [])] };
+}
+
+function isSecondPress({ last }: Deck, key: SpeedEditorKey, at: number): boolean {
+  return last?.key === key && at - last.at <= DOUBLE_MS;
+}
+
+/** What a press does: once, or the second of two (a key without a double press does its work again, one that waits nothing). */
+function stepOf(key: SpeedEditorKey, isDouble: boolean, waits: boolean): KeyStep | undefined {
+  if (!isDouble) return KEYS[key];
+  return DOUBLES[key] ?? (waits ? undefined : KEYS[key]);
+}
+
+/** The edit of the first edit key held (null: none is). */
+function editOf(held: readonly SpeedEditorKey[], doubled: SpeedEditorKey | null): WheelEdit | null {
+  for (const key of held) {
+    const edits = HELD[key];
+    const edit = edits?.[key === doubled ? 1 : 0];
+    if (edit) return edit;
+  }
+  return null;
+}
+
+/** The wheel's steps: to the edit held, else to the playhead (JOG and SCRL; SHTL goes by where the wheel stands). */
+function turn(deck: Deck, editing: WheelEdit | null, { steps, pace }: Happened): ActionCall[] {
+  const geared = steps * gain(pace);
+  if (editing) return [call("wheelEdit", editing, geared)];
+  if (deck.navigation === "shuttle") return [];
+  return [call("nudge", geared, deck.navigation === "scroll", isSlow(pace))];
 }

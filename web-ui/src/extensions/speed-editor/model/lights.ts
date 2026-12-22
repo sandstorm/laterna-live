@@ -19,7 +19,7 @@ export function lights(deck: Deck, facts: EditingFacts | null): SpeedEditorKey[]
   if (!facts?.isOpen) return [];
   const column = facts.source?.column;
   return [
-    ...(deck.wheel === deck.navigation ? [deck.navigation] : []),
+    ...(deck.editing === null ? [deck.navigation] : []),
     ...(facts.snaps ? (["snap"] as const) : []),
     ...(facts.cut ? [facts.cut] : []),
     ...(column != null && column < CAMS.length ? [CAMS[column]] : []),
