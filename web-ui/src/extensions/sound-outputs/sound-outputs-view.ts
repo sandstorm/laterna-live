@@ -18,6 +18,8 @@ export interface SoundOutputsActions {
   /** A short chime on the output with this number. */
   test(output: number): void;
   findDevices(): void;
+  /** The delay measured with a camera and a microphone. */
+  measureDelay(): void;
 }
 
 /** A line per sound output: its name, role, device, channel and level; under them the delay, and what is not heard. */
@@ -71,6 +73,6 @@ export class SoundOutputsView {
       const typed = parseFloat((event.target as HTMLInputElement).value);
       if (Number.isFinite(typed)) this.#act.change({ ...this.#settings, delay: typed });
     };
-    return html`<label class="sound-outputs__delay">Delay <input class="field sound-outputs__number" type="number" step="5" min="-500" max="1000" value=${delay} title="the sound later, when the wall shows the picture late (below 0: earlier)" onchange=${changed}> ms</label>`;
+    return html`<div class="sound-outputs__delay"><label class="sound-outputs__delay-field">Delay <input class="field sound-outputs__number" type="number" step="5" min="-500" max="1000" value=${delay} title="the sound later, when the wall shows the picture late (below 0: earlier)" onchange=${changed}> ms</label><button class="sound-outputs__button" title="with camera and microphone" onclick=${() => this.#act.measureDelay()}>measure</button></div>`;
   }
 }

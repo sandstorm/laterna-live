@@ -7,11 +7,13 @@ import { SoundOutputsView } from "./sound-outputs-view.ts";
 /** In Setup, on the screen "Show": the outputs the timelines' songs are heard on, each a channel of a sound device with a name. */
 export const soundOutputs: Extension = {
   id: "sound-outputs",
-  activate({ show, window, subscriptions }) {
+  activate({ show, window, actions, subscriptions }) {
     const view = new SoundOutputsView({
       change: (settings) => show.change(SETTINGS, settings, { do: "setSoundOutputs", outputs: settings }),
       test: (output) => show.send({ do: "testSound", output }),
       findDevices: () => show.send({ do: "findSoundDevices" }),
+      // (the extension that measures it, if it is there)
+      measureDelay: () => actions.has(MEASURE) && actions.run(MEASURE),
     });
     const draw = () => {
       if (window.screen === SHOW) view.draw(show.state.sound);
@@ -25,6 +27,8 @@ export const soundOutputs: Extension = {
     draw();
   },
 };
+
+const MEASURE = "delay-measure.open";
 
 const SETTINGS: Shared<SoundOutputs> = {
   key: "soundOutputs",

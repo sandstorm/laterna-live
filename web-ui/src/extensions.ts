@@ -7,6 +7,7 @@ import { awake } from "./extensions/awake/awake.ts";
 import { beat } from "./extensions/beat/beat.ts";
 import { brightness } from "./extensions/brightness/brightness.ts";
 import { colors } from "./extensions/colors/colors.ts";
+import { delayMeasure } from "./extensions/delay-measure/delay-measure.ts";
 import { grid } from "./extensions/grid/grid.ts";
 import { health } from "./extensions/health/health.ts";
 import { help } from "./extensions/help/help.ts";
@@ -53,5 +54,6 @@ export const extensions: readonly Extension[] = [
   showSetup,
   renders,
   soundOutputs,
+  delayMeasure,
   setupMode,
 ];

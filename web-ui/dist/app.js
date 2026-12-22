@@ -2086,9 +2086,9 @@ function formatValue(value) {
 
 // src/hosts/widgets/widgets.ts
 function segmented(choices, chosen, choose) {
-  const buttons2 = choices.map(([value, label2, hint]) => {
+  const buttons2 = choices.map(([value, label3, hint]) => {
     const isChosen = value === chosen;
-    return html2`<button class=${classes("segmented__button", isChosen && "segmented__button--chosen")} title=${hint ?? null} aria-pressed=${String(isChosen)} onclick=${() => choose(value)}>${label2}</button>`;
+    return html2`<button class=${classes("segmented__button", isChosen && "segmented__button--chosen")} title=${hint ?? null} aria-pressed=${String(isChosen)} onclick=${() => choose(value)}>${label3}</button>`;
   });
   return html2`<div class="segmented">${buttons2}</div>`;
 }
@@ -2137,7 +2137,7 @@ function onPress(button3, act) {
   });
 }
 var HOLD_MS = 600;
-function holdButton(label2, act) {
+function holdButton(label3, act) {
   let timer;
   const letGo = () => {
     clearTimeout(timer);
@@ -2161,7 +2161,7 @@ function holdButton(label2, act) {
     if (tapped) act.tap();
   };
   const noMenu = (event) => event.preventDefault();
-  const button3 = html2`<button class="hold-button" title="tap: recall · hold: store" onpointerdown=${press} onpointerup=${release} onpointerleave=${letGo} onpointercancel=${letGo} oncontextmenu=${noMenu}>${label2}</button>`;
+  const button3 = html2`<button class="hold-button" title="tap: recall · hold: store" onpointerdown=${press} onpointerup=${release} onpointerleave=${letGo} onpointercancel=${letGo} oncontextmenu=${noMenu}>${label3}</button>`;
   return button3;
 }
 
@@ -2181,7 +2181,7 @@ var CURVES = [
 ];
 function curvesFor(param) {
   if (param.kind !== "color") return CURVES;
-  return [...CURVES.map(([curve2, label2]) => [curve2, curve2 === "random" ? "random between" : label2]), ["randomColor", "any colour"]];
+  return [...CURVES.map(([curve2, label3]) => [curve2, curve2 === "random" ? "random between" : label3]), ["randomColor", "any colour"]];
 }
 function movesFor(param) {
   const isColor2 = param.kind === "color";
@@ -2272,13 +2272,13 @@ var AnimationEditor = class {
   }
   #numberEnd(end, value) {
     const { param } = this.#edited;
-    const label2 = html2`<span>${end} ${formatValue(value)}</span>`;
+    const label3 = html2`<span>${end} ${formatValue(value)}</span>`;
     const input = numberInput(param.kind === "float" ? param : { min: null, max: null }, value, (value2) => {
-      label2.textContent = `${end} ${formatValue(value2)}`;
+      label3.textContent = `${end} ${formatValue(value2)}`;
       this.#setEnd(end, value2);
     });
     input.classList.add("animation-editor__number");
-    return fragment`${label2}${input}`;
+    return fragment`${label3}${input}`;
   }
   #setEnd(end, value) {
     this.#animation = { ...this.#animation, [end]: value };
@@ -2522,7 +2522,7 @@ var LiveScreen = class {
   /** The height of the rows that stretch, at their own size (px): the grid marks their labels with `data-stretches`. */
   #stretchable() {
     const labels2 = [...this.grid.querySelectorAll("[data-stretches]")];
-    return Math.max(1, labels2.reduce((sum, label2) => sum + label2.offsetHeight, 0) / this.#shown);
+    return Math.max(1, labels2.reduce((sum, label3) => sum + label3.offsetHeight, 0) / this.#shown);
   }
   /** As high as the rows may be so that the desk has room for its head (`data-desk-head`) and a row of faders. */
   #highest() {
@@ -3002,7 +3002,7 @@ var TileDrag = class {
     stock.classList.toggle("arrange__stock--over", to === null);
     this.#showHole(after && to ? this.#onPage(to).rect : null);
     if (from2) this.#onPage(from2).tile.style.opacity = to === void 0 ? "" : "0";
-    for (const moved3 of movedScenes(slots, after ?? slots, after ? move2 : { ...move2, to: null })) this.#shift(moved3.from, moved3.to);
+    for (const moved4 of movedScenes(slots, after ?? slots, after ? move2 : { ...move2, to: null })) this.#shift(moved4.from, moved4.to);
   }
   #showHole(rect) {
     this.#hole.hidden = !rect;
@@ -3488,7 +3488,7 @@ function inputMenus(send) {
   return { elements: ["input", input, "channels", channels], show: show2 };
 }
 function setOptions(menu3, options, chosen) {
-  menu3.replaceChildren(...options.map(([value, label2]) => html2`<option value=${value}>${label2}</option>`));
+  menu3.replaceChildren(...options.map(([value, label3]) => html2`<option value=${value}>${label3}</option>`));
   menu3.value = chosen;
 }
 
@@ -3674,7 +3674,7 @@ var brightness = {
       keep(KEPT2, next);
       draw();
     };
-    const choice2 = (to, label2, hint) => html2`<button class=${classes("master-fader__job", `master-fader__job--${to}`)} title=${hint} onclick=${() => switchTo(to)}>${label2}</button>`;
+    const choice2 = (to, label3, hint) => html2`<button class=${classes("master-fader__job", `master-fader__job--${to}`)} title=${hint} onclick=${() => switchTo(to)}>${label3}</button>`;
     const jobs = html2`<div class="master-fader__jobs">${choice2("bar", "T-BAR", "Transition")}${choice2("bright", "BRIGHT", "Brightness")}</div>`;
     const element = html2`<div class="control control--vertical brightness master-fader">${jobs}${value}${fader2.element}${fader2.number}</div>`;
     const writeBright = (level) => {
@@ -3779,8 +3779,8 @@ function typedHex(text) {
   return /^#[0-9a-f]{6}$/i.test(hex) ? hex : null;
 }
 function canConnect(colors2) {
-  const roles = colors2.filter(({ label: label2 }) => /^(colA|colB|colC|colBg)$/.test(label2));
-  return roles.length > 1 && roles.some(({ label: label2 }) => label2 === "colA");
+  const roles = colors2.filter(({ label: label3 }) => /^(colA|colB|colC|colBg)$/.test(label3));
+  return roles.length > 1 && roles.some(({ label: label3 }) => label3 === "colA");
 }
 function isColor(param) {
   return param.kind === "color";
@@ -3933,7 +3933,7 @@ var ColorPicker = class {
   }
 };
 function harmonyButtons(harmony) {
-  return HARMONIES.map(([each, label2, hint]) => html2`<button class="segmented__button" title=${hint} onclick=${() => harmony.choose(each)}>${label2}</button>`);
+  return HARMONIES.map(([each, label3, hint]) => html2`<button class="segmented__button" title=${hint} onclick=${() => harmony.choose(each)}>${label3}</button>`);
 }
 
 // src/extensions/colors/colors.ts
@@ -3973,6 +3973,540 @@ function open({ show: show2, window: window3 }, { param, target, anchor }) {
 function hasColor(target, { name }) {
   return target.scene.params.some((param) => param.name === name);
 }
+
+// src/hosts/dialog/dialog.ts
+function openDialog(host, content, name = "") {
+  const dialog = html2`<dialog class=${`dialog ${name}`.trim()}>${content}</dialog>`;
+  dialog.addEventListener("close", () => dialog.remove());
+  host.append(dialog);
+  dialog.showModal();
+  return dialog;
+}
+function confirmInterruption(host, { question, effects, onAir, confirm }) {
+  return new Promise((answer) => {
+    const yes = () => {
+      answer(true);
+      dialog.close();
+    };
+    const dialog = openDialog(host, html2`<div>
+      <h3 class="dialog__title">${question}</h3>
+      ${onAir.length ? html2`<p class="dialog__on-air">ON AIR NOW: ${onAir.join(", ")}</p>` : null}
+      <ul class="dialog__effects">${effects.map((effect) => html2`<li class="dialog__effect">${effect}</li>`)}</ul>
+      <div class="dialog__buttons">
+        <button class="dialog__button" autofocus onclick=${() => dialog.close()}>Cancel</button>
+        <button class="dialog__button dialog__button--go" onclick=${yes}>${confirm}</button>
+      </div>
+    </div>`);
+    dialog.addEventListener("close", () => answer(false));
+  });
+}
+
+// src/extensions/delay-measure/camera.ts
+var GRID = { columns: 32, rows: 18 };
+var Camera = class {
+  video = html2`<video class="delay-measure__video" autoplay muted playsinline></video>`;
+  #canvas = html2`<canvas width=${GRID.columns} height=${GRID.rows}></canvas>`;
+  #context = this.#canvas.getContext("2d", { willReadFrequently: true });
+  #stream = null;
+  #recording = null;
+  #timing = "expectedDisplayTime";
+  /** which opening the frames are of: those of a camera closed since are let go */
+  #opened = 0;
+  get timing() {
+    return this.#timing;
+  }
+  /** The camera with `deviceId` ("": the first) shows its picture; as many frames a second as it has, up to 60. */
+  async open(deviceId) {
+    this.close();
+    const video = { deviceId: deviceId ? { exact: deviceId } : void 0, frameRate: { ideal: 60 }, width: { ideal: 640 } };
+    this.#stream = await navigator.mediaDevices.getUserMedia({ video });
+    this.video.srcObject = this.#stream;
+    this.#next(++this.#opened);
+  }
+  record() {
+    this.#recording = [];
+  }
+  /** What it recorded since `record`. */
+  stop() {
+    const frames = this.#recording ?? [];
+    this.#recording = null;
+    return frames;
+  }
+  close() {
+    this.#stream?.getTracks().forEach((track) => track.stop());
+    this.#stream = null;
+    this.video.srcObject = null;
+  }
+  #next(opened) {
+    this.video.requestVideoFrameCallback((now, frame) => this.#frame(opened, now, frame));
+  }
+  #frame(opened, now, frame) {
+    if (opened !== this.#opened || !this.#stream) return;
+    this.#next(opened);
+    this.#timing = frame.captureTime !== void 0 ? "captureTime" : "expectedDisplayTime";
+    if (!this.#recording) return;
+    this.#recording.push({ time: frame.captureTime ?? frame.expectedDisplayTime ?? now, cells: this.#cells() });
+  }
+  /** The mean brightness of each cell (0..255). */
+  #cells() {
+    this.#context.drawImage(this.video, 0, 0, GRID.columns, GRID.rows);
+    const { data } = this.#context.getImageData(0, 0, GRID.columns, GRID.rows);
+    return Array.from({ length: GRID.columns * GRID.rows }, (_, i) => 0.299 * data[i * 4] + 0.587 * data[i * 4 + 1] + 0.114 * data[i * 4 + 2]);
+  }
+};
+async function devices(kind) {
+  const all = await navigator.mediaDevices.enumerateDevices();
+  return all.filter((device) => device.kind === kind).map(({ deviceId, label: label3 }, i) => ({ id: deviceId, label: label3 || `${kind === "videoinput" ? "Camera" : "Microphone"} ${i + 1}` }));
+}
+
+// src/extensions/delay-measure/model/robust.ts
+var MAD_TO_SIGMA = 1.4826;
+var KEPT_WITHIN = 3;
+function median(values) {
+  const sorted = [...values].sort((a, b) => a - b);
+  const middle = sorted.length >> 1;
+  return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+}
+function madSigma(values) {
+  const centre2 = median(values);
+  return MAD_TO_SIGMA * median(values.map((value) => Math.abs(value - centre2)));
+}
+function robust(values, tolerance) {
+  if (!values.length) return null;
+  const centre2 = median(values);
+  const within = Math.max(KEPT_WITHIN * madSigma(values), tolerance);
+  const kept3 = values.filter((value2) => Math.abs(value2 - centre2) <= within);
+  const value = median(kept3);
+  const spread = Math.sqrt(kept3.reduce((sum, each) => sum + (each - value) ** 2, 0) / kept3.length);
+  return { value, spread, count: kept3.length, dropped: values.length - kept3.length };
+}
+
+// src/extensions/delay-measure/model/audio-onsets.ts
+var WINDOW = 2e-3;
+var QUIET_BEFORE = 0.02;
+var BELONGS = 0.25;
+var ABOVE_ROOM = 8;
+var LEAST = 0.01;
+var RISE = 0.25;
+var RISE_MOST = 1e-3;
+function audioOnsets({ samples, rate, start }) {
+  const window3 = Math.max(1, Math.round(WINDOW * rate));
+  const loudest = windowPeaks(samples, window3);
+  const threshold = Math.max(ABOVE_ROOM * median(loudest), LEAST);
+  const quiet = Math.ceil(QUIET_BEFORE * rate / window3);
+  const onsets = [];
+  let free = 0;
+  for (let i = 0; i < samples.length; i++) {
+    if (i < free || Math.abs(samples[i]) <= threshold || !quietBefore(loudest.slice(Math.max(0, Math.floor(i / window3) - quiet), Math.floor(i / window3)), threshold)) continue;
+    onsets.push(start + riseStart(samples, i, threshold * RISE, Math.round(RISE_MOST * rate)) / rate);
+    free = i + Math.round(BELONGS * rate);
+  }
+  return onsets;
+}
+function windowPeaks(samples, window3) {
+  const peaks = [];
+  for (let from2 = 0; from2 < samples.length; from2 += window3) {
+    let peak = 0;
+    for (let i = from2; i < Math.min(from2 + window3, samples.length); i++) peak = Math.max(peak, Math.abs(samples[i]));
+    peaks.push(peak);
+  }
+  return peaks;
+}
+function quietBefore(before, threshold) {
+  return before.every((peak) => peak <= threshold);
+}
+function riseStart(samples, i, level, most) {
+  let at = i;
+  while (at > 0 && i - at < most && Math.abs(samples[at - 1]) > level) at--;
+  return at;
+}
+function joined(chunks, rate) {
+  const first = chunks[0]?.frame ?? 0;
+  const end = chunks.reduce((most, { frame, samples: samples2 }) => Math.max(most, frame + samples2.length), first);
+  const samples = new Float32Array(end - first);
+  let filled = 0;
+  for (const chunk of chunks) {
+    const at = Math.max(chunk.frame - first, filled);
+    samples.set(chunk.samples.subarray(at - (chunk.frame - first)), at);
+    filled = Math.max(filled, chunk.frame - first + chunk.samples.length);
+  }
+  return { samples, rate, start: first / rate };
+}
+
+// src/extensions/delay-measure/model/clock.ts
+function clockOffset(pairs) {
+  return median(pairs.map(({ context, page }) => page - context * 1e3));
+}
+function onPageClock(context, offset) {
+  return context * 1e3 + offset;
+}
+
+// src/extensions/delay-measure/microphone.ts
+var TAP = `registerProcessor("delay-measure-tap", class extends AudioWorkletProcessor {
+  constructor() { super(); this.piece = new Float32Array(4096); this.filled = 0; this.frame = 0; }
+  process(inputs) {
+    const input = inputs[0] && inputs[0][0];
+    if (!input) return true;
+    if (!this.filled) this.frame = currentFrame;
+    this.piece.set(input, this.filled);
+    this.filled += input.length;
+    if (this.filled > this.piece.length - 128) {
+      this.port.postMessage({ frame: this.frame, samples: this.piece.slice(0, this.filled) });
+      this.filled = 0;
+    }
+    return true;
+  }
+});`;
+var CLOCK_EVERY = 50;
+var Microphone = class {
+  #context = null;
+  #stream = null;
+  #chunks = null;
+  #pairs = [];
+  #clock;
+  async open(deviceId) {
+    this.close();
+    const audio = { deviceId: deviceId ? { exact: deviceId } : void 0, echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 };
+    this.#stream = await navigator.mediaDevices.getUserMedia({ audio });
+    const context = this.#context = new AudioContext({ latencyHint: "interactive" });
+    const module = URL.createObjectURL(new Blob([TAP], { type: "text/javascript" }));
+    await context.audioWorklet.addModule(module);
+    URL.revokeObjectURL(module);
+    const tap = new AudioWorkletNode(context, "delay-measure-tap");
+    tap.port.onmessage = ({ data }) => this.#chunks?.push(data);
+    const silent = new GainNode(context, { gain: 0 });
+    context.createMediaStreamSource(this.#stream).connect(tap).connect(silent).connect(context.destination);
+    await context.resume();
+  }
+  record() {
+    this.#chunks = [];
+    this.#pairs = [];
+    this.#readClock();
+    this.#clock = setInterval(() => this.#readClock(), CLOCK_EVERY);
+  }
+  /** When sharp sounds began since `record`, on the page's clock (ms). */
+  stop() {
+    clearInterval(this.#clock);
+    const chunks = this.#chunks ?? [];
+    this.#chunks = null;
+    if (!this.#context || !chunks.length || !this.#pairs.length) return [];
+    const offset = clockOffset(this.#pairs);
+    return audioOnsets(joined(chunks, this.#context.sampleRate)).map((context) => onPageClock(context, offset));
+  }
+  close() {
+    clearInterval(this.#clock);
+    this.#stream?.getTracks().forEach((track) => track.stop());
+    void this.#context?.close();
+    [this.#stream, this.#context, this.#chunks] = [null, null, null];
+  }
+  /** The sound's clock beside the page's: as the browser pairs them for what is heard now (`getOutputTimestamp`), else as they are
+   *  read one after the other. Either is off by a constant, which the claps measure with the camera. */
+  #readClock() {
+    const context = this.#context;
+    if (!context) return;
+    const stamp = context.getOutputTimestamp?.();
+    const paired = stamp?.contextTime && stamp.performanceTime ? { context: stamp.contextTime, page: stamp.performanceTime } : null;
+    this.#pairs.push(paired ?? { context: context.currentTime, page: performance.now() });
+  }
+};
+
+// src/extensions/delay-measure/model/pairs.ts
+function pairedDifferences(seen, heard, window3) {
+  const candidates = seen.flatMap((picture2, s) => heard.map((sound, h) => ({ s, h, difference: picture2 - sound })));
+  const fitting = candidates.filter(({ difference }) => difference >= window3.least && difference <= window3.most);
+  fitting.sort((a, b) => Math.abs(a.difference - window3.likely) - Math.abs(b.difference - window3.likely));
+  const [pictures, sounds] = [/* @__PURE__ */ new Map(), /* @__PURE__ */ new Set()];
+  for (const { s, h, difference } of fitting) {
+    if (pictures.has(s) || sounds.has(h)) continue;
+    pictures.set(s, difference);
+    sounds.add(h);
+  }
+  return [...pictures].sort(([a], [b]) => a - b).map(([, difference]) => difference);
+}
+
+// src/extensions/delay-measure/model/video-events.ts
+var BEFORE = 4;
+var TOP_PART = 0.05;
+var SIGMAS = 8;
+var LEAST_RISE = 10;
+var LEAST_MOTION = 2;
+var ONE_EVENT = 300;
+function flashTimes(frames, flashMs) {
+  const rises = frames.map((_, i) => i < BEFORE ? 0 : rise(frames, i));
+  const runs2 = eventRuns(frames, rises, LEAST_RISE);
+  return runs2.map(({ from: from2, to }) => centre(frames, rises, from2 - 1, to + 1) - flashMs / 2);
+}
+function clapTimes(frames) {
+  const motion = frames.map((frame, i) => i ? moved(frames[i - 1], frame) : 0);
+  return eventRuns(frames, motion, LEAST_MOTION).map(({ from: from2, to }) => met(frames, Math.max(0, from2 - 2), to));
+}
+function rise(frames, i) {
+  const { cells } = frames[i];
+  const rises = cells.map((cell, c) => cell - median(frames.slice(i - BEFORE, i).map((frame) => frame.cells[c])));
+  const top = rises.sort((a, b) => b - a).slice(0, Math.max(1, Math.round(cells.length * TOP_PART)));
+  return top.reduce((sum, each) => sum + each, 0) / top.length;
+}
+function moved(before, frame) {
+  return frame.cells.reduce((sum, cell, c) => sum + Math.abs(cell - before.cells[c]), 0) / frame.cells.length;
+}
+function eventRuns(frames, signal, least) {
+  const threshold = Math.max(Math.min(median(signal) + SIGMAS * madSigma(signal), Math.max(...signal) / 2), least);
+  const runs2 = [];
+  signal.forEach((value, i) => {
+    if (value <= threshold) return;
+    const last = runs2.at(-1);
+    if (last && frames[i].time - frames[last.to].time < ONE_EVENT) last.to = i;
+    else runs2.push({ from: i, to: i });
+  });
+  return runs2;
+}
+function centre(frames, rises, from2, to) {
+  let [sum, weights] = [0, 0];
+  for (let i = Math.max(0, from2); i <= Math.min(to, frames.length - 1); i++) {
+    const weight = Math.max(0, rises[i]);
+    sum += weight * frames[i].time;
+    weights += weight;
+  }
+  return sum / weights;
+}
+function met(frames, base, to) {
+  const last = Math.min(to + 2, frames.length - 1);
+  const away = frames.slice(base, last + 1).map((frame) => moved(frames[base], frame));
+  const farthest = Math.max(...away);
+  let steepest = 1;
+  for (let k = 2; k < away.length; k++) if (away[k] - away[k - 1] > away[steepest] - away[steepest - 1]) steepest = k;
+  const [at, before] = [frames[base + steepest].time, frames[base + steepest - 1].time];
+  const slope = (away[steepest] - away[steepest - 1]) / (at - before);
+  return at + (farthest - away[steepest]) / slope;
+}
+
+// src/extensions/delay-measure/model/delay-measure-model.ts
+var FLASHES = 8;
+var FLASHES_LAST_MS = (FLASHES + 1.5) * 1e3;
+var CLAPS = 5;
+var CLAPS_LAST_MS = 9e3;
+var DELAY = { least: -500, most: 1e3 };
+var CLAP_WINDOW = { least: -50, most: 300, likely: 60 };
+var FLASH_REACH = 450;
+var TOLERANCE = 8;
+function calibrated(frames, onsets) {
+  const differences = pairedDifferences(clapTimes(frames), onsets, CLAP_WINDOW);
+  const late = robust(differences, TOLERANCE);
+  if (!late || late.count < 3) return { failed: `${late?.count ?? 0} claps seen and heard: clap again.` };
+  return { late: late.value, spread: late.spread, claps: late.count };
+}
+function measured(frames, onsets, test) {
+  const late = test.camera.late;
+  const window3 = { least: late - FLASH_REACH, most: late + FLASH_REACH, likely: late };
+  const early = robust(pairedDifferences(flashTimes(frames, test.flashMs), onsets, window3), TOLERANCE);
+  if (!early || early.count < FLASHES / 2) return { failed: `${early?.count ?? 0} of ${FLASHES} flashes seen and heard: is the camera on the wall?` };
+  const soundEarly = early.value - late;
+  const delay = Math.min(Math.max(Math.round(test.delay + soundEarly), DELAY.least), DELAY.most);
+  return { soundEarly, spread: Math.hypot(early.spread, test.camera.spread), flashes: early.count, delay };
+}
+function resultLine({ soundEarly, spread, flashes }) {
+  const ms = Math.round(Math.abs(soundEarly));
+  const how = ms === 0 ? "Sound on time" : `Sound ${ms} ms ${soundEarly > 0 ? "early" : "late"}`;
+  return `${how} · ±${Math.round(spread)} ms · ${flashes} flashes`;
+}
+function cameraLine({ late, spread, claps }) {
+  return `Camera ${Math.round(late)} ms late · ±${Math.round(spread)} ms · ${claps} claps`;
+}
+function calibrationKey(camera, timing) {
+  return `laterna.delay-measure.camera:${camera}:${timing}`;
+}
+function readCalibration(kept3) {
+  try {
+    const value = kept3 ? JSON.parse(kept3) : null;
+    return value && [value.late, value.spread, value.claps].every(Number.isFinite) ? value : null;
+  } catch {
+    return null;
+  }
+}
+function outputChoices(routes) {
+  return routes.filter((route) => route.open !== false).map((route) => ({ route, label: label(route) }));
+}
+function label(route) {
+  const sink = route.decklink ?? route.syphon ?? (route.window ? `Window ${route.window.id}` : "output");
+  const shows2 = route.multiview ? "multiview" : `${route.me} ${route.feed}`;
+  return `${route.name ?? sink} · ${shows2}`;
+}
+function flashInterruption({ route, label: label3 }, mes2) {
+  const me = mes2.find(({ name }) => name === route.me);
+  const onAir = me && !route.multiview && isSeen(me) ? [me.name] : [];
+  return {
+    question: "Flash this output?",
+    effects: [`${FLASHES} white frames on ${label3}, a second apart, over all it shows.`, "A click on the PA with each."],
+    onAir,
+    confirm: "flash"
+  };
+}
+function isSeen(me) {
+  return (me.program !== null || me.dsks.some(({ onAir }) => onAir)) && !me.fadeToBlack?.on;
+}
+
+// src/extensions/delay-measure/delay-dialog.ts
+var DelayDialog = class {
+  #show;
+  #camera = new Camera();
+  #microphone = new Microphone();
+  #cameras = html2`<select class="delay-measure__select" aria-label="camera"></select>`;
+  #microphones = html2`<select class="delay-measure__select" aria-label="microphone"></select>`;
+  #outputs = html2`<select class="delay-measure__select" aria-label="output"></select>`;
+  #cameraLine = html2`<p class="delay-measure__line">Camera not calibrated.</p>`;
+  #result = html2`<p class="delay-measure__line" role="status"></p>`;
+  #calibrate = html2`<button class="dialog__button" onclick=${() => void this.#calibrated()}>Calibrate</button>`;
+  #measure = html2`<button class="dialog__button dialog__button--go" onclick=${() => void this.#measured()}>Measure</button>`;
+  #apply = html2`<button class="dialog__button dialog__button--go" hidden></button>`;
+  #dialog = null;
+  #choices = [];
+  #flashMs = 20;
+  #busy = false;
+  constructor(show2) {
+    this.#show = show2;
+  }
+  open(host) {
+    if (!window.isSecureContext || !navigator.mediaDevices) {
+      openDialog(host, elsewhere());
+      return;
+    }
+    const dialog = this.#dialog = openDialog(host, this.#page(), "delay-measure");
+    dialog.addEventListener("close", () => this.#close());
+    void this.#start();
+  }
+  #page() {
+    const label3 = (text, field) => html2`<label class="delay-measure__field"><span class="delay-measure__label">${text}</span>${field}</label>`;
+    this.#cameras.onchange = () => void this.#openCamera();
+    this.#microphones.onchange = () => void this.#microphone.open(this.#microphones.value);
+    return html2`<div>
+      <h3 class="dialog__title">Sound delay</h3>
+      <p class="delay-measure__lead">Stand where the audience is.</p>
+      ${label3("Camera", this.#cameras)}
+      <p class="delay-measure__hint">iPhone as camera (Continuity Camera): iPhone near this Mac, same Apple ID, Wi-Fi and Bluetooth on. It then shows in this list; take its microphone too.</p>
+      ${label3("Microphone", this.#microphones)}
+      ${this.#camera.video}
+      <h4 class="delay-measure__step">1 · Camera</h4>
+      ${this.#cameraLine}
+      <div class="dialog__buttons delay-measure__buttons">${this.#calibrate}</div>
+      <h4 class="delay-measure__step">2 · Flashes</h4>
+      ${label3("Output", this.#outputs)}
+      ${this.#result}
+      <div class="dialog__buttons delay-measure__buttons">${this.#apply}${this.#measure}</div>
+      <div class="dialog__buttons"><button class="dialog__button" onclick=${() => this.#dialog?.close()}>Close</button></div>
+    </div>`;
+  }
+  /** The camera and microphone allowed, their lists filled, the outputs looked up. */
+  async #start() {
+    try {
+      await this.#camera.open("");
+      await this.#microphone.open("");
+    } catch (error) {
+      this.#say(`Camera or microphone: ${error instanceof Error ? error.message : error}`);
+    }
+    fill(this.#cameras, await devices("videoinput"));
+    fill(this.#microphones, await devices("audioinput"));
+    await this.#microphone.open(this.#microphones.value).catch(() => null);
+    await this.#openCamera();
+    const outputs = await getJson("/api/outputs").catch(() => null);
+    this.#choices = outputChoices(outputs?.routes ?? []);
+    this.#flashMs = 1e3 / (outputs?.frameRate || 50);
+    this.#outputs.replaceChildren(...this.#choices.map(({ label: label3 }, i) => html2`<option value=${i}>${label3}</option>`));
+    this.#drawButtons();
+  }
+  async #openCamera() {
+    await this.#camera.open(this.#cameras.value).catch((error) => this.#say(`Camera: ${error instanceof Error ? error.message : error}`));
+    this.#drawLateness();
+  }
+  /** This camera's lateness as kept on this device. */
+  #lateness() {
+    return readCalibration(kept(this.#key()));
+  }
+  #key() {
+    return calibrationKey(this.#cameras.selectedOptions[0]?.textContent ?? "", this.#camera.timing);
+  }
+  #drawLateness() {
+    const late = this.#lateness();
+    this.#cameraLine.textContent = late ? cameraLine(late) : "Camera not calibrated.";
+    this.#drawButtons();
+  }
+  #drawButtons() {
+    const setup = this.#show.state.show.mode === "setup";
+    this.#calibrate.disabled = this.#busy;
+    this.#measure.disabled = this.#busy || !setup || !this.#lateness() || !this.#choices.length;
+    this.#measure.title = !setup ? "Setup only" : !this.#lateness() ? "Calibrate first" : "";
+  }
+  async #calibrated() {
+    this.#apply.hidden = true;
+    const recorded = await this.#record(`Clap ${CLAPS}× in front of the camera. Hands still after each.`, CLAPS_LAST_MS, () => {
+    });
+    const result = calibrated(recorded.frames, recorded.onsets);
+    if ("failed" in result) return this.#say(result.failed);
+    keep(this.#key(), JSON.stringify(result));
+    this.#say("");
+    this.#drawLateness();
+  }
+  async #measured() {
+    const [choice2, camera] = [this.#choices[Number(this.#outputs.value)], this.#lateness()];
+    if (!choice2 || !camera || !this.#dialog) return;
+    if (!await confirmInterruption(this.#dialog, flashInterruption(choice2, this.#show.state.live.mes))) return;
+    this.#apply.hidden = true;
+    const send = () => this.#show.send({ do: "delayTest", output: choice2.route });
+    const recorded = await this.#record("Flashes…", FLASHES_LAST_MS, send);
+    const delay = this.#show.state.sound.settings.delay;
+    const result = measured(recorded.frames, recorded.onsets, { camera, delay, flashMs: this.#flashMs });
+    if ("failed" in result) return this.#say(result.failed);
+    this.#say(resultLine(result));
+    this.#apply.textContent = `Set delay to ${result.delay} ms`;
+    this.#apply.hidden = result.delay === Math.round(delay);
+    this.#apply.onclick = () => {
+      this.#show.send({ do: "setSoundOutputs", outputs: { ...this.#show.state.sound.settings, delay: result.delay } });
+      this.#apply.hidden = true;
+    };
+  }
+  /** What the camera saw and the microphone heard for `ms`, saying `doing`; `begin` once both record. */
+  async #record(doing, ms, begin) {
+    this.#busy = true;
+    this.#drawButtons();
+    this.#say(doing);
+    this.#camera.record();
+    this.#microphone.record();
+    begin();
+    await new Promise((done) => setTimeout(done, ms));
+    const recorded = { frames: this.#camera.stop(), onsets: this.#microphone.stop() };
+    this.#busy = false;
+    this.#drawButtons();
+    return recorded;
+  }
+  #say(text) {
+    this.#result.textContent = text;
+  }
+  #close() {
+    this.#camera.close();
+    this.#microphone.close();
+    this.#dialog = null;
+  }
+};
+function fill(select, choices) {
+  const chosen = select.value;
+  select.replaceChildren(...choices.map(({ id, label: label3 }) => html2`<option value=${id} selected=${id === chosen}>${label3}</option>`));
+}
+function elsewhere() {
+  const close = (event) => event.target.closest("dialog")?.close();
+  return html2`<div>
+    <h3 class="dialog__title">Sound delay</h3>
+    <p class="delay-measure__lead">On the Laterna Mac only.</p>
+    <p class="delay-measure__hint">There: Laterna menu → Open UI (⌘O). A browser gives camera and microphone only to a page of its own computer.</p>
+    <div class="dialog__buttons"><button class="dialog__button" autofocus onclick=${close}>Close</button></div>
+  </div>`;
+}
+
+// src/extensions/delay-measure/delay-measure.ts
+var delayMeasure = {
+  id: "delay-measure",
+  activate({ show: show2, actions, subscriptions }) {
+    subscriptions.push(actions.register("delay-measure.open", () => new DelayDialog(show2).open(document.body)));
+  }
+};
 
 // src/extensions/grid/bank-scroller.ts
 var REST_MS = 150;
@@ -4587,14 +5121,14 @@ function apcDrawing() {
     ${SIDE_BUTTONS.map((button3, k) => sideButton(button3, k))}
     ${MODE_BUTTONS.map((button3, k) => round(button3, columnX(k), MODES_Y, "red"))}
     ${round({ part: "shift", label: "", printed: "", lit: false }, SIDE_X, MODES_Y, "green")}
-    ${label("shift", [SIDE_X + 16, MODES_Y + 4], "SHIFT")}
+    ${label2("shift", [SIDE_X + 16, MODES_Y + 4], "SHIFT")}
     ${FADER_AT.map((at, k) => fader(k, at))}
   </svg>`;
 }
 function pads() {
   const out = [];
   for (let row6 = 0; row6 < 8; row6++) {
-    out.push(label(padPart(row6, 0), [LEFT - 8, padY(row6) + PAD.h / 2 + 4], ROW_LABELS[row6], "end"));
+    out.push(label2(padPart(row6, 0), [LEFT - 8, padY(row6) + PAD.h / 2 + 4], ROW_LABELS[row6], "end"));
     for (let col = 0; col < 8; col++) out.push(pad(row6, col));
   }
   return out;
@@ -4608,7 +5142,7 @@ function sideButton(button3, k) {
   const y = padY(k) + PAD.h / 2;
   return svg2`<g>
     ${round(button3, SIDE_X, y, "green")}
-    ${label(button3.part, [SIDE_X + 16, y + (button3.label ? 0 : 3)], button3.label || "—")}
+    ${label2(button3.part, [SIDE_X + 16, y + (button3.label ? 0 : 3)], button3.label || "—")}
     <text class="device__printed" x=${SIDE_X + 16} y=${y + 10}>${button3.printed}</text>
   </g>`;
 }
@@ -4625,7 +5159,7 @@ function fader(k, at) {
     <text class="device__label device__label--middle" x=${x} y=${FADER.top + FADER.h + 18}>${k < 8 ? k + 1 : "T-BAR"}</text>
   </g>`;
 }
-function label(part, [x, y], text, anchor = "start") {
+function label2(part, [x, y], text, anchor = "start") {
   return svg2`<text class=${`device__part device__label device__label--${anchor}`} data-part=${part} x=${x} y=${y}>${text}</text>`;
 }
 
@@ -4724,9 +5258,9 @@ var EXAMPLE_LIT = {
   source: ["JOG", "CAM3"],
   timeline: ["JOG", "DIS", "SNAP"]
 };
-function labelLines(label2) {
-  const words = label2.split(" ");
-  if (words.length < 2) return [label2];
+function labelLines(label3) {
+  const words = label3.split(" ");
+  if (words.length < 2) return [label3];
   const cut = words.length === 2 ? 1 : words.length - 1;
   return [words.slice(0, cut).join(" "), words.slice(cut).join(" ")];
 }
@@ -4890,21 +5424,21 @@ function thumbnail(scene, choice2, choose) {
   </button>`;
 }
 function uploadButton(choose, onError) {
-  const label2 = html2`<span>＋ upload</span>`;
+  const label3 = html2`<span>＋ upload</span>`;
   const picked = async (event) => {
     const input = event.target;
     const file = input.files?.[0];
     if (!file) return;
-    label2.textContent = "uploading…";
+    label3.textContent = "uploading…";
     try {
       choose(await upload(file));
     } catch (error) {
       onError(`upload: ${error instanceof Error ? error.message : error}`);
     }
-    label2.textContent = "＋ upload";
+    label3.textContent = "＋ upload";
     input.value = "";
   };
-  return html2`<label class="image-choice image-choice--upload">${label2}<input type="file" accept="image/png,image/jpeg,image/webp" onchange=${picked} hidden></label>`;
+  return html2`<label class="image-choice image-choice--upload">${label3}<input type="file" accept="image/png,image/jpeg,image/webp" onchange=${picked} hidden></label>`;
 }
 async function upload(file) {
   const response = await fetch(`/api/upload?name=${encodeURIComponent(file.name)}`, { method: "POST", body: file });
@@ -4943,8 +5477,8 @@ function meCard(state, me, options) {
 function tag(look2, text) {
   return html2`<span class=${`me-card__tag me-card__tag--${look2}`}>${text}</span>`;
 }
-function onBus(state, look2, label2, bus) {
-  return html2`<span class="me-card__bus">${tag(look2, label2)}${` ${bus ? nameOf(state, bus.scene) : "black"}`}</span>`;
+function onBus(state, look2, label3, bus) {
+  return html2`<span class="me-card__bus">${tag(look2, label3)}${` ${bus ? nameOf(state, bus.scene) : "black"}`}</span>`;
 }
 function healthButton({ health: health2 }, open2) {
   const load = health2.headroom == null ? "–" : percent(1 - health2.headroom);
@@ -5039,33 +5573,6 @@ function isSoundFile(name) {
 }
 function fileName(file) {
   return file.replace(/^.*\//, "").replace(/\.[^.]+$/, "");
-}
-
-// src/hosts/dialog/dialog.ts
-function openDialog(host, content, name = "") {
-  const dialog = html2`<dialog class=${`dialog ${name}`.trim()}>${content}</dialog>`;
-  dialog.addEventListener("close", () => dialog.remove());
-  host.append(dialog);
-  dialog.showModal();
-  return dialog;
-}
-function confirmInterruption(host, { question, effects, onAir, confirm }) {
-  return new Promise((answer) => {
-    const yes = () => {
-      answer(true);
-      dialog.close();
-    };
-    const dialog = openDialog(host, html2`<div>
-      <h3 class="dialog__title">${question}</h3>
-      ${onAir.length ? html2`<p class="dialog__on-air">ON AIR NOW: ${onAir.join(", ")}</p>` : null}
-      <ul class="dialog__effects">${effects.map((effect) => html2`<li class="dialog__effect">${effect}</li>`)}</ul>
-      <div class="dialog__buttons">
-        <button class="dialog__button" autofocus onclick=${() => dialog.close()}>Cancel</button>
-        <button class="dialog__button dialog__button--go" onclick=${yes}>${confirm}</button>
-      </div>
-    </div>`);
-    dialog.addEventListener("close", () => answer(false));
-  });
 }
 
 // src/hosts/linked-folders/search.ts
@@ -5354,8 +5861,8 @@ function gainText(gain2) {
 }
 function movedTo(songs, song, to) {
   const others2 = songs.filter(({ id }) => id !== song);
-  const moved3 = songs.filter(({ id }) => id === song);
-  return [...others2.slice(0, to), ...moved3, ...others2.slice(to)];
+  const moved4 = songs.filter(({ id }) => id === song);
+  return [...others2.slice(0, to), ...moved4, ...others2.slice(to)];
 }
 function songAfter(songs, song) {
   return songs[songs.findIndex(({ id }) => id === song) + 1]?.id ?? null;
@@ -5648,9 +6155,9 @@ function toggle(name, isOn2, set) {
   return html2`<button class=${classes("segmented__button", isOn2 && "segmented__button--chosen")} aria-pressed=${String(isOn2)} onclick=${() => set(!isOn2)}>${name}</button>`;
 }
 function volumeRow(set) {
-  const label2 = html2`<b class="music-panel__percent"></b>`;
+  const label3 = html2`<b class="music-panel__percent"></b>`;
   const draw = () => {
-    label2.textContent = `${range.value} %`;
+    label3.textContent = `${range.value} %`;
     fillTrack(range);
   };
   let isHeld = false;
@@ -5665,7 +6172,7 @@ function volumeRow(set) {
     range.value = String(Math.round(volume * 100));
     draw();
   };
-  return { element: row2("volume", html2`<div class="music-panel__slider">${range}${label2}</div>`), show: show2 };
+  return { element: row2("volume", html2`<div class="music-panel__slider">${range}${label3}</div>`), show: show2 };
 }
 
 // src/extensions/music-player/music-player.ts
@@ -5769,7 +6276,7 @@ function songChoices({ songs }) {
   for (const { file, seconds: seconds2, error } of songs) {
     if (seconds2 !== null && !error && !files2.has(file)) files2.set(file, `${file} · ${minutes(seconds2)}`);
   }
-  return [...files2].map(([file, label2]) => ({ file, label: label2 }));
+  return [...files2].map(([file, label3]) => ({ file, label: label3 }));
 }
 function minutes(seconds2) {
   const whole = Math.round(seconds2);
@@ -5783,18 +6290,18 @@ function startInterruption(kind, mes2) {
       "Every scene renders at full speed, one after the other: the live picture may drop frames until it ends.",
       thumbnails ? "The pictures on the PVW buttons are replaced." : "The gains change only with Apply."
     ],
-    onAir: mes2.filter(isSeen).map(({ name }) => name),
+    onAir: mes2.filter(isSeen2).map(({ name }) => name),
     confirm: thumbnails ? "render" : "measure"
   };
 }
-function isSeen(me) {
+function isSeen2(me) {
   return (me.program !== null || me.dsks.some(({ onAir }) => onAir)) && !me.fadeToBlack?.on;
 }
 function gainRows(audio, scenes, by) {
   return audio.scenes.map(({ scene: id, reaction, unrest, byReaction, byUnrest }) => {
     const scene = scenes.find((each) => each.id === id);
-    const measured2 = by === "reaction" ? byReaction : byUnrest;
-    return { scene: id, name: scene?.look.name || scene?.name || id, reaction, unrest, old: scene?.look.audioGain ?? 1, new: measured2 === null ? null : asSet(measured2) };
+    const measured3 = by === "reaction" ? byReaction : byUnrest;
+    return { scene: id, name: scene?.look.name || scene?.name || id, reaction, unrest, old: scene?.look.audioGain ?? 1, new: measured3 === null ? null : asSet(measured3) };
   });
 }
 function asSet(gain2) {
@@ -5851,7 +6358,7 @@ var RendersView = class {
     return html2`<div>
       <div class="renders__line">
         <select class="renders__song" aria-label="song to hear" onchange=${chosen}>
-          ${songs.map(({ file, label: label2 }) => html2`<option value=${file} selected=${file === this.#song}>${label2}</option>`)}
+          ${songs.map(({ file, label: label3 }) => html2`<option value=${file} selected=${file === this.#song}>${label3}</option>`)}
         </select>
         <button class="renders__button" disabled=${isRunning2(job)} onclick=${() => void this.#start("audioGains", { job: "audioGains", song: this.#song })}>measure…</button>
       </div>
@@ -5870,7 +6377,7 @@ var RendersView = class {
     if (!audio || !job || isRunning2(job)) return [];
     const rows = gainRows(audio, state.show.scenes, this.#by);
     const changes2 = changedLooks(rows, state.show.scenes);
-    const by = (value, label2) => html2`<button class=${`renders__by${this.#by === value ? " renders__by--on" : ""}`} aria-pressed=${this.#by === value} onclick=${() => this.#choose(value)}>${label2}</button>`;
+    const by = (value, label3) => html2`<button class=${`renders__by${this.#by === value ? " renders__by--on" : ""}`} aria-pressed=${this.#by === value} onclick=${() => this.#choose(value)}>${label3}</button>`;
     return [
       html2`<div class="renders__line">
         <span class="renders__hint">${audio.song}, ${audio.seconds} s from ${minutes(audio.start)}</span>
@@ -5897,8 +6404,8 @@ var RendersView = class {
     if (this.#state) this.draw(this.#state);
   }
 };
-function row3(label2, content) {
-  return html2`<section class="renders__row"><h3 class="renders__label">${label2}</h3><div>${content}</div></section>`;
+function row3(label3, content) {
+  return html2`<section class="renders__row"><h3 class="renders__label">${label3}</h3><div>${content}</div></section>`;
 }
 function table(rows) {
   const percent2 = (value) => value.toFixed(2);
@@ -6526,7 +7033,7 @@ var MeSettings = class {
   }
   #fields(now) {
     const number2 = (name, value, placeholder = null) => html2`<input class="me-settings__input" name=${name} type="number" step="any" inputmode="decimal" placeholder=${placeholder} value=${value ?? ""}>`;
-    const field = (label2, input) => html2`<label class="me-settings__field">${label2}${input}</label>`;
+    const field = (label3, input) => html2`<label class="me-settings__field">${label3}${input}</label>`;
     const setSize = (event, [width, height]) => {
       const { elements } = event.currentTarget.form;
       elements.width.value = String(width);
@@ -7171,7 +7678,7 @@ function deckLinkMenus(model, info, { key, spec }) {
 }
 function menu(choices, chosen, choose) {
   return html2`<select class="routing__select output-card__menu" onchange=${(event) => choose(event.target.value)}>
-    ${choices.map(([value, label2]) => html2`<option value=${value} selected=${value === chosen}>${label2}</option>`)}
+    ${choices.map(([value, label3]) => html2`<option value=${value} selected=${value === chosen}>${label3}</option>`)}
   </select>`;
 }
 
@@ -7364,16 +7871,16 @@ function meCard2({ model, changes: changes2 }, me) {
   </div>`;
 }
 function multiviewCard(model, error) {
-  const label2 = { label: "MULTIVIEW", description: "every ME's program and preview", layers: null };
-  return html2`<div class="source-card source-card--multiview"><div class="source-card__feeds source-card__feeds--alone">${feedButton(model, MULTIVIEW, label2)}</div>
+  const label3 = { label: "MULTIVIEW", description: "every ME's program and preview", layers: null };
+  return html2`<div class="source-card source-card--multiview"><div class="source-card__feeds source-card__feeds--alone">${feedButton(model, MULTIVIEW, label3)}</div>
     ${error ? html2`<div class="source-card__error">cannot be drawn: ${error}</div>` : null}
   </div>`;
 }
-function feedButton(model, source, { label: label2, description, layers }) {
+function feedButton(model, source, { label: label3, description, layers }) {
   const isUsed = model.draft.routes.some((route) => route.open && sourceKey(route) === sourceKey(source));
   const isTarget = findOutput(model.draft, model.selected) !== void 0 || surfaceOfKey(model.selected) !== null && !source.multiview;
   return html2`<button class=${classes("feed", isUsed && "feed--used", isTarget && "feed--target")} data-source=${sourceKey(source)} onclick=${() => model.routeTo(source)}>
-    <div><b class="feed__label">${label2}</b><br><small class="feed__description">${description}</small></div>
+    <div><b class="feed__label">${label3}</b><br><small class="feed__description">${description}</small></div>
     ${layers ? layersPicture(layers) : MULTIVIEW_PICTURE()}
   </button>`;
 }
@@ -7471,14 +7978,14 @@ function windowButtons(model, info) {
   const source = sourceOfNewWindow(model.draft);
   const hint = `shows ${sourceName(source)} (another feed: route it)`;
   const windowed = { fullScreen: false, keepAfloat: !!source.multiview };
-  const fill = (display) => addButton(`+ Full screen: ${displayName(display, info)}`, hint, () => model.addWindow({ display, fullScreen: true, keepAfloat: false }, source));
-  return [addButton("+ Window", hint, () => model.addWindow(windowed, source)), ...freeDisplays([model.applied, model.draft], info).map(fill)];
+  const fill2 = (display) => addButton(`+ Full screen: ${displayName(display, info)}`, hint, () => model.addWindow({ display, fullScreen: true, keepAfloat: false }, source));
+  return [addButton("+ Window", hint, () => model.addWindow(windowed, source)), ...freeDisplays([model.applied, model.draft], info).map(fill2)];
 }
 function firstProgram({ mes: mes2 }) {
   return { me: mes2[0]?.name ?? "", feed: "program" };
 }
-function addButton(label2, hint, add2) {
-  return html2`<button class="board__add-button" title=${hint} onclick=${add2}>${label2}</button>`;
+function addButton(label3, hint, add2) {
+  return html2`<button class="board__add-button" title=${hint} onclick=${add2}>${label3}</button>`;
 }
 
 // src/extensions/routing/board/output-order.ts
@@ -7708,14 +8215,14 @@ var Inspector = class {
     ];
   }
 };
-function number(label2, value, set, min) {
+function number(label3, value, set, min) {
   const change = (event) => {
     const input = event.currentTarget;
     const typed = input.valueAsNumber;
     if (Number.isFinite(typed) && (min === void 0 || typed >= min)) set(typed);
     else input.value = String(value);
   };
-  return html2`<label class="inspector__number"><span class="inspector__label">${label2}</span><input class="field inspector__input" type="number" step="any" value=${value} onchange=${change}></label>`;
+  return html2`<label class="inspector__number"><span class="inspector__label">${label3}</span><input class="field inspector__input" type="number" step="any" value=${value} onchange=${change}></label>`;
 }
 function sharpness(scale2) {
   if (scale2 < 0.99) return `Enlarged to ${Math.round(100 / scale2)} %: a little soft.`;
@@ -8006,7 +8513,7 @@ var ArrangeDialog = class {
   }
   #drawHead(surface, sections) {
     const { width, height } = pictureOf(this.#model.draft, surface.id);
-    const tool = (label2, act, { isOn: isOn2 = false, title = "" } = {}) => html2`<button class=${classes("arrange-dialog__tool", isOn2 && "arrange-dialog__tool--on")} title=${title} aria-pressed=${String(isOn2)} onclick=${act}>${label2}</button>`;
+    const tool = (label3, act, { isOn: isOn2 = false, title = "" } = {}) => html2`<button class=${classes("arrange-dialog__tool", isOn2 && "arrange-dialog__tool--on")} title=${title} aria-pressed=${String(isOn2)} onclick=${act}>${label3}</button>`;
     const placeSideBySide = () => this.#model.setSections(sideBySide(sections, { width, height }));
     morphChildren(this.#head, [
       html2`<h3 class="arrange-dialog__title">${surface.name}</h3>`,
@@ -8031,9 +8538,9 @@ var ArrangeDialog = class {
 
 // src/extensions/routing/wizard/card-picture.ts
 function cardPicture({ labels: labels2, below, current, clock }) {
-  const plug = (label2, shows2, look2) => html2`<div class=${`card-picture__connector ${look2}`.trim()}><i class="card-picture__plug"></i><b class="card-picture__label">${label2}</b><span class="card-picture__shows">${shows2}</span></div>`;
+  const plug = (label3, shows2, look2) => html2`<div class=${`card-picture__connector ${look2}`.trim()}><i class="card-picture__plug"></i><b class="card-picture__label">${label3}</b><span class="card-picture__shows">${shows2}</span></div>`;
   return html2`<div class="card-picture">
-    ${labels2.map((label2, k) => plug(label2, below[k] || "", current === k ? "card-picture__connector--current" : ""))}
+    ${labels2.map((label3, k) => plug(label3, below[k] || "", current === k ? "card-picture__connector--current" : ""))}
     ${clock ? plug("clock", "", "card-picture__connector--clock") : null}
   </div>`;
 }
@@ -8065,7 +8572,7 @@ function endPage(ok, text, { close }) {
   </div>`;
 }
 function questionPage(question, answer, { cancel }) {
-  const go = (to, label2) => html2`<button class="dialog__button" onclick=${() => answer({ go: to })}>${label2}</button>`;
+  const go = (to, label3) => html2`<button class="dialog__button" onclick=${() => answer({ go: to })}>${label3}</button>`;
   return html2`<div>
     <div class="wizard__step">${question.step}</div>
     ${question.text.filter(Boolean).map((text) => html2`<p class="wizard__text">${text}</p>`)}
@@ -8133,7 +8640,7 @@ var ResultPage = class {
     const chooseFeed = (event) => this.#feed = event.target.value;
     return html2`<div class="wizard__where">The new outputs show
       <select class="routing__select" onchange=${chooseMe}>${mes2.map((me) => html2`<option value=${me.name} selected=${me === this.#me}>${me.name}</option>`)}</select>
-      <select class="routing__select" onchange=${chooseFeed}>${feeds.map(({ id, label: label2, description }) => html2`<option value=${id} selected=${id === this.#feed}>${label2}: ${description}</option>`)}</select>
+      <select class="routing__select" onchange=${chooseFeed}>${feeds.map(({ id, label: label3, description }) => html2`<option value=${id} selected=${id === this.#feed}>${label3}: ${description}</option>`)}</select>
     </div>`;
   }
 };
@@ -8508,12 +9015,12 @@ var routing = {
 
 // src/extensions/scene-strip/control-menu.ts
 function controlMenu(items, close) {
-  const entry = ({ label: label2, isOn: isOn2, act }) => {
+  const entry = ({ label: label3, isOn: isOn2, act }) => {
     const tap = () => {
       act();
       close();
     };
-    return html2`<button class=${classes("control-menu__item", isOn2 && "control-menu__item--on")} aria-pressed=${String(isOn2)} onclick=${tap}>${label2}</button>`;
+    return html2`<button class=${classes("control-menu__item", isOn2 && "control-menu__item--on")} aria-pressed=${String(isOn2)} onclick=${tap}>${label3}</button>`;
   };
   return html2`<div class="control-menu">${items.map(entry)}</div>`;
 }
@@ -8587,7 +9094,7 @@ function resolution(look2) {
   const size = {
     title: "resolution",
     hint: "a change reloads the patch",
-    choices: RESOLUTIONS.map(([div, label2]) => ({ label: label2, look: scaled2(div, scale2?.dither ?? false) })),
+    choices: RESOLUTIONS.map(([div, label3]) => ({ label: label3, look: scaled2(div, scale2?.dither ?? false) })),
     chosen: RESOLUTIONS.findIndex(([div]) => div === (scale2?.div ?? 1)),
     usual: 0
   };
@@ -8631,7 +9138,7 @@ function settingsPanel(show2, scene) {
 }
 function menu2(show2, scene, { title, hint, choices, chosen }) {
   const choose = (event) => saveLook(show2, scene, choices[event.target.selectedIndex].look);
-  const options = choices.map(({ label: label2 }, k) => html2`<option selected=${k === chosen}>${label2}</option>`);
+  const options = choices.map(({ label: label3 }, k) => html2`<option selected=${k === chosen}>${label3}</option>`);
   return html2`<label class="scene-settings__item" title=${hint ?? null}>${title}<select class="scene-settings__menu" onchange=${choose}>${options}</select></label>`;
 }
 function rowButtons(show2, me, scene) {
@@ -8974,10 +9481,10 @@ function toggleFullScreen(state) {
   return { command, interruption };
 }
 function asked(me, question, effect, confirm) {
-  if (!isSeen2(me)) return null;
+  if (!isSeen3(me)) return null;
   return { question, effects: [effect], onAir: [me.name], confirm };
 }
-function isSeen2(me) {
+function isSeen3(me) {
   return (me.program !== null || me.dsks.some(({ onAir }) => onAir)) && !me.fadeToBlack?.on;
 }
 
@@ -9027,7 +9534,7 @@ function windowButtons2({ show: show2, window: window3, actions, subscriptions }
     { label: "full screen", key: "f", action: "show-menu.fullscreen", setup: true, act: () => void change(toggleFullScreen) },
     { label: "rescan", key: "s", action: "show-menu.rescan", setup: false, act: () => show2.send({ do: "rescan" }) }
   ];
-  const buttons2 = things.map(({ label: label2, action }) => html2`<button class="menu-pair__button" onclick=${() => actions.run(action)}>${label2}</button>`);
+  const buttons2 = things.map(({ label: label3, action }) => html2`<button class="menu-pair__button" onclick=${() => actions.run(action)}>${label3}</button>`);
   const draw = () => {
     const locked = show2.state.show.mode !== "setup";
     things.forEach(({ setup }, k) => buttons2[k].disabled = setup && locked);
@@ -9195,7 +9702,7 @@ var ShowSetupView = class {
     </div>`);
   }
   #shows({ shows: shows2 }) {
-    const button3 = (label2, act) => html2`<button class="show-setup__button" disabled=${this.#model.isBusy} onclick=${act}>${label2}</button>`;
+    const button3 = (label3, act) => html2`<button class="show-setup__button" disabled=${this.#model.isBusy} onclick=${act}>${label3}</button>`;
     const line = ({ name, folder }) => html2`<div class="show-setup__line" id=${`show-${folder}`}>
       <div><b>${name}</b><div class="show-setup__path">${folder}</div></div>${button3("open…", () => void this.#open(folder))}
     </div>`;
@@ -9218,8 +9725,8 @@ var ShowSetupView = class {
     if (await this.#model.open(found2)) this.#leaving();
   }
 };
-function row4(label2, content) {
-  return html2`<section class="show-setup__row"><h3 class="show-setup__label">${label2}</h3><div>${content}</div></section>`;
+function row4(label3, content) {
+  return html2`<section class="show-setup__row"><h3 class="show-setup__label">${label3}</h3><div>${content}</div></section>`;
 }
 function files({ folder, configFile, stateFile, logFile }) {
   const list3 = [
@@ -9592,13 +10099,13 @@ function withoutOutput(settings3, id) {
 function withOutput(settings3, id, change) {
   return { ...settings3, outputs: settings3.outputs.map((output) => output.id === id ? { ...output, ...change } : output) };
 }
-function deviceChoices({ devices }, device) {
-  const there = devices.map(({ name, channels }) => ({ value: name, label: `${name} (${channels} channels)` }));
-  const isKnown = device === "" || devices.some(({ name }) => name === device);
+function deviceChoices({ devices: devices2 }, device) {
+  const there = devices2.map(({ name, channels }) => ({ value: name, label: `${name} (${channels} channels)` }));
+  const isKnown = device === "" || devices2.some(({ name }) => name === device);
   return [{ value: "", label: "the system's output" }, ...there, ...isKnown ? [] : [{ value: device, label: `${device} (not there)` }]];
 }
-function channelChoices({ devices }, { device, channel }) {
-  const there = devices.find(({ name }) => name === device)?.channels ?? USUAL_CHANNELS;
+function channelChoices({ devices: devices2 }, { device, channel }) {
+  const there = devices2.find(({ name }) => name === device)?.channels ?? USUAL_CHANNELS;
   const channels = Array.from({ length: there }, (_, k) => k + 1);
   return channel > there ? [...channels, channel] : channels;
 }
@@ -9620,7 +10127,7 @@ var SoundOutputsView = class {
   }
   draw({ settings: settings3, now }) {
     this.#settings = settings3;
-    const button3 = (label2, act) => html2`<button class="sound-outputs__button" onclick=${act}>${label2}</button>`;
+    const button3 = (label3, act) => html2`<button class="sound-outputs__button" onclick=${act}>${label3}</button>`;
     morphChildren(this.#content, [
       ...settings3.outputs.map((output) => this.#line(output, now)),
       html2`<div class="sound-outputs__actions">${button3("+ output", () => this.#act.change(withNewOutput(this.#settings)))}${button3("find devices", () => this.#act.findDevices())}</div>`,
@@ -9637,10 +10144,10 @@ var SoundOutputsView = class {
     return html2`<div class="sound-outputs__line" id=${`sound-output-${id}`}>
       ${nameField(name, `Output ${id}`, (typed) => set({ name: typed || `Output ${id}` }))}
       <select class="sound-outputs__select" aria-label=${`role of ${name}`} title="what it carries" onchange=${(event) => set({ role: chosen(event) })}>
-        ${ROLES.map(({ value, label: label2 }) => html2`<option value=${value} selected=${value === role}>${label2}</option>`)}
+        ${ROLES.map(({ value, label: label3 }) => html2`<option value=${value} selected=${value === role}>${label3}</option>`)}
       </select>
       <select class="sound-outputs__select" aria-label=${`device of ${name}`} onchange=${(event) => set({ device: chosen(event) })}>
-        ${deviceChoices(now, device).map(({ value, label: label2 }) => html2`<option value=${value} selected=${value === device}>${label2}</option>`)}
+        ${deviceChoices(now, device).map(({ value, label: label3 }) => html2`<option value=${value} selected=${value === device}>${label3}</option>`)}
       </select>
       <select class="sound-outputs__select" aria-label=${`channel of ${name}`} onchange=${(event) => set({ channel: Number(chosen(event)) })}>
         ${channelChoices(now, output).map((each) => html2`<option value=${each} selected=${each === channel}>channel ${each}</option>`)}
@@ -9655,18 +10162,20 @@ var SoundOutputsView = class {
       const typed = parseFloat(event.target.value);
       if (Number.isFinite(typed)) this.#act.change({ ...this.#settings, delay: typed });
     };
-    return html2`<label class="sound-outputs__delay">Delay <input class="field sound-outputs__number" type="number" step="5" min="-500" max="1000" value=${delay} title="the sound later, when the wall shows the picture late (below 0: earlier)" onchange=${changed}> ms</label>`;
+    return html2`<div class="sound-outputs__delay"><label class="sound-outputs__delay-field">Delay <input class="field sound-outputs__number" type="number" step="5" min="-500" max="1000" value=${delay} title="the sound later, when the wall shows the picture late (below 0: earlier)" onchange=${changed}> ms</label><button class="sound-outputs__button" title="with camera and microphone" onclick=${() => this.#act.measureDelay()}>measure</button></div>`;
   }
 };
 
 // src/extensions/sound-outputs/sound-outputs.ts
 var soundOutputs = {
   id: "sound-outputs",
-  activate({ show: show2, window: window3, subscriptions }) {
+  activate({ show: show2, window: window3, actions, subscriptions }) {
     const view = new SoundOutputsView({
       change: (settings3) => show2.change(SETTINGS, settings3, { do: "setSoundOutputs", outputs: settings3 }),
       test: (output) => show2.send({ do: "testSound", output }),
-      findDevices: () => show2.send({ do: "findSoundDevices" })
+      findDevices: () => show2.send({ do: "findSoundDevices" }),
+      // (the extension that measures it, if it is there)
+      measureDelay: () => actions.has(MEASURE) && actions.run(MEASURE)
     });
     const draw = () => {
       if (window3.screen === SHOW) view.draw(show2.state.sound);
@@ -9679,6 +10188,7 @@ var soundOutputs = {
     draw();
   }
 };
+var MEASURE = "delay-measure.open";
 var SETTINGS = {
   key: "soundOutputs",
   of: (state) => state.sound.settings,
@@ -9833,9 +10343,9 @@ function split(timeline2, id, time) {
 function startingAt(clip, start) {
   const by = start - clip.start;
   if (by > 0 && clip.dissolve !== void 0) return startingAt(withoutDissolve(clip), start);
-  const moved3 = Object.entries(clip.keyframes ?? {}).map(([name, keyframes]) => [name, keyframes.map((keyframe) => ({ ...keyframe, at: keyframe.at - by }))]);
+  const moved4 = Object.entries(clip.keyframes ?? {}).map(([name, keyframes]) => [name, keyframes.map((keyframe) => ({ ...keyframe, at: keyframe.at - by }))]);
   const length = clip.length - by;
-  return { ...clip, start, length, fade: by > 0 ? 0 : clip.fade, fadeOut: Math.min(clip.fadeOut, length), keyframes: Object.fromEntries(moved3) };
+  return { ...clip, start, length, fade: by > 0 ? 0 : clip.fade, fadeOut: Math.min(clip.fadeOut, length), keyframes: Object.fromEntries(moved4) };
 }
 function endingAt(clip, end) {
   const length = end - clip.start;
@@ -9894,7 +10404,7 @@ function fitted(timeline2, target, id) {
   if (edit) return withDissolve(timeline2, edit, dissolveOf(edit.clip));
   return withTrack(timeline2, target, (clips) => clips.map((clip) => clip.id === id ? withoutDissolve2(clip) : clip));
 }
-function measured(timeline2, edit, length, measure) {
+function measured2(timeline2, edit, length, measure) {
   const step = stepAt(timeline2, edit, measure);
   return Math.max(step, Math.round(length / step) * step);
 }
@@ -10138,10 +10648,10 @@ function withoutKeyframe(clip, name, at) {
   return left.length ? next : { ...next, values: { ...next.values, [name]: there.value } };
 }
 function movingKeyframe(clip, name, { from: from2, at, value }) {
-  const moved3 = keyframeAt(clip, name, from2);
-  if (!moved3) return clip;
-  const left = others(clip, name, moved3).filter((keyframe) => Math.abs(keyframe.at - at) >= NEAR2);
-  return withKeyframes(clip, name, [...left, { ...moved3, at, value: value ?? moved3.value }]);
+  const moved4 = keyframeAt(clip, name, from2);
+  if (!moved4) return clip;
+  const left = others(clip, name, moved4).filter((keyframe) => Math.abs(keyframe.at - at) >= NEAR2);
+  return withKeyframes(clip, name, [...left, { ...moved4, at, value: value ?? moved4.value }]);
 }
 function withEase(clip, name, at, ease) {
   const there = keyframeAt(clip, name, at);
@@ -10296,10 +10806,10 @@ var slide = (timeline2, id, by) => onTrack(timeline2, id, (clips, k) => {
   const right = neighbour(after, (other) => other.start - endOf(clip) <= ROUNDING);
   const earliest = !before ? 0 : left.touches ? before.start + SHORTEST : endOf(before);
   const latest = !after ? Infinity : (right.touches ? endOf(after) - SHORTEST : after.start) - clip.length;
-  const moved3 = { ...clip, start: Math.min(latest, Math.max(earliest, clip.start + by)) };
-  const gives = left.touches ? [endingAt(before, moved3.start)] : left.list;
-  const follows2 = right.touches ? [startingAt(after, endOf(moved3))] : right.list;
-  return [...clips.slice(0, Math.max(0, k - 1)), ...gives, moved3, ...follows2, ...clips.slice(k + 2)];
+  const moved4 = { ...clip, start: Math.min(latest, Math.max(earliest, clip.start + by)) };
+  const gives = left.touches ? [endingAt(before, moved4.start)] : left.list;
+  const follows2 = right.touches ? [startingAt(after, endOf(moved4))] : right.list;
+  return [...clips.slice(0, Math.max(0, k - 1)), ...gives, moved4, ...follows2, ...clips.slice(k + 2)];
 });
 function neighbour(clip, touches) {
   return clip ? { touches: touches(clip), list: [clip] } : { touches: false, list: [] };
@@ -10336,7 +10846,7 @@ function cutNear(timeline2, target, time) {
 
 // src/extensions/timeline/model/tracks/moves.ts
 var SAME_MOMENT = 1e-6;
-function moved(timeline2, id, places) {
+function moved2(timeline2, id, places) {
   const found2 = findClip(timeline2, id);
   if (!found2 || !places) return timeline2;
   const { clip, target } = found2;
@@ -10355,7 +10865,7 @@ function splitAt(timeline2, target, time, near) {
   const k = clips.findIndex((clip, j) => j > 0 && Math.abs(clip.start - time) <= near && isSplit(clips[j - 1], clip));
   return k < 0 ? null : { first: clips[k - 1], second: clips[k] };
 }
-function joined(timeline2, { first, second }) {
+function joined2(timeline2, { first, second }) {
   const found2 = findClip(timeline2, first.id);
   if (!found2) return timeline2;
   const one = { ...first, length: endOf(second) - first.start, fadeOut: second.fadeOut };
@@ -10874,10 +11384,10 @@ function draggedClip(before, grip, to, magnet) {
   if (!found2) return { timeline: before, line: null };
   const time = to.time - grip.offset;
   const target = grip.part === "body" ? to.target ?? found2.target : found2.target;
-  const { clip, line } = moved2(found2.clip, { part: grip.part, time, edges: edgesBesides(before, { clip: grip.clip }), magnet });
+  const { clip, line } = moved3(found2.clip, { part: grip.part, time, edges: edgesBesides(before, { clip: grip.clip }), magnet });
   return { timeline: withClip(before, target, clip), line };
 }
-function moved2(clip, { part, time, edges, magnet }) {
+function moved3(clip, { part, time, edges, magnet }) {
   if (part === "fade") return { clip: { ...clip, fade: Math.min(clip.length - clip.fadeOut, Math.max(0, time - clip.start)) }, line: null };
   if (part === "fadeOut") return { clip: { ...clip, fadeOut: Math.min(clip.length - clip.fade, Math.max(0, endOf(clip) - time)) }, line: null };
   if (part === "body") {
@@ -11185,7 +11695,7 @@ var Transitions = class {
     const usual = this.#usual;
     if (!usual) return defaultDissolve(timeline2, edit, measure);
     const beat2 = measure.snaps && usual.beats ? beatSecondsAt(timeline2, edit.clip.start) : null;
-    return measured(timeline2, edit, beat2 && usual.beats ? usual.beats * beat2 : usual.seconds, measure);
+    return measured2(timeline2, edit, beat2 && usual.beats ? usual.beats * beat2 : usual.seconds, measure);
   }
   /** A hard cut instead of the dissolve. */
   cut() {
@@ -11212,12 +11722,12 @@ var Transitions = class {
   longer(timeline2, edit, by) {
     return withEdit2(timeline2, edit, (fresh) => {
       const measure = this.measureOf(fresh);
-      return withDissolve(timeline2, fresh, measured(timeline2, fresh, dissolveOf(fresh.clip) + by * stepAt(timeline2, fresh, measure), measure));
+      return withDissolve(timeline2, fresh, measured2(timeline2, fresh, dissolveOf(fresh.clip) + by * stepAt(timeline2, fresh, measure), measure));
     });
   }
   /** The dissolve on `edit` `length` seconds long (as long as its clips allow), from where it was dragged. */
   dragged(timeline2, edit, length) {
-    return withEdit2(timeline2, edit, (fresh) => withDissolve(timeline2, fresh, measured(timeline2, fresh, length, this.measureOf(fresh))));
+    return withEdit2(timeline2, edit, (fresh) => withDissolve(timeline2, fresh, measured2(timeline2, fresh, length, this.measureOf(fresh))));
   }
   /** The edit gets the dissolve `lengthOf` gives it, and is selected when it has one. */
   #set(lengthOf) {
@@ -11524,7 +12034,7 @@ var WheelEdits = class {
   }
   #edited(before, edit, clip, units) {
     if (edit === "transitionDuration") return this.#longer(before, clip, units.steps);
-    if (edit === "move") return moved(before, clip, Math.trunc(units.steps / STEPS_PER_PLACE));
+    if (edit === "move") return moved2(before, clip, Math.trunc(units.steps / STEPS_PER_PLACE));
     const found2 = findClip(before, clip)?.clip;
     return found2 ? TRIMS[edit](before, clip, seconds(before, edit, found2, units)) : before;
   }
@@ -11723,7 +12233,7 @@ var Editor = class {
     const near = 1 / this.frameRate;
     const splits = this.targets.flatMap((target) => splitAt(timeline2, target, this.playhead, near) ?? []);
     const at = this.playhead;
-    if (splits.length) this.session.change((now) => splits.reduce(joined, now));
+    if (splits.length) this.session.change((now) => splits.reduce(joined2, now));
     else this.session.change((now) => this.targets.flatMap((target) => clipAt(now, target, at) ?? []).reduce((next, clip) => split(next, clip.id, at), now));
     this.noteEdit(at);
   }
@@ -11953,8 +12463,8 @@ function keyframeNav(editor, target, param) {
   };
   return { element: html2`<div class="keyframe-nav">${before}${here}${next}${reset}</div>`, sync };
 }
-function navButton(hint, label2, act) {
-  return html2`<button class="keyframe-nav__button" title=${hint} aria-label=${label2} onclick=${act}></button>`;
+function navButton(hint, label3, act) {
+  return html2`<button class="keyframe-nav__button" title=${hint} aria-label=${label3} onclick=${act}></button>`;
 }
 function setOrRemove(editor, target, param) {
   const { timeline: timeline2 } = editor.session;
@@ -12270,7 +12780,7 @@ var SongStrip = class {
     this.#editor.session.change((now) => withChangedSong(now, song.id, (before) => ({ ...before, grid: change(before.grid) })));
   }
   /** A field whose number counts when it is left, or with Enter. */
-  #number(value, digits, { label: label2, save }) {
+  #number(value, digits, { label: label3, save }) {
     const changed = (event) => {
       const input = event.target;
       const typed = parseFloat(input.value.replace(",", "."));
@@ -12280,14 +12790,14 @@ var SongStrip = class {
     const leaveOnEnter = (event) => {
       if (event.key === "Enter") event.target.blur();
     };
-    return html2`<input class="field song-strip__number" inputmode="decimal" aria-label=${label2} value=${value.toFixed(digits)} onchange=${changed} onkeydown=${leaveOnEnter}>`;
+    return html2`<input class="field song-strip__number" inputmode="decimal" aria-label=${label3} value=${value.toFixed(digits)} onchange=${changed} onkeydown=${leaveOnEnter}>`;
   }
 };
-function row5(label2, content) {
-  return html2`<div class="song-strip__row"><span class="song-strip__label">${label2}</span><div class="song-strip__content">${content}</div></div>`;
+function row5(label3, content) {
+  return html2`<div class="song-strip__row"><span class="song-strip__label">${label3}</span><div class="song-strip__content">${content}</div></div>`;
 }
-function button(label2, hint, act) {
-  return html2`<button class="song-strip__button" title=${hint} onclick=${act}>${label2}</button>`;
+function button(label3, hint, act) {
+  return html2`<button class="song-strip__button" title=${hint} onclick=${act}>${label3}</button>`;
 }
 
 // src/extensions/timeline/songs/drop-files.ts
@@ -12662,13 +13172,13 @@ function emptyLane() {
 // src/extensions/timeline/tracks/clip-box.ts
 function clipBox(state, clip, { isSelected, isLocked, px: px2 }) {
   const scene = sceneById(state, clip.scene);
-  const label2 = labelOf2(state, clip);
+  const label3 = labelOf2(state, clip);
   const look2 = classes("clip", isSelected && "clip--selected", !scene && "clip--missing", isLocked && "clip--locked");
   const picture2 = scene?.thumbnail ? { backgroundImage: `url("${scene.thumbnail}")` } : {};
-  return html2`<div class=${look2} data-clip=${clip.id} title=${scene ? label2 : `${clip.scene}: not in the show`} style=${{ left: px2(clip.start), width: px2(clip.length), ...picture2 }}>
+  return html2`<div class=${look2} data-clip=${clip.id} title=${scene ? label3 : `${clip.scene}: not in the show`} style=${{ left: px2(clip.start), width: px2(clip.length), ...picture2 }}>
     ${clip.fade > 0 ? html2`<i class="clip__fade" style=${{ width: px2(clip.fade) }}></i>` : null}
     ${clip.fadeOut > 0 ? html2`<i class="clip__fade clip__fade--out" style=${{ width: px2(clip.fadeOut) }}></i>` : null}
-    <b class="clip__name">${label2}</b>
+    <b class="clip__name">${label3}</b>
     ${keyframeMoments(clip).map((at) => html2`<i class="clip__keyframe" style=${{ left: px2(at) }}></i>`)}
     <i class="clip__edge clip__edge--start" data-part="start"></i><i class="clip__edge clip__edge--end" data-part="end"></i>
     ${clip.dissolve ? null : html2`<i class="clip__fade-handle" data-part="fade" style=${{ left: px2(clip.fade) }}></i>`}
@@ -12791,8 +13301,8 @@ function draggedSong(before, grip, time, magnet) {
   const song = findSong(before, grip.song);
   if (!song) return { timeline: before, line: null };
   const own = { ...magnet, beat: void 0 };
-  const { song: moved3, line } = dragged2(song, grip, { time: time - grip.offset, edges: edgesBesides(before, { song: song.id }), magnet: own });
-  return { timeline: withSong(before, moved3), line };
+  const { song: moved4, line } = dragged2(song, grip, { time: time - grip.offset, edges: edgesBesides(before, { song: song.id }), magnet: own });
+  return { timeline: withSong(before, moved4), line };
 }
 function dragged2(song, { part, fileSeconds }, { time, edges, magnet }) {
   if (part === "body") {
@@ -13202,8 +13712,8 @@ var TracksView = class {
   #songsHead() {
     const { view } = this.#editor;
     const { locksSongs } = view.now;
-    const label2 = locksSongs ? "Unlock songs" : "Lock songs";
-    const lock = html2`<button class=${classes("tracks__lock", locksSongs && "tracks__lock--on")} title=${label2} aria-label=${label2} onclick=${() => view.lockSongs(!locksSongs)}>${padlock(locksSongs)}</button>`;
+    const label3 = locksSongs ? "Unlock songs" : "Lock songs";
+    const lock = html2`<button class=${classes("tracks__lock", locksSongs && "tracks__lock--on")} title=${label3} aria-label=${label3} onclick=${() => view.lockSongs(!locksSongs)}>${padlock(locksSongs)}</button>`;
     return html2`<div class="tracks__head tracks__head--songs"><span class="tracks__name">Songs</span>${lock}</div>`;
   }
   #songsLane() {
@@ -13388,7 +13898,7 @@ var Toolbar = class {
   constructor(editor, zoom) {
     this.#editor = editor;
     const made = this.#buttons = buttons(editor, zoom);
-    this.#eases = new Map(EASES.map(([ease, label2, hint]) => [ease, button2(label2, hint, () => editor.ease(ease))]));
+    this.#eases = new Map(EASES.map(([ease, label3, hint]) => [ease, button2(label3, hint, () => editor.ease(ease))]));
     this.#easeGroup = html2`<div class="timeline-bar__eases">${[...this.#eases.values()]}</div>`;
     this.element = html2`<div class="timeline-bar">
       ${this.#transport}${this.#marks}
@@ -13465,8 +13975,8 @@ function cameraButtons(editor) {
   key.dataset.edits = remove.dataset.edits = "true";
   return html2`<div class="timeline-bar__camera">${button2("◆◀", "Camera key before ([)", () => keys4.go(-1))}${key}${button2("▶◆", "Next camera key (])", () => keys4.go(1))}${remove}</div>`;
 }
-function button2(label2, hint, act) {
-  return html2`<button class="timeline-bar__button" title=${hint} onclick=${act}>${label2}</button>`;
+function button2(label3, hint, act) {
+  return html2`<button class="timeline-bar__button" title=${hint} onclick=${act}>${label3}</button>`;
 }
 
 // src/extensions/timeline/screen/values-panel.ts
@@ -13783,6 +14293,7 @@ var extensions = [
   showSetup,
   renders,
   soundOutputs,
+  delayMeasure,
   setupMode
 ];
 

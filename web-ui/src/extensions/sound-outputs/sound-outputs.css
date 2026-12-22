@@ -78,6 +78,12 @@
   gap: 8px;
 }
 
+.sound-outputs__delay-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .sound-outputs__number {
   width: 92px;
   height: 44px;

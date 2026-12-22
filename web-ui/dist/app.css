@@ -1211,6 +1211,112 @@ input[type=range]::-moz-range-thumb {
   pointer-events: none;
 }
 
+/* src/hosts/dialog/dialog.css */
+.dialog {
+  border-radius: var(--corner);
+  background: var(--panel);
+  color: var(--fg);
+  border: 1px solid var(--line);
+  max-width: 560px;
+  width: calc(100% - 32px);
+  padding: 18px;
+}
+.dialog::backdrop {
+  background: rgba(0, 0, 0, .6);
+}
+.dialog__title {
+  margin: 0 0 8px;
+}
+.dialog__on-air {
+  margin: 8px 0;
+  padding: 8px 10px;
+  background: var(--red);
+  color: #fff;
+  font-weight: 700;
+}
+.dialog__effects {
+  padding-left: 18px;
+  margin: 8px 0;
+}
+.dialog__effect {
+  margin: 4px 0;
+}
+.dialog__error {
+  color: #ff6b63;
+  font-size: 13px;
+}
+.dialog__buttons {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  margin-top: 12px;
+}
+.dialog__button {
+  padding: 10px 16px;
+}
+.dialog__button--go {
+  background: var(--light);
+  color: #000;
+  font-weight: 700;
+}
+
+/* src/extensions/delay-measure/delay-measure.css */
+.delay-measure {
+  max-width: 640px;
+}
+.delay-measure__lead {
+  margin: 4px 0 12px;
+  font-weight: 700;
+}
+.delay-measure__hint {
+  margin: 4px 0 12px;
+  color: var(--dim);
+  font-size: 13px;
+}
+.delay-measure__field {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0;
+}
+.delay-measure__label {
+  color: var(--dim);
+}
+.delay-measure__select {
+  width: 100%;
+  height: 44px;
+  padding: 0 8px;
+  border: 0;
+  background: var(--btn);
+  box-shadow: var(--raised);
+  color: inherit;
+}
+.delay-measure__video {
+  display: block;
+  width: 100%;
+  max-height: 240px;
+  margin: 8px 0;
+  background: #000;
+  object-fit: contain;
+}
+.delay-measure__step {
+  margin: 16px 0 4px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.delay-measure__line {
+  min-height: 1.4em;
+  margin: 8px 0;
+  font-variant-numeric: tabular-nums;
+}
+.delay-measure__buttons {
+  margin-top: 4px;
+}
+.delay-measure__buttons .dialog__button:disabled {
+  opacity: .4;
+}
+
 /* src/extensions/grid/scene-button.css */
 .scene-button {
   position: relative;
@@ -2077,55 +2183,6 @@ input[type=range]::-moz-range-thumb {
   background: var(--here);
   color: #fff;
   box-shadow: var(--tab);
-}
-
-/* src/hosts/dialog/dialog.css */
-.dialog {
-  border-radius: var(--corner);
-  background: var(--panel);
-  color: var(--fg);
-  border: 1px solid var(--line);
-  max-width: 560px;
-  width: calc(100% - 32px);
-  padding: 18px;
-}
-.dialog::backdrop {
-  background: rgba(0, 0, 0, .6);
-}
-.dialog__title {
-  margin: 0 0 8px;
-}
-.dialog__on-air {
-  margin: 8px 0;
-  padding: 8px 10px;
-  background: var(--red);
-  color: #fff;
-  font-weight: 700;
-}
-.dialog__effects {
-  padding-left: 18px;
-  margin: 8px 0;
-}
-.dialog__effect {
-  margin: 4px 0;
-}
-.dialog__error {
-  color: #ff6b63;
-  font-size: 13px;
-}
-.dialog__buttons {
-  display: flex;
-  gap: 8px;
-  justify-content: flex-end;
-  margin-top: 12px;
-}
-.dialog__button {
-  padding: 10px 16px;
-}
-.dialog__button--go {
-  background: var(--light);
-  color: #000;
-  font-weight: 700;
 }
 
 /* src/hosts/linked-folders/linked-folders.css */
@@ -4187,6 +4244,11 @@ input.trim__slider::-moz-range-thumb {
 .sound-outputs__delay {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.sound-outputs__delay-field {
+  display: flex;
   align-items: center;
   gap: 8px;
 }
