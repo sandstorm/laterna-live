@@ -9432,7 +9432,7 @@ var SpeedEditorDesk = class {
     const isMine = this.#show.state.live.speedEditor.page === this.#page;
     const isOpen = !!facts4?.isOpen;
     if (!(isOpen || isMine && !take)) return;
-    const keys4 = isMine || take ? lights(this.#deck, facts4) : [];
+    const keys4 = isOpen ? lights(this.#deck, facts4) : [];
     const said = JSON.stringify(keys4);
     if (!take && said === this.#lit) return;
     this.#lit = said;

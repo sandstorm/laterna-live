@@ -151,7 +151,7 @@ class SpeedEditorDesk {
     const isOpen = !!facts?.isOpen;
     // (a page that closed its timeline darkens the keys once; one that never had it says nothing)
     if (!(isOpen || (isMine && !take))) return;
-    const keys = isMine || take ? lights(this.#deck, facts) : [];
+    const keys = isOpen ? lights(this.#deck, facts) : [];
     const said = JSON.stringify(keys);
     if (!take && said === this.#lit) return;
     this.#lit = said;
