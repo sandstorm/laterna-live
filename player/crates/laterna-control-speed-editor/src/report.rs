@@ -2,14 +2,17 @@
 //! how the wheel counts). The numbers are those found by Sylvain Munaut (bmd.py of <https://github.com/smunaut/blackmagic-misc>).
 
 use laterna_core::api::speed_editor::SpeedEditorKey::{self, *};
+use laterna_core::api::speed_editor::SpeedEditorWheel;
 
 /// A report from the device.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Report {
     /// the keys held down now (at most six); sent whenever they change
     Keys(Vec<SpeedEditorKey>),
-    /// the wheel: in the relative mode (the one set here) the steps since the last report, clockwise positive
+    /// the wheel in the relative mode: the steps since the last report, clockwise positive
     Jog(i32),
+    /// the wheel in the absolute mode: where it stands from where it stood when the mode was set (`QUARTER_TURN` a quarter turn)
+    Shuttle(i32),
     /// its battery: charging, 0..100 %
     Battery { charging: bool, level: u8 },
 }
@@ -18,7 +21,10 @@ pub enum Report {
 pub fn parse(bytes: &[u8]) -> Option<Report> {
     match bytes {
         [4, keys @ ..] if keys.len() >= 12 => Some(Report::Keys(keys[..12].chunks(2).filter_map(|code| key(u16::from_le_bytes([code[0], code[1]]))).collect())),
-        [3, _mode, a, b, c, d, ..] => Some(Report::Jog(i32::from_le_bytes([*a, *b, *c, *d]))),
+        [3, mode, a, b, c, d, ..] => {
+            let value = i32::from_le_bytes([*a, *b, *c, *d]);
+            Some(if *mode == ABSOLUTE || *mode == 1 { Report::Shuttle(value) } else { Report::Jog(value) })
+        }
         [7, charging, level, ..] => Some(Report::Battery { charging: *charging != 0, level: *level }),
         _ => None,
     }
@@ -89,9 +95,18 @@ pub fn lights(keys: &[SpeedEditorKey]) -> [Vec<u8>; 2] {
     [leds, vec![4, bits(&JOG_LIGHTS) as u8]]
 }
 
-/// The wheel reports steps since its last report (mode 0), not where it is.
-pub fn relative_jog() -> Vec<u8> {
-    vec![3, 0, 0, 0, 0, 0, 255]
+/// The wheel's modes in report 3 (bmd.py's `SpeedEditorJogMode`): steps since the last report; where it stands from where it stood
+/// when the mode was set, with a small dead band around that (mode 1 has none).
+const RELATIVE: u8 = 0;
+const ABSOLUTE: u8 = 3;
+
+/// The report that makes the wheel report as `wheel` says; the absolute mode starts at 0 where the wheel stands.
+pub fn wheel_mode(wheel: SpeedEditorWheel) -> Vec<u8> {
+    let mode = match wheel {
+        SpeedEditorWheel::Relative => RELATIVE,
+        SpeedEditorWheel::Absolute => ABSOLUTE,
+    };
+    vec![3, mode, 0, 0, 0, 0, 255]
 }
 
 #[cfg(test)]
@@ -111,6 +126,8 @@ mod tests {
     fn reads_the_wheel() {
         assert_eq!(parse(&[3, 0, 0x2c, 0x01, 0, 0, 0]), Some(Report::Jog(300)));
         assert_eq!(parse(&[3, 0, 0xfe, 0xff, 0xff, 0xff, 0]), Some(Report::Jog(-2)));
+        assert_eq!(parse(&[3, 3, 0x00, 0xf0, 0xff, 0xff, 0]), Some(Report::Shuttle(-4096)), "absolute: where it stands");
+        assert_eq!(wheel_mode(SpeedEditorWheel::Absolute), [3, 3, 0, 0, 0, 0, 255]);
         assert_eq!(parse(&[7, 1, 80]), Some(Report::Battery { charging: true, level: 80 }));
         assert_eq!(parse(&[9, 1]), None);
     }

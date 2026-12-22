@@ -12,7 +12,9 @@ computer has answered its challenge (a login over feature report 6, which holds 
 
 ```
 keys held (report 4):  [0x04, 0x0f,0x00, 0x09,0x00, 0,0, 0,0, 0,0, 0,0]   CUT and TRIM IN held (six LE16 key codes, 0: none)
-the wheel (report 3):  [0x03, 0x00, 0x68,0x01,0x00,0x00, 0x00]            mode 0 (relative), 360 steps on (LE32, signed)
+the wheel (report 3):  [0x03, 0x00, 0x68,0x01,0x00,0x00, 0x00]            mode 0 (relative): one step on (360 units, LE32, signed)
+                       [0x03, 0x03, 0x00,0x08,0x00,0x00, 0x00]            mode 3 (absolute): 2048 from where it stood, 45°
+the wheel's mode (report 3, sent): [0x03, mode, 0,0,0,0, 0xff]            0: steps, 3: where it stands (from 0 there now)
 lights (report 2, sent):     [0x02, bits LE32]                            CUT, DIS, SNAP, CAM 1–9, …
 wheel lights (report 4, sent): [0x04, bits]                               JOG, SHTL, SCRL
 ```
@@ -34,10 +36,12 @@ assert_eq!(report::lights(&[Cut, Shuttle])[1], [4, 0b10]);
   USB / Bluetooth HID ──► device.rs (login, read) ──► report.rs: Report ──► SpeedEditorInput (held, presses counted, wheel summed)
                                                                     └─► InternalCommand::SpeedEditor (when it changed)
   every 15 ms:  Snapshot::speed_editor.lights (the page's) ──► report.rs: lights ──► device.rs (when they changed)
+                Snapshot::speed_editor.wheel ──► report.rs: wheel_mode ──► device.rs (when it changed; SHTL: absolute)
 ```
 
-What goes to the show is a state, not events: how often each key went down and the wheel's steps summed up. A page that misses a
-snapshot still counts every press. The page with the Timelines screen says which keys light (`ShowCommand::SpeedEditorLights`,
+What goes to the show is a state, not events: how often each key went down, the keys held, the wheel's steps summed up, and in
+the absolute mode where the wheel stands (`shuttle`, ±4096 a quarter turn). A page that misses a
+snapshot still counts every press. The page with the Timelines screen says which keys light and how the wheel reports (`ShowCommand::SpeedEditorLights`,
 again and again while it is open); the last page that took the Speed Editor holds it (`SpeedEditorHolder` in laterna-core).
 
 The device is looked for every 2 s while it is not there (listing the HID devices opens none), opened once and kept until it is

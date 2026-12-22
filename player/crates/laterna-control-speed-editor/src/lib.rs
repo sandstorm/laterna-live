@@ -15,7 +15,7 @@ use std::time::{Duration, Instant};
 
 use laterna_core::api::command::InternalCommand;
 use laterna_core::api::handle::SwitcherHandle;
-use laterna_core::api::speed_editor::{SpeedEditorBattery, SpeedEditorInput};
+use laterna_core::api::speed_editor::{SpeedEditorBattery, SpeedEditorInput, SpeedEditorWheel};
 
 use device::{Device, Finder};
 use report::Report;
@@ -92,23 +92,31 @@ fn run(show: &SwitcherHandle, stop: &AtomicBool) {
     }
 }
 
-/// What came within `STEP` to the show, the page's lights to the device.
+/// What came within `STEP` to the show, the page's lights and wheel mode to the device.
 fn step(device: &mut Device, show: &SwitcherHandle, reported: &mut Reported) -> Result<(), String> {
     let mut input = reported.0.clone();
+    let view = show.snapshot().speed_editor.clone();
+    if view.wheel != device.wheel() {
+        device.set_wheel(view.wheel)?;
+        // (the absolute mode starts at 0; reports still under way in the old mode are left out by `with_report`)
+        input.shuttle = 0;
+    }
     let mut wait = STEP;
     while let Some(report) = device.read(wait)? {
-        input = with_report(input, report);
+        input = with_report(input, report, device.wheel());
         wait = Duration::ZERO;
     }
     reported.publish(show, input);
-    device.light(&show.snapshot().speed_editor.lights)
+    device.light(&view.lights)
 }
 
-/// The input after `report`.
-fn with_report(input: SpeedEditorInput, report: Report) -> SpeedEditorInput {
+/// The input after `report`, with the wheel in the mode `wheel` (a report of the other mode came before the mode changed).
+fn with_report(input: SpeedEditorInput, report: Report, wheel: SpeedEditorWheel) -> SpeedEditorInput {
     match report {
         Report::Keys(held) => input.with_held(held),
-        Report::Jog(steps) => input.turned(steps.into()),
+        Report::Jog(steps) if wheel == SpeedEditorWheel::Relative => input.turned(steps.into()),
+        Report::Shuttle(at) if wheel == SpeedEditorWheel::Absolute => SpeedEditorInput { shuttle: at, ..input },
+        Report::Jog(_) | Report::Shuttle(_) => input,
         Report::Battery { charging, level } => SpeedEditorInput { battery: Some(SpeedEditorBattery { charging, level: level.min(100) }), ..input },
     }
 }
@@ -150,7 +158,7 @@ mod tests {
             &[4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],        // up
             &[7, 0, 90],                                     // the battery
         ];
-        let input = recorded.iter().filter_map(|bytes| report::parse(bytes)).fold(SpeedEditorInput::default(), with_report);
+        let input = recorded.iter().filter_map(|bytes| report::parse(bytes)).fold(SpeedEditorInput::default(), |input, report| with_report(input, report, SpeedEditorWheel::Relative));
         assert_eq!((input.jog, input.held.len(), input.presses.get(&TrimIn)), (15, 0, Some(&1)));
         assert_eq!(input.battery, Some(SpeedEditorBattery { charging: false, level: 90 }));
         let (show, inbox) = pair();
@@ -158,5 +166,13 @@ mod tests {
         reported.publish(&show, input.clone());
         reported.publish(&show, input.clone());
         assert_eq!(inbox.commands().collect::<Vec<_>>(), [InternalCommand::SpeedEditor(input).into()]);
+    }
+
+    /// In SHTL the wheel says where it stands; a step report still under way from before the mode changed counts as nothing.
+    #[test]
+    fn the_absolute_wheel_gives_its_position() {
+        let absolute = SpeedEditorWheel::Absolute;
+        let at = [&[3u8, 3, 0x00, 0x08, 0, 0, 0][..], &[3, 0, 0x68, 0x01, 0, 0, 0]].iter().filter_map(|bytes| report::parse(bytes)).fold(SpeedEditorInput::default(), |input, report| with_report(input, report, absolute));
+        assert_eq!((at.shuttle, at.jog), (2048, 0));
     }
 }

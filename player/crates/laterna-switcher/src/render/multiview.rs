@@ -7,8 +7,7 @@
 use std::sync::Arc;
 
 use laterna_base_gl::{self as gl, GLuint, OffscreenGlContext, RenderTarget};
-use laterna_core::api::command::FaderView;
-use laterna_core::api::me_view::MeView;
+use laterna_core::api::command::{EditedView, FaderView, SceneId};
 use laterna_core::api::snapshot::Snapshot;
 
 use crate::me::{Frames, MAX_SCALE, TILE_W};
@@ -262,14 +261,19 @@ pub fn rows_size(mes: impl Iterator<Item = (i32, i32)>) -> (i32, i32) {
     (STRIPE + 2 * TILE_W + BRIGHT_W, height.max(1) + BEAT_H)
 }
 
-/// The MEs with the edited timeline on preview, unless a transition takes it on air. (On the live screen the rows stay: there the
-/// program has to be seen.)
+/// The MEs whose previews fill it while a timeline is edited (`EditedView`): those with the edited timeline on preview, or the active
+/// one, unless a transition takes it on air. (On the live screen the rows stay: there the program has to be seen.)
 fn timeline_previews(snapshot: &Snapshot) -> Vec<usize> {
-    let previews_one = |view: &MeView| {
-        let preview = view.preview.as_ref().filter(|_| view.transition_position.is_none());
-        preview.is_some_and(|preview| snapshot.edited_timeline.as_ref() == Some(&preview.scene))
+    let Some(edited) = snapshot.edited_timeline.as_ref() else { return vec![] };
+    let previews_one = |me: usize, fits: &dyn Fn(&SceneId) -> bool| {
+        let view = &snapshot.mes[me].view;
+        view.preview.as_ref().filter(|_| view.transition_position.is_none()).is_some_and(|preview| fits(&preview.scene))
     };
-    (0..snapshot.mes.len()).filter(|me| previews_one(&snapshot.mes[*me].view)).collect()
+    match snapshot.edited_view {
+        EditedView::Timeline => (0..snapshot.mes.len()).filter(|me| previews_one(*me, &|scene| scene == edited)).collect(),
+        EditedView::Preview => [snapshot.active_me.index()].into_iter().filter(|me| *me < snapshot.mes.len() && previews_one(*me, &|_| true)).collect(),
+        EditedView::Tiles => vec![],
+    }
 }
 
 /// `fbo` opaque: transparent program parts (keys, FTB) show as black. Then the context's own framebuffer again.
@@ -328,7 +332,7 @@ fn wrap_texture(g: &gl::Gl, tex: GLuint) -> Result<GLuint, String> {
 
 #[cfg(test)]
 mod tests {
-    use laterna_core::api::me_view::OnPreview;
+    use laterna_core::api::me_view::{MeView, OnPreview};
     use laterna_core::api::snapshot::MeSnapshot;
 
     use super::*;
@@ -370,9 +374,10 @@ mod tests {
         twice.done(&ctx.gl);
         twice.delete(&ctx.gl);
         let edited = std::cell::Cell::new(true);
+        let edited_view = std::cell::Cell::new(EditedView::Timeline);
         let mut drawn = |mes: Vec<MeSnapshot>| {
             let edited_timeline = edited.get().then(|| "g/evening".into());
-            multiview.draw(&ctx, &Snapshot { mes, edited_timeline, ..Default::default() });
+            multiview.draw(&ctx, &Snapshot { mes, edited_timeline, edited_view: edited_view.get(), ..Default::default() });
             multiview.done(&ctx.gl);
             let green = multiview.read_rgba(&ctx).chunks(4).all(|pixel| pixel == [0, 255, 0, 255]);
             (multiview.size(), green)
@@ -381,6 +386,11 @@ mod tests {
         assert_eq!(drawn(vec![me("g/evening", None), me("g/other", None)]), ((1280, 720), true));
         assert_eq!(drawn(vec![me("g/evening", None), me("g/evening", None)]), ((1280, 720 + 426), true));
         assert_eq!(drawn(vec![me("g/evening", Some(0.5)), me("g/other", None)]), (rows, false));
+        edited_view.set(EditedView::Preview);
+        assert_eq!(drawn(vec![me("g/other", None), me("g/evening", None)]), ((1280, 720), true), "FULL VIEW in Source mode: the active ME's preview");
+        edited_view.set(EditedView::Tiles);
+        assert_eq!(drawn(vec![me("g/evening", None), me("g/other", None)]), (rows, false), "FULL VIEW off");
+        edited_view.set(EditedView::Timeline);
         edited.set(false);
         assert_eq!(drawn(vec![me("g/evening", None), me("g/other", None)]), (rows, false), "nobody edits it");
         multiview.delete(&ctx.gl);

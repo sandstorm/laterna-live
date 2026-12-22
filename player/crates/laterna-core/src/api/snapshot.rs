@@ -45,6 +45,8 @@ pub struct Snapshot {
     pub timelines: Vec<TimelineView>,
     /// the one open in an editor now
     pub edited_timeline: Option<SceneId>,
+    /// what the multiview shows for it
+    pub edited_view: crate::api::command::EditedView,
     /// the sound files of the timelines and the music player
     pub songs: Arc<Vec<SongFileView>>,
     /// what the music player does (its playlist and settings: `state`)

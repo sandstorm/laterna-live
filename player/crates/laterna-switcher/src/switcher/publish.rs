@@ -26,6 +26,7 @@ impl Desk {
             beat: show.beat.view(),
             timelines: self.timelines.views(self.clock.clock().seconds()),
             edited_timeline: self.operator.edited_timeline(self.published),
+            edited_view: self.operator.edited_view(self.published),
             songs: Arc::new(show.songs.view()),
             music: self.music.view(self.clock.clock().seconds(), self.timelines.songs_on_air()),
             sound: show.sound.view(),

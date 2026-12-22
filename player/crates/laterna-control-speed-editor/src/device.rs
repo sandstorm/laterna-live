@@ -3,7 +3,7 @@
 use std::time::{Duration, Instant};
 
 use hidapi::{BusType, DeviceInfo, HidApi, HidDevice};
-use laterna_core::api::speed_editor::{SpeedEditorKey, SpeedEditorLink};
+use laterna_core::api::speed_editor::{SpeedEditorKey, SpeedEditorLink, SpeedEditorWheel};
 
 use crate::auth;
 use crate::report::{self, Report};
@@ -35,9 +35,9 @@ impl Finder {
     pub fn open(&self, path: &std::ffi::CStr, link: SpeedEditorLink) -> Result<Device, String> {
         let hid = self.0.open_path(path).map_err(|e| e.to_string())?;
         let name = hid.get_product_string().ok().flatten().unwrap_or_else(|| "Speed Editor".into());
-        let mut device = Device { hid, name, link, login_until: Instant::now(), lit: None };
+        let mut device = Device { hid, name, link, login_until: Instant::now(), lit: None, wheel: SpeedEditorWheel::Relative };
         device.log_in()?;
-        device.write(&report::relative_jog())?;
+        device.write(&report::wheel_mode(device.wheel))?;
         Ok(device)
     }
 }
@@ -62,6 +62,8 @@ pub struct Device {
     login_until: Instant,
     /// the keys lit (None: not known; sent with the next `light`)
     lit: Option<Vec<SpeedEditorKey>>,
+    /// how its wheel reports
+    wheel: SpeedEditorWheel,
 }
 
 impl Device {
@@ -92,6 +94,19 @@ impl Device {
             self.write(&bytes)?;
         }
         self.lit = Some(keys.to_vec());
+        Ok(())
+    }
+
+    pub fn wheel(&self) -> SpeedEditorWheel {
+        self.wheel
+    }
+
+    /// Makes the wheel report as `wheel` says (when it does not already); absolute: from 0 where it stands now.
+    pub fn set_wheel(&mut self, wheel: SpeedEditorWheel) -> Result<(), String> {
+        if wheel != self.wheel {
+            self.write(&report::wheel_mode(wheel))?;
+            self.wheel = wheel;
+        }
         Ok(())
     }
 

@@ -3,6 +3,7 @@
 use serde_json::{json, Value};
 
 use crate::api::command::*;
+use crate::api::speed_editor::{PageId, SpeedEditorKey, SpeedEditorWheel};
 use crate::show::automix::{Automix, Take};
 use crate::show::brightness::Brightness;
 use crate::show::color_wheel::Harmony;
@@ -151,7 +152,10 @@ fn the_show() {
     same(r#"{"do": "activeMe", "me": 1}"#, show(ShowCommand::ActiveMe { me: MeId(1) }));
     same(r#"{"do": "bank", "me": 1, "bank": 2}"#, show(ShowCommand::Bank { me: MeId(1), bank: BankId(2) }));
     same(r#"{"do": "setEditorReload", "reload": "preview"}"#, show(ShowCommand::SetEditorReload { reload: EditorReload::PreviewOnly }));
-    same(r#"{"do": "editTimeline", "scene": "g/evening"}"#, show(ShowCommand::EditTimeline { scene: "g/evening".into() }));
+    same(r#"{"do": "editTimeline", "scene": "g/evening", "view": "tiles"}"#, show(ShowCommand::EditTimeline { scene: "g/evening".into(), view: EditedView::Tiles }));
+    let older: Command = serde_json::from_str(r#"{"do": "editTimeline", "scene": "g/evening"}"#).unwrap();
+    assert_eq!(older, show(ShowCommand::EditTimeline { scene: "g/evening".into(), view: EditedView::Timeline }), "the view is optional");
+    same(r#"{"do": "speedEditorLights", "page": "p", "lights": ["cut"], "wheel": "absolute", "take": false}"#, show(ShowCommand::SpeedEditorLights { page: PageId("p".into()), lights: vec![SpeedEditorKey::Cut], wheel: SpeedEditorWheel::Absolute, take: false }));
     same(r#"{"do": "closeTimeline", "scene": "g/evening"}"#, show(ShowCommand::CloseTimeline { scene: "g/evening".into() }));
     same(r#"{"do": "setMode", "mode": "setup"}"#, show(ShowCommand::SetMode { mode: ShowMode::Setup }));
     same(r#"{"do": "setLook", "scene": "led/x", "look": {"role": "key"}}"#, show(ShowCommand::SetLook { scene: "led/x".into(), look: serde_json::from_str::<SceneLook>(r#"{"role": "key"}"#).unwrap() }));
