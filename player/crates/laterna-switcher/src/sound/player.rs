@@ -25,9 +25,9 @@ use super::tape::{DcBlock, Tape, TapeSong};
 use super::test_sound::TestSound;
 use super::voice::{Gains, BLOCK};
 
-/// Seconds of sound that wait in a device's queue: what a busy computer may be late by. The PA's sound is planned ahead on
-/// the show clock, so its queue costs no lag that is heard: it keeps the margin.
-const QUEUED: f64 = 0.06;
+/// Seconds of sound that wait in a device's queue: what a busy computer may be late by (owner 2026-12-22: shorter, 60 ms
+/// was more than needed; filled every 5 ms).
+const QUEUED: f64 = 0.03;
 /// The queue of a device that has only monitor outputs: the scrub follows the hand, so its lag is heard; a dropout there only
 /// the operator hears (owner 2026-12-22: shorter). Four blocks of 48 kHz, filled every 5 ms.
 const QUEUED_MONITOR: f64 = 0.022;
