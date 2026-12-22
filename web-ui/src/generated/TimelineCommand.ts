@@ -5,4 +5,4 @@ import type { TimelineEdit } from "./TimelineEdit.ts";
  * What a timeline does: it plays with the show clock from `Play` to `Stop`, on air or not; a cut neither starts nor
  * stops it. On program it is locked: edits are refused, from every surface, until it is unlocked.
  */
-export type TimelineCommand = { "do": "play" } | { "do": "stop" } | { "do": "fadeOut" } | { "do": "seek", at: number, } | { "do": "lock", locked: boolean, } | { "do": "addSongFile", file: string, } | { "do": "edit", edits: Array<TimelineEdit>, };
+export type TimelineCommand = { "do": "play" } | { "do": "stop" } | { "do": "fadeOut" } | { "do": "seek", at: number, } | { "do": "scrub", at: number, moment: number, } | { "do": "lock", locked: boolean, } | { "do": "addSongFile", file: string, } | { "do": "edit", edits: Array<TimelineEdit>, };

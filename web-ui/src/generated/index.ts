@@ -124,6 +124,7 @@ export type { SoundOutput } from "./SoundOutput.ts";
 export type { SoundOutputId } from "./SoundOutputId.ts";
 export type { SoundOutputs } from "./SoundOutputs.ts";
 export type { SoundPart } from "./SoundPart.ts";
+export type { SoundRole } from "./SoundRole.ts";
 export type { SoundSettings } from "./SoundSettings.ts";
 export type { SoundView } from "./SoundView.ts";
 export type { SourceKind } from "./SourceKind.ts";

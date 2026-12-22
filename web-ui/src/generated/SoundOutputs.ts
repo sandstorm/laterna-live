@@ -3,11 +3,11 @@ import type { SoundOutput } from "./SoundOutput.ts";
 
 /**
  * The show's sound outputs. JSON: `{"outputs": [{"id": 1, "name": "PA L", "device": "Fireface", "channel": 1, "level":
- * -3.0}], "delay": 40.0}`.
+ * -3.0, "role": "pa"}], "delay": 40.0}`.
  */
 export type SoundOutputs = { outputs: Array<SoundOutput>, 
 /**
- * how much later the sound is heard than the show clock says, in milliseconds: a picture needs a few frames to the
- * wall (below 0: earlier)
+ * how much later the show's sound is heard than the show clock says, in milliseconds: a picture needs a few frames to the
+ * wall (below 0: earlier). Not the monitor's: it goes with the editor's playhead
  */
 delay: number, };

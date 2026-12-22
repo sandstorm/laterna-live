@@ -106,7 +106,8 @@ export class MusicPanel {
   #rows({ music, sound }: UiState): HTMLElement[] {
     const send = this.#send;
     const heard = new Set(music.outputs);
-    const outputs = sound.settings.outputs.map(({ id, name }) => {
+    // (a monitor is for editing: never the music)
+    const outputs = sound.settings.outputs.filter(({ role }) => role === "pa").map(({ id, name }) => {
       const others = music.outputs.filter((other) => other !== id);
       return toggle(name, heard.has(id), (on) => send({ do: "setMusicOutputs", outputs: on ? [...others, id] : others }));
     });

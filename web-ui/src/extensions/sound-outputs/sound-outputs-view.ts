@@ -1,4 +1,4 @@
-import type { SoundOutput, SoundOutputs, SoundPart } from "../../generated/index.ts";
+import type { SoundOutput, SoundOutputs, SoundPart, SoundRole } from "../../generated/index.ts";
 import { html, morphChildren } from "../../hosts/dom/dom.ts";
 import { nameField, numberInput } from "../../hosts/widgets/widgets.ts";
 import { channelChoices, deviceChoices, withNewOutput, withoutOutput, withOutput } from "./model/outputs.ts";
@@ -7,6 +7,12 @@ import "./sound-outputs.css";
 /** The levels an output can have (dB; sound_outputs.rs). */
 const LEVELS = { min: -60, max: 12 };
 
+/** What an output carries: the show's sound, or the edited timeline's (playing and scrubbed). */
+const ROLES: { value: SoundRole; label: string }[] = [
+  { value: "pa", label: "PA" },
+  { value: "monitor", label: "Monitor" },
+];
+
 export interface SoundOutputsActions {
   change(settings: SoundOutputs): void;
   /** A short chime on the output with this number. */
@@ -14,7 +20,7 @@ export interface SoundOutputsActions {
   findDevices(): void;
 }
 
-/** A line per sound output: its name, device, channel and level; under them the delay, and what is not heard. */
+/** A line per sound output: its name, role, device, channel and level; under them the delay, and what is not heard. */
 export class SoundOutputsView {
   readonly #content = html`<div class="sound-outputs__content"></div>`;
   readonly element = html`<section class="sound-outputs"><h3 class="sound-outputs__title">Sound of the songs</h3>${this.#content}</section>`;
@@ -38,13 +44,16 @@ export class SoundOutputsView {
   }
 
   #line(output: SoundOutput, now: SoundPart["now"]): HTMLElement {
-    const { id, name, device, channel, level } = output;
+    const { id, name, device, channel, level, role } = output;
     const set = (change: Partial<SoundOutput>) => this.#act.change(withOutput(this.#settings, id, change));
     const chosen = (event: Event) => (event.target as HTMLSelectElement).value;
     const slider = numberInput(LEVELS, level, (value) => set({ level: Math.round(value * 2) / 2 }));
     slider.setAttribute("aria-label", `level of ${name}`);
     return html`<div class="sound-outputs__line" id=${`sound-output-${id}`}>
       ${nameField(name, `Output ${id}`, (typed) => set({ name: typed || `Output ${id}` }))}
+      <select class="sound-outputs__select" aria-label=${`role of ${name}`} title="what it carries" onchange=${(event: Event) => set({ role: chosen(event) as SoundRole })}>
+        ${ROLES.map(({ value, label }) => html`<option value=${value} selected=${value === role}>${label}</option>`)}
+      </select>
       <select class="sound-outputs__select" aria-label=${`device of ${name}`} onchange=${(event: Event) => set({ device: chosen(event) })}>
         ${deviceChoices(now, device).map(({ value, label }) => html`<option value=${value} selected=${value === device}>${label}</option>`)}
       </select>
@@ -52,7 +61,7 @@ export class SoundOutputsView {
         ${channelChoices(now, output).map((each) => html`<option value=${each} selected=${each === channel}>channel ${each}</option>`)}
       </select>
       <label class="sound-outputs__level">${slider}<span class="sound-outputs__value">${level.toFixed(1)} dB</span></label>
-      <button class="sound-outputs__button" aria-label=${`test sound on ${name}`} onclick=${() => this.#act.test(id)}>test sound</button>
+      <button class="sound-outputs__button" aria-label=${`test sound on ${name}`} disabled=${role === "monitor"} title=${role === "monitor" ? "PA only" : null} onclick=${() => this.#act.test(id)}>test sound</button>
       <button class="sound-outputs__button" aria-label=${`remove ${name}`} title="songs are not heard here any more" onclick=${() => this.#act.change(withoutOutput(this.#settings, id))}>remove</button>
     </div>`;
   }

@@ -3,7 +3,7 @@ import { classes, html, morphChildren } from "../../../hosts/dom/dom.ts";
 import { BuiltFrom } from "../built-from.ts";
 import type { Editor } from "../editor/editor.ts";
 import { scaled, withFirstBeat, withTempo } from "../model/songs/beats.ts";
-import { outputsOf, toggled, type ChannelOutputs } from "../model/songs/channel-outputs.ts";
+import { outputsOf, songOutputs, toggled, type ChannelOutputs } from "../model/songs/channel-outputs.ts";
 import { songAt, withChangedSong } from "../model/songs/songs.ts";
 import { timeText } from "../model/transport/time-text.ts";
 import { fileName } from "../../../core/sound-files/sound-files.ts";
@@ -80,7 +80,7 @@ export class SongStrip {
     const heard = outputsOf(settings, channels, song.outputs);
     const line = (ids: number[], channel: number) => html`<div class="song-strip__channel">
       <span class="song-strip__unit">channel ${channel + 1}</span>
-      ${settings.outputs.map(({ id, name }) => {
+      ${songOutputs(settings).map(({ id, name }) => {
         const isOn = ids.includes(id);
         return html`<button class=${classes("song-strip__button", isOn && "song-strip__button--on")} aria-pressed=${String(isOn)} onclick=${() => this.#setOutputs(song, toggled(heard, channel, id))}>${name || `output ${id}`}</button>`;
       })}

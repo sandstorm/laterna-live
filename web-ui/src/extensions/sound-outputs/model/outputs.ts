@@ -3,12 +3,12 @@ import type { SoundOutput, SoundOutputs, SoundView } from "../../../generated/in
 /** The most outputs one row offers channels for when its device is not there (its channels are not known). */
 const USUAL_CHANNELS = 8;
 
-/** With one more output: on the last one's device, at the channel after it. */
+/** With one more output: on the last one's device, at the channel after it, in its role (the right side after the left). */
 export function withNewOutput(settings: SoundOutputs): SoundOutputs {
   const { outputs } = settings;
   const last = outputs.at(-1);
   const id = Math.max(0, ...outputs.map((output) => output.id)) + 1;
-  const output = { id, name: `Output ${id}`, device: last?.device ?? "", channel: (last?.channel ?? 0) + 1, level: 0 };
+  const output: SoundOutput = { id, name: `Output ${id}`, device: last?.device ?? "", channel: (last?.channel ?? 0) + 1, level: 0, role: last?.role ?? "pa" };
   return { ...settings, outputs: [...outputs, output] };
 }
 

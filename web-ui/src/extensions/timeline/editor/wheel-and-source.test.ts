@@ -139,3 +139,20 @@ test("RVW plays the last edit from 2 s before to 2 s after it in full view, then
   await vi.advanceTimersByTimeAsync(5000);
   expect([seeks().at(-1), editor.view.now.fullView, editor.review.isRunning]).toEqual([15, false, false]);
 });
+
+test("the playhead moved by hand is scrubbed (the monitor hears it); a playing timeline is not", async () => {
+  const { editor, sent } = await open(4);
+  const scrubs = () => sent.flatMap((command) => ("timeline" in command && command.do === "scrub" ? [command.at] : []));
+  for (let k = 1; k <= 10; k++) {
+    editor.navigation.nudge(1, false, false);
+    await vi.advanceTimersByTimeAsync(5);
+  }
+  await vi.advanceTimersByTimeAsync(100);
+  expect(scrubs().length, "every 20 ms, not every move").toBeLessThan(10);
+  expect(scrubs().at(-1), "the last place is said").toBeCloseTo(4.2);
+  sent.length = 0;
+  editor.show.receive({ timelines: [{ ...editor.player.stateOf(SCENE)!, position: 5, playing: true }] });
+  editor.seek(8);
+  await vi.advanceTimersByTimeAsync(100);
+  expect(scrubs()).toEqual([]);
+});

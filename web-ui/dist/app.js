@@ -5630,7 +5630,7 @@ var MusicPanel = class {
   #rows({ music, sound }) {
     const send = this.#send;
     const heard = new Set(music.outputs);
-    const outputs = sound.settings.outputs.map(({ id, name }) => {
+    const outputs = sound.settings.outputs.filter(({ role }) => role === "pa").map(({ id, name }) => {
       const others2 = music.outputs.filter((other) => other !== id);
       return toggle(name, heard.has(id), (on) => send({ do: "setMusicOutputs", outputs: on ? [...others2, id] : others2 }));
     });
@@ -9583,7 +9583,7 @@ function withNewOutput(settings3) {
   const { outputs } = settings3;
   const last = outputs.at(-1);
   const id = Math.max(0, ...outputs.map((output2) => output2.id)) + 1;
-  const output = { id, name: `Output ${id}`, device: last?.device ?? "", channel: (last?.channel ?? 0) + 1, level: 0 };
+  const output = { id, name: `Output ${id}`, device: last?.device ?? "", channel: (last?.channel ?? 0) + 1, level: 0, role: last?.role ?? "pa" };
   return { ...settings3, outputs: [...outputs, output] };
 }
 function withoutOutput(settings3, id) {
@@ -9605,6 +9605,10 @@ function channelChoices({ devices }, { device, channel }) {
 
 // src/extensions/sound-outputs/sound-outputs-view.ts
 var LEVELS = { min: -60, max: 12 };
+var ROLES = [
+  { value: "pa", label: "PA" },
+  { value: "monitor", label: "Monitor" }
+];
 var SoundOutputsView = class {
   #content = html2`<div class="sound-outputs__content"></div>`;
   element = html2`<section class="sound-outputs"><h3 class="sound-outputs__title">Sound of the songs</h3>${this.#content}</section>`;
@@ -9625,13 +9629,16 @@ var SoundOutputsView = class {
     ]);
   }
   #line(output, now) {
-    const { id, name, device, channel, level } = output;
+    const { id, name, device, channel, level, role } = output;
     const set = (change) => this.#act.change(withOutput(this.#settings, id, change));
     const chosen = (event) => event.target.value;
     const slider = numberInput(LEVELS, level, (value) => set({ level: Math.round(value * 2) / 2 }));
     slider.setAttribute("aria-label", `level of ${name}`);
     return html2`<div class="sound-outputs__line" id=${`sound-output-${id}`}>
       ${nameField(name, `Output ${id}`, (typed) => set({ name: typed || `Output ${id}` }))}
+      <select class="sound-outputs__select" aria-label=${`role of ${name}`} title="what it carries" onchange=${(event) => set({ role: chosen(event) })}>
+        ${ROLES.map(({ value, label: label2 }) => html2`<option value=${value} selected=${value === role}>${label2}</option>`)}
+      </select>
       <select class="sound-outputs__select" aria-label=${`device of ${name}`} onchange=${(event) => set({ device: chosen(event) })}>
         ${deviceChoices(now, device).map(({ value, label: label2 }) => html2`<option value=${value} selected=${value === device}>${label2}</option>`)}
       </select>
@@ -9639,7 +9646,7 @@ var SoundOutputsView = class {
         ${channelChoices(now, output).map((each) => html2`<option value=${each} selected=${each === channel}>channel ${each}</option>`)}
       </select>
       <label class="sound-outputs__level">${slider}<span class="sound-outputs__value">${level.toFixed(1)} dB</span></label>
-      <button class="sound-outputs__button" aria-label=${`test sound on ${name}`} onclick=${() => this.#act.test(id)}>test sound</button>
+      <button class="sound-outputs__button" aria-label=${`test sound on ${name}`} disabled=${role === "monitor"} title=${role === "monitor" ? "PA only" : null} onclick=${() => this.#act.test(id)}>test sound</button>
       <button class="sound-outputs__button" aria-label=${`remove ${name}`} title="songs are not heard here any more" onclick=${() => this.#act.change(withoutOutput(this.#settings, id))}>remove</button>
     </div>`;
   }
@@ -10751,15 +10758,49 @@ function list2(names) {
   return names.length < 2 ? names.join() : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
 }
 
+// src/extensions/timeline/editor/scrub-sender.ts
+var SCRUB_EVERY_MS = 20;
+var ScrubSender = class {
+  #ports;
+  #sent = -Infinity;
+  /** the latest place, waiting for its turn */
+  #waiting = null;
+  constructor(ports) {
+    this.#ports = ports;
+  }
+  moved(scene, at) {
+    const mark4 = { scene, at, moment: this.#ports.now() };
+    if (this.#waiting) {
+      this.#waiting = mark4;
+      return;
+    }
+    const wait = this.#sent + SCRUB_EVERY_MS - mark4.moment;
+    if (wait <= 0) return this.#send(mark4);
+    this.#waiting = mark4;
+    this.#ports.later(() => this.#sendWaiting(), wait);
+  }
+  #sendWaiting() {
+    const mark4 = this.#waiting;
+    this.#waiting = null;
+    if (mark4) this.#send(mark4);
+  }
+  #send({ scene, at, moment }) {
+    this.#sent = this.#ports.now();
+    this.#ports.send({ timeline: scene, do: "scrub", at, moment: moment / 1e3 });
+  }
+};
+
 // src/extensions/timeline/editor/player.ts
 var LONGEST_WAIT = 1;
 var Player = class {
   #show;
   #ask;
   #said = /* @__PURE__ */ new Map();
+  #scrub;
   constructor(show2, ask) {
     this.#show = show2;
     this.#ask = ask;
+    this.#scrub = new ScrubSender({ send: (command) => show2.send(command), now: () => performance.now(), later: (run, ms) => setTimeout(run, ms) });
   }
   stateOf(scene) {
     return this.#show.state.timelines.find((timeline2) => timeline2.scene === scene);
@@ -10780,15 +10821,22 @@ var Player = class {
     this.#tell(scene, { do: "fadeOut" });
   }
   seek(scene, at) {
-    void this.#step(scene, { do: "seek", at: Math.max(0, at) });
+    const to = Math.max(0, at);
+    const isStanding = !this.stateOf(scene)?.playing;
+    void this.#step(scene, { do: "seek", at: to }).then((isDone) => {
+      if (isDone && isStanding) this.#scrub.moved(scene, to);
+    });
   }
   /** On air it cannot be changed while it is locked. */
   lock(scene, locked) {
     this.#tell(scene, { do: "lock", locked });
   }
+  /** Whether it was told. */
   async #step(scene, step) {
     const interruption = transportInterruption(this.#show.state, scene, step);
-    if (!interruption || await this.#ask(interruption)) this.#tell(scene, step);
+    const isWanted = !interruption || await this.#ask(interruption);
+    if (isWanted) this.#tell(scene, step);
+    return isWanted;
   }
   #tell(scene, command) {
     this.#show.send({ timeline: scene, ...command });
@@ -12110,8 +12158,11 @@ var BuiltFrom = class {
 };
 
 // src/extensions/timeline/model/songs/channel-outputs.ts
-function outputsOf({ outputs }, channels, chosen) {
-  const ids = outputs.map(({ id }) => id);
+function songOutputs({ outputs }) {
+  return outputs.filter(({ role }) => role === "pa");
+}
+function outputsOf(settings3, channels, chosen) {
+  const ids = songOutputs(settings3).map(({ id }) => id);
   const each = (of2) => Array.from({ length: channels }, (_, channel) => of2(channel));
   if (chosen) return each((channel) => (chosen[channel] ?? []).filter((id) => ids.includes(id)));
   return channels === 1 ? [ids.slice(0, 2)] : each((channel) => ids.slice(channel, channel + 1));
@@ -12203,7 +12254,7 @@ var SongStrip = class {
     const heard = outputsOf(settings3, channels, song.outputs);
     const line = (ids, channel) => html2`<div class="song-strip__channel">
       <span class="song-strip__unit">channel ${channel + 1}</span>
-      ${settings3.outputs.map(({ id, name }) => {
+      ${songOutputs(settings3).map(({ id, name }) => {
       const isOn2 = ids.includes(id);
       return html2`<button class=${classes("song-strip__button", isOn2 && "song-strip__button--on")} aria-pressed=${String(isOn2)} onclick=${() => this.#setOutputs(song, toggled(heard, channel, id))}>${name || `output ${id}`}</button>`;
     })}

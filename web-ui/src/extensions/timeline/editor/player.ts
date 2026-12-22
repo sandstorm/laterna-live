@@ -2,6 +2,7 @@ import type { TimelineCommand, TimelineState } from "../../../generated/index.ts
 import type { Interruption } from "../../../core/interruption/interruption.ts";
 import type { Show } from "../../../core/show/show.ts";
 import { transportInterruption, type TransportStep } from "../model/transport/on-air.ts";
+import { ScrubSender } from "./scrub-sender.ts";
 
 /** Asks the operator before what interrupts the show; false: not wanted. */
 export type Ask = (interruption: Interruption) => Promise<boolean>;
@@ -10,15 +11,18 @@ export type Ask = (interruption: Interruption) => Promise<boolean>;
 const LONGEST_WAIT = 1;
 
 /** Plays the show's timelines, and knows where each one is: one that plays goes on between two states. What would stop or move
- *  a locked timeline on air, or fade out another on air, asks first. */
+ *  a locked timeline on air, or fade out another on air, asks first. A standing one moved by hand is scrubbed: the show's monitor
+ *  outputs follow its playhead. */
 export class Player {
   readonly #show: Show;
   readonly #ask: Ask;
   readonly #said = new Map<string, { state: TimelineState; at: number }>();
+  readonly #scrub: ScrubSender;
 
   constructor(show: Show, ask: Ask) {
     this.#show = show;
     this.#ask = ask;
+    this.#scrub = new ScrubSender({ send: (command) => show.send(command), now: () => performance.now(), later: (run, ms) => setTimeout(run, ms) });
   }
 
   stateOf(scene: string | null): TimelineState | undefined {
@@ -44,7 +48,11 @@ export class Player {
   }
 
   seek(scene: string, at: number): void {
-    void this.#step(scene, { do: "seek", at: Math.max(0, at) });
+    const to = Math.max(0, at);
+    const isStanding = !this.stateOf(scene)?.playing;
+    void this.#step(scene, { do: "seek", at: to }).then((isDone) => {
+      if (isDone && isStanding) this.#scrub.moved(scene, to);
+    });
   }
 
   /** On air it cannot be changed while it is locked. */
@@ -52,9 +60,12 @@ export class Player {
     this.#tell(scene, { do: "lock", locked });
   }
 
-  async #step(scene: string, step: TransportStep): Promise<void> {
+  /** Whether it was told. */
+  async #step(scene: string, step: TransportStep): Promise<boolean> {
     const interruption = transportInterruption(this.#show.state, scene, step);
-    if (!interruption || (await this.#ask(interruption))) this.#tell(scene, step);
+    const isWanted = !interruption || (await this.#ask(interruption));
+    if (isWanted) this.#tell(scene, step);
+    return isWanted;
   }
 
   #tell(scene: string, command: TimelineCommand): void {

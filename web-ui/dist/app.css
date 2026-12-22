@@ -4138,10 +4138,10 @@ input.trim__slider::-moz-range-thumb {
 }
 .sound-outputs__line {
   display: grid;
-  grid-template-columns: minmax(90px, 1fr) minmax(120px, 1.4fr) 120px minmax(140px, 1.4fr) auto auto;
+  grid-template-columns: minmax(90px, 1fr) 110px minmax(120px, 1.4fr) 120px minmax(140px, 1.4fr) auto auto;
   align-items: center;
   gap: 8px;
-  max-width: 1090px;
+  max-width: 1210px;
   min-height: 52px;
 }
 .sound-outputs__line .field {

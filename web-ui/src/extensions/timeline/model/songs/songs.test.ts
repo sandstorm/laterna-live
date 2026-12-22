@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import type { Song, SongFile, Timeline } from "../../../../generated/index.ts";
+import type { Song, SongFile, SoundRole, Timeline } from "../../../../generated/index.ts";
 import type { Magnet } from "../dragging/magnet.ts";
 import { applied, edits, takingBack } from "../tracks/edits.ts";
 import { barNumber, barsOf, beatAt, beatsOf, nearestBeat, scaled, timeOfBeat, withTempo } from "./beats.ts";
@@ -90,10 +90,13 @@ test("beats, also between pinned ones", () => {
 });
 
 test("where channels are heard", () => {
-  const output = (id: number) => ({ id, name: `${id}`, device: "", channel: id, level: 0 });
+  const output = (id: number, role: SoundRole = "pa") => ({ id, name: `${id}`, device: "", channel: id, level: 0, role });
   const settings = { outputs: [output(1), output(2), output(7)], delay: 0 };
   expect([1, 2, 4].map((channels) => outputsOf(settings, channels))).toEqual([[[1, 2]], [[1], [2]], [[1], [2], [7], []]]);
   expect(outputsOf(settings, 3, [[7], [1, 9]])).toEqual([[7], [1], []]);
+  const monitored = { outputs: [output(3, "monitor"), output(1), output(2)], delay: 0 };
+  expect(outputsOf(monitored, 2)).toEqual([[1], [2]]);
+  expect(outputsOf(monitored, 1, [[3, 1]])).toEqual([[1]]);
   expect(toggled([[1], [2]], 1, 2)).toEqual([[1], []]);
   expect(toggled([[1], [2]], 0, 7)).toEqual([[1, 7], [2]]);
 });
