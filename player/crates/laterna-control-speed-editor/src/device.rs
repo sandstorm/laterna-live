@@ -1,9 +1,9 @@
-//! The Speed Editor over USB HID: found, opened once and kept, logged in (`auth`), read, lit. Nothing of the show.
+//! The Speed Editor over USB or Bluetooth HID: found, opened once and kept, logged in (`auth`), read, lit. Nothing of the show.
 
 use std::time::{Duration, Instant};
 
-use hidapi::{HidApi, HidDevice};
-use laterna_core::api::speed_editor::SpeedEditorKey;
+use hidapi::{BusType, DeviceInfo, HidApi, HidDevice};
+use laterna_core::api::speed_editor::{SpeedEditorKey, SpeedEditorLink};
 
 use crate::auth;
 use crate::report::{self, Report};
@@ -15,7 +15,7 @@ const LOGIN: u8 = 6;
 /// It logs in again this long before its login runs out.
 const MARGIN: Duration = Duration::from_secs(60);
 
-/// Whether a Speed Editor is plugged in, as the system lists its HID devices (listing opens none of them).
+/// Whether a Speed Editor is there, plugged in or paired over Bluetooth, as the system lists its HID devices (listing opens none of them).
 pub struct Finder(HidApi);
 
 impl Finder {
@@ -23,21 +23,34 @@ impl Finder {
         HidApi::new().map(Finder).map_err(|e| e.to_string())
     }
 
-    /// Looks again; the path of the device (None: none is there).
-    pub fn look(&mut self) -> Option<std::ffi::CString> {
+    /// Looks again; the device's path and link (None: none is there). With a cable and Bluetooth at once, the cable.
+    pub fn look(&mut self) -> Option<(std::ffi::CString, SpeedEditorLink)> {
         if let Err(e) = self.0.refresh_devices() {
             log::warn!("speed editor: {}", e);
         }
-        self.0.device_list().find(|d| d.vendor_id() == VENDOR && d.product_id() == PRODUCT).map(|d| d.path().to_owned())
+        let found = self.0.device_list().filter(|d| is_speed_editor(d)).map(|d| (d.path().to_owned(), link_of(d.bus_type())));
+        found.min_by_key(|(_, link)| *link != SpeedEditorLink::Usb)
     }
 
-    pub fn open(&self, path: &std::ffi::CStr) -> Result<Device, String> {
+    pub fn open(&self, path: &std::ffi::CStr, link: SpeedEditorLink) -> Result<Device, String> {
         let hid = self.0.open_path(path).map_err(|e| e.to_string())?;
         let name = hid.get_product_string().ok().flatten().unwrap_or_else(|| "Speed Editor".into());
-        let mut device = Device { hid, name, login_until: Instant::now(), lit: None };
+        let mut device = Device { hid, name, link, login_until: Instant::now(), lit: None };
         device.log_in()?;
         device.write(&report::relative_jog())?;
         Ok(device)
+    }
+}
+
+/// Its vendor, and its product number or name: over Bluetooth the system may give another product number than over USB.
+fn is_speed_editor(d: &DeviceInfo) -> bool {
+    d.vendor_id() == VENDOR && (d.product_id() == PRODUCT || d.product_string().is_some_and(|name| name.to_lowercase().contains("speed editor")))
+}
+
+fn link_of(bus: BusType) -> SpeedEditorLink {
+    match bus {
+        BusType::Bluetooth => SpeedEditorLink::Bluetooth,
+        _ => SpeedEditorLink::Usb,
     }
 }
 
@@ -45,6 +58,7 @@ impl Finder {
 pub struct Device {
     hid: HidDevice,
     name: String,
+    link: SpeedEditorLink,
     login_until: Instant,
     /// the keys lit (None: not known; sent with the next `light`)
     lit: Option<Vec<SpeedEditorKey>>,
@@ -53,6 +67,10 @@ pub struct Device {
 impl Device {
     pub fn name(&self) -> &str {
         &self.name
+    }
+
+    pub fn link(&self) -> SpeedEditorLink {
+        self.link
     }
 
     /// The next report, waiting for it at most `wait` (None: none came). Logs in again when it is time. Err: the device is gone.

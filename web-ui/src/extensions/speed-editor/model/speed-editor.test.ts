@@ -2,9 +2,10 @@ import { expect, test } from "vitest";
 import type { SpeedEditorInput } from "../../../generated/index.ts";
 import { changes, RAW_PER_STEP } from "./input-changes.ts";
 import { press, shuttleSpeed, START, turn, WHEEL, type Deck } from "./key-map.ts";
+import { batteryText, isLow } from "./battery.ts";
 import { lights } from "./lights.ts";
 
-const input = (presses: SpeedEditorInput["presses"], jog = 0): SpeedEditorInput => ({ device: "Speed Editor", held: [], presses, jog });
+const input = (presses: SpeedEditorInput["presses"], jog = 0): SpeedEditorInput => ({ device: "Speed Editor", link: "usb", battery: null, held: [], presses, jog });
 const actions = (run: { action: string; args: readonly unknown[] }[]) => run.map(({ action, args }) => [action, ...args]);
 
 test("every press counts, also two between two states; the wheel in its steps", () => {
@@ -55,4 +56,12 @@ test("the lights: the wheel's way, SNAP, the cut at the playhead, the source's C
   expect(lights(press(START, "trimIn", 0).deck, { ...facts, snaps: false, source: null, cut: null })).toEqual([]);
   expect(lights(START, { ...facts, isOpen: false })).toEqual([]);
   expect(lights(START, null)).toEqual([]);
+});
+
+test("the battery only over Bluetooth; red when low and not charging", () => {
+  const over = (link: SpeedEditorInput["link"], level: number, charging = false) => ({ ...input({}), link, battery: { level, charging } });
+  expect(batteryText(over("usb", 50))).toBe("");
+  expect(batteryText(over("bluetooth", 80))).toBe("80 %");
+  expect(batteryText(over("bluetooth", 10, true))).toBe("10 % ⚡");
+  expect([isLow(over("bluetooth", 10)), isLow(over("bluetooth", 10, true)), isLow(over("usb", 10))]).toEqual([true, false, false]);
 });

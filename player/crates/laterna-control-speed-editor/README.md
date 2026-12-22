@@ -7,7 +7,7 @@ show does nothing with the keys; the page that has the Timelines screen open edi
 
 ## The device, briefly
 
-The Speed Editor is a USB HID device (vendor 0x1edb, product 0xda0e): 43 keys, a jog wheel, 21 lights. It sends nothing until the
+The Speed Editor is a HID device, over USB or Bluetooth (vendor 0x1edb, product 0xda0e; over Bluetooth also found by its name): 43 keys, a jog wheel, 21 lights. It sends nothing until the
 computer has answered its challenge (a login over feature report 6, which holds for about ten minutes). Then it reports:
 
 ```
@@ -31,7 +31,7 @@ assert_eq!(report::lights(&[Cut, Shuttle])[1], [4, 0b10]);
 ## Core Idea
 
 ```
-  USB HID ──► device.rs (login, read) ──► report.rs: Report ──► SpeedEditorInput (held, presses counted, wheel summed)
+  USB / Bluetooth HID ──► device.rs (login, read) ──► report.rs: Report ──► SpeedEditorInput (held, presses counted, wheel summed)
                                                                     └─► InternalCommand::SpeedEditor (when it changed)
   every 15 ms:  Snapshot::speed_editor.lights (the page's) ──► report.rs: lights ──► device.rs (when they changed)
 ```
@@ -67,4 +67,5 @@ for c in inbox.commands() {
 ## On the machine
 
 - macOS: no driver; DaVinci Resolve must not run at the same time (it takes the device).
+- Bluetooth: pair it in the system settings first. With a cable and Bluetooth at once it uses the cable. Over Bluetooth its battery goes to the page (the chip in the top bar, red below 15 %).
 - Linux: the user needs access to the hidraw device (a udev rule for 1edb:da0e).

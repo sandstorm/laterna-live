@@ -9302,6 +9302,16 @@ function shuttleSpeed(deck, jog) {
   return Math.max(-WHEEL.fastestShuttle, Math.min(WHEEL.fastestShuttle, speed));
 }
 
+// src/extensions/speed-editor/model/battery.ts
+var LOW_BATTERY = 15;
+function batteryText({ link, battery }) {
+  if (link !== "bluetooth" || !battery) return "";
+  return `${battery.level} %${battery.charging ? " ⚡" : ""}`;
+}
+function isLow({ link, battery }) {
+  return link === "bluetooth" && !!battery && !battery.charging && battery.level < LOW_BATTERY;
+}
+
 // src/extensions/speed-editor/model/lights.ts
 var CAMS2 = ["cam1", "cam2", "cam3", "cam4", "cam5", "cam6", "cam7", "cam8", "cam9"];
 function lights(deck, facts4) {
@@ -9337,7 +9347,9 @@ var speedEditor = {
     const draw = () => {
       desk.follow();
       chip.hidden = !desk.isHeld;
-      chip.textContent = desk.isHeld ? `${desk.isSource ? "SOURCE" : "TIMELINE"} · ${WHEEL_NAMES[desk.deck.wheel]}` : "";
+      const battery = batteryText(show2.state.live.speedEditor.input);
+      chip.textContent = desk.isHeld ? [desk.isSource ? "SOURCE" : "TIMELINE", WHEEL_NAMES[desk.deck.wheel], battery].filter(Boolean).join(" · ") : "";
+      chip.classList.toggle("speed-editor--low", desk.isHeld && isLow(show2.state.live.speedEditor.input));
     };
     const take = () => desk.take();
     document.addEventListener("pointerdown", take, true);

@@ -9,3 +9,9 @@
   border-radius: 4px;
   white-space: nowrap;
 }
+
+.speed-editor--low {
+  color: #fff;
+  background: #c62020;
+  border-color: #c62020;
+}

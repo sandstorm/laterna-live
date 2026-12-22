@@ -6,6 +6,7 @@ import { html } from "../../hosts/dom/dom.ts";
 import type { Extension } from "../../hosts/extension-host/extension-host.ts";
 import { changes } from "./model/input-changes.ts";
 import { press, shuttleSpeed, START, turn, type ActionCall, type Deck, type Wheel } from "./model/key-map.ts";
+import { batteryText, isLow } from "./model/battery.ts";
 import { lights, type EditingFacts } from "./model/lights.ts";
 import "./speed-editor.css";
 
@@ -39,7 +40,9 @@ export const speedEditor: Extension = {
     const draw = () => {
       desk.follow();
       chip.hidden = !desk.isHeld;
-      chip.textContent = desk.isHeld ? `${desk.isSource ? "SOURCE" : "TIMELINE"} · ${WHEEL_NAMES[desk.deck.wheel]}` : "";
+      const battery = batteryText(show.state.live.speedEditor.input);
+      chip.textContent = desk.isHeld ? [desk.isSource ? "SOURCE" : "TIMELINE", WHEEL_NAMES[desk.deck.wheel], battery].filter(Boolean).join(" · ") : "";
+      chip.classList.toggle("speed-editor--low", desk.isHeld && isLow(show.state.live.speedEditor.input));
     };
     const take = () => desk.take();
     document.addEventListener("pointerdown", take, true);

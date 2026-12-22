@@ -15,7 +15,7 @@ use std::time::{Duration, Instant};
 
 use laterna_core::api::command::InternalCommand;
 use laterna_core::api::handle::SwitcherHandle;
-use laterna_core::api::speed_editor::SpeedEditorInput;
+use laterna_core::api::speed_editor::{SpeedEditorBattery, SpeedEditorInput};
 
 use device::{Device, Finder};
 use report::Report;
@@ -61,10 +61,11 @@ fn run(show: &SwitcherHandle, stop: &AtomicBool) {
     let mut last_error = String::new();
     while !stop.load(Ordering::Relaxed) {
         let Some(open) = device.as_mut() else {
-            device = finder.look().and_then(|path| match finder.open(&path) {
+            device = finder.look().and_then(|(path, link)| match finder.open(&path, link) {
                 Ok(device) => {
-                    log::info!("controller: {}", device.name());
-                    reported.publish(show, SpeedEditorInput { device: Some(device.name().to_string()), ..reported.0.clone() });
+                    log::info!("controller: {} ({:?})", device.name(), link);
+                    let input = SpeedEditorInput { device: Some(device.name().to_string()), link: Some(link), battery: None, ..reported.0.clone() };
+                    reported.publish(show, input);
                     Some(device)
                 }
                 Err(e) => {
@@ -83,7 +84,7 @@ fn run(show: &SwitcherHandle, stop: &AtomicBool) {
         if let Err(e) = step(open, show, &mut reported) {
             log::info!("controller gone: {} ({})", open.name(), e);
             device = None;
-            reported.publish(show, SpeedEditorInput { device: None, ..reported.0.clone() }.with_held(vec![]));
+            reported.publish(show, SpeedEditorInput { device: None, link: None, battery: None, ..reported.0.clone() }.with_held(vec![]));
         }
     }
     if let Some(mut device) = device {
@@ -108,7 +109,7 @@ fn with_report(input: SpeedEditorInput, report: Report) -> SpeedEditorInput {
     match report {
         Report::Keys(held) => input.with_held(held),
         Report::Jog(steps) => input.turned(steps.into()),
-        Report::Battery { .. } => input,
+        Report::Battery { charging, level } => SpeedEditorInput { battery: Some(SpeedEditorBattery { charging, level: level.min(100) }), ..input },
     }
 }
 
@@ -151,6 +152,7 @@ mod tests {
         ];
         let input = recorded.iter().filter_map(|bytes| report::parse(bytes)).fold(SpeedEditorInput::default(), with_report);
         assert_eq!((input.jog, input.held.len(), input.presses.get(&TrimIn)), (15, 0, Some(&1)));
+        assert_eq!(input.battery, Some(SpeedEditorBattery { charging: false, level: 90 }));
         let (show, inbox) = pair();
         let mut reported = Reported::default();
         reported.publish(&show, input.clone());

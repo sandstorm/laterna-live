@@ -59,6 +59,25 @@ pub enum SpeedEditorKey {
     StopPlay,
 }
 
+/// How the device is connected.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(rename_all = "camelCase"))]
+pub enum SpeedEditorLink {
+    Usb,
+    Bluetooth,
+}
+
+/// The device's battery.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(rename_all = "camelCase"))]
+pub struct SpeedEditorBattery {
+    pub charging: bool,
+    /// 0..100 %
+    pub level: u8,
+}
+
 /// What the device reports, as a state: a page compares two of them.
 #[derive(Clone, PartialEq, Eq, Debug, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -66,6 +85,10 @@ pub enum SpeedEditorKey {
 pub struct SpeedEditorInput {
     /// the connected device (None: none is)
     pub device: Option<String>,
+    /// how it is connected (None: none is)
+    pub link: Option<SpeedEditorLink>,
+    /// its battery, as it last said (None: not said yet; over USB it may never)
+    pub battery: Option<SpeedEditorBattery>,
     /// the keys held down now
     pub held: Vec<SpeedEditorKey>,
     /// how often each key went down since the show started (a key never pressed is not there)
