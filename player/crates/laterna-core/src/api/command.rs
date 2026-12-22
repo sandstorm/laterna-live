@@ -181,7 +181,7 @@ impl Command {
                 ShowCommand::AddGroup { .. } | ShowCommand::SetSoundOutputs { .. } | ShowCommand::TestSound { .. } => true,
                 ShowCommand::Rescan | ShowCommand::NewTimeline { .. } | ShowCommand::UnlinkSongFolder { .. } | ShowCommand::SetArrangement { .. } | ShowCommand::SetLook { .. } => false,
                 ShowCommand::Beat(_) | ShowCommand::Select { .. } | ShowCommand::ActiveMe { .. } | ShowCommand::Bank { .. } => false,
-                ShowCommand::SpeedEditorLights { .. } | ShowCommand::SetEditorReload { .. } | ShowCommand::SetMode { .. } | ShowCommand::FindSoundDevices | ShowCommand::EditTimeline { .. } | ShowCommand::CloseTimeline { .. } => false,
+                ShowCommand::SpeedEditorLights { .. } | ShowCommand::SetEditorReload { .. } | ShowCommand::SetMode { .. } | ShowCommand::FindSoundDevices | ShowCommand::EditTimeline { .. } | ShowCommand::CloseTimeline { .. } | ShowCommand::ViewScene { .. } => false,
             },
         }
     }
@@ -501,6 +501,8 @@ pub enum ShowCommand {
     },
     /// the editor of this timeline closed it
     CloseTimeline { scene: SceneId },
+    /// a page shows the 3D view of a clip (`scene_view`): said again and again while it does (it holds for `scene_view::VIEWED_FOR`)
+    ViewScene { view: crate::api::scene_view::SceneViewRequest },
     /// a scene saved in the editor reloads on preview only, or on program too
     SetEditorReload { reload: EditorReload },
     /// the installation can be changed from now on, or no longer (on every surface)

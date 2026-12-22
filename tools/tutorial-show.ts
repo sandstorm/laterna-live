@@ -2349,6 +2349,35 @@ function blobsOps(): Lesson {
   return L;
 }
 
+/** The laterna camera v1 (tools/tutorial-looks/look.ts: CAMERA) from ops: the eight controls camPosX/Y/Z, camTargetX/Y/Z, camRoll,
+ *  camFov; the fov goes to `persp`. Returns the LookatCamera (its "trigger" renders the scene). Two things differ from a plain LookatCamera:
+ *  cables' frame starts with the view moved 2 back (frame.rs), so the eye given to it is 2 nearer the target; and the roll is in its up vector,
+ *  up = world up x |d| cos(roll) - (d x world up) sin(roll) (d = target - pos), which lookAt squares up to the standard's turned up. */
+function cameraOps(L: Lesson, persp: string, view: { pos: number[]; target: number[]; fov: number }): string {
+  const ranged = (name: string, value: number, range: [number, number]) => [L.number(name, value, range), "Value"] as [string, string];
+  const pos = ["X", "Y", "Z"].map((a, k) => ranged(`camPos${a}`, view.pos[k], [-20, 20]));
+  const target = ["X", "Y", "Z"].map((a, k) => ranged(`camTarget${a}`, view.target[k], [-10, 10]));
+  const roll = ranged("camRoll", 0, [-180, 180]);
+  const fov = ranged("camFov", view.fov, [10, 100]);
+  L.link(fov[0], fov[1], persp, "fov y");
+  const expression = (text: string, inputs: [string, string][]) => {
+    const op = L.op("Ops.Math.MathExpression", { Expression: text });
+    inputs.forEach(([from, port], k) => L.link(from, port, op, "ABCD"[k]));
+    return [op, "Result"] as [string, string];
+  };
+  const d = [0, 1, 2].map((k) => expression("a-b", [target[k], pos[k]]));
+  const length = expression("sqrt(a*a+b*b+c*c)", d);
+  const lookat = L.op("Ops.Gl.Matrix.LookatCamera");
+  ["X", "Y", "Z"].forEach((a, k) => {
+    L.link(...expression("a+2*b/c", [pos[k], d[k], length]), lookat, `eye${a}`);
+    L.link(target[k][0], target[k][1], lookat, `center${a}`);
+  });
+  L.link(...expression("sin(a*PI/180)*b", [roll, d[2]]), lookat, "upX");
+  L.link(...expression("cos(a*PI/180)*b", [roll, length]), lookat, "upY");
+  L.link(...expression("0-sin(a*PI/180)*b", [roll, d[0]]), lookat, "upZ");
+  return lookat;
+}
+
 function glassCubesOps(): Lesson {
   const L = new Lesson();
   L.intro("16k · Glass cubes, 3D from ops", `
@@ -2381,12 +2410,15 @@ function glassCubesOps(): Lesson {
   const frame = L.op("Ops.Gl.ImageCompose.GridTexture_v2", { "Blend Mode": "lighten", Amount: 1, "Cells X": 1, "Cells Y": 1, "Line thickness X": 0.46, "Line thickness Y": 0.47, "Line red": 1, "Line green": 1, "Line Blue": 1 });
   const sheen = L.op("Ops.Gl.ImageCompose.Gradient_v2", { Type: "Y", Pos: 0.5, Amount: 1, "Blend Mode": "multiply", r: 1, g: 1, b: 1, r2: 0.8, g2: 0.8, b2: 0.8, r3: 0.45, g3: 0.45, b3: 0.45 });
   L.link(seq, "trigger 1", gc, "Render").link(gc, "Next", fill, "render").link(fill, "trigger", frame, "render").link(frame, "trigger", sheen, "Render");
-  L.part("2 · Camera and the two cubes", `RenderToTexture (4x MSAA) -> Perspective (45 degrees; cables' camera is at 0, 0, 2 looking down -Z).
-    Repeat_v2 runs twice, once per cube: index 0 is the far cube on the left, index 1 the near one on the right (far ones first: the glass
+  L.part("2 · Camera and the two cubes", `RenderToTexture (4x MSAA) -> Perspective (camFov degrees) -> the laterna camera v1 (cameraOps).
+    A Transform moves the cubes 3.5 forward, so that they stand round the origin (the old view, cables' camera at 0, 0, 2 looking down -Z, is the
+    camera's default: camPos 0 0 5.5). Repeat_v2 runs twice, once per cube: index 0 is the far cube on the left, index 1 the near one on the right (far ones first: the glass
     is drawn back to front). Transform places it (x = -1.3 + index x 2.5, z = -4.2 + index x 1.4), tilts it 18 degrees forward and turns it: the sine (Math.Sine) of
     time x speed, times sway, plus 52 degrees for the left cube and -52 for the right. Sequence: first the lattice, then the glass.`);
   const rtt = L.op("Ops.Gl.RenderToTexture_v3", { MSAA: "4x" });
   const persp = L.op("Ops.Gl.Perspective", { "fov y": 45, "frustum near": 0.1, "frustum far": 20 });
+  const camera = cameraOps(L, persp, { pos: [0, 0, 5.5], target: [0, 0, 0], fov: 45 });
+  const centred = L.op("Ops.Graphics.Transform", { posZ: 3.5 });
   const t = clockVar(L, speed);
   const swing = L.op("Ops.Math.Sine");
   L.link(t, "result", swing, "value");
@@ -2399,7 +2431,7 @@ function glassCubesOps(): Lesson {
   const side = L.op("Ops.Math.MapRange", { "old min": 0, "old max": 1, "new min": 52, "new max": -52 });
   L.link(cubes, "index", side, "value").link(times(L, [swing, "result"], [sway, "Value"]), "result", ry, "number1").link(side, "result", ry, "number2");
   const parts = L.op("Ops.Trigger.Sequence");
-  L.link(seq, "trigger 2", rtt, "render").link(rtt, "trigger", persp, "render").link(persp, "trigger", cubes, "Execute").link(cubes, "Next", place, "render");
+  L.link(seq, "trigger 2", rtt, "render").link(rtt, "trigger", persp, "render").link(persp, "trigger", camera, "render").link(camera, "trigger", centred, "render").link(centred, "trigger", cubes, "Execute").link(cubes, "Next", place, "render");
   L.link(px, "result", place, "posX").link(pz, "result", place, "posZ").link(ry, "result", place, "rotY").link(place, "trigger", parts, "exe");
   L.part("3 · The lattice", `BasicMaterial in "lines". Two nested Repeat_v2 (cells + 1 times each) give every pair i, j of grid positions
     a = i x size / cells - size / 2. For each pair three thin boxes: one along X at (0, a_i, a_j), one along Y at (a_i, 0, a_j), one along Z

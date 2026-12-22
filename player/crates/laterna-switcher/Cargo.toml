@@ -8,6 +8,7 @@ description = "The engine that plays a laterna-core show: the show clock, a thre
 laterna-core = { path = "../laterna-core" }
 laterna-algo-audio-beat = { path = "../laterna-algo-audio-beat" }
 laterna-algo-audio-levels = { path = "../laterna-algo-audio-levels" }
+laterna-algo-camera = { path = "../laterna-algo-camera" }
 laterna-algo-frametime = { path = "../laterna-algo-frametime" }
 laterna-source = { path = "../laterna-source" }
 laterna-base-gl = { path = "../laterna-base-gl" }

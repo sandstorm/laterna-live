@@ -274,7 +274,7 @@ impl RunningClip {
 }
 
 /// `params` after the control every scene has: how strongly the sound moves it.
-fn with_audio(params: Vec<Param>) -> Vec<Param> {
+pub(crate) fn with_audio(params: Vec<Param>) -> Vec<Param> {
     let audio = Param { name: AUDIO.into(), label: "audio".into(), kind: ParamKind::Float { min: Some(0.0), max: Some(2.0) }, default: ParamValue::Float(1.0) };
     std::iter::once(audio).chain(params).collect()
 }

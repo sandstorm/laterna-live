@@ -87,6 +87,8 @@ export const KEYS: Partial<Record<SpeedEditorKey, KeyStep>> = {
   rippleOverwrite: runs(call("putSource", "rippleOverwrite")),
   sourceOverwrite: runs(call("putSource", "sourceOverwrite")),
   placeOnTop: runs(call("putSource", "placeOnTop")),
+  // (Resolve's live overwrite records what is live at the playhead: here the camera as it is now)
+  liveOverwrite: runs(call("keyCamera")),
   cam1: cam(0),
   cam2: cam(1),
   cam3: cam(2),

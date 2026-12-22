@@ -34,6 +34,10 @@ images: Array<string> | null,
  */
 paramsKnown: boolean, 
 /**
+ * it has the laterna camera v1's eight controls: the camera pad and camera paths are for it
+ */
+camera: boolean, 
+/**
  * the editor's address of a cables scene
  */
 edit: string | null, 

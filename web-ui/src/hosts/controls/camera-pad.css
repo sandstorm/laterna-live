@@ -1,0 +1,85 @@
+/* the camera of a 3D scene: a pad seen from above, roll and fov */
+.control--camera {
+  min-width: 220px;
+}
+
+.control--camera .control__name {
+  overflow: visible;
+}
+
+.camera-pad__where {
+  font-size: 11px;
+  color: var(--dim);
+  white-space: nowrap;
+}
+
+.control--moved .camera-pad {
+  opacity: .45;
+  pointer-events: none;
+}
+
+.camera-pad {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.camera-pad__surface {
+  height: 150px;
+  background-color: var(--btn);
+  cursor: grab;
+  overflow: hidden;
+}
+
+.camera-pad__surface:active {
+  cursor: grabbing;
+}
+
+.camera-pad__sketch {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.camera-pad__grid {
+  stroke: var(--line);
+  stroke-width: .02;
+}
+
+.camera-pad__axis {
+  stroke: rgba(255,255,255,.35);
+  stroke-width: .03;
+}
+
+.camera-pad__seen {
+  fill: rgba(47,125,246,.18);
+}
+
+.camera-pad__ray {
+  stroke: var(--blue);
+  stroke-width: .04;
+}
+
+.camera-pad__target {
+  fill: #fff;
+}
+
+.camera-pad__camera {
+  fill: var(--blue);
+  stroke: rgba(0,0,0,.5);
+  stroke-width: .03;
+}
+
+.camera-pad__sliders {
+  display: flex;
+  gap: 8px;
+}
+
+.camera-pad__slider {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 11px;
+  color: var(--dim);
+}

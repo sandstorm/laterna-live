@@ -60,7 +60,8 @@ The help's table is extensions/help/model/speed-editor-map.ts; change both toget
 | SNAP | – | snapping to the beat on / off | on |
 | FULL VIEW · RVW (twice) | the multiview: the source whole, or its tiles | the multiview: the timeline's preview whole, or its tiles · the last edit played from 2 s before to 2 s after, whole, then back | – |
 | CLOSE UP | – | the selected clip fills the view; twice: all of the timeline | – |
-| SYNC BIN, AUDIO LEVEL, LIVE O/WR, VIDEO ONLY, AUDIO ONLY | – | – | – |
+| LIVE O/WR | – | Key camera: the selected clip's 3D camera keyed at the playhead (SNAP: on the beat), as K on the keyboard | – |
+| SYNC BIN, AUDIO LEVEL, VIDEO ONLY, AUDIO ONLY | – | – | – |
 
 Trims, rolls and slides change only the clip's own track; the songs and other tracks stay. The keys of the table's "(same)" cells work
 in both modes because they edit the timeline.

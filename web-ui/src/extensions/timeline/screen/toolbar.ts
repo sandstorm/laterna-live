@@ -12,6 +12,7 @@ const EASES: readonly (readonly [Ease, string, string])[] = [
   ["soft", "Soft", "from this keyframe to the next: slowly off, slowly there"],
   ["line", "Line", "from this keyframe to the next: evenly"],
   ["hold", "Hold", "stays as it is, and jumps at the next keyframe"],
+  ["smooth", "Smooth", "a curve through the keyframes around"],
 ];
 
 /** Another scale of the tracks: times `factor` (0: all of it in view); or the selected clip or song filling the view. */
@@ -39,7 +40,7 @@ export class Toolbar {
     this.element = html`<div class="timeline-bar">
       ${this.#transport}${this.#marks}
       <span class="timeline-bar__gap"></span>
-      ${this.#easeGroup}${made.values}${made.snap}${made.split}${made.remove}${made.undo}${made.redo}
+      ${this.#easeGroup}${made.camera}${made.values}${made.snap}${made.split}${made.remove}${made.undo}${made.redo}
       ${button("Zoom −", "Longer stretch", () => zoom.by(1 / 1.5))}${button("Zoom +", "Shorter stretch", () => zoom.by(1.5))}${button("Fit", "All of it", () => zoom.by(0))}${made.fitSelected}
     </div>`;
   }
@@ -60,6 +61,8 @@ export class Toolbar {
     made.undo.disabled = !session.canUndo;
     made.fitSelected.disabled = !(this.#editor.selected || this.#editor.selectedSong);
     made.redo.disabled = !session.canRedo;
+    made.camera.hidden = !this.#editor.cameraKeys.clip;
+    for (const each of made.camera.querySelectorAll("button")) each.disabled = !session.isEditable && each.dataset.edits === "true";
     this.#drawEases();
     this.#marks.textContent = marksText(view.now, (scene) => nameOf(this.#editor.show.state, scene));
   }
@@ -106,7 +109,17 @@ function buttons(editor: Editor, zoom: Zoom) {
     undo: button("Undo", "Cmd Z", () => editor.session.undo()),
     redo: button("Redo", "Shift Cmd Z", () => editor.session.redo()),
     fitSelected: button("Fit clip", "Selected clip (Z)", () => zoom.fitSelected()),
+    camera: cameraButtons(editor),
   };
+}
+
+/** Key camera (K), the camera key before ([) and the next (]), the key at the playhead deleted (Shift K): for a clip with a 3D camera. */
+function cameraButtons(editor: Editor): HTMLElement {
+  const keys = editor.cameraKeys;
+  const key = button("Key camera", "Camera key here (K)", () => keys.key());
+  const remove = button("Unkey", "Delete camera key (⇧K)", () => keys.remove());
+  key.dataset.edits = remove.dataset.edits = "true";
+  return html`<div class="timeline-bar__camera">${button("◆◀", "Camera key before ([)", () => keys.go(-1))}${key}${button("▶◆", "Next camera key (])", () => keys.go(1))}${remove}</div>`;
 }
 
 function button(label: string, hint: string, act: () => void): HTMLButtonElement {

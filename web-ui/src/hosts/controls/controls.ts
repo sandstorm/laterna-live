@@ -8,6 +8,7 @@ import { choiceControl, eventControl, switchControl } from "./button-controls.ts
 import { faderControl } from "./fader-control.ts";
 import { numberControl, textControl } from "./field-controls.ts";
 import { pointControl } from "./point-control.ts";
+import { cameraPad, cameraParams } from "./camera-pad.ts";
 import "./controls.css";
 
 /**
@@ -21,6 +22,8 @@ export interface ControlTarget {
   readonly size: readonly [number, number];
   valueOf(param: Param): ParamValue;
   set(param: Param, value: ParamValue): void;
+  /** Several values set as one change (a camera's eight); without it each is `set`. */
+  setGroup?(values: readonly (readonly [Param, ParamValue])[]): void;
   /** The control is touched (true) or let go: what is set between is one change. */
   hold?(param: Param, held: boolean): void;
   /** Something else moves the value (or it cannot be set now): its control shows it and does not set it. */
@@ -140,6 +143,12 @@ export class Controls {
   /** The control of `param` for `target`, by the kind of its value; null: nothing here makes one of that kind. */
   create(param: Param, target: ControlTarget, extras: readonly HTMLElement[] = []): Control | null {
     return this.#kinds.get(param.kind)?.(param, target, extras) ?? null;
+  }
+
+  /** The camera pad of a scene with the laterna camera v1, in place of its eight controls (`names`); null: it has none. */
+  createCamera(scene: Scene, target: ControlTarget): { control: Control; names: ReadonlySet<string> } | null {
+    const params = scene.camera ? cameraParams(scene.params) : null;
+    return params && { control: cameraPad(params, target), names: new Set(params.map((param) => param.name)) };
   }
 
   /** What the live control of `param` has besides: its elements are `create`'s `extras`. */

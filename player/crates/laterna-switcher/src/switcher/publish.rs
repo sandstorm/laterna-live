@@ -38,6 +38,7 @@ impl Desk {
             surface: self.operator.surface.clone(),
             speed_editor: self.operator.speed_editor.view(&self.operator.speed_editor_input, self.published),
             render_job: self.operator.render_job.clone(),
+            scene_view: self.scene_view.picture(),
             answers: self.answers.lock().clone(),
             scenes,
             state: self.shown_state(),
@@ -58,15 +59,19 @@ impl Desk {
         let show = &self.show;
         let groups = show.catalog.groups();
         let palette = |scene: &Scene| self.kept_colors(&scene.id).map(|(_, palette)| palette);
-        let info = |scene: &Scene| SceneInfo {
-            kind: show.sources.loader().kind(&scene.file),
-            params: show.controls.param_defs(&scene.id),
-            params_known: show.controls.params_known(&scene.id),
-            animation_values: show.controls.animation_values(&scene.id, palette(scene).as_deref()),
-            hues: show.controls.hues(&scene.id, palette(scene).as_deref()),
-            auto_restart: per_frame.auto_restart(scene, &groups),
-            note: show.sources.note(&scene.id),
-            cost: show.costs.get(&scene.id),
+        let info = |scene: &Scene| {
+            let params = show.controls.param_defs(&scene.id);
+            SceneInfo {
+                kind: show.sources.loader().kind(&scene.file),
+                camera: laterna_algo_camera::has_camera(params.iter().map(|param| param.name.as_str())),
+                params,
+                params_known: show.controls.params_known(&scene.id),
+                animation_values: show.controls.animation_values(&scene.id, palette(scene).as_deref()),
+                hues: show.controls.hues(&scene.id, palette(scene).as_deref()),
+                auto_restart: per_frame.auto_restart(scene, &groups),
+                note: show.sources.note(&scene.id),
+                cost: show.costs.get(&scene.id),
+            }
         };
         scenes.iter().map(info).collect()
     }

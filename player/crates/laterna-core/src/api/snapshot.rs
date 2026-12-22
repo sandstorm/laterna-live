@@ -67,6 +67,8 @@ pub struct Snapshot {
     pub speed_editor: crate::api::speed_editor::SpeedEditorView,
     /// the render started from Setup, as it last said (None: there was none)
     pub render_job: Option<Arc<RenderJobView>>,
+    /// the 3D view's newest picture (None: none is shown)
+    pub scene_view: Option<Arc<crate::api::scene_view::ScenePicture>>,
     /// the latest answer to each kind of request
     pub answers: Answers,
 }
@@ -102,6 +104,8 @@ pub struct SceneInfo {
     pub params: Vec<Param>,
     /// the controls are those its running source offers (a cables patch's are known once it ran)
     pub params_known: bool,
+    /// its controls include the eight of the laterna camera v1 (laterna-algo-camera): a camera path can fly it
+    pub camera: bool,
     /// the values that follow something, as they are now
     pub animation_values: Values,
     /// where each colour's fader is, 0..1, by name

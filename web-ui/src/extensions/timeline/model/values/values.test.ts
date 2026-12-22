@@ -83,3 +83,12 @@ test("to the next keyframe, also into another clip of the scene", () => {
   expect(keyframeBeside(now, 1, "speed", { time: 15, by: -1 })).toEqual({ clip: 1, time: 11 });
   expect(keyframeBeside(now, 1, "speed", { time: 11, by: -1 })).toBeUndefined();
 });
+
+test("smooth: a curve through the keyframes, the same numbers as the show's (keyframes.rs)", () => {
+  const keyframes: Keyframe[] = [[0, 0], [1, 2], [3, 1], [3.5, 4]].map(([at, value]) => ({ at, value, ease: "smooth" }));
+  expect(keyedValue(keyframes, 2)).toBeCloseTo(1.3833333333, 9);
+  for (const { at, value } of keyframes) expect(keyedValue(keyframes, at)).toBeCloseTo(value as number, 12);
+  expect(keyedValue([{ at: 0, value: [0, 2], ease: "smooth" }, { at: 2, value: [2, 0], ease: "smooth" }], 1)).toEqual([1, 1]);
+  const drawn = waypoints(keyframes, 3.5);
+  expect(drawn.length, "drawn in pieces").toBeGreaterThan(20);
+});

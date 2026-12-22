@@ -2019,8 +2019,8 @@ function nameOf(state, id) {
 function restartOf(scene) {
   return scene.look.autoRestart ?? scene.autoRestart;
 }
-function saveLook(show2, scene, look) {
-  show2.change(lookIn(scene.id), look, { do: "setLook", scene: scene.id, look });
+function saveLook(show2, scene, look2) {
+  show2.change(lookIn(scene.id), look2, { do: "setLook", scene: scene.id, look: look2 });
 }
 function selectedScene(state) {
   return sceneById(state, state.show.selected);
@@ -2055,8 +2055,8 @@ var SELECTED = {
 var lookIn = (id) => ({
   key: `look ${id}`,
   of: (state) => sceneById(state, id)?.look,
-  with: (state, look) => {
-    const scenes = state.show.scenes.map((scene) => scene.id === id && look ? { ...scene, look } : scene);
+  with: (state, look2) => {
+    const scenes = state.show.scenes.map((scene) => scene.id === id && look2 ? { ...scene, look: look2 } : scene);
     return { ...state, show: { ...state.show, scenes } };
   }
 });
@@ -2899,18 +2899,18 @@ function distance(a, b) {
 }
 
 // src/extensions/arrange/tile.ts
-function sceneTile({ state }, { me, scene, at, look, grab }) {
+function sceneTile({ state }, { me, scene, at, look: look2, grab }) {
   const name = nameOf(state, scene.id);
   const badge = rowsBadge(state, me, scene);
   const picture2 = scene.thumbnail ? `background-image: url("${scene.thumbnail}");` : null;
-  return html2`<div class=${classes("tile", scene.id === state.show.selected && "tile--selected", look && `tile--${look}`)} style=${picture2} data-id=${scene.id} title=${name}
+  return html2`<div class=${classes("tile", scene.id === state.show.selected && "tile--selected", look2 && `tile--${look2}`)} style=${picture2} data-id=${scene.id} title=${name}
       data-bank=${at?.bank ?? null} data-column=${at?.column ?? null} onpointerdown=${grab}>
     <span class="tile__name">${name}</span>
     ${badge ? html2`<i class=${classes("tile__badge", badge === "off" && "tile__badge--off")}>${badge}</i>` : null}
   </div>`;
 }
-function freeTile(at, look, put) {
-  return html2`<div class=${classes("tile tile--free", look && `tile--${look}`)} data-bank=${at.bank} data-column=${at.column} onclick=${put}></div>`;
+function freeTile(at, look2, put) {
+  return html2`<div class=${classes("tile tile--free", look2 && `tile--${look2}`)} data-bank=${at.bank} data-column=${at.column} onclick=${put}></div>`;
 }
 
 // src/extensions/arrange/tile-drag.ts
@@ -2997,12 +2997,12 @@ var TileDrag = class {
   #preview() {
     const { slots, id, from: from2, stock } = this.#options;
     const to = this.#target;
-    const move = { id, from: from2, to: to ?? null };
-    const after = to === void 0 ? slots : placed(slots, move);
+    const move2 = { id, from: from2, to: to ?? null };
+    const after = to === void 0 ? slots : placed(slots, move2);
     stock.classList.toggle("arrange__stock--over", to === null);
     this.#showHole(after && to ? this.#onPage(to).rect : null);
     if (from2) this.#onPage(from2).tile.style.opacity = to === void 0 ? "" : "0";
-    for (const moved3 of movedScenes(slots, after ?? slots, after ? move : { ...move, to: null })) this.#shift(moved3.from, moved3.to);
+    for (const moved3 of movedScenes(slots, after ?? slots, after ? move2 : { ...move2, to: null })) this.#shift(moved3.from, moved3.to);
   }
   #showHole(rect) {
     this.#hole.hidden = !rect;
@@ -3075,15 +3075,15 @@ var ArrangeView = class {
     </div>`;
   }
   #place(me, index, at, isApcEnd) {
-    const look = isApcEnd && "apc-end";
-    if (index !== null) return this.#tile(me, this.#show.state.show.scenes[index], { at, look });
-    return freeTile(at, look, () => {
+    const look2 = isApcEnd && "apc-end";
+    if (index !== null) return this.#tile(me, this.#show.state.show.scenes[index], { at, look: look2 });
+    return freeTile(at, look2, () => {
       const id = this.#show.state.show.selected;
       if (id) this.#put(me, { id, from: null, to: at });
     });
   }
-  #tile(me, scene, { at, look }) {
-    return sceneTile(this.#show, { me, scene, at, look, grab: (event) => this.#grab(event, me, scene.id, at) });
+  #tile(me, scene, { at, look: look2 }) {
+    return sceneTile(this.#show, { me, scene, at, look: look2, grab: (event) => this.#grab(event, me, scene.id, at) });
   }
   /** All scenes, group by group (those in a bank dimmed), and RESET. */
   #gallery(me, inBanks) {
@@ -3105,7 +3105,7 @@ var ArrangeView = class {
       id,
       from: from2,
       tapped: () => selectScene(this.#show, id),
-      dropped: (move) => this.#put(me, move),
+      dropped: (move2) => this.#put(me, move2),
       ended: () => {
         this.#drag = null;
         this.#dragEnded();
@@ -3113,9 +3113,9 @@ var ArrangeView = class {
     });
   }
   /** (where there is no place for it, nothing changes) */
-  #put(me, move) {
+  #put(me, move2) {
     const { state } = this.#show;
-    const slots = placed(sceneIdsInBanks(state, me), move);
+    const slots = placed(sceneIdsInBanks(state, me), move2);
     if (slots) saveArrangement(this.#show, withSlots(state, me, slots));
   }
 };
@@ -3572,7 +3572,7 @@ function beatButton() {
   let frame = 0;
   const tick = () => {
     const lit = clock.litBeat(performance.now());
-    dots.forEach((dot2, k) => dot2.classList.toggle("beat-button__dot--lit", k === lit));
+    dots.forEach((dot3, k) => dot3.classList.toggle("beat-button__dot--lit", k === lit));
     frame = requestAnimationFrame(tick);
   };
   tick();
@@ -3660,7 +3660,7 @@ var brightness = {
     const sendBright = throttled((level) => show2.sendToMe({ do: "brightness", brightness: level }));
     const sendBar = throttled((position) => show2.sendToMe({ do: "transitionBar", position }));
     const value = html2`<span class="control__value"></span>`;
-    const dragged2 = (level) => {
+    const dragged3 = (level) => {
       if (job === "bright") {
         writeBright(level);
         sendBright(level);
@@ -3668,7 +3668,7 @@ var brightness = {
         sendBar(level);
       }
     };
-    const fader2 = new Fader({ min: 0, max: 1, value: 0, onValue: dragged2 });
+    const fader2 = new Fader({ min: 0, max: 1, value: 0, onValue: dragged3 });
     const switchTo = (next) => {
       job = next;
       keep(KEPT2, next);
@@ -4093,8 +4093,8 @@ function sceneButton(show2, { scene, row: row6 }) {
     else show2.sendToMe({ do: row6 === "pgm" ? "program" : "cue", scene: scene.id });
     selectPressed(show2, scene.id);
   };
-  const look = isDskRow(row6) ? "key" : row6;
-  return html2`<button class=${classes("scene-button", `scene-button--${look}`, picture2 && "scene-button--picture")} style=${picture2 ? `background-image: url("${picture2}");` : null}
+  const look2 = isDskRow(row6) ? "key" : row6;
+  return html2`<button class=${classes("scene-button", `scene-button--${look2}`, picture2 && "scene-button--picture")} style=${picture2 ? `background-image: url("${picture2}");` : null}
       title=${name} data-id=${scene.id} data-row=${row6} onclick=${press}>
     ${topLine(scene)}
     ${scene.kind === "timeline" ? timelineSign() : null}
@@ -4115,11 +4115,11 @@ function timelineSign() {
   </span>`;
 }
 function topLine(scene) {
-  const { frameRateCap: cap, renderScale: scale } = scene.look;
+  const { frameRateCap: cap, renderScale: scale2 } = scene.look;
   return html2`<span class="scene-button__top">
     ${scene.note ? html2`<i class="scene-button__note" title=${scene.note}></i>` : null}
     ${cap ? html2`<span class="scene-button__badge">${cap.fps}/s${cap.blend ? " ⇢" : ""}</span>` : null}
-    ${scale ? html2`<span class="scene-button__badge">${scale.div === 2 ? "½" : "¼"}</span>` : null}
+    ${scale2 ? html2`<span class="scene-button__badge">${scale2.div === 2 ? "½" : "¼"}</span>` : null}
   </span>`;
 }
 function halves(show2, scene, dsk) {
@@ -4595,8 +4595,8 @@ function pads() {
 }
 function pad(row6, col) {
   const light = exampleLight(row6, col);
-  const look = light ? `device__pad--${light.colour}${light.dim ? " device__pad--dim" : ""}` : "device__pad--off";
-  return svg2`<rect class=${`device__part device__pad ${look}`} data-part=${padPart(row6, col)} x=${padX(col)} y=${padY(row6)} width=${PAD.w} height=${PAD.h} rx="3"/>`;
+  const look2 = light ? `device__pad--${light.colour}${light.dim ? " device__pad--dim" : ""}` : "device__pad--off";
+  return svg2`<rect class=${`device__part device__pad ${look2}`} data-part=${padPart(row6, col)} x=${padX(col)} y=${padY(row6)} width=${PAD.w} height=${PAD.h} rx="3"/>`;
 }
 function sideButton(button3, k) {
   const y = padY(k) + PAD.h / 2;
@@ -4680,6 +4680,7 @@ var SPEED_EDITOR_MAP = [
   { id: "full-view", title: "FULL VIEW · RVW", keys: ["FULL VIEW"], source: "The multiview: the source whole, or its tiles.", timeline: "The multiview: the timeline's preview whole, or its tiles. Twice: plays the last edit from 2 s before to 2 s after, then back." },
   { id: "close-up", title: "CLOSE UP", keys: ["CLOSE UP"], source: null, timeline: "Fits the selected clip. Twice: the whole timeline." },
   { id: "transitions", title: "CUT / DIS / SMTH CUT / TRANS", keys: ["CUT", "DIS", "SMTH CUT", "TRANS"], source: null, timeline: "The selected dissolve, else the edit at the Smart Indicator: a cut, a dissolve (DIS, TRANS) or a 2-frame one. Lit: CUT or DIS, what it is." },
+  { id: "key-camera", title: "LIVE O/WR", keys: ["LIVE O/WR"], source: null, timeline: "Key camera: a key of the selected clip's 3D camera at the playhead (on the beat with SNAP); the camera follows a smooth path through its keys." },
   { id: "transition-length", title: "TRANS DUR · SET", keys: ["TRANS DUR"], source: null, timeline: "Held, the wheel makes that dissolve longer or shorter: quarter beats with SNAP, else frames. Twice: its length is the usual one." }
 ];
 function keyFunction(key, mode) {
@@ -4747,10 +4748,10 @@ function partOf(key, mode) {
 }
 function keyCap(key, mode) {
   const { x, y, w, h } = place2(key);
-  const { part, look } = partOf(key.key, mode);
+  const { part, look: look2 } = partOf(key.key, mode);
   const lines2 = labelLines(key.key);
   const lit = EXAMPLE_LIT[mode].includes(key.key);
-  return svg2`<g class=${`device__part device__key${look}`} data-part=${part} data-key=${key.key}>
+  return svg2`<g class=${`device__part device__key${look2}`} data-part=${part} data-key=${key.key}>
     <rect class="device__cap device__cap--key" x=${x} y=${y} width=${w} height=${h} rx="5"/>
     ${key.led ? svg2`<rect class=${`device__led${lit ? " device__led--lit" : ""}`} x=${x + w / 2 - 9} y=${y + 6} width="18" height="3" rx="1.5"/>` : null}
     ${lines2.map((line, k) => svg2`<text class="device__key-label" x=${x + w / 2} y=${y + h / 2 + 4 + (k - (lines2.length - 1) / 2) * 11 - (key.second ? 5 : 0)}>${line}</text>`)}
@@ -4762,8 +4763,8 @@ function wheel(key, mode) {
   const r = Math.min(w, h) / 2 - 4;
   const cx = x + w / 2;
   const cy = y + h / 2 + 4;
-  const { part, look } = partOf(key.key, mode);
-  return svg2`<g class=${`device__part device__key${look}`} data-part=${part} data-key="WHEEL">
+  const { part, look: look2 } = partOf(key.key, mode);
+  return svg2`<g class=${`device__part device__key${look2}`} data-part=${part} data-key="WHEEL">
     <circle class="device__wheel" cx=${cx} cy=${cy} r=${r} />
     <circle class="device__wheel-rim" cx=${cx} cy=${cy} r=${r - 10} />
     <circle class="device__dimple" cx=${cx + r * 0.45} cy=${cy - r * 0.45} r="12"/>
@@ -4897,16 +4898,16 @@ function meCard(state, me, options) {
     ${healthButton(me, options.showHealth)}
   </div>`;
 }
-function tag(look, text) {
-  return html2`<span class=${`me-card__tag me-card__tag--${look}`}>${text}</span>`;
+function tag(look2, text) {
+  return html2`<span class=${`me-card__tag me-card__tag--${look2}`}>${text}</span>`;
 }
-function onBus(state, look, label2, bus) {
-  return html2`<span class="me-card__bus">${tag(look, label2)}${` ${bus ? nameOf(state, bus.scene) : "black"}`}</span>`;
+function onBus(state, look2, label2, bus) {
+  return html2`<span class="me-card__bus">${tag(look2, label2)}${` ${bus ? nameOf(state, bus.scene) : "black"}`}</span>`;
 }
 function healthButton({ health: health2 }, open2) {
   const load = health2.headroom == null ? "–" : percent(1 - health2.headroom);
-  const look = !health2.smooth ? "me-card__health--bad" : health2.dropped > 0 && "me-card__health--dropped";
-  return html2`<button class=${classes("me-card__health", look)} title="dropped frames in the last minute (red: it stutters now) · load. Tap: the last minute" onclick=${open2}>
+  const look2 = !health2.smooth ? "me-card__health--bad" : health2.dropped > 0 && "me-card__health--dropped";
+  return html2`<button class=${classes("me-card__health", look2)} title="dropped frames in the last minute (red: it stutters now) · load. Tap: the last minute" onclick=${open2}>
     <b class="me-card__drops">${health2.dropped} dropped</b>${` · ${load}`}
   </button>`;
 }
@@ -5138,8 +5139,8 @@ var LinkedFolders = class {
     ]);
   }
   #head(folder) {
-    const look = classes("linked-folders__head", !folder.files && "linked-folders__head--missing");
-    return html2`<div class=${look}>
+    const look2 = classes("linked-folders__head", !folder.files && "linked-folders__head--missing");
+    return html2`<div class=${look2}>
       <div class="linked-folders__folder"><b>${folder.name}</b> <span class="linked-folders__path">${folder.files ? folder.path : `not found: ${folder.path}`}</span></div>
       ${this.#playlistButton(folder)}
       <button class="linked-folders__button" aria-label=${`unlink ${folder.name}`} onclick=${() => void this.#unlink(folder)}>unlink</button>
@@ -5403,7 +5404,7 @@ var PlaylistView = class {
   #row(song, music) {
     const { id, file, error } = song;
     const plays = id === music.current && isRunning(music);
-    const look = classes(
+    const look2 = classes(
       "playlist__song",
       id === music.current && (plays ? "playlist__song--playing" : "playlist__song--current"),
       id === music.next && !plays && "playlist__song--next",
@@ -5411,7 +5412,7 @@ var PlaylistView = class {
       id === this.#dragged && "playlist__song--dragged"
     );
     const name = fileName(file);
-    return html2`<div class=${look}>
+    return html2`<div class=${look2}>
       <span class="playlist__grip" onpointerdown=${(event) => this.#drag(event, id)}>≡</span>
       <button class="playlist__name" title=${error} onclick=${() => this.#send({ do: "chooseSong", song: id })}>${name}</button>
       <span class="playlist__facts">${facts(song, music)}</span>
@@ -5881,7 +5882,7 @@ var renders = {
         return reply.error ?? null;
       },
       stop: () => void postJson("/api/renders/stop", null).catch(() => null),
-      apply: (changes2) => changes2.forEach(({ scene, look }) => saveLook(show2, scene, look))
+      apply: (changes2) => changes2.forEach(({ scene, look: look2 }) => saveLook(show2, scene, look2))
     });
     const draw = () => {
       view.drawBar(show2.state.live.renderJob ?? null);
@@ -7048,8 +7049,8 @@ function boxAround(section) {
   return { left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys) };
 }
 function wholeFor(surface, display) {
-  const scale = Math.max(surface.width / display.width, surface.height / display.height);
-  return { x: surface.width / 2, y: surface.height / 2, width: display.width * scale, height: display.height * scale, angle: 0 };
+  const scale2 = Math.max(surface.width / display.width, surface.height / display.height);
+  return { x: surface.width / 2, y: surface.height / 2, width: display.width * scale2, height: display.height * scale2, angle: 0 };
 }
 function movedTo2(section, { x, y }, surface) {
   return { ...section, x: Math.min(Math.max(x, 0), surface.width), y: Math.min(Math.max(y, 0), surface.height) };
@@ -7059,8 +7060,8 @@ function resizedTo(section, corner, point) {
   const way = turned({ x: point.x - opposite.x, y: point.y - opposite.y }, -section.angle);
   const [toRight, toBottom] = [corner.right ? way.x : -way.x, corner.bottom ? way.y : -way.y];
   const smallest = SMALLEST / Math.min(section.width, section.height);
-  const scale = Math.max(toRight / section.width, toBottom / section.height, smallest);
-  const [width, height] = [section.width * scale, section.height * scale];
+  const scale2 = Math.max(toRight / section.width, toBottom / section.height, smallest);
+  const [width, height] = [section.width * scale2, section.height * scale2];
   const toCentre = turned({ x: (corner.right ? 1 : -1) * width / 2, y: (corner.bottom ? 1 : -1) * height / 2 }, section.angle);
   return { ...section, x: opposite.x + toCentre.x, y: opposite.y + toCentre.y, width, height };
 }
@@ -7224,7 +7225,7 @@ function outputCard(context, { info, route, order }) {
   const key = outputKey(route);
   const was = findOutput(model.applied, key);
   const down = model.errorOf(key);
-  const look = classes(
+  const look2 = classes(
     "output-card",
     model.selected === key && "output-card--chosen",
     !route.open && "output-card--off",
@@ -7233,7 +7234,7 @@ function outputCard(context, { info, route, order }) {
     order.dragged === key && "output-card--dragged"
   );
   const color = outputColor(model.draft, route) ?? sourceColor(model.draft, route);
-  return html2`<div class=${look} style=${{ "--source-color": color }} data-output=${key} onclick=${() => model.toggleSelected(key)}>
+  return html2`<div class=${look2} style=${{ "--source-color": color }} data-output=${key} onclick=${() => model.toggleSelected(key)}>
     <span class="output-card__grip" title="Drag: order" onpointerdown=${(event) => order.drag(event, key)} onclick=${notOnTheCard}>≡</span>
     ${head(context, info, route)}
     ${down ? downBox(model, down) : null}
@@ -7347,7 +7348,7 @@ function surfaceCard(context, surface) {
   const isChosen = model.selected === surfaceKey(surface.id);
   const isTarget = !!findOutput(model.draft, model.selected);
   const isOpen = context.isOpen(surface.id) || isChosen;
-  const look = classes(
+  const look2 = classes(
     "surface-card",
     !isOpen && "surface-card--small",
     isChosen && "surface-card--chosen",
@@ -7359,12 +7360,12 @@ function surfaceCard(context, surface) {
   const style = { "--source-color": sourceColor(model.draft, surface) };
   const tapped = () => isTarget ? model.routeToSurface(surface.id) : context.toggleOpen(surface.id);
   if (!isOpen) {
-    return html2`<div class=${look} style=${style} data-surface=${surface.id} title="Open" onclick=${tapped}>
+    return html2`<div class=${look2} style=${style} data-surface=${surface.id} title="Open" onclick=${tapped}>
       <b class="surface-card__label">${surface.name || "Surface"}</b>
       <span class="surface-card__small-facts"><span class="surface-card__dot"></span>${sourceName(surface, " · ")} · ${outputs}</span>
     </div>`;
   }
-  return html2`<div class=${look} style=${style} data-surface=${surface.id} onclick=${tapped}>${openCard(context, surface, { isChosen, outputs })}</div>`;
+  return html2`<div class=${look2} style=${style} data-surface=${surface.id} onclick=${tapped}>${openCard(context, surface, { isChosen, outputs })}</div>`;
 }
 function isChanged2({ model }, surface) {
   const was = findSurface(model.applied, surface.id);
@@ -7434,8 +7435,8 @@ function windowButtons(model, info) {
 function firstProgram({ mes: mes2 }) {
   return { me: mes2[0]?.name ?? "", feed: "program" };
 }
-function addButton(label2, hint, add) {
-  return html2`<button class="board__add-button" title=${hint} onclick=${add}>${label2}</button>`;
+function addButton(label2, hint, add2) {
+  return html2`<button class="board__add-button" title=${hint} onclick=${add2}>${label2}</button>`;
 }
 
 // src/extensions/routing/board/output-order.ts
@@ -7608,10 +7609,10 @@ var Board = class {
   #surfaceCards() {
     const { model } = this.#context;
     const first = model.draft.mes[0]?.name;
-    const add = () => first !== void 0 && model.addSurface({ me: first, feed: "program" });
+    const add2 = () => first !== void 0 && model.addSurface({ me: first, feed: "program" });
     return [
       ...model.draft.surfaces.map((surface) => surfaceCard(this.#context, surface)),
-      html2`<button class="board__add-surface" title="one feed, several displays" onclick=${add}>+ Surface</button>`
+      html2`<button class="board__add-surface" title="one feed, several displays" onclick=${add2}>+ Surface</button>`
     ];
   }
 };
@@ -7620,11 +7621,11 @@ var Board = class {
 function sideBySide(outputs, size) {
   const width = outputs.reduce((sum, { display }) => sum + display.width, 0);
   const height = Math.max(...outputs.map(({ display }) => display.height));
-  const scale = Math.min(1, size.width / width, size.height / height);
+  const scale2 = Math.min(1, size.width / width, size.height / height);
   const sections = /* @__PURE__ */ new Map();
-  let left = (size.width - width * scale) / 2;
+  let left = (size.width - width * scale2) / 2;
   for (const { key, display } of outputs) {
-    const [w, h] = [display.width * scale, display.height * scale];
+    const [w, h] = [display.width * scale2, display.height * scale2];
     sections.set(key, { x: Math.round(left + w / 2), y: Math.round(size.height / 2), width: Math.round(w), height: Math.round(h), angle: 0 });
     left += w;
   }
@@ -7644,7 +7645,7 @@ var Inspector = class {
   #contents({ key, name, section, display, hasSection }) {
     const set = (next) => this.#options.onSet(key, rounded(next));
     const aspect = display.width / display.height;
-    const scale = pixelsPerPixel(section, display);
+    const scale2 = pixelsPerPixel(section, display);
     return [
       html2`<h2 class="inspector__name">${name}</h2>`,
       html2`<p class="inspector__note">${display.width} × ${display.height} pixels</p>`,
@@ -7661,7 +7662,7 @@ var Inspector = class {
         <button class="inspector__button" onclick=${() => set({ ...section, ...display })}>1:1 pixels</button>
         <button class="inspector__button" disabled=${!hasSection} onclick=${() => this.#options.onSet(key, null)}>Whole picture</button>
       </div>`,
-      html2`<p class=${classes("inspector__note", scale < 0.99 && "inspector__note--warning")}>${sharpness(scale)}</p>`
+      html2`<p class=${classes("inspector__note", scale2 < 0.99 && "inspector__note--warning")}>${sharpness(scale2)}</p>`
     ];
   }
 };
@@ -7674,9 +7675,9 @@ function number(label2, value, set, min) {
   };
   return html2`<label class="inspector__number"><span class="inspector__label">${label2}</span><input class="field inspector__input" type="number" step="any" value=${value} onchange=${change}></label>`;
 }
-function sharpness(scale) {
-  if (scale < 0.99) return `Enlarged to ${Math.round(100 / scale)} %: a little soft.`;
-  if (scale > 1.01) return `Made smaller, to ${Math.round(100 / scale)} %.`;
+function sharpness(scale2) {
+  if (scale2 < 0.99) return `Enlarged to ${Math.round(100 / scale2)} %: a little soft.`;
+  if (scale2 > 1.01) return `Made smaller, to ${Math.round(100 / scale2)} %.`;
   return "Pixel for pixel.";
 }
 
@@ -7988,7 +7989,7 @@ var ArrangeDialog = class {
 
 // src/extensions/routing/wizard/card-picture.ts
 function cardPicture({ labels: labels2, below, current, clock }) {
-  const plug = (label2, shows2, look) => html2`<div class=${`card-picture__connector ${look}`.trim()}><i class="card-picture__plug"></i><b class="card-picture__label">${label2}</b><span class="card-picture__shows">${shows2}</span></div>`;
+  const plug = (label2, shows2, look2) => html2`<div class=${`card-picture__connector ${look2}`.trim()}><i class="card-picture__plug"></i><b class="card-picture__label">${label2}</b><span class="card-picture__shows">${shows2}</span></div>`;
   return html2`<div class="card-picture">
     ${labels2.map((label2, k) => plug(label2, below[k] || "", current === k ? "card-picture__connector--current" : ""))}
     ${clock ? plug("clock", "", "card-picture__connector--clock") : null}
@@ -8479,8 +8480,8 @@ function controlMenu(items, close) {
 var CAPS = [0, 30, 15, 10, 5, 2, 1];
 var RESOLUTIONS = [[1, "full"], [2, "half"], [4, "quarter"]];
 function settingsOf(scene, group) {
-  const { look } = scene;
-  return [restart(scene, group), ...look.role === "key" ? [] : [automix2(look)], ...frameRate(look), ...resolution(look)];
+  const { look: look2 } = scene;
+  return [restart(scene, group), ...look2.role === "key" ? [] : [automix2(look2)], ...frameRate(look2), ...resolution(look2)];
 }
 function changedSettings(scene, group) {
   return settingsOf(scene, group).filter(({ chosen, usual }) => chosen !== usual);
@@ -8503,23 +8504,23 @@ function restart(scene, group) {
     usual: usually ? 0 : 1
   };
 }
-function automix2(look) {
+function automix2(look2) {
   return {
     title: "automix",
     hint: "whether automix may put it on air by itself",
     choices: [
-      { label: "may pick it", look: withField(look, "automix", void 0) },
-      { label: "leaves it out", look: withField(look, "automix", false) }
+      { label: "may pick it", look: withField(look2, "automix", void 0) },
+      { label: "leaves it out", look: withField(look2, "automix", false) }
     ],
-    chosen: look.automix ?? true ? 0 : 1,
+    chosen: look2.automix ?? true ? 0 : 1,
     usual: 0
   };
 }
-function frameRate(look) {
-  const cap = look.frameRateCap;
+function frameRate(look2) {
+  const cap = look2.frameRateCap;
   const now = cap?.fps ?? 0;
   const rates = CAPS.includes(now) ? CAPS : [...CAPS, now];
-  const capped = (fps, blend) => withField(look, "frameRateCap", fps ? { fps, blend } : void 0);
+  const capped = (fps, blend) => withField(look2, "frameRateCap", fps ? { fps, blend } : void 0);
   const rate = {
     title: "frame rate",
     choices: rates.map((fps) => ({ label: fps ? `${fps}/s` : "every frame", look: capped(fps, cap?.blend ?? true) })),
@@ -8538,31 +8539,31 @@ function frameRate(look) {
   };
   return [rate, between2];
 }
-function resolution(look) {
-  const scale = look.renderScale;
-  const scaled2 = (div, dither2) => withField(look, "renderScale", div > 1 ? { div, dither: dither2 } : void 0);
+function resolution(look2) {
+  const scale2 = look2.renderScale;
+  const scaled2 = (div, dither2) => withField(look2, "renderScale", div > 1 ? { div, dither: dither2 } : void 0);
   const size = {
     title: "resolution",
     hint: "a change reloads the patch",
-    choices: RESOLUTIONS.map(([div, label2]) => ({ label: label2, look: scaled2(div, scale?.dither ?? false) })),
-    chosen: RESOLUTIONS.findIndex(([div]) => div === (scale?.div ?? 1)),
+    choices: RESOLUTIONS.map(([div, label2]) => ({ label: label2, look: scaled2(div, scale2?.dither ?? false) })),
+    chosen: RESOLUTIONS.findIndex(([div]) => div === (scale2?.div ?? 1)),
     usual: 0
   };
-  if (!scale) return [size];
+  if (!scale2) return [size];
   const dither = {
     title: "dither",
     hint: "a fine noise, so soft gradients show no steps",
     choices: [
-      { label: "off", look: scaled2(scale.div, false) },
-      { label: "noise", look: scaled2(scale.div, true) }
+      { label: "off", look: scaled2(scale2.div, false) },
+      { label: "noise", look: scaled2(scale2.div, true) }
     ],
-    chosen: scale.dither ? 1 : 0,
+    chosen: scale2.dither ? 1 : 0,
     usual: 0
   };
   return [size, dither];
 }
-function withField(look, field, value) {
-  const next = { ...look };
+function withField(look2, field, value) {
+  const next = { ...look2 };
   if (value === void 0) delete next[field];
   else next[field] = value;
   return next;
@@ -8753,8 +8754,14 @@ var StripView = class {
       return [control.element];
     };
     const under = this.#additions.map(({ element }) => element);
-    const faders = scene.params.filter(hasFader).flatMap(make);
-    const others2 = scene.params.filter((param) => !hasFader(param)).flatMap(make);
+    const camera = this.#controls.createCamera(scene, target);
+    const params = scene.params.filter((param) => !camera?.names.has(param.name));
+    const faders = params.filter(hasFader).flatMap(make);
+    if (camera) {
+      this.#shown.push(camera.control);
+      faders.push(camera.control.element);
+    }
+    const others2 = params.filter((param) => !hasFader(param)).flatMap(make);
     const isEmpty = !under.length && scene.params.every((param) => param.name === INTENSITY);
     this.#body.replaceChildren(html2`<div class="controls scene-strip__controls">${faders}</div>`, ...under, ...isEmpty ? [html2`<p class="scene-strip__note">${whyEmpty(scene)}</p>`] : []);
     this.#head.showOthers(others2);
@@ -9139,10 +9146,10 @@ var ShowSetupView = class {
   }
   /** The folders with scenes that lie beside the show's own but are not in it. */
   #unused({ unused }) {
-    const add = ({ name, folder }) => void this.#model.addGroup({ name, folder });
+    const add2 = ({ name, folder }) => void this.#model.addGroup({ name, folder });
     return unused.map((folder) => html2`<div class="show-setup__line" id=${`folder-${folder.folder}`}>
       <div><b>${folder.name}</b><div class="show-setup__path">${folder.folder}/ · ${count(folder.scenes, "scene")}</div></div>
-      <button class="show-setup__button" disabled=${this.#model.isBusy} onclick=${() => add(folder)}>add</button>
+      <button class="show-setup__button" disabled=${this.#model.isBusy} onclick=${() => add2(folder)}>add</button>
     </div>`);
   }
   #shows({ shows: shows2 }) {
@@ -9288,6 +9295,8 @@ var KEYS = {
   rippleOverwrite: runs(call("putSource", "rippleOverwrite")),
   sourceOverwrite: runs(call("putSource", "sourceOverwrite")),
   placeOnTop: runs(call("putSource", "placeOnTop")),
+  // (Resolve's live overwrite records what is live at the playhead: here the camera as it is now)
+  liveOverwrite: runs(call("keyCamera")),
   cam1: cam(0),
   cam2: cam(1),
   cam3: cam(2),
@@ -9905,6 +9914,111 @@ function nullIfMissing(index) {
   return index < 0 ? null : index;
 }
 
+// src/core/camera/camera.ts
+var CAMERA_NAMES = ["camPosX", "camPosY", "camPosZ", "camTargetX", "camTargetY", "camTargetZ", "camRoll", "camFov"];
+var NEAREST = 0.05;
+var POLE = 0.02;
+function isCameraName(name) {
+  return CAMERA_NAMES.includes(name);
+}
+function cameraOf(valueOf3) {
+  const v = CAMERA_NAMES.map(valueOf3);
+  return { pos: [v[0], v[1], v[2]], target: [v[3], v[4], v[5]], roll: v[6], fov: v[7] };
+}
+function cameraValues(camera) {
+  const v = [...camera.pos, ...camera.target, camera.roll, camera.fov];
+  return CAMERA_NAMES.map((name, k) => [name, v[k]]);
+}
+function viewOf(camera) {
+  const fwd = normalize(sub(camera.target, camera.pos)) ?? [0, 0, -1];
+  const worldUp = Math.abs(fwd[1]) > 0.999 ? [0, 0, -Math.sign(fwd[1])] : [0, 1, 0];
+  const r0 = normalize(cross(fwd, worldUp)) ?? [1, 0, 0];
+  const u0 = cross(r0, fwd);
+  const roll2 = camera.roll * Math.PI / 180;
+  const [sin, cos] = [Math.sin(roll2), Math.cos(roll2)];
+  return { pos: camera.pos, fwd, right: add(scale(r0, cos), scale(u0, sin)), up: sub(scale(u0, cos), scale(r0, sin)), tan: Math.tan(camera.fov * Math.PI / 360) };
+}
+function project(view, point) {
+  const v = sub(point, view.pos);
+  const z = dot2(v, view.fwd);
+  return z > 1e-6 ? { uv: [dot2(v, view.right) / (z * view.tan), dot2(v, view.up) / (z * view.tan)], depth: z } : null;
+}
+function orbit(camera, yaw, pitch) {
+  const offset = sub(camera.pos, camera.target);
+  const distance2 = Math.hypot(...offset);
+  const azimuth = Math.atan2(offset[0], offset[2]) - yaw;
+  const elevation = clamp(Math.asin(clamp(offset[1] / (distance2 || 1), -1, 1)) + pitch, -Math.PI / 2 + POLE, Math.PI / 2 - POLE);
+  const pos = add(camera.target, [distance2 * Math.cos(elevation) * Math.sin(azimuth), distance2 * Math.sin(elevation), distance2 * Math.cos(elevation) * Math.cos(azimuth)]);
+  return { ...camera, pos };
+}
+function dolly(camera, factor) {
+  const offset = sub(camera.pos, camera.target);
+  const distance2 = Math.max(Math.hypot(...offset) * factor, NEAREST);
+  return { ...camera, pos: add(camera.target, scale(normalize(offset) ?? [0, 0, 1], distance2)) };
+}
+function pan(camera, right, up) {
+  const view = viewOf(camera);
+  const height = 2 * view.tan * Math.hypot(...sub(camera.target, camera.pos));
+  const by = add(scale(view.right, -right * height), scale(view.up, -up * height));
+  return { ...camera, pos: add(camera.pos, by), target: add(camera.target, by) };
+}
+function look(camera, yaw, pitch) {
+  const offset = sub(camera.target, camera.pos);
+  const distance2 = Math.hypot(...offset) || 1;
+  const azimuth = Math.atan2(offset[0], -offset[2]) + yaw;
+  const elevation = clamp(Math.asin(clamp(offset[1] / distance2, -1, 1)) + pitch, -Math.PI / 2 + POLE, Math.PI / 2 - POLE);
+  const direction = [Math.cos(elevation) * Math.sin(azimuth), Math.sin(elevation), -Math.cos(elevation) * Math.cos(azimuth)];
+  return { ...camera, target: add(camera.pos, scale(direction, distance2)) };
+}
+function move(camera, { forward, right, up }) {
+  const view = viewOf(camera);
+  const by = add(add(scale(view.fwd, forward), scale(view.right, right)), scale(view.up, up));
+  return { ...camera, pos: add(camera.pos, by), target: add(camera.target, by) };
+}
+function distanceOf(camera) {
+  return Math.hypot(...sub(camera.target, camera.pos));
+}
+var TURN = Math.PI;
+var WHEEL_STEP = 0.12;
+function dragged(camera, steering, { dx, dy, shift }) {
+  if (steering === "fly") return shift ? move(camera, sideways(camera, dx, dy)) : look(camera, dx * TURN * 0.5, dy * TURN * 0.5);
+  return shift ? pan(camera, dx, dy) : orbit(camera, dx * TURN, -dy * TURN * 0.5);
+}
+function twoFingered(camera, steering, { dx, dy, spread }) {
+  if (steering === "fly") return move(camera, { ...sideways(camera, dx, dy), forward: (spread - 1) * Math.max(distanceOf(camera), 1) * 2 });
+  return dolly(pan(camera, dx, dy), 1 / Math.max(spread, 0.01));
+}
+function wheeled(camera, steering, steps2) {
+  if (steering === "fly") return move(camera, { forward: -steps2 * WHEEL_STEP * Math.max(distanceOf(camera), 1), right: 0, up: 0 });
+  return dolly(camera, Math.exp(steps2 * WHEEL_STEP));
+}
+function sideways(camera, dx, dy) {
+  const height = 2 * viewOf(camera).tan * Math.max(distanceOf(camera), 1);
+  return { forward: 0, right: -dx * height, up: -dy * height };
+}
+function add(a, b) {
+  return [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+}
+function sub(a, b) {
+  return [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+}
+function scale(a, s) {
+  return [a[0] * s, a[1] * s, a[2] * s];
+}
+function dot2(a, b) {
+  return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+}
+function cross(a, b) {
+  return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+}
+function normalize(a) {
+  const length = Math.hypot(...a);
+  return length > 1e-12 ? scale(a, 1 / length) : null;
+}
+function clamp(x, low, high) {
+  return Math.min(high, Math.max(low, x));
+}
+
 // src/extensions/timeline/model/values/keyframes.ts
 var NEAR2 = 0.03;
 var SOFT_PIECES = 16;
@@ -9926,15 +10040,39 @@ function keyedValue(keyframes, at, onlyJumps = false) {
   const from2 = keyframes[next < 0 ? keyframes.length - 1 : next - 1];
   const to = keyframes[next];
   if (!to || onlyJumps) return from2.value;
+  if (from2.ease === "smooth") return smooth(keyframes, keyframes.indexOf(from2), at) ?? from2.value;
   return between(from2.value, to.value, progress(from2.ease, (at - from2.at) / (to.at - from2.at)));
 }
+function smooth(keyframes, k, at) {
+  const [t0, t1] = [keyframes[k].at, keyframes[k + 1].at];
+  const h = t1 - t0;
+  const x = (at - t0) / h;
+  const [x2, x3] = [x * x, x * x * x];
+  const weights = [0, 2 * x3 - 3 * x2 + 1, -2 * x3 + 3 * x2, 0];
+  for (const [end, factor] of [[k, (x3 - 2 * x2 + x) * h], [k + 1, (x3 - x2) * h]]) {
+    if (end > 0 && end + 1 < keyframes.length) {
+      const span = keyframes[end + 1].at - keyframes[end - 1].at;
+      weights[end + 2 - k] += factor / span;
+      weights[end - k] -= factor / span;
+    }
+  }
+  const terms = weights.flatMap((weight, i) => weight !== 0 ? [{ value: keyframes[k + i - 1].value, weight }] : []);
+  return weightedSum(terms);
+}
+function weightedSum(terms) {
+  const parts = terms.map(({ value }) => typeof value === "number" ? [value] : Array.isArray(value) ? value.map(Number) : null);
+  const size = parts[0]?.length;
+  if (!size || parts.some((part) => part?.length !== size)) return null;
+  const sum = Array.from({ length: size }, (_, c) => terms.reduce((total, { weight }, i) => total + parts[i][c] * weight, 0));
+  return typeof terms[0].value === "number" ? sum[0] : sum;
+}
 function waypoints(keyframes, length, onlyJumps = false) {
-  const inside = keyframes.flatMap((from2, k) => piecesTo(from2, keyframes[k + 1], onlyJumps)).filter(({ at }) => at > 0 && at < length);
+  const inside = keyframes.flatMap((_, k) => piecesTo(keyframes, k, onlyJumps)).filter(({ at }) => at > 0 && at < length);
   return [{ at: 0, value: keyedValue(keyframes, 0, onlyJumps) }, ...inside, { at: length, value: keyedValue(keyframes, length, onlyJumps) }];
 }
 function withKeyframe(clip, name, at, value) {
   const there = keyframeAt(clip, name, at);
-  return withKeyframes(clip, name, [...others(clip, name, there), { at: there?.at ?? at, ease: there?.ease ?? "soft", value }]);
+  return withKeyframes(clip, name, [...others(clip, name, there), { at: there?.at ?? at, ease: there?.ease ?? (isCameraName(name) ? "smooth" : "soft"), value }]);
 }
 function withoutKeyframe(clip, name, at) {
   const there = keyframeAt(clip, name, at);
@@ -9960,14 +10098,15 @@ function withKeyframes(clip, name, keyframes) {
   const { [name]: _old, ...rest } = clip.keyframes ?? {};
   return { ...clip, keyframes: keyframes.length ? { ...rest, [name]: keyframes.sort((a, b) => a.at - b.at) } : rest };
 }
-function piecesTo(from2, to, onlyJumps) {
+function piecesTo(keyframes, k, onlyJumps) {
+  const [from2, to] = [keyframes[k], keyframes[k + 1]];
   if (!to) return [from2];
   if (onlyJumps || from2.ease === "hold") return [from2, { at: to.at, value: from2.value }];
-  const pieces = from2.ease === "soft" ? SOFT_PIECES : 1;
-  return Array.from({ length: pieces }, (_, k) => ({
-    at: from2.at + (to.at - from2.at) * (k / pieces),
-    value: between(from2.value, to.value, progress(from2.ease, k / pieces))
-  }));
+  const pieces = from2.ease === "line" ? 1 : SOFT_PIECES;
+  return Array.from({ length: pieces }, (_, piece) => {
+    const at = from2.at + (to.at - from2.at) * (piece / pieces);
+    return { at, value: keyedValue(keyframes, at) };
+  });
 }
 function progress(ease, x) {
   if (ease === "hold") return 0;
@@ -10015,8 +10154,8 @@ function draggedKeyframe(before, grip, to, magnet) {
   const { time, line } = snapped(magnet, [...edgesBesides(before, {}), ...otherMoments(clip, grip.name)], to.time);
   const inClip = Math.min(endOf(clip), Math.max(clip.start, time));
   const at = Math.min(clip.length, Math.max(0, inClip - clip.start));
-  const move = { from: grip.from, at, value: to.value };
-  return { timeline: withChangedClip(before, clip.id, (now) => movingKeyframe(now, grip.name, move)), line: inClip === time ? line : null, at };
+  const move2 = { from: grip.from, at, value: to.value };
+  return { timeline: withChangedClip(before, clip.id, (now) => movingKeyframe(now, grip.name, move2)), line: inClip === time ? line : null, at };
 }
 function otherMoments(clip, name) {
   const others2 = Object.entries(clip.keyframes ?? {}).filter(([other]) => other !== name);
@@ -11131,6 +11270,119 @@ var Review = class {
   }
 };
 
+// src/extensions/timeline/model/values/clip-values.ts
+function presetOf(timeline2, clip) {
+  return clip.preset === void 0 ? void 0 : timeline2.presets[clip.scene]?.[clip.preset];
+}
+function setsItself(clip, name) {
+  return clip.values?.[name] !== void 0 || keyframesOf(clip, name).length > 0;
+}
+function valueOf2(timeline2, clip, param, at) {
+  const keyframes = keyframesOf(clip, param.name);
+  if (keyframes.length) return keyedValue(keyframes, at, jumps(param));
+  return clip.values?.[param.name] ?? presetOf(timeline2, clip)?.values[param.name] ?? param.default;
+}
+function withValue(clip, name, at, value) {
+  return keyframesOf(clip, name).length ? withKeyframe(clip, name, at, value) : { ...clip, values: { ...clip.values, [name]: value } };
+}
+function followingPreset(clip, name) {
+  const { [name]: _value, ...values } = clip.values ?? {};
+  const { [name]: _keyframes, ...keyframes } = clip.keyframes ?? {};
+  return { ...clip, values, keyframes };
+}
+function storingPreset(timeline2, id, { slot, params, at }) {
+  const found2 = findClip(timeline2, id);
+  if (!found2) return timeline2;
+  const { clip, target } = found2;
+  const values = Object.fromEntries(params.filter((param) => param.kind !== "event").map((param) => [param.name, valueOf2(timeline2, clip, param, at)]));
+  const followed2 = presetOf(timeline2, clip);
+  const animations2 = Object.fromEntries(Object.entries(followed2?.animations ?? {}).filter(([name]) => !setsItself(clip, name)));
+  const stored = withPreset(timeline2, { scene: clip.scene, slot, preset: { ...followed2, values, animations: animations2 } });
+  return withClip(stored, target, { ...clip, preset: slot, values: {} });
+}
+function keyframeBeside(timeline2, id, name, { time, by }) {
+  const found2 = findClip(timeline2, id);
+  if (!found2) return void 0;
+  const ofScene = clipsOn(timeline2, found2.target).filter((clip) => clip.scene === found2.clip.scene);
+  const moments2 = ofScene.flatMap((clip) => keyframesOf(clip, name).filter(({ at }) => isInside(clip, at)).map(({ at }) => ({ clip: clip.id, time: clip.start + at })));
+  return moments2.filter((moment) => (moment.time - time) * by > 0.03).sort((a, b) => (a.time - b.time) * by)[0];
+}
+
+// src/extensions/timeline/model/values/camera-keys.ts
+var NEAR3 = 0.03;
+function cameraKeyTimes(clip) {
+  const all = CAMERA_NAMES.flatMap((name) => keyframesOf(clip, name).map(({ at }) => at)).filter((at) => isInside(clip, at)).sort((a, b) => a - b);
+  return all.filter((at, k) => k === 0 || at - all[k - 1] >= NEAR3);
+}
+function withCameraKey(timeline2, clip, { at, params }) {
+  const camera = params.filter((param) => CAMERA_NAMES.includes(param.name));
+  const keyed = camera.reduce((next, param) => withKeyframe(next, param.name, at, valueOf2(timeline2, clip, param, at)), clip);
+  const values = Object.fromEntries(Object.entries(keyed.values ?? {}).filter(([name]) => !camera.some((param) => param.name === name)));
+  return { ...keyed, values };
+}
+function withoutCameraKey(clip, at) {
+  return CAMERA_NAMES.reduce((next, name) => withoutKeyframe(next, name, at), clip);
+}
+function cameraKeyNear(clip, at, near) {
+  const nearest2 = cameraKeyTimes(clip).reduce((best, time) => Math.abs(time - at) <= near && (best === null || Math.abs(time - at) < Math.abs(best - at)) ? time : best, null);
+  return nearest2;
+}
+
+// src/extensions/timeline/editor/camera-keys.ts
+var NEAR_FRAMES = 2;
+var CameraKeys = class {
+  #editor;
+  constructor(editor) {
+    this.#editor = editor;
+  }
+  /** The clip whose camera the keys are of: the selected one, else the one at the playhead; null: none, or its scene has no camera. */
+  get clip() {
+    const editor = this.#editor;
+    const { timeline: timeline2 } = editor.session;
+    const clip = editor.selected?.clip ?? (timeline2 && clipAt(timeline2, editor.editTarget, editor.playhead));
+    const scene = clip && sceneById(editor.show.state, clip.scene);
+    return clip && scene?.camera ? { clip, params: scene.params } : null;
+  }
+  /** The camera keys of that clip, in the timeline's seconds. */
+  get times() {
+    const found2 = this.clip;
+    return found2 ? cameraKeyTimes(found2.clip).map((at) => found2.clip.start + at) : [];
+  }
+  /** A key of the camera as it is at the playhead (with SNAP on the nearest beat of the song there). One undo step. */
+  key() {
+    const editor = this.#editor;
+    const found2 = this.clip;
+    if (!found2 || !editor.session.isEditable) return editor.say(found2 ? "The timeline is locked: it is on air." : "No clip with a 3D camera here.");
+    const { clip, params } = found2;
+    const at = Math.min(clip.length, Math.max(0, this.#snapped(editor.playhead) - clip.start));
+    editor.session.change((now) => withChangedClip(now, clip.id, (changed) => withCameraKey(now, changed, { at, params })));
+    editor.view.change({ clip: clip.id, keyframe: { name: "camPosX", at } });
+    editor.noteEdit(clip.start + at);
+  }
+  /** To the next camera key (`by` 1) or the one before. */
+  go(by) {
+    const editor = this.#editor;
+    const now = editor.playhead;
+    const next = this.times.filter((time) => (time - now) * by > 0.01).sort((a, b) => (a - b) * by)[0];
+    if (next !== void 0) editor.seek(next);
+  }
+  /** The camera key at the playhead goes. */
+  remove() {
+    const editor = this.#editor;
+    const found2 = this.clip;
+    if (!found2 || !editor.session.isEditable) return;
+    const at = cameraKeyNear(found2.clip, editor.playhead - found2.clip.start, NEAR_FRAMES / editor.frameRate);
+    if (at === null) return editor.say("No camera key at the playhead.");
+    editor.session.change((now) => withChangedClip(now, found2.clip.id, (clip) => withoutCameraKey(clip, at)));
+    editor.view.change({ keyframe: null });
+  }
+  #snapped(time) {
+    const { timeline: timeline2 } = this.#editor.session;
+    const song = this.#editor.view.now.snaps && timeline2 ? songAt(timeline2, time) : void 0;
+    return song ? nearestBeat(song, time) : time;
+  }
+};
+
 // src/extensions/timeline/editor/wheel-edits.ts
 var TRIMS = { trimIn: trimStart, trimOut: trimEnd, roll, slide, slipSource: slip, slipDestination: slip };
 var STEPS_PER_PLACE = 3;
@@ -11236,6 +11488,8 @@ var Editor = class {
   navigation = new Navigation(this);
   /** The last edit played again (RVW). */
   review = new Review(this);
+  /** The keys of a 3D scene's camera (Key camera). */
+  cameraKeys = new CameraKeys(this);
   /** Where the last edit by a controller was (seconds; null: none since the page opened): RVW plays it. */
   #lastEdit = null;
   constructor(show2, ports) {
@@ -11491,44 +11745,6 @@ var EditedTimeline = class {
   }
 };
 
-// src/extensions/timeline/model/values/clip-values.ts
-function presetOf(timeline2, clip) {
-  return clip.preset === void 0 ? void 0 : timeline2.presets[clip.scene]?.[clip.preset];
-}
-function setsItself(clip, name) {
-  return clip.values?.[name] !== void 0 || keyframesOf(clip, name).length > 0;
-}
-function valueOf2(timeline2, clip, param, at) {
-  const keyframes = keyframesOf(clip, param.name);
-  if (keyframes.length) return keyedValue(keyframes, at, jumps(param));
-  return clip.values?.[param.name] ?? presetOf(timeline2, clip)?.values[param.name] ?? param.default;
-}
-function withValue(clip, name, at, value) {
-  return keyframesOf(clip, name).length ? withKeyframe(clip, name, at, value) : { ...clip, values: { ...clip.values, [name]: value } };
-}
-function followingPreset(clip, name) {
-  const { [name]: _value, ...values } = clip.values ?? {};
-  const { [name]: _keyframes, ...keyframes } = clip.keyframes ?? {};
-  return { ...clip, values, keyframes };
-}
-function storingPreset(timeline2, id, { slot, params, at }) {
-  const found2 = findClip(timeline2, id);
-  if (!found2) return timeline2;
-  const { clip, target } = found2;
-  const values = Object.fromEntries(params.filter((param) => param.kind !== "event").map((param) => [param.name, valueOf2(timeline2, clip, param, at)]));
-  const followed2 = presetOf(timeline2, clip);
-  const animations2 = Object.fromEntries(Object.entries(followed2?.animations ?? {}).filter(([name]) => !setsItself(clip, name)));
-  const stored = withPreset(timeline2, { scene: clip.scene, slot, preset: { ...followed2, values, animations: animations2 } });
-  return withClip(stored, target, { ...clip, preset: slot, values: {} });
-}
-function keyframeBeside(timeline2, id, name, { time, by }) {
-  const found2 = findClip(timeline2, id);
-  if (!found2) return void 0;
-  const ofScene = clipsOn(timeline2, found2.target).filter((clip) => clip.scene === found2.clip.scene);
-  const moments2 = ofScene.flatMap((clip) => keyframesOf(clip, name).filter(({ at }) => isInside(clip, at)).map(({ at }) => ({ clip: clip.id, time: clip.start + at })));
-  return moments2.filter((moment) => (moment.time - time) * by > 0.03).sort((a, b) => (a.time - b.time) * by)[0];
-}
-
 // src/extensions/timeline/clip-strip/clip-target.ts
 var ClipTarget = class {
   scene;
@@ -11593,6 +11809,13 @@ var ClipTarget = class {
     if (this.isMoved(param)) return;
     const at = this.#heldAt(param) ?? this.at;
     this.change((clip) => withValue(clip, param.name, at, value), param);
+  }
+  /** Several values at once (a camera's eight): one change, at the moment the first of them was taken in hand. */
+  setGroup(values) {
+    const settable = values.filter(([param]) => !this.isMoved(param));
+    const held = settable.find(([param]) => this.#heldAt(param) !== void 0)?.[0];
+    const at = (held && this.#heldAt(held)) ?? this.at;
+    this.change((clip) => settable.reduce((next, [param, value]) => withValue(next, param.name, at, value), clip), held);
   }
   /** Changes the clip; while `param` is in hand it is part of that change. */
   change(how, param) {
@@ -11666,9 +11889,12 @@ var ClipStrip = class {
   #target = null;
   #values = [];
   #presets = [];
-  constructor(editor, controls) {
+  #extra;
+  /** `extra`: in the head, beside the presets (the 3D view's button). */
+  constructor(editor, controls, extra = null) {
     this.#editor = editor;
     this.#controls = controls;
+    this.#extra = extra;
   }
   draw() {
     const { selected, show: show2 } = this.#editor;
@@ -11702,11 +11928,14 @@ var ClipStrip = class {
     const controlled = this.#target = new ClipTarget(this.#editor, clip.id, { scene, size });
     const params = scene.params.filter((param) => param.kind !== "event");
     this.#presets = Array.from({ length: PRESET_SLOTS2 }, (_, k) => this.#preset(controlled, params, k + 1));
-    this.#values = params.flatMap((param) => this.#value(controlled, param));
+    const camera = this.#controls.createCamera(scene, controlled);
+    const own = params.filter((param) => !camera?.names.has(param.name));
+    this.#values = [...camera ? [{ control: camera.control, nav: { sync: () => {
+    } } }] : [], ...own.flatMap((param) => this.#value(controlled, param))];
     this.element.replaceChildren(
       html2`<div class="clip-strip__head">
         <div class="clip-strip__title">${nameOf(show2.state, scene.id)}<span class="clip-strip__kind">clip on ${targetName(target)}</span></div>
-        <div class="clip-strip__presets">${this.#presets}</div>
+        <div class="clip-strip__presets">${this.#extra}${this.#presets}</div>
       </div>`,
       html2`<div class="controls clip-strip__values">${this.#values.map(({ control }) => control.element)}</div>`,
       ...params.length ? [] : [html2`<p class="clip-strip__note">${whyEmpty2(scene)}</p>`]
@@ -11851,9 +12080,9 @@ function toggled(heard, channel, output) {
 var NUMBERS_APART = 52;
 function songBox(song, { isSelected, isLocked, file, wave: wave2, pixelsPerSecond, px: px2 }) {
   const problem = songProblem(file);
-  const look = classes("song", isSelected && "song--selected", isLocked && "song--locked", problem && "song--missing");
+  const look2 = classes("song", isSelected && "song--selected", isLocked && "song--locked", problem && "song--missing");
   const numbers = barsOf(song, NUMBERS_APART / pixelsPerSecond).filter((at) => barNumber(song, at) > 0);
-  return html2`<div class=${look} data-song=${song.id} title=${problem ? `${song.file}: ${problem}` : song.file} style=${{ left: px2(song.start), width: px2(song.length) }}>
+  return html2`<div class=${look2} data-song=${song.id} title=${problem ? `${song.file}: ${problem}` : song.file} style=${{ left: px2(song.start), width: px2(song.length) }}>
     ${wave2}
     ${numbers.map((at) => html2`<i class="song__number" style=${{ left: px2(at) }}>${barNumber(song, at)}</i>`)}
     <b class="song__name">${fileName(song.file)}${problem ? ` · ${problem}` : ""}<span class="song__tempo">${tempoText(song.grid.bpm)} BPM</span></b>
@@ -12069,6 +12298,277 @@ var WaitingSongs = class {
   }
 };
 
+// src/hosts/camera-gestures/camera-gestures.ts
+var WHEEL_PX = 100;
+function cameraGestures(surface, hand) {
+  const pointers = /* @__PURE__ */ new Map();
+  const listening = new AbortController();
+  const { signal } = listening;
+  const size = () => surface.getBoundingClientRect().height || 1;
+  const middle = () => {
+    const all = [...pointers.values()];
+    const x = all.reduce((sum, p) => sum + p.x, 0) / all.length;
+    const y = all.reduce((sum, p) => sum + p.y, 0) / all.length;
+    const spread = all.length > 1 ? Math.hypot(all[0].x - all[1].x, all[0].y - all[1].y) : 0;
+    return { x, y, spread };
+  };
+  const from2 = (event) => {
+    const box = surface.getBoundingClientRect();
+    const h = box.height || 1;
+    return { x: (event.clientX - box.left - box.width / 2) / h, y: -(event.clientY - box.top - box.height / 2) / h };
+  };
+  surface.addEventListener("pointerdown", (event) => {
+    if (!pointers.size) hand.begin(from2(event));
+    surface.setPointerCapture(event.pointerId);
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    event.preventDefault();
+  }, { signal });
+  surface.addEventListener("pointermove", (event) => {
+    const was = pointers.get(event.pointerId);
+    if (!was) return;
+    const before = middle();
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    const after = middle();
+    const h = size();
+    if (pointers.size === 1) hand.drag({ dx: (event.clientX - was.x) / h, dy: -(event.clientY - was.y) / h, shift: event.shiftKey, alt: event.altKey });
+    else hand.twoFingers({ dx: (after.x - before.x) / h, dy: -(after.y - before.y) / h, spread: before.spread > 0 ? after.spread / before.spread : 1 });
+  }, { signal });
+  const up = (event) => {
+    if (!pointers.delete(event.pointerId)) return;
+    if (!pointers.size) hand.end();
+  };
+  surface.addEventListener("pointerup", up, { signal });
+  surface.addEventListener("pointercancel", up, { signal });
+  surface.addEventListener("wheel", (event) => {
+    event.preventDefault();
+    hand.begin(from2(event));
+    hand.wheel(event.deltaY / WHEEL_PX * (event.ctrlKey ? 4 : 1));
+    hand.end();
+  }, { signal, passive: false });
+  surface.style.touchAction = "none";
+  return new Disposable(() => listening.abort());
+}
+
+// src/extensions/timeline/model/values/camera-path.ts
+function cameraAt(timeline2, clip, params, at) {
+  return cameraOf((name) => {
+    const param = params.find((p) => p.name === name);
+    const value = param ? valueOf2(timeline2, clip, param, at) : 0;
+    return typeof value === "number" ? value : 0;
+  });
+}
+function cameraKeysOf(timeline2, clip, params) {
+  return cameraKeyTimes(clip).map((at) => ({ at, camera: cameraAt(timeline2, clip, params, at) }));
+}
+function withKeyMoved(timeline2, clip, { at, params, part, by }) {
+  const camera = cameraAt(timeline2, clip, params, at);
+  const to = add(camera[part], by);
+  const names = part === "pos" ? CAMERA_NAMES.slice(0, 3) : CAMERA_NAMES.slice(3, 6);
+  return names.reduce((next, name, k) => withKeyframe(next, name, at, to[k]), clip);
+}
+function keyNear(view, keys4, uv, reach) {
+  let best = null;
+  for (const key of keys4) {
+    const seen = project(view, key.camera.pos);
+    const distance2 = seen ? Math.hypot(seen.uv[0] - uv[0], seen.uv[1] - uv[1]) : Infinity;
+    if (distance2 <= reach && (!best || distance2 < best.distance)) best = { key, distance: distance2 };
+  }
+  return best?.key ?? null;
+}
+function inPicturePlane(view, point, dx, dy) {
+  const depth = project(view, point)?.depth ?? 1;
+  const height = 2 * view.tan * depth;
+  return add(scale(view.right, dx * height), scale(view.up, dy * height));
+}
+function framing(points, from2) {
+  const all = [[0, 0, 0], ...points];
+  const low = [0, 1, 2].map((k) => Math.min(...all.map((p) => p[k])));
+  const high = [0, 1, 2].map((k) => Math.max(...all.map((p) => p[k])));
+  const centre = [(low[0] + high[0]) / 2, (low[1] + high[1]) / 2, (low[2] + high[2]) / 2];
+  const radius = Math.max(1.2, ...all.map((p) => Math.hypot(...sub(p, centre))));
+  const distance2 = radius / Math.sin(from2.fov * Math.PI / 360) * 1.1;
+  const fwd = viewOf(from2).fwd;
+  return { ...from2, pos: sub(centre, scale(fwd, distance2)), target: centre };
+}
+
+// src/extensions/timeline/scene-view/scene-view.ts
+var SAY_AGAIN_MS2 = 700;
+var FPS = 15;
+var REACH_PX = 14;
+var FIRST_EYE = { pos: [5, 3.5, 8], target: [0, 0, 0], roll: 0, fov: 40 };
+var KEPT5 = "cn-timeline-3d";
+var SceneView = class {
+  element;
+  /** The 3D button, for the clip panel's head. */
+  toggle = html2`<button class="scene-view__toggle" title="3D view">3D</button>`;
+  #editor;
+  #picture = html2`<img class="scene-view__picture scene-view__picture--waiting" alt="" draggable="false">`;
+  #through = html2`<button title="Shot camera (0)">Shot</button>`;
+  #grid = html2`<button title="Ground grid">Grid</button>`;
+  #isOn = kept(KEPT5) !== null;
+  #eye = null;
+  #isThrough = false;
+  #hasGrid = true;
+  #held = null;
+  #said = "";
+  #sayAgain;
+  #loading = false;
+  #gestures;
+  constructor(editor) {
+    this.#editor = editor;
+    const frame = html2`<button title="Frame (F)">Frame</button>`;
+    frame.onclick = () => this.frame();
+    this.#through.onclick = () => this.lookThrough();
+    this.#grid.onclick = () => this.#set(() => this.#hasGrid = !this.#hasGrid);
+    this.toggle.onclick = () => this.#set(() => keep(KEPT5, (this.#isOn = !this.#isOn) ? "on" : null));
+    this.element = html2`<div class="scene-view">
+      <div class="scene-view__bar">${frame}${this.#through}${this.#grid}</div>
+      <div class="scene-view__place">${this.#picture}</div>
+    </div>`;
+    this.#picture.onload = () => {
+      this.#picture.classList.remove("scene-view__picture--waiting");
+      this.#next();
+    };
+    this.#picture.onerror = () => {
+      this.#picture.classList.add("scene-view__picture--waiting");
+      this.#next();
+    };
+    this.#gestures = cameraGestures(this.#picture, {
+      begin: (at) => this.#begin(at),
+      drag: (move2) => this.#held ? this.#dragKey(this.#held, move2) : this.#steer((eye) => dragged(eye, "orbit", move2)),
+      twoFingers: (move2) => this.#steer((eye) => twoFingered(eye, "orbit", move2)),
+      wheel: (steps2) => this.#steer((eye) => wheeled(eye, "orbit", steps2)),
+      end: () => this.#endKey()
+    });
+  }
+  /** Whether it is shown: on, and a clip with a camera is selected or under the playhead. */
+  get isShown() {
+    return this.#isOn && !!this.#editor.cameraKeys.clip && this.#editor.view.now.scene !== null;
+  }
+  draw(isScreenShown) {
+    const found2 = this.#editor.cameraKeys.clip;
+    this.toggle.hidden = !found2;
+    this.toggle.classList.toggle("scene-view__toggle--on", this.#isOn);
+    const isShown = isScreenShown && this.isShown;
+    this.element.hidden = !isShown;
+    this.#through.classList.toggle("scene-view__on", this.#isThrough);
+    this.#grid.classList.toggle("scene-view__on", this.#hasGrid);
+    if (isShown && found2) this.#say(this.#request(found2.clip, found2.params));
+    else this.#stop();
+  }
+  /** The eye turned to see the whole path. */
+  frame() {
+    const found2 = this.#editor.cameraKeys.clip;
+    const { timeline: timeline2 } = this.#editor.session;
+    if (!found2 || !timeline2) return;
+    const keys4 = cameraKeysOf(timeline2, found2.clip, found2.params);
+    const shot = cameraAt(timeline2, found2.clip, found2.params, this.#at(found2.clip));
+    this.#isThrough = false;
+    this.#eye = framing([...keys4.map((key) => key.camera.pos), shot.pos], this.#eye ?? FIRST_EYE);
+    this.#redraw();
+  }
+  /** Through the shot camera, or back to the eye. */
+  lookThrough() {
+    this.#set(() => this.#isThrough = !this.#isThrough);
+  }
+  dispose() {
+    this.#stop();
+    this.#gestures.dispose();
+  }
+  #set(change) {
+    change();
+    this.#redraw();
+  }
+  #redraw() {
+    this.draw(true);
+  }
+  #at(clip) {
+    return Math.min(clip.length, Math.max(0, this.#editor.playhead - clip.start));
+  }
+  #request(clip, params) {
+    const { view } = this.#editor;
+    const keyframe = view.now.keyframe;
+    const selected = keyframe && view.now.clip === clip.id && isCameraName(keyframe.name) ? keyframe.at : null;
+    const eye = this.#isThrough ? null : this.#eyeOr(clip, params);
+    return { timeline: view.now.scene ?? "", clip: clip.id, at: this.#editor.playhead, eye: eye && asView(eye), selected, grid: this.#hasGrid };
+  }
+  /** The eye; framed on the path the first time. */
+  #eyeOr(clip, params) {
+    const { timeline: timeline2 } = this.#editor.session;
+    if (!this.#eye && timeline2) this.#eye = framing(cameraKeysOf(timeline2, clip, params).map((key) => key.camera.pos), FIRST_EYE);
+    return this.#eye ?? FIRST_EYE;
+  }
+  /** Tells the show what to render, now and again while it is shown; the pictures come as they are rendered. */
+  #say(request) {
+    const text = JSON.stringify(request);
+    const say = () => this.#editor.show.send({ do: "viewScene", view: request });
+    if (text !== this.#said) say();
+    if (text !== this.#said || this.#sayAgain === void 0) {
+      clearInterval(this.#sayAgain);
+      this.#sayAgain = setInterval(say, SAY_AGAIN_MS2);
+    }
+    this.#said = text;
+    if (!this.#loading) this.#next();
+  }
+  #stop() {
+    clearInterval(this.#sayAgain);
+    this.#sayAgain = void 0;
+    this.#said = "";
+  }
+  /** The next picture, a frame's time after the last (one at a time). */
+  #next() {
+    this.#loading = this.#sayAgain !== void 0;
+    if (!this.#loading) return;
+    setTimeout(() => {
+      if (this.#sayAgain === void 0) return void (this.#loading = false);
+      this.#picture.src = `/api/scene-view?n=${Date.now()}`;
+    }, 1e3 / FPS);
+  }
+  /** A pointer went down: on a key dot it selects that key (the playhead goes there) and takes it in hand. */
+  #begin(at) {
+    const editor = this.#editor;
+    const found2 = editor.cameraKeys.clip;
+    const { timeline: timeline2 } = editor.session;
+    if (!found2 || !timeline2 || this.#isThrough || !this.#eye) return;
+    const height = this.#picture.getBoundingClientRect().height || 1;
+    const keys4 = cameraKeysOf(timeline2, found2.clip, found2.params);
+    const key = keyNear(viewOf(this.#eye), keys4, [2 * at.x, 2 * at.y], 2 * REACH_PX / height);
+    if (!key) return;
+    editor.view.change({ clip: found2.clip.id, keyframe: { name: "camPosX", at: key.at } });
+    editor.seek(found2.clip.start + key.at);
+    const gesture = editor.session.isEditable ? editor.session.begin() : null;
+    if (gesture) this.#held = { key, clip: found2.clip, params: found2.params, gesture, part: null, dx: 0, dy: 0 };
+  }
+  /** The key in hand follows the pointer in the picture's plane (Alt: its target). */
+  #dragKey(held, { dx, dy, alt }) {
+    held.part ??= alt ? "target" : "pos";
+    held.dx += dx;
+    held.dy += dy;
+    const view = viewOf(this.#eye ?? FIRST_EYE);
+    const by = inPicturePlane(view, held.key.camera[held.part], held.dx, held.dy);
+    const { key, params, part } = held;
+    held.gesture.update((before) => withChangedClip(before, held.clip.id, (clip) => withKeyMoved(before, clip, { at: key.at, params, part, by })));
+  }
+  #endKey() {
+    this.#held?.gesture.end();
+    if (this.#held) this.#editor.noteEdit(this.#held.clip.start + this.#held.key.at);
+    this.#held = null;
+  }
+  /** The eye moved (from the shot camera, if it looked through it). */
+  #steer(move2) {
+    const found2 = this.#editor.cameraKeys.clip;
+    const { timeline: timeline2 } = this.#editor.session;
+    const from2 = this.#isThrough && found2 && timeline2 ? cameraAt(timeline2, found2.clip, found2.params, this.#at(found2.clip)) : this.#eye;
+    if (!from2) return;
+    this.#isThrough = false;
+    this.#eye = move2(from2);
+    this.#redraw();
+  }
+};
+function asView(camera) {
+  return { pos: [...camera.pos], target: [...camera.target], roll: camera.roll, fov: camera.fov };
+}
+
 // src/extensions/timeline/source-tape/source-tape-view.ts
 var PIXELS_PER_SECOND = 40;
 var SourceTapeView = class {
@@ -12262,9 +12762,9 @@ function bandOf(param, way) {
     const from2 = k === 0 ? 0 : Math.max(0, keyframe.at);
     const to = Math.min(length, keyframes[k + 1]?.at ?? length);
     if (to <= from2) return [];
-    const look = classes("value-lane__piece", param.kind === "bool" && keyframe.value === true && "value-lane__piece--on", jumps(param) && "value-lane__piece--jumps");
+    const look2 = classes("value-lane__piece", param.kind === "bool" && keyframe.value === true && "value-lane__piece--on", jumps(param) && "value-lane__piece--jumps");
     const place4 = { left: `${from2 / length * 100}%`, width: `${(to - from2) / length * 100}%`, paddingLeft: k === 0 && keyframe.at > 0 ? `calc(${(keyframe.at / length * way.width).toFixed(1)}px + 12px)` : "12px" };
-    return [html2`<span class=${look} style=${place4}>${textOf(param, keyframe.value)}</span>`];
+    return [html2`<span class=${look2} style=${place4}>${textOf(param, keyframe.value)}</span>`];
   });
 }
 function gradient({ keyframes, length }) {
@@ -12338,9 +12838,9 @@ function emptyLane() {
 function clipBox(state, clip, { isSelected, isLocked, px: px2 }) {
   const scene = sceneById(state, clip.scene);
   const label2 = labelOf2(state, clip);
-  const look = classes("clip", isSelected && "clip--selected", !scene && "clip--missing", isLocked && "clip--locked");
+  const look2 = classes("clip", isSelected && "clip--selected", !scene && "clip--missing", isLocked && "clip--locked");
   const picture2 = scene?.thumbnail ? { backgroundImage: `url("${scene.thumbnail}")` } : {};
-  return html2`<div class=${look} data-clip=${clip.id} title=${scene ? label2 : `${clip.scene}: not in the show`} style=${{ left: px2(clip.start), width: px2(clip.length), ...picture2 }}>
+  return html2`<div class=${look2} data-clip=${clip.id} title=${scene ? label2 : `${clip.scene}: not in the show`} style=${{ left: px2(clip.start), width: px2(clip.length), ...picture2 }}>
     ${clip.fade > 0 ? html2`<i class="clip__fade" style=${{ width: px2(clip.fade) }}></i>` : null}
     ${clip.fadeOut > 0 ? html2`<i class="clip__fade clip__fade--out" style=${{ width: px2(clip.fadeOut) }}></i>` : null}
     <b class="clip__name">${label2}</b>
@@ -12361,8 +12861,8 @@ function keyframeMoments(clip) {
 
 // src/extensions/timeline/tracks/dissolve-box.ts
 function dissolveBox(clip, { isSelected, isLocked, px: px2 }) {
-  const look = classes("dissolve", isSelected && "dissolve--selected", isLocked && "dissolve--locked");
-  return html2`<div class=${look} data-dissolve=${clip.id} title="Dissolve" style=${{ left: px2(seenFrom(clip)), width: px2(dissolveOf(clip)) }}>
+  const look2 = classes("dissolve", isSelected && "dissolve--selected", isLocked && "dissolve--locked");
+  return html2`<div class=${look2} data-dissolve=${clip.id} title="Dissolve" style=${{ left: px2(seenFrom(clip)), width: px2(dissolveOf(clip)) }}>
     ${svg2`<svg class="dissolve__bow" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0L100 100M0 100L100 0" vector-effect="non-scaling-stroke"></path></svg>`}
     <i class="dissolve__edge dissolve__edge--start" data-part="start"></i><i class="dissolve__edge dissolve__edge--end" data-part="end"></i>
   </div>`;
@@ -12430,9 +12930,9 @@ var SmartEditMarker = class {
     this.#handle.style.height = `${lane.offsetHeight}px`;
   }
   #look(x, isMarked, isTrimmed) {
-    const look = classes("smart-edit", isMarked && "smart-edit--marked", isTrimmed && "smart-edit--trimming");
+    const look2 = classes("smart-edit", isMarked && "smart-edit--marked", isTrimmed && "smart-edit--trimming");
     for (const part of this.elements) {
-      part.className = `${look} ${part === this.#arrow ? "smart-edit--arrow" : "smart-edit--handle"}`;
+      part.className = `${look2} ${part === this.#arrow ? "smart-edit--arrow" : "smart-edit--handle"}`;
       part.style.transform = `translateX(${x})`;
     }
   }
@@ -12466,10 +12966,10 @@ function draggedSong(before, grip, time, magnet) {
   const song = findSong(before, grip.song);
   if (!song) return { timeline: before, line: null };
   const own = { ...magnet, beat: void 0 };
-  const { song: moved3, line } = dragged(song, grip, { time: time - grip.offset, edges: edgesBesides(before, { song: song.id }), magnet: own });
+  const { song: moved3, line } = dragged2(song, grip, { time: time - grip.offset, edges: edgesBesides(before, { song: song.id }), magnet: own });
   return { timeline: withSong(before, moved3), line };
 }
-function dragged(song, { part, fileSeconds }, { time, edges, magnet }) {
+function dragged2(song, { part, fileSeconds }, { time, edges, magnet }) {
   if (part === "body") {
     const to2 = placed2(magnet, edges, time, song.length);
     return { song: { ...song, start: to2.time }, line: to2.line };
@@ -12596,9 +13096,9 @@ var TrackGestures = class {
         const { magnet } = this.#editor;
         let at = from2;
         const line = this.#drag(gesture, (before) => {
-          const dragged2 = draggedKeyframe(before, { clip: clip.id, name, from: from2 }, to, magnet);
-          at = dragged2.at;
-          return dragged2;
+          const dragged3 = draggedKeyframe(before, { clip: clip.id, name, from: from2 }, to, magnet);
+          at = dragged3.at;
+          return dragged3;
         });
         view.change({ keyframe: { name, at } });
         return line;
@@ -12624,9 +13124,9 @@ var TrackGestures = class {
   #drag(gesture, how) {
     let line = null;
     gesture.update((before) => {
-      const dragged2 = how(before);
-      line = dragged2.line;
-      return dragged2.timeline;
+      const dragged3 = how(before);
+      line = dragged3.line;
+      return dragged3.timeline;
     });
     return line;
   }
@@ -12634,7 +13134,7 @@ var TrackGestures = class {
   #follow(down, drag) {
     let gesture = null;
     let isRefused = false;
-    const move = (event) => {
+    const move2 = (event) => {
       if (isRefused) return;
       if (!gesture) {
         gesture = this.#editor.session.begin();
@@ -12651,7 +13151,7 @@ var TrackGestures = class {
       if (!isDrag) return drag.click?.();
       gesture?.end(drag.done?.(isKept) ?? isKept);
     };
-    followPointer(down, this.#pane.element, { move, done });
+    followPointer(down, this.#pane.element, { move: move2, done });
   }
 };
 
@@ -12721,17 +13221,17 @@ function followZoomGestures(box, ruler2, zoomed) {
   followTrackpad(box, zoomed);
 }
 var inBox = (box, clientX) => clientX - box.getBoundingClientRect().left;
-function followWheel(box, ruler2, { scale, zoomTo }) {
+function followWheel(box, ruler2, { scale: scale2, zoomTo }) {
   const onWheel = (event) => {
     const isUpOrDown = Math.abs(event.deltaY) > Math.abs(event.deltaX);
     const isOnRuler = isUpOrDown && !!event.target.closest(ruler2);
     if (!event.ctrlKey && !event.metaKey && !isOnRuler) return;
     event.preventDefault();
-    zoomTo(scale() * Math.exp(-event.deltaY * 0.01), inBox(box, event.clientX));
+    zoomTo(scale2() * Math.exp(-event.deltaY * 0.01), inBox(box, event.clientX));
   };
   box.addEventListener("wheel", onWheel, { passive: false });
 }
-function followTouches(box, { scale, zoomTo }) {
+function followTouches(box, { scale: scale2, zoomTo }) {
   let pinching = null;
   const end = () => {
     pinching?.abort();
@@ -12743,7 +13243,7 @@ function followTouches(box, { scale, zoomTo }) {
     if (touches.length !== 2) return;
     pinching = new AbortController();
     const { signal } = pinching;
-    const from2 = { apart: Math.max(1, apart(touches)), scale: scale() };
+    const from2 = { apart: Math.max(1, apart(touches)), scale: scale2() };
     const onMove = (event) => {
       if (event.touches.length !== 2) return;
       if (event.cancelable) event.preventDefault();
@@ -12759,14 +13259,14 @@ function followTouches(box, { scale, zoomTo }) {
   };
   box.addEventListener("touchstart", onStart, { passive: true });
 }
-function followTrackpad(box, { scale, zoomTo }) {
+function followTrackpad(box, { scale: scale2, zoomTo }) {
   let from2 = 1;
   const hasTouches = "ontouchstart" in window;
   const onGesture = (event) => {
     event.preventDefault();
     if (hasTouches) return;
     const { type, scale: factor, clientX } = event;
-    if (type === "gesturestart") from2 = scale();
+    if (type === "gesturestart") from2 = scale2();
     else zoomTo(from2 * factor, inBox(box, clientX));
   };
   box.addEventListener("gesturestart", onGesture);
@@ -12800,7 +13300,7 @@ var TracksView = class {
     new TrackGestures({ adding, pane: this.#pane, lanes: this.#lanes });
     followZoomGestures(this.#pane.scroller, ".tracks__ruler", {
       scale: () => this.#pane.pixelsPerSecond,
-      zoomTo: (scale, x) => this.#zoomTo(scale, x)
+      zoomTo: (scale2, x) => this.#zoomTo(scale2, x)
     });
   }
   get element() {
@@ -12838,8 +13338,8 @@ var TracksView = class {
     const { scroller } = this.#pane;
     const room = range.length * 0.08;
     const smallest = (scroller.clientWidth || 900) / this.#lengthOfAll();
-    const scale = (scroller.clientWidth || 900) / (range.length + 2 * room);
-    this.#editor.view.change({ pixelsPerSecond: Math.min(LARGEST_SCALE, Math.max(smallest, scale)) });
+    const scale2 = (scroller.clientWidth || 900) / (range.length + 2 * room);
+    this.#editor.view.change({ pixelsPerSecond: Math.min(LARGEST_SCALE, Math.max(smallest, scale2)) });
     scroller.scrollLeft = (range.start - room) * this.#pane.pixelsPerSecond;
   }
   /** The scale times `factor` (0: all of it in view); the middle stays. */
@@ -12847,11 +13347,11 @@ var TracksView = class {
     this.#zoomTo(this.#pane.pixelsPerSecond * factor, this.#pane.scroller.clientWidth / 2);
   }
   /** The moment at `x` (px in the window of the tracks) stays there. */
-  #zoomTo(scale, x) {
+  #zoomTo(scale2, x) {
     const { scroller, pixelsPerSecond } = this.#pane;
     const at = (scroller.scrollLeft + x) / pixelsPerSecond;
     const smallest = (scroller.clientWidth || 900) / this.#lengthOfAll();
-    this.#editor.view.change({ pixelsPerSecond: Math.min(LARGEST_SCALE, Math.max(smallest, scale)) });
+    this.#editor.view.change({ pixelsPerSecond: Math.min(LARGEST_SCALE, Math.max(smallest, scale2)) });
     scroller.scrollLeft = at * this.#pane.pixelsPerSecond - x;
   }
   #build(targets, seconds2) {
@@ -12904,11 +13404,11 @@ var TracksView = class {
   }
   #lane(target, k) {
     const { show: show2, session, view } = this.#editor;
-    const look = { isLocked: !session.isEditable, px: (seconds2) => this.#pane.px(seconds2) };
+    const look2 = { isLocked: !session.isEditable, px: (seconds2) => this.#pane.px(seconds2) };
     const clips = session.timeline ? clipsOn(session.timeline, target) : [];
     return html2`<div class=${classes("tracks__lane", target.dsk !== void 0 && "tracks__lane--key")} data-lane=${k}>
-      ${clips.map((clip) => clipBox(show2.state, clip, { ...look, isSelected: clip.id === view.now.clip }))}
-      ${clips.filter((clip) => clip.dissolve).map((clip) => dissolveBox(clip, { ...look, isSelected: clip.id === view.now.dissolve }))}
+      ${clips.map((clip) => clipBox(show2.state, clip, { ...look2, isSelected: clip.id === view.now.clip }))}
+      ${clips.filter((clip) => clip.dissolve).map((clip) => dissolveBox(clip, { ...look2, isSelected: clip.id === view.now.dissolve }))}
     </div>`;
   }
   /** How long the tracks are drawn: there is always room after the last clip, after the playhead, and to the edge of the window. */
@@ -12955,8 +13455,8 @@ var TimelineList = class {
     const { timelines } = show2.state;
     if (!this.#from.isOutdated(view.now.scene, JSON.stringify(timelines.map(({ scene, onAir }) => [scene, onAir, nameOf(show2.state, scene)])))) return;
     const tabs = timelines.map(({ scene, onAir }) => {
-      const look = classes("timeline-list__tab", scene === view.now.scene && "timeline-list__tab--open", onAir && "timeline-list__tab--live");
-      return html2`<button class=${look} onclick=${() => view.open(scene, true)}>${nameOf(show2.state, scene)}</button>`;
+      const look2 = classes("timeline-list__tab", scene === view.now.scene && "timeline-list__tab--open", onAir && "timeline-list__tab--live");
+      return html2`<button class=${look2} onclick=${() => view.open(scene, true)}>${nameOf(show2.state, scene)}</button>`;
     });
     const create = html2`<button class="timeline-list__new opens" onclick=${(event) => this.#openPanel(event.currentTarget)}>New timeline</button>`;
     const explanation = html2`<p class="timeline-list__explanation">A timeline plays scenes at set times, on one ME or on several together. It is a scene itself: cue and take it like any other.</p>`;
@@ -13048,7 +13548,8 @@ function lockButton(player, scene) {
 var EASES = [
   ["soft", "Soft", "from this keyframe to the next: slowly off, slowly there"],
   ["line", "Line", "from this keyframe to the next: evenly"],
-  ["hold", "Hold", "stays as it is, and jumps at the next keyframe"]
+  ["hold", "Hold", "stays as it is, and jumps at the next keyframe"],
+  ["smooth", "Smooth", "a curve through the keyframes around"]
 ];
 var Toolbar = class {
   #editor;
@@ -13067,7 +13568,7 @@ var Toolbar = class {
     this.element = html2`<div class="timeline-bar">
       ${this.#transport}${this.#marks}
       <span class="timeline-bar__gap"></span>
-      ${this.#easeGroup}${made.values}${made.snap}${made.split}${made.remove}${made.undo}${made.redo}
+      ${this.#easeGroup}${made.camera}${made.values}${made.snap}${made.split}${made.remove}${made.undo}${made.redo}
       ${button2("Zoom −", "Longer stretch", () => zoom.by(1 / 1.5))}${button2("Zoom +", "Shorter stretch", () => zoom.by(1.5))}${button2("Fit", "All of it", () => zoom.by(0))}${made.fitSelected}
     </div>`;
   }
@@ -13087,6 +13588,8 @@ var Toolbar = class {
     made.undo.disabled = !session.canUndo;
     made.fitSelected.disabled = !(this.#editor.selected || this.#editor.selectedSong);
     made.redo.disabled = !session.canRedo;
+    made.camera.hidden = !this.#editor.cameraKeys.clip;
+    for (const each of made.camera.querySelectorAll("button")) each.disabled = !session.isEditable && each.dataset.edits === "true";
     this.#drawEases();
     this.#marks.textContent = marksText(view.now, (scene2) => nameOf(this.#editor.show.state, scene2));
   }
@@ -13126,21 +13629,29 @@ function buttons(editor, zoom) {
     remove: button2("Delete", "the selected keyframe, else the selected clip, song or dissolve (Delete)", () => editor.remove()),
     undo: button2("Undo", "Cmd Z", () => editor.session.undo()),
     redo: button2("Redo", "Shift Cmd Z", () => editor.session.redo()),
-    fitSelected: button2("Fit clip", "Selected clip (Z)", () => zoom.fitSelected())
+    fitSelected: button2("Fit clip", "Selected clip (Z)", () => zoom.fitSelected()),
+    camera: cameraButtons(editor)
   };
+}
+function cameraButtons(editor) {
+  const keys4 = editor.cameraKeys;
+  const key = button2("Key camera", "Camera key here (K)", () => keys4.key());
+  const remove = button2("Unkey", "Delete camera key (⇧K)", () => keys4.remove());
+  key.dataset.edits = remove.dataset.edits = "true";
+  return html2`<div class="timeline-bar__camera">${button2("◆◀", "Camera key before ([)", () => keys4.go(-1))}${key}${button2("▶◆", "Next camera key (])", () => keys4.go(1))}${remove}</div>`;
 }
 function button2(label2, hint, act) {
   return html2`<button class="timeline-bar__button" title=${hint} onclick=${act}>${label2}</button>`;
 }
 
 // src/extensions/timeline/screen/values-panel.ts
-var KEPT5 = "cn-timeline-values";
+var KEPT6 = "cn-timeline-values";
 var USUAL = 280;
 var LOWEST2 = 90;
 var ValuesPanel = class {
   element;
   divider;
-  #height = heightFrom(kept(KEPT5));
+  #height = heightFrom(kept(KEPT6));
   constructor(...strips) {
     this.element = html2`<div class="timelines__values">${strips}</div>`;
     this.divider = divider({
@@ -13155,7 +13666,7 @@ var ValuesPanel = class {
   #set(height) {
     this.#height = height < LOWEST2 ? 0 : height;
     this.#show();
-    keep(KEPT5, String(this.#height && this.element.offsetHeight));
+    keep(KEPT6, String(this.#height && this.element.offsetHeight));
   }
   #show() {
     this.element.style.height = `${this.#height}px`;
@@ -13174,6 +13685,8 @@ var TimelinesScreen = class {
   #error = html2`<div class="timelines__error"></div>`;
   #songStrip;
   #strip;
+  /** The 3D view of a camera clip, beside its values. */
+  sceneView;
   #tape;
   #values;
   #tracks;
@@ -13194,9 +13707,11 @@ var TimelinesScreen = class {
     this.#list = new TimelineList(editor, window3);
     this.#toolbar = new Toolbar(editor, { by: (factor) => this.#tracks.zoom(factor), fitSelected: () => this.#tracks.fitSelected() });
     this.#songStrip = new SongStrip(editor);
-    this.#strip = new ClipStrip(editor, controls);
+    this.sceneView = new SceneView(editor);
+    this.#strip = new ClipStrip(editor, controls, this.sceneView.toggle);
     this.#tape = new SourceTapeView(editor);
-    this.#values = new ValuesPanel(this.#strip.element, this.#songStrip.element, this.#tape.element);
+    const beside = html2`<div class="timelines__beside">${this.sceneView.element}${this.#strip.element}</div>`;
+    this.#values = new ValuesPanel(beside, this.#songStrip.element, this.#tape.element);
     controls.onDidRegister(() => this.#strip.forget());
     this.element = html2`<div class="timelines">
       <div class="timelines__head">${this.#list.element}${this.#toolbar.element}</div>${this.#error}${this.#values.element}${this.#values.divider}${this.#tracks.element}${this.#upload.element}
@@ -13240,13 +13755,20 @@ var TimelinesScreen = class {
     const error = session.state?.error;
     this.#error.textContent = error ? `Its file cannot be read, so it cannot be changed here: ${error}` : "";
     if (isOpen) for (const part of [this.#strip, this.#songStrip, this.#tracks, this.#tape]) part.draw();
-    if (isOpen && view.now.source) for (const strip of [this.#strip, this.#songStrip]) strip.element.hidden = true;
+    this.#drawSourceMode(isOpen);
+  }
+  /** (Source mode: the source tape over the tracks, as in Resolve; the clip's or song's values again in Timeline mode) */
+  #drawSourceMode(isOpen) {
+    const isSource = this.#editor.view.now.source !== null;
+    if (isOpen && isSource) for (const strip of [this.#strip, this.#songStrip]) strip.element.hidden = true;
+    this.sceneView.draw(isOpen && !isSource && !this.#editor.selectedSong);
   }
   /** The time goes on between two states. */
   tick() {
     if (!this.#editor.session.state?.playing) return;
     this.#toolbar.syncTime();
     this.#tracks.movePlayhead();
+    if (this.sceneView.isShown) this.sceneView.draw(true);
   }
 };
 
@@ -13291,6 +13813,7 @@ var timeline = {
     });
     const strip = new StripTransport(editor);
     const edited = new EditedTimeline(editor);
+    subscriptions.push(screen.sceneView);
     const draw = () => {
       const isShown = window3.screen === SCREEN3;
       if (isShown) screen.draw();
@@ -13329,7 +13852,16 @@ function keys2({ window: window3, actions }, editor, screen) {
     ["redo", [{ key: "mod+z", shift: true, repeats: true }], () => editor.session.redo()],
     ["dissolve", [{ key: "t" }], () => editor.transitions.dissolve()],
     ["cut", [], () => editor.transitions.cut()],
-    ["smoothCut", [], () => editor.transitions.smoothCut()]
+    ["smoothCut", [], () => editor.transitions.smoothCut()],
+    ["keyCamera", [{ key: "k", shift: false }], () => editor.cameraKeys.key()],
+    ["removeCameraKey", [{ key: "k", shift: true }], () => editor.cameraKeys.remove()],
+    ["cameraKeyBefore", [{ key: "[" }], () => editor.cameraKeys.go(-1)],
+    ["nextCameraKey", [{ key: "]" }], () => editor.cameraKeys.go(1)]
+  ];
+  const in3d = () => when() && screen.sceneView.isShown;
+  const view3d = [
+    ["frame3d", "f", () => screen.sceneView.frame()],
+    ["shotCamera3d", "0", () => screen.sceneView.lookThrough()]
   ];
   const length = [{ key: ",", by: -1 }, { key: ".", by: 1 }].map(({ key, by }) => actions.registerKey({ key, action: "timeline.transitionLength", args: [by], when }));
   return [
@@ -13339,7 +13871,8 @@ function keys2({ window: window3, actions }, editor, screen) {
     }),
     // (by steps: quarter beats when snapping, else frames; the Speed Editor's jog gives several at once)
     actions.register("timeline.transitionLength", (by) => editor.transitions.changeLength(by)),
-    ...length
+    ...length,
+    ...view3d.flatMap(([name, key, act]) => [actions.register(`timeline.${name}`, act), actions.registerKey({ key, action: `timeline.${name}`, when: in3d, repeats: false })])
   ];
 }
 function everyFrame(run) {
@@ -13665,11 +14198,11 @@ function pointControl(param, target, extras) {
 function padOf(size) {
   const horizontal = html2`<i class="pad__line pad__line--horizontal"></i>`;
   const vertical = html2`<i class="pad__line pad__line--vertical"></i>`;
-  const dot2 = html2`<i class="pad__dot"></i>`;
-  const pad2 = html2`<div class="pad" style=${{ aspectRatio: `${size[0]} / ${size[1]}` }}>${horizontal}${vertical}${dot2}</div>`;
+  const dot3 = html2`<i class="pad__dot"></i>`;
+  const pad2 = html2`<div class="pad" style=${{ aspectRatio: `${size[0]} / ${size[1]}` }}>${horizontal}${vertical}${dot3}</div>`;
   const show2 = (x, y) => {
-    dot2.style.left = vertical.style.left = `${x * 100}%`;
-    dot2.style.top = horizontal.style.top = `${(1 - y) * 100}%`;
+    dot3.style.left = vertical.style.left = `${x * 100}%`;
+    dot3.style.top = horizontal.style.top = `${(1 - y) * 100}%`;
   };
   return { pad: pad2, show: show2 };
 }
@@ -13679,6 +14212,144 @@ function rangeOf2(param, size) {
   const defaults = Array.isArray(param.default) ? param.default : [];
   const inPixels = defaults.some((value) => Math.abs(Number(value)) > 1);
   return { min: [0, 0], max: inPixels ? [size[0], size[1]] : [1, 1] };
+}
+
+// src/hosts/controls/camera-pad.ts
+var SEEN = 3;
+var RAY = 0.35;
+function cameraPad(params, target) {
+  const pad2 = new CameraPad(params, target);
+  return { element: pad2.element, param: params[0], fader: null, sync: () => pad2.sync() };
+}
+var CameraPad = class {
+  element;
+  #params;
+  #target;
+  #surface = html2`<div class="camera-pad__surface"></div>`;
+  #steering = html2`<div class="camera-pad__steering"></div>`;
+  #roll;
+  #fov;
+  #text = html2`<span class="camera-pad__where"></span>`;
+  #steeringNow = "orbit";
+  /** The camera while a hand moves it: the values in the show may lag behind. */
+  #held = null;
+  constructor(params, target) {
+    this.#params = params;
+    this.#target = target;
+    this.#roll = this.#slider(6, (roll2) => this.#setNow({ ...this.#camera(), roll: roll2 }));
+    this.#fov = this.#slider(7, (fov) => this.#setNow({ ...this.#camera(), fov }));
+    const sliders = html2`<div class="camera-pad__sliders">
+      <label class="camera-pad__slider">roll${this.#roll}</label><label class="camera-pad__slider">fov${this.#fov}</label>
+    </div>`;
+    const body = html2`<div class="camera-pad">${this.#steering}${this.#surface}${sliders}${this.#text}</div>`;
+    this.element = controlBox({ ...params[0], label: "camera" }, body, { extras: [], more: "control--wide control--camera" });
+    this.#surface.ondblclick = () => this.#set(cameraOf((name) => Number(this.#param(name).default)));
+    cameraGestures(this.#surface, {
+      begin: () => this.#begin(),
+      drag: (move2) => this.#move((camera) => dragged(camera, this.#steeringNow, move2)),
+      twoFingers: (move2) => this.#move((camera) => twoFingered(camera, this.#steeringNow, move2)),
+      wheel: (steps2) => this.#move((camera) => wheeled(camera, this.#steeringNow, steps2)),
+      end: () => this.#end()
+    });
+    this.#drawSteering();
+  }
+  sync() {
+    this.element.classList.toggle("control--moved", this.#isMoved());
+    if (this.#held) return;
+    this.#draw(this.#camera());
+  }
+  #slider(index, onValue) {
+    const param = this.#params[index];
+    const range = param.kind === "float" ? param : { min: null, max: null };
+    const slider = numberInput(range, Number(param.default), onValue);
+    slider.onpointerdown = () => this.#begin();
+    slider.onpointerup = slider.onpointercancel = () => this.#end();
+    return slider;
+  }
+  #drawSteering() {
+    const choose = (steering) => {
+      this.#steeringNow = steering;
+      this.#drawSteering();
+    };
+    this.#steering.replaceChildren(segmented([["orbit", "Orbit", "turn round the target"], ["fly", "Fly", "look and move"]], this.#steeringNow, choose));
+  }
+  #camera() {
+    return this.#held ?? cameraOf((name) => Number(this.#target.valueOf(this.#param(name))));
+  }
+  #param(name) {
+    return this.#params[CAMERA_NAMES.indexOf(name)];
+  }
+  #isMoved() {
+    return this.#params.some((param) => this.#target.isMoved(param));
+  }
+  #begin() {
+    if (this.#isMoved() || this.#held) return;
+    this.#held = this.#camera();
+    this.#target.hold?.(this.#params[0], true);
+  }
+  #move(how) {
+    if (!this.#held) return;
+    this.#setNow(how(this.#held));
+  }
+  /** While in hand: the camera from now on. */
+  #setNow(camera) {
+    if (!this.#held) return;
+    this.#held = this.#within(camera);
+    this.#set(this.#held);
+  }
+  #end() {
+    if (!this.#held) return;
+    this.#held = null;
+    this.#target.hold?.(this.#params[0], false);
+    this.sync();
+  }
+  #set(camera) {
+    if (this.#isMoved()) return;
+    this.#draw(camera);
+    const values = cameraValues(camera).map(([name, value]) => [this.#param(name), value]);
+    if (this.#target.setGroup) return this.#target.setGroup(values);
+    for (const [param, value] of values) this.#target.set(param, value);
+  }
+  /** Each value within its control's range. */
+  #within(camera) {
+    const clamped = cameraValues(camera).map(([name, value]) => {
+      const param = this.#param(name);
+      const [min, max] = param.kind === "float" ? [param.min ?? -Infinity, param.max ?? Infinity] : [-Infinity, Infinity];
+      return [name, Math.min(max, Math.max(min, value))];
+    });
+    const byName = new Map(clamped);
+    return cameraOf((name) => byName.get(name) ?? 0);
+  }
+  #draw(camera) {
+    this.#text.textContent = `${camera.pos.map(formatValue).join(" ")} → ${camera.target.map(formatValue).join(" ")}`;
+    for (const [slider, value] of [[this.#roll, camera.roll], [this.#fov, camera.fov]]) {
+      if (document.activeElement !== slider) slider.value = String(value);
+      fillTrack(slider);
+    }
+    this.#surface.replaceChildren(sketch(camera));
+  }
+};
+function sketch(camera) {
+  const reach = Math.max(SEEN, ...[...camera.pos, ...camera.target].map(Math.abs)) * 1.15;
+  const at = ([x, , z]) => [x, z].map((v) => v.toFixed(3)).join(",");
+  const view = viewOf(camera);
+  const distance2 = Math.hypot(...camera.target.map((v, k) => v - camera.pos[k]));
+  const wing = (side) => {
+    const ray = view.fwd.map((v, k) => camera.pos[k] + (v + side * view.right[k] * view.tan) * distance2 * (1 + RAY));
+    return at(ray);
+  };
+  const lines2 = Array.from({ length: Math.floor(reach) * 2 + 1 }, (_, k) => k - Math.floor(reach));
+  return svg2`<svg class="camera-pad__sketch" viewBox="${-reach} ${-reach} ${2 * reach} ${2 * reach}" preserveAspectRatio="xMidYMid meet">
+    ${lines2.map((v) => svg2`<path class=${v === 0 ? "camera-pad__axis" : "camera-pad__grid"} d="M${v},${-reach}V${reach}M${-reach},${v}H${reach}"/>`)}
+    <polygon class="camera-pad__seen" points="${at(camera.pos)} ${wing(-1)} ${wing(1)}"/>
+    <path class="camera-pad__ray" d="M${at(camera.pos)}L${at(camera.target)}"/>
+    <circle class="camera-pad__target" cx=${camera.target[0]} cy=${camera.target[2]} r=${reach * 0.03}/>
+    <circle class="camera-pad__camera" cx=${camera.pos[0]} cy=${camera.pos[2]} r=${reach * 0.045}/>
+  </svg>`;
+}
+function cameraParams(params) {
+  const found2 = CAMERA_NAMES.map((name) => params.find((param) => param.name === name && param.kind === "float"));
+  return found2.every(Boolean) ? found2 : null;
 }
 
 // src/hosts/controls/controls.ts
@@ -13728,6 +14399,11 @@ var Controls = class {
   /** The control of `param` for `target`, by the kind of its value; null: nothing here makes one of that kind. */
   create(param, target, extras = []) {
     return this.#kinds.get(param.kind)?.(param, target, extras) ?? null;
+  }
+  /** The camera pad of a scene with the laterna camera v1, in place of its eight controls (`names`); null: it has none. */
+  createCamera(scene, target) {
+    const params = scene.camera ? cameraParams(scene.params) : null;
+    return params && { control: cameraPad(params, target), names: new Set(params.map((param) => param.name)) };
   }
   /** What the live control of `param` has besides: its elements are `create`'s `extras`. */
   extrasOfControl(scene, param) {

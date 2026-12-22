@@ -86,6 +86,7 @@ pub(crate) fn handle(mut request: Request, web: &Web) {
             json_response(request, &web.send(commands));
         }
         "/api/image" if !post => image(request, &url, web),
+        "/api/scene-view" if !post => scene_view(request, web),
         "/api/upload" if post => upload(request, &url, web),
         "/api/outputs" if post => {
             let routing = read(&json_body(&mut request), "outputs");
@@ -128,6 +129,21 @@ fn image(request: Request, url: &str, web: &Web) {
     match file.and_then(|file| std::fs::read(&file).ok().map(|bytes| (file, bytes))) {
         Some((file, bytes)) => {
             let response = Response::from_data(bytes).with_header(header("Content-Type", mime(&file.to_string_lossy()))).with_header(header("Cache-Control", "max-age=60"));
+            let _ = request.respond(response);
+        }
+        None => not_found(request),
+    }
+}
+
+/// GET /api/scene-view: the 3D view's newest picture (a JPEG; its number in X-Picture), while a page asks for it
+/// (`ShowCommand::ViewScene`); else 404.
+fn scene_view(request: Request, web: &Web) {
+    match web.show.snapshot().scene_view.clone() {
+        Some(picture) => {
+            let response = Response::from_data(picture.jpeg.clone())
+                .with_header(header("Content-Type", "image/jpeg"))
+                .with_header(header("Cache-Control", "no-store"))
+                .with_header(header("X-Picture", &picture.number.to_string()));
             let _ = request.respond(response);
         }
         None => not_found(request),

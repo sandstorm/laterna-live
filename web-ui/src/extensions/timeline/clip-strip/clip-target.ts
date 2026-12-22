@@ -85,6 +85,14 @@ export class ClipTarget implements ControlTarget {
     this.change((clip) => withValue(clip, param.name, at, value), param);
   }
 
+  /** Several values at once (a camera's eight): one change, at the moment the first of them was taken in hand. */
+  setGroup(values: readonly (readonly [Param, ParamValue])[]): void {
+    const settable = values.filter(([param]) => !this.isMoved(param));
+    const held = settable.find(([param]) => this.#heldAt(param) !== undefined)?.[0];
+    const at = (held && this.#heldAt(held)) ?? this.at;
+    this.change((clip) => settable.reduce((next, [param, value]) => withValue(next, param.name, at, value), clip), held);
+  }
+
   /** Changes the clip; while `param` is in hand it is part of that change. */
   change(how: (clip: Clip) => Clip, param?: Param): void {
     const changed = (now: Parameters<typeof withChangedClip>[0]) => withChangedClip(now, this.clipId, how);

@@ -114,3 +114,50 @@ export const NEOS = { navy: hex("#2a2550"), blue: hex("#0d1abf"), cyan: hex("#5f
 export const SAND = { sand: hex("#efc674"), cream: hex("#fbefd5"), coral: hex("#c9605b"), petrol: hex("#42768f"), dark: hex("#14110d"), deep: hex("#0b1a22") };
 /** a colour as the three ports of a CustomShader vec3 uniform */
 export const vec3 = (name: string, c: number[]) => ({ [`${name} X`]: c[0], [`${name} Y`]: c[1], [`${name} Z`]: c[2] });
+
+/** The laterna camera v1, the standard every look with a 3D camera follows (the switcher finds a scene with all eight controls,
+ *  the Timelines editor keys and flies them): cameraSet() once per pixel, then cameraRay(uv) per ray. */
+export const CAMERA = `
+// --- laterna camera v1 ---
+// y is up; the subject sits round the origin, about 2 units tall. camPos: where the camera is; camTarget: the point it
+// looks at; camRoll: degrees, turns the picture; camFov: the vertical field of view in degrees.
+UNI float camPosX;    // range -20 20
+UNI float camPosY;    // range -20 20
+UNI float camPosZ;    // range -20 20
+UNI float camTargetX; // range -10 10
+UNI float camTargetY; // range -10 10
+UNI float camTargetZ; // range -10 10
+UNI float camRoll;    // range -180 180
+UNI float camFov;     // range 10 100
+
+vec3 camPos, camFwd, camRight, camUp;
+float camTan;   // tan(fov / 2)
+
+void cameraSet(vec3 pos, vec3 target, float rollDeg, float fovDeg)
+{
+    camPos = pos;
+    camFwd = normalize(target - pos);
+    vec3 worldUp = abs(camFwd.y) > 0.999 ? vec3(0.0, 0.0, -sign(camFwd.y)) : vec3(0.0, 1.0, 0.0);   // straight up or down
+    vec3 r0 = normalize(cross(camFwd, worldUp));
+    vec3 u0 = cross(r0, camFwd);
+    float roll = radians(rollDeg);
+    camRight = r0 * cos(roll) + u0 * sin(roll);
+    camUp = u0 * cos(roll) - r0 * sin(roll);
+    camTan = tan(radians(fovDeg) * 0.5);
+}
+
+// the ray through uv: -1..1 from bottom to top, x the same scale (-aspect..aspect)
+vec3 cameraRay(vec2 uv)
+{
+    return normalize(camFwd + uv.x * camRight * camTan + uv.y * camUp * camTan);
+}
+
+// a point in the scene on the screen: xy its uv (as cameraRay takes it), z its depth along camFwd
+vec3 cameraProject(vec3 w)
+{
+    vec3 v = w - camPos;
+    float z = dot(v, camFwd);
+    return vec3(vec2(dot(v, camRight), dot(v, camUp)) / (z * camTan), z);
+}
+// --- end camera ---
+`;

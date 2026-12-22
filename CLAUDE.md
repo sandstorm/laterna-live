@@ -131,7 +131,7 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
   - `algo` (pure, values in and out, no crate of ours): `-algo-audio-levels` (band levels and hits),
     `-algo-audio-beat` (tempo and bar: the beat network, `Tempo`, `Grid`), `-algo-audio-spectrum` (Chrome's
     AnalyserNode maths), `-algo-frametime` (`FrameRate` and `FrameTime`: exact frame rates and moments; Steady, frame statistics in `Duration`s, SwapDelay), `-algo-keyframes` (cables' Anim,
-    easings, Timer);
+    easings, Timer), `-algo-camera` (the 3D looks' camera standard v1: the eight cam values, the ray, the smooth spline through keys);
   - `base`: `-base-gl` (EGL + GLES3 by dlopen, `OffscreenGlContext`, share groups, GL turns, `RenderTarget`, `pack`),
     `-base-media` (image, png, pixelfont, audio input, video with feature `video`: FFmpeg via ffmpeg-next, planes
     to a YUV shader, GPU decoding live; `audio/`: spec, sink, input, device (cpal), registry, `sound_file` (symphonia), `speaker` (sound out); `video/`: reader, decode_thread,
@@ -159,7 +159,7 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
     its own thread: `SourceThread`, `renderer`, `frame_ring`, `registry`; `track`: a timeline's track as a `Source`, each clip a `SourceThread` of its own that live values do not reach), `me/` (one thread per ME: `frame_loop`,
     pacing, program, transition, loading, act, `dsks` + `dsk_state`, `timeline_keys` (a timeline on program takes the DSKs it has tracks for), feeds, compose, `multiview_tiles` (the program and
     preview tiles the multiview reads), `present`, health (with `LastSecond`), drop_cause, warnings, automix (`Automixer`: when) + `me_automix` (`MeAutomix`: on,
-    off, the backgrounds it had last)), `multiview/` (the multiview's own thread, which sends to outputs as an ME does), `outputs/` (`Outputs`: what a thread sends out,
+    off, the backgrounds it had last)), `multiview/` (the multiview's own thread, which sends to outputs as an ME does), `scene_view/` (the Timelines 3D view: a clip's scene from an editor camera on a thread of its own, the path and the shot camera drawn on, as JPEG for the page), `outputs/` (`Outputs`: what a thread sends out,
     with its `windows` and their `surface`s; `presenter`: a presenting thread as the switcher reaches it; `present`, `reroute`: a new routing, `retry` + `reopen`:
     failed outputs again, `routing`), `render/` (`mixer/`, `multiview`: the
     multiview picture from the frame rings and the snapshot, gpu_timer, `identify/` (`picture`)), `timing`, `testing/`

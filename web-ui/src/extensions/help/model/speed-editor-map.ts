@@ -41,6 +41,7 @@ export const SPEED_EDITOR_MAP: readonly SpeedEditorFunction[] = [
   { id: "full-view", title: "FULL VIEW · RVW", keys: ["FULL VIEW"], source: "The multiview: the source whole, or its tiles.", timeline: "The multiview: the timeline's preview whole, or its tiles. Twice: plays the last edit from 2 s before to 2 s after, then back." },
   { id: "close-up", title: "CLOSE UP", keys: ["CLOSE UP"], source: null, timeline: "Fits the selected clip. Twice: the whole timeline." },
   { id: "transitions", title: "CUT / DIS / SMTH CUT / TRANS", keys: ["CUT", "DIS", "SMTH CUT", "TRANS"], source: null, timeline: "The selected dissolve, else the edit at the Smart Indicator: a cut, a dissolve (DIS, TRANS) or a 2-frame one. Lit: CUT or DIS, what it is." },
+  { id: "key-camera", title: "LIVE O/WR", keys: ["LIVE O/WR"], source: null, timeline: "Key camera: a key of the selected clip's 3D camera at the playhead (on the beat with SNAP); the camera follows a smooth path through its keys." },
   { id: "transition-length", title: "TRANS DUR · SET", keys: ["TRANS DUR"], source: null, timeline: "Held, the wheel makes that dissolve longer or shorter: quarter beats with SNAP, else frames. Twice: its length is the usual one." },
 ];
 

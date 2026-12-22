@@ -19,6 +19,7 @@ import { SourceDeck } from "./source-deck.ts";
 import { Transitions } from "./transitions.ts";
 import { Navigation } from "./navigation.ts";
 import { Review } from "./review.ts";
+import { CameraKeys } from "./camera-keys.ts";
 import { WheelEdits, type ClipEdit } from "./wheel-edits.ts";
 import { NO_MARKS, ViewState } from "./view-state.ts";
 
@@ -54,6 +55,8 @@ export class Editor {
   readonly navigation = new Navigation(this);
   /** The last edit played again (RVW). */
   readonly review = new Review(this);
+  /** The keys of a 3D scene's camera (Key camera). */
+  readonly cameraKeys = new CameraKeys(this);
   /** Where the last edit by a controller was (seconds; null: none since the page opened): RVW plays it. */
   #lastEdit: number | null = null;
 

@@ -2,7 +2,7 @@
 // folds. Here every face is a panel of its own in space, placed so that from one point of view they line up into the
 // logo; the camera holds that view, swings away (a glowing wireframe over see-through panels) and comes back.
 // Bokeh around it and short digital glitches. One CustomShader_v2.
-import { AUDIO_HEAD, LOOK_GLSL, hex, vec3, type Look } from "./look.ts";
+import { AUDIO_HEAD, CAMERA, LOOK_GLSL, hex, vec3, type Look } from "./look.ts";
 
 // ---- the shape ------------------------------------------------------------------------------------------------
 // The polygons of the official logo, tools/tutorial-looks/assets/neos-logo.svg (neos_avatar_negative_dark, from the
@@ -48,52 +48,6 @@ const bool FOLDS[NPANELS] = bool[NPANELS](${PANELS.map((p) => "hinge" in p.plane
 const vec2 HINGE[NPANELS] = vec2[NPANELS](${PANELS.map((p) => v2("hinge" in p.plane ? world(p.plane.hinge) : [0, 0])).join(", ")});
 const vec2 ALONG[NPANELS] = vec2[NPANELS](${PANELS.map((p) => v2("hinge" in p.plane ? [p.plane.along[0], -p.plane.along[1]] : [0, 1])).join(", ")});
 const vec2 FOLD = ${v2([FOLD[0] * S, -FOLD[1] * S])};
-`;
-
-// The camera every 3D look shares, so a timeline can fly it along a path (copy this block as it is into another look).
-export const CAMERA = `
-// --- laterna camera v1 ---
-// y is up; the subject sits round the origin, about 2 units tall. camPos: where the camera is; camTarget: the point it
-// looks at; camRoll: degrees, turns the picture; camFov: the vertical field of view in degrees.
-UNI float camPosX;    // range -20 20
-UNI float camPosY;    // range -20 20
-UNI float camPosZ;    // range -20 20
-UNI float camTargetX; // range -10 10
-UNI float camTargetY; // range -10 10
-UNI float camTargetZ; // range -10 10
-UNI float camRoll;    // range -180 180
-UNI float camFov;     // range 10 100
-
-vec3 camPos, camFwd, camRight, camUp;
-float camTan;   // tan(fov / 2)
-
-void cameraSet(vec3 pos, vec3 target, float rollDeg, float fovDeg)
-{
-    camPos = pos;
-    camFwd = normalize(target - pos);
-    vec3 worldUp = abs(camFwd.y) > 0.999 ? vec3(0.0, 0.0, -sign(camFwd.y)) : vec3(0.0, 1.0, 0.0);   // straight up or down
-    vec3 r0 = normalize(cross(camFwd, worldUp));
-    vec3 u0 = cross(r0, camFwd);
-    float roll = radians(rollDeg);
-    camRight = r0 * cos(roll) + u0 * sin(roll);
-    camUp = u0 * cos(roll) - r0 * sin(roll);
-    camTan = tan(radians(fovDeg) * 0.5);
-}
-
-// the ray through uv: -1..1 from bottom to top, x the same scale (-aspect..aspect)
-vec3 cameraRay(vec2 uv)
-{
-    return normalize(camFwd + uv.x * camRight * camTan + uv.y * camUp * camTan);
-}
-
-// a point in the scene on the screen: xy its uv (as cameraRay takes it), z its depth along camFwd
-vec3 cameraProject(vec3 w)
-{
-    vec3 v = w - camPos;
-    float z = dot(v, camFwd);
-    return vec3(vec2(dot(v, camRight), dot(v, camUp)) / (z * camTan), z);
-}
-// --- end camera ---
 `;
 
 const FRAG = AUDIO_HEAD + `UNI float loudTime; // hidden: the level summed over time (seconds x level): grows only while there is sound

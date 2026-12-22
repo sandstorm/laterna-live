@@ -43,3 +43,14 @@
   color: var(--dim);
   white-space: nowrap;
 }
+
+/* the keys of a 3D scene's camera */
+.timeline-bar__camera {
+  display: flex;
+  gap: 4px;
+  margin-right: 12px;
+}
+
+.timeline-bar__camera[hidden] {
+  display: none;
+}

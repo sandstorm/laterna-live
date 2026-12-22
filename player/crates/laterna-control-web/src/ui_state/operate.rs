@@ -131,6 +131,8 @@ pub struct Scene {
     pub images: Option<Vec<String>>,
     /// the controls are those its running source offers (a cables patch's: once it ran)
     pub params_known: bool,
+    /// it has the laterna camera v1's eight controls: the camera pad and camera paths are for it
+    pub camera: bool,
     /// the editor's address of a cables scene
     pub edit: Option<String>,
     /// its thumbnail's address
@@ -222,6 +224,7 @@ fn scene(snapshot: &Snapshot, scene: &laterna_core::show::catalog::Scene, info: 
         params: info.params.clone(),
         images: has_images.then(|| extra.images.image_choices(&snapshot.scenes, id)),
         params_known: info.params_known,
+        camera: info.camera,
         edit: (extra.editor && info.kind == SourceKind::Cables).then(|| format!("/edit/{}", url)),
         thumbnail: extra.editor.then(|| extra.images.thumbnail(&snapshot.scenes, id)).flatten().map(|(ext, saved)| format!("/patch/{}/thumbnail.{}?t={}", url, ext, saved)),
     }

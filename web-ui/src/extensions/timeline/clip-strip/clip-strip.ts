@@ -25,9 +25,13 @@ export class ClipStrip {
   #values: { control: Control; nav: { sync(): void } }[] = [];
   #presets: HTMLButtonElement[] = [];
 
-  constructor(editor: Editor, controls: Controls) {
+  readonly #extra: HTMLElement | null;
+
+  /** `extra`: in the head, beside the presets (the 3D view's button). */
+  constructor(editor: Editor, controls: Controls, extra: HTMLElement | null = null) {
     this.#editor = editor;
     this.#controls = controls;
+    this.#extra = extra;
   }
 
   draw(): void {
@@ -65,11 +69,14 @@ export class ClipStrip {
     const controlled = (this.#target = new ClipTarget(this.#editor, clip.id, { scene, size }));
     const params = scene.params.filter((param) => param.kind !== "event");
     this.#presets = Array.from({ length: PRESET_SLOTS }, (_, k) => this.#preset(controlled, params, k + 1));
-    this.#values = params.flatMap((param) => this.#value(controlled, param));
+    // (a 3D camera: one pad for its eight values, its keys by "Key camera")
+    const camera = this.#controls.createCamera(scene, controlled);
+    const own = params.filter((param) => !camera?.names.has(param.name));
+    this.#values = [...(camera ? [{ control: camera.control, nav: { sync: () => {} } }] : []), ...own.flatMap((param) => this.#value(controlled, param))];
     this.element.replaceChildren(
       html`<div class="clip-strip__head">
         <div class="clip-strip__title">${nameOf(show.state, scene.id)}<span class="clip-strip__kind">clip on ${targetName(target)}</span></div>
-        <div class="clip-strip__presets">${this.#presets}</div>
+        <div class="clip-strip__presets">${this.#extra}${this.#presets}</div>
       </div>`,
       html`<div class="controls clip-strip__values">${this.#values.map(({ control }) => control.element)}</div>`,
       ...(params.length ? [] : [html`<p class="clip-strip__note">${whyEmpty(scene)}</p>`]),

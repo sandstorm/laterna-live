@@ -3,17 +3,18 @@
 // tube, a spiral vortex, a trefoil knot, two linked rings or a waving sheet (in between they morph). `fly` takes
 // the camera from the outside view onto a roller-coaster path through the hole. One CustomShader: a small ray tracer
 // that does not shade a solid surface but collects light wherever a ray crosses one of the shape's lines.
-import { AUDIO_HEAD, LOOK_GLSL, type Look, vec3 } from "./look.ts";
+import { AUDIO_HEAD, CAMERA, LOOK_GLSL, type Look, vec3 } from "./look.ts";
 
 const FRAG = AUDIO_HEAD + `UNI float shape;       // range 0 6
 UNI float speed;       // range 0 2
 UNI float lines;       // range 16 96
 UNI float glow;        // range 0 2
 UNI float fly;         // range 0 1
+UNI float turn;        // range 0 1
 UNI vec3 colA;
 UNI vec3 colB;
 UNI vec3 colBg;
-` + LOOK_GLSL + `
+` + LOOK_GLSL + CAMERA + `
 // ---------------------------------------------------------------------------------------------------------------
 // The idea. The shape is not a solid: it is a see-through shell of light lines, like a long exposure of lights
 // moving over a donut. So we do not look for the first surface a ray hits and shade it. We walk along the ray and,
@@ -269,14 +270,15 @@ void main()
     sheetR = kB == 6 && kA == 5 ? 0.35 * sqrt(1.0 - f) : 0.0;
 
     // ---- the camera ------------------------------------------------------------------------------------------
-    // fly 0: above and in front, looking down at the centre; the shape turns slowly round its axis (never still)
-    // with a gentle wobble. Instead of turning the shape we turn the camera the other way (once per pixel).
-    // Everything below is in the shape's own space.
-    mat3 M = rotY(time * (0.05 + 0.1 * speed)) * rotX(0.28 + 0.08 * sin(time * 0.13)) * rotZ(0.12 * sin(time * 0.09));
-    vec3 roO = vec3(0.0, 2.1, 2.5);
-    vec3 fwO = normalize(vec3(0.0, -0.1, 0.0) - roO);
-    vec3 upO = cross(normalize(cross(fwO, vec3(0.0, 1.0, 0.0))), fwO);
-    roO = roO * M; upO = upO * M;                              // v * M = transpose(M) * v: into the shape's space
+    // fly 0: the standard camera (its default: above and in front, looking down at the centre). The shape is tilted
+    // a little and turns slowly round its axis with a gentle wobble (turn: how much of that motion; 0 = it stands).
+    // Instead of turning the shape we turn the camera the other way (once per pixel): everything below is in the
+    // shape's own space.
+    mat3 M = rotY(turn * time * (0.05 + 0.1 * speed)) * rotX(0.28 + turn * 0.08 * sin(time * 0.13)) * rotZ(turn * 0.12 * sin(time * 0.09));
+    cameraSet(vec3(camPosX, camPosY, camPosZ), vec3(camTargetX, camTargetY, camTargetZ), camRoll, camFov);
+    vec3 roO = camPos * M, upO = camUp * M;                     // v * M = transpose(M) * v: into the shape's space
+    vec3 targetO = vec3(camTargetX, camTargetY, camTargetZ) * M;
+    float lensO = 0.5 / camTan;                                 // p runs -0.5..0.5 over the height: the standard's ray
 
     // fly 1: a roller coaster. The path coils round the torus' tube (a circle of radius 0.68 round the tube's centre
     // circle, a quarter outside the lines): three coils per trip round the axis, so it dives through the hole three
@@ -298,12 +300,13 @@ void main()
     float e = smoothstep(0.0, 1.0, fly);
     vec3 ro = mix(roO, roP, e);
     // (the look direction via a blended target point: halfway, the camera still looks at the shape)
-    vec3 fw = normalize(mix(vec3(0.0, -0.1, 0.0) * M, roP + fwP, e) - ro);
+    vec3 fw = normalize(mix(targetO, roP + fwP, e) - ro);
     vec3 up = mix(upO, N, e);
     vec3 rt = cross(fw, up);
     rt = dot(rt, rt) > 1e-6 ? normalize(rt) : normalize(cross(fw, vec3(0.3, 1.0, 0.1)));
     up = cross(rt, fw);
-    vec3 rd = normalize(p.x * rt + p.y * up + mix(1.25, 0.85, e) * fw);   // flying: a wider lens, more speed
+    float lens = mix(lensO, 0.85, e);                          // flying: a wider lens, more speed
+    vec3 rd = normalize(p.x * rt + p.y * up + lens * fw);
 
     // only walk where the shapes can be: inside a sphere round the centre.
     // The camera may be inside it (flying): then the walk starts at the camera.
@@ -316,7 +319,7 @@ void main()
         float tNear = t;
         int hits = 0;
         bool on = false;                   // we are just passing the shell
-        float pix = length(dFdy(p)) / length(vec3(p, mix(1.25, 0.85, e)));   // one pixel's width at distance 1
+        float pix = length(dFdy(p)) / length(vec3(p, lens));   // one pixel's width at distance 1
         // The walk (sphere tracing on the unsigned distance): step by the distance to the nearest surface; when
         // that is tiny we are on a surface: add its light, hop a little past it and go on to the next crossing.
         // A ray that skims along a surface stays close to it for many hops: on makes that count only once.
@@ -365,14 +368,16 @@ export const LOOKS: Look[] = [{
     Loud = brighter lines with longer highlights; the kick makes the shape swell, each beat sends a pulse of light along every line.`,
   frag: FRAG,
   values: {
-    shape: 0, speed: 0.7, lines: 56, glow: 1, fly: 0,
+    shape: 0, speed: 0.7, lines: 56, glow: 1, fly: 0, turn: 1,
     ...vec3("colA", [0.22, 0.62, 1.0]), ...vec3("colB", [0.35, 1.0, 0.72]), ...vec3("colBg", [0.004, 0.016, 0.02]),
+    // (the view it was made with: 0.5 / tan(fov / 2) = 1.25, the old lens)
+    camPosX: 0, camPosY: 2.1, camPosZ: 2.5, camTargetX: 0, camTargetY: -0.1, camTargetZ: 0, camRoll: 0, camFov: 43.6028,
   },
   notes: {
     audio: "The level brightens every line and lengthens the highlights' tails (and gives the flying camera a little surge); the bass swells the shape and lifts the sheet's waves; each beat sends a bright band once along all long lines. The spectrum sets each long line's brightness (line number = frequency).",
     shader: `Open Fragment Code. main() picks the shape(s), sets up the camera (outside view and the flight path, blended by fly) and walks each ray through the shape; at every crossing of the shell it adds the light of shadeShape() (the lines).
       shapeDist() holds the seven shapes as distance functions (knot() is the trefoil's cheap two-strand trick); shapeCoords() gives each its surface coordinates u/v and line counts. lineLight() is one line's profile: a sharp core and a soft halo (glow), never thinner than a pixel.
-      Controls: shape 0 torus, 1 sphere, 2 tube, 3 vortex, 4 knot, 5 linked rings, 6 wave (in between: a morph; animate it slowly); fly 0 outside, 1 the ride through the hole; lines = how many lines; speed = turning, highlights, flight.
+      Controls: shape 0 torus, 1 sphere, 2 tube, 3 vortex, 4 knot, 5 linked rings, 6 wave (in between: a morph; animate it slowly); fly 0 outside, 1 the ride through the hole; turn: the shape's own turning (0: it stands, for a camera path); the camera's eight (laterna camera v1); lines = how many lines; speed = turning, highlights, flight.
       Cost: up to 80 steps of one distance function (two while morphing) per pixel; the knot costs two short lengths per step.`,
   },
   still: 120,

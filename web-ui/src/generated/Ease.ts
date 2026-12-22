@@ -3,4 +3,4 @@
 /**
  * How a value goes from a keyframe to the next one.
  */
-export type Ease = "soft" | "line" | "hold";
+export type Ease = "soft" | "line" | "hold" | "smooth";

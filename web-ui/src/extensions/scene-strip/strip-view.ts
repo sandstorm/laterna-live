@@ -77,9 +77,16 @@ export class StripView {
     };
     // (the scene's own additions, before those of its controls join them)
     const under = this.#additions.map(({ element }) => element);
-    const faders = scene.params.filter(hasFader).flatMap(make);
+    // (a 3D camera's eight values: one pad after the faders)
+    const camera = this.#controls.createCamera(scene, target);
+    const params = scene.params.filter((param) => !camera?.names.has(param.name));
+    const faders = params.filter(hasFader).flatMap(make);
+    if (camera) {
+      this.#shown.push(camera.control);
+      faders.push(camera.control.element);
+    }
     // (switches, fields, pads: in the column at the right, so that the faders have all the height)
-    const others = scene.params.filter((param) => !hasFader(param)).flatMap(make);
+    const others = params.filter((param) => !hasFader(param)).flatMap(make);
     const isEmpty = !under.length && scene.params.every((param) => param.name === INTENSITY);
     this.#body.replaceChildren(html`<div class="controls scene-strip__controls">${faders}</div>`, ...under, ...(isEmpty ? [html`<p class="scene-strip__note">${whyEmpty(scene)}</p>`] : []));
     this.#head.showOthers(others);
