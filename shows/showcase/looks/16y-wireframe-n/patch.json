@@ -8,7 +8,7 @@
    "uiAttribs": {
     "translate": {
      "x": 50,
-     "y": 504
+     "y": 478
     }
    }
   },
@@ -48,7 +48,7 @@
    "uiAttribs": {
     "translate": {
      "x": 50,
-     "y": 614
+     "y": 588
     }
    }
   },
@@ -72,7 +72,7 @@
    "uiAttribs": {
     "translate": {
      "x": 50,
-     "y": 724
+     "y": 698
     }
    }
   },
@@ -84,7 +84,7 @@
    "uiAttribs": {
     "translate": {
      "x": 50,
-     "y": 1360
+     "y": 1334
     }
    }
   },
@@ -127,7 +127,7 @@
    "uiAttribs": {
     "translate": {
      "x": 50,
-     "y": 1470
+     "y": 1444
     }
    }
   },
@@ -151,7 +151,7 @@
    "uiAttribs": {
     "translate": {
      "x": 50,
-     "y": 1580
+     "y": 1554
     }
    }
   },
@@ -179,7 +179,7 @@
    "uiAttribs": {
     "translate": {
      "x": 470,
-     "y": 1580
+     "y": 1554
     }
    }
   },
@@ -226,7 +226,7 @@
    "uiAttribs": {
     "translate": {
      "x": 390,
-     "y": 1690
+     "y": 1664
     }
    }
   },
@@ -254,7 +254,7 @@
    "uiAttribs": {
     "translate": {
      "x": 810,
-     "y": 1580
+     "y": 1554
     }
    }
   },
@@ -282,7 +282,7 @@
    "uiAttribs": {
     "translate": {
      "x": 810,
-     "y": 1690
+     "y": 1664
     }
    }
   },
@@ -329,7 +329,7 @@
    "uiAttribs": {
     "translate": {
      "x": 1070,
-     "y": 1800
+     "y": 1774
     }
    }
   },
@@ -376,7 +376,7 @@
    "uiAttribs": {
     "translate": {
      "x": 390,
-     "y": 1800
+     "y": 1774
     }
    }
   },
@@ -415,7 +415,7 @@
    "uiAttribs": {
     "translate": {
      "x": 1410,
-     "y": 1800
+     "y": 1774
     }
    }
   },
@@ -436,7 +436,7 @@
    "uiAttribs": {
     "translate": {
      "x": 390,
-     "y": 1360
+     "y": 1334
     },
     "title": "threshold  range 0 0.5"
    }
@@ -454,7 +454,7 @@
    "uiAttribs": {
     "translate": {
      "x": 430,
-     "y": 1470
+     "y": 1444
     }
    }
   },
@@ -489,7 +489,7 @@
    "uiAttribs": {
     "translate": {
      "x": 920,
-     "y": 1910
+     "y": 1884
     }
    }
   },
@@ -524,7 +524,7 @@
    "uiAttribs": {
     "translate": {
      "x": 865,
-     "y": 2020
+     "y": 1994
     }
    }
   },
@@ -548,7 +548,7 @@
    "uiAttribs": {
     "translate": {
      "x": 865,
-     "y": 2130
+     "y": 2104
     }
    }
   },
@@ -591,7 +591,7 @@
    "uiAttribs": {
     "translate": {
      "x": 457.5,
-     "y": 2240
+     "y": 2214
     }
    }
   },
@@ -615,7 +615,7 @@
    "uiAttribs": {
     "translate": {
      "x": 457.5,
-     "y": 2350
+     "y": 2324
     }
    }
   },
@@ -662,7 +662,7 @@
    "uiAttribs": {
     "translate": {
      "x": 50,
-     "y": 1690
+     "y": 1664
     }
    }
   },
@@ -701,7 +701,7 @@
    "uiAttribs": {
     "translate": {
      "x": 730,
-     "y": 1800
+     "y": 1774
     }
    }
   },
@@ -713,7 +713,7 @@
    "uiAttribs": {
     "translate": {
      "x": 1910,
-     "y": 2010
+     "y": 1932
     }
    }
   },
@@ -725,7 +725,7 @@
    "uiAttribs": {
     "translate": {
      "x": 2250,
-     "y": 2010
+     "y": 1932
     }
    }
   },
@@ -735,7 +735,7 @@
    "portsIn": [
     {
      "name": "Fragment Code",
-     "value": "IN vec2 texCoord;\nUNI float time;   // hidden: seconds since the patch started\nUNI float aspect; // hidden: width / height of the frame\nUNI float level;  // hidden: loudness, smoothed (fast up, slow down), x 4: 0 silence, ~1 loud, can exceed 1\nUNI float energy; // hidden: the level over a longer stretch: rises in ~3 s, falls back in ~8 s (builds up)\nUNI float bass;   // hidden: the kick / bass band (~100 Hz), 0..1, fast up, falls in ~0.3 s\nUNI float beat;   // hidden: 1 on each bass beat, falling to 0 in 0.5 s (an envelope); 0 between beats\nUNI sampler2D fft; // the spectrum: one row, x 0..1 = low..high frequencies (linear), values 0..255 (float texture)\nUNI float loudTime; // hidden: the level summed over time (seconds x level): grows only while there is sound\nUNI float speed;  // range 0 2\nUNI float wander; // range 0 1\nUNI float split;  // range 0 1.5\nUNI float depth;  // range 0.1 1.2\nUNI float glow;   // range 0 2\nUNI float react;  // range 0 2\nUNI float grid;   // range 0 1\nUNI float bokeh;  // range 0 1.5\nUNI float glitch; // range 0 1\nUNI float gap;    // range 0 1\nUNI vec3 colA;   // the lines\nUNI vec3 colB;   // the room's light, the ghost\nUNI vec3 colC;   // the accent: pulses, bokeh\nUNI vec3 colGap; // the logo's gaps\nUNI vec3 colBg;\n\nfloat hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat hash1(float n) { return fract(sin(n * 91.345) * 47453.5453); }\nfloat vnoise(vec2 p)\n{\n    vec2 i = floor(p), f = fract(p);\n    f = f * f * (3.0 - 2.0 * f);\n    return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);\n}\nfloat fbm(vec2 p)\n{\n    float s = 0.0, a = 0.5;\n    for (int i = 0; i < 4; i++) { s += a * vnoise(p); p = p * 2.03 + 17.0; a *= 0.5; }\n    return s;\n}\n// the spectrum at f (0 = lowest, 1 = highest), 0..1; f is bent (pow) so the bass and mids get most of the range\nfloat spectrum(float f)\n{\n    return clamp(texture(fft, vec2(pow(clamp(f, 0.0, 1.0), 1.8) * 0.6 + 0.002, 0.5)).r / 255.0, 0.0, 1.0);\n}\n// vignette and a little grain: depth, and no banding in dark gradients on big screens. p: centred, y -0.5..0.5\nvec3 finish(vec3 col, vec2 p, float strength)\n{\n    col *= 1.0 - strength * smoothstep(0.35, 0.95, length(p * vec2(0.75, 1.0)));\n    return col + (hash(p * 811.0 + fract(time) * 31.0) - 0.5) * 0.02;\n}\n\n// --- laterna camera v1 ---\n// y is up; the subject sits round the origin, about 2 units tall. camPos: where the camera is; camTarget: the point it\n// looks at; camRoll: degrees, turns the picture; camFov: the vertical field of view in degrees.\nUNI float camPosX;    // range -20 20\nUNI float camPosY;    // range -20 20\nUNI float camPosZ;    // range -20 20\nUNI float camTargetX; // range -10 10\nUNI float camTargetY; // range -10 10\nUNI float camTargetZ; // range -10 10\nUNI float camRoll;    // range -180 180\nUNI float camFov;     // range 10 100\n\nvec3 camPos, camFwd, camRight, camUp;\nfloat camTan;   // tan(fov / 2)\n\nvoid cameraSet(vec3 pos, vec3 target, float rollDeg, float fovDeg)\n{\n    camPos = pos;\n    camFwd = normalize(target - pos);\n    vec3 worldUp = abs(camFwd.y) > 0.999 ? vec3(0.0, 0.0, -sign(camFwd.y)) : vec3(0.0, 1.0, 0.0);   // straight up or down\n    vec3 r0 = normalize(cross(camFwd, worldUp));\n    vec3 u0 = cross(r0, camFwd);\n    float roll = radians(rollDeg);\n    camRight = r0 * cos(roll) + u0 * sin(roll);\n    camUp = u0 * cos(roll) - r0 * sin(roll);\n    camTan = tan(radians(fovDeg) * 0.5);\n}\n\n// the ray through uv: -1..1 from bottom to top, x the same scale (-aspect..aspect)\nvec3 cameraRay(vec2 uv)\n{\n    return normalize(camFwd + uv.x * camRight * camTan + uv.y * camUp * camTan);\n}\n\n// a point in the scene on the screen: xy its uv (as cameraRay takes it), z its depth along camFwd\nvec3 cameraProject(vec3 w)\n{\n    vec3 v = w - camPos;\n    float z = dot(v, camFwd);\n    return vec3(vec2(dot(v, camRight), dot(v, camUp)) / (z * camTan), z);\n}\n// --- end camera ---\n\n// ---------------------------------------------------------------------------------------------------------------\n// The impossible figure. The logo lies flat in the plane z = 0 (2 high, centred); the magic viewpoint is the point\n// MAGIC in front of it (the camera's default: camPos 0 0 7, camTarget 0 0 0, camFov 27). Each piece gets a plane of\n// its own at another depth and tilt, and its outline is the logo's outline carried along the lines of sight from the\n// magic viewpoint onto that plane. It is then extruded backwards along the same lines of sight: from the magic\n// viewpoint each solid covers exactly its part of the logo, front and back edges on top of each other, and from\n// anywhere else it shows where it really is. The gaps are flat panels further back, carried the same way.\n// ---------------------------------------------------------------------------------------------------------------\n#define MAGIC vec3(0.0, 0.0, 7.0)\n#define FLOOR -1.56\n#define NPOINTS 15\n#define NPIECES 3\nconst vec2 LOGO[NPOINTS] = vec2[NPOINTS](vec2(-0.7517, 1.0000), vec2(0.5369, -0.8255), vec2(0.2685, -1.0000), vec2(-0.5638, 0.1678), vec2(-0.5638, -0.7718), vec2(-0.8993, -1.0000), vec2(-0.8993, 0.8926), vec2(0.5369, -0.8255), vec2(0.8993, -0.8255), vec2(0.6443, -1.0000), vec2(0.2685, -1.0000), vec2(0.2013, 0.7584), vec2(0.5369, 1.0000), vec2(0.5369, -0.2215), vec2(0.2013, 0.2483));\n// each piece's first point in LOGO, its number of points, its seam edge (from that point to the next; -1: none)\nconst int FIRST[NPIECES] = int[3](0, 7, 11);\nconst int COUNT[NPIECES] = int[3](7, 4, 4);\nconst int SEAM[NPIECES] = int[3](1, 3, -1);\n// the gaps: their points (each padded to 5), their numbers of points\nconst vec2 GAP[10] = vec2[10](vec2(-0.5638, 0.1678), vec2(0.2685, -1.0000), vec2(-0.5638, -1.0000), vec2(-0.5638, 0.1678), vec2(-0.5638, 0.1678), vec2(-0.7517, 1.0000), vec2(0.2013, 1.0000), vec2(0.2013, 0.2483), vec2(0.5369, -0.2215), vec2(0.5369, -0.8255));\nconst int GAPCOUNT[2] = int[2](3, 5);\n\nvec3 front[NPOINTS];   // the outlines on their planes\nvec3 back[NPOINTS];    // the same, further back on the lines of sight\nvec3 normals[NPIECES]; // each piece's plane normal (towards the viewer)\nfloat gapZ[2];         // the gap panels' depths\n\n// Where the ray first enters the convex part idx (cnt points) of piece k: x = t, yzw = the face's normal; t = 1e9 if it\n// misses. Every face is a half-space (outward normal m, a point on it); the ray is inside all of them between tIn and tOut.\nvec4 prismHit(vec3 ro, vec3 rd, int idx[6], int cnt, int k)\n{\n    vec3 n = normals[k];\n    float tIn = 0.0, tOut = 1e9;\n    vec3 nIn = n;\n    vec3 centre = vec3(0.0);\n    for (int i = 0; i < 6; i++) { if (i >= cnt) break; centre += (front[idx[i]] + back[idx[i]]) * 0.5; }\n    centre /= float(cnt);\n    for (int f = 0; f < 8; f++)\n    {\n        if (f >= cnt + 2) break;\n        vec3 m, p0;\n        if (f == 0) { m = n; p0 = front[idx[0]]; }\n        else if (f == 1) { m = -n; p0 = back[idx[0]]; }\n        else\n        {\n            int i = idx[f - 2], j = idx[(f - 1) % cnt];\n            m = normalize(cross(front[j] - front[i], back[i] - front[i]));\n            p0 = front[i];\n            if (dot(centre - p0, m) > 0.0) m = -m;\n        }\n        float den = dot(rd, m), num = dot(p0 - ro, m);\n        if (abs(den) < 1e-6) { if (num < 0.0) return vec4(1e9, n); continue; }\n        float t = num / den;\n        if (den < 0.0) { if (t > tIn) { tIn = t; nIn = m; } }\n        else tOut = min(tOut, t);\n    }\n    return tIn < tOut ? vec4(tIn, nIn) : vec4(1e9, n);\n}\n\n// The nearest solid along the ray: the convex parts of the pieces as prisms.\nvec4 solidsHit(vec3 ro, vec3 rd)\n{\n    vec4 h = vec4(1e9, 0.0, 0.0, 1.0), b;\n    b = prismHit(ro, rd, int[6](0, 1, 2, 3, 6, 0), 5, 0);  if (b.x < h.x) h = b;\n    b = prismHit(ro, rd, int[6](6, 3, 4, 5, 0, 0), 4, 0);  if (b.x < h.x) h = b;\n    b = prismHit(ro, rd, int[6](7, 8, 9, 10, 0, 0), 4, 1);  if (b.x < h.x) h = b;\n    b = prismHit(ro, rd, int[6](11, 12, 13, 14, 0, 0), 4, 2);  if (b.x < h.x) h = b;\n    return h;\n}\n\n// The drift: the camera's position turned round its target, by yaw (round the vertical) and pitch (up). 0, 0: unchanged.\nvec3 orbit(vec3 pos, vec3 target, float yaw, float pitch)\n{\n    vec3 v = pos - target;\n    v = vec3(cos(yaw) * v.x + sin(yaw) * v.z, v.y, -sin(yaw) * v.x + cos(yaw) * v.z);\n    vec3 axis = cross(v, vec3(0.0, 1.0, 0.0));\n    if (dot(axis, axis) > 1e-8)\n    {\n        axis = normalize(axis);   // Rodrigues: v turned round axis by pitch\n        v = v * cos(pitch) + cross(axis, v) * sin(pitch) + axis * dot(axis, v) * (1.0 - cos(pitch));\n    }\n    return target + v;\n}\n\n// The pieces in space. sep moves them apart in depth (and tilts them): 0 = all in the logo's plane, a flat N.\n// The body (stem and diagonal) leans back towards its foot; the foot comes forward, in front of where the diagonal ends;\n// the right stem goes far behind, though in the logo it sits beside the diagonal's top. thick: how deep the solids are.\nvoid buildPieces(float sep, float thick)\n{\n    vec3 q[NPIECES];\n    q[0] = vec3(0.0);                    normals[0] = normalize(vec3(0.12 * sep, -0.4 * sep, 1.0));\n    q[1] = vec3(0.0, 0.0, 1.0 * sep);    normals[1] = normalize(vec3(-0.2 * sep, 0.15 * sep, 1.0));\n    q[2] = vec3(0.0, 0.0, -1.2 * sep);   normals[2] = normalize(vec3(0.25 * sep, 0.1 * sep, 1.0));\n    for (int k = 0; k < NPIECES; k++)\n    {\n        float h = dot(MAGIC - q[k], normals[k]);            // the eye's distance to the piece's plane\n        float s = (h + thick) / h;                          // the back face: thick further along each line of sight\n        for (int i = FIRST[k]; i < FIRST[k] + COUNT[k]; i++)\n        {\n            vec3 sight = vec3(LOGO[i], 0.0) - MAGIC;\n            float t = dot(q[k] - MAGIC, normals[k]) / dot(sight, normals[k]);\n            front[i] = MAGIC + t * sight;\n            back[i] = MAGIC + (front[i] - MAGIC) * s;\n        }\n    }\n    gapZ[0] = -1.8 * sep - thick;\n    gapZ[1] = -1.5 * sep - thick;\n}\n\n// a point on the screen as p (y -0.5..0.5, half of uv) and its depth along the view\nvec3 project(vec3 w)\n{\n    vec3 s = cameraProject(w);\n    return vec3(s.xy * 0.5, s.z);\n}\n\n// One edge's light at p: a thin core and a soft halo, the hidden part dimmer, a beat's pulse running along it.\n// zHit: depth of the nearest solid at p; pulse < 0: none.\nvec3 edgeLight(vec2 p, vec3 a, vec3 b, float zHit, float px, float pulse, float bright, vec3 col)\n{\n    vec3 sa = project(a), sb = project(b);\n    vec2 ab = sb.xy - sa.xy;\n    float h = clamp(dot(p - sa.xy, ab) / max(dot(ab, ab), 1e-8), 0.0, 1.0);\n    float d = length(p - sa.xy - ab * h);\n    if (d > px * 40.0 || bright <= 0.0) return vec3(0.0);\n    float s = h * sa.z / max((1.0 - h) * sb.z + h * sa.z, 1e-5);   // the same point along the edge in 3D (perspective)\n    float z = mix(sa.z, sb.z, s);\n    float hidden = smoothstep(0.03, 0.12, z - zHit);\n    float core = exp(-pow(d / (px * 0.85), 2.0));\n    float halo = exp(-d / (px * 7.0)) * 0.16 * glow;\n    float fog = exp(-max(z - 5.8, 0.0) * 0.17);              // far edges fade into the haze\n    float run = exp(-pow((s - pulse) * 7.0, 2.0)) * step(0.0, pulse);  // the beat's pulse at pulse (0..1) along the edge\n    vec3 c = mix(col, colC, run * 0.8) * (1.5 * core + halo) * (bright + run * 1.5);\n    c += vec3(0.5) * core * core * bright;                         // a white-hot middle\n    return c * fog * mix(1.0, 0.16, hidden);\n}\n\n// The logo's gaps: where the ray meets gap panel g, carried back along the line of sight from the magic viewpoint into\n// the logo's plane, inside the gap's outline? x: how much (soft edge, aa wide), y: the distance inside (logo units),\n// z: the ray's t there.\nvec3 gapAt(vec3 ro, vec3 rd, int g, float aa)\n{\n    float t = (gapZ[g] - ro.z) / (abs(rd.z) > 1e-5 ? rd.z : 1e-5);\n    if (t <= 0.0) return vec3(0.0, 0.0, 1e9);\n    vec3 hp = ro + t * rd;\n    vec2 l = (MAGIC + (hp - MAGIC) * (MAGIC.z / (MAGIC.z - hp.z))).xy;\n    // the signed distance to a polygon (negative inside): the nearest edge, and crossings for inside / outside\n    float d = 1e9;\n    bool inside = false;\n    int cnt = GAPCOUNT[g];\n    for (int i = 0; i < 5; i++)\n    {\n        if (i >= cnt) break;\n        vec2 a = GAP[g * 5 + i], b = GAP[g * 5 + (i + 1) % cnt];\n        vec2 e = b - a, w = l - a;\n        vec2 near = w - e * clamp(dot(w, e) / dot(e, e), 0.0, 1.0);\n        d = min(d, dot(near, near));\n        if ((a.y > l.y) != (b.y > l.y) && l.x < a.x + (l.y - a.y) * e.x / e.y) inside = !inside;\n    }\n    float sd = inside ? -sqrt(d) : sqrt(d);\n    return vec3(smoothstep(aa, -aa, sd), max(-sd, 0.0), t);\n}\n\n// The faint grid on the floor (y = FLOOR) under the figure, by the ray from the camera. No branch: fwidth stays valid.\nfloat floorGrid(vec3 rd)\n{\n    float t = (FLOOR - camPos.y) / min(rd.y, -1e-3);\n    vec2 g2 = (camPos + rd * max(t, 0.0)).xz * 1.5;\n    vec2 g = abs(fract(g2 + 0.5) - 0.5) / (fwidth(g2) + 1e-4);\n    float line = 1.0 - clamp(min(g.x, g.y), 0.0, 1.0);\n    return line * step(rd.y, -1e-3) * exp(-max(t - 3.0, 0.0) * 0.22) * smoothstep(18.0, 6.0, t);\n}\n\n// Bokeh: soft out-of-focus discs drifting on layers. Layer far (0) small and sharp-ish, near (1) big and blurry;\n// each layer shifts with the camera by its depth (parallax). One disc per cell at most.\nvec3 bokehLayer(vec2 p, float layer, float seed)\n{\n    float cell = mix(0.16, 0.5, layer);\n    vec2 drift = vec2(time * 0.012 * (1.0 + layer), sin(time * 0.05 + seed) * 0.03);\n    vec2 par = -camPos.xy * mix(0.015, 0.11, layer);\n    vec2 q = (p + drift + par) / cell + seed * 17.0;\n    vec2 id = floor(q), f = fract(q) - 0.5;\n    float hv = hash(id + seed);\n    if (hv < mix(0.45, 0.8, layer)) return vec3(0.0);                // only some cells have a disc\n    float r = mix(0.12, 0.38, hash(id + 3.1));\n    vec2 c = (vec2(hash(id + 1.7), hash(id + 9.2)) - 0.5) * (1.0 - 2.0 * r);\n    float d = length(f - c) / r;\n    float blur = mix(0.12, 0.45, layer);\n    float disc = smoothstep(1.0, 1.0 - blur, d);\n    disc *= 0.65 + 0.35 * smoothstep(0.5, 0.95, d);                    // a brighter rim, as a lens draws it\n    float pick = hash(id + 5.5);\n    vec3 col = pick < 0.5 ? colA : pick < 0.75 ? colC : colB * 2.5;\n    float tw = 0.6 + 0.4 * sin(time * (0.3 + hash(id + 2.2)) + hv * 20.0);\n    return col * disc * tw * mix(0.1, 0.07, layer);\n}\n\n// The whole picture at p (before the finish). lv: the level, beatK: the beat as it shows (0..1), lockK: 1 at the lock.\n// At the lock the logo must read: the front faces fill, the gaps glow in colGap, the back and connecting edges, the\n// ghost and the near bokeh step back. Turned away, the wireframe is all there.\nvec3 scene(vec2 p, float px, float lv, float beatK, float lockK)\n{\n    vec3 rd = cameraRay(p * 2.0);\n    // the room: navy to royal blue, brighter round the figure, a slow haze\n    float r = length(p * vec2(0.8, 1.0));\n    vec3 col = mix(colBg, colB * 0.35, exp(-r * r * 3.0));\n    col += colB * 0.06 * fbm(p * 2.5 + vec2(time * 0.03, -time * 0.02));\n    col += colA * 0.16 * grid * floorGrid(rd);\n    if (bokeh > 0.0) col += bokeh * (bokehLayer(p, 0.0, 1.0) + bokehLayer(p, 0.35, 2.0));\n\n    vec3 lines = vec3(0.0);\n    float wire = 1.0 - 0.85 * lockK;                                   // the edges that only matter turned away\n    // the ghost: the same N three times as big, far behind, only its front outlines, dim and soft (no hidden lines)\n    for (int k = 0; k < NPIECES; k++)\n    {\n        for (int i = 0; i < 7; i++)\n        {\n            if (i >= COUNT[k]) break;\n            int a = FIRST[k] + i, b = FIRST[k] + (i + 1) % COUNT[k];\n            vec3 off = vec3(0.0, 0.5, -8.0);\n            lines += edgeLight(p, front[a] * 3.0 + off, front[b] * 3.0 + off, 1e9, px * 2.5, -1.0, 0.22 * wire, colB * 1.6 + colA * 0.2);\n        }\n    }\n\n    vec4 hit = solidsHit(camPos, rd);\n    float zHit = hit.x * dot(rd, camFwd);\n    // the gaps, behind the solids (seen dimmed through them); fainter turned away, where they are panels far behind\n    float aa = px * 3.5;\n    for (int g = 0; g < 2; g++)\n    {\n        vec3 gp = gapAt(camPos, rd, g, aa);\n        if (gp.x <= 0.0) continue;\n        float shade = 0.8 + 0.2 * exp(-gp.y / 0.06);                    // a little brighter along its rim\n        col = mix(col, colGap * shade, gp.x * gap * (0.5 + 0.5 * lockK) * (gp.z > hit.x ? 0.25 : 1.0));\n    }\n    if (hit.x < 1e8)\n    {\n        // the solids: faint glass, brighter where a face turns away (rim); their front faces fill at the lock\n        float facing = abs(dot(rd, hit.yzw));\n        bool frontFace = false;\n        for (int k = 0; k < NPIECES; k++) frontFace = frontFace || dot(hit.yzw, normals[k]) > 0.9999;\n        col += colA * (0.035 + 0.1 * pow(1.0 - facing, 3.0));\n        if (frontFace) col = mix(col, colA * 0.55, 0.55 * lockK);\n    }\n    float bright = (0.7 + 0.25 * lv * react) * (1.0 + 0.35 * lockK) + beatK * 0.6;\n    float pulse = beatK > 0.0 ? 1.0 - beat : -1.0;\n    for (int k = 0; k < NPIECES; k++)\n    {\n        for (int i = 0; i < 7; i++)\n        {\n            if (i >= COUNT[k]) break;\n            int a = FIRST[k] + i, b = FIRST[k] + (i + 1) % COUNT[k];\n            float outline = i == SEAM[k] ? 0.4 * wire : 1.0;            // the seam is no edge of the logo\n            lines += edgeLight(p, front[a], front[b], zHit, px, pulse, bright * outline, colA);\n            lines += edgeLight(p, back[a], back[b], zHit, px, pulse, bright * 0.55 * wire * outline, colA);\n            lines += edgeLight(p, front[a], back[a], zHit, px, pulse, bright * 0.5 * wire, mix(colA, colC, 0.3));\n        }\n    }\n    col += lines;\n    if (bokeh > 0.0) col += bokeh * (1.0 - 0.6 * lockK) * bokehLayer(p, 1.0, 3.0);   // the near layer, in front of the figure\n    return col;\n}\n\nvoid main()\n{\n    vec2 tc = vec2(texCoord.x, 1.0 - texCoord.y);\n    vec2 p = (tc - 0.5) * vec2(aspect, 1.0);\n    float px = fwidth(p.y);\n    float lv = clamp(level, 0.0, 1.5);\n\n    // The camera: the standard one (camPos, camTarget, camRoll, camFov) and the drift on top of it, turning it round its\n    // target. The drift runs in rounds of 10 s (at speed 1; faster while loud): the first 3.2 s it is 0 (from the magic\n    // viewpoint the logo stands still), then it swings out and back, softly, each round to another side.\n    // wander 0: the standard camera as it is.\n    float rounds = speed * (time + react * 0.8 * loudTime) / 10.0 + 0.88;\n    float rnd = floor(rounds), ph = fract(rounds);\n    float k = clamp((ph - 0.32) / 0.68, 0.0, 1.0);\n    float swing = pow(sin(3.14159 * k), 2.0);\n    float side = hash1(rnd) < 0.5 ? -1.0 : 1.0;\n    float yaw = wander * 0.75 * side * (0.7 + 0.3 * hash1(rnd + 5.0)) * swing;\n    float pitch = wander * 0.3 * (0.4 + 0.6 * hash1(rnd + 9.0)) * swing;\n    vec3 pos = vec3(camPosX, camPosY, camPosZ), target = vec3(camTargetX, camTargetY, camTargetZ);\n    cameraSet(orbit(pos, target, yaw, pitch), target, camRoll, camFov);\n    // the lock: how close the camera is to the magic viewpoint (from there the pieces form the logo, wherever it looks)\n    vec3 off = camPos - MAGIC;\n    float lockK = exp(-dot(off, off) / 0.1);\n    float atMagic = step(dot(pos - MAGIC, pos - MAGIC), 0.1);        // the standard camera sits at the magic viewpoint\n\n    // glitches: rare without sound, on every third beat or so with it, and once as the figure locks. Each lasts 4 frames\n    // at most. A beat is known by its start (beat falls from 1 to 0 in 0.5 s), so all its frames draw the same lot.\n    float slot = floor(time * 12.5);\n    float g = step(0.985 - 0.02 * lv * react, hash1(slot));\n    float beatId = floor((time - (1.0 - beat) * 0.5) * 10.0);\n    g = max(g, step(0.88, beat) * step(hash1(beatId + 7.0), 0.35 * react));\n    g = max(g, step(ph, 0.007 * speed) * step(0.01, wander) * atMagic);\n    g *= glitch;\n    // the depth breathes; with wander 0 that and the bokeh's parallax are all that moves\n    float sep = split * (1.0 + 0.18 * sin(time * 0.37) + 0.15 * clamp(energy, 0.0, 1.0) * react);\n    buildPieces(sep, depth);\n\n    float beatK = clamp(beat * react, 0.0, 1.0);\n    vec3 col;\n    if (g > 0.0)\n    {\n        // horizontal slices shifted, the colours split\n        float band = floor(p.y * 22.0 + hash1(slot) * 5.0);\n        float sh = step(0.72, hash(vec2(band, slot))) * (hash(vec2(slot, band)) - 0.5) * 0.07 * g;\n        vec2 q = p + vec2(sh + (hash1(slot + 3.0) - 0.5) * 0.01 * g, 0.0);   // the slices, and the whole picture jitters\n        vec2 split2 = vec2(0.006 * g, 0.0);\n        col = vec3(scene(q + split2, px, lv, beatK, lockK).r, scene(q, px, lv, beatK, lockK).g, scene(q - split2, px, lv, beatK, lockK).b);\n        col *= 1.0 - 0.22 * g * step(0.5, fract(tc.y * 160.0 + slot * 0.37));   // scanlines\n    }\n    else\n    {\n        col = scene(p, px, lv, beatK, lockK);\n    }\n    col = col / (1.0 + col * 0.3);                                  // soft shoulder: crossings don't clip hard\n    outColor = vec4(finish(col, p, 0.55), 1.0);\n}"
+     "value": "IN vec2 texCoord;\nUNI float time;   // hidden: seconds since the patch started\nUNI float aspect; // hidden: width / height of the frame\nUNI float level;  // hidden: loudness, smoothed (fast up, slow down), x 4: 0 silence, ~1 loud, can exceed 1\nUNI float energy; // hidden: the level over a longer stretch: rises in ~3 s, falls back in ~8 s (builds up)\nUNI float bass;   // hidden: the kick / bass band (~100 Hz), 0..1, fast up, falls in ~0.3 s\nUNI float beat;   // hidden: 1 on each bass beat, falling to 0 in 0.5 s (an envelope); 0 between beats\nUNI sampler2D fft; // the spectrum: one row, x 0..1 = low..high frequencies (linear), values 0..255 (float texture)\nUNI float loudTime; // hidden: the level summed over time (seconds x level): grows only while there is sound\nUNI float speed;  // range 0 2\nUNI float wander; // range 0 1\nUNI float split;  // range 0 1.5\nUNI float depth;  // range 0.02 0.6\nUNI float glow;   // range 0 2\nUNI float react;  // range 0 2\nUNI float grid;   // range 0 1\nUNI float bokeh;  // range 0 1.5\nUNI float glitch; // range 0 1\nUNI vec3 colA;   // the fronts\nUNI vec3 colB;   // the folds, the lines\nUNI vec3 colC;   // the accent: pulses, bokeh\nUNI vec3 colBg;\n\nfloat hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat hash1(float n) { return fract(sin(n * 91.345) * 47453.5453); }\nfloat vnoise(vec2 p)\n{\n    vec2 i = floor(p), f = fract(p);\n    f = f * f * (3.0 - 2.0 * f);\n    return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);\n}\nfloat fbm(vec2 p)\n{\n    float s = 0.0, a = 0.5;\n    for (int i = 0; i < 4; i++) { s += a * vnoise(p); p = p * 2.03 + 17.0; a *= 0.5; }\n    return s;\n}\n// the spectrum at f (0 = lowest, 1 = highest), 0..1; f is bent (pow) so the bass and mids get most of the range\nfloat spectrum(float f)\n{\n    return clamp(texture(fft, vec2(pow(clamp(f, 0.0, 1.0), 1.8) * 0.6 + 0.002, 0.5)).r / 255.0, 0.0, 1.0);\n}\n// vignette and a little grain: depth, and no banding in dark gradients on big screens. p: centred, y -0.5..0.5\nvec3 finish(vec3 col, vec2 p, float strength)\n{\n    col *= 1.0 - strength * smoothstep(0.35, 0.95, length(p * vec2(0.75, 1.0)));\n    return col + (hash(p * 811.0 + fract(time) * 31.0) - 0.5) * 0.02;\n}\n\n// --- laterna camera v1 ---\n// y is up; the subject sits round the origin, about 2 units tall. camPos: where the camera is; camTarget: the point it\n// looks at; camRoll: degrees, turns the picture; camFov: the vertical field of view in degrees.\nUNI float camPosX;    // range -20 20\nUNI float camPosY;    // range -20 20\nUNI float camPosZ;    // range -20 20\nUNI float camTargetX; // range -10 10\nUNI float camTargetY; // range -10 10\nUNI float camTargetZ; // range -10 10\nUNI float camRoll;    // range -180 180\nUNI float camFov;     // range 10 100\n\nvec3 camPos, camFwd, camRight, camUp;\nfloat camTan;   // tan(fov / 2)\n\nvoid cameraSet(vec3 pos, vec3 target, float rollDeg, float fovDeg)\n{\n    camPos = pos;\n    camFwd = normalize(target - pos);\n    vec3 worldUp = abs(camFwd.y) > 0.999 ? vec3(0.0, 0.0, -sign(camFwd.y)) : vec3(0.0, 1.0, 0.0);   // straight up or down\n    vec3 r0 = normalize(cross(camFwd, worldUp));\n    vec3 u0 = cross(r0, camFwd);\n    float roll = radians(rollDeg);\n    camRight = r0 * cos(roll) + u0 * sin(roll);\n    camUp = u0 * cos(roll) - r0 * sin(roll);\n    camTan = tan(radians(fovDeg) * 0.5);\n}\n\n// the ray through uv: -1..1 from bottom to top, x the same scale (-aspect..aspect)\nvec3 cameraRay(vec2 uv)\n{\n    return normalize(camFwd + uv.x * camRight * camTan + uv.y * camUp * camTan);\n}\n\n// a point in the scene on the screen: xy its uv (as cameraRay takes it), z its depth along camFwd\nvec3 cameraProject(vec3 w)\n{\n    vec3 v = w - camPos;\n    float z = dot(v, camFwd);\n    return vec3(vec2(dot(v, camRight), dot(v, camUp)) / (z * camTan), z);\n}\n// --- end camera ---\n\n// ---------------------------------------------------------------------------------------------------------------\n// The impossible figure. The logo lies flat in the plane z = 0 (2 high, centred); the magic viewpoint is the point\n// MAGIC in front of it (the camera's default: camPos 0 0 7, camTarget 0 0 0, camFov 27). Each face of the logo is a\n// panel on a plane of its own: a front lies flat at another depth, a fold hinges on its front's edge and recedes\n// backwards. Its outline is the logo's outline carried along the lines of sight from the magic viewpoint onto that\n// plane, so from there the panels are exactly the logo, and from anywhere else they show where they really are.\n// Each panel is a thin sheet: its back outline lies depth further along the same lines of sight.\n// ---------------------------------------------------------------------------------------------------------------\n#define MAGIC vec3(0.0, 0.0, 7.0)\n#define FLOOR -1.56\n#define NPOINTS 29\n#define NPANELS 6\n#define MAXPOINTS 6\n// the logo's points, in the scene's units, panel after panel (diagonal, right stem, left stem, right stem's fold, left stem's side, diagonal's underside)\nconst vec2 LOGO[NPOINTS] = vec2[NPOINTS](vec2(-0.74767, 1.00000), vec2(-0.33154, 1.00000), vec2(0.53183, -0.22065), vec2(0.53183, -0.80917), vec2(0.53183, 1.00000), vec2(0.89585, 1.00000), vec2(0.89585, -0.80917), vec2(0.53183, -0.80917), vec2(-0.56310, 0.17928), vec2(-0.56310, -0.75754), vec2(-0.89585, -1.00000), vec2(-0.53183, -1.00000), vec2(-0.19893, -0.75754), vec2(-0.19893, -0.33659), vec2(0.53183, 1.00000), vec2(0.19893, 0.75738), vec2(0.19893, 0.25000), vec2(0.53183, -0.22065), vec2(-0.74767, 1.00000), vec2(-0.56310, 0.73902), vec2(-0.56310, -0.75754), vec2(-0.89585, -1.00000), vec2(-0.89585, 0.89160), vec2(-0.56310, 0.73902), vec2(0.53183, -0.80917), vec2(0.89585, -0.80917), vec2(0.63318, -1.00000), vec2(0.26916, -1.00000), vec2(-0.56310, 0.17928));\nconst int FIRST[NPANELS] = int[6](0, 4, 8, 14, 18, 23);\nconst int COUNT[NPANELS] = int[6](4, 4, 6, 4, 5, 6);\nconst bool SIDE[NPANELS] = bool[NPANELS](false, false, false, true, true, true);\n// each panel's plane: its depth (x split), and for a fold the hinge (a point and a direction, in the logo's plane)\nconst float PLANE_Z[NPANELS] = float[6](0.0000, -0.7000, 0.6000, -0.7000, 0.6000, 0.0000);\nconst bool FOLDS[NPANELS] = bool[NPANELS](false, false, false, true, true, true);\nconst vec2 HINGE[NPANELS] = vec2[NPANELS](vec2(0.00000, 0.00000), vec2(0.00000, 0.00000), vec2(0.00000, 0.00000), vec2(0.53183, 1.00000), vec2(-0.56310, 0.17928), vec2(-0.74767, 1.00000));\nconst vec2 ALONG[NPANELS] = vec2[NPANELS](vec2(0.00000, 1.00000), vec2(0.00000, 1.00000), vec2(0.00000, 1.00000), vec2(0.00000, -1.00000), vec2(0.00000, -1.00000), vec2(79.79000, -112.82000));\nconst vec2 FOLD = vec2(-0.33291, -0.24262);\n\nvec3 front[NPOINTS];   // the outlines on their planes\nvec3 back[NPOINTS];    // the same, further back on the lines of sight\nvec3 normals[NPANELS]; // each panel's plane normal (towards the viewer)\nvec3 anchors[NPANELS]; // a point on each panel's plane\n\n// The drift: the camera's position turned round its target, by yaw (round the vertical) and pitch (up). 0, 0: unchanged.\nvec3 orbit(vec3 pos, vec3 target, float yaw, float pitch)\n{\n    vec3 v = pos - target;\n    v = vec3(cos(yaw) * v.x + sin(yaw) * v.z, v.y, -sin(yaw) * v.x + cos(yaw) * v.z);\n    vec3 axis = cross(v, vec3(0.0, 1.0, 0.0));\n    if (dot(axis, axis) > 1e-8)\n    {\n        axis = normalize(axis);   // Rodrigues: v turned round axis by pitch\n        v = v * cos(pitch) + cross(axis, v) * sin(pitch) + axis * dot(axis, v) * (1.0 - cos(pitch));\n    }\n    return target + v;\n}\n\n// where the line of sight from the magic viewpoint through logo point l meets the plane (a, n)\nvec3 onPlane(vec2 l, vec3 a, vec3 n)\n{\n    vec3 sight = vec3(l, 0.0) - MAGIC;\n    return MAGIC + sight * dot(a - MAGIC, n) / dot(sight, n);\n}\n\n// The panels in space. sep moves them apart (0: all in the logo's plane, the flat logo); thick: the sheets' depth.\n// The left stem comes forward, the right stem goes back, the diagonal stays; each fold hinges on its front's edge and\n// recedes the more, the larger sep.\nvoid buildPanels(float sep, float thick)\n{\n    for (int k = 0; k < NPANELS; k++)\n    {\n        vec3 a = vec3(0.0, 0.0, PLANE_Z[k] * sep);\n        vec3 n = vec3(0.0, 0.0, 1.0);\n        if (FOLDS[k])\n        {\n            a = onPlane(HINGE[k], a, n);                                   // the hinge, on its front\n            n = normalize(cross(vec3(ALONG[k], 0.0), vec3(FOLD, -0.9 * sep)));\n            if (n.z < 0.0) n = -n;\n        }\n        normals[k] = n;\n        anchors[k] = a;\n        float h = dot(MAGIC - a, n);                     // the eye's distance to the plane\n        float s = (h + thick) / h;                       // the back outline: thick further along each line of sight\n        for (int i = FIRST[k]; i < FIRST[k] + COUNT[k]; i++)\n        {\n            front[i] = onPlane(LOGO[i], a, n);\n            back[i] = MAGIC + (front[i] - MAGIC) * s;\n        }\n    }\n}\n\n// The signed distance (negative inside) from logo point l to panel k's outline in the logo's plane.\nfloat panelDistance(vec2 l, int k)\n{\n    float d = 1e9;\n    bool inside = false;\n    int first = FIRST[k], cnt = COUNT[k];\n    for (int i = 0; i < MAXPOINTS; i++)\n    {\n        if (i >= cnt) break;\n        vec2 a = LOGO[first + i], b = LOGO[first + (i + 1) % cnt];\n        vec2 e = b - a, w = l - a;\n        vec2 near = w - e * clamp(dot(w, e) / dot(e, e), 0.0, 1.0);\n        d = min(d, dot(near, near));\n        if ((a.y > l.y) != (b.y > l.y) && l.x < a.x + (l.y - a.y) * e.x / e.y) inside = !inside;\n    }\n    return inside ? -sqrt(d) : sqrt(d);\n}\n\n// a point on the screen as p (y -0.5..0.5, half of uv) and its depth along the view\nvec3 project(vec3 w)\n{\n    vec3 s = cameraProject(w);\n    return vec3(s.xy * 0.5, s.z);\n}\n\n// One edge's light at p: a thin core and a soft halo, the part behind a panel dimmer, a beat's pulse running along it.\n// zHit: depth of the nearest panel at p; pulse < 0: none.\nvec3 edgeLight(vec2 p, vec3 a, vec3 b, float zHit, float px, float pulse, float bright, vec3 col)\n{\n    if (bright <= 0.0) return vec3(0.0);\n    vec3 sa = project(a), sb = project(b);\n    vec2 ab = sb.xy - sa.xy;\n    float h = clamp(dot(p - sa.xy, ab) / max(dot(ab, ab), 1e-8), 0.0, 1.0);\n    float d = length(p - sa.xy - ab * h);\n    if (d > px * 40.0) return vec3(0.0);\n    float s = h * sa.z / max((1.0 - h) * sb.z + h * sa.z, 1e-5);   // the same point along the edge in 3D (perspective)\n    float z = mix(sa.z, sb.z, s);\n    float hidden = smoothstep(0.03, 0.12, z - zHit);\n    float core = exp(-pow(d / (px * 0.85), 2.0));\n    float halo = exp(-d / (px * 7.0)) * 0.16 * glow;\n    float fog = exp(-max(z - 5.8, 0.0) * 0.17);              // far edges fade into the haze\n    float run = exp(-pow((s - pulse) * 7.0, 2.0)) * step(0.0, pulse);  // the beat's pulse at pulse (0..1) along the edge\n    vec3 c = mix(col, colC, run * 0.8) * (1.5 * core + halo) * (bright + run * 1.5);\n    c += vec3(0.5) * core * core * bright;                         // a white-hot middle\n    return c * fog * mix(1.0, 0.3, hidden);\n}\n\n// The faint grid on the floor (y = FLOOR) under the figure, by the ray from the camera. No branch: fwidth stays valid.\nfloat floorGrid(vec3 rd)\n{\n    float t = (FLOOR - camPos.y) / min(rd.y, -1e-3);\n    vec2 g2 = (camPos + rd * max(t, 0.0)).xz * 1.5;\n    vec2 g = abs(fract(g2 + 0.5) - 0.5) / (fwidth(g2) + 1e-4);\n    float line = 1.0 - clamp(min(g.x, g.y), 0.0, 1.0);\n    return line * step(rd.y, -1e-3) * exp(-max(t - 3.0, 0.0) * 0.22) * smoothstep(18.0, 6.0, t);\n}\n\n// Bokeh: soft out-of-focus discs drifting on layers. Layer far (0) small and sharp-ish, near (1) big and blurry;\n// each layer shifts with the camera by its depth (parallax). One disc per cell at most.\nvec3 bokehLayer(vec2 p, float layer, float seed)\n{\n    float cell = mix(0.16, 0.5, layer);\n    vec2 drift = vec2(time * 0.012 * (1.0 + layer), sin(time * 0.05 + seed) * 0.03);\n    vec2 par = -camPos.xy * mix(0.015, 0.11, layer);\n    vec2 q = (p + drift + par) / cell + seed * 17.0;\n    vec2 id = floor(q), f = fract(q) - 0.5;\n    float hv = hash(id + seed);\n    if (hv < mix(0.45, 0.8, layer)) return vec3(0.0);                // only some cells have a disc\n    float r = mix(0.12, 0.38, hash(id + 3.1));\n    vec2 c = (vec2(hash(id + 1.7), hash(id + 9.2)) - 0.5) * (1.0 - 2.0 * r);\n    float d = length(f - c) / r;\n    float blur = mix(0.12, 0.45, layer);\n    float disc = smoothstep(1.0, 1.0 - blur, d);\n    disc *= 0.65 + 0.35 * smoothstep(0.5, 0.95, d);                    // a brighter rim, as a lens draws it\n    float pick = hash(id + 5.5);\n    vec3 col = pick < 0.55 ? colB : pick < 0.8 ? colC : colA * 0.6;\n    float tw = 0.6 + 0.4 * sin(time * (0.3 + hash(id + 2.2)) + hv * 20.0);\n    return col * disc * tw * mix(0.1, 0.07, layer);\n}\n\n// The whole picture at p (before the finish). lv: the level, beatK: the beat as it shows (0..1), lockK: 1 at the lock.\n// At the lock the panels are the logo, solid, and the wireframe only glows faintly; turned away the panels are see-through\n// and the wireframe is all there.\nvec3 scene(vec2 p, float px, float lv, float beatK, float lockK)\n{\n    vec3 rd = cameraRay(p * 2.0);\n    // the room: navy, a little lighter round the figure, a slow haze\n    float r = length(p * vec2(0.8, 1.0));\n    vec3 col = mix(colBg, colBg * 1.2 + colB * 0.03, exp(-r * r * 3.0));\n    col += colB * 0.03 * fbm(p * 2.5 + vec2(time * 0.03, -time * 0.02));\n    col += colB * 0.12 * grid * floorGrid(rd);\n    if (bokeh > 0.0) col += bokeh * (bokehLayer(p, 0.0, 1.0) + bokehLayer(p, 0.35, 2.0));\n\n    float wire = mix(1.0, 0.015, lockK);                                // how much the wireframe shows\n    vec3 lineCol = mix(colB, colA, 0.35);\n    // the ghost: the same N three times as big, far behind, only its outlines, dim and soft\n    vec3 ghost = vec3(0.0);\n    for (int k = 0; k < NPANELS; k++)\n    {\n        for (int i = 0; i < MAXPOINTS; i++)\n        {\n            if (i >= COUNT[k]) break;\n            int a = FIRST[k] + i, b = FIRST[k] + (i + 1) % COUNT[k];\n            vec3 off = vec3(0.0, 0.5, -8.0);\n            ghost += edgeLight(p, front[a] * 3.0 + off, front[b] * 3.0 + off, 1e9, px * 2.5, -1.0, 0.2 * (1.0 - lockK), colB);\n        }\n    }\n    col += ghost / (1.0 + ghost * 0.3);\n\n    // the panels: where the ray meets each plane, that point carried back to the logo's plane (along the line of sight\n    // from the magic viewpoint) and measured against the panel's outline; drawn far to near\n    float tP[NPANELS], cover[NPANELS];\n    float zHit = 1e9;\n    for (int k = 0; k < NPANELS; k++)\n    {\n        float den = dot(rd, normals[k]);\n        float t = dot(anchors[k] - camPos, normals[k]) / (abs(den) > 1e-6 ? den : 1e-6);\n        vec3 hp = camPos + rd * t;\n        vec2 l = (MAGIC + (hp - MAGIC) * (MAGIC.z / (MAGIC.z - hp.z))).xy;\n        float sd = panelDistance(l, k);\n        float aa = length(fwidth(l)) * 0.6 + 1e-5;                          // a pixel, in the logo's units (l is smooth; sd has kinks)\n        cover[k] = t > 0.0 ? smoothstep(aa, -aa, sd - aa * 0.7) : 0.0;    // a hair larger: no seams between panels\n        tP[k] = t;\n        if (cover[k] > 0.5) zHit = min(zHit, t * dot(rd, camFwd));\n    }\n    float opacity = mix(0.3, 1.0, lockK);\n    vec3 light = normalize(vec3(-0.3, 0.6, 1.0));\n    float done = 1e10;\n    for (int n = 0; n < NPANELS; n++)\n    {\n        int far = -1;\n        float farT = -1.0;\n        for (int k = 0; k < NPANELS; k++) if (tP[k] < done && tP[k] > farT) { farT = tP[k]; far = k; }\n        if (far < 0) break;\n        done = farT;\n        float shade = mix(0.8 + 0.25 * max(dot(normals[far], light), 0.0), 1.0, lockK);\n        col = mix(col, (SIDE[far] ? colB : colA) * shade, cover[far] * opacity);\n    }\n\n    float bright = (0.7 + 0.25 * lv * react) * wire + beatK * 0.6 * (1.0 - 0.5 * lockK);\n    float pulse = beatK > 0.0 ? 1.0 - beat : -1.0;\n    vec3 lines = vec3(0.0);\n    for (int k = 0; k < NPANELS; k++)\n    {\n        for (int i = 0; i < MAXPOINTS; i++)\n        {\n            if (i >= COUNT[k]) break;\n            int a = FIRST[k] + i, b = FIRST[k] + (i + 1) % COUNT[k];\n            lines += edgeLight(p, front[a], front[b], zHit, px, pulse, bright, lineCol);\n            lines += edgeLight(p, back[a], back[b], zHit, px, pulse, bright * 0.45 * wire, lineCol);\n            lines += edgeLight(p, front[a], back[a], zHit, px, pulse, bright * 0.4 * wire, mix(lineCol, colC, 0.3));\n        }\n    }\n    col += lines / (1.0 + lines * 0.3);                                   // soft shoulder: crossings don't clip hard\n    if (bokeh > 0.0) col += bokeh * (1.0 - 0.7 * lockK) * bokehLayer(p, 1.0, 3.0);   // the near layer, in front of the figure\n    return col;\n}\n\nvoid main()\n{\n    vec2 tc = vec2(texCoord.x, 1.0 - texCoord.y);\n    vec2 p = (tc - 0.5) * vec2(aspect, 1.0);\n    float px = fwidth(p.y);\n    float lv = clamp(level, 0.0, 1.5);\n\n    // The camera: the standard one (camPos, camTarget, camRoll, camFov) and the drift on top of it, turning it round its\n    // target. The drift runs in rounds of 10 s (at speed 1; faster while loud): the first 3.2 s it is 0 (from the magic\n    // viewpoint the logo stands still), then it swings out and back, softly, each round to another side.\n    // wander 0: the standard camera as it is.\n    float rounds = speed * (time + react * 0.8 * loudTime) / 10.0 + 0.88;\n    float rnd = floor(rounds), ph = fract(rounds);\n    float k = clamp((ph - 0.32) / 0.68, 0.0, 1.0);\n    float swing = pow(sin(3.14159 * k), 2.0);\n    float side = hash1(rnd) < 0.5 ? -1.0 : 1.0;\n    float yaw = wander * 0.75 * side * (0.7 + 0.3 * hash1(rnd + 5.0)) * swing;\n    float pitch = wander * 0.3 * (0.4 + 0.6 * hash1(rnd + 9.0)) * swing;\n    vec3 pos = vec3(camPosX, camPosY, camPosZ), target = vec3(camTargetX, camTargetY, camTargetZ);\n    cameraSet(orbit(pos, target, yaw, pitch), target, camRoll, camFov);\n    // the lock: how close the camera is to the magic viewpoint (from there the panels form the logo, wherever it looks)\n    vec3 off = camPos - MAGIC;\n    float lockK = exp(-dot(off, off) / 0.1);\n    float atMagic = step(dot(pos - MAGIC, pos - MAGIC), 0.1);        // the standard camera sits at the magic viewpoint\n\n    // glitches: rare without sound, on every third beat or so with it, and once as the figure locks. Each lasts 4 frames\n    // at most. A beat is known by its start (beat falls from 1 to 0 in 0.5 s), so all its frames draw the same lot.\n    float slot = floor(time * 12.5);\n    float g = step(0.985 - 0.02 * lv * react, hash1(slot));\n    float beatId = floor((time - (1.0 - beat) * 0.5) * 10.0);\n    g = max(g, step(0.88, beat) * step(hash1(beatId + 7.0), 0.35 * react));\n    g = max(g, step(ph, 0.007 * speed) * step(0.01, wander) * atMagic);\n    g *= glitch;\n    // the depth breathes; with wander 0 that and the bokeh's parallax are all that moves\n    float sep = split * (1.0 + 0.18 * sin(time * 0.37) + 0.15 * clamp(energy, 0.0, 1.0) * react);\n    buildPanels(sep, depth);\n\n    float beatK = clamp(beat * react, 0.0, 1.0);\n    vec3 col;\n    if (g > 0.0)\n    {\n        // horizontal slices shifted, the colours split\n        float band = floor(p.y * 22.0 + hash1(slot) * 5.0);\n        float sh = step(0.72, hash(vec2(band, slot))) * (hash(vec2(slot, band)) - 0.5) * 0.07 * g;\n        vec2 q = p + vec2(sh + (hash1(slot + 3.0) - 0.5) * 0.01 * g, 0.0);   // the slices, and the whole picture jitters\n        vec2 split2 = vec2(0.006 * g, 0.0);\n        col = vec3(scene(q + split2, px, lv, beatK, lockK).r, scene(q, px, lv, beatK, lockK).g, scene(q - split2, px, lv, beatK, lockK).b);\n        col *= 1.0 - 0.22 * g * step(0.5, fract(tc.y * 160.0 + slot * 0.37));   // scanlines\n    }\n    else\n    {\n        col = scene(p, px, lv, beatK, lockK);\n    }\n    outColor = vec4(finish(col, p, 0.55), 1.0);\n}"
     },
     {
      "name": "speed",
@@ -751,7 +751,7 @@
     },
     {
      "name": "depth",
-     "value": 0.44
+     "value": 0.12
     },
     {
      "name": "glow",
@@ -763,43 +763,39 @@
     },
     {
      "name": "grid",
-     "value": 0.6
+     "value": 0.5
     },
     {
      "name": "bokeh",
-     "value": 0.8
+     "value": 0.7
     },
     {
      "name": "glitch",
      "value": 0.6
     },
     {
-     "name": "gap",
-     "value": 0.85
-    },
-    {
      "name": "colA X",
-     "value": 0.37254901960784315
+     "value": 1
     },
     {
      "name": "colA Y",
-     "value": 0.796078431372549
+     "value": 1
     },
     {
      "name": "colA Z",
-     "value": 0.9607843137254902
+     "value": 1
     },
     {
      "name": "colB X",
-     "value": 0.050980392156862744
+     "value": 0
     },
     {
      "name": "colB Y",
-     "value": 0.10196078431372549
+     "value": 0.6235294117647059
     },
     {
      "name": "colB Z",
-     "value": 0.7490196078431373
+     "value": 0.8901960784313725
     },
     {
      "name": "colC X",
@@ -814,28 +810,16 @@
      "value": 0.25098039215686274
     },
     {
-     "name": "colGap X",
-     "value": 0.9137254901960784
-    },
-    {
-     "name": "colGap Y",
-     "value": 0.7686274509803922
-    },
-    {
-     "name": "colGap Z",
-     "value": 0.25098039215686274
-    },
-    {
      "name": "colBg X",
-     "value": 0.04941176470588235
+     "value": 0.14901960784313725
     },
     {
      "name": "colBg Y",
-     "value": 0.043529411764705886
+     "value": 0.13333333333333333
     },
     {
      "name": "colBg Z",
-     "value": 0.09411764705882353
+     "value": 0.2980392156862745
     },
     {
      "name": "camPosX",
@@ -973,7 +957,7 @@
    "uiAttribs": {
     "translate": {
      "x": 2080,
-     "y": 2120
+     "y": 2042
     }
    }
   },
@@ -997,7 +981,7 @@
    "uiAttribs": {
     "translate": {
      "x": 2080,
-     "y": 2230
+     "y": 2152
     }
    }
   },
@@ -1011,7 +995,7 @@
     },
     {
      "name": "text",
-     "value": "The Neos N as an impossible figure, after the Penrose-triangle\nsculptures.\nIts pieces are glowing wireframe solids at different depths.\nFrom one point of view they line up into the logo, its gaps\nlit in a colour of their own; the camera holds that view for\nthree seconds, swings away to show the separate pieces, and\ncomes back every ten. Bokeh drifts in the neos colours around\nit; short glitches on hits. Loud = a faster drift and brighter\nlines."
+     "value": "The Neos logo as an impossible figure, after the\nPenrose-triangle sculptures.\nIts white fronts and blue folds are panels at different depths.\nFrom one point of view they line up into the logo itself;\nthe camera holds that view for three seconds, swings away (a\nglowing wireframe over see-through panels) and comes back\nevery ten. Bokeh drifts around it; short glitches on hits. Loud\n= a faster drift and brighter lines."
     }
    ],
    "portsOut": [],
@@ -1035,7 +1019,7 @@
    "uiAttribs": {
     "translate": {
      "x": 0,
-     "y": 414
+     "y": 388
     },
     "hasArea": true,
     "comment_title": "Every frame",
@@ -1057,14 +1041,14 @@
     },
     {
      "name": "text",
-     "value": "The level makes the drift faster (loudTime: the level summed\nover time, so it never jumps back) and the lines brighter;\nenergy pushes the pieces further apart. A beat flashes the edges\nand sends a yellow pulse along each, and sets off a glitch\n(glitch > 0).\nAudioAnalyzer_v2 measures the input every frame. level: loudness\nx 4, smoothed (lesson 06). bass: the band at ~100 Hz.\nbeat: 1 when the bass jumps above its own average + threshold\n(lesson 07), falling to 0 in half a second.\nThe spectrum goes to the GPU as a texture (lesson 08). threshold\nis an SEL control (lower = more beats)."
+     "value": "The level makes the drift faster (loudTime: the level summed\nover time, so it never jumps back) and the lines brighter;\nenergy pushes the panels further apart. A beat flashes the edges\nand sends a yellow pulse along each, and sets off a glitch\n(glitch > 0).\nAudioAnalyzer_v2 measures the input every frame. level: loudness\nx 4, smoothed (lesson 06). bass: the band at ~100 Hz.\nbeat: 1 when the bass jumps above its own average + threshold\n(lesson 07), falling to 0 in half a second.\nThe spectrum goes to the GPU as a texture (lesson 08). threshold\nis an SEL control (lower = more beats)."
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
      "x": 50,
-     "y": 964
+     "y": 938
     }
    }
   },
@@ -1081,7 +1065,7 @@
    "uiAttribs": {
     "translate": {
      "x": 0,
-     "y": 914
+     "y": 888
     },
     "hasArea": true,
     "comment_title": " ",
@@ -1103,14 +1087,14 @@
     },
     {
      "name": "text",
-     "value": "The logo's outline (measured on the NeosCon logo) is three\npieces: stem and diagonal, the foot, the right stem (PIECES, at\nthe top of the\nfile). buildPieces() carries each along the lines of sight from\nthe magic viewpoint MAGIC (0, 0, 7) onto a plane of its own, at\nanother depth\nand tilt, and extrudes it backwards along the same lines: from\nthat one point the pieces cover the logo exactly, from anywhere\nelse they\ncome apart. The logo's gaps (GAPS) are flat panels further back,\nfilled with colGap (gapAt()). The camera is the laterna camera\nv1\n(camPos, camTarget, camRoll, camFov; its default is the magic\nviewpoint); main() turns it round its target on top of that, in\nrounds of\n10 s: 3.2 s still (the logo stands), then a soft swing out and\nback.\nscene(): the room, floor grid and far bokeh; a ghost N far\nbehind; the gaps; the solids hit by the pixel's ray (prismHit: a\nconvex solid as\nhalf-spaces) give the depth of the nearest face, so edges behind\nit are drawn dimmer; then every edge as a thin glowing line. At\nthe lock the\nfront faces fill and the back and connecting edges, the ghost\nand the near bokeh step back, so the logo reads.\nGlitches: the picture three times (red, green, blue apart),\nslices shifted, scanlines; only in those few frames.\nControls: speed, wander (0 = the logo stays locked, only depth\nbreathes), split (depth between the pieces), depth (thickness),\nglow,\nreact (sound), grid, bokeh, glitch (0 = off), gap (0 = off),\ncolA (lines), colB (light), colC (accent), colGap, colBg, the\ncamera's eight.\nCost: 45 edges and a ghost of 15 a pixel, a few multiplications\neach, most skipped early; four solids and two gaps per pixel;\nthree times that in a glitch frame."
+     "value": "The logo's polygons (PANELS at the top of\ntools/tutorial-looks/wireframe-n.ts, from the official\nneos-logo.svg) are six panels:\nthree white fronts (diagonal, right stem, left stem) and three\nblue folds. buildPanels() puts each on a plane of its own: a\nfront flat at\nanother depth, a fold hinged on its front's edge and leaning\nback; the outline is carried there along the lines of sight from\nthe magic\nviewpoint MAGIC (0, 0, 7), so from that one point the panels are\nexactly the logo. The camera is the laterna camera v1 (camPos,\ncamTarget,\ncamRoll, camFov; its default is the magic viewpoint); main()\nturns it round its target on top of that, in rounds of 10 s: 3.2\ns still\n(the logo stands), then a soft swing out and back.\nscene(): the room, floor grid and far bokeh; a ghost N far\nbehind; the panels (each ray meets every plane; the point is\ncarried back to the\nlogo's plane and measured against the outline: panelDistance()),\ndrawn far to near, solid at the lock and see-through away from\nit; then\nevery edge (front, back, connecting) as a thin glowing line,\nfaint at the lock.\nGlitches: the picture three times (red, green, blue apart),\nslices shifted, scanlines; only in those few frames.\nControls: speed, wander (0 = the logo stays locked, only depth\nbreathes), split (how far apart the panels are), depth (the\nsheets'\nthickness), glow, react (sound), grid, bokeh, glitch (0 = off),\ncolA (fronts), colB (folds, lines), colC (accent), colBg, the\ncamera's eight.\nCost: about 90 edges and a ghost of 30 a pixel, most skipped\nearly; six panels a pixel; three times that in a glitch frame."
     }
    ],
    "portsOut": [],
    "uiAttribs": {
     "translate": {
      "x": 1910,
-     "y": 964
+     "y": 938
     }
    }
   },
@@ -1127,14 +1111,14 @@
    "uiAttribs": {
     "translate": {
      "x": 1860,
-     "y": 914
+     "y": 888
     },
     "hasArea": true,
     "comment_title": " ",
     "title": "",
     "area": {
      "w": 740,
-     "h": 1406,
+     "h": 1354,
      "id": "area2"
     }
    }

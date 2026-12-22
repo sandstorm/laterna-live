@@ -137,7 +137,7 @@ Ten more looks after Blender loops (and 16y, a wish from the team) (reference st
 | **16u Fluted glass** | **16v Light lines** | **16w Photo logo** |
 | ![Reeded glass ribs in front of blurred blue, teal and mint colour](../img/16u-fluted-glass.png) | ![Green light lines pinching into bright waists, one after another into the distance](../img/16v-light-lines.png) | ![Small photo tiles forming the word NEOS as a mosaic](../img/16w-photo-logo.png) |
 | **16x Sound ring** | **16y Wireframe N** |  |
-| ![Thin violet lines in a ring on a dark floor, lifted into peaks by the sound](../img/16x-sound-ring.png) | ![The Neos N as glowing cyan wireframe solids, bokeh around it](../img/16y-wireframe-n.png) |  |
+| ![Thin violet lines in a ring on a dark floor, lifted into peaks by the sound](../img/16x-sound-ring.png) | ![The Neos logo, white fronts and blue folds, as panels in space](../img/16y-wireframe-n.png) |  |
 
 ### The frame they share
 
@@ -265,15 +265,15 @@ Cost: rings x 2 arcs a pixel, a few multiplications each; arcs that cannot reach
 
 ### 16y Wireframe N
 
-- **16y Wireframe N:** the Neos N as an impossible figure, like the Penrose-triangle sculptures. Its pieces (stem and diagonal, the foot, the right stem) are glowing wireframe solids at different depths; from one point of view they line up into the logo, its gaps lit in `colGap`. The camera holds that view for about 3 s, swings away to show the separate pieces and is back every 10 s (at `speed` 1). Bokeh in the neos colours drifts round it; short glitches (colours split, slices shifted, scanlines) on some beats, at the lock and now and then.
+- **16y Wireframe N:** the Neos logo as an impossible figure, like the Penrose-triangle sculptures. The logo is a folded ribbon drawn flat (white fronts, blue folds); here each face is a panel at a depth of its own. From one point of view they line up into the logo itself, solid, on the navy room. The camera holds that view for about 3 s, swings away (a glowing wireframe over see-through panels, the folds leaning back) and is back every 10 s (at `speed` 1). Bokeh drifts round it; short glitches (colours split, slices shifted, scanlines) on some beats, at the lock and now and then.
 
-Each piece is the logo's outline carried along the lines of sight from the magic viewpoint onto a plane of its own (another depth, another tilt), then extruded backwards along the same lines: from that one point it covers the logo exactly, its back edges hidden behind its front. The gaps are panels further back, carried the same way. At the lock the front faces fill and the wireframe steps back, so the logo reads. The pixel's ray finds the nearest solid, so edges behind it are drawn dimmer, not hidden.
+The panels are the polygons of the official logo (`tools/tutorial-looks/assets/neos-logo.svg`), cut into six: three white fronts (diagonal, right stem, left stem) and three blue folds. Each is carried along the lines of sight from the magic viewpoint onto its plane (a front flat at another depth, a fold hinged on its front's edge), so from that one point it covers its part of the logo exactly. Every pixel's ray meets every panel's plane; that point, carried back into the logo's plane, is measured against the panel's outline (soft edges, no seams), and the panels are laid far to near.
 
 The camera is the **laterna camera v1**, the standard of the 3D looks (the block between `// --- laterna camera v1 ---` and `// --- end camera ---`, `CAMERA` in `tools/tutorial-looks/wireframe-n.ts`): `camPosX/Y/Z`, `camTargetX/Y/Z`, `camRoll`, `camFov` (degrees, vertical); y up, the subject about 2 units tall round the origin. Its default is the magic viewpoint: camPos 0 0 7, camTarget 0 0 0, camFov 27. The drift turns the camera round its target on top of that, by `wander`: 0 gives the camera exactly as set (only the depth breathes).
 
-Try: `wander` 0 for the locked logo; `split` 1.5 for pieces far apart; `glitch` 0, `bokeh` 0 and `gap` 0 for the bare figure; `speed` 0.4 for a slow opener.
+Try: `wander` 0 for the standing logo; `split` 1.5 for panels far apart; `glitch` 0 and `bokeh` 0 for the bare figure; `speed` 0.4 for a slow opener.
 
-Cost: 45 edges and a ghost of 15 a pixel, most skipped early, four prisms a pixel; three times that in a glitch frame.
+Cost: about 90 edges and a ghost of 30 a pixel, most skipped early, six panels a pixel; three times that in a glitch frame.
 
 ## Show notes
 
