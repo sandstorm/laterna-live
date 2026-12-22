@@ -49,8 +49,16 @@ function wheel(key: SpeedEditorKey, mode: SpeedEditorMode): SVGElement {
   const { part, look } = partOf(key.key, mode);
   return svg`<g class=${`device__part device__key${look}`} data-part=${part} data-key="WHEEL">
     <circle class="device__wheel" cx=${cx} cy=${cy} r=${r} />
-    <circle class="device__wheel-rim" cx=${cx} cy=${cy} r=${r - 10} />
-    <circle class="device__dimple" cx=${cx + r * 0.45} cy=${cy - r * 0.45} r="12"/>
+    <g class="device__turning" data-cx=${cx} data-cy=${cy}>
+      <circle class="device__wheel-rim" cx=${cx} cy=${cy} r=${r - 10} />
+      <circle class="device__dimple" cx=${cx + r * 0.45} cy=${cy - r * 0.45} r="12"/>
+    </g>
   </g>`;
+}
+
+/** Turns the drawn wheel in `root` (if it shows one) to `degrees`, clockwise: it follows the real one. */
+export function turnWheel(root: Element, degrees: number): void {
+  const turning = root.querySelector(".device__turning");
+  if (turning) turning.setAttribute("transform", `rotate(${degrees % 360} ${turning.getAttribute("data-cx")} ${turning.getAttribute("data-cy")})`);
 }
 

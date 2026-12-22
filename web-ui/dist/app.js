@@ -4501,6 +4501,12 @@ function reasons(state, { displayFit, health: { paceMs, cause }, program }) {
   ];
 }
 
+// src/core/speed-editor/speed-editor.ts
+var QUARTER_TURN_UNITS = 4096;
+function wheelDegrees({ jog, shuttle }) {
+  return jog + shuttle / QUARTER_TURN_UNITS * 90;
+}
+
 // src/extensions/help/model/apc-map.ts
 var APC_MAP = [
   { id: "bank", title: "Banks", text: "Row 1. Picks the bank the columns play. Red: a scene of it is on air. Green: one comes next. White: else. The bank shown bright, the others dim; an empty one dark." },
@@ -4766,9 +4772,15 @@ function wheel(key, mode) {
   const { part, look: look2 } = partOf(key.key, mode);
   return svg2`<g class=${`device__part device__key${look2}`} data-part=${part} data-key="WHEEL">
     <circle class="device__wheel" cx=${cx} cy=${cy} r=${r} />
-    <circle class="device__wheel-rim" cx=${cx} cy=${cy} r=${r - 10} />
-    <circle class="device__dimple" cx=${cx + r * 0.45} cy=${cy - r * 0.45} r="12"/>
+    <g class="device__turning" data-cx=${cx} data-cy=${cy}>
+      <circle class="device__wheel-rim" cx=${cx} cy=${cy} r=${r - 10} />
+      <circle class="device__dimple" cx=${cx + r * 0.45} cy=${cy - r * 0.45} r="12"/>
+    </g>
   </g>`;
+}
+function turnWheel(root, degrees) {
+  const turning = root.querySelector(".device__turning");
+  if (turning) turning.setAttribute("transform", `rotate(${degrees % 360} ${turning.getAttribute("data-cx")} ${turning.getAttribute("data-cy")})`);
 }
 
 // src/extensions/help/help-view.ts
@@ -4827,16 +4839,20 @@ var help = {
   id: "help",
   activate({ show: show2, window: window3, actions, subscriptions }) {
     const wheel2 = html2`<p class="help-page__wheel-test" title="Wheel test"></p>`;
+    const view = helpView(wheel2);
     let test = null;
+    const turn2 = () => turnWheel(view.element, wheelDegrees(show2.state.live.speedEditor.input));
     const measure = () => {
       test = tested(test, show2.state.live.speedEditor.input, performance.now());
       wheel2.textContent = `Wheel: ${testText(test)}`;
+      turn2();
     };
     measure();
-    const view = helpView(wheel2);
+    view.element.addEventListener("click", turn2);
     const open2 = (device) => {
       view.show(device);
       window3.showScreen(SCREEN2);
+      turn2();
     };
     subscriptions.push(
       window3.registerScreen({ id: SCREEN2, title: "Controllers", group: SETUP, hint: "APC and Speed Editor help", order: 40, element: view.element }),
@@ -9239,7 +9255,6 @@ var showSetup = {
 
 // src/extensions/speed-editor/model/input-changes.ts
 var DEGREES_PER_STEP = 8;
-var QUARTER_TURN_UNITS = 4096;
 function changes(before, now) {
   const keys4 = Object.keys(now.presses).sort();
   const pressed = keys4.flatMap((key) => Array(Math.max(0, (now.presses[key] ?? 0) - (before.presses[key] ?? 0))).fill(key));

@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import type { SpeedEditorInput, SpeedEditorKey } from "../../../generated/index.ts";
-import { changes, QUARTER_TURN_UNITS, DEGREES_PER_STEP } from "./input-changes.ts";
+import { QUARTER_TURN_UNITS } from "../../../core/speed-editor/speed-editor.ts";
+import { changes, DEGREES_PER_STEP } from "./input-changes.ts";
 import { DOUBLE_MS, follow, settle, shuttling, START, wheelOf, type Deck, type Happened } from "./key-map.ts";
 import { batteryText, isLow } from "./battery.ts";
 import { lights } from "./lights.ts";

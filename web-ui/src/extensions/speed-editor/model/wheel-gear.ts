@@ -1,4 +1,4 @@
-import { QUARTER_TURN_UNITS } from "./input-changes.ts";
+import { QUARTER_TURN_UNITS } from "../../../core/speed-editor/speed-editor.ts";
 
 /** How the wheel's steps become the playhead's (JOG, SCRL) and an edit's: to be tuned on the device. A full turn is about 45 steps. */
 export const GEAR = {
