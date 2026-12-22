@@ -3,6 +3,6 @@ import type { Clip } from "./Clip.ts";
 import type { TrackTarget } from "./TrackTarget.ts";
 
 /**
- * The clips of a target, by time; two never overlap.
+ * The clips of a target, by time; two never overlap. A dissolve (`Clip::dissolve`) mixes two that follow each other.
  */
 export type Track = { target: TrackTarget, clips: Array<Clip>, };

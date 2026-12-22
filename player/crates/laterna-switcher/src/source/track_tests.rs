@@ -219,3 +219,29 @@ fn clips_follow_the_songs_beat() {
     seen.set(&timeline, Transport::Stopped(40.0));
     seen.until("no song, and the show has no tempo yet", [0, 255]);
 }
+
+/// A dissolve of 2 s on the edit at 10 s: red into a black glow, both seen from 9 s to 11 s, mixed as AUTO mixes; the clip
+/// after the edit is there before its start, its scene's time from 0 when it is seen first.
+#[test]
+fn a_dissolve_mixes_two_clips() {
+    let _gl = gl::TEST_LOCK.lock();
+    let mut seen = Seen::new(None);
+    let timeline = timeline(None, json!([
+        {"id": 1, "start": 0, "length": 10, "scene": "video/01-red"},
+        {"id": 2, "start": 10, "length": 10, "scene": "video/03-glow", "dissolve": 2, "values": {"level": 0}},
+    ]));
+    for (at, wanted) in [(8.5, [255, 255]), (9.5, [191, 255]), (10.0, [128, 255]), (10.5, [64, 255]), (11.5, [0, 255]), (9.0, [255, 255])] {
+        seen.set(&timeline, Transport::Stopped(at));
+        seen.until(&format!("at {} s", at), wanted);
+    }
+    let timeline = self::timeline(None, json!([
+        {"id": 1, "start": 0, "length": 10, "scene": "video/01-red"},
+        {"id": 2, "start": 10, "length": 10, "scene": "video/04-times", "dissolve": 2},
+    ]));
+    seen.set(&timeline, Transport::Stopped(9.5));
+    for _ in 0..25 {
+        seen.frame();
+    }
+    let times = times();
+    assert!(!times.is_empty() && times.iter().all(|time| *time == 0.5), "half a second after it is seen: {:?}", times);
+}

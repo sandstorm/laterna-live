@@ -1,7 +1,8 @@
 //! `TrackSource`: a track of a timeline as a `Source`, so that an ME cues, takes and mixes it like any scene. Every clip
 //! runs as a copy of its scene on a thread of its own, which no control surface reaches: the clip's look alone sets it.
-//! The clip after the ones shown is loaded ahead and waits at its first frame. A scene's time is the timeline's since its
-//! clip's start: it stands while the timeline stands and jumps with it. Then a scene renders only when it is set anew.
+//! The clip after the ones shown is loaded ahead and waits at its first frame. In a fade or a dissolve two clips are seen, mixed
+//! as an ME's AUTO mixes. A scene's time is the timeline's since its clip is seen (its start, or before it in a dissolve):
+//! it stands while the timeline stands and jumps with it. Then a scene renders only when it is set anew.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -195,7 +196,8 @@ impl TrackSource {
         }
         let look = running.params.as_ref().map(|params| timeline.look(clip, params, position));
         let set_anew = look.is_some_and(|look| running.set(&self.parts, look));
-        let time = position - clip.start;
+        // (seen from before its start in a dissolve: its time does not begin below 0)
+        let time = position - clip.seen_from();
         if playing {
             running.source.tick_at(tick, self.parts.state.per_frame().cap(clip.scene.as_str()), time, heard);
         } else if set_anew || running.asked != Some(time) {

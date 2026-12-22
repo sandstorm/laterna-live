@@ -12,8 +12,10 @@ use super::clip::{Clip, ClipLook};
 use super::song::Song;
 use super::track::{Track, TrackTarget};
 
-/// The format's version, written into every file; a file of another version is not read.
-const VERSION: u32 = 1;
+/// The format's version, written into every file; a file of another version is not read, but of one before
+/// (`OLDEST`). 2: dissolves (a file of 1 has none, a program for 1 would leave them out).
+const VERSION: u32 = 2;
+const OLDEST: u32 = 1;
 
 /// A timeline's presets: per scene, by slot.
 type Presets = BTreeMap<SceneId, BTreeMap<PresetSlot, Preset>>;
@@ -42,8 +44,8 @@ impl Timeline {
     /// From its JSON, only what makes sense (`cleaned`). An error: another version, or not a timeline.
     pub fn from_json(json: &Value) -> Result<Timeline, String> {
         let version = json.get("version").and_then(Value::as_u64);
-        if version != Some(VERSION as u64) {
-            return Err(format!("version {}: this program reads version {}", version.map_or("none".to_string(), |v| v.to_string()), VERSION));
+        if !version.is_some_and(|version| (OLDEST as u64..=VERSION as u64).contains(&version)) {
+            return Err(format!("version {}: this program reads versions {} to {}", version.map_or("none".to_string(), |v| v.to_string()), OLDEST, VERSION));
         }
         Timeline::deserialize(json).map(Timeline::cleaned).map_err(|e| e.to_string())
     }
@@ -123,13 +125,14 @@ mod tests {
     use serde_json::json;
 
     fn show() -> Value {
-        json!({"version": 1,
+        json!({"version": 2,
             "songs": [
                 {"id": 1, "file": "ready.wav", "start": 6.0, "from": 2.0, "length": 90.0, "grid": {"bpm": 120.0, "first": 3.0, "pins": []}, "parts": [{"at": 3.0, "name": "Intro", "locked": true}]},
                 {"id": 2, "file": "slow.wav", "start": 100.0, "from": 0.0, "length": 60.0, "outputs": [[1], [2], [7]], "grid": {"bpm": 60.0, "first": 0.0, "pins": []}, "parts": []},
             ],
             "tracks": [
-                {"target": {"me": "STAGE"}, "clips": [{"id": 1, "start": 0.0, "length": 8.0, "scene": "led/a", "preset": 2, "fade": 0.0, "fadeOut": 1.5}]},
+                {"target": {"me": "STAGE"}, "clips": [{"id": 1, "start": 0.0, "length": 8.0, "scene": "led/a", "preset": 2, "fade": 0.0, "fadeOut": 0.0},
+                    {"id": 3, "start": 8.0, "length": 4.0, "scene": "led/b", "fade": 0.0, "fadeOut": 1.5, "dissolve": 2.0}]},
                 {"target": {"me": "STAGE", "dsk": 0}, "clips": [{"id": 2, "start": 1.0, "length": 2.0, "scene": "lt/a", "fade": 0.5, "fadeOut": 0.0, "values": {"text": "Neos"}}]},
             ],
             "presets": {"led/a": {"2": {"values": {"speed": 2.0}}}}})
@@ -139,8 +142,11 @@ mod tests {
     fn json_both_ways() {
         let timeline = Timeline::from_json(&show()).unwrap();
         assert_eq!(timeline.to_json(), show());
-        assert!(Timeline::from_json(&json!({"version": 2})).unwrap_err().starts_with("version 2:"));
-        assert!(Timeline::from_json(&json!({"version": 1, "tracks": [{"clips": []}]})).is_err(), "a track without a target");
+        assert!(Timeline::from_json(&json!({"version": 3})).unwrap_err().starts_with("version 3:"));
+        let mut older = show();
+        older["version"] = json!(1);
+        assert_eq!(Timeline::from_json(&older).unwrap().to_json(), show(), "one of version 1 is read, and written as 2");
+        assert!(Timeline::from_json(&json!({"version": 2, "tracks": [{"clips": []}]})).is_err(), "a track without a target");
     }
 
     #[test]

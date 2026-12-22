@@ -8,7 +8,7 @@ import type { SceneId } from "./SceneId.ts";
 /**
  * A scene with one of the timeline's presets, from `start` for `length` seconds. It follows its preset when that changes; `values`
  * and `keyframes` are the clip's own and stay. Its JSON: `{"id": 1, "start": 6.5, "length": 8, "scene": "led/x",
- * "preset": 2, "fade": 1, "fadeOut": 2, "values": {name: value}, "keyframes": {name: [{"at", "value", "ease"}]}}`, empty fields left
+ * "preset": 2, "fade": 1, "fadeOut": 2, "dissolve": 1, "values": {name: value}, "keyframes": {name: [{"at", "value", "ease"}]}}`, empty fields left
  * out.
  */
 export type Clip = { id: ClipId, 
@@ -28,6 +28,12 @@ fade: number,
  * seconds before its end in which it goes out to nothing (0: a cut); `fade` and this fit into its length together
  */
 fadeOut: number, 
+/**
+ * seconds of a dissolve from the clip right before it, centred on its start (0: a cut): both are seen, mixed, from half of it
+ * before its start until half of it after. The clip before goes on past its end, this one is there before its start (the
+ * handles of a video editor). A clip with one has no `fade`, the clip before it no `fade_out`.
+ */
+dissolve?: number, 
 /**
  * values set in the clip, instead of the preset's
  */

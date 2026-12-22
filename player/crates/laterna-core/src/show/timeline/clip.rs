@@ -19,7 +19,7 @@ pub struct ClipId(pub u32);
 
 /// A scene with one of the timeline's presets, from `start` for `length` seconds. It follows its preset when that changes; `values`
 /// and `keyframes` are the clip's own and stay. Its JSON: `{"id": 1, "start": 6.5, "length": 8, "scene": "led/x",
-/// "preset": 2, "fade": 1, "fadeOut": 2, "values": {name: value}, "keyframes": {name: [{"at", "value", "ease"}]}}`, empty fields left
+/// "preset": 2, "fade": 1, "fadeOut": 2, "dissolve": 1, "values": {name: value}, "keyframes": {name: [{"at", "value", "ease"}]}}`, empty fields left
 /// out.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -40,6 +40,12 @@ pub struct Clip {
     /// seconds before its end in which it goes out to nothing (0: a cut); `fade` and this fit into its length together
     #[serde(default)]
     pub fade_out: f64,
+    /// seconds of a dissolve from the clip right before it, centred on its start (0: a cut): both are seen, mixed, from half of it
+    /// before its start until half of it after. The clip before goes on past its end, this one is there before its start (the
+    /// handles of a video editor). A clip with one has no `fade`, the clip before it no `fade_out`.
+    #[serde(default, skip_serializing_if = "is_cut")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<f64>", optional))]
+    pub dissolve: f64,
     /// values set in the clip, instead of the preset's
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     #[cfg_attr(feature = "ts", ts(as = "Option<Values>", optional))]
@@ -52,6 +58,10 @@ pub struct Clip {
 
 /// Two fades that are longer than the clip by no more than this (seconds) fit into it: lengths are sums, and those are rounded.
 const ROUNDING: f64 = 1e-6;
+
+fn is_cut(dissolve: &f64) -> bool {
+    *dissolve == 0.0
+}
 
 /// How a clip's scene is set at a moment.
 #[derive(Clone, PartialEq, Debug, Default)]
@@ -74,9 +84,20 @@ impl Clip {
         self.start <= time && time < self.end()
     }
 
-    /// How far it has come in at `time`, 0..1 (1: it alone).
+    /// The moment it is seen first: its start, or half its dissolve before.
+    pub fn seen_from(&self) -> f64 {
+        self.start - self.dissolve / 2.0
+    }
+
+    /// How much of its start it takes to come in: its fade, or the half of its dissolve after its start.
+    pub(super) fn coming_in(&self) -> f64 {
+        self.fade + self.dissolve / 2.0
+    }
+
+    /// How far it has come in at `time`, 0..1 (1: it alone): by its dissolve, or by its fade.
     pub(super) fn come_in(&self, time: f64) -> f64 {
-        if self.fade > 0.0 { ((time - self.start) / self.fade).clamp(0.0, 1.0) } else { 1.0 }
+        let (from, length) = if self.dissolve > 0.0 { (self.seen_from(), self.dissolve) } else { (self.start, self.fade) };
+        if length > 0.0 { ((time - from) / length).clamp(0.0, 1.0) } else { 1.0 }
     }
 
     /// How much of it is left at `time`, 1..0 while it goes out.
@@ -132,6 +153,12 @@ impl Clip {
         if !(0.0..=self.length - self.fade + ROUNDING).contains(&self.fade_out) {
             return wrong("its fade out is longer than the rest of it, or none");
         }
+        if !(0.0..=2.0 * (self.length - self.fade_out + ROUNDING)).contains(&self.dissolve) {
+            return wrong("its dissolve is longer than it, or none");
+        }
+        if self.dissolve > 0.0 && self.fade > 0.0 {
+            return wrong("it has a dissolve and a fade");
+        }
         match self.keyframes.iter().find(|(_, keyframes)| !keyframes.in_order()) {
             Some((name, _)) => wrong(&format!("the keyframes of {} are not in order", name)),
             None => Ok(()),
@@ -152,6 +179,10 @@ impl Clip {
         let within = |fade: f64, room: f64| if fade.is_finite() { fade.clamp(0.0, room) } else { 0.0 };
         self.fade = within(self.fade, self.length);
         self.fade_out = within(self.fade_out, self.length - self.fade);
+        self.dissolve = within(self.dissolve, 2.0 * (self.length - self.fade_out));
+        if self.dissolve > 0.0 {
+            self.fade = 0.0;
+        }
         self.keyframes = self.keyframes.into_iter().map(|(name, keyframes)| (name, keyframes.cleaned())).collect();
         Some(self.without_empty_keyframes())
     }

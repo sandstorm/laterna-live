@@ -161,4 +161,24 @@ mod tests {
         let timeline = timeline.edited(edits(json!([preset(json!(null)), {"do": "removeSong", "id": 7}]))).unwrap();
         assert_eq!((stored(&timeline), timeline.songs.len(), timeline.presets.len()), (None, 0, 0));
     }
+
+    /// A dissolve is part of the clip after the edit: put with it, changed, taken away; one that does not fit is refused.
+    #[test]
+    fn dissolves_set_changed_and_removed() {
+        let dissolving = |length: f64| {
+            let mut edit = put(2, "LED", 4.0, 4.0);
+            edit["clip"]["dissolve"] = json!(length);
+            edit
+        };
+        let timeline = Timeline::default().edited(edits(json!([put(1, "LED", 0.0, 4.0), dissolving(1.0)]))).unwrap();
+        assert_eq!(timeline.tracks[0].clips[1].dissolve, 1.0);
+        let longer = timeline.clone().edited(edits(json!([dissolving(2.0)]))).unwrap();
+        assert_eq!(longer.tracks[0].clips[1].dissolve, 2.0);
+        let cut = longer.edited(edits(json!([put(2, "LED", 4.0, 4.0)]))).unwrap();
+        assert_eq!(cut.tracks[0].clips[1].dissolve, 0.0);
+        assert!(!cut.to_json().to_string().contains("dissolve"), "a cut is left out of the file");
+        assert_eq!(timeline.clone().edited(edits(json!([dissolving(9.0)]))).unwrap_err(), "clip 2: its dissolve is longer than it, or none");
+        let moved_away = timeline.edited(edits(json!([put(1, "LED", 0.0, 3.0)])));
+        assert_eq!(moved_away, Err("clip 2: its dissolve has no clip right before it".into()), "who moves a clip takes the dissolve away too");
+    }
 }
