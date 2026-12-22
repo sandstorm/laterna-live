@@ -39,7 +39,8 @@ pub(super) fn group_rgb(params: &mut Vec<Param>) -> std::collections::HashMap<St
 }
 
 /// Two number controls named <prefix>X and <prefix>Y (posX / posY, x / y; variables or uniforms alike) become one
-/// XY control named "<x name>|<y name>", labelled with the prefix, at the place of the X one. Returns its parts.
+/// XY control named "<x name>|<y name>", labelled with the prefix, at the place of the X one. Returns its parts. With a
+/// <prefix>Z beside them they stay apart: a point in space (a 3D camera's camPosX/Y/Z) is no point on a pad.
 pub(super) fn pair_xy(params: &mut Vec<Param>) -> std::collections::HashMap<String, Vec<String>> {
     let mut pairs = std::collections::HashMap::new();
     let mut i = 0;
@@ -51,6 +52,11 @@ pub(super) fn pair_xy(params: &mut Vec<Param>) -> std::collections::HashMap<Stri
         };
         let up = x.name.ends_with('X');
         let y_name = format!("{}{}", prefix, if up { 'Y' } else { 'y' });
+        let z_name = format!("{}{}", prefix, if up { 'Z' } else { 'z' });
+        if params.iter().any(|p| p.name == z_name) {
+            i += 1;
+            continue;
+        }
         let Some(j) = params.iter().position(|p| p.name == y_name && matches!(p.kind, ParamKind::Float { .. })) else {
             i += 1;
             continue;
@@ -73,4 +79,23 @@ pub(super) fn pair_xy(params: &mut Vec<Param>) -> std::collections::HashMap<Stri
         i += 1;
     }
     pairs
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn number(name: &str) -> Param {
+        Param { name: name.into(), label: name.into(), kind: ParamKind::Float { min: Some(-1.0), max: Some(1.0) }, default: ParamValue::Float(0.0) }
+    }
+
+    /// posX / posY make a pad; camPosX / Y / Z stay three numbers (the 3D camera's names must stay as they are).
+    #[test]
+    fn x_and_y_pair_unless_there_is_a_z() {
+        let mut params: Vec<Param> = ["posX", "posY", "camPosX", "camPosY", "camPosZ"].map(number).into();
+        let pairs = pair_xy(&mut params);
+        let names: Vec<&str> = params.iter().map(|p| p.name.as_str()).collect();
+        assert_eq!(names, ["posX|posY", "camPosX", "camPosY", "camPosZ"]);
+        assert_eq!(pairs.len(), 1);
+    }
 }
