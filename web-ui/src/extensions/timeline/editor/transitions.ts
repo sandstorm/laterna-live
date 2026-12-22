@@ -1,17 +1,25 @@
 import type { Timeline } from "../../../generated/index.ts";
-import { defaultDissolve, dissolveOf, editNear, editOf, measured, smoothCut, stepAt, withDissolve, type Edit, type Measure } from "../model/tracks/dissolves.ts";
+import { beatSecondsAt, defaultDissolve, dissolveOf, editOf, measured, smoothCut, stepAt, withDissolve, type Edit, type Measure } from "../model/tracks/dissolves.ts";
+import { asEdit } from "../model/tracks/smart-edit.ts";
 import type { Editor } from "./editor.ts";
 
 /** Frames per second where the ME of a track is not known. */
 const FALLBACK_RATE = 50;
 
+/** A dissolve's usual length as SET made it: in beats where it was set under a song with SNAP, else in seconds. */
+interface Usual {
+  readonly seconds: number;
+  readonly beats: number | null;
+}
+
 /**
  * The dissolves on the edits between clips, as a video editor's cut page has them: a key makes a cut a dissolve or a dissolve a
- * cut at the edit nearest the playhead (on the selected clip's track), another one makes the dissolve longer or shorter. A selected
- * dissolve goes first.
+ * cut at the Smart Indicator (`Editor.smartEdit`), another one makes the dissolve longer or shorter. A selected dissolve goes first.
  */
 export class Transitions {
   readonly #editor: Editor;
+  /** set by TRANS DUR pressed twice (null: a beat when snapping, else a second) */
+  #usual: Usual | null = null;
 
   constructor(editor: Editor) {
     this.#editor = editor;
@@ -30,9 +38,27 @@ export class Transitions {
     return { snaps: this.#editor.view.now.snaps, frameRate: me?.frameRate || FALLBACK_RATE };
   }
 
-  /** A dissolve of the usual length on the edit (a beat when snapping, else a second); one that is there stays. */
+  /** A dissolve of the usual length on the edit (a beat when snapping, else a second, or as SET made it); one that is there stays. */
   dissolve(): void {
-    this.#set((timeline, edit) => (dissolveOf(edit.clip) > 0 ? dissolveOf(edit.clip) : defaultDissolve(timeline, edit, this.measureOf(edit))));
+    this.#set((timeline, edit) => (dissolveOf(edit.clip) > 0 ? dissolveOf(edit.clip) : this.#usualAt(timeline, edit)));
+  }
+
+  /** The dissolve that TRANS DUR changes is the usual length from now on (SET). */
+  setUsual(): void {
+    const edit = this.lengthened;
+    const { timeline } = this.#editor.session;
+    if (!edit || !timeline) return this.#editor.say("no dissolve there");
+    const seconds = dissolveOf(edit.clip);
+    const beat = this.#editor.view.now.snaps ? beatSecondsAt(timeline, edit.clip.start) : null;
+    this.#usual = { seconds, beats: beat && seconds / beat };
+  }
+
+  #usualAt(timeline: Timeline, edit: Edit): number {
+    const measure = this.measureOf(edit);
+    const usual = this.#usual;
+    if (!usual) return defaultDissolve(timeline, edit, measure);
+    const beat = measure.snaps && usual.beats ? beatSecondsAt(timeline, edit.clip.start) : null;
+    return measured(timeline, edit, beat && usual.beats ? usual.beats * beat : usual.seconds, measure);
   }
 
   /** A hard cut instead of the dissolve. */
@@ -51,9 +77,14 @@ export class Transitions {
     if (edit && by) this.#editor.session.change((now) => this.longer(now, edit, by));
   }
 
-  /** The dissolve whose length a key or a wheel changes: the selected one, else the one nearest the playhead (null: none). */
+  /** The dissolve whose length a key or a wheel changes: the selected one, else the one at the Smart Indicator (null: none). */
   get lengthened(): Edit | null {
     return this.selected ?? this.#near((each) => dissolveOf(each.clip) > 0);
+  }
+
+  /** The edit CUT, DIS and SMTH CUT change: the selected dissolve's, else the one at the Smart Indicator (null: none). */
+  get changed(): Edit | null {
+    return this.selected ?? this.#near(() => true);
   }
 
   /** `timeline` with the dissolve on `edit` `by` steps longer than it is there (a wheel adds up its turns from where it began). */
@@ -71,17 +102,19 @@ export class Transitions {
 
   /** The edit gets the dissolve `lengthOf` gives it, and is selected when it has one. */
   #set(lengthOf: (timeline: Timeline, edit: Edit) => number): void {
-    const edit = this.selected ?? this.#near(() => true);
-    if (!edit) return;
+    const edit = this.changed;
+    if (!edit) return this.#editor.say("no edit there");
     this.#editor.session.change((now) => withEdit(now, edit, (fresh) => withDissolve(now, fresh, lengthOf(now, fresh))));
     const isDissolve = dissolveOf(editOf(this.#editor.session.timeline!, edit.clip.id)?.clip ?? edit.clip) > 0;
     this.#editor.view.selectDissolve(isDissolve ? edit.clip.id : null);
+    this.#editor.noteEdit(edit.clip.start);
   }
 
-  /** Of those edits that `fits`, the one nearest the playhead: on the selected clip's track, or on any. */
+  /** The edit at the Smart Indicator, if it is one between two clips and `fits`. */
   #near(fits: (edit: Edit) => boolean): Edit | null {
-    const { session, selected, targets, playhead } = this.#editor;
-    return session.timeline && editNear(session.timeline, selected ? [selected.target] : targets, playhead, fits);
+    const smart = this.#editor.smartEdit;
+    const edit = smart && asEdit(smart);
+    return edit && fits(edit) ? edit : null;
   }
 }
 

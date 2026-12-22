@@ -93,7 +93,7 @@ export class Toolbar {
 /** The marks and the source of the Speed Editor's Source mode, in a line (empty: none). */
 export function marksText({ marks, source }: View, nameOf: (scene: string) => string): string {
   const parts = [marks.in !== null && `In ${timeText(marks.in)}`, marks.out !== null && `Out ${timeText(marks.out)}`];
-  if (source) parts.unshift(`Source ${nameOf(source.scene)}${source.preset ? ` · ${source.preset}` : ""}${source.length ? ` · ${source.length.toFixed(1)} s` : source.inAt !== null ? " · In" : ""}`);
+  if (source) parts.unshift(`Source ${nameOf(source.scene)}${source.preset ? ` · ${source.preset}` : ""}`);
   return parts.filter(Boolean).join(" · ");
 }
 

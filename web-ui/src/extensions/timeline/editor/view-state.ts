@@ -1,5 +1,6 @@
 import { EventEmitter } from "../../../core/event-emitter/event-emitter.ts";
 import { keep, kept } from "../../../hosts/device-storage/device-storage.ts";
+import type { TapePlace } from "../model/navigation/source-tape.ts";
 
 /** A keyframe of the selected clip: the value's name, and when it is (seconds after the clip's start). */
 export interface SelectedKeyframe {
@@ -30,6 +31,8 @@ export interface View {
   readonly marks: Marks;
   /** What the Speed Editor's Source mode puts into the timeline (null: the Timeline mode). */
   readonly source: Source | null;
+  /** The multiview shows the preview whole (the Speed Editor's FULL VIEW); else its tiles. */
+  readonly fullView: boolean;
 }
 
 /** The In and Out marks: a range of the timeline that an edit fills. */
@@ -38,15 +41,12 @@ export interface Marks {
   readonly out: number | null;
 }
 
-/** The source of Source mode: a scene with a preset, on PVW while it is chosen, and how long its clip is. */
-export interface Source {
+/** The source of Source mode: the scene under the source playhead on the source tape (`SourceTape`), with a preset, on PVW while
+ *  it is there; the playhead and the marks in seconds of the tape. */
+export interface Source extends TapePlace {
   readonly scene: string;
   /** the preset its clip follows (undefined: the first there is) */
   readonly preset?: number;
-  /** when In was pressed (performance.now(), ms; null: not) */
-  readonly inAt: number | null;
-  /** seconds from In to Out (null: Out not pressed since) */
-  readonly length: number | null;
 }
 
 export const NO_MARKS: Marks = { in: null, out: null };
@@ -56,7 +56,7 @@ const KEPT_LOCK = "cn-timeline-songs-locked";
 
 export class ViewState {
   readonly #changed = new EventEmitter<void>();
-  #now: View = { scene: kept(KEPT), clip: null, song: null, keyframe: null, dissolve: null, showsLanes: false, pixelsPerSecond: 20, locksSongs: kept(KEPT_LOCK) !== null, snaps: true, marks: NO_MARKS, source: null };
+  #now: View = { scene: kept(KEPT), clip: null, song: null, keyframe: null, dissolve: null, showsLanes: false, pixelsPerSecond: 20, locksSongs: kept(KEPT_LOCK) !== null, snaps: true, marks: NO_MARKS, source: null, fullView: true };
 
   readonly onDidChange = this.#changed.event;
 

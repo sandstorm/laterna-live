@@ -28,6 +28,11 @@ held: Array<SpeedEditorKey>,
  */
 presses: { [key in SpeedEditorKey]?: number }, 
 /**
- * the wheel's steps since the show started, clockwise positive (it has no end)
+ * the wheel's steps since the show started, clockwise positive (it has no end), while it counts steps
  */
-jog: number, };
+jog: number, 
+/**
+ * where the wheel stands while it says where (`SpeedEditorWheel::Absolute`): from where it stood when it began to, clockwise
+ * positive, `QUARTER_TURN` a quarter turn; 0 while it counts steps
+ */
+shuttle: number, };

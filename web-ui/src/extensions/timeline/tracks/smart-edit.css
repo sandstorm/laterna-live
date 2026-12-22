@@ -1,0 +1,43 @@
+/* the Smart Indicator: the edit the Speed Editor's edit keys act on */
+.smart-edit {
+  position: absolute;
+  left: 0;
+  z-index: 7;
+  pointer-events: none;
+  --smart-edit-color: #fff;
+}
+
+.smart-edit[hidden] {
+  display: none;
+}
+
+/* an arrow at the bottom of the ruler, pointing at the edit */
+.smart-edit--arrow {
+  top: 14px;
+  width: 0;
+  height: 0;
+  margin-left: -7px;
+  border-top: 12px solid var(--smart-edit-color);
+  border-right: 7px solid transparent;
+  border-left: 7px solid transparent;
+  filter: drop-shadow(0 0 2px #000);
+}
+
+/* a handle across the track of the edit */
+.smart-edit--handle {
+  width: 4px;
+  margin-left: -2px;
+  border-radius: 2px;
+  background: var(--smart-edit-color);
+  box-shadow: 0 0 0 1px #000, 0 0 8px var(--smart-edit-color);
+}
+
+/* In is set: what comes from the source goes there */
+.smart-edit--marked {
+  --smart-edit-color: #ff9a1f;
+}
+
+/* an edge is trimmed or rolled */
+.smart-edit--trimming {
+  --smart-edit-color: #3ddc5a;
+}

@@ -18,12 +18,12 @@ async function testScreen({ onAir }: { onAir: boolean }) {
   editor.view.change({ scene: SCENE });
   editor.session.follow(SCENE);
   await vi.advanceTimersByTimeAsync(0);
-  return { edited: new EditedTimeline(editor), take: () => sent.splice(0) };
+  return { edited: new EditedTimeline(editor), editor, take: () => sent.splice(0) };
 }
 
 test("an open timeline is said again and again, and cued once; another screen ends it", async () => {
   const { edited, take } = await testScreen({ onAir: false });
-  const open = { do: "editTimeline", scene: SCENE };
+  const open = { do: "editTimeline", scene: SCENE, view: "timeline" };
   edited.follow(SCENE);
   expect(take()).toEqual([open, { me: 0, do: "cue", scene: SCENE }]);
   edited.follow(SCENE);
@@ -38,5 +38,17 @@ test("an open timeline is said again and again, and cued once; another screen en
 test("one on air is not cued", async () => {
   const { edited, take } = await testScreen({ onAir: true });
   edited.follow(SCENE);
-  expect(take()).toEqual([{ do: "editTimeline", scene: SCENE }]);
+  expect(take()).toEqual([{ do: "editTimeline", scene: SCENE, view: "timeline" }]);
+});
+
+test("FULL VIEW off: the multiview's tiles, said at once; in Source mode the source's preview fills it", async () => {
+  const { edited, editor, take } = await testScreen({ onAir: true });
+  edited.follow(SCENE);
+  take();
+  editor.view.change({ fullView: false });
+  edited.follow(SCENE);
+  expect(take()).toEqual([{ do: "editTimeline", scene: SCENE, view: "tiles" }]);
+  editor.view.change({ fullView: true, source: { scene: "g/s1", at: 8, in: null, out: null } });
+  edited.follow(SCENE);
+  expect(take()).toEqual([{ do: "editTimeline", scene: SCENE, view: "preview" }]);
 });

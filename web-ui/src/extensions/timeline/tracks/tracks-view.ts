@@ -14,6 +14,7 @@ import { ValueLanes } from "../value-lanes/value-lanes.ts";
 import { clipBox } from "./clip-box.ts";
 import { dissolveBox } from "./dissolve-box.ts";
 import { showRows } from "./kept-rows.ts";
+import { SmartEditMarker } from "./smart-edit-marker.ts";
 import { ruler } from "./ruler.ts";
 import { TrackGestures } from "./track-gestures.ts";
 import { TrackPane } from "./track-pane.ts";
@@ -31,6 +32,7 @@ export class TracksView {
   readonly #lanes: ValueLanes;
   readonly #waves = new Waves();
   readonly #from = new BuiltFrom();
+  readonly #smart: SmartEditMarker;
   /** The track with the lanes under it (it stays while a clip is dragged to another one). */
   #laneTarget: TrackTarget | null = null;
 
@@ -40,6 +42,7 @@ export class TracksView {
     this.#editor = editor;
     this.#window = window;
     this.#pane = new TrackPane(editor);
+    this.#smart = new SmartEditMarker(editor);
     this.#lanes = new ValueLanes(editor, this.#pane);
     new TrackGestures({ adding, pane: this.#pane, lanes: this.#lanes });
     followZoomGestures(this.#pane.scroller, ".tracks__ruler", {
@@ -67,11 +70,12 @@ export class TracksView {
     this.movePlayhead();
   }
 
-  /** The playhead where the timeline is; while it plays the tracks scroll along. */
+  /** The playhead where the timeline is, and the Smart Indicator; while it plays the tracks scroll along. */
   movePlayhead(): void {
     const { playhead, session } = this.#editor;
     const x = playhead * this.#pane.pixelsPerSecond;
     this.#pane.playhead.style.transform = `translateX(${x.toFixed(1)}px)`;
+    this.#smart.place(this.#pane.content, (seconds) => this.#pane.px(seconds));
     this.#lanes.sync();
     if (!session.state?.playing || this.#pane.isDragging) return;
     const { scrollLeft, clientWidth } = this.#pane.scroller;
@@ -112,7 +116,7 @@ export class TracksView {
     heads.replaceChildren(this.#corner(), this.#songsHead(), ...targets.flatMap((target, k) => [this.#head(target), ...(k === lanesAt ? lanes.heads : [])]));
     content.style.width = this.#pane.px(seconds);
     const rows = targets.flatMap((target, k) => [this.#lane(target, k), ...(k === lanesAt ? lanes.lanes : [])]);
-    showRows(content, [ruler(seconds, this.#pane.pixelsPerSecond), this.#songsLane(), ...rows, ...this.#pane.overlays]);
+    showRows(content, [ruler(seconds, this.#pane.pixelsPerSecond), this.#songsLane(), ...rows, ...this.#pane.overlays, ...this.#smart.elements]);
   }
 
   /** Over the tracks' names: what is added, at the playhead (a scene on the selected clip's track, else the first). */

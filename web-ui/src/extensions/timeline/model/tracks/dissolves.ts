@@ -109,7 +109,7 @@ export function smoothCut({ frameRate }: Measure): number {
 }
 
 /** The seconds of one beat of the song at `time` (null: none plays there). */
-function beatSecondsAt(timeline: Timeline, time: number): number | null {
+export function beatSecondsAt(timeline: Timeline, time: number): number | null {
   const song = songAt(timeline, time - ROUNDING) ?? songAt(timeline, time);
   return song ? 60 / song.grid.bpm : null;
 }

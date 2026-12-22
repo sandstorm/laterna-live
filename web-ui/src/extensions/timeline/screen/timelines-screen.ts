@@ -9,6 +9,7 @@ import { SongStrip } from "../songs/song-strip.ts";
 import { takeDroppedFiles } from "../songs/drop-files.ts";
 import { UploadSong } from "../songs/upload-song.ts";
 import { WaitingSongs } from "../songs/waiting-songs.ts";
+import { SourceTapeView } from "../source-tape/source-tape-view.ts";
 import { TracksView } from "../tracks/tracks-view.ts";
 import { TimelineList } from "./timeline-list.ts";
 import { Toolbar } from "./toolbar.ts";
@@ -23,6 +24,7 @@ export class TimelinesScreen {
   readonly #error = html`<div class="timelines__error"></div>`;
   readonly #songStrip: SongStrip;
   readonly #strip: ClipStrip;
+  readonly #tape: SourceTapeView;
   readonly #values: ValuesPanel;
   readonly #tracks: TracksView;
   readonly #upload: UploadSong;
@@ -44,7 +46,8 @@ export class TimelinesScreen {
     this.#toolbar = new Toolbar(editor, { by: (factor) => this.#tracks.zoom(factor), fitSelected: () => this.#tracks.fitSelected() });
     this.#songStrip = new SongStrip(editor);
     this.#strip = new ClipStrip(editor, controls);
-    this.#values = new ValuesPanel(this.#strip.element, this.#songStrip.element);
+    this.#tape = new SourceTapeView(editor);
+    this.#values = new ValuesPanel(this.#strip.element, this.#songStrip.element, this.#tape.element);
     controls.onDidRegister(() => this.#strip.forget());
     this.element = html`<div class="timelines">
       <div class="timelines__head">${this.#list.element}${this.#toolbar.element}</div>${this.#error}${this.#values.element}${this.#values.divider}${this.#tracks.element}${this.#upload.element}
@@ -91,7 +94,9 @@ export class TimelinesScreen {
     this.#toolbar.draw();
     const error = session.state?.error;
     this.#error.textContent = error ? `Its file cannot be read, so it cannot be changed here: ${error}` : "";
-    if (isOpen) for (const part of [this.#strip, this.#songStrip, this.#tracks]) part.draw();
+    if (isOpen) for (const part of [this.#strip, this.#songStrip, this.#tracks, this.#tape]) part.draw();
+    // (Source mode: the source tape over the tracks, as in Resolve; the clip's or song's values again in Timeline mode)
+    if (isOpen && view.now.source) for (const strip of [this.#strip, this.#songStrip]) strip.element.hidden = true;
   }
 
   /** The time goes on between two states. */

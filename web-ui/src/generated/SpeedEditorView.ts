@@ -2,6 +2,7 @@
 import type { PageId } from "./PageId.ts";
 import type { SpeedEditorInput } from "./SpeedEditorInput.ts";
 import type { SpeedEditorKey } from "./SpeedEditorKey.ts";
+import type { SpeedEditorWheel } from "./SpeedEditorWheel.ts";
 
 /**
  * The Speed Editor as a page sees it: what the device reports, which page edits with it and which keys light.
@@ -14,4 +15,8 @@ page: PageId | null,
 /**
  * the keys that light (those that have a light)
  */
-lights: Array<SpeedEditorKey>, };
+lights: Array<SpeedEditorKey>, 
+/**
+ * how the page wants the wheel to report
+ */
+wheel: SpeedEditorWheel, };

@@ -23,6 +23,12 @@
   touch-action: none;
 }
 
+/* it slips, slides or moves while the Speed Editor's key is held */
+.clip--moving {
+  z-index: 3;
+  box-shadow: inset 0 0 0 3px #ff9a1f;
+}
+
 .clip--locked {
   cursor: default;
 }
