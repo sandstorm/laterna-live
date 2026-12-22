@@ -6,7 +6,7 @@ import { batteryText, isLow } from "./battery.ts";
 import { lights } from "./lights.ts";
 import { gain, GEAR, isSlow, paced, shuttleSpeed } from "./wheel-gear.ts";
 
-const input = (presses: SpeedEditorInput["presses"], jog = 0): SpeedEditorInput => ({ device: "Speed Editor", link: "usb", battery: null, held: [], presses, jog, shuttle: 0 });
+const input = (presses: SpeedEditorInput["presses"], jog = 0): SpeedEditorInput => ({ device: "Speed Editor", link: "usb", battery: null, held: [], presses, jog, shuttle: 0, reports: { sum: 0, count: 0 } });
 const actions = (run: { action: string; args: readonly unknown[] }[]) => run.map(({ action, args }) => [action, ...args]);
 const NOTHING: Happened = { pressed: [], held: [], steps: 0, shuttle: 0, at: 0, pace: null };
 

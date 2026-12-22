@@ -79,6 +79,17 @@ pub struct SpeedEditorBattery {
     pub level: u8,
 }
 
+/// What the wheel reported while it counts steps, as it said it, since the show started: to measure it (Setup → Controllers).
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(rename_all = "camelCase"))]
+pub struct SpeedEditorWheelReports {
+    /// its values added up
+    pub sum: i64,
+    /// how many it sent
+    pub count: u32,
+}
+
 /// How the wheel reports: steps turned (JOG, SCRL, the edits), or where it stands (SHTL: the further from where it stood when
 /// the page asked for it, the faster).
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
@@ -113,6 +124,8 @@ pub struct SpeedEditorInput {
     /// where the wheel stands while it says where (`SpeedEditorWheel::Absolute`): from where it stood when it began to, clockwise
     /// positive, `QUARTER_TURN` a quarter turn; 0 while it counts steps
     pub shuttle: i32,
+    /// the wheel's reports as it sent them while it counts steps (`jog` is what the show makes of them)
+    pub reports: SpeedEditorWheelReports,
 }
 
 impl SpeedEditorInput {

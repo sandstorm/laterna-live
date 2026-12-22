@@ -16,7 +16,7 @@ use std::time::{Duration, Instant};
 
 use laterna_core::api::command::InternalCommand;
 use laterna_core::api::handle::SwitcherHandle;
-use laterna_core::api::speed_editor::{SpeedEditorBattery, SpeedEditorInput, SpeedEditorWheel};
+use laterna_core::api::speed_editor::{SpeedEditorBattery, SpeedEditorInput, SpeedEditorWheel, SpeedEditorWheelReports};
 
 use device::{Device, Finder};
 use report::Report;
@@ -126,7 +126,8 @@ fn with_report(input: SpeedEditorInput, report: Report, wheel: SpeedEditorWheel,
         Report::Keys(held) => input.with_held(held),
         Report::Jog(speed) if wheel == SpeedEditorWheel::Relative => {
             spin.report(speed, at);
-            input
+            let SpeedEditorWheelReports { sum, count } = input.reports;
+            SpeedEditorInput { reports: SpeedEditorWheelReports { sum: sum + i64::from(speed), count: count + 1 }, ..input }
         }
         Report::Shuttle(at) if wheel == SpeedEditorWheel::Absolute => SpeedEditorInput { shuttle: at, ..input },
         Report::Jog(_) | Report::Shuttle(_) => input,
@@ -174,6 +175,7 @@ mod tests {
         let mut spin = Spin::new(now);
         let input = recorded.iter().filter_map(|bytes| report::parse(bytes)).fold(SpeedEditorInput::default(), |input, report| with_report(input, report, SpeedEditorWheel::Relative, &mut spin, now));
         assert_eq!((input.jog, input.held.len(), input.presses.get(&TrimIn)), (0, 0, Some(&1)), "the wheel's speed goes to the spin");
+        assert_eq!(input.reports, SpeedEditorWheelReports { sum: 20, count: 1 });
         assert_eq!(input.battery, Some(SpeedEditorBattery { charging: false, level: 90 }));
         let (show, inbox) = pair();
         let mut reported = Reported::default();

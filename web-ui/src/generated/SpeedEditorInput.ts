@@ -2,6 +2,7 @@
 import type { SpeedEditorBattery } from "./SpeedEditorBattery.ts";
 import type { SpeedEditorKey } from "./SpeedEditorKey.ts";
 import type { SpeedEditorLink } from "./SpeedEditorLink.ts";
+import type { SpeedEditorWheelReports } from "./SpeedEditorWheelReports.ts";
 
 /**
  * What the device reports, as a state: a page compares two of them.
@@ -35,4 +36,8 @@ jog: number,
  * where the wheel stands while it says where (`SpeedEditorWheel::Absolute`): from where it stood when it began to, clockwise
  * positive, `QUARTER_TURN` a quarter turn; 0 while it counts steps
  */
-shuttle: number, };
+shuttle: number, 
+/**
+ * the wheel's reports as it sent them while it counts steps (`jog` is what the show makes of them)
+ */
+reports: SpeedEditorWheelReports, };

@@ -133,6 +133,7 @@ export type { SpeedEditorKey } from "./SpeedEditorKey.ts";
 export type { SpeedEditorLink } from "./SpeedEditorLink.ts";
 export type { SpeedEditorView } from "./SpeedEditorView.ts";
 export type { SpeedEditorWheel } from "./SpeedEditorWheel.ts";
+export type { SpeedEditorWheelReports } from "./SpeedEditorWheelReports.ts";
 export type { StageTiming } from "./StageTiming.ts";
 export type { StateParts } from "./StateParts.ts";
 export type { Surface } from "./Surface.ts";

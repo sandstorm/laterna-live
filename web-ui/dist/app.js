@@ -4773,13 +4773,13 @@ function wheel(key, mode) {
 
 // src/extensions/help/help-view.ts
 var TITLES = { apc: "APC mini mk2", "speed-editor": "Speed Editor" };
-function helpView() {
+function helpView(wheelTest) {
   const body = html2`<div class="help__body"></div>`;
   const tabs = Object.keys(TITLES).map((id) => html2`<button class="help__tab" data-device=${id} onclick=${() => show2(id)}>${TITLES[id]}</button>`);
   const element = html2`<div class="help"><header class="help__head">${tabs}</header>${body}</div>`;
   const show2 = (shown3) => {
     for (const tab of tabs) tab.classList.toggle("help__tab--here", tab.dataset.device === shown3);
-    body.replaceChildren(shown3 === "apc" ? apcPage() : speedEditorPage(body, "timeline"));
+    body.replaceChildren(shown3 === "apc" ? apcPage() : speedEditorPage(body, "timeline", wheelTest));
   };
   show2("apc");
   return { element, show: show2 };
@@ -4788,12 +4788,13 @@ function apcPage() {
   const head2 = html2`<p class="help-page__note">Columns: the scenes of the bank, 1 to 8 (Shift: 9 to 16). It plays the ME lit at the right.</p>`;
   return devicePage({ drawing: apcDrawing(), entries: APC_MAP, head: head2 });
 }
-function speedEditorPage(body, mode) {
-  const to = (next) => body.replaceChildren(speedEditorPage(body, next));
+function speedEditorPage(body, mode, wheelTest) {
+  const to = (next) => body.replaceChildren(speedEditorPage(body, next, wheelTest));
   const modes = ["source", "timeline"].map((m) => html2`<button class=${classes("help-page__mode", m === mode && "help-page__mode--here")} onclick=${() => to(m)}>${m.toUpperCase()}</button>`);
   const head2 = html2`<div>
     <p class="help-page__note">Timelines screen only. Elsewhere it does nothing. Dim keys: nothing in this mode.</p>
     <div class="help-page__modes">${modes}</div>
+    ${wheelTest}
   </div>`;
   const drawing = speedEditorDrawing(mode);
   drawing.addEventListener("click", (event) => {
@@ -4803,12 +4804,36 @@ function speedEditorPage(body, mode) {
   return devicePage({ drawing, entries: entriesFor(mode), head: head2 });
 }
 
+// src/extensions/help/model/wheel-test.ts
+function tested(test, input, now) {
+  const holding = input.held.length > 0;
+  if (holding && !test?.running) return { from: input, to: input, began: now, last: now, running: true };
+  if (!test?.running) return test;
+  const reported = input.reports.count !== test.to.reports.count;
+  return { ...test, to: input, last: reported ? now : test.last, running: holding };
+}
+function testText(test) {
+  if (!test) return "Hold a key, turn the wheel once.";
+  const count2 = test.to.reports.count - test.from.reports.count;
+  const sum = test.to.reports.sum - test.from.reports.sum;
+  const degrees = test.to.jog - test.from.jog;
+  const seconds2 = ((test.last - test.began) / 1e3).toFixed(1);
+  return `${degrees}° counted · reports: ${count2}, sum ${sum} · ${seconds2} s${test.running ? " …" : ""}`;
+}
+
 // src/extensions/help/help.ts
 var SCREEN2 = "controllers";
 var help = {
   id: "help",
-  activate({ window: window3, actions, subscriptions }) {
-    const view = helpView();
+  activate({ show: show2, window: window3, actions, subscriptions }) {
+    const wheel2 = html2`<p class="help-page__wheel-test" title="Wheel test"></p>`;
+    let test = null;
+    const measure = () => {
+      test = tested(test, show2.state.live.speedEditor.input, performance.now());
+      wheel2.textContent = `Wheel: ${testText(test)}`;
+    };
+    measure();
+    const view = helpView(wheel2);
     const open2 = (device) => {
       view.show(device);
       window3.showScreen(SCREEN2);
@@ -4816,7 +4841,8 @@ var help = {
     subscriptions.push(
       window3.registerScreen({ id: SCREEN2, title: "Controllers", group: SETUP, hint: "APC and Speed Editor help", order: 40, element: view.element }),
       actions.register("help.apc", () => open2("apc")),
-      actions.register("help.speedEditor", () => open2("speed-editor"))
+      actions.register("help.speedEditor", () => open2("speed-editor")),
+      show2.onDidChange(["live"], measure)
     );
   }
 };

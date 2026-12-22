@@ -16,13 +16,14 @@ export interface HelpView {
   show(device: HelpDevice): void;
 }
 
-export function helpView(): HelpView {
+/** `wheelTest`: the wheel's measurement, shown on the Speed Editor's page. */
+export function helpView(wheelTest: HTMLElement): HelpView {
   const body = html`<div class="help__body"></div>`;
   const tabs = (Object.keys(TITLES) as HelpDevice[]).map((id) => html`<button class="help__tab" data-device=${id} onclick=${() => show(id)}>${TITLES[id]}</button>`);
   const element = html`<div class="help"><header class="help__head">${tabs}</header>${body}</div>`;
   const show = (shown: HelpDevice) => {
     for (const tab of tabs) tab.classList.toggle("help__tab--here", tab.dataset.device === shown);
-    body.replaceChildren(shown === "apc" ? apcPage() : speedEditorPage(body, "timeline"));
+    body.replaceChildren(shown === "apc" ? apcPage() : speedEditorPage(body, "timeline", wheelTest));
   };
   show("apc");
   return { element, show };
@@ -34,12 +35,13 @@ function apcPage(): HTMLElement {
 }
 
 /** The Speed Editor's page in `mode`; its SOURCE and TIMELINE (the switch and the keys) show the other mode. */
-function speedEditorPage(body: HTMLElement, mode: SpeedEditorMode): HTMLElement {
-  const to = (next: SpeedEditorMode) => body.replaceChildren(speedEditorPage(body, next));
+function speedEditorPage(body: HTMLElement, mode: SpeedEditorMode, wheelTest: HTMLElement): HTMLElement {
+  const to = (next: SpeedEditorMode) => body.replaceChildren(speedEditorPage(body, next, wheelTest));
   const modes = (["source", "timeline"] as const).map((m) => html`<button class=${classes("help-page__mode", m === mode && "help-page__mode--here")} onclick=${() => to(m)}>${m.toUpperCase()}</button>`);
   const head = html`<div>
     <p class="help-page__note">Timelines screen only. Elsewhere it does nothing. Dim keys: nothing in this mode.</p>
     <div class="help-page__modes">${modes}</div>
+    ${wheelTest}
   </div>`;
   const drawing = speedEditorDrawing(mode);
   drawing.addEventListener("click", (event) => {

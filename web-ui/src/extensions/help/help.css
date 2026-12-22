@@ -64,6 +64,16 @@
   font-size: 13px;
 }
 
+/* the wheel's measurement: what it reported while a key was held */
+.help-page__wheel-test {
+  margin: 10px 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+}
+
 .help-page__modes {
   display: flex;
   gap: 6px;
