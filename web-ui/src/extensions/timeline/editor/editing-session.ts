@@ -2,6 +2,7 @@ import type { Timeline, TimelineContent, TimelineEdit, TimelineState } from "../
 import { EventEmitter } from "../../../core/event-emitter/event-emitter.ts";
 import { sameJson } from "../../../core/json/json.ts";
 import type { Show } from "../../../core/show/show.ts";
+import { withFittingDissolves } from "../model/tracks/dissolves.ts";
 import { applied, edits, takingBack } from "../model/tracks/edits.ts";
 import { isRight } from "../model/tracks/tracks.ts";
 import { History } from "./history.ts";
@@ -151,8 +152,9 @@ export class EditingSession {
 
   #update(running: Running, change: Change): void {
     if (this.#running !== running || running.isOver) return;
-    running.change = change;
-    this.#put(change(running.before));
+    // (a clip moved away from an edit takes its dissolve along, one made shorter shortens it)
+    running.change = (before) => withFittingDissolves(change(before));
+    this.#put(running.change(running.before));
     this.#tellSoon();
   }
 

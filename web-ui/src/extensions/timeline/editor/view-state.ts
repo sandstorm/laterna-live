@@ -16,6 +16,8 @@ export interface View {
   /** The number of the selected song: a clip or a song is selected, not both. */
   readonly song: number | null;
   readonly keyframe: SelectedKeyframe | null;
+  /** The selected dissolve: the number of the clip after its edit. A clip, a song or a dissolve is selected, one at a time. */
+  readonly dissolve: number | null;
   /** The selected clip's keyframes are open as lanes under its track. */
   readonly showsLanes: boolean;
   /** The tracks' scale. */
@@ -31,7 +33,7 @@ const KEPT_LOCK = "cn-timeline-songs-locked";
 
 export class ViewState {
   readonly #changed = new EventEmitter<void>();
-  #now: View = { scene: kept(KEPT), clip: null, song: null, keyframe: null, showsLanes: false, pixelsPerSecond: 20, locksSongs: kept(KEPT_LOCK) !== null, snaps: true };
+  #now: View = { scene: kept(KEPT), clip: null, song: null, keyframe: null, dissolve: null, showsLanes: false, pixelsPerSecond: 20, locksSongs: kept(KEPT_LOCK) !== null, snaps: true };
 
   readonly onDidChange = this.#changed.event;
 
@@ -49,7 +51,7 @@ export class ViewState {
   /** Opens the timeline of `scene`; `forGood`: also the next time the page is opened. */
   open(scene: string | null, forGood: boolean): void {
     if (forGood) keep(KEPT, scene);
-    if (scene !== this.#now.scene) this.change({ scene, clip: null, song: null, keyframe: null });
+    if (scene !== this.#now.scene) this.change({ scene, clip: null, song: null, keyframe: null, dissolve: null });
   }
 
   lockSongs(locksSongs: boolean): void {
@@ -59,10 +61,15 @@ export class ViewState {
 
   /** Selects the clip `id` (null: nothing is selected). */
   select(id: number | null): void {
-    this.change({ clip: id, song: null, keyframe: null });
+    this.change({ clip: id, song: null, keyframe: null, dissolve: null });
   }
 
   selectSong(id: number): void {
-    this.change({ clip: null, song: id, keyframe: null });
+    this.change({ clip: null, song: id, keyframe: null, dissolve: null });
+  }
+
+  /** Selects the dissolve into the clip `id` (null: nothing is selected). */
+  selectDissolve(id: number | null): void {
+    this.change({ clip: null, song: null, keyframe: null, dissolve: id });
   }
 }

@@ -25,7 +25,7 @@ export function clipBox(state: UiState, clip: Clip, { isSelected, isLocked, px }
     <b class="clip__name">${label}</b>
     ${keyframeMoments(clip).map((at) => html`<i class="clip__keyframe" style=${{ left: px(at) }}></i>`)}
     <i class="clip__edge clip__edge--start" data-part="start"></i><i class="clip__edge clip__edge--end" data-part="end"></i>
-    <i class="clip__fade-handle" data-part="fade" style=${{ left: px(clip.fade) }}></i>
+    ${clip.dissolve ? null : html`<i class="clip__fade-handle" data-part="fade" style=${{ left: px(clip.fade) }}></i>`}
     <i class="clip__fade-handle clip__fade-handle--out" data-part="fadeOut" style=${{ right: px(clip.fadeOut) }}></i>
   </div>`;
 }

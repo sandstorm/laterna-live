@@ -12,6 +12,7 @@ import { songBox } from "../songs/song-box.ts";
 import { Waves } from "../songs/wave.ts";
 import { ValueLanes } from "../value-lanes/value-lanes.ts";
 import { clipBox } from "./clip-box.ts";
+import { dissolveBox } from "./dissolve-box.ts";
 import { showRows } from "./kept-rows.ts";
 import { ruler } from "./ruler.ts";
 import { TrackGestures } from "./track-gestures.ts";
@@ -164,6 +165,7 @@ export class TracksView {
     const clips = session.timeline ? clipsOn(session.timeline, target) : [];
     return html`<div class=${classes("tracks__lane", target.dsk !== undefined && "tracks__lane--key")} data-lane=${k}>
       ${clips.map((clip) => clipBox(show.state, clip, { ...look, isSelected: clip.id === view.now.clip }))}
+      ${clips.filter((clip) => clip.dissolve).map((clip) => dissolveBox(clip, { ...look, isSelected: clip.id === view.now.dissolve }))}
     </div>`;
   }
 

@@ -30,9 +30,11 @@ export function split(timeline: Timeline, id: number, time: number): Timeline {
   return withClip(timeline, found.target, second);
 }
 
-/** The clip from `start` on, its end and how it goes out where they were; its keyframes stay where they are in the timeline. */
+/** The clip from `start` on, its end and how it goes out where they were; its keyframes stay where they are in the timeline. A
+ *  later start has no fade and no dissolve: the edit is somewhere else. */
 export function startingAt(clip: Clip, start: number): Clip {
   const by = start - clip.start;
+  if (by > 0 && clip.dissolve !== undefined) return startingAt(withoutDissolve(clip), start);
   const moved = Object.entries(clip.keyframes ?? {}).map(([name, keyframes]) => [name, keyframes.map((keyframe) => ({ ...keyframe, at: keyframe.at - by }))]);
   const length = clip.length - by;
   return { ...clip, start, length, fade: by > 0 ? 0 : clip.fade, fadeOut: Math.min(clip.fadeOut, length), keyframes: Object.fromEntries(moved) };
@@ -43,6 +45,11 @@ export function endingAt(clip: Clip, end: number): Clip {
   const length = end - clip.start;
   const fade = Math.min(clip.fade, length);
   return { ...clip, length, fade, fadeOut: Math.min(clip.fadeOut, length - fade) };
+}
+
+function withoutDissolve(clip: Clip): Clip {
+  const { dissolve: _dissolve, ...rest } = clip;
+  return rest;
 }
 
 /** (Where another clip cuts it off there is no way out any more: that one comes in.) */

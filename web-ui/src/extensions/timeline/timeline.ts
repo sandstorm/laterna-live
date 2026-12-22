@@ -54,7 +54,8 @@ export const timeline: Extension = {
   },
 };
 
-/** The keys on this screen: Space plays, S splits, N snaps, V opens the values, Z fits the selected clip, the arrows go by seconds, … */
+/** The keys on this screen: Space plays, S splits, N snaps, V opens the values, Z fits the selected clip, the arrows go by seconds, T
+ *  dissolves at the nearest edit, comma and period make a dissolve shorter and longer, … */
 function keys({ window, actions }: ExtensionContext, editor: Editor, screen: TimelinesScreen): Disposable[] {
   const when = () => window.screen === SCREEN && editor.view.now.scene !== null;
   const all: [name: string, keys: { key: string; shift?: boolean; repeats?: boolean }[], act: () => void][] = [
@@ -70,11 +71,20 @@ function keys({ window, actions }: ExtensionContext, editor: Editor, screen: Tim
     ["deselect", [{ key: "escape" }], () => editor.deselect()],
     ["undo", [{ key: "mod+z", shift: false, repeats: true }], () => editor.session.undo()],
     ["redo", [{ key: "mod+z", shift: true, repeats: true }], () => editor.session.redo()],
+    ["dissolve", [{ key: "t" }], () => editor.transitions.dissolve()],
+    ["cut", [], () => editor.transitions.cut()],
+    ["smoothCut", [], () => editor.transitions.smoothCut()],
   ];
-  return all.flatMap(([name, bindings, act]) => {
-    const action = `timeline.${name}`;
-    return [actions.register(action, act), ...bindings.map((binding) => actions.registerKey({ repeats: false, ...binding, action, when }))];
-  });
+  const length = [{ key: ",", by: -1 }, { key: ".", by: 1 }].map(({ key, by }) => actions.registerKey({ key, action: "timeline.transitionLength", args: [by], when }));
+  return [
+    ...all.flatMap(([name, bindings, act]) => {
+      const action = `timeline.${name}`;
+      return [actions.register(action, act), ...bindings.map((binding) => actions.registerKey({ repeats: false, ...binding, action, when }))];
+    }),
+    // (by steps: quarter beats when snapping, else frames; the Speed Editor's jog gives several at once)
+    actions.register("timeline.transitionLength", (by: number) => editor.transitions.changeLength(by)),
+    ...length,
+  ];
 }
 
 /** Calls `run` with every frame. */

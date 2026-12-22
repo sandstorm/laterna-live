@@ -4815,6 +4815,56 @@ input.trim__slider::-moz-range-thumb {
   pointer-events: none;
 }
 
+/* src/extensions/timeline/tracks/dissolve.css */
+.dissolve {
+  position: absolute;
+  z-index: 3;
+  top: 10px;
+  bottom: 10px;
+  min-width: 6px;
+  background: rgba(20, 20, 24, .78);
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .55);
+  cursor: pointer;
+}
+.dissolve--selected {
+  box-shadow: inset 0 0 0 2px var(--blue);
+}
+.dissolve--locked {
+  cursor: default;
+}
+.dissolve__bow {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.dissolve__bow path {
+  fill: none;
+  stroke: rgba(255, 255, 255, .8);
+  stroke-width: 1.5;
+}
+.dissolve__edge {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 6px;
+  cursor: ew-resize;
+}
+.dissolve__edge--start {
+  left: 0;
+}
+.dissolve__edge--end {
+  right: 0;
+}
+.dissolve--selected .dissolve__edge {
+  background: var(--blue);
+}
+.dissolve--locked .dissolve__edge {
+  display: none;
+}
+
 /* src/extensions/timeline/tracks/tracks.css */
 .tracks {
   flex: 1 1 0;

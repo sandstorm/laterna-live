@@ -11,6 +11,7 @@ import { keyframeAt, withEase, withoutKeyframe } from "../model/values/keyframes
 import { Peaks, type FetchPeaks } from "../../../core/peaks/peaks.ts";
 import { EditingSession, type SessionPorts } from "./editing-session.ts";
 import { Player, type Ask } from "./player.ts";
+import { Transitions } from "./transitions.ts";
 import { ViewState } from "./view-state.ts";
 
 /** An edge this close (px) attracts. */
@@ -31,6 +32,8 @@ export class Editor {
   readonly player: Player;
   readonly session: EditingSession;
   readonly peaks: Peaks;
+  /** The dissolves between clips. */
+  readonly transitions = new Transitions(this);
   /** Tells the operator something. */
   readonly say: (message: string) => void;
 
@@ -134,14 +137,20 @@ export class Editor {
     });
   }
 
-  /** The selected keyframe goes; without one, the selected clip or song. */
+  /** The selected keyframe goes; without one, the selected clip, song or dissolve (a cut then). */
   remove(): void {
+    if (this.transitions.selected) return this.#removeDissolve();
     if (this.selectedSong) return this.#removeSong(this.selectedSong.id);
     const { clip: id, keyframe } = this.view.now;
     if (id === null || !this.selected || !this.session.isEditable) return;
     if (this.selectedKeyframe && keyframe) this.session.change((now) => withChangedClip(now, id, (clip) => withoutKeyframe(clip, keyframe.name, keyframe.at)));
     else this.session.change((now) => withoutClip(now, id));
     this.view.select(keyframe ? id : null);
+  }
+
+  #removeDissolve(): void {
+    this.transitions.cut();
+    this.view.select(null);
   }
 
   #removeSong(id: number): void {
@@ -156,7 +165,7 @@ export class Editor {
     if (id !== null && keyframe) this.session.change((now) => withChangedClip(now, id, (clip) => withEase(clip, keyframe.name, keyframe.at, ease)));
   }
 
-  /** Nothing is selected: first no keyframe, then no clip or song. */
+  /** Nothing is selected: first no keyframe, then no clip, song or dissolve. */
   deselect(): void {
     this.view.select(this.view.now.keyframe ? this.view.now.clip : null);
   }

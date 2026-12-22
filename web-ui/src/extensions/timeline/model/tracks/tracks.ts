@@ -44,13 +44,29 @@ export function endOfAll(timeline: Timeline): number {
   return Math.max(0, ...[...allClips(timeline), ...timeline.songs].map(endOf));
 }
 
-/** Whether the show would take the timeline: each clip right in itself, none reaching into the next one (clip.rs, track.rs). */
+/** Whether the show would take the timeline: each clip right in itself, none reaching into the next one, a dissolve only on an
+ *  edit and within both clips (clip.rs, track.rs). */
 export function isRight(timeline: Timeline): boolean {
   const follows = (clip: Clip, before: Clip | undefined) => !before || endOf(before) - clip.start <= ROUNDING;
-  return timeline.tracks.every(({ clips }) => clips.every((clip, k) => isRightClip(clip) && follows(clip, clips[k - 1])));
+  return timeline.tracks.every(({ clips }) => clips.every((clip, k) => isRightClip(clip) && follows(clip, clips[k - 1]) && isRightDissolve(clip, clips[k - 1])));
 }
 
 function isRightClip(clip: Clip): boolean {
   const inOrder = (keyframes: Keyframes) => keyframes.every((keyframe, k) => k === 0 || keyframes[k - 1].at < keyframe.at);
-  return clip.start >= 0 && clip.length > 0 && clip.fade >= 0 && clip.fadeOut >= 0 && clip.fade + clip.fadeOut <= clip.length + 1e-7 && Object.values(clip.keyframes ?? {}).every(inOrder);
+  const areFadesRight = clip.fade >= 0 && clip.fadeOut >= 0 && clip.fade + clip.fadeOut <= clip.length + 1e-7;
+  return clip.start >= 0 && clip.length > 0 && areFadesRight && fitsDissolve(clip) && Object.values(clip.keyframes ?? {}).every(inOrder);
+}
+
+/** Its dissolve fits into it beside its fade out, and it has no fade with it. */
+function fitsDissolve(clip: Clip): boolean {
+  const dissolve = clip.dissolve ?? 0;
+  return dissolve >= 0 && dissolve <= 2 * (clip.length - clip.fadeOut) + 1e-7 && !(dissolve > 0 && clip.fade > 0);
+}
+
+/** (Two clips this close follow each other: track.rs.) */
+function isRightDissolve(clip: Clip, before: Clip | undefined): boolean {
+  const dissolve = clip.dissolve ?? 0;
+  if (dissolve === 0) return true;
+  if (!before || clip.start - endOf(before) >= 0.001 || before.fadeOut > 0) return false;
+  return before.fade + (before.dissolve ?? 0) / 2 + dissolve / 2 <= before.length + 1e-7;
 }

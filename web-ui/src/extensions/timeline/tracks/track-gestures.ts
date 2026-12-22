@@ -8,6 +8,7 @@ import { draggedClip, gripOf, type ClipPart, type Dragged } from "../model/dragg
 import { draggedKeyframe, withChangedClip } from "../model/dragging/keyframe-drag.ts";
 import { draggedSong, songGrip, type SongPartHeld } from "../model/songs/song-drag.ts";
 import { findSong } from "../model/songs/songs.ts";
+import { editOf } from "../model/tracks/dissolves.ts";
 import { findClip } from "../model/tracks/tracks.ts";
 import { keyframeAt, withKeyframe } from "../model/values/keyframes.ts";
 import { valueOf } from "../model/values/clip-values.ts";
@@ -23,7 +24,7 @@ export interface TrackParts {
   readonly lanes: ValueLanes;
 }
 
-/** What a pointer does on the tracks: it selects and drags clips, songs and keyframes, seeks on the ruler. */
+/** What a pointer does on the tracks: it selects and drags clips, songs, dissolves and keyframes, seeks on the ruler. */
 export class TrackGestures {
   readonly #editor: Editor;
   readonly #window: AppWindow;
@@ -48,6 +49,8 @@ export class TrackGestures {
     if (point !== undefined) return this.#dragKeyframe(event, pressed.closest<HTMLElement>("[data-value]")!.dataset.value!, Number(point));
     const song = pressed.closest<HTMLElement>("[data-song]");
     if (song) return this.#dragSong(event, Number(song.dataset.song), (pressed.dataset.part ?? "body") as SongPartHeld);
+    const dissolve = pressed.closest<HTMLElement>("[data-dissolve]");
+    if (dissolve) return pressed.dataset.part ? this.#dragDissolve(event, Number(dissolve.dataset.dissolve)) : undefined;
     const clip = pressed.closest<HTMLElement>("[data-clip]");
     if (clip) this.#dragClip(event, Number(clip.dataset.clip), (pressed.dataset.part ?? "body") as ClipPart);
   }
@@ -56,6 +59,8 @@ export class TrackGestures {
     if (pressed.closest(".tracks__ruler, .value-lane")) return;
     const song = pressed.closest<HTMLElement>("[data-song]");
     if (song) return this.#editor.view.selectSong(Number(song.dataset.song));
+    const dissolve = pressed.closest<HTMLElement>("[data-dissolve]");
+    if (dissolve) return this.#editor.view.selectDissolve(Number(dissolve.dataset.dissolve));
     const clip = pressed.closest<HTMLElement>("[data-clip]");
     this.#editor.view.select(clip ? Number(clip.dataset.clip) : null);
   }
@@ -99,6 +104,21 @@ export class TrackGestures {
         const to = this.#pane.pointAt(event);
         const { magnet } = this.#editor;
         return this.#drag(gesture, (before) => draggedClip(before, grip, to, magnet));
+      },
+    });
+  }
+
+  /** An end of the dissolve into the clip `id`: both ends move, the edit stays in its middle. */
+  #dragDissolve(down: PointerEvent, id: number): void {
+    const { session, view, transitions } = this.#editor;
+    if (down.pointerType === "touch" && view.now.dissolve !== id) return;
+    const edit = session.timeline && editOf(session.timeline, id);
+    if (!edit) return;
+    view.selectDissolve(id);
+    this.#follow(down, {
+      move: (event, gesture) => {
+        const length = 2 * Math.abs(this.#pane.timeAt(event) - edit.clip.start);
+        return this.#drag(gesture, (before) => ({ timeline: transitions.dragged(before, edit, length), line: null }));
       },
     });
   }

@@ -3447,8 +3447,8 @@ function tempoRow(send) {
   const bpm = html2`<input class="beat-panel__bpm" type="number" min="20" max="400" step="any" inputmode="decimal"
     title="the tempo, beats a minute (a typed one turns auto off)" onchange=${typed}>`;
   const button3 = (text, hint, command) => html2`<button class="beat-panel__tempo-button" title=${hint} onclick=${() => send(command())}>${text}</button>`;
-  let follows = false;
-  const auto = button3("auto", "the tempo follows the sound", () => ({ do: "autoTempo", on: !follows }));
+  let follows2 = false;
+  const auto = button3("auto", "the tempo follows the sound", () => ({ do: "autoTempo", on: !follows2 }));
   const element = html2`<div class="beat-panel__tempo">
     ${bpm}
     ${button3("÷2", "half the tempo", () => ({ do: "scale", scale: "half" }))}
@@ -3457,8 +3457,8 @@ function tempoRow(send) {
     ${auto}
   </div>`;
   const show2 = (beat2) => {
-    follows = beat2.auto;
-    auto.classList.toggle("beat-panel__tempo-button--on", follows);
+    follows2 = beat2.auto;
+    auto.classList.toggle("beat-panel__tempo-button--on", follows2);
     if (document.activeElement !== bpm) bpm.value = beat2.bpm == null ? "" : beat2.bpm.toFixed(1);
   };
   return { element, show: show2 };
@@ -5752,8 +5752,8 @@ function isSeen(me) {
 function gainRows(audio, scenes, by) {
   return audio.scenes.map(({ scene: id, reaction, unrest, byReaction, byUnrest }) => {
     const scene = scenes.find((each) => each.id === id);
-    const measured = by === "reaction" ? byReaction : byUnrest;
-    return { scene: id, name: scene?.look.name || scene?.name || id, reaction, unrest, old: scene?.look.audioGain ?? 1, new: measured === null ? null : asSet(measured) };
+    const measured2 = by === "reaction" ? byReaction : byUnrest;
+    return { scene: id, name: scene?.look.name || scene?.name || id, reaction, unrest, old: scene?.look.audioGain ?? 1, new: measured2 === null ? null : asSet(measured2) };
   });
 }
 function asSet(gain) {
@@ -5949,8 +5949,8 @@ function deckLinkNotes(route, { mes: mes2, frameRate: frameRate2 }) {
   const notes = signalNotes(signal, route.feed).map((text) => ({ text, wrong: false }));
   const rate = modeRate(mode);
   const expected = ownFrameRate({ mes: mes2 }, route.me) ?? frameRate2;
-  const follows = route.multiview ? "" : `, and ${route.me} with it`;
-  if (rate !== null && rate !== expected) notes.push({ text: `runs at ${rate} fps${follows}; the show is at ${expected}`, wrong: false });
+  const follows2 = route.multiview ? "" : `, and ${route.me} with it`;
+  if (rate !== null && rate !== expected) notes.push({ text: `runs at ${rate} fps${follows2}; the show is at ${expected}`, wrong: false });
   const me = mes2.find(({ name }) => name === route.me);
   if (me && !fitsHeight(mode, me.height ?? 0)) notes.push({ text: `${me.name} is ${me.width}×${me.height}: scaled to the mode, with black bars where it does not fill it`, wrong: false });
   return notes;
@@ -9364,12 +9364,23 @@ function endOfAll(timeline2) {
   return Math.max(0, ...[...allClips(timeline2), ...timeline2.songs].map(endOf));
 }
 function isRight(timeline2) {
-  const follows = (clip, before) => !before || endOf(before) - clip.start <= ROUNDING;
-  return timeline2.tracks.every(({ clips }) => clips.every((clip, k) => isRightClip(clip) && follows(clip, clips[k - 1])));
+  const follows2 = (clip, before) => !before || endOf(before) - clip.start <= ROUNDING;
+  return timeline2.tracks.every(({ clips }) => clips.every((clip, k) => isRightClip(clip) && follows2(clip, clips[k - 1]) && isRightDissolve(clip, clips[k - 1])));
 }
 function isRightClip(clip) {
   const inOrder = (keyframes) => keyframes.every((keyframe, k) => k === 0 || keyframes[k - 1].at < keyframe.at);
-  return clip.start >= 0 && clip.length > 0 && clip.fade >= 0 && clip.fadeOut >= 0 && clip.fade + clip.fadeOut <= clip.length + 1e-7 && Object.values(clip.keyframes ?? {}).every(inOrder);
+  const areFadesRight = clip.fade >= 0 && clip.fadeOut >= 0 && clip.fade + clip.fadeOut <= clip.length + 1e-7;
+  return clip.start >= 0 && clip.length > 0 && areFadesRight && fitsDissolve(clip) && Object.values(clip.keyframes ?? {}).every(inOrder);
+}
+function fitsDissolve(clip) {
+  const dissolve = clip.dissolve ?? 0;
+  return dissolve >= 0 && dissolve <= 2 * (clip.length - clip.fadeOut) + 1e-7 && !(dissolve > 0 && clip.fade > 0);
+}
+function isRightDissolve(clip, before) {
+  const dissolve = clip.dissolve ?? 0;
+  if (dissolve === 0) return true;
+  if (!before || clip.start - endOf(before) >= 1e-3 || before.fadeOut > 0) return false;
+  return before.fade + (before.dissolve ?? 0) / 2 + dissolve / 2 <= before.length + 1e-7;
 }
 
 // src/extensions/timeline/model/tracks/placing.ts
@@ -9395,6 +9406,7 @@ function split(timeline2, id, time) {
 }
 function startingAt(clip, start) {
   const by = start - clip.start;
+  if (by > 0 && clip.dissolve !== void 0) return startingAt(withoutDissolve(clip), start);
   const moved2 = Object.entries(clip.keyframes ?? {}).map(([name, keyframes]) => [name, keyframes.map((keyframe) => ({ ...keyframe, at: keyframe.at - by }))]);
   const length = clip.length - by;
   return { ...clip, start, length, fade: by > 0 ? 0 : clip.fade, fadeOut: Math.min(clip.fadeOut, length), keyframes: Object.fromEntries(moved2) };
@@ -9403,6 +9415,10 @@ function endingAt(clip, end) {
   const length = end - clip.start;
   const fade = Math.min(clip.fade, length);
   return { ...clip, length, fade, fadeOut: Math.min(clip.fadeOut, length - fade) };
+}
+function withoutDissolve(clip) {
+  const { dissolve: _dissolve, ...rest } = clip;
+  return rest;
 }
 var CUT = { startingAt, endingAt: (clip, end) => ({ ...endingAt(clip, end), fadeOut: 0 }) };
 function freshId(timeline2, like) {
@@ -9627,6 +9643,79 @@ function songEdits(before, after) {
   return [...removed, ...put];
 }
 
+// src/extensions/timeline/model/tracks/dissolves.ts
+var TOUCHING = 1e-3;
+var STEPS_PER_BEAT = 4;
+var DEFAULT_SECONDS = 1;
+var SMOOTH_FRAMES = 2;
+function dissolveOf(clip) {
+  return clip.dissolve ?? 0;
+}
+function seenFrom(clip) {
+  return clip.start - dissolveOf(clip) / 2;
+}
+function editsOn(timeline2, target) {
+  const clips = clipsOn(timeline2, target);
+  return clips.slice(1).flatMap((clip, k) => follows(clips[k], clip) ? [{ target, clip, before: clips[k] }] : []);
+}
+function editOf(timeline2, id) {
+  const found2 = findClip(timeline2, id);
+  return (found2 && editsOn(timeline2, found2.target).find((edit) => edit.clip.id === id)) ?? null;
+}
+function editNear(timeline2, targets, time, fits = () => true) {
+  const all = targets.flatMap((target) => editsOn(timeline2, target)).filter(fits);
+  return all.reduce((best, edit) => !best || Math.abs(edit.clip.start - time) < Math.abs(best.clip.start - time) ? edit : best, null);
+}
+function longestDissolve(timeline2, edit) {
+  const after = editsOn(timeline2, edit.target).find((other) => other.before.id === edit.clip.id);
+  const roomBefore = edit.before.length - edit.before.fade - dissolveOf(edit.before) / 2;
+  const roomAfter = edit.clip.length - edit.clip.fadeOut - (after ? dissolveOf(after.clip) / 2 : 0);
+  return Math.max(0, 2 * Math.min(roomBefore, roomAfter));
+}
+function withDissolve(timeline2, edit, length) {
+  const dissolve = Math.max(0, Math.min(length, longestDissolve(timeline2, edit)));
+  const change = (clip) => {
+    if (clip.id === edit.clip.id) return dissolve > 0 ? { ...clip, fade: 0, dissolve } : withoutDissolve2(clip);
+    return clip.id === edit.before.id && dissolve > 0 ? { ...clip, fadeOut: 0 } : clip;
+  };
+  return withTrack(timeline2, edit.target, (clips) => clips.map(change));
+}
+function withFittingDissolves(timeline2) {
+  const hasDissolve = timeline2.tracks.some(({ clips }) => clips.some((clip) => dissolveOf(clip) > 0));
+  if (!hasDissolve) return timeline2;
+  return timeline2.tracks.reduce((now, { target, clips }) => clips.filter((clip) => dissolveOf(clip) > 0).reduce((then, clip) => fitted(then, target, clip.id), now), timeline2);
+}
+function fitted(timeline2, target, id) {
+  const edit = editsOn(timeline2, target).find((each) => each.clip.id === id);
+  if (edit) return withDissolve(timeline2, edit, dissolveOf(edit.clip));
+  return withTrack(timeline2, target, (clips) => clips.map((clip) => clip.id === id ? withoutDissolve2(clip) : clip));
+}
+function measured(timeline2, edit, length, measure) {
+  const step = stepAt(timeline2, edit, measure);
+  return Math.max(step, Math.round(length / step) * step);
+}
+function stepAt(timeline2, edit, { snaps, frameRate: frameRate2 }) {
+  const beat2 = snaps ? beatSecondsAt(timeline2, edit.clip.start) : null;
+  return beat2 ? beat2 / STEPS_PER_BEAT : 1 / frameRate2;
+}
+function defaultDissolve(timeline2, edit, { snaps }) {
+  return snaps && beatSecondsAt(timeline2, edit.clip.start) || DEFAULT_SECONDS;
+}
+function smoothCut({ frameRate: frameRate2 }) {
+  return SMOOTH_FRAMES / frameRate2;
+}
+function beatSecondsAt(timeline2, time) {
+  const song = songAt(timeline2, time - ROUNDING) ?? songAt(timeline2, time);
+  return song ? 60 / song.grid.bpm : null;
+}
+function follows(before, clip) {
+  return clip.start - endOf(before) < TOUCHING;
+}
+function withoutDissolve2(clip) {
+  const { dissolve: _dissolve, ...rest } = clip;
+  return rest;
+}
+
 // src/extensions/timeline/model/tracks/edits.ts
 function edits(before, after) {
   return [...clipEdits(before, after), ...songEdits(before, after), ...presetEdits(before, after)];
@@ -9832,8 +9921,8 @@ var EditingSession = class {
   }
   #update(running, change) {
     if (this.#running !== running || running.isOver) return;
-    running.change = change;
-    this.#put(change(running.before));
+    running.change = (before) => withFittingDissolves(change(before));
+    this.#put(running.change(running.before));
     this.#tellSoon();
   }
   #end(running, keep2) {
@@ -10040,12 +10129,74 @@ var Player = class {
   }
 };
 
+// src/extensions/timeline/editor/transitions.ts
+var FALLBACK_RATE = 50;
+var Transitions = class {
+  #editor;
+  constructor(editor) {
+    this.#editor = editor;
+  }
+  /** The selected dissolve's edit (null: none is selected, or it is gone). */
+  get selected() {
+    const { timeline: timeline2 } = this.#editor.session;
+    const edit = timeline2 && editOf(timeline2, this.#editor.view.now.dissolve);
+    return edit && dissolveOf(edit.clip) > 0 ? edit : null;
+  }
+  /** How a dissolve on `edit` is measured: by beats when snapping, else by the frames of its ME. */
+  measureOf(edit) {
+    const me = this.#editor.show.state.live.mes.find(({ name }) => name === edit.target.me);
+    return { snaps: this.#editor.view.now.snaps, frameRate: me?.frameRate || FALLBACK_RATE };
+  }
+  /** A dissolve of the usual length on the edit (a beat when snapping, else a second); one that is there stays. */
+  dissolve() {
+    this.#set((timeline2, edit) => dissolveOf(edit.clip) > 0 ? dissolveOf(edit.clip) : defaultDissolve(timeline2, edit, this.measureOf(edit)));
+  }
+  /** A hard cut instead of the dissolve. */
+  cut() {
+    this.#set(() => 0);
+  }
+  /** A dissolve of two frames: a cut that does not jump. */
+  smoothCut() {
+    this.#set((_, edit) => smoothCut(this.measureOf(edit)));
+  }
+  /** The dissolve longer (`by` > 0) or shorter by steps: quarter beats when snapping, else frames. Never shorter than a step. */
+  changeLength(by) {
+    const edit = this.selected ?? this.#near((each) => dissolveOf(each.clip) > 0);
+    const timeline2 = this.#editor.session.timeline;
+    if (!edit || !timeline2 || !by) return;
+    const measure = this.measureOf(edit);
+    const length = measured(timeline2, edit, dissolveOf(edit.clip) + by * stepAt(timeline2, edit, measure), measure);
+    this.#editor.session.change((now) => withEdit2(now, edit, (fresh) => withDissolve(now, fresh, length)));
+  }
+  /** The dissolve on `edit` `length` seconds long (as long as its clips allow), from where it was dragged. */
+  dragged(timeline2, edit, length) {
+    return withEdit2(timeline2, edit, (fresh) => withDissolve(timeline2, fresh, measured(timeline2, fresh, length, this.measureOf(fresh))));
+  }
+  /** The edit gets the dissolve `lengthOf` gives it, and is selected when it has one. */
+  #set(lengthOf) {
+    const edit = this.selected ?? this.#near(() => true);
+    if (!edit) return;
+    this.#editor.session.change((now) => withEdit2(now, edit, (fresh) => withDissolve(now, fresh, lengthOf(now, fresh))));
+    const isDissolve = dissolveOf(editOf(this.#editor.session.timeline, edit.clip.id)?.clip ?? edit.clip) > 0;
+    this.#editor.view.selectDissolve(isDissolve ? edit.clip.id : null);
+  }
+  /** Of those edits that `fits`, the one nearest the playhead: on the selected clip's track, or on any. */
+  #near(fits) {
+    const { session, selected, targets, playhead } = this.#editor;
+    return session.timeline && editNear(session.timeline, selected ? [selected.target] : targets, playhead, fits);
+  }
+};
+function withEdit2(timeline2, edit, change) {
+  const fresh = editOf(timeline2, edit.clip.id);
+  return fresh ? change(fresh) : timeline2;
+}
+
 // src/extensions/timeline/editor/view-state.ts
 var KEPT4 = "cn-timeline";
 var KEPT_LOCK = "cn-timeline-songs-locked";
 var ViewState = class {
   #changed = new EventEmitter();
-  #now = { scene: kept(KEPT4), clip: null, song: null, keyframe: null, showsLanes: false, pixelsPerSecond: 20, locksSongs: kept(KEPT_LOCK) !== null, snaps: true };
+  #now = { scene: kept(KEPT4), clip: null, song: null, keyframe: null, dissolve: null, showsLanes: false, pixelsPerSecond: 20, locksSongs: kept(KEPT_LOCK) !== null, snaps: true };
   onDidChange = this.#changed.event;
   get now() {
     return this.#now;
@@ -10059,7 +10210,7 @@ var ViewState = class {
   /** Opens the timeline of `scene`; `forGood`: also the next time the page is opened. */
   open(scene, forGood) {
     if (forGood) keep(KEPT4, scene);
-    if (scene !== this.#now.scene) this.change({ scene, clip: null, song: null, keyframe: null });
+    if (scene !== this.#now.scene) this.change({ scene, clip: null, song: null, keyframe: null, dissolve: null });
   }
   lockSongs(locksSongs) {
     keep(KEPT_LOCK, locksSongs ? "yes" : null);
@@ -10067,10 +10218,14 @@ var ViewState = class {
   }
   /** Selects the clip `id` (null: nothing is selected). */
   select(id) {
-    this.change({ clip: id, song: null, keyframe: null });
+    this.change({ clip: id, song: null, keyframe: null, dissolve: null });
   }
   selectSong(id) {
-    this.change({ clip: null, song: id, keyframe: null });
+    this.change({ clip: null, song: id, keyframe: null, dissolve: null });
+  }
+  /** Selects the dissolve into the clip `id` (null: nothing is selected). */
+  selectDissolve(id) {
+    this.change({ clip: null, song: null, keyframe: null, dissolve: id });
   }
 };
 
@@ -10083,6 +10238,8 @@ var Editor = class {
   player;
   session;
   peaks;
+  /** The dissolves between clips. */
+  transitions = new Transitions(this);
   /** Tells the operator something. */
   say;
   constructor(show2, ports) {
@@ -10169,14 +10326,19 @@ var Editor = class {
       return clips.reduce((next, clip) => split(next, clip.id, playhead), now);
     });
   }
-  /** The selected keyframe goes; without one, the selected clip or song. */
+  /** The selected keyframe goes; without one, the selected clip, song or dissolve (a cut then). */
   remove() {
+    if (this.transitions.selected) return this.#removeDissolve();
     if (this.selectedSong) return this.#removeSong(this.selectedSong.id);
     const { clip: id, keyframe } = this.view.now;
     if (id === null || !this.selected || !this.session.isEditable) return;
     if (this.selectedKeyframe && keyframe) this.session.change((now) => withChangedClip(now, id, (clip) => withoutKeyframe(clip, keyframe.name, keyframe.at)));
     else this.session.change((now) => withoutClip(now, id));
     this.view.select(keyframe ? id : null);
+  }
+  #removeDissolve() {
+    this.transitions.cut();
+    this.view.select(null);
   }
   #removeSong(id) {
     if (!this.canEditSongs) return;
@@ -10188,7 +10350,7 @@ var Editor = class {
     const { clip: id, keyframe } = this.view.now;
     if (id !== null && keyframe) this.session.change((now) => withChangedClip(now, id, (clip) => withEase(clip, keyframe.name, keyframe.at, ease)));
   }
-  /** Nothing is selected: first no keyframe, then no clip or song. */
+  /** Nothing is selected: first no keyframe, then no clip, song or dissolve. */
   deselect() {
     this.view.select(this.view.now.keyframe ? this.view.now.clip : null);
   }
@@ -11080,7 +11242,7 @@ function clipBox(state, clip, { isSelected, isLocked, px }) {
     <b class="clip__name">${label2}</b>
     ${keyframeMoments(clip).map((at) => html2`<i class="clip__keyframe" style=${{ left: px(at) }}></i>`)}
     <i class="clip__edge clip__edge--start" data-part="start"></i><i class="clip__edge clip__edge--end" data-part="end"></i>
-    <i class="clip__fade-handle" data-part="fade" style=${{ left: px(clip.fade) }}></i>
+    ${clip.dissolve ? null : html2`<i class="clip__fade-handle" data-part="fade" style=${{ left: px(clip.fade) }}></i>`}
     <i class="clip__fade-handle clip__fade-handle--out" data-part="fadeOut" style=${{ right: px(clip.fadeOut) }}></i>
   </div>`;
 }
@@ -11091,6 +11253,15 @@ function labelOf2(state, clip) {
 function keyframeMoments(clip) {
   const moments = Object.values(clip.keyframes ?? {}).flatMap((keyframes) => keyframes.map(({ at }) => at.toFixed(2)));
   return [...new Set(moments)].map(Number).filter((at) => isInside(clip, at));
+}
+
+// src/extensions/timeline/tracks/dissolve-box.ts
+function dissolveBox(clip, { isSelected, isLocked, px }) {
+  const look = classes("dissolve", isSelected && "dissolve--selected", isLocked && "dissolve--locked");
+  return html2`<div class=${look} data-dissolve=${clip.id} title="Dissolve" style=${{ left: px(seenFrom(clip)), width: px(dissolveOf(clip)) }}>
+    ${svg2`<svg class="dissolve__bow" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0L100 100M0 100L100 0" vector-effect="non-scaling-stroke"></path></svg>`}
+    <i class="dissolve__edge dissolve__edge--start" data-part="start"></i><i class="dissolve__edge dissolve__edge--end" data-part="end"></i>
+  </div>`;
 }
 
 // src/extensions/timeline/tracks/kept-rows.ts
@@ -11182,6 +11353,8 @@ var TrackGestures = class {
     if (point !== void 0) return this.#dragKeyframe(event, pressed.closest("[data-value]").dataset.value, Number(point));
     const song = pressed.closest("[data-song]");
     if (song) return this.#dragSong(event, Number(song.dataset.song), pressed.dataset.part ?? "body");
+    const dissolve = pressed.closest("[data-dissolve]");
+    if (dissolve) return pressed.dataset.part ? this.#dragDissolve(event, Number(dissolve.dataset.dissolve)) : void 0;
     const clip = pressed.closest("[data-clip]");
     if (clip) this.#dragClip(event, Number(clip.dataset.clip), pressed.dataset.part ?? "body");
   }
@@ -11189,6 +11362,8 @@ var TrackGestures = class {
     if (pressed.closest(".tracks__ruler, .value-lane")) return;
     const song = pressed.closest("[data-song]");
     if (song) return this.#editor.view.selectSong(Number(song.dataset.song));
+    const dissolve = pressed.closest("[data-dissolve]");
+    if (dissolve) return this.#editor.view.selectDissolve(Number(dissolve.dataset.dissolve));
     const clip = pressed.closest("[data-clip]");
     this.#editor.view.select(clip ? Number(clip.dataset.clip) : null);
   }
@@ -11228,6 +11403,20 @@ var TrackGestures = class {
         const to = this.#pane.pointAt(event);
         const { magnet } = this.#editor;
         return this.#drag(gesture, (before) => draggedClip(before, grip, to, magnet));
+      }
+    });
+  }
+  /** An end of the dissolve into the clip `id`: both ends move, the edit stays in its middle. */
+  #dragDissolve(down, id) {
+    const { session, view, transitions } = this.#editor;
+    if (down.pointerType === "touch" && view.now.dissolve !== id) return;
+    const edit = session.timeline && editOf(session.timeline, id);
+    if (!edit) return;
+    view.selectDissolve(id);
+    this.#follow(down, {
+      move: (event, gesture) => {
+        const length = 2 * Math.abs(this.#pane.timeAt(event) - edit.clip.start);
+        return this.#drag(gesture, (before) => ({ timeline: transitions.dragged(before, edit, length), line: null }));
       }
     });
   }
@@ -11566,6 +11755,7 @@ var TracksView = class {
     const clips = session.timeline ? clipsOn(session.timeline, target) : [];
     return html2`<div class=${classes("tracks__lane", target.dsk !== void 0 && "tracks__lane--key")} data-lane=${k}>
       ${clips.map((clip) => clipBox(show2.state, clip, { ...look, isSelected: clip.id === view.now.clip }))}
+      ${clips.filter((clip) => clip.dissolve).map((clip) => dissolveBox(clip, { ...look, isSelected: clip.id === view.now.dissolve }))}
     </div>`;
   }
   /** How long the tracks are drawn: there is always room after the last clip, after the playhead, and to the edge of the window. */
@@ -11968,12 +12158,21 @@ function keys2({ window: window3, actions }, editor, screen) {
     ["nextSecond", [{ key: "arrowright", repeats: true }], () => editor.step(1)],
     ["deselect", [{ key: "escape" }], () => editor.deselect()],
     ["undo", [{ key: "mod+z", shift: false, repeats: true }], () => editor.session.undo()],
-    ["redo", [{ key: "mod+z", shift: true, repeats: true }], () => editor.session.redo()]
+    ["redo", [{ key: "mod+z", shift: true, repeats: true }], () => editor.session.redo()],
+    ["dissolve", [{ key: "t" }], () => editor.transitions.dissolve()],
+    ["cut", [], () => editor.transitions.cut()],
+    ["smoothCut", [], () => editor.transitions.smoothCut()]
   ];
-  return all.flatMap(([name, bindings, act]) => {
-    const action = `timeline.${name}`;
-    return [actions.register(action, act), ...bindings.map((binding) => actions.registerKey({ repeats: false, ...binding, action, when }))];
-  });
+  const length = [{ key: ",", by: -1 }, { key: ".", by: 1 }].map(({ key, by }) => actions.registerKey({ key, action: "timeline.transitionLength", args: [by], when }));
+  return [
+    ...all.flatMap(([name, bindings, act]) => {
+      const action = `timeline.${name}`;
+      return [actions.register(action, act), ...bindings.map((binding) => actions.registerKey({ repeats: false, ...binding, action, when }))];
+    }),
+    // (by steps: quarter beats when snapping, else frames; the Speed Editor's jog gives several at once)
+    actions.register("timeline.transitionLength", (by) => editor.transitions.changeLength(by)),
+    ...length
+  ];
 }
 function everyFrame(run) {
   let frame = 0;
