@@ -38,7 +38,6 @@ impl Desk {
             surface: self.operator.surface.clone(),
             speed_editor: self.operator.speed_editor.view(&self.operator.speed_editor_input, self.published),
             render_job: self.operator.render_job.clone(),
-            scene_view: self.scene_view.picture(),
             answers: self.answers.lock().clone(),
             scenes,
             state: self.shown_state(),

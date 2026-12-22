@@ -3,8 +3,8 @@
 **The laterna camera v1: a 3D scene's camera as eight values, the ray of each pixel, and where a point lands in the picture.**
 
 Pure maths, no state. Every look with a 3D camera computes its rays the same way (the GLSL block `// --- laterna camera v1 ---` in
-`tools/tutorial-looks/look.ts`); this crate does it in Rust, so that the switcher can tell which scenes have a camera and draw over
-their picture (the camera path in the 3D view) exactly where the scene's own things are.
+`tools/tutorial-looks/look.ts`); this crate does it in Rust, so that the switcher can tell which scenes have a camera (and anything
+that works out where a point is in their picture gets it exactly).
 
 ## Core idea
 

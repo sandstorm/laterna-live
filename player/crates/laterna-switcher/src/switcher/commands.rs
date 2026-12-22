@@ -200,7 +200,6 @@ impl Desk {
             ShowCommand::SetEditorReload { reload } => self.set_editor_reload(reload),
             ShowCommand::EditTimeline { scene, view } => self.operator.edit_timeline(scene, view, Instant::now()),
             ShowCommand::CloseTimeline { scene } => self.operator.close_timeline(&scene),
-            ShowCommand::ViewScene { view } => self.scene_view.ask(view),
             ShowCommand::SpeedEditorLights { page, lights, wheel, take } => self.operator.speed_editor.light(page, lights, wheel, take, Instant::now()),
             ShowCommand::SetMode { mode } => self.set_mode(mode),
             ShowCommand::AddGroup { id, group } => {

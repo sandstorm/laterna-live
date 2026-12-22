@@ -34,7 +34,6 @@ export const timeline: Extension = {
     });
     const strip = new StripTransport(editor);
     const edited = new EditedTimeline(editor);
-    subscriptions.push(screen.sceneView);
     const draw = () => {
       const isShown = window.screen === SCREEN;
       if (isShown) screen.draw();
@@ -59,7 +58,7 @@ export const timeline: Extension = {
 
 /** The keys on this screen: Space plays, S splits, N snaps, V opens the values, Z fits the selected clip, the arrows go by seconds, T
  *  dissolves at the nearest edit, comma and period make a dissolve shorter and longer, K keys the camera (Shift K: the key goes, [ and ]:
- *  the camera key before, the next); in the 3D view F frames the path and 0 looks through the shot camera, … */
+ *  the camera key before, the next), … */
 function keys({ window, actions }: ExtensionContext, editor: Editor, screen: TimelinesScreen): Disposable[] {
   const when = () => window.screen === SCREEN && editor.view.now.scene !== null;
   const all: [name: string, keys: { key: string; shift?: boolean; repeats?: boolean }[], act: () => void][] = [
@@ -83,11 +82,6 @@ function keys({ window, actions }: ExtensionContext, editor: Editor, screen: Tim
     ["cameraKeyBefore", [{ key: "[" }], () => editor.cameraKeys.go(-1)],
     ["nextCameraKey", [{ key: "]" }], () => editor.cameraKeys.go(1)],
   ];
-  const in3d = () => when() && screen.sceneView.isShown;
-  const view3d: [name: string, key: string, act: () => void][] = [
-    ["frame3d", "f", () => screen.sceneView.frame()],
-    ["shotCamera3d", "0", () => screen.sceneView.lookThrough()],
-  ];
   const length = [{ key: ",", by: -1 }, { key: ".", by: 1 }].map(({ key, by }) => actions.registerKey({ key, action: "timeline.transitionLength", args: [by], when }));
   return [
     ...all.flatMap(([name, bindings, act]) => {
@@ -97,7 +91,6 @@ function keys({ window, actions }: ExtensionContext, editor: Editor, screen: Tim
     // (by steps: quarter beats when snapping, else frames; the Speed Editor's jog gives several at once)
     actions.register("timeline.transitionLength", (by: number) => editor.transitions.changeLength(by)),
     ...length,
-    ...view3d.flatMap(([name, key, act]) => [actions.register(`timeline.${name}`, act), actions.registerKey({ key, action: `timeline.${name}`, when: in3d, repeats: false })]),
   ];
 }
 

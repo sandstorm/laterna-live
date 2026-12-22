@@ -7,7 +7,6 @@ import type { MeId } from "./MeId.ts";
 import type { PageId } from "./PageId.ts";
 import type { SceneId } from "./SceneId.ts";
 import type { SceneLook } from "./SceneLook.ts";
-import type { SceneViewRequest } from "./SceneViewRequest.ts";
 import type { ShowMode } from "./ShowMode.ts";
 import type { SoundOutputId } from "./SoundOutputId.ts";
 import type { SoundOutputs } from "./SoundOutputs.ts";
@@ -17,4 +16,4 @@ import type { SpeedEditorWheel } from "./SpeedEditorWheel.ts";
 /**
  * The show as a whole.
  */
-export type ShowCommand = { "do": "rescan" } | { "do": "newTimeline", group: string, name: string, } | { "do": "setArrangement", arrangement: Arrangement, } | { "do": "setLook", scene: SceneId, look: SceneLook, } | { "do": "setSoundOutputs", outputs: SoundOutputs, } | { "do": "findSoundDevices" } | { "do": "unlinkSongFolder", name: string, } | { "do": "testSound", output: SoundOutputId, } | { "do": "select", scene: SceneId | null, } | { "do": "activeMe", me: MeId, } | { "do": "bank", me: MeId, bank: BankId, } | { "do": "editTimeline", scene: SceneId, view: EditedView, } | { "do": "closeTimeline", scene: SceneId, } | { "do": "viewScene", view: SceneViewRequest, } | { "do": "setEditorReload", reload: EditorReload, } | { "do": "setMode", mode: ShowMode, } | { "do": "speedEditorLights", page: PageId, lights: Array<SpeedEditorKey>, wheel: SpeedEditorWheel, take: boolean, };
+export type ShowCommand = { "do": "rescan" } | { "do": "newTimeline", group: string, name: string, } | { "do": "setArrangement", arrangement: Arrangement, } | { "do": "setLook", scene: SceneId, look: SceneLook, } | { "do": "setSoundOutputs", outputs: SoundOutputs, } | { "do": "findSoundDevices" } | { "do": "unlinkSongFolder", name: string, } | { "do": "testSound", output: SoundOutputId, } | { "do": "select", scene: SceneId | null, } | { "do": "activeMe", me: MeId, } | { "do": "bank", me: MeId, bank: BankId, } | { "do": "editTimeline", scene: SceneId, view: EditedView, } | { "do": "closeTimeline", scene: SceneId, } | { "do": "setEditorReload", reload: EditorReload, } | { "do": "setMode", mode: ShowMode, } | { "do": "speedEditorLights", page: PageId, lights: Array<SpeedEditorKey>, wheel: SpeedEditorWheel, take: boolean, };

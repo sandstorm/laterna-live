@@ -3572,7 +3572,7 @@ function beatButton() {
   let frame = 0;
   const tick = () => {
     const lit = clock.litBeat(performance.now());
-    dots.forEach((dot3, k) => dot3.classList.toggle("beat-button__dot--lit", k === lit));
+    dots.forEach((dot2, k) => dot2.classList.toggle("beat-button__dot--lit", k === lit));
     frame = requestAnimationFrame(tick);
   };
   tick();
@@ -9954,11 +9954,6 @@ function viewOf(camera) {
   const [sin, cos] = [Math.sin(roll2), Math.cos(roll2)];
   return { pos: camera.pos, fwd, right: add(scale(r0, cos), scale(u0, sin)), up: sub(scale(u0, cos), scale(r0, sin)), tan: Math.tan(camera.fov * Math.PI / 360) };
 }
-function project(view, point) {
-  const v = sub(point, view.pos);
-  const z = dot2(v, view.fwd);
-  return z > 1e-6 ? { uv: [dot2(v, view.right) / (z * view.tan), dot2(v, view.up) / (z * view.tan)], depth: z } : null;
-}
 function orbit(camera, yaw, pitch) {
   const offset = sub(camera.pos, camera.target);
   const distance2 = Math.hypot(...offset);
@@ -10020,9 +10015,6 @@ function sub(a, b) {
 }
 function scale(a, s) {
   return [a[0] * s, a[1] * s, a[2] * s];
-}
-function dot2(a, b) {
-  return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 }
 function cross(a, b) {
   return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -11904,12 +11896,9 @@ var ClipStrip = class {
   #target = null;
   #values = [];
   #presets = [];
-  #extra;
-  /** `extra`: in the head, beside the presets (the 3D view's button). */
-  constructor(editor, controls, extra = null) {
+  constructor(editor, controls) {
     this.#editor = editor;
     this.#controls = controls;
-    this.#extra = extra;
   }
   draw() {
     const { selected, show: show2 } = this.#editor;
@@ -11950,7 +11939,7 @@ var ClipStrip = class {
     this.element.replaceChildren(
       html2`<div class="clip-strip__head">
         <div class="clip-strip__title">${nameOf(show2.state, scene.id)}<span class="clip-strip__kind">clip on ${targetName(target)}</span></div>
-        <div class="clip-strip__presets">${this.#extra}${this.#presets}</div>
+        <div class="clip-strip__presets">${this.#presets}</div>
       </div>`,
       html2`<div class="controls clip-strip__values">${this.#values.map(({ control }) => control.element)}</div>`,
       ...params.length ? [] : [html2`<p class="clip-strip__note">${whyEmpty2(scene)}</p>`]
@@ -12312,273 +12301,6 @@ var WaitingSongs = class {
     this.#all = this.#all.map((each) => each === batch ? by : each).filter(({ files: files2 }) => files2.length);
   }
 };
-
-// src/hosts/camera-gestures/camera-gestures.ts
-var WHEEL_PX = 100;
-function cameraGestures(surface, hand) {
-  const pointers = /* @__PURE__ */ new Map();
-  const listening = new AbortController();
-  const { signal } = listening;
-  const size = () => surface.getBoundingClientRect().height || 1;
-  const middle = () => {
-    const all = [...pointers.values()];
-    const x = all.reduce((sum, p) => sum + p.x, 0) / all.length;
-    const y = all.reduce((sum, p) => sum + p.y, 0) / all.length;
-    const spread = all.length > 1 ? Math.hypot(all[0].x - all[1].x, all[0].y - all[1].y) : 0;
-    return { x, y, spread };
-  };
-  const from2 = (event) => {
-    const box = surface.getBoundingClientRect();
-    const h = box.height || 1;
-    return { x: (event.clientX - box.left - box.width / 2) / h, y: -(event.clientY - box.top - box.height / 2) / h };
-  };
-  surface.addEventListener("pointerdown", (event) => {
-    if (!pointers.size) hand.begin(from2(event));
-    surface.setPointerCapture(event.pointerId);
-    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
-    event.preventDefault();
-  }, { signal });
-  surface.addEventListener("pointermove", (event) => {
-    const was = pointers.get(event.pointerId);
-    if (!was) return;
-    const before = middle();
-    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
-    const after = middle();
-    const h = size();
-    if (pointers.size === 1) hand.drag({ dx: (event.clientX - was.x) / h, dy: -(event.clientY - was.y) / h, shift: event.shiftKey, alt: event.altKey });
-    else hand.twoFingers({ dx: (after.x - before.x) / h, dy: -(after.y - before.y) / h, spread: before.spread > 0 ? after.spread / before.spread : 1 });
-  }, { signal });
-  const up = (event) => {
-    if (!pointers.delete(event.pointerId)) return;
-    if (!pointers.size) hand.end();
-  };
-  surface.addEventListener("pointerup", up, { signal });
-  surface.addEventListener("pointercancel", up, { signal });
-  surface.addEventListener("wheel", (event) => {
-    event.preventDefault();
-    hand.begin(from2(event));
-    hand.wheel(event.deltaY / WHEEL_PX * (event.ctrlKey ? 4 : 1));
-    hand.end();
-  }, { signal, passive: false });
-  surface.style.touchAction = "none";
-  return new Disposable(() => listening.abort());
-}
-
-// src/extensions/timeline/model/values/camera-path.ts
-function cameraAt(timeline2, clip, camera, at) {
-  const values = camera.map((param) => valueOf2(timeline2, clip, param, at));
-  return cameraOf((_, k) => typeof values[k] === "number" ? values[k] : 0);
-}
-function cameraKeysOf(timeline2, clip, camera) {
-  return cameraKeyTimes(clip, camera).map((at) => ({ at, camera: cameraAt(timeline2, clip, camera, at) }));
-}
-function withKeyMoved(timeline2, clip, { at, camera, part, by }) {
-  const to = add(cameraAt(timeline2, clip, camera, at)[part], by);
-  const moved3 = part === "pos" ? camera.slice(0, 3) : camera.slice(3, 6);
-  return moved3.reduce((next, { name }, k) => withKeyframe(next, name, at, to[k]), clip);
-}
-function keyNear(view, keys4, uv, reach) {
-  let best = null;
-  for (const key of keys4) {
-    const seen = project(view, key.camera.pos);
-    const distance2 = seen ? Math.hypot(seen.uv[0] - uv[0], seen.uv[1] - uv[1]) : Infinity;
-    if (distance2 <= reach && (!best || distance2 < best.distance)) best = { key, distance: distance2 };
-  }
-  return best?.key ?? null;
-}
-function inPicturePlane(view, point, dx, dy) {
-  const depth = project(view, point)?.depth ?? 1;
-  const height = 2 * view.tan * depth;
-  return add(scale(view.right, dx * height), scale(view.up, dy * height));
-}
-function framing(points, from2) {
-  const all = [[0, 0, 0], ...points];
-  const low = [0, 1, 2].map((k) => Math.min(...all.map((p) => p[k])));
-  const high = [0, 1, 2].map((k) => Math.max(...all.map((p) => p[k])));
-  const centre = [(low[0] + high[0]) / 2, (low[1] + high[1]) / 2, (low[2] + high[2]) / 2];
-  const radius = Math.max(1.2, ...all.map((p) => Math.hypot(...sub(p, centre))));
-  const distance2 = radius / Math.sin(from2.fov * Math.PI / 360) * 1.1;
-  const fwd = viewOf(from2).fwd;
-  return { ...from2, pos: sub(centre, scale(fwd, distance2)), target: centre };
-}
-
-// src/extensions/timeline/scene-view/scene-view.ts
-var SAY_AGAIN_MS2 = 700;
-var FPS = 15;
-var REACH_PX = 14;
-var FIRST_EYE = { pos: [5, 3.5, 8], target: [0, 0, 0], roll: 0, fov: 40 };
-var KEPT5 = "cn-timeline-3d";
-var SceneView = class {
-  element;
-  /** The 3D button, for the clip panel's head. */
-  toggle = html2`<button class="scene-view__toggle" title="3D view">3D</button>`;
-  #editor;
-  #picture = html2`<img class="scene-view__picture scene-view__picture--waiting" alt="" draggable="false">`;
-  #through = html2`<button title="Shot camera (0)">Shot</button>`;
-  #grid = html2`<button title="Ground grid">Grid</button>`;
-  #isOn = kept(KEPT5) !== null;
-  #eye = null;
-  #isThrough = false;
-  #hasGrid = true;
-  #held = null;
-  #said = "";
-  #sayAgain;
-  #loading = false;
-  #gestures;
-  constructor(editor) {
-    this.#editor = editor;
-    const frame = html2`<button title="Frame (F)">Frame</button>`;
-    frame.onclick = () => this.frame();
-    this.#through.onclick = () => this.lookThrough();
-    this.#grid.onclick = () => this.#set(() => this.#hasGrid = !this.#hasGrid);
-    this.toggle.onclick = () => this.#set(() => keep(KEPT5, (this.#isOn = !this.#isOn) ? "on" : null));
-    this.element = html2`<div class="scene-view">
-      <div class="scene-view__bar">${frame}${this.#through}${this.#grid}</div>
-      <div class="scene-view__place">${this.#picture}</div>
-    </div>`;
-    this.#picture.onload = () => {
-      this.#picture.classList.remove("scene-view__picture--waiting");
-      this.#next();
-    };
-    this.#picture.onerror = () => {
-      this.#picture.classList.add("scene-view__picture--waiting");
-      this.#next();
-    };
-    this.#gestures = cameraGestures(this.#picture, {
-      begin: (at) => this.#begin(at),
-      drag: (move2) => this.#held ? this.#dragKey(this.#held, move2) : this.#steer((eye) => dragged(eye, "orbit", move2)),
-      twoFingers: (move2) => this.#steer((eye) => twoFingered(eye, "orbit", move2)),
-      wheel: (steps2) => this.#steer((eye) => wheeled(eye, "orbit", steps2)),
-      end: () => this.#endKey()
-    });
-  }
-  /** Whether it is shown: on, and a clip with a camera is selected or under the playhead. */
-  get isShown() {
-    return this.#isOn && !!this.#editor.cameraKeys.clip && this.#editor.view.now.scene !== null;
-  }
-  draw(isScreenShown) {
-    const found2 = this.#editor.cameraKeys.clip;
-    this.toggle.hidden = !found2;
-    this.toggle.classList.toggle("scene-view__toggle--on", this.#isOn);
-    const isShown = isScreenShown && this.isShown;
-    this.element.hidden = !isShown;
-    this.#through.classList.toggle("scene-view__on", this.#isThrough);
-    this.#grid.classList.toggle("scene-view__on", this.#hasGrid);
-    if (isShown && found2) this.#say(this.#request(found2.clip, found2.camera));
-    else this.#stop();
-  }
-  /** The eye turned to see the whole path. */
-  frame() {
-    const found2 = this.#editor.cameraKeys.clip;
-    const { timeline: timeline2 } = this.#editor.session;
-    if (!found2 || !timeline2) return;
-    const keys4 = cameraKeysOf(timeline2, found2.clip, found2.camera);
-    const shot = cameraAt(timeline2, found2.clip, found2.camera, this.#at(found2.clip));
-    this.#isThrough = false;
-    this.#eye = framing([...keys4.map((key) => key.camera.pos), shot.pos], this.#eye ?? FIRST_EYE);
-    this.#redraw();
-  }
-  /** Through the shot camera, or back to the eye. */
-  lookThrough() {
-    this.#set(() => this.#isThrough = !this.#isThrough);
-  }
-  dispose() {
-    this.#stop();
-    this.#gestures.dispose();
-  }
-  #set(change) {
-    change();
-    this.#redraw();
-  }
-  #redraw() {
-    this.draw(true);
-  }
-  #at(clip) {
-    return Math.min(clip.length, Math.max(0, this.#editor.playhead - clip.start));
-  }
-  #request(clip, params) {
-    const { view } = this.#editor;
-    const keyframe = view.now.keyframe;
-    const selected = keyframe && view.now.clip === clip.id && isCameraName(keyframe.name) ? keyframe.at : null;
-    const eye = this.#isThrough ? null : this.#eyeOr(clip, params);
-    return { timeline: view.now.scene ?? "", clip: clip.id, at: this.#editor.playhead, eye: eye && asView(eye), selected, grid: this.#hasGrid };
-  }
-  /** The eye; framed on the path the first time. */
-  #eyeOr(clip, params) {
-    const { timeline: timeline2 } = this.#editor.session;
-    if (!this.#eye && timeline2) this.#eye = framing(cameraKeysOf(timeline2, clip, params).map((key) => key.camera.pos), FIRST_EYE);
-    return this.#eye ?? FIRST_EYE;
-  }
-  /** Tells the show what to render, now and again while it is shown; the pictures come as they are rendered. */
-  #say(request) {
-    const text = JSON.stringify(request);
-    const say = () => this.#editor.show.send({ do: "viewScene", view: request });
-    if (text !== this.#said) say();
-    if (text !== this.#said || this.#sayAgain === void 0) {
-      clearInterval(this.#sayAgain);
-      this.#sayAgain = setInterval(say, SAY_AGAIN_MS2);
-    }
-    this.#said = text;
-    if (!this.#loading) this.#next();
-  }
-  #stop() {
-    clearInterval(this.#sayAgain);
-    this.#sayAgain = void 0;
-    this.#said = "";
-  }
-  /** The next picture, a frame's time after the last (one at a time). */
-  #next() {
-    this.#loading = this.#sayAgain !== void 0;
-    if (!this.#loading) return;
-    setTimeout(() => {
-      if (this.#sayAgain === void 0) return void (this.#loading = false);
-      this.#picture.src = `/api/scene-view?n=${Date.now()}`;
-    }, 1e3 / FPS);
-  }
-  /** A pointer went down: on a key dot it selects that key (the playhead goes there) and takes it in hand. */
-  #begin(at) {
-    const editor = this.#editor;
-    const found2 = editor.cameraKeys.clip;
-    const { timeline: timeline2 } = editor.session;
-    if (!found2 || !timeline2 || this.#isThrough || !this.#eye) return;
-    const height = this.#picture.getBoundingClientRect().height || 1;
-    const keys4 = cameraKeysOf(timeline2, found2.clip, found2.camera);
-    const key = keyNear(viewOf(this.#eye), keys4, [2 * at.x, 2 * at.y], 2 * REACH_PX / height);
-    if (!key) return;
-    editor.view.change({ clip: found2.clip.id, keyframe: { name: found2.camera[0].name, at: key.at } });
-    editor.seek(found2.clip.start + key.at);
-    const gesture = editor.session.isEditable ? editor.session.begin() : null;
-    if (gesture) this.#held = { key, clip: found2.clip, camera: found2.camera, gesture, part: null, dx: 0, dy: 0 };
-  }
-  /** The key in hand follows the pointer in the picture's plane (Alt: its target). */
-  #dragKey(held, { dx, dy, alt }) {
-    held.part ??= alt ? "target" : "pos";
-    held.dx += dx;
-    held.dy += dy;
-    const view = viewOf(this.#eye ?? FIRST_EYE);
-    const by = inPicturePlane(view, held.key.camera[held.part], held.dx, held.dy);
-    const { key, camera, part } = held;
-    held.gesture.update((before) => withChangedClip(before, held.clip.id, (clip) => withKeyMoved(before, clip, { at: key.at, camera, part, by })));
-  }
-  #endKey() {
-    this.#held?.gesture.end();
-    if (this.#held) this.#editor.noteEdit(this.#held.clip.start + this.#held.key.at);
-    this.#held = null;
-  }
-  /** The eye moved (from the shot camera, if it looked through it). */
-  #steer(move2) {
-    const found2 = this.#editor.cameraKeys.clip;
-    const { timeline: timeline2 } = this.#editor.session;
-    const from2 = this.#isThrough && found2 && timeline2 ? cameraAt(timeline2, found2.clip, found2.camera, this.#at(found2.clip)) : this.#eye;
-    if (!from2) return;
-    this.#isThrough = false;
-    this.#eye = move2(from2);
-    this.#redraw();
-  }
-};
-function asView(camera) {
-  return { pos: [...camera.pos], target: [...camera.target], roll: camera.roll, fov: camera.fov };
-}
 
 // src/extensions/timeline/source-tape/source-tape-view.ts
 var PIXELS_PER_SECOND = 40;
@@ -13656,13 +13378,13 @@ function button2(label2, hint, act) {
 }
 
 // src/extensions/timeline/screen/values-panel.ts
-var KEPT6 = "cn-timeline-values";
+var KEPT5 = "cn-timeline-values";
 var USUAL = 280;
 var LOWEST2 = 90;
 var ValuesPanel = class {
   element;
   divider;
-  #height = heightFrom(kept(KEPT6));
+  #height = heightFrom(kept(KEPT5));
   constructor(...strips) {
     this.element = html2`<div class="timelines__values">${strips}</div>`;
     this.divider = divider({
@@ -13677,7 +13399,7 @@ var ValuesPanel = class {
   #set(height) {
     this.#height = height < LOWEST2 ? 0 : height;
     this.#show();
-    keep(KEPT6, String(this.#height && this.element.offsetHeight));
+    keep(KEPT5, String(this.#height && this.element.offsetHeight));
   }
   #show() {
     this.element.style.height = `${this.#height}px`;
@@ -13696,8 +13418,6 @@ var TimelinesScreen = class {
   #error = html2`<div class="timelines__error"></div>`;
   #songStrip;
   #strip;
-  /** The 3D view of a camera clip, beside its values. */
-  sceneView;
   #tape;
   #values;
   #tracks;
@@ -13718,11 +13438,9 @@ var TimelinesScreen = class {
     this.#list = new TimelineList(editor, window3);
     this.#toolbar = new Toolbar(editor, { by: (factor) => this.#tracks.zoom(factor), fitSelected: () => this.#tracks.fitSelected() });
     this.#songStrip = new SongStrip(editor);
-    this.sceneView = new SceneView(editor);
-    this.#strip = new ClipStrip(editor, controls, this.sceneView.toggle);
+    this.#strip = new ClipStrip(editor, controls);
     this.#tape = new SourceTapeView(editor);
-    const beside = html2`<div class="timelines__beside">${this.sceneView.element}${this.#strip.element}</div>`;
-    this.#values = new ValuesPanel(beside, this.#songStrip.element, this.#tape.element);
+    this.#values = new ValuesPanel(this.#strip.element, this.#songStrip.element, this.#tape.element);
     controls.onDidRegister(() => this.#strip.forget());
     this.element = html2`<div class="timelines">
       <div class="timelines__head">${this.#list.element}${this.#toolbar.element}</div>${this.#error}${this.#values.element}${this.#values.divider}${this.#tracks.element}${this.#upload.element}
@@ -13766,20 +13484,13 @@ var TimelinesScreen = class {
     const error = session.state?.error;
     this.#error.textContent = error ? `Its file cannot be read, so it cannot be changed here: ${error}` : "";
     if (isOpen) for (const part of [this.#strip, this.#songStrip, this.#tracks, this.#tape]) part.draw();
-    this.#drawSourceMode(isOpen);
-  }
-  /** (Source mode: the source tape over the tracks, as in Resolve; the clip's or song's values again in Timeline mode) */
-  #drawSourceMode(isOpen) {
-    const isSource = this.#editor.view.now.source !== null;
-    if (isOpen && isSource) for (const strip of [this.#strip, this.#songStrip]) strip.element.hidden = true;
-    this.sceneView.draw(isOpen && !isSource && !this.#editor.selectedSong);
+    if (isOpen && view.now.source) for (const strip of [this.#strip, this.#songStrip]) strip.element.hidden = true;
   }
   /** The time goes on between two states. */
   tick() {
     if (!this.#editor.session.state?.playing) return;
     this.#toolbar.syncTime();
     this.#tracks.movePlayhead();
-    if (this.sceneView.isShown) this.sceneView.draw(true);
   }
 };
 
@@ -13824,7 +13535,6 @@ var timeline = {
     });
     const strip = new StripTransport(editor);
     const edited = new EditedTimeline(editor);
-    subscriptions.push(screen.sceneView);
     const draw = () => {
       const isShown = window3.screen === SCREEN3;
       if (isShown) screen.draw();
@@ -13869,11 +13579,6 @@ function keys2({ window: window3, actions }, editor, screen) {
     ["cameraKeyBefore", [{ key: "[" }], () => editor.cameraKeys.go(-1)],
     ["nextCameraKey", [{ key: "]" }], () => editor.cameraKeys.go(1)]
   ];
-  const in3d = () => when() && screen.sceneView.isShown;
-  const view3d = [
-    ["frame3d", "f", () => screen.sceneView.frame()],
-    ["shotCamera3d", "0", () => screen.sceneView.lookThrough()]
-  ];
   const length = [{ key: ",", by: -1 }, { key: ".", by: 1 }].map(({ key, by }) => actions.registerKey({ key, action: "timeline.transitionLength", args: [by], when }));
   return [
     ...all.flatMap(([name, bindings, act]) => {
@@ -13882,8 +13587,7 @@ function keys2({ window: window3, actions }, editor, screen) {
     }),
     // (by steps: quarter beats when snapping, else frames; the Speed Editor's jog gives several at once)
     actions.register("timeline.transitionLength", (by) => editor.transitions.changeLength(by)),
-    ...length,
-    ...view3d.flatMap(([name, key, act]) => [actions.register(`timeline.${name}`, act), actions.registerKey({ key, action: `timeline.${name}`, when: in3d, repeats: false })])
+    ...length
   ];
 }
 function everyFrame(run) {
@@ -14209,11 +13913,11 @@ function pointControl(param, target, extras) {
 function padOf(size) {
   const horizontal = html2`<i class="pad__line pad__line--horizontal"></i>`;
   const vertical = html2`<i class="pad__line pad__line--vertical"></i>`;
-  const dot3 = html2`<i class="pad__dot"></i>`;
-  const pad2 = html2`<div class="pad" style=${{ aspectRatio: `${size[0]} / ${size[1]}` }}>${horizontal}${vertical}${dot3}</div>`;
+  const dot2 = html2`<i class="pad__dot"></i>`;
+  const pad2 = html2`<div class="pad" style=${{ aspectRatio: `${size[0]} / ${size[1]}` }}>${horizontal}${vertical}${dot2}</div>`;
   const show2 = (x, y) => {
-    dot3.style.left = vertical.style.left = `${x * 100}%`;
-    dot3.style.top = horizontal.style.top = `${(1 - y) * 100}%`;
+    dot2.style.left = vertical.style.left = `${x * 100}%`;
+    dot2.style.top = horizontal.style.top = `${(1 - y) * 100}%`;
   };
   return { pad: pad2, show: show2 };
 }
@@ -14223,6 +13927,52 @@ function rangeOf2(param, size) {
   const defaults = Array.isArray(param.default) ? param.default : [];
   const inPixels = defaults.some((value) => Math.abs(Number(value)) > 1);
   return { min: [0, 0], max: inPixels ? [size[0], size[1]] : [1, 1] };
+}
+
+// src/hosts/camera-gestures/camera-gestures.ts
+var WHEEL_PX = 100;
+function cameraGestures(surface, hand) {
+  const pointers = /* @__PURE__ */ new Map();
+  const listening = new AbortController();
+  const { signal } = listening;
+  const size = () => surface.getBoundingClientRect().height || 1;
+  const middle = () => {
+    const all = [...pointers.values()];
+    const x = all.reduce((sum, p) => sum + p.x, 0) / all.length;
+    const y = all.reduce((sum, p) => sum + p.y, 0) / all.length;
+    const spread = all.length > 1 ? Math.hypot(all[0].x - all[1].x, all[0].y - all[1].y) : 0;
+    return { x, y, spread };
+  };
+  surface.addEventListener("pointerdown", (event) => {
+    if (!pointers.size) hand.begin();
+    surface.setPointerCapture(event.pointerId);
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    event.preventDefault();
+  }, { signal });
+  surface.addEventListener("pointermove", (event) => {
+    const was = pointers.get(event.pointerId);
+    if (!was) return;
+    const before = middle();
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    const after = middle();
+    const h = size();
+    if (pointers.size === 1) hand.drag({ dx: (event.clientX - was.x) / h, dy: -(event.clientY - was.y) / h, shift: event.shiftKey, alt: event.altKey });
+    else hand.twoFingers({ dx: (after.x - before.x) / h, dy: -(after.y - before.y) / h, spread: before.spread > 0 ? after.spread / before.spread : 1 });
+  }, { signal });
+  const up = (event) => {
+    if (!pointers.delete(event.pointerId)) return;
+    if (!pointers.size) hand.end();
+  };
+  surface.addEventListener("pointerup", up, { signal });
+  surface.addEventListener("pointercancel", up, { signal });
+  surface.addEventListener("wheel", (event) => {
+    event.preventDefault();
+    hand.begin();
+    hand.wheel(event.deltaY / WHEEL_PX * (event.ctrlKey ? 4 : 1));
+    hand.end();
+  }, { signal, passive: false });
+  surface.style.touchAction = "none";
+  return new Disposable(() => listening.abort());
 }
 
 // src/hosts/controls/camera-pad.ts

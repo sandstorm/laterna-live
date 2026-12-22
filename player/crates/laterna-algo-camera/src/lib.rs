@@ -1,7 +1,7 @@
 //! The laterna camera v1: how a scene with a 3D camera names it, and how it looks. A scene "has a camera" when its controls
 //! include the eight values in `NAMES` (`CameraNames`: a cables patch names a shader's uniforms after their op, e.g.
-//! `shader/camPosX`); its shader computes the ray of a pixel exactly as `View::ray` does, so that what is
-//! drawn over its picture (`View::project`) lands where the scene's own things are.
+//! `shader/camPosX`); its shader computes the ray of a pixel exactly as `View::ray` does, and
+//! `View::project` is the way back: where a point is in its picture.
 //!
 //! Space: y is up, the subject stands round the origin, about 2 units tall. A pixel's `uv`: -1..1 from the bottom to the
 //! top of the picture, x on the same scale (-aspect..aspect).

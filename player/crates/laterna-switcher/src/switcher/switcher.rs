@@ -94,7 +94,6 @@ impl Switcher {
         let timelines = Timelines::new(ports.timelines.clone(), show.timelines.clone());
         let music = MusicPlayer::new(show.state.clone(), show.songs.clone(), show.music.clone());
         let song_finder = SongFinder::start(ports.timelines.clone(), show.songs.clone(), LOOK_AGAIN);
-        let scene_view = crate::scene_view::SceneView::new(ports.gl, show.sources.track_parts());
         let mut desk = Desk {
             song_finder,
             show_mes: ports.config.as_ref().and_then(|config| config.mes()),
@@ -105,7 +104,6 @@ impl Switcher {
             show,
             inbox,
             multiview,
-            scene_view,
             mes: started.slots,
             routing,
             routing_revision: Default::default(),

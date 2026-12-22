@@ -2,8 +2,8 @@ import { Disposable } from "../../core/disposable/disposable.ts";
 
 /** What a hand does on a surface that moves a camera, in parts of the surface's height (dx right, dy up). */
 export interface CameraHand {
-  /** A pointer went down (the first of a gesture), `at` from the surface's middle (parts of its height, y up). */
-  begin(at: { x: number; y: number }): void;
+  /** A pointer went down (the first of a gesture). */
+  begin(): void;
   /** One finger or the mouse moved. `shift`: Shift held (pan), `alt`: Alt held. */
   drag(move: { dx: number; dy: number; shift: boolean; alt: boolean }): void;
   /** Two fingers moved: their middle by dx, dy, and spread apart by `spread` (2: twice as far apart). */
@@ -30,13 +30,8 @@ export function cameraGestures(surface: HTMLElement, hand: CameraHand): Disposab
     const spread = all.length > 1 ? Math.hypot(all[0].x - all[1].x, all[0].y - all[1].y) : 0;
     return { x, y, spread };
   };
-  const from = (event: MouseEvent) => {
-    const box = surface.getBoundingClientRect();
-    const h = box.height || 1;
-    return { x: (event.clientX - box.left - box.width / 2) / h, y: -(event.clientY - box.top - box.height / 2) / h };
-  };
   surface.addEventListener("pointerdown", (event) => {
-    if (!pointers.size) hand.begin(from(event));
+    if (!pointers.size) hand.begin();
     surface.setPointerCapture(event.pointerId);
     pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
     event.preventDefault();
@@ -59,7 +54,7 @@ export function cameraGestures(surface: HTMLElement, hand: CameraHand): Disposab
   surface.addEventListener("pointercancel", up, { signal });
   surface.addEventListener("wheel", (event) => {
     event.preventDefault();
-    hand.begin(from(event));
+    hand.begin();
     // (a trackpad's pinch comes as a wheel with Ctrl, in finer steps)
     hand.wheel((event.deltaY / WHEEL_PX) * (event.ctrlKey ? 4 : 1));
     hand.end();

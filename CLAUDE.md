@@ -159,7 +159,7 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
     its own thread: `SourceThread`, `renderer`, `frame_ring`, `registry`; `track`: a timeline's track as a `Source`, each clip a `SourceThread` of its own that live values do not reach), `me/` (one thread per ME: `frame_loop`,
     pacing, program, transition, loading, act, `dsks` + `dsk_state`, `timeline_keys` (a timeline on program takes the DSKs it has tracks for), feeds, compose, `multiview_tiles` (the program and
     preview tiles the multiview reads), `present`, health (with `LastSecond`), drop_cause, warnings, automix (`Automixer`: when) + `me_automix` (`MeAutomix`: on,
-    off, the backgrounds it had last)), `multiview/` (the multiview's own thread, which sends to outputs as an ME does), `scene_view/` (the Timelines 3D view: a clip's scene from an editor camera on a thread of its own, the path and the shot camera drawn on, as JPEG for the page), `outputs/` (`Outputs`: what a thread sends out,
+    off, the backgrounds it had last)), `multiview/` (the multiview's own thread, which sends to outputs as an ME does), `outputs/` (`Outputs`: what a thread sends out,
     with its `windows` and their `surface`s; `presenter`: a presenting thread as the switcher reaches it; `present`, `reroute`: a new routing, `retry` + `reopen`:
     failed outputs again, `routing`), `render/` (`mixer/`, `multiview`: the
     multiview picture from the frame rings and the snapshot, gpu_timer, `identify/` (`picture`)), `timing`, `testing/`

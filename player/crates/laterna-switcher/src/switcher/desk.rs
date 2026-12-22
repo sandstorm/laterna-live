@@ -47,8 +47,6 @@ pub(super) struct Desk {
     /// The multiview's thread, or why it did not start. Field order = drop order: it reads the MEs' frames, so it ends
     /// before them, and they before the clock they may wait for.
     pub(super) multiview: Result<MultiviewHandle, String>,
-    /// The 3D view of a clip, apart from the MEs (it ends before them).
-    pub(super) scene_view: crate::scene_view::SceneView,
     /// The MEs, in the show's order.
     pub(super) mes: Vec<MeSlot>,
     /// The show clock: its frame rate, who advances it.

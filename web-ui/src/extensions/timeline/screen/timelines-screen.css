@@ -37,17 +37,6 @@
   background: var(--panel);
 }
 
-/* the 3D view beside the clip's values */
-.timelines__beside {
-  flex: 1 1 0;
-  min-height: 0;
-  display: flex;
-}
-
-.timelines__beside > .clip-strip {
-  min-width: 0;
-}
-
 .timelines__error {
   flex: none;
   color: #ff6a60;

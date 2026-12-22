@@ -67,8 +67,6 @@ pub struct Snapshot {
     pub speed_editor: crate::api::speed_editor::SpeedEditorView,
     /// the render started from Setup, as it last said (None: there was none)
     pub render_job: Option<Arc<RenderJobView>>,
-    /// the 3D view's newest picture (None: none is shown)
-    pub scene_view: Option<Arc<crate::api::scene_view::ScenePicture>>,
     /// the latest answer to each kind of request
     pub answers: Answers,
 }

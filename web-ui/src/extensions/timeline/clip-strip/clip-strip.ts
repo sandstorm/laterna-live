@@ -25,13 +25,9 @@ export class ClipStrip {
   #values: { control: Control; nav: { sync(): void } }[] = [];
   #presets: HTMLButtonElement[] = [];
 
-  readonly #extra: HTMLElement | null;
-
-  /** `extra`: in the head, beside the presets (the 3D view's button). */
-  constructor(editor: Editor, controls: Controls, extra: HTMLElement | null = null) {
+  constructor(editor: Editor, controls: Controls) {
     this.#editor = editor;
     this.#controls = controls;
-    this.#extra = extra;
   }
 
   draw(): void {
@@ -76,7 +72,7 @@ export class ClipStrip {
     this.element.replaceChildren(
       html`<div class="clip-strip__head">
         <div class="clip-strip__title">${nameOf(show.state, scene.id)}<span class="clip-strip__kind">clip on ${targetName(target)}</span></div>
-        <div class="clip-strip__presets">${this.#extra}${this.#presets}</div>
+        <div class="clip-strip__presets">${this.#presets}</div>
       </div>`,
       html`<div class="controls clip-strip__values">${this.#values.map(({ control }) => control.element)}</div>`,
       ...(params.length ? [] : [html`<p class="clip-strip__note">${whyEmpty(scene)}</p>`]),

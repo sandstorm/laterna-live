@@ -1,5 +1,11 @@
 # Camera paths (2026-12-22)
 
+**2026-12-22, later: the 3D view was removed at the owner's request** ("komisch, entfernen"). Gone: `laterna-switcher`
+`scene_view/` and `render/lines.rs`, `Snapshot::scene_view`, `GET /api/scene-view`, `ShowCommand::ViewScene`, the JPEG
+encoding (`jpeg-encoder`), the page's 3D toggle and `extensions/timeline/scene-view/`. Kept: the camera standard v1 and
+`CameraNames`, the camera pad (orbit and fly), Key camera / Unkey / [ ], the smooth spline. The section "The 3D view" below
+describes what was there.
+
 The camera of a 3D scene flies along a path during a timeline clip, keyed and seen as in Blender.
 
 ## The standard: laterna camera v1

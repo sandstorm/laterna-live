@@ -124,7 +124,7 @@ impl SourceThread {
 
     /// Waits until it is done with the frame it was asked for last, or `until`; whether it is. One that loads, is held, failed or is
     /// stuck has none to wait for.
-    pub(crate) fn wait_for_frame(&self, until: Instant) -> bool {
+    pub(super) fn wait_for_frame(&self, until: Instant) -> bool {
         let mut state = self.state();
         loop {
             let stuck = state.busy.is_some_and(|since| since.elapsed() > STUCK);

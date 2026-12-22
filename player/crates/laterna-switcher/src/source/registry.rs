@@ -73,11 +73,6 @@ impl SourceRegistry {
         let _ = self.tracks.set(parts);
     }
 
-    /// What a timeline's clips take of the show (None before `play_timelines`).
-    pub fn track_parts(&self) -> Option<TrackParts> {
-        self.tracks.get().cloned()
-    }
-
     /// What loads `request`'s scene: a timeline's track, else the loader.
     fn loader_for(&self, request: &SourceRequest) -> Arc<dyn SourceLoader> {
         match self.tracks.get().filter(|_| self.is_timeline(request.scene)) {
