@@ -9,5 +9,6 @@ import { LOOKS as glass } from "./glass.ts";
 import { LOOKS as lightLines } from "./light-lines.ts";
 import { LOOKS as tiles } from "./tiles.ts";
 import { LOOKS as soundRing } from "./sound-ring.ts";
+import { LOOKS as wireframeN } from "./wireframe-n.ts";
 
-export const LOOKS: Look[] = [...ripple, ...halftoneGlow, ...lightTorus, ...lightLetters, ...glass, ...lightLines, ...tiles, ...soundRing];
+export const LOOKS: Look[] = [...ripple, ...halftoneGlow, ...lightTorus, ...lightLetters, ...glass, ...lightLines, ...tiles, ...soundRing, ...wireframeN];

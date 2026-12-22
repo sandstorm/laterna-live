@@ -1,0 +1,371 @@
+// 16y Wireframe N: the Neos N as an impossible figure. Its three strokes are separate solids at different depths, placed
+// so that from one point of view they line up into the logo; the camera drifts through that point and away again.
+// Drawn as glowing wireframes, with bokeh around them and short digital glitches. One CustomShader_v2.
+import { AUDIO_HEAD, LOOK_GLSL, NEOS, vec3, type Look } from "./look.ts";
+
+// The N's outline, measured on shows/showcase/keys-logos/26-key-logo-neoscon/neoscon.png in pixels (y down; the N is
+// 223 x 250 there). Three strokes: A the left stem, cut at its top along the diagonal; B the diagonal with its pointed
+// top and the foot; C the right stem. A and B touch in the logo only along that cut.
+const STROKES: [string, number[][]][] = [
+  ["A", [[0, 43], [41, 101], [41, 219], [0, 249]]],
+  ["B", [[18, 0], [177, 225], [223, 226], [191, 250], [145, 250], [0, 42], [0, 14]]],
+  ["C", [[177, 1], [177, 150], [137, 94], [137, 30]]],
+];
+// the scene's units (laterna camera v1): height 2, centred on the origin, y up
+const logoPoint = ([x, y]: number[]) => `vec2(${((x - 111.5) / 125).toFixed(4)}, ${((125 - y) / 125).toFixed(4)})`;
+const POINTS = STROKES.flatMap(([, pts]) => pts);
+
+// The camera every 3D look shares, so a timeline can fly it along a path (copy this block as it is into another look).
+export const CAMERA = `
+// --- laterna camera v1 ---
+// y is up; the subject sits round the origin, about 2 units tall. camPos: where the camera is; camTarget: the point it
+// looks at; camRoll: degrees, turns the picture; camFov: the vertical field of view in degrees.
+UNI float camPosX;    // range -20 20
+UNI float camPosY;    // range -20 20
+UNI float camPosZ;    // range -20 20
+UNI float camTargetX; // range -10 10
+UNI float camTargetY; // range -10 10
+UNI float camTargetZ; // range -10 10
+UNI float camRoll;    // range -180 180
+UNI float camFov;     // range 10 100
+
+vec3 camPos, camFwd, camRight, camUp;
+float camTan;   // tan(fov / 2)
+
+void cameraSet(vec3 pos, vec3 target, float rollDeg, float fovDeg)
+{
+    camPos = pos;
+    camFwd = normalize(target - pos);
+    vec3 worldUp = abs(camFwd.y) > 0.999 ? vec3(0.0, 0.0, -sign(camFwd.y)) : vec3(0.0, 1.0, 0.0);   // straight up or down
+    vec3 r0 = normalize(cross(camFwd, worldUp));
+    vec3 u0 = cross(r0, camFwd);
+    float roll = radians(rollDeg);
+    camRight = r0 * cos(roll) + u0 * sin(roll);
+    camUp = u0 * cos(roll) - r0 * sin(roll);
+    camTan = tan(radians(fovDeg) * 0.5);
+}
+
+// the ray through uv: -1..1 from bottom to top, x the same scale (-aspect..aspect)
+vec3 cameraRay(vec2 uv)
+{
+    return normalize(camFwd + uv.x * camRight * camTan + uv.y * camUp * camTan);
+}
+
+// a point in the scene on the screen: xy its uv (as cameraRay takes it), z its depth along camFwd
+vec3 cameraProject(vec3 w)
+{
+    vec3 v = w - camPos;
+    float z = dot(v, camFwd);
+    return vec3(vec2(dot(v, camRight), dot(v, camUp)) / (z * camTan), z);
+}
+// --- end camera ---
+`;
+
+const FRAG = AUDIO_HEAD + `UNI float loudTime; // hidden: the level summed over time (seconds x level): grows only while there is sound
+UNI float speed;  // range 0 2
+UNI float wander; // range 0 1
+UNI float split;  // range 0 1.5
+UNI float depth;  // range 0.1 1.2
+UNI float glow;   // range 0 2
+UNI float react;  // range 0 2
+UNI float grid;   // range 0 1
+UNI float bokeh;  // range 0 1.5
+UNI float glitch; // range 0 1
+UNI vec3 colA;   // the lines
+UNI vec3 colB;   // the room's light, the ghost
+UNI vec3 colC;   // the accent: pulses, bokeh
+UNI vec3 colBg;
+` + LOOK_GLSL + CAMERA + `
+// ---------------------------------------------------------------------------------------------------------------
+// The impossible figure. The logo lies flat in the plane z = 0 (height 2, centred); the magic viewpoint is the point
+// MAGIC in front of it (the camera's default: camPos 0 0 7, camTarget 0 0 0, camFov 27). Each stroke gets a plane of its own at another depth and tilt, and its outline is the
+// logo's outline carried along the lines of sight from the magic viewpoint onto that plane: from there it covers the
+// logo's stroke exactly, from anywhere else it shows where it really is. Each outline is then extruded backwards
+// (by depth, along its plane's normal) into a prism: those are the solids, drawn as their edges.
+// ---------------------------------------------------------------------------------------------------------------
+#define MAGIC vec3(0.0, 0.0, 7.0)
+#define FLOOR -1.56
+#define NPOINTS ${POINTS.length}
+
+const vec2 LOGO[NPOINTS] = vec2[NPOINTS](${POINTS.map(logoPoint).join(", ")});
+// each stroke's first point and number of points in LOGO
+const int FIRST[3] = int[3](0, 4, 11);
+const int COUNT[3] = int[3](4, 7, 4);
+
+vec3 front[NPOINTS];   // the outlines on their planes
+vec3 back[NPOINTS];    // the same, extruded backwards
+vec3 normals[3];       // each stroke's plane normal (towards the viewer)
+
+// The drift: the camera's position turned round its target, by yaw (round the vertical) and pitch (up). 0, 0: unchanged.
+vec3 orbit(vec3 pos, vec3 target, float yaw, float pitch)
+{
+    vec3 v = pos - target;
+    v = vec3(cos(yaw) * v.x + sin(yaw) * v.z, v.y, -sin(yaw) * v.x + cos(yaw) * v.z);
+    vec3 axis = cross(v, vec3(0.0, 1.0, 0.0));
+    if (dot(axis, axis) > 1e-8)
+    {
+        axis = normalize(axis);   // Rodrigues: v turned round axis by pitch
+        v = v * cos(pitch) + cross(axis, v) * sin(pitch) + axis * dot(axis, v) * (1.0 - cos(pitch));
+    }
+    return target + v;
+}
+
+// The strokes' planes. sep moves them apart in depth (and tilts them): 0 = all in the logo's plane, a flat N.
+void buildStrokes(float sep, float thick)
+{
+    vec3 eye = MAGIC;
+    // A: the left stem, far behind, turned a little; B: the diagonal, near at its top, far at its foot; C: the right stem, near
+    vec3 q[3];
+    q[0] = vec3(0.0, 0.0, -1.0 * sep);  normals[0] = normalize(vec3(0.18 * sep, 0.05 * sep, 1.0));
+    q[1] = vec3(0.0, 0.0, 0.1 * sep);   normals[1] = normalize(vec3(0.3 * sep, -0.55 * sep, 1.0));
+    q[2] = vec3(0.0, 0.0, 1.1 * sep);   normals[2] = normalize(vec3(-0.25 * sep, 0.12 * sep, 1.0));
+    for (int k = 0; k < 3; k++)
+    {
+        for (int i = FIRST[k]; i < FIRST[k] + COUNT[k]; i++)
+        {
+            vec3 sight = vec3(LOGO[i], 0.0) - eye;
+            float t = dot(q[k] - eye, normals[k]) / dot(sight, normals[k]);
+            front[i] = eye + t * sight;
+            back[i] = front[i] - normals[k] * thick;
+        }
+    }
+}
+
+// Where the ray first enters a convex prism (points idx of front / back): x = t, yzw = the face's normal; t = 1e9 if it misses.
+// Every face is a half-space (outward normal m, a point on it); the ray is inside all of them between tIn and tOut.
+vec4 prismHit(vec3 ro, vec3 rd, int idx[6], int cnt, vec3 n)
+{
+    float tIn = 0.0, tOut = 1e9;
+    vec3 nIn = n;
+    vec3 centre = vec3(0.0);
+    for (int i = 0; i < 6; i++) { if (i >= cnt) break; centre += (front[idx[i]] + back[idx[i]]) * 0.5; }
+    centre /= float(cnt);
+    for (int f = 0; f < 8; f++)
+    {
+        if (f >= cnt + 2) break;
+        vec3 m, p0;
+        if (f == 0) { m = n; p0 = front[idx[0]]; }
+        else if (f == 1) { m = -n; p0 = back[idx[0]]; }
+        else
+        {
+            int i = idx[f - 2], j = idx[(f - 1) % cnt];
+            m = normalize(cross(front[j] - front[i], n));
+            p0 = front[i];
+            if (dot(centre - p0, m) > 0.0) m = -m;
+        }
+        float den = dot(rd, m), num = dot(p0 - ro, m);
+        if (abs(den) < 1e-6) { if (num < 0.0) return vec4(1e9, n); continue; }
+        float t = num / den;
+        if (den < 0.0) { if (t > tIn) { tIn = t; nIn = m; } }
+        else tOut = min(tOut, t);
+    }
+    return tIn < tOut ? vec4(tIn, nIn) : vec4(1e9, n);
+}
+
+// The nearest solid along the ray (the diagonal B is not convex: two prisms, its long band and the foot).
+vec4 solidsHit(vec3 ro, vec3 rd)
+{
+    vec4 h = prismHit(ro, rd, int[6](0, 1, 2, 3, 0, 0), 4, normals[0]);
+    vec4 b = prismHit(ro, rd, int[6](4, 5, 7, 8, 9, 10), 6, normals[1]);  if (b.x < h.x) h = b;
+    b = prismHit(ro, rd, int[6](5, 6, 7, 0, 0, 0), 3, normals[1]);        if (b.x < h.x) h = b;
+    b = prismHit(ro, rd, int[6](11, 12, 13, 14, 0, 0), 4, normals[2]);    if (b.x < h.x) h = b;
+    return h;
+}
+
+// a point on the screen as p (y -0.5..0.5, half of uv) and its depth along the view
+vec3 project(vec3 w)
+{
+    vec3 s = cameraProject(w);
+    return vec3(s.xy * 0.5, s.z);
+}
+
+// One edge's light at p: a thin core and a soft halo, the hidden part dimmer, a beat's pulse running along it.
+// zHit: depth of the nearest solid at p; pulse < 0: none.
+vec3 edgeLight(vec2 p, vec3 a, vec3 b, float zHit, float px, float pulse, float bright, vec3 col)
+{
+    vec3 sa = project(a), sb = project(b);
+    vec2 ab = sb.xy - sa.xy;
+    float h = clamp(dot(p - sa.xy, ab) / max(dot(ab, ab), 1e-8), 0.0, 1.0);
+    float d = length(p - sa.xy - ab * h);
+    if (d > px * 40.0) return vec3(0.0);
+    float s = h * sa.z / max((1.0 - h) * sb.z + h * sa.z, 1e-5);   // the same point along the edge in 3D (perspective)
+    float z = mix(sa.z, sb.z, s);
+    float hidden = smoothstep(0.03, 0.12, z - zHit);
+    float core = exp(-pow(d / (px * 0.85), 2.0));
+    float halo = exp(-d / (px * 7.0)) * 0.16 * glow;
+    float fog = exp(-max(z - 5.8, 0.0) * 0.17);              // far edges fade into the haze
+    float run = exp(-pow((s - pulse) * 7.0, 2.0)) * step(0.0, pulse);  // the beat's pulse at pulse (0..1) along the edge
+    vec3 c = mix(col, colC, run * 0.8) * (1.5 * core + halo) * (bright + run * 1.5);
+    c += vec3(0.5) * core * core * bright;                         // a white-hot middle
+    return c * fog * mix(1.0, 0.16, hidden);
+}
+
+// The faint grid on the floor (y = FLOOR) under the strokes, by the ray from the camera. No branch: fwidth stays valid.
+float floorGrid(vec3 rd)
+{
+    float t = (FLOOR - camPos.y) / min(rd.y, -1e-3);
+    vec2 g2 = (camPos + rd * max(t, 0.0)).xz * 1.5;
+    vec2 g = abs(fract(g2 + 0.5) - 0.5) / (fwidth(g2) + 1e-4);
+    float line = 1.0 - clamp(min(g.x, g.y), 0.0, 1.0);
+    return line * step(rd.y, -1e-3) * exp(-max(t - 3.0, 0.0) * 0.22) * smoothstep(18.0, 6.0, t);
+}
+
+// Bokeh: soft out-of-focus discs drifting on layers. Layer far (0) small and sharp-ish, near (1) big and blurry;
+// each layer shifts with the camera by its depth (parallax). One disc per cell at most.
+vec3 bokehLayer(vec2 p, float layer, float seed)
+{
+    float cell = mix(0.16, 0.5, layer);
+    vec2 drift = vec2(time * 0.012 * (1.0 + layer), sin(time * 0.05 + seed) * 0.03);
+    vec2 par = -camPos.xy * mix(0.015, 0.11, layer);
+    vec2 q = (p + drift + par) / cell + seed * 17.0;
+    vec2 id = floor(q), f = fract(q) - 0.5;
+    float hv = hash(id + seed);
+    if (hv < mix(0.45, 0.8, layer)) return vec3(0.0);                // only some cells have a disc
+    float r = mix(0.12, 0.38, hash(id + 3.1)) ;
+    vec2 c = (vec2(hash(id + 1.7), hash(id + 9.2)) - 0.5) * (1.0 - 2.0 * r);
+    float d = length(f - c) / r;
+    float blur = mix(0.12, 0.45, layer);
+    float disc = smoothstep(1.0, 1.0 - blur, d);
+    disc *= 0.65 + 0.35 * smoothstep(0.5, 0.95, d);                    // a brighter rim, as a lens draws it
+    float pick = hash(id + 5.5);
+    vec3 col = pick < 0.5 ? colA : pick < 0.75 ? colC : colB * 2.5;
+    float tw = 0.6 + 0.4 * sin(time * (0.3 + hash(id + 2.2)) + hv * 20.0);
+    return col * disc * tw * mix(0.1, 0.07, layer);
+}
+
+// The whole picture at p (before the finish). lv: the level, beatK: the beat as it shows (0..1)
+vec3 scene(vec2 p, float px, float lv, float beatK, float lockK)
+{
+    vec3 rd = cameraRay(p * 2.0);
+    // the room: navy to royal blue, brighter round the figure, a slow haze
+    float r = length(p * vec2(0.8, 1.0));
+    vec3 col = mix(colBg, colB * 0.35, exp(-r * r * 3.0));
+    col += colB * 0.06 * fbm(p * 2.5 + vec2(time * 0.03, -time * 0.02));
+    col += colA * 0.16 * grid * floorGrid(rd);
+    if (bokeh > 0.0)
+    {
+        col += bokeh * (bokehLayer(p, 0.0, 1.0) + bokehLayer(p, 0.35, 2.0));
+    }
+
+    // the ghost: the same N three times as big, far behind, only its front outlines, dim and soft (no hidden lines)
+    vec3 lines = vec3(0.0);
+    for (int k = 0; k < 3; k++)
+    {
+        for (int i = 0; i < 7; i++)
+        {
+            if (i >= COUNT[k]) break;
+            int a = FIRST[k] + i, b = FIRST[k] + (i + 1) % COUNT[k];
+            vec3 off = vec3(0.0, 0.5, -8.0);
+            lines += edgeLight(p, front[a] * 3.0 + off, front[b] * 3.0 + off, 1e9, px * 2.5, -1.0, 0.22, colB * 1.6 + colA * 0.2);
+        }
+    }
+
+    vec4 hit = solidsHit(camPos, rd);
+    float zHit = hit.x * dot(rd, camFwd);
+    if (hit.x < 1e8)   // the solids: faint glass, brighter where a face turns away (rim)
+    {
+        float facing = abs(dot(rd, hit.yzw));
+        col += colA * (0.035 + 0.1 * pow(1.0 - facing, 3.0)) * (1.0 + lockK);
+    }
+    float bright = (0.7 + 0.25 * lv * react) * (1.0 + 0.35 * lockK) + beatK * 0.6;
+    float pulse = beatK > 0.0 ? 1.0 - beat : -1.0;
+    for (int k = 0; k < 3; k++)
+    {
+        for (int i = 0; i < 7; i++)
+        {
+            if (i >= COUNT[k]) break;
+            int a = FIRST[k] + i, b = FIRST[k] + (i + 1) % COUNT[k];
+            lines += edgeLight(p, front[a], front[b], zHit, px, pulse, bright, colA);
+            lines += edgeLight(p, back[a], back[b], zHit, px, pulse, bright * 0.8, colA);
+            lines += edgeLight(p, front[a], back[a], zHit, px, pulse, bright * 0.9, mix(colA, colC, 0.3));
+        }
+    }
+    col += lines;
+    if (bokeh > 0.0) col += bokeh * bokehLayer(p, 1.0, 3.0);     // the near layer, in front of the figure
+    return col;
+}
+
+void main()
+{
+    vec2 tc = vec2(texCoord.x, 1.0 - texCoord.y);
+    vec2 p = (tc - 0.5) * vec2(aspect, 1.0);
+    float px = fwidth(p.y);
+    float lv = clamp(level, 0.0, 1.5);
+
+    // The camera: the standard one (camPos, camTarget, camRoll, camFov) and the drift on top of it, turning it round its
+    // target: u runs on (faster while loud); at every multiple of pi the drift is 0. sin^3 lingers near 0, so from the
+    // magic viewpoint the figure holds the logo for a moment before it turns away. wander 0: the standard camera as it is.
+    float u = speed * 0.22 * (time + react * 0.8 * loudTime) - 0.5;
+    float su = sin(u);
+    float yaw = wander * 0.75 * su * su * su;
+    float pitch = wander * 0.3 * su * su;
+    vec3 pos = vec3(camPosX, camPosY, camPosZ), target = vec3(camTargetX, camTargetY, camTargetZ);
+    cameraSet(orbit(pos, target, yaw, pitch), target, camRoll, camFov);
+    // the lock: how close the camera is to the magic viewpoint (from there the strokes form the logo, wherever it looks)
+    vec3 off = camPos - MAGIC;
+    float lockK = exp(-dot(off, off) / 0.1);
+    float nearPi = abs(u - 3.14159 * floor(u / 3.14159 + 0.5));      // how far u is from the drift's 0
+    float atMagic = step(dot(pos - MAGIC, pos - MAGIC), 0.1);        // the standard camera sits at the magic viewpoint
+
+    // glitches: rare without sound, on every third beat or so with it, and once as the figure locks. Each lasts 4 frames
+    // at most. A beat is known by its start (beat falls from 1 to 0 in 0.5 s), so all its frames draw the same lot.
+    float slot = floor(time * 12.5);
+    float g = step(0.985 - 0.02 * lv * react, hash1(slot));
+    float beatId = floor((time - (1.0 - beat) * 0.5) * 10.0);
+    g = max(g, step(0.88, beat) * step(hash1(beatId + 7.0), 0.35 * react));
+    g = max(g, step(nearPi, 0.012 * speed) * step(0.01, wander) * atMagic);
+    g *= glitch;
+    // the depth breathes; with wander 0 that and the bokeh's parallax are all that moves
+    float sep = split * (1.0 + 0.18 * sin(time * 0.37) + 0.15 * clamp(energy, 0.0, 1.0) * react);
+    buildStrokes(sep, depth);
+
+    float beatK = clamp(beat * react, 0.0, 1.0);
+    vec3 col;
+    if (g > 0.0)
+    {
+        // horizontal slices shifted, the colours split
+        float band = floor(p.y * 22.0 + hash1(slot) * 5.0);
+        float sh = step(0.72, hash(vec2(band, slot))) * (hash(vec2(slot, band)) - 0.5) * 0.07 * g;
+        vec2 q = p + vec2(sh + (hash1(slot + 3.0) - 0.5) * 0.01 * g, 0.0);   // the slices, and the whole picture jitters
+        vec2 split2 = vec2(0.006 * g, 0.0);
+        col = vec3(scene(q + split2, px, lv, beatK, lockK).r, scene(q, px, lv, beatK, lockK).g, scene(q - split2, px, lv, beatK, lockK).b);
+        col *= 1.0 - 0.22 * g * step(0.5, fract(tc.y * 160.0 + slot * 0.37));   // scanlines
+    }
+    else
+    {
+        col = scene(p, px, lv, beatK, lockK);
+    }
+    col = col / (1.0 + col * 0.3);                                  // soft shoulder: crossings don't clip hard
+    outColor = vec4(finish(col, p, 0.55), 1.0);
+}`;
+
+export const LOOKS: Look[] = [{
+  name: "16y-wireframe-n",
+  title: "16y · Wireframe N",
+  intro: `The Neos N as an impossible figure, after the Penrose-triangle sculptures.
+    Its three strokes are glowing wireframe solids at different depths. From one point of view they line up into the logo;
+    the camera drifts through that point, holds the logo for a moment, then turns away and shows the separate pieces.
+    Bokeh drifts in the neos colours around it; short glitches on hits. Loud = a faster drift and brighter lines.`,
+  frag: FRAG,
+  values: {
+    speed: 1, wander: 1, split: 1, depth: 0.44, glow: 1, react: 1, grid: 0.6, bokeh: 0.8, glitch: 0.6,
+    ...vec3("colA", NEOS.cyan), ...vec3("colB", NEOS.blue), ...vec3("colC", NEOS.yellow),
+    ...vec3("colBg", NEOS.navy.map((c) => c * 0.3)),
+    camPosX: 0, camPosY: 0, camPosZ: 7, camTargetX: 0, camTargetY: 0, camTargetZ: 0, camRoll: 0, camFov: 27,
+  },
+  notes: {
+    audio: `The level makes the drift faster (loudTime: the level summed over time, so it never jumps back) and the lines brighter;
+      energy pushes the strokes further apart. A beat flashes the edges and sends a yellow pulse along each, and sets off a glitch (glitch > 0).`,
+    shader: `The logo's outline is 15 points (measured on the NeosCon logo), in three strokes. buildStrokes() carries each stroke along the lines of
+      sight from the magic viewpoint MAGIC (0, 0, 7) onto a plane of its own, at another depth and tilt, and extrudes it backwards: from that one point
+      the strokes cover the logo exactly, from anywhere else they come apart. The camera is the laterna camera v1 (camPos, camTarget, camRoll, camFov; its default is the magic viewpoint); main() turns it round its target
+      on top of that: yaw = wander sin(u)^3, which lingers at 0.
+      scene(): the room, floor grid and far bokeh; a ghost N far behind; the solids hit by the pixel's ray (prismHit: a convex prism as half-spaces)
+      give the depth of the nearest face, so edges behind it are drawn dimmer; then every edge (front, back, connecting) as a thin glowing line.
+      Glitches: the picture three times (red, green, blue apart), slices shifted, scanlines; only in those few frames.
+      Controls: speed, wander (0 = the logo stays locked, only depth breathes), split (depth between the strokes), depth (thickness), glow,
+      react (sound), grid, bokeh, glitch (0 = off), colA (lines), colB (light), colC (accent), colBg, the camera's eight.
+      Cost: 45 edges and a ghost of 15 a pixel, a few multiplications each, most skipped early; four prisms per pixel; three times that in a glitch frame.`,
+  },
+  still: 150,
+}];

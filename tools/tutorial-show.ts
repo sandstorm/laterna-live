@@ -2640,6 +2640,12 @@ function audioLook(look: Look): Lesson {
     beat: 1 when the bass jumps above its own average + threshold (lesson 07), falling to 0 in half a second.
     The spectrum goes to the GPU as a texture (lesson 08). threshold is an SEL control (lower = more beats).`);
   const inputs = sound(L, [seq, "trigger 0"]);
+  if (declares(look.frag, "loudTime")) {
+    // the level summed over time (Accumulator adds "Add to number" x multiplier per 100 ms): a clock that runs only while there is sound
+    const loud = L.op("Ops.Math.Accumulator", { "Multiplier to add number": 0.1 });
+    L.link(inputs.level[0], "Next", loud, "Trigger in").link(inputs.level[0], "Result", loud, "Add to number");
+    inputs.loudTime = [loud, "Current value"];
+  }
   if (look.mark) {
     L.part("Logo or text", `Both go into the shader; its switch useText (SEL) picks one. The logo is an image control in SEL (its alpha is the shape),
       the text a text control. FontFile loads the font; TextTexture_v6 draws the text into a texture when it is triggered.`);

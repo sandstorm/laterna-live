@@ -1,6 +1,6 @@
 # Looks after Ducky 3D
 
-*Showcase, group Looks · patches `shows/showcase/looks/16a-iris` … `16x-sound-ring` · ME STAGE* —
+*Showcase, group Looks · patches `shows/showcase/looks/16a-iris` … `16y-wireframe-n` · ME STAGE* —
 [the showcase](../README.md) · lessons named here are the [tutorial](../../../tutorial/README.md)'s
 
 | 16a Iris | 16b Warp | 16c Contour lines |
@@ -125,9 +125,9 @@ twice per pixel.
 - 16i: soft 0.4 melts everything into one blob; blobs 3 for a calm picture.
 - 16j: cells 12 for fine tissue; speed 0 freezes it.
 
-## Audio looks (16n to 16x)
+## Audio looks (16n to 16y)
 
-Ten more looks after Blender loops (reference stills the owner collected), each one CustomShader that listens to the sound. Shaders, not ops: built from ops they looked clearly weaker. They are written to be read: open Fragment Code, every function says what it does and which control or sound drives it.
+Ten more looks after Blender loops (and 16y, a wish from the team) (reference stills the owner collected), each one CustomShader that listens to the sound. Shaders, not ops: built from ops they looked clearly weaker. They are written to be read: open Fragment Code, every function says what it does and which control or sound drives it.
 
 | 16n Ripple text | 16o Halftone glow | 16p Light torus |
 |---|---|---|
@@ -136,8 +136,8 @@ Ten more looks after Blender loops (reference stills the owner collected), each 
 | ![The logo made of golden particles, god rays from a light behind it, sparks flying out](../img/16q-light-particles.png) | ![Amber LED dots forming the logo, beams of light streaks shooting out of a cluster](../img/16r-light-dots.png) | ![Clear glass tubes swirling in front of soft violet, mint and coral light, bending it](../img/16s-glass-cables.png) |
 | **16u Fluted glass** | **16v Light lines** | **16w Photo logo** |
 | ![Reeded glass ribs in front of blurred blue, teal and mint colour](../img/16u-fluted-glass.png) | ![Green light lines pinching into bright waists, one after another into the distance](../img/16v-light-lines.png) | ![Small photo tiles forming the word NEOS as a mosaic](../img/16w-photo-logo.png) |
-| **16x Sound ring** |  |  |
-| ![Thin violet lines in a ring on a dark floor, lifted into peaks by the sound](../img/16x-sound-ring.png) |  |  |
+| **16x Sound ring** | **16y Wireframe N** |  |
+| ![Thin violet lines in a ring on a dark floor, lifted into peaks by the sound](../img/16x-sound-ring.png) | ![The Neos N as glowing cyan wireframe solids, bokeh around it](../img/16y-wireframe-n.png) |  |
 
 ### The frame they share
 
@@ -262,6 +262,18 @@ The whole 3D is one formula: a floor point at angle `th` on a ring of radius `R`
 Try: `rings` 40 and `glow` 2 for a dense, hazy ring; `spin` 0 holds the spectrum still; colB cyan for the neos colours.
 
 Cost: rings x 2 arcs a pixel, a few multiplications each; arcs that cannot reach the pixel are skipped early, only the near ones read the spectrum: the second heaviest after 16p, check its cost number on the show machine.
+
+### 16y Wireframe N
+
+- **16y Wireframe N:** the Neos N as an impossible figure, like the Penrose-triangle sculptures. Its three strokes are glowing wireframe solids at different depths; from one point of view they line up into the logo. The camera drifts through that point, holds the logo for a moment, then turns away and shows the separate pieces. Bokeh in the neos colours drifts round it; short glitches (colours split, slices shifted, scanlines) on some beats, at the lock and now and then.
+
+Each stroke is the logo's outline carried along the lines of sight from the magic viewpoint onto a plane of its own (another depth, another tilt), then extruded backwards: from that one point it covers the logo exactly. The pixel's ray finds the nearest solid, so edges behind it are drawn dimmer, not hidden.
+
+The camera is the **laterna camera v1**, the standard of the 3D looks (the block between `// --- laterna camera v1 ---` and `// --- end camera ---`, `CAMERA` in `tools/tutorial-looks/wireframe-n.ts`): `camPosX/Y/Z`, `camTargetX/Y/Z`, `camRoll`, `camFov` (degrees, vertical); y up, the subject about 2 units tall round the origin. Its default is the magic viewpoint: camPos 0 0 7, camTarget 0 0 0, camFov 27. The drift turns the camera round its target on top of that, by `wander`: 0 gives the camera exactly as set (only the depth breathes).
+
+Try: `wander` 0 for the locked logo; `split` 1.5 for pieces far apart; `glitch` 0 and `bokeh` 0 for the bare figure; `speed` 0.4 for a slow opener.
+
+Cost: 45 edges and a ghost of 15 a pixel, most skipped early, four prisms a pixel; three times that in a glitch frame.
 
 ## Show notes
 
