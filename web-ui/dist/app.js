@@ -4501,33 +4501,6 @@ function reasons(state, { displayFit, health: { paceMs, cause }, program }) {
   ];
 }
 
-// src/hosts/dialog/dialog.ts
-function openDialog(host, content, name = "") {
-  const dialog = html2`<dialog class=${`dialog ${name}`.trim()}>${content}</dialog>`;
-  dialog.addEventListener("close", () => dialog.remove());
-  host.append(dialog);
-  dialog.showModal();
-  return dialog;
-}
-function confirmInterruption(host, { question, effects, onAir, confirm }) {
-  return new Promise((answer) => {
-    const yes = () => {
-      answer(true);
-      dialog.close();
-    };
-    const dialog = openDialog(host, html2`<div>
-      <h3 class="dialog__title">${question}</h3>
-      ${onAir.length ? html2`<p class="dialog__on-air">ON AIR NOW: ${onAir.join(", ")}</p>` : null}
-      <ul class="dialog__effects">${effects.map((effect) => html2`<li class="dialog__effect">${effect}</li>`)}</ul>
-      <div class="dialog__buttons">
-        <button class="dialog__button" autofocus onclick=${() => dialog.close()}>Cancel</button>
-        <button class="dialog__button dialog__button--go" onclick=${yes}>${confirm}</button>
-      </div>
-    </div>`);
-    dialog.addEventListener("close", () => answer(false));
-  });
-}
-
 // src/extensions/help/model/apc-map.ts
 var APC_MAP = [
   { id: "bank", title: "Banks", text: "Row 1. Picks the bank the columns play. Red: a scene of it is on air. Green: one comes next. White: else. The bank shown bright, the others dim; an empty one dark." },
@@ -4795,20 +4768,18 @@ function wheel(key, mode) {
   </g>`;
 }
 
-// src/extensions/help/help-dialog.ts
+// src/extensions/help/help-view.ts
 var TITLES = { apc: "APC mini mk2", "speed-editor": "Speed Editor" };
-function openHelp(device) {
+function helpView() {
   const body = html2`<div class="help__body"></div>`;
   const tabs = Object.keys(TITLES).map((id) => html2`<button class="help__tab" data-device=${id} onclick=${() => show2(id)}>${TITLES[id]}</button>`);
-  const dialog = openDialog(document.body, html2`<div class="help">
-    <header class="help__head">${tabs}<span class="help__space"></span><button class="help__done" autofocus onclick=${() => dialog.close()}>Done</button></header>
-    ${body}
-  </div>`, "help-dialog");
+  const element = html2`<div class="help"><header class="help__head">${tabs}</header>${body}</div>`;
   const show2 = (shown3) => {
     for (const tab of tabs) tab.classList.toggle("help__tab--here", tab.dataset.device === shown3);
     body.replaceChildren(shown3 === "apc" ? apcPage() : speedEditorPage(body, "timeline"));
   };
-  show2(device);
+  show2("apc");
+  return { element, show: show2 };
 }
 function apcPage() {
   const head2 = html2`<p class="help-page__note">Columns: the scenes of the bank, 1 to 8 (Shift: 9 to 16). It plays the ME lit at the right.</p>`;
@@ -4830,21 +4801,19 @@ function speedEditorPage(body, mode) {
 }
 
 // src/extensions/help/help.ts
+var SCREEN2 = "controllers";
 var help = {
   id: "help",
   activate({ window: window3, actions, subscriptions }) {
-    const devices = [
-      { action: "help.apc", device: "apc", label: "APC help" },
-      { action: "help.speedEditor", device: "speed-editor", label: "Speed Editor help" }
-    ];
-    const open2 = (action) => {
-      window3.closeFlyout();
-      actions.run(action);
+    const view = helpView();
+    const open2 = (device) => {
+      view.show(device);
+      window3.showScreen(SCREEN2);
     };
-    const buttons2 = devices.map(({ action, label: label2 }) => html2`<button class="help-buttons__button" onclick=${() => open2(action)}>${label2}</button>`);
     subscriptions.push(
-      window3.addTo("menu", html2`<div class="help-buttons">${buttons2}</div>`, 60),
-      ...devices.map(({ action, device }) => actions.register(action, () => openHelp(device)))
+      window3.registerScreen({ id: SCREEN2, title: "Controllers", group: SETUP, hint: "APC and Speed Editor help", order: 40, element: view.element }),
+      actions.register("help.apc", () => open2("apc")),
+      actions.register("help.speedEditor", () => open2("speed-editor"))
     );
   }
 };
@@ -5025,6 +4994,33 @@ function isSoundFile(name) {
 }
 function fileName(file) {
   return file.replace(/^.*\//, "").replace(/\.[^.]+$/, "");
+}
+
+// src/hosts/dialog/dialog.ts
+function openDialog(host, content, name = "") {
+  const dialog = html2`<dialog class=${`dialog ${name}`.trim()}>${content}</dialog>`;
+  dialog.addEventListener("close", () => dialog.remove());
+  host.append(dialog);
+  dialog.showModal();
+  return dialog;
+}
+function confirmInterruption(host, { question, effects, onAir, confirm }) {
+  return new Promise((answer) => {
+    const yes = () => {
+      answer(true);
+      dialog.close();
+    };
+    const dialog = openDialog(host, html2`<div>
+      <h3 class="dialog__title">${question}</h3>
+      ${onAir.length ? html2`<p class="dialog__on-air">ON AIR NOW: ${onAir.join(", ")}</p>` : null}
+      <ul class="dialog__effects">${effects.map((effect) => html2`<li class="dialog__effect">${effect}</li>`)}</ul>
+      <div class="dialog__buttons">
+        <button class="dialog__button" autofocus onclick=${() => dialog.close()}>Cancel</button>
+        <button class="dialog__button dialog__button--go" onclick=${yes}>${confirm}</button>
+      </div>
+    </div>`);
+    dialog.addEventListener("close", () => answer(false));
+  });
 }
 
 // src/hosts/linked-folders/search.ts
@@ -12682,7 +12678,7 @@ var StripTransport = class {
 };
 
 // src/extensions/timeline/timeline.ts
-var SCREEN2 = "timelines";
+var SCREEN3 = "timelines";
 var timeline = {
   id: "timeline",
   activate(context) {
@@ -12701,20 +12697,20 @@ var timeline = {
     const strip = new StripTransport(editor);
     const edited = new EditedTimeline(editor);
     const draw = () => {
-      const isShown = window3.screen === SCREEN2;
+      const isShown = window3.screen === SCREEN3;
       if (isShown) screen.draw();
       edited.follow(isShown ? editor.view.now.scene : null);
     };
     subscriptions.push(
       edited,
-      window3.registerScreen({ id: SCREEN2, title: "Timelines", hint: "scenes at set times: made and played here", order: 20, element: screen.element }),
+      window3.registerScreen({ id: SCREEN3, title: "Timelines", hint: "scenes at set times: made and played here", order: 20, element: screen.element }),
       controls.registerSceneExtra((scene) => strip.of(scene)),
       show2.onDidChange(["show", "controls", "live", "timelines", "sound"], draw),
       editor.onDidChange(draw),
       window3.onDidChangeScreen(draw),
-      everyFrame(() => window3.screen === SCREEN2 ? screen.tick() : strip.tick()),
+      everyFrame(() => window3.screen === SCREEN3 ? screen.tick() : strip.tick()),
       ...keys2(context, editor, screen),
-      ...cutActions(context.actions, editor, { isShown: () => window3.screen === SCREEN2, fitAll: () => screen.fitAll() })
+      ...cutActions(context.actions, editor, { isShown: () => window3.screen === SCREEN3, fitAll: () => screen.fitAll() })
     );
     addEventListener("resize", draw);
     subscriptions.push(new Disposable(() => removeEventListener("resize", draw)));
@@ -12722,7 +12718,7 @@ var timeline = {
   }
 };
 function keys2({ window: window3, actions }, editor, screen) {
-  const when = () => window3.screen === SCREEN2 && editor.view.now.scene !== null;
+  const when = () => window3.screen === SCREEN3 && editor.view.now.scene !== null;
   const all = [
     ["play", [{ key: " " }], () => editor.playOrStop()],
     ["snap", [{ key: "n" }], () => editor.toggleSnaps()],

@@ -1625,72 +1625,7 @@ input[type=range]::-moz-range-thumb {
   color: var(--dim);
 }
 
-/* src/hosts/dialog/dialog.css */
-.dialog {
-  border-radius: var(--corner);
-  background: var(--panel);
-  color: var(--fg);
-  border: 1px solid var(--line);
-  max-width: 560px;
-  width: calc(100% - 32px);
-  padding: 18px;
-}
-.dialog::backdrop {
-  background: rgba(0, 0, 0, .6);
-}
-.dialog__title {
-  margin: 0 0 8px;
-}
-.dialog__on-air {
-  margin: 8px 0;
-  padding: 8px 10px;
-  background: var(--red);
-  color: #fff;
-  font-weight: 700;
-}
-.dialog__effects {
-  padding-left: 18px;
-  margin: 8px 0;
-}
-.dialog__effect {
-  margin: 4px 0;
-}
-.dialog__error {
-  color: #ff6b63;
-  font-size: 13px;
-}
-.dialog__buttons {
-  display: flex;
-  gap: 8px;
-  justify-content: flex-end;
-  margin-top: 12px;
-}
-.dialog__button {
-  padding: 10px 16px;
-}
-.dialog__button--go {
-  background: var(--light);
-  color: #000;
-  font-weight: 700;
-}
-
 /* src/extensions/help/help.css */
-.help-buttons {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
-.help-buttons__button {
-  height: 44px;
-  font-size: 13px;
-}
-.help-dialog {
-  max-width: 1280px;
-  width: calc(100% - 24px);
-  height: calc(100% - 24px);
-  max-height: none;
-  padding: 0;
-}
 .help {
   display: flex;
   flex-direction: column;
@@ -1711,16 +1646,6 @@ input[type=range]::-moz-range-thumb {
 .help__tab--here {
   background: var(--here);
   box-shadow: var(--tab);
-}
-.help__space {
-  flex: 1;
-}
-.help__done {
-  height: 40px;
-  padding: 0 18px;
-  background: var(--light);
-  color: #000;
-  font-weight: 700;
 }
 .help__body {
   flex: 1;
@@ -2140,6 +2065,55 @@ input[type=range]::-moz-range-thumb {
   background: var(--here);
   color: #fff;
   box-shadow: var(--tab);
+}
+
+/* src/hosts/dialog/dialog.css */
+.dialog {
+  border-radius: var(--corner);
+  background: var(--panel);
+  color: var(--fg);
+  border: 1px solid var(--line);
+  max-width: 560px;
+  width: calc(100% - 32px);
+  padding: 18px;
+}
+.dialog::backdrop {
+  background: rgba(0, 0, 0, .6);
+}
+.dialog__title {
+  margin: 0 0 8px;
+}
+.dialog__on-air {
+  margin: 8px 0;
+  padding: 8px 10px;
+  background: var(--red);
+  color: #fff;
+  font-weight: 700;
+}
+.dialog__effects {
+  padding-left: 18px;
+  margin: 8px 0;
+}
+.dialog__effect {
+  margin: 4px 0;
+}
+.dialog__error {
+  color: #ff6b63;
+  font-size: 13px;
+}
+.dialog__buttons {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  margin-top: 12px;
+}
+.dialog__button {
+  padding: 10px 16px;
+}
+.dialog__button--go {
+  background: var(--light);
+  color: #000;
+  font-weight: 700;
 }
 
 /* src/hosts/linked-folders/linked-folders.css */

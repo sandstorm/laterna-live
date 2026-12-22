@@ -1,4 +1,3 @@
-import { openDialog } from "../../hosts/dialog/dialog.ts";
 import { classes, html } from "../../hosts/dom/dom.ts";
 import { apcDrawing } from "./apc-drawing.ts";
 import { devicePage } from "./device-page.ts";
@@ -11,19 +10,22 @@ export type HelpDevice = "apc" | "speed-editor";
 
 const TITLES: Record<HelpDevice, string> = { apc: "APC mini mk2", "speed-editor": "Speed Editor" };
 
-/** The help over the page, open on `device`; its tabs switch to the other. */
-export function openHelp(device: HelpDevice): void {
+/** The help of the controllers: a tab per device; `show` turns to one. */
+export interface HelpView {
+  readonly element: HTMLElement;
+  show(device: HelpDevice): void;
+}
+
+export function helpView(): HelpView {
   const body = html`<div class="help__body"></div>`;
   const tabs = (Object.keys(TITLES) as HelpDevice[]).map((id) => html`<button class="help__tab" data-device=${id} onclick=${() => show(id)}>${TITLES[id]}</button>`);
-  const dialog = openDialog(document.body, html`<div class="help">
-    <header class="help__head">${tabs}<span class="help__space"></span><button class="help__done" autofocus onclick=${() => dialog.close()}>Done</button></header>
-    ${body}
-  </div>`, "help-dialog");
+  const element = html`<div class="help"><header class="help__head">${tabs}</header>${body}</div>`;
   const show = (shown: HelpDevice) => {
     for (const tab of tabs) tab.classList.toggle("help__tab--here", tab.dataset.device === shown);
     body.replaceChildren(shown === "apc" ? apcPage() : speedEditorPage(body, "timeline"));
   };
-  show(device);
+  show("apc");
+  return { element, show };
 }
 
 function apcPage(): HTMLElement {
