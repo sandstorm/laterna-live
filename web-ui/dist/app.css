@@ -4819,8 +4819,8 @@ input.trim__slider::-moz-range-thumb {
 .dissolve {
   position: absolute;
   z-index: 3;
-  top: 10px;
-  bottom: 10px;
+  top: 22px;
+  bottom: 6px;
   min-width: 6px;
   background: rgba(20, 20, 24, .78);
   border-radius: 3px;

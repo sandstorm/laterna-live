@@ -53,7 +53,7 @@ export class Toolbar {
     made.snap.classList.toggle("timeline-bar__button--on", snaps);
     made.values.classList.toggle("timeline-bar__button--on", showsLanes);
     made.split.disabled = !canEdit;
-    made.remove.disabled = !canEdit || !(this.#editor.selected || this.#editor.selectedSong);
+    made.remove.disabled = !canEdit || !(this.#editor.selected || this.#editor.selectedSong || this.#editor.transitions.selected);
     made.undo.disabled = !session.canUndo;
     made.fitSelected.disabled = !(this.#editor.selected || this.#editor.selectedSong);
     made.redo.disabled = !session.canRedo;
@@ -91,7 +91,7 @@ function buttons(editor: Editor, zoom: Zoom) {
     values: button("Values", "the selected clip's keyframes, as lanes under its track (V)", () => editor.toggleLanes()),
     snap: button("Snap", "edges attract (N)", () => editor.toggleSnaps()),
     split: button("Split", "the clip or song in two at the playhead (S)", () => editor.split()),
-    remove: button("Delete", "the selected keyframe, else the selected clip or song (Delete)", () => editor.remove()),
+    remove: button("Delete", "the selected keyframe, else the selected clip, song or dissolve (Delete)", () => editor.remove()),
     undo: button("Undo", "Cmd Z", () => editor.session.undo()),
     redo: button("Redo", "Shift Cmd Z", () => editor.session.redo()),
     fitSelected: button("Fit clip", "Selected clip (Z)", () => zoom.fitSelected()),
