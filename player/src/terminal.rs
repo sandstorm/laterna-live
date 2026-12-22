@@ -31,20 +31,43 @@ pub fn styled() -> bool {
     })
 }
 
-/// The lantern and the name, the version and the show: printed once, before the show starts.
+/// Laterna's sign (the app's icon: an L of pixels, a beam of light from its corner) beside the name, the version and the
+/// show: printed once, before the show starts.
 pub fn banner(show: &Path) {
     let (a, d, b, r) = if styled() { (AMBER, DIM, BOLD, RESET) } else { ("", "", "", "") };
     let version = env!("CARGO_PKG_VERSION");
-    eprintln!(
-        "
-    {d} ┌─┐{r}
-    {d}╭┴─┴╮{r}   {b}╻  ┏━┓╺┳╸┏━╸┏━┓┏┓╻┏━┓{r}
-    {d}│{r} {a}✦{r} {d}│{r}   {b}┃  ┣━┫ ┃ ┣╸ ┣┳┛┃┗┫┣━┫{r}  {a}live{r}
-    {d}╰┬─┬╯{r}   {b}┗━╸╹ ╹ ╹ ┗━╸╹┗╸╹ ╹╹ ╹{r}  {d}{version}{r}
-    {d} └─┘{r}    {d}{show}{r}
-",
-        show = show.display()
-    );
+    let show = show.display().to_string();
+    let beside: [String; 6] = [
+        String::new(),
+        format!("{b}╻  ┏━┓╺┳╸┏━╸┏━┓┏┓╻┏━┓{r}"),
+        format!("{b}┃  ┣━┫ ┃ ┣╸ ┣┳┛┃┗┫┣━┫{r}  {a}live{r}"),
+        format!("{b}┗━╸╹ ╹ ╹ ┗━╸╹┗╸╹ ╹╹ ╹{r}  {d}{version}{r}"),
+        format!("{d}{show}{r}"),
+        String::new(),
+    ];
+    eprintln!();
+    for (row, text) in beside.iter().enumerate() {
+        eprintln!("    {}   {}", sign_row(row as u32), text);
+    }
+    eprintln!();
+}
+
+/// A row of the sign, two characters a pixel: in its greys where the terminal has colours, else in shades.
+fn sign_row(row: u32) -> String {
+    (0..5)
+        .map(|column| {
+            let bright = laterna_control_web::SIGN.iter().find(|(c, r, _)| (*c, *r) == (column, row)).map_or(0.0, |(_, _, bright)| *bright);
+            if bright == 0.0 {
+                "  ".to_string()
+            } else if styled() {
+                let grey = (40.0 + 215.0 * bright) as u8;
+                format!("\x1b[38;2;{grey};{grey};{grey}m██{RESET}")
+            } else {
+                let shade = if bright > 0.7 { '█' } else if bright > 0.45 { '▓' } else if bright > 0.25 { '▒' } else { '░' };
+                format!("{shade}{shade}")
+            }
+        })
+        .collect()
 }
 
 /// A log line for the terminal.
@@ -104,5 +127,15 @@ mod tests {
         assert!(linked.starts_with("control: \x1b]8;;http://10.0.0.2:8600/?pin=12\x1b\\"));
         assert!(linked.ends_with("\x1b]8;;\x1b\\ (iPad)"));
         assert_eq!(links("loaded video/a (33 ms)"), "loaded video/a (33 ms)");
+    }
+}
+
+#[cfg(test)]
+mod sign_tests {
+    /// The sign as the app's icon has it: the L bright, the beam fading up and to the right (no terminal here: shades).
+    #[test]
+    fn the_sign_in_shades() {
+        let rows: Vec<String> = (0..6).map(super::sign_row).collect();
+        assert_eq!(rows, ["██        ", "██      ░░", "██    ▒▒░░", "██  ▓▓▒▒  ", "████▒▒    ", "████████  "]);
     }
 }

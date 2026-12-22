@@ -27,6 +27,7 @@ use std::path::PathBuf;
 use tiny_http::Request;
 
 pub use address::port_free;
+pub use app::SIGN;
 pub use pin::{persistent_pin, random_pin};
 pub use render_jobs::RenderJobs;
 pub use server::start;

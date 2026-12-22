@@ -16,8 +16,8 @@ pub(crate) fn manifest(pin: &str) -> Value {
     })
 }
 
-/// Laterna's sign, an L of pixels with a beam of light from its corner: column, row, how bright (0..1).
-const SIGN: [(u32, u32, f32); 16] = [
+/// Laterna's sign, an L of pixels with a beam of light from its corner: column, row, how bright (0..1). Also the terminal's banner.
+pub const SIGN: [(u32, u32, f32); 16] = [
     (0, 0, 1.0), (0, 1, 1.0), (0, 2, 1.0), (0, 3, 1.0), (0, 4, 1.0), (0, 5, 1.0), (1, 5, 1.0), (2, 5, 1.0), (3, 5, 1.0),
     (1, 4, 0.8), (2, 4, 0.35), (2, 3, 0.6), (3, 3, 0.4), (3, 2, 0.3), (4, 2, 0.22), (4, 1, 0.14),
 ];
