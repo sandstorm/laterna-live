@@ -62,6 +62,11 @@ export class TimelinesScreen {
     this.#tracks.fitSelected();
   }
 
+  /** All of it in view. */
+  fitAll(): void {
+    this.#tracks.zoom(0);
+  }
+
   draw(): void {
     this.#isAskedAgain = this.#isDrawing;
     if (this.#isDrawing) return;

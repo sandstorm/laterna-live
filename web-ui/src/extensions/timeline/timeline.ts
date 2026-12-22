@@ -5,6 +5,7 @@ import type { Extension, ExtensionContext } from "../../hosts/extension-host/ext
 import { confirmInterruption } from "../../hosts/dialog/dialog.ts";
 import { folderServer } from "../../hosts/linked-folders/linked-folders.ts";
 import { fetchPeaks } from "../../hosts/sound-files/sound-files.ts";
+import { cutActions } from "./cut-actions.ts";
 import { Editor } from "./editor/editor.ts";
 import { EditedTimeline } from "./screen/edited-timeline.ts";
 import { TimelinesScreen } from "./screen/timelines-screen.ts";
@@ -47,6 +48,7 @@ export const timeline: Extension = {
       window.onDidChangeScreen(draw),
       everyFrame(() => (window.screen === SCREEN ? screen.tick() : strip.tick())),
       ...keys(context, editor, screen),
+      ...cutActions(context.actions, editor, { isShown: () => window.screen === SCREEN, fitAll: () => screen.fitAll() }),
     );
     addEventListener("resize", draw);
     subscriptions.push(new Disposable(() => removeEventListener("resize", draw)));

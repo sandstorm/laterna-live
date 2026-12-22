@@ -1,0 +1,11 @@
+/* The Speed Editor's chip in the top bar, while this page edits with it: its mode and what the wheel does */
+.speed-editor {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--dim);
+  padding: 2px 8px;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  white-space: nowrap;
+}

@@ -37,6 +37,11 @@ export class Actions {
     return new Disposable(() => this.#handlers.delete(id));
   }
 
+  /** Whether there is an action `id` (one of an extension that is not there, or not yet). */
+  has(id: string): boolean {
+    return this.#handlers.has(id);
+  }
+
   run(id: string, ...args: unknown[]): void {
     const handler = this.#handlers.get(id);
     if (!handler) throw new Error(`there is no action ${id}`);

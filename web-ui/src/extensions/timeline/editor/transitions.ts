@@ -47,12 +47,21 @@ export class Transitions {
 
   /** The dissolve longer (`by` > 0) or shorter by steps: quarter beats when snapping, else frames. Never shorter than a step. */
   changeLength(by: number): void {
-    const edit = this.selected ?? this.#near((each) => dissolveOf(each.clip) > 0);
-    const timeline = this.#editor.session.timeline;
-    if (!edit || !timeline || !by) return;
-    const measure = this.measureOf(edit);
-    const length = measured(timeline, edit, dissolveOf(edit.clip) + by * stepAt(timeline, edit, measure), measure);
-    this.#editor.session.change((now) => withEdit(now, edit, (fresh) => withDissolve(now, fresh, length)));
+    const edit = this.lengthened;
+    if (edit && by) this.#editor.session.change((now) => this.longer(now, edit, by));
+  }
+
+  /** The dissolve whose length a key or a wheel changes: the selected one, else the one nearest the playhead (null: none). */
+  get lengthened(): Edit | null {
+    return this.selected ?? this.#near((each) => dissolveOf(each.clip) > 0);
+  }
+
+  /** `timeline` with the dissolve on `edit` `by` steps longer than it is there (a wheel adds up its turns from where it began). */
+  longer(timeline: Timeline, edit: Edit, by: number): Timeline {
+    return withEdit(timeline, edit, (fresh) => {
+      const measure = this.measureOf(fresh);
+      return withDissolve(timeline, fresh, measured(timeline, fresh, dissolveOf(fresh.clip) + by * stepAt(timeline, fresh, measure), measure));
+    });
   }
 
   /** The dissolve on `edit` `length` seconds long (as long as its clips allow), from where it was dragged. */

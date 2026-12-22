@@ -6,13 +6,18 @@ import { withChangedClip } from "../model/dragging/keyframe-drag.ts";
 import { nearestBeat } from "../model/songs/beats.ts";
 import { findSong, songAt, splitSong, withoutSong } from "../model/songs/songs.ts";
 import { split, withoutClip } from "../model/tracks/placing.ts";
-import { clipAt, findClip, trackTargets } from "../model/tracks/tracks.ts";
+import { clipAt, clipsOn, findClip, trackTargets } from "../model/tracks/tracks.ts";
+import { endOf, ROUNDING } from "../model/tracks/room.ts";
+import { cutNear, rippleDelete } from "../model/tracks/trims.ts";
+import { withFittingDissolves } from "../model/tracks/dissolves.ts";
 import { keyframeAt, withEase, withoutKeyframe } from "../model/values/keyframes.ts";
 import { Peaks, type FetchPeaks } from "../../../core/peaks/peaks.ts";
 import { EditingSession, type SessionPorts } from "./editing-session.ts";
 import { Player, type Ask } from "./player.ts";
+import { SourceDeck } from "./source-deck.ts";
 import { Transitions } from "./transitions.ts";
-import { ViewState } from "./view-state.ts";
+import { WheelEdits } from "./wheel-edits.ts";
+import { NO_MARKS, ViewState } from "./view-state.ts";
 
 /** An edge this close (px) attracts. */
 const SNAPS_PX = 9;
@@ -36,6 +41,10 @@ export class Editor {
   readonly transitions = new Transitions(this);
   /** Tells the operator something. */
   readonly say: (message: string) => void;
+  /** Edits made by turning a wheel (the Speed Editor's). */
+  readonly wheel = new WheelEdits(this);
+  /** Source mode: a scene to put into the timeline. */
+  readonly deck = new SourceDeck(this);
 
   constructor(show: Show, ports: EditorPorts) {
     this.show = show;
@@ -68,6 +77,24 @@ export class Editor {
   get selectedSong(): Song | undefined {
     const { timeline } = this.session;
     return timeline ? findSong(timeline, this.view.now.song) : undefined;
+  }
+
+  /** The track an edit without a selected clip is made on: the selected clip's, else the active ME's background. */
+  get editTarget(): TrackTarget {
+    return this.selected?.target ?? { me: this.show.activeMe.name };
+  }
+
+  /** The clip an edit by the wheel changes: the selected one, else the one at the playhead on `editTarget` (it is selected). `cut`:
+   *  the clip that ends at the cut nearest the playhead (a roll moves that cut). null: there is none. */
+  clipToEdit(what: "clip" | "cut"): number | null {
+    const { timeline } = this.session;
+    if (!timeline) return null;
+    const target = this.editTarget;
+    const cut = cutNear(timeline, target, this.playhead);
+    const ending = cut && clipsOn(timeline, target).find((clip) => Math.abs(endOf(clip) - cut.at) <= ROUNDING);
+    const clip = what === "cut" ? ending : (this.selected?.clip ?? clipAt(timeline, target, this.playhead));
+    if (clip && clip.id !== this.view.now.clip) this.view.select(clip.id);
+    return clip?.id ?? null;
   }
 
   /** Whether the songs can be changed now: not while their track is locked. */
@@ -108,6 +135,30 @@ export class Editor {
   seek(at: number): void {
     const { scene } = this.view.now;
     if (scene) this.player.seek(scene, at);
+  }
+
+  /** The playhead `seconds` on (back: negative). */
+  seekBy(seconds: number): void {
+    this.seek(this.playhead + seconds);
+  }
+
+  /** The In (`"in"`) or Out mark at the playhead; in Source mode the source's. */
+  mark(which: "in" | "out"): void {
+    if (this.view.now.source) return which === "in" ? this.deck.markIn() : this.deck.markOut();
+    this.view.change({ marks: { ...this.view.now.marks, [which]: this.playhead } });
+  }
+
+  clearMarks(): void {
+    this.view.change({ marks: NO_MARKS });
+  }
+
+  /** The selected clip goes, else the one at the playhead; the clips after it on its track close the gap. */
+  rippleDelete(): void {
+    const { timeline } = this.session;
+    const clip = this.selected?.clip ?? (timeline && clipAt(timeline, this.editTarget, this.playhead));
+    if (!clip) return;
+    this.session.change((now) => withFittingDissolves(rippleDelete(now, clip.id)));
+    this.view.select(null);
   }
 
   /** To the next whole second (`by` 1) or the one before (-1). */

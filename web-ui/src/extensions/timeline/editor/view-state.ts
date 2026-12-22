@@ -26,14 +26,37 @@ export interface View {
   readonly locksSongs: boolean;
   /** Edges attract what is dragged. */
   readonly snaps: boolean;
+  /** The In and Out marks on the timeline (seconds; null: not set). */
+  readonly marks: Marks;
+  /** What the Speed Editor's Source mode puts into the timeline (null: the Timeline mode). */
+  readonly source: Source | null;
 }
+
+/** The In and Out marks: a range of the timeline that an edit fills. */
+export interface Marks {
+  readonly in: number | null;
+  readonly out: number | null;
+}
+
+/** The source of Source mode: a scene with a preset, on PVW while it is chosen, and how long its clip is. */
+export interface Source {
+  readonly scene: string;
+  /** the preset its clip follows (undefined: the first there is) */
+  readonly preset?: number;
+  /** when In was pressed (performance.now(), ms; null: not) */
+  readonly inAt: number | null;
+  /** seconds from In to Out (null: Out not pressed since) */
+  readonly length: number | null;
+}
+
+export const NO_MARKS: Marks = { in: null, out: null };
 
 const KEPT = "cn-timeline";
 const KEPT_LOCK = "cn-timeline-songs-locked";
 
 export class ViewState {
   readonly #changed = new EventEmitter<void>();
-  #now: View = { scene: kept(KEPT), clip: null, song: null, keyframe: null, dissolve: null, showsLanes: false, pixelsPerSecond: 20, locksSongs: kept(KEPT_LOCK) !== null, snaps: true };
+  #now: View = { scene: kept(KEPT), clip: null, song: null, keyframe: null, dissolve: null, showsLanes: false, pixelsPerSecond: 20, locksSongs: kept(KEPT_LOCK) !== null, snaps: true, marks: NO_MARKS, source: null };
 
   readonly onDidChange = this.#changed.event;
 
@@ -51,7 +74,7 @@ export class ViewState {
   /** Opens the timeline of `scene`; `forGood`: also the next time the page is opened. */
   open(scene: string | null, forGood: boolean): void {
     if (forGood) keep(KEPT, scene);
-    if (scene !== this.#now.scene) this.change({ scene, clip: null, song: null, keyframe: null, dissolve: null });
+    if (scene !== this.#now.scene) this.change({ scene, clip: null, song: null, keyframe: null, dissolve: null, marks: NO_MARKS });
   }
 
   lockSongs(locksSongs: boolean): void {

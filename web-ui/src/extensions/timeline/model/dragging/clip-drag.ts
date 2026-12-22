@@ -77,7 +77,8 @@ export function withNewClip(before: Timeline, id: number, scene: SceneToAdd, { t
   return withClip(timeline, target, { ...clip, start: Math.max(0, time), length: Math.min(NEW_LENGTH, free) });
 }
 
-function newClip(before: Timeline, id: number, { scene, presets, preset }: SceneToAdd): { timeline: Timeline; clip: Clip } {
+/** A clip `id` of the scene (at 0, `NEW_LENGTH` long) and the timeline with the scene's presets, if it had none of them yet. */
+export function newClip(before: Timeline, id: number, { scene, presets, preset }: SceneToAdd): { timeline: Timeline; clip: Clip } {
   const own = before.presets[scene];
   const slots = own ?? presets;
   const [first] = Object.keys(slots).map(Number).sort((a, b) => a - b);
