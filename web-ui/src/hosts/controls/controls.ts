@@ -8,7 +8,8 @@ import { choiceControl, eventControl, switchControl } from "./button-controls.ts
 import { faderControl } from "./fader-control.ts";
 import { numberControl, textControl } from "./field-controls.ts";
 import { pointControl } from "./point-control.ts";
-import { cameraPad, cameraParams } from "./camera-pad.ts";
+import { cameraParams } from "../../core/camera/camera.ts";
+import { cameraPad } from "./camera-pad.ts";
 import "./controls.css";
 
 /**

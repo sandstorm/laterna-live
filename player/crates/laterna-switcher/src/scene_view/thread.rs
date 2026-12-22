@@ -2,7 +2,7 @@
 
 use std::time::{Duration, Instant};
 
-use laterna_algo_camera::{Camera, NAMES};
+use laterna_algo_camera::{Camera, CameraNames};
 use laterna_base_gl::{self as gl, pack::Readback, Gl, OffscreenGlContext, RenderTarget, ShareGroup};
 use laterna_core::api::command::SceneId;
 use laterna_core::api::scene_view::{CameraView, ScenePicture, SceneViewRequest};
@@ -104,6 +104,8 @@ struct Running {
     scene: SceneId,
     source: SourceThread,
     params: Option<Vec<Param>>,
+    /// its names of the camera's eight values, once its params are known (None: it has no camera)
+    camera: Option<CameraNames>,
     sent: Values,
     animations: Option<Animations>,
 }
@@ -141,17 +143,21 @@ impl Viewer {
             return None;
         }
         if running.params.is_none() && running.source.status() == Status::Ready {
-            running.params = Some(with_audio(running.source.params()));
+            let params = with_audio(running.source.params());
+            running.camera = CameraNames::of(params.iter().map(|param| param.name.as_str()));
+            running.params = Some(params);
         }
         let params = running.params.clone()?;
+        let camera = running.camera.clone();
         let look = live.timeline.look(&clip, &params, request.at);
-        let shot = camera_of(&look.values);
-        set(running, &parts, seen_from(look, request.eye));
+        let shot = camera.as_ref().and_then(|names| camera_of(names, &look.values));
+        let eye = camera.as_ref().zip(request.eye);
+        set(running, &parts, seen_from(look, eye));
         let settings = parts.beat.settings();
         let heard = parts.songs.now(&request.timeline, &live, request.at, settings.attack, settings.release);
         running.source.tick_at(tick, FrameRateCap::default(), request.at - clip.seen_from(), heard);
         running.source.wait_for_frame(Instant::now() + FRAME_WAIT);
-        let path = self.path_of(&live.timeline, &clip, &params, request.selected);
+        let path = camera.map(|names| self.path_of(&live.timeline, &clip, &params, &names, request.selected)).unwrap_or_default();
         let rgba = draw(context, drawn, &self.running.as_ref()?.source, request, shot.as_ref(), &path)?;
         let jpeg = laterna_base_media::jpeg::encode_rgba(SIZE.0 as u16, SIZE.1 as u16, &rgba, QUALITY).map_err(|e| log::warn!("3D view: {}", e)).ok()?;
         self.number += 1;
@@ -166,19 +172,19 @@ impl Viewer {
             let scene = self.parts.catalog.find(clip.scene.as_str())?;
             let spec = SourceSpec { name: format!("{} (3D view)", scene.id), file: scene.file, loader: self.parts.loader.clone(), size: SIZE, scale: RenderScale::default(), held: false };
             match SourceThread::spawn(spec, self.group) {
-                Ok(source) => self.running = Some(Running { timeline: request.timeline.clone(), clip: clip.id, scene: clip.scene.clone(), source, params: None, sent: Values::new(), animations: None }),
+                Ok(source) => self.running = Some(Running { timeline: request.timeline.clone(), clip: clip.id, scene: clip.scene.clone(), source, params: None, camera: None, sent: Values::new(), animations: None }),
                 Err(e) => log::warn!("3D view: {}", e),
             }
         }
         self.running.as_mut()
     }
 
-    fn path_of(&mut self, timeline: &Arc<Timeline>, clip: &Clip, params: &[Param], selected: Option<f64>) -> Path {
+    fn path_of(&mut self, timeline: &Arc<Timeline>, clip: &Clip, params: &[Param], names: &CameraNames, selected: Option<f64>) -> Path {
         let of = PathOf { timeline: timeline.clone(), clip: clip.id, selected };
         match &self.path {
             Some((was, path)) if *was == of => path.clone(),
             _ => {
-                let path = path(timeline, clip, params, selected);
+                let path = path(timeline, clip, params, names, selected);
                 self.path = Some((of, path.clone()));
                 path
             }
@@ -186,16 +192,34 @@ impl Viewer {
     }
 }
 
-/// `look` with the camera at `eye` (None: the shot camera, as it is): what the beat or the sound moves of it then stands too.
-fn seen_from(mut look: ClipLook, eye: Option<CameraView>) -> ClipLook {
-    if let Some(eye) = eye {
+/// `look` with the camera (the scene's `names` of it) at `eye` (None: the shot camera, as it is): what the beat or the sound moves
+/// of it then stands too.
+fn seen_from(mut look: ClipLook, eye: Option<(&CameraNames, CameraView)>) -> ClipLook {
+    if let Some((names, eye)) = eye {
         let camera = Camera { pos: eye.pos, target: eye.target, roll: eye.roll, fov: eye.fov };
-        for (name, value) in camera.values() {
+        for (name, value) in names.values(&camera) {
             look.values.insert(name.into(), ParamValue::Float(value));
         }
-        look.animations.retain(|name, _| !NAMES.contains(&name.as_str()));
+        look.animations.retain(|name, _| !names.contains(name));
     }
     look
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_eye_replaces_the_scenes_own_camera_values() {
+        let names = CameraNames::of(laterna_algo_camera::NAMES.map(|name| format!("shader/{}", name)).iter().map(String::as_str)).unwrap();
+        let look = ClipLook { values: [("shader/camPosX".to_string(), ParamValue::Float(9.0)), ("shader/speed".to_string(), ParamValue::Float(1.0))].into(), ..Default::default() };
+        let eye = CameraView { pos: [1.0, 2.0, 3.0], target: [0.0; 3], roll: 5.0, fov: 30.0 };
+        let seen = seen_from(look, Some((&names, eye)));
+        assert_eq!(seen.values.get("shader/camPosX"), Some(&ParamValue::Float(1.0)));
+        assert_eq!(seen.values.get("shader/camFov"), Some(&ParamValue::Float(30.0)));
+        assert_eq!(seen.values.get("shader/speed"), Some(&ParamValue::Float(1.0)));
+        assert!(!seen.values.contains_key("camPosX"));
+    }
 }
 
 /// Sets the scene to `look`: what changed since the last time.

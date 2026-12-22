@@ -63,7 +63,7 @@ impl Desk {
             let params = show.controls.param_defs(&scene.id);
             SceneInfo {
                 kind: show.sources.loader().kind(&scene.file),
-                camera: laterna_algo_camera::has_camera(params.iter().map(|param| param.name.as_str())),
+                camera: laterna_algo_camera::CameraNames::of(params.iter().map(|param| param.name.as_str())).is_some(),
                 params,
                 params_known: show.controls.params_known(&scene.id),
                 animation_values: show.controls.animation_values(&scene.id, palette(scene).as_deref()),

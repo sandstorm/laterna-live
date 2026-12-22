@@ -1,5 +1,6 @@
 //! The laterna camera v1: how a scene with a 3D camera names it, and how it looks. A scene "has a camera" when its controls
-//! include the eight values in `NAMES`; its shader computes the ray of a pixel exactly as `View::ray` does, so that what is
+//! include the eight values in `NAMES` (`CameraNames`: a cables patch names a shader's uniforms after their op, e.g.
+//! `shader/camPosX`); its shader computes the ray of a pixel exactly as `View::ray` does, so that what is
 //! drawn over its picture (`View::project`) lands where the scene's own things are.
 //!
 //! Space: y is up, the subject stands round the origin, about 2 units tall. A pixel's `uv`: -1..1 from the bottom to the
@@ -8,10 +9,49 @@
 /// The eight controls, in this order: position, the point looked at, the roll (degrees), the vertical field of view (degrees).
 pub const NAMES: [&str; 8] = ["camPosX", "camPosY", "camPosZ", "camTargetX", "camTargetY", "camTargetZ", "camRoll", "camFov"];
 
-/// Whether controls with these names make a camera: all eight are there.
-pub fn has_camera<'a>(names: impl IntoIterator<Item = &'a str>) -> bool {
-    let names: Vec<&str> = names.into_iter().collect();
-    NAMES.iter().all(|name| names.contains(name))
+/// A scene's names of the eight values, in the order of `NAMES`: the controls whose name after the last `/` is one of them
+/// (a cables patch names a shader's uniforms after their op: `shader/camPosX`).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct CameraNames(pub [String; 8]);
+
+impl CameraNames {
+    /// The camera of controls with these names (None: there is none). With several (two shaders that each have one), the first
+    /// whole set in their order: the one whose first value comes first.
+    pub fn of<'a>(names: impl IntoIterator<Item = &'a str>) -> Option<CameraNames> {
+        let names: Vec<&str> = names.into_iter().collect();
+        let prefix_of = |name: &'a str| name.rsplit_once('/').map_or(("", name), |(prefix, last)| (prefix, last));
+        let prefixes = names.iter().filter_map(|name| Some(prefix_of(name)).filter(|(_, last)| NAMES.contains(last)).map(|(prefix, _)| prefix));
+        let mut seen: Vec<&str> = vec![];
+        for prefix in prefixes {
+            if seen.contains(&prefix) {
+                continue;
+            }
+            seen.push(prefix);
+            let named = |last: &str| if prefix.is_empty() { last.to_string() } else { format!("{}/{}", prefix, last) };
+            let set: [String; 8] = std::array::from_fn(|k| named(NAMES[k]));
+            if set.iter().all(|name| names.contains(&name.as_str())) {
+                return Some(CameraNames(set));
+            }
+        }
+        None
+    }
+
+    /// Whether `name` is one of the eight.
+    pub fn contains(&self, name: &str) -> bool {
+        self.0.iter().any(|own| own == name)
+    }
+
+    /// The camera of these values by name; None: one of them is missing.
+    pub fn camera(&self, value_of: impl Fn(&str) -> Option<f64>) -> Option<Camera> {
+        let v: Vec<f64> = self.0.iter().map(|name| value_of(name)).collect::<Option<_>>()?;
+        Some(Camera { pos: [v[0], v[1], v[2]], target: [v[3], v[4], v[5]], roll: v[6], fov: v[7] })
+    }
+
+    /// `camera`'s eight values under these names.
+    pub fn values(&self, camera: &Camera) -> [(&str, f64); 8] {
+        let v = camera.array();
+        std::array::from_fn(|k| (self.0[k].as_str(), v[k]))
+    }
 }
 
 /// A camera as its eight values.
@@ -33,16 +73,9 @@ impl Default for Camera {
 }
 
 impl Camera {
-    /// From the values by name (`value_of(NAMES[k])`); None: one of them is missing.
-    pub fn from_values(value_of: impl Fn(&str) -> Option<f64>) -> Option<Camera> {
-        let v: Vec<f64> = NAMES.iter().map(|name| value_of(name)).collect::<Option<_>>()?;
-        Some(Camera { pos: [v[0], v[1], v[2]], target: [v[3], v[4], v[5]], roll: v[6], fov: v[7] })
-    }
-
     /// The eight values, in the order of `NAMES`.
-    pub fn values(&self) -> [(&'static str, f64); 8] {
-        let v = [self.pos[0], self.pos[1], self.pos[2], self.target[0], self.target[1], self.target[2], self.roll, self.fov];
-        std::array::from_fn(|k| (NAMES[k], v[k]))
+    pub fn array(&self) -> [f64; 8] {
+        [self.pos[0], self.pos[1], self.pos[2], self.target[0], self.target[1], self.target[2], self.roll, self.fov]
     }
 
     /// Where it looks and which way is up and right, as the shader works them out.
@@ -151,10 +184,27 @@ mod tests {
 
     #[test]
     fn values_by_name() {
+        let names = CameraNames::of(NAMES.iter().copied().chain(["speed"])).unwrap();
         let camera = Camera { pos: [1.0, 2.0, 3.0], target: [4.0, 5.0, 6.0], roll: 7.0, fov: 8.0 };
-        let values = camera.values();
-        assert_eq!(Camera::from_values(|name| values.iter().find(|(n, _)| *n == name).map(|(_, v)| *v)), Some(camera));
-        assert!(has_camera(NAMES.iter().copied().chain(["speed"])));
-        assert!(!has_camera(NAMES[..7].iter().copied()));
+        let values = names.values(&camera);
+        assert_eq!(names.camera(|name| values.iter().find(|(n, _)| *n == name).map(|(_, v)| *v)), Some(camera));
+        assert_eq!(CameraNames::of(NAMES[..7].iter().copied()), None);
+    }
+
+    #[test]
+    fn a_shaders_uniforms_are_named_after_their_op() {
+        let prefixed: Vec<String> = ["shader/speed".to_string()].into_iter().chain(NAMES.iter().map(|name| format!("shader/{}", name))).collect();
+        let names = CameraNames::of(prefixed.iter().map(String::as_str)).unwrap();
+        assert_eq!(names.0[0], "shader/camPosX");
+        assert_eq!(names.0[7], "shader/camFov");
+        assert!(names.contains("shader/camRoll") && !names.contains("camRoll"));
+    }
+
+    #[test]
+    fn of_two_cameras_the_first_whole_one() {
+        // "a" lacks its fov: "b" is the first whole set, though "a"'s values come first
+        let named = |prefix: &str, count: usize| NAMES[..count].iter().map(|name| format!("{}/{}", prefix, name)).collect::<Vec<_>>();
+        let all: Vec<String> = [named("a", 7), named("b", 8), named("c", 8)].concat();
+        assert_eq!(CameraNames::of(all.iter().map(String::as_str)).unwrap().0[0], "b/camPosX");
     }
 }

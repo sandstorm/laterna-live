@@ -9919,10 +9919,26 @@ var CAMERA_NAMES = ["camPosX", "camPosY", "camPosZ", "camTargetX", "camTargetY",
 var NEAREST = 0.05;
 var POLE = 0.02;
 function isCameraName(name) {
-  return CAMERA_NAMES.includes(name);
+  return CAMERA_NAMES.includes(lastPart(name));
+}
+function cameraNamesOf(names) {
+  const prefixes = [...new Set(names.filter(isCameraName).map((name) => name.slice(0, Math.max(0, name.lastIndexOf("/")))))];
+  for (const prefix of prefixes) {
+    const set = CAMERA_NAMES.map((name) => prefix ? `${prefix}/${name}` : name);
+    if (set.every((name) => names.includes(name))) return set;
+  }
+  return null;
+}
+function cameraParams(params) {
+  const names = cameraNamesOf(params.map((param) => param.name));
+  const found2 = names?.map((name) => params.find((param) => param.name === name && param.kind === "float"));
+  return found2?.every(Boolean) ? found2 : null;
+}
+function lastPart(name) {
+  return name.slice(name.lastIndexOf("/") + 1);
 }
 function cameraOf(valueOf3) {
-  const v = CAMERA_NAMES.map(valueOf3);
+  const v = CAMERA_NAMES.map((name, k) => valueOf3(name, k));
   return { pos: [v[0], v[1], v[2]], target: [v[3], v[4], v[5]], roll: v[6], fov: v[7] };
 }
 function cameraValues(camera) {
@@ -11310,22 +11326,20 @@ function keyframeBeside(timeline2, id, name, { time, by }) {
 
 // src/extensions/timeline/model/values/camera-keys.ts
 var NEAR3 = 0.03;
-function cameraKeyTimes(clip) {
-  const all = CAMERA_NAMES.flatMap((name) => keyframesOf(clip, name).map(({ at }) => at)).filter((at) => isInside(clip, at)).sort((a, b) => a - b);
+function cameraKeyTimes(clip, camera) {
+  const all = camera.flatMap(({ name }) => keyframesOf(clip, name).map(({ at }) => at)).filter((at) => isInside(clip, at)).sort((a, b) => a - b);
   return all.filter((at, k) => k === 0 || at - all[k - 1] >= NEAR3);
 }
-function withCameraKey(timeline2, clip, { at, params }) {
-  const camera = params.filter((param) => CAMERA_NAMES.includes(param.name));
+function withCameraKey(timeline2, clip, { at, camera }) {
   const keyed = camera.reduce((next, param) => withKeyframe(next, param.name, at, valueOf2(timeline2, clip, param, at)), clip);
   const values = Object.fromEntries(Object.entries(keyed.values ?? {}).filter(([name]) => !camera.some((param) => param.name === name)));
   return { ...keyed, values };
 }
-function withoutCameraKey(clip, at) {
-  return CAMERA_NAMES.reduce((next, name) => withoutKeyframe(next, name, at), clip);
+function withoutCameraKey(clip, at, camera) {
+  return camera.reduce((next, { name }) => withoutKeyframe(next, name, at), clip);
 }
-function cameraKeyNear(clip, at, near) {
-  const nearest2 = cameraKeyTimes(clip).reduce((best, time) => Math.abs(time - at) <= near && (best === null || Math.abs(time - at) < Math.abs(best - at)) ? time : best, null);
-  return nearest2;
+function cameraKeyNear(clip, at, near, camera) {
+  return cameraKeyTimes(clip, camera).reduce((best, time) => Math.abs(time - at) <= near && (best === null || Math.abs(time - at) < Math.abs(best - at)) ? time : best, null);
 }
 
 // src/extensions/timeline/editor/camera-keys.ts
@@ -11341,22 +11355,23 @@ var CameraKeys = class {
     const { timeline: timeline2 } = editor.session;
     const clip = editor.selected?.clip ?? (timeline2 && clipAt(timeline2, editor.editTarget, editor.playhead));
     const scene = clip && sceneById(editor.show.state, clip.scene);
-    return clip && scene?.camera ? { clip, params: scene.params } : null;
+    const camera = scene?.camera ? cameraParams(scene.params) : null;
+    return clip && camera ? { clip, camera } : null;
   }
   /** The camera keys of that clip, in the timeline's seconds. */
   get times() {
     const found2 = this.clip;
-    return found2 ? cameraKeyTimes(found2.clip).map((at) => found2.clip.start + at) : [];
+    return found2 ? cameraKeyTimes(found2.clip, found2.camera).map((at) => found2.clip.start + at) : [];
   }
   /** A key of the camera as it is at the playhead (with SNAP on the nearest beat of the song there). One undo step. */
   key() {
     const editor = this.#editor;
     const found2 = this.clip;
     if (!found2 || !editor.session.isEditable) return editor.say(found2 ? "The timeline is locked: it is on air." : "No clip with a 3D camera here.");
-    const { clip, params } = found2;
+    const { clip, camera } = found2;
     const at = Math.min(clip.length, Math.max(0, this.#snapped(editor.playhead) - clip.start));
-    editor.session.change((now) => withChangedClip(now, clip.id, (changed) => withCameraKey(now, changed, { at, params })));
-    editor.view.change({ clip: clip.id, keyframe: { name: "camPosX", at } });
+    editor.session.change((now) => withChangedClip(now, clip.id, (changed) => withCameraKey(now, changed, { at, camera })));
+    editor.view.change({ clip: clip.id, keyframe: { name: camera[0].name, at } });
     editor.noteEdit(clip.start + at);
   }
   /** To the next camera key (`by` 1) or the one before. */
@@ -11371,9 +11386,9 @@ var CameraKeys = class {
     const editor = this.#editor;
     const found2 = this.clip;
     if (!found2 || !editor.session.isEditable) return;
-    const at = cameraKeyNear(found2.clip, editor.playhead - found2.clip.start, NEAR_FRAMES / editor.frameRate);
+    const at = cameraKeyNear(found2.clip, editor.playhead - found2.clip.start, NEAR_FRAMES / editor.frameRate, found2.camera);
     if (at === null) return editor.say("No camera key at the playhead.");
-    editor.session.change((now) => withChangedClip(now, found2.clip.id, (clip) => withoutCameraKey(clip, at)));
+    editor.session.change((now) => withChangedClip(now, found2.clip.id, (clip) => withoutCameraKey(clip, at, found2.camera)));
     editor.view.change({ keyframe: null });
   }
   #snapped(time) {
@@ -12350,21 +12365,17 @@ function cameraGestures(surface, hand) {
 }
 
 // src/extensions/timeline/model/values/camera-path.ts
-function cameraAt(timeline2, clip, params, at) {
-  return cameraOf((name) => {
-    const param = params.find((p) => p.name === name);
-    const value = param ? valueOf2(timeline2, clip, param, at) : 0;
-    return typeof value === "number" ? value : 0;
-  });
+function cameraAt(timeline2, clip, camera, at) {
+  const values = camera.map((param) => valueOf2(timeline2, clip, param, at));
+  return cameraOf((_, k) => typeof values[k] === "number" ? values[k] : 0);
 }
-function cameraKeysOf(timeline2, clip, params) {
-  return cameraKeyTimes(clip).map((at) => ({ at, camera: cameraAt(timeline2, clip, params, at) }));
+function cameraKeysOf(timeline2, clip, camera) {
+  return cameraKeyTimes(clip, camera).map((at) => ({ at, camera: cameraAt(timeline2, clip, camera, at) }));
 }
-function withKeyMoved(timeline2, clip, { at, params, part, by }) {
-  const camera = cameraAt(timeline2, clip, params, at);
-  const to = add(camera[part], by);
-  const names = part === "pos" ? CAMERA_NAMES.slice(0, 3) : CAMERA_NAMES.slice(3, 6);
-  return names.reduce((next, name, k) => withKeyframe(next, name, at, to[k]), clip);
+function withKeyMoved(timeline2, clip, { at, camera, part, by }) {
+  const to = add(cameraAt(timeline2, clip, camera, at)[part], by);
+  const moved3 = part === "pos" ? camera.slice(0, 3) : camera.slice(3, 6);
+  return moved3.reduce((next, { name }, k) => withKeyframe(next, name, at, to[k]), clip);
 }
 function keyNear(view, keys4, uv, reach) {
   let best = null;
@@ -12453,7 +12464,7 @@ var SceneView = class {
     this.element.hidden = !isShown;
     this.#through.classList.toggle("scene-view__on", this.#isThrough);
     this.#grid.classList.toggle("scene-view__on", this.#hasGrid);
-    if (isShown && found2) this.#say(this.#request(found2.clip, found2.params));
+    if (isShown && found2) this.#say(this.#request(found2.clip, found2.camera));
     else this.#stop();
   }
   /** The eye turned to see the whole path. */
@@ -12461,8 +12472,8 @@ var SceneView = class {
     const found2 = this.#editor.cameraKeys.clip;
     const { timeline: timeline2 } = this.#editor.session;
     if (!found2 || !timeline2) return;
-    const keys4 = cameraKeysOf(timeline2, found2.clip, found2.params);
-    const shot = cameraAt(timeline2, found2.clip, found2.params, this.#at(found2.clip));
+    const keys4 = cameraKeysOf(timeline2, found2.clip, found2.camera);
+    const shot = cameraAt(timeline2, found2.clip, found2.camera, this.#at(found2.clip));
     this.#isThrough = false;
     this.#eye = framing([...keys4.map((key) => key.camera.pos), shot.pos], this.#eye ?? FIRST_EYE);
     this.#redraw();
@@ -12531,13 +12542,13 @@ var SceneView = class {
     const { timeline: timeline2 } = editor.session;
     if (!found2 || !timeline2 || this.#isThrough || !this.#eye) return;
     const height = this.#picture.getBoundingClientRect().height || 1;
-    const keys4 = cameraKeysOf(timeline2, found2.clip, found2.params);
+    const keys4 = cameraKeysOf(timeline2, found2.clip, found2.camera);
     const key = keyNear(viewOf(this.#eye), keys4, [2 * at.x, 2 * at.y], 2 * REACH_PX / height);
     if (!key) return;
-    editor.view.change({ clip: found2.clip.id, keyframe: { name: "camPosX", at: key.at } });
+    editor.view.change({ clip: found2.clip.id, keyframe: { name: found2.camera[0].name, at: key.at } });
     editor.seek(found2.clip.start + key.at);
     const gesture = editor.session.isEditable ? editor.session.begin() : null;
-    if (gesture) this.#held = { key, clip: found2.clip, params: found2.params, gesture, part: null, dx: 0, dy: 0 };
+    if (gesture) this.#held = { key, clip: found2.clip, camera: found2.camera, gesture, part: null, dx: 0, dy: 0 };
   }
   /** The key in hand follows the pointer in the picture's plane (Alt: its target). */
   #dragKey(held, { dx, dy, alt }) {
@@ -12546,8 +12557,8 @@ var SceneView = class {
     held.dy += dy;
     const view = viewOf(this.#eye ?? FIRST_EYE);
     const by = inPicturePlane(view, held.key.camera[held.part], held.dx, held.dy);
-    const { key, params, part } = held;
-    held.gesture.update((before) => withChangedClip(before, held.clip.id, (clip) => withKeyMoved(before, clip, { at: key.at, params, part, by })));
+    const { key, camera, part } = held;
+    held.gesture.update((before) => withChangedClip(before, held.clip.id, (clip) => withKeyMoved(before, clip, { at: key.at, camera, part, by })));
   }
   #endKey() {
     this.#held?.gesture.end();
@@ -12558,7 +12569,7 @@ var SceneView = class {
   #steer(move2) {
     const found2 = this.#editor.cameraKeys.clip;
     const { timeline: timeline2 } = this.#editor.session;
-    const from2 = this.#isThrough && found2 && timeline2 ? cameraAt(timeline2, found2.clip, found2.params, this.#at(found2.clip)) : this.#eye;
+    const from2 = this.#isThrough && found2 && timeline2 ? cameraAt(timeline2, found2.clip, found2.camera, this.#at(found2.clip)) : this.#eye;
     if (!from2) return;
     this.#isThrough = false;
     this.#eye = move2(from2);
@@ -14346,10 +14357,6 @@ function sketch(camera) {
     <circle class="camera-pad__target" cx=${camera.target[0]} cy=${camera.target[2]} r=${reach * 0.03}/>
     <circle class="camera-pad__camera" cx=${camera.pos[0]} cy=${camera.pos[2]} r=${reach * 0.045}/>
   </svg>`;
-}
-function cameraParams(params) {
-  const found2 = CAMERA_NAMES.map((name) => params.find((param) => param.name === name && param.kind === "float"));
-  return found2.every(Boolean) ? found2 : null;
 }
 
 // src/hosts/controls/controls.ts

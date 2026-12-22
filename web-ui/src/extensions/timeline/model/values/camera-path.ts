@@ -1,5 +1,5 @@
 import type { Clip, Param, Timeline } from "../../../../generated/index.ts";
-import { add, CAMERA_NAMES, cameraOf, project, scale, sub, viewOf, type Camera, type Vec3, type View } from "../../../../core/camera/camera.ts";
+import { add, cameraOf, project, scale, sub, viewOf, type Camera, type Vec3, type View } from "../../../../core/camera/camera.ts";
 import { valueOf } from "./clip-values.ts";
 import { withKeyframe } from "./keyframes.ts";
 import { cameraKeyTimes } from "./camera-keys.ts";
@@ -10,29 +10,27 @@ export interface CameraKey {
   readonly camera: Camera;
 }
 
+// `camera`: the scene's eight camera controls, in order (core/camera `cameraParams`).
+
 /** Which of a key's points a drag moves. */
 export type KeyPart = "pos" | "target";
 
 /** The camera of `clip` at `at` (seconds after its start), as the clip sets it. */
-export function cameraAt(timeline: Timeline, clip: Clip, params: readonly Param[], at: number): Camera {
-  return cameraOf((name) => {
-    const param = params.find((p) => p.name === name);
-    const value = param ? valueOf(timeline, clip, param, at) : 0;
-    return typeof value === "number" ? value : 0;
-  });
+export function cameraAt(timeline: Timeline, clip: Clip, camera: readonly Param[], at: number): Camera {
+  const values = camera.map((param) => valueOf(timeline, clip, param, at));
+  return cameraOf((_, k) => (typeof values[k] === "number" ? values[k] : 0));
 }
 
 /** The clip's camera keys, in order. */
-export function cameraKeysOf(timeline: Timeline, clip: Clip, params: readonly Param[]): CameraKey[] {
-  return cameraKeyTimes(clip).map((at) => ({ at, camera: cameraAt(timeline, clip, params, at) }));
+export function cameraKeysOf(timeline: Timeline, clip: Clip, camera: readonly Param[]): CameraKey[] {
+  return cameraKeyTimes(clip, camera).map((at) => ({ at, camera: cameraAt(timeline, clip, camera, at) }));
 }
 
 /** The clip with the position (or the target) of its camera key at `at` moved by `by`. */
-export function withKeyMoved(timeline: Timeline, clip: Clip, { at, params, part, by }: { at: number; params: readonly Param[]; part: KeyPart; by: Vec3 }): Clip {
-  const camera = cameraAt(timeline, clip, params, at);
-  const to = add(camera[part], by);
-  const names = part === "pos" ? CAMERA_NAMES.slice(0, 3) : CAMERA_NAMES.slice(3, 6);
-  return names.reduce((next, name, k) => withKeyframe(next, name, at, to[k]), clip);
+export function withKeyMoved(timeline: Timeline, clip: Clip, { at, camera, part, by }: { at: number; camera: readonly Param[]; part: KeyPart; by: Vec3 }): Clip {
+  const to = add(cameraAt(timeline, clip, camera, at)[part], by);
+  const moved = part === "pos" ? camera.slice(0, 3) : camera.slice(3, 6);
+  return moved.reduce((next, { name }, k) => withKeyframe(next, name, at, to[k]), clip);
 }
 
 /** The key whose position is nearest `uv` in the picture of `view` (see \`project\`), within `reach`; null: none is. */

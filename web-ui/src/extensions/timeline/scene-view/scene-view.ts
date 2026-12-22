@@ -24,7 +24,7 @@ const KEPT = "cn-timeline-3d";
 interface Held {
   readonly key: CameraKey;
   readonly clip: Clip;
-  readonly params: readonly Param[];
+  readonly camera: readonly Param[];
   readonly gesture: Gesture;
   part: KeyPart | null;
   dx: number;
@@ -93,7 +93,7 @@ export class SceneView {
     this.element.hidden = !isShown;
     this.#through.classList.toggle("scene-view__on", this.#isThrough);
     this.#grid.classList.toggle("scene-view__on", this.#hasGrid);
-    if (isShown && found) this.#say(this.#request(found.clip, found.params));
+    if (isShown && found) this.#say(this.#request(found.clip, found.camera));
     else this.#stop();
   }
 
@@ -102,8 +102,8 @@ export class SceneView {
     const found = this.#editor.cameraKeys.clip;
     const { timeline } = this.#editor.session;
     if (!found || !timeline) return;
-    const keys = cameraKeysOf(timeline, found.clip, found.params);
-    const shot = cameraAt(timeline, found.clip, found.params, this.#at(found.clip));
+    const keys = cameraKeysOf(timeline, found.clip, found.camera);
+    const shot = cameraAt(timeline, found.clip, found.camera, this.#at(found.clip));
     this.#isThrough = false;
     this.#eye = framing([...keys.map((key) => key.camera.pos), shot.pos], this.#eye ?? FIRST_EYE);
     this.#redraw();
@@ -183,13 +183,13 @@ export class SceneView {
     const { timeline } = editor.session;
     if (!found || !timeline || this.#isThrough || !this.#eye) return;
     const height = this.#picture.getBoundingClientRect().height || 1;
-    const keys = cameraKeysOf(timeline, found.clip, found.params);
+    const keys = cameraKeysOf(timeline, found.clip, found.camera);
     const key = keyNear(viewOf(this.#eye), keys, [2 * at.x, 2 * at.y], (2 * REACH_PX) / height);
     if (!key) return;
-    editor.view.change({ clip: found.clip.id, keyframe: { name: "camPosX", at: key.at } });
+    editor.view.change({ clip: found.clip.id, keyframe: { name: found.camera[0].name, at: key.at } });
     editor.seek(found.clip.start + key.at);
     const gesture = editor.session.isEditable ? editor.session.begin() : null;
-    if (gesture) this.#held = { key, clip: found.clip, params: found.params, gesture, part: null, dx: 0, dy: 0 };
+    if (gesture) this.#held = { key, clip: found.clip, camera: found.camera, gesture, part: null, dx: 0, dy: 0 };
   }
 
   /** The key in hand follows the pointer in the picture's plane (Alt: its target). */
@@ -199,8 +199,8 @@ export class SceneView {
     held.dy += dy;
     const view = viewOf(this.#eye ?? FIRST_EYE);
     const by = inPicturePlane(view, held.key.camera[held.part], held.dx, held.dy);
-    const { key, params, part } = held;
-    held.gesture.update((before) => withChangedClip(before, held.clip.id, (clip) => withKeyMoved(before, clip, { at: key.at, params, part, by })));
+    const { key, camera, part } = held;
+    held.gesture.update((before) => withChangedClip(before, held.clip.id, (clip) => withKeyMoved(before, clip, { at: key.at, camera, part, by })));
   }
 
   #endKey(): void {
@@ -213,7 +213,7 @@ export class SceneView {
   #steer(move: (eye: Camera) => Camera): void {
     const found = this.#editor.cameraKeys.clip;
     const { timeline } = this.#editor.session;
-    const from = this.#isThrough && found && timeline ? cameraAt(timeline, found.clip, found.params, this.#at(found.clip)) : this.#eye;
+    const from = this.#isThrough && found && timeline ? cameraAt(timeline, found.clip, found.camera, this.#at(found.clip)) : this.#eye;
     if (!from) return;
     this.#isThrough = false;
     this.#eye = move(from);

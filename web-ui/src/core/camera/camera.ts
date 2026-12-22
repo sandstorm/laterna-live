@@ -1,7 +1,8 @@
 // The laterna camera v1 (laterna-algo-camera in Rust): a 3D scene's camera as eight values, and the ways a person moves it.
 // Orbit and free fly are only two ways of moving the position and the target; a camera is always the eight values.
+import type { Param } from "../../generated/index.ts";
 
-/** The eight controls, in this order. */
+/** The eight controls, in this order (a scene's own names may have its op's before them: `shader/camPosX`, see `cameraParams`). */
 export const CAMERA_NAMES = ["camPosX", "camPosY", "camPosZ", "camTargetX", "camTargetY", "camTargetZ", "camRoll", "camFov"] as const;
 
 export type Vec3 = readonly [number, number, number];
@@ -28,13 +29,36 @@ const NEAREST = 0.05;
 /** It never looks quite straight up or down while orbiting (radians from the vertical). */
 const POLE = 0.02;
 
+/** Whether a control is one of a camera's eight: its name after the last "/" (a cables shader's uniforms are named after their op). */
 export function isCameraName(name: string): boolean {
-  return (CAMERA_NAMES as readonly string[]).includes(name);
+  return (CAMERA_NAMES as readonly string[]).includes(lastPart(name));
 }
 
-/** From the values by name. */
-export function cameraOf(valueOf: (name: string) => number): Camera {
-  const v = CAMERA_NAMES.map(valueOf);
+/** A scene's names of the eight values, in the order of CAMERA_NAMES (null: it has no camera). With several (two shaders that each
+ *  have one), the first whole set in their order (as laterna-algo-camera's `CameraNames::of`). */
+export function cameraNamesOf(names: readonly string[]): readonly string[] | null {
+  const prefixes = [...new Set(names.filter(isCameraName).map((name) => name.slice(0, Math.max(0, name.lastIndexOf("/")))))];
+  for (const prefix of prefixes) {
+    const set = CAMERA_NAMES.map((name) => (prefix ? `${prefix}/${name}` : name));
+    if (set.every((name) => names.includes(name))) return set;
+  }
+  return null;
+}
+
+/** A scene's camera controls: its eight, in the order of CAMERA_NAMES, all numbers (null: it has no camera). */
+export function cameraParams(params: readonly Param[]): readonly Param[] | null {
+  const names = cameraNamesOf(params.map((param) => param.name));
+  const found = names?.map((name) => params.find((param) => param.name === name && param.kind === "float"));
+  return found?.every(Boolean) ? (found as Param[]) : null;
+}
+
+function lastPart(name: string): string {
+  return name.slice(name.lastIndexOf("/") + 1);
+}
+
+/** From the values by name (of CAMERA_NAMES) or by their place `k` in it. */
+export function cameraOf(valueOf: (name: string, k: number) => number): Camera {
+  const v = CAMERA_NAMES.map((name, k) => valueOf(name, k));
   return { pos: [v[0], v[1], v[2]], target: [v[3], v[4], v[5]], roll: v[6], fov: v[7] };
 }
 

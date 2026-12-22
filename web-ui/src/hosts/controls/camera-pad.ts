@@ -166,8 +166,3 @@ function sketch(camera: Camera): SVGElement {
   </svg>`;
 }
 
-/** Whether `params` make the laterna camera v1; then its eight, in order. */
-export function cameraParams(params: readonly Param[]): Param[] | null {
-  const found = CAMERA_NAMES.map((name) => params.find((param) => param.name === name && param.kind === "float"));
-  return found.every(Boolean) ? (found as Param[]) : null;
-}

@@ -21,18 +21,20 @@ their picture (the camera path in the 3D view) exactly where the scene's own thi
 
 ## Input
 
-The values by name (`NAMES`: camPosX/Y/Z, camTargetX/Y/Z, camRoll, camFov), or a `Camera` built whole.
+The scene's controls' names: `CameraNames::of` finds the eight (`NAMES`: camPosX/Y/Z, camTargetX/Y/Z, camRoll, camFov), also
+with the op's name before them (`shader/camPosX`); or a `Camera` built whole.
 
 ## Output
 
-`has_camera(names)`: whether a scene's controls make one. `View::ray`, `View::project`.
+`CameraNames`: the scene's own names of the eight (None: it has no camera); its `camera` from values by name, its `values`. `View::ray`, `View::project`.
 
 ## Example
 
 ```rust
-use laterna_algo_camera::{Camera, has_camera, NAMES};
+use laterna_algo_camera::{Camera, CameraNames, NAMES};
 
-assert!(has_camera(NAMES));
+let params = NAMES.map(|name| format!("shader/{}", name));
+assert_eq!(CameraNames::of(params.iter().map(String::as_str)).unwrap().0[6], "shader/camRoll");
 let view = Camera { pos: [0.0, 2.1, 2.5], target: [0.0, -0.1, 0.0], roll: 0.0, fov: 43.6 }.view();
 let (uv, depth) = view.project([0.0, 0.0, 0.0]).unwrap();   // the origin, a little above the middle
 assert!(uv[1] > 0.0 && depth > 0.0);
