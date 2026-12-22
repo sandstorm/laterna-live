@@ -9212,12 +9212,12 @@ var showSetup = {
 };
 
 // src/extensions/speed-editor/model/input-changes.ts
-var RAW_PER_STEP = 360;
+var DEGREES_PER_STEP = 8;
 var QUARTER_TURN_UNITS = 4096;
 function changes(before, now) {
   const keys4 = Object.keys(now.presses).sort();
   const pressed = keys4.flatMap((key) => Array(Math.max(0, (now.presses[key] ?? 0) - (before.presses[key] ?? 0))).fill(key));
-  return { pressed, steps: (now.jog - before.jog) / RAW_PER_STEP };
+  return { pressed, steps: (now.jog - before.jog) / DEGREES_PER_STEP };
 }
 
 // src/extensions/speed-editor/model/wheel-gear.ts
@@ -9235,11 +9235,11 @@ var GEAR = {
 };
 var SHUTTLE = {
   /** closer to the middle than this (degrees) it stands still */
-  deadDegrees: 2,
+  deadDegrees: 3,
   /** at this angle (degrees) it plays at the speed of playing */
-  normalAt: 20,
-  /** every this many degrees more it goes twice as fast (less: half) */
-  doublingDegrees: 10,
+  normalAt: 35,
+  /** every this many degrees more it goes twice as fast (less: half); the wheel says at most 90° */
+  doublingDegrees: 9,
   slowest: 0.25,
   fastest: 64
 };

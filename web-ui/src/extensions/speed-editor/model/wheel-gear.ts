@@ -17,11 +17,11 @@ export const GEAR = {
 /** SHTL: the wheel's angle from where it stood when SHTL was chosen sets the speed (times as fast as playing). */
 export const SHUTTLE = {
   /** closer to the middle than this (degrees) it stands still */
-  deadDegrees: 2,
+  deadDegrees: 3,
   /** at this angle (degrees) it plays at the speed of playing */
-  normalAt: 20,
-  /** every this many degrees more it goes twice as fast (less: half) */
-  doublingDegrees: 10,
+  normalAt: 35,
+  /** every this many degrees more it goes twice as fast (less: half); the wheel says at most 90° */
+  doublingDegrees: 9,
   slowest: 0.25,
   fastest: 64,
 };
@@ -50,8 +50,8 @@ export function isSlow(pace: Pace | null): boolean {
   return (pace?.stepsPerSecond ?? 0) < GEAR.slowBelow;
 }
 
-/** The speed of SHTL with the wheel at `position` (the device's absolute units): ¼× just off the middle, 1× at 20°, twice as fast
- *  every 10° more, at most 64×; back: negative. */
+/** The speed of SHTL with the wheel at `position` (the device's absolute units): ¼× just off the middle, 1× at 35°, twice as fast
+ *  every 9° more, at most 64× (near 90°); back: negative. */
 export function shuttleSpeed(position: number): number {
   const degrees = (Math.abs(position) / QUARTER_TURN_UNITS) * 90;
   if (degrees < SHUTTLE.deadDegrees) return 0;

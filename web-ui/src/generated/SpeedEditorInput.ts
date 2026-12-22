@@ -28,7 +28,7 @@ held: Array<SpeedEditorKey>,
  */
 presses: { [key in SpeedEditorKey]?: number }, 
 /**
- * the wheel's steps since the show started, clockwise positive (it has no end), while it counts steps
+ * the degrees the wheel turned since the show started, clockwise positive (it has no end), while it counts steps
  */
 jog: number, 
 /**

@@ -7,6 +7,7 @@
 mod auth;
 pub mod device;
 pub mod report;
+mod spin;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -19,6 +20,7 @@ use laterna_core::api::speed_editor::{SpeedEditorBattery, SpeedEditorInput, Spee
 
 use device::{Device, Finder};
 use report::Report;
+use spin::Spin;
 
 /// How often it looks whether the device came, while it is not there.
 const LOOK_EVERY: Duration = Duration::from_secs(2);
@@ -58,6 +60,8 @@ fn run(show: &SwitcherHandle, stop: &AtomicBool) {
     };
     let mut reported = Reported::default();
     let mut device: Option<Device> = None;
+    let mut spin = Spin::new(Instant::now());
+    let raw = std::env::var_os("LATERNA_SPEED_EDITOR_RAW").is_some();
     let mut last_error = String::new();
     while !stop.load(Ordering::Relaxed) {
         let Some(open) = device.as_mut() else {
@@ -81,7 +85,7 @@ fn run(show: &SwitcherHandle, stop: &AtomicBool) {
             }
             continue;
         };
-        if let Err(e) = step(open, show, &mut reported) {
+        if let Err(e) = step(open, show, &mut reported, &mut spin, raw) {
             log::info!("controller gone: {} ({})", open.name(), e);
             device = None;
             reported.publish(show, SpeedEditorInput { device: None, link: None, battery: None, ..reported.0.clone() }.with_held(vec![]));
@@ -93,7 +97,7 @@ fn run(show: &SwitcherHandle, stop: &AtomicBool) {
 }
 
 /// What came within `STEP` to the show, the page's lights and wheel mode to the device.
-fn step(device: &mut Device, show: &SwitcherHandle, reported: &mut Reported) -> Result<(), String> {
+fn step(device: &mut Device, show: &SwitcherHandle, reported: &mut Reported, spin: &mut Spin, raw: bool) -> Result<(), String> {
     let mut input = reported.0.clone();
     let view = show.snapshot().speed_editor.clone();
     if view.wheel != device.wheel() {
@@ -103,18 +107,27 @@ fn step(device: &mut Device, show: &SwitcherHandle, reported: &mut Reported) -> 
     }
     let mut wait = STEP;
     while let Some(report) = device.read(wait)? {
-        input = with_report(input, report, device.wheel());
+        if raw && matches!(report, Report::Jog(_) | Report::Shuttle(_)) {
+            log::info!("speed editor wheel: {:?}", report);
+        }
+        input = with_report(input, report, device.wheel(), spin, Instant::now());
         wait = Duration::ZERO;
     }
+    spin.count(Instant::now());
+    input.jog = spin.degrees();
     reported.publish(show, input);
     device.light(&view.lights)
 }
 
-/// The input after `report`, with the wheel in the mode `wheel` (a report of the other mode came before the mode changed).
-fn with_report(input: SpeedEditorInput, report: Report, wheel: SpeedEditorWheel) -> SpeedEditorInput {
+/// The input after `report` (come `at`), with the wheel in the mode `wheel` (a report of the other mode came before the mode
+/// changed); how fast the wheel turns goes to `spin`, which says how far it turned.
+fn with_report(input: SpeedEditorInput, report: Report, wheel: SpeedEditorWheel, spin: &mut Spin, at: Instant) -> SpeedEditorInput {
     match report {
         Report::Keys(held) => input.with_held(held),
-        Report::Jog(steps) if wheel == SpeedEditorWheel::Relative => input.turned(steps.into()),
+        Report::Jog(speed) if wheel == SpeedEditorWheel::Relative => {
+            spin.report(speed, at);
+            input
+        }
         Report::Shuttle(at) if wheel == SpeedEditorWheel::Absolute => SpeedEditorInput { shuttle: at, ..input },
         Report::Jog(_) | Report::Shuttle(_) => input,
         Report::Battery { charging, level } => SpeedEditorInput { battery: Some(SpeedEditorBattery { charging, level: level.min(100) }), ..input },
@@ -151,15 +164,16 @@ mod tests {
     /// Reports as they come from the device, one after the other: what the show is told.
     #[test]
     fn reports_become_the_input_and_go_out_once() {
-        let recorded: [&[u8]; 5] = [
+        let recorded: [&[u8]; 4] = [
             &[4, 0x09, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],    // TRIM IN down
-            &[3, 0, 0x14, 0, 0, 0, 0],                       // the wheel 20 steps on
-            &[3, 0, 0xfb, 0xff, 0xff, 0xff, 0],              // 5 back
+            &[3, 0, 0x14, 0, 0, 0, 0],                       // the wheel turns slowly (it says how fast, not how far)
             &[4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],        // up
             &[7, 0, 90],                                     // the battery
         ];
-        let input = recorded.iter().filter_map(|bytes| report::parse(bytes)).fold(SpeedEditorInput::default(), |input, report| with_report(input, report, SpeedEditorWheel::Relative));
-        assert_eq!((input.jog, input.held.len(), input.presses.get(&TrimIn)), (15, 0, Some(&1)));
+        let now = Instant::now();
+        let mut spin = Spin::new(now);
+        let input = recorded.iter().filter_map(|bytes| report::parse(bytes)).fold(SpeedEditorInput::default(), |input, report| with_report(input, report, SpeedEditorWheel::Relative, &mut spin, now));
+        assert_eq!((input.jog, input.held.len(), input.presses.get(&TrimIn)), (0, 0, Some(&1)), "the wheel's speed goes to the spin");
         assert_eq!(input.battery, Some(SpeedEditorBattery { charging: false, level: 90 }));
         let (show, inbox) = pair();
         let mut reported = Reported::default();
@@ -172,7 +186,7 @@ mod tests {
     #[test]
     fn the_absolute_wheel_gives_its_position() {
         let absolute = SpeedEditorWheel::Absolute;
-        let at = [&[3u8, 3, 0x00, 0x08, 0, 0, 0][..], &[3, 0, 0x68, 0x01, 0, 0, 0]].iter().filter_map(|bytes| report::parse(bytes)).fold(SpeedEditorInput::default(), |input, report| with_report(input, report, absolute));
+        let at = [&[3u8, 3, 0x00, 0x08, 0, 0, 0][..], &[3, 0, 0x68, 0x01, 0, 0, 0]].iter().filter_map(|bytes| report::parse(bytes)).fold(SpeedEditorInput::default(), |input, report| with_report(input, report, absolute, &mut Spin::new(Instant::now()), Instant::now()));
         assert_eq!((at.shuttle, at.jog), (2048, 0));
     }
 }

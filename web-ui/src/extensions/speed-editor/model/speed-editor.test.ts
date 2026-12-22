@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { SpeedEditorInput, SpeedEditorKey } from "../../../generated/index.ts";
-import { changes, QUARTER_TURN_UNITS, RAW_PER_STEP } from "./input-changes.ts";
+import { changes, QUARTER_TURN_UNITS, DEGREES_PER_STEP } from "./input-changes.ts";
 import { DOUBLE_MS, follow, settle, shuttling, START, wheelOf, type Deck, type Happened } from "./key-map.ts";
 import { batteryText, isLow } from "./battery.ts";
 import { lights } from "./lights.ts";
@@ -24,7 +24,7 @@ function play(...all: Partial<Happened>[]): { deck: Deck; runs: unknown[][][] } 
 const degrees = (angle: number) => (angle / 90) * QUARTER_TURN_UNITS;
 
 test("every press counts, also two between two states; the wheel in its steps", () => {
-  const now = changes(input({ cut: 1 }), input({ cut: 3, split: 1 }, 2 * RAW_PER_STEP));
+  const now = changes(input({ cut: 1 }), input({ cut: 3, split: 1 }, 2 * DEGREES_PER_STEP));
   expect(now).toEqual({ pressed: ["cut", "cut", "split"], steps: 2 });
   expect(changes(input({ cut: 5 }), input({ cut: 1 })).pressed).toEqual([]);
 });
@@ -42,16 +42,16 @@ test("JOG: a step a frame when turned slowly, faster when turned fast; SCRL the 
 });
 
 test("SHTL: the wheel says where it stands; the angle sets the speed; STOP/PLAY stops it until it is back in the middle", () => {
-  expect([shuttleSpeed(degrees(1)), shuttleSpeed(degrees(20)), shuttleSpeed(degrees(-30)), shuttleSpeed(degrees(85))]).toEqual([0, 1, -2, 64]);
-  expect(shuttleSpeed(degrees(3)), "just off the middle: about a quarter").toBeLessThan(0.35);
+  expect([shuttleSpeed(degrees(1)), shuttleSpeed(degrees(35)), shuttleSpeed(degrees(-44)), shuttleSpeed(degrees(89))]).toEqual([0, 1, -2, 64]);
+  expect(shuttleSpeed(degrees(4)), "just off the middle: about a quarter").toBeLessThan(0.35);
   const { deck } = play({ pressed: ["shuttle"] });
   expect([wheelOf(START), wheelOf(deck)]).toEqual(["relative", "absolute"]);
   expect(play({ pressed: ["shuttle"] }, { steps: 3 }).runs[1], "steps do not move it").toEqual([]);
-  expect(shuttling(deck, degrees(40))).toBe(4);
-  const stopped = follow(deck, { ...NOTHING, pressed: ["stopPlay"], shuttle: degrees(40) });
-  expect([stopped.run, shuttling(stopped.deck, degrees(40))]).toEqual([[], 0]);
+  expect(shuttling(deck, degrees(53))).toBe(4);
+  const stopped = follow(deck, { ...NOTHING, pressed: ["stopPlay"], shuttle: degrees(53) });
+  expect([stopped.run, shuttling(stopped.deck, degrees(53))]).toEqual([[], 0]);
   const back = follow(stopped.deck, { ...NOTHING, shuttle: 0 }).deck;
-  expect(shuttling(back, degrees(40)), "back in the middle: it goes again").toBe(4);
+  expect(shuttling(back, degrees(53)), "back in the middle: it goes again").toBe(4);
   expect(actions(follow(START, { ...NOTHING, pressed: ["stopPlay"] }).run)).toEqual([["timeline.play"]]);
 });
 

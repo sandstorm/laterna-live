@@ -10,7 +10,7 @@ the lights and how the wheel is to report: `wheel` "absolute" while SHTL is on, 
 timeline extension's actions (`timeline.*`, `cut-actions.ts` there) as the keyboard and mouse do: same undo, same selection. Nothing
 happens on the Live screen.
 
-- `model/input-changes.ts`: two states of the device → the keys pressed and the wheel's steps (one step: 360 of its units, about 45 a turn).
+- `model/input-changes.ts`: two states of the device → the keys pressed and the wheel's steps (one step: 8° of the wheel, 45 a turn; the show turns its speed reports into degrees, `spin.rs`).
 - `model/key-map.ts`: key → actions; held keys → the edit the wheel makes; double presses (`DOUBLE_MS`); the deck (`Deck`).
 - `model/wheel-gear.ts`: how fast the wheel turns (`Pace`), how many steps a step makes (`GEAR`), SHTL's speed by the angle (`SHUTTLE`). To be tuned on the device.
 - `model/lights.ts`: the keys that light, from the deck and `timeline.facts`.
@@ -26,7 +26,7 @@ The help's table is extensions/help/model/speed-editor-map.ts; change both toget
 - **Double press**: a second press within 0.4 s does what is printed under the key (UNDO, RVW, CLR, SLIDE, MOVE, SET). SPLIT pressed
   once waits 0.4 s for a second press before it splits.
 - **The wheel**: JOG a frame a step when turned slowly, more when turned fast; SCRL half a second a step, the same; SHTL by the angle from
-  where SHTL was chosen: ¼× just off the middle, 1× at 20°, twice as fast every 10° more, 64× at most.
+  where SHTL was chosen: ¼× just off the middle, 1× at 35°, twice as fast every 9° more, 64× near 90°.
 - **SNAP snaps to the beat**: under a song the wheel goes beat by beat (SCRL: bar by bar) and stops at the edits on the way; trims,
   rolls, slides and slips go by whole beats, an edge that moves from beat to beat; dissolves by quarter beats. Without a song: frames
   and seconds, and a slow turn holds at each edit for 4 steps.

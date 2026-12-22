@@ -108,7 +108,7 @@ pub struct SpeedEditorInput {
     pub held: Vec<SpeedEditorKey>,
     /// how often each key went down since the show started (a key never pressed is not there)
     pub presses: BTreeMap<SpeedEditorKey, u32>,
-    /// the wheel's steps since the show started, clockwise positive (it has no end), while it counts steps
+    /// the degrees the wheel turned since the show started, clockwise positive (it has no end), while it counts steps
     pub jog: i64,
     /// where the wheel stands while it says where (`SpeedEditorWheel::Absolute`): from where it stood when it began to, clockwise
     /// positive, `QUARTER_TURN` a quarter turn; 0 while it counts steps
@@ -122,12 +122,6 @@ impl SpeedEditorInput {
             *self.presses.entry(*key).or_default() += 1;
         }
         self.held = held;
-        self
-    }
-
-    /// After the wheel turned `steps`.
-    pub fn turned(mut self, steps: i64) -> SpeedEditorInput {
-        self.jog = self.jog.wrapping_add(steps);
         self
     }
 }
@@ -195,7 +189,6 @@ mod tests {
         let input = SpeedEditorInput::default().with_held(vec![TrimIn]).with_held(vec![TrimIn, Cut]).with_held(vec![]).with_held(vec![Cut]);
         assert_eq!(input.presses, BTreeMap::from([(TrimIn, 1), (Cut, 2)]));
         assert_eq!(input.held, [Cut]);
-        assert_eq!(SpeedEditorInput::default().turned(5).turned(-7).jog, -2);
     }
 
     #[test]
