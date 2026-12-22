@@ -4,7 +4,7 @@ use std::sync::mpsc::Sender;
 
 use laterna_core::api::command::IdentifyRequest;
 use laterna_core::show::config::MeName;
-use laterna_core::show::route::Route;
+use laterna_core::show::route::{Route, Sink};
 
 use super::routing::RoutePhase;
 
@@ -37,4 +37,6 @@ pub enum OutputsCmd {
     Windows(Option<Sender<()>>),
     /// these outputs (the thread takes its own) show the test image instead of their pictures; asked again all the time
     Identify(Vec<IdentifyRequest>),
+    /// this output (if it is the thread's) is white in the frames at these moments (the show clock's seconds)
+    Flash(Sink, Vec<f64>),
 }

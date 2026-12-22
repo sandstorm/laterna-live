@@ -15,6 +15,7 @@ use crate::render::identify::Identify;
 use super::presenter::{self, OutputsCmd};
 use super::reopen::Reopen;
 use super::routing::RoutePhase;
+use super::flash::Flash;
 use super::sections::Sections;
 use super::surface::Surfaces;
 use super::windows::Windows;
@@ -56,6 +57,8 @@ pub struct Outputs {
     pub(super) identify: Identify,
     /// what the outputs show that have a section
     pub(super) sections: Sections,
+    /// the delay test's white frames
+    pub(super) flash: Flash,
 }
 
 impl Outputs {
@@ -76,7 +79,7 @@ impl Outputs {
             log::warn!("{}: OUTPUT DOWN: {}: {} (the show starts without it{})", presenter::name(me.as_ref()), describe(route), e, retry);
         }
         let windows = Windows::new(ports.surfaces, routes);
-        Outputs { me, commands, list, windows, make: ports.make, down, reopen: Reopen::default(), identify: Default::default(), sections: Default::default() }
+        Outputs { me, commands, list, windows, make: ports.make, down, reopen: Reopen::default(), identify: Default::default(), sections: Default::default(), flash: Flash::default() }
     }
 
     /// Whose they are, for the log.
@@ -101,6 +104,7 @@ impl Outputs {
                     }
                 }
                 OutputsCmd::Identify(asked) => self.show_test_images(gl, asked, size, rate),
+                OutputsCmd::Flash(sink, times) => self.flash(gl, sink, times, size),
             }
         }
         routed
@@ -110,6 +114,16 @@ impl Outputs {
         let mine = asked.into_iter().filter(|ask| ask.route.me() == self.me.as_ref()).collect();
         if let Err(e) = self.identify.set(&gl.gl, mine, size, rate) {
             log::warn!("{}: test image: {}", self.name(), e);
+        }
+    }
+
+    fn flash(&mut self, gl: &OffscreenGlContext, sink: Sink, times: Vec<f64>, size: (i32, i32)) {
+        let routed = self.routes().any(|route| route.sink.is(&sink));
+        if !routed {
+            return;
+        }
+        if let Err(e) = self.flash.add(&gl.gl, sink, times, size) {
+            log::warn!("{}: delay test: {}", self.name(), e);
         }
     }
 
@@ -181,6 +195,7 @@ impl Outputs {
         self.reopen.settle();
         laterna_core::ports::join_retired();
         self.identify.clear(&gl.gl);
+        self.flash.clear(&gl.gl);
         self.sections.delete(&gl.gl);
     }
 }

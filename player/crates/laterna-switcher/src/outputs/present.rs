@@ -9,9 +9,10 @@ use super::outputs::Outputs;
 use super::surface::OutSurface;
 
 impl Outputs {
-    /// The test images of this moment (`time`: the show clock's), before the frame is presented.
+    /// The test images of this moment (`time`: the show clock's) and the delay test's flashes, before the frame is presented.
     pub fn draw_test_images(&mut self, gl: &OffscreenGlContext, time: f64, rate: FrameRate) {
         self.identify.draw(&gl.gl, time, rate, gl.fbo);
+        self.flash.frame(&gl.gl, time, rate);
     }
 
     /// Each output (not the windows) the `picture` of its route, or the test image; `index`: the frame's number, from 1.
@@ -19,7 +20,7 @@ impl Outputs {
     pub fn present(&mut self, gl: &OffscreenGlContext, index: u64, picture: impl Fn(&Route) -> Picture) -> bool {
         let mut failed = vec![];
         for (i, (route, output)) in self.list.iter_mut().enumerate() {
-            let shown = self.identify.of(route).or_else(|| self.sections.of(route)).unwrap_or_else(|| picture(route));
+            let shown = self.flash.of(route).or_else(|| self.identify.of(route)).or_else(|| self.sections.of(route)).unwrap_or_else(|| picture(route));
             if let Err(e) = output.present(gl, &shown, index) {
                 failed.push((i, e));
             }
@@ -56,7 +57,7 @@ impl Outputs {
             let window = &mut self.windows.list[i];
             let Some(surface) = window.due() else { continue };
             let route = &window.route;
-            let shown = self.identify.of(route).or_else(|| self.sections.of(route)).unwrap_or_else(|| picture(route));
+            let shown = self.flash.of(route).or_else(|| self.identify.of(route)).or_else(|| self.sections.of(route)).unwrap_or_else(|| picture(route));
             let result = if sets_pace(&surface) { paced(&surface, &shown) } else { gl.present(&surface.surface, surface.size(), &shown, 0) };
             if result.is_err() {
                 // the rest of the frame needs the context, not the window

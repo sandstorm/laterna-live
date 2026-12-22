@@ -130,6 +130,10 @@ fn the_outputs() {
     let identify: Command = serde_json::from_str(r#"{"do": "identify", "outputs": [{"route": {"syphon": "x", "me": "LED"}, "lines": ["Syphon", "x"], "flash": true}]}"#).unwrap();
     let Command::Outputs(OutputCommand::Identify { outputs }) = identify else { panic!("{:?}", identify) };
     assert_eq!((outputs[0].lines.clone(), outputs[0].flash), (["Syphon".to_string(), "x".to_string()], true));
+    let test: Command = serde_json::from_str(r#"{"do": "delayTest", "output": {"syphon": "x", "me": "LED"}}"#).unwrap();
+    assert!(test.needs_setup(), "flashes on an output and clicks on the PA: Setup only");
+    let Command::Outputs(OutputCommand::DelayTest { output }) = test else { panic!("{:?}", test) };
+    assert_eq!(output.sink, crate::show::route::Sink::Syphon("x".into()));
 }
 
 #[test]

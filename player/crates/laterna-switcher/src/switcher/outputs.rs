@@ -2,12 +2,12 @@
 //! answers of those that wait for the presenting threads are kept by their own threads (`record`) for the next snapshot.
 
 use laterna_core::api::answer::RequestId;
-use laterna_core::api::command::{IdentifyRequest, MeId, OutputCommand, RouteAnswer, RouteRequest, WizardRequest, CHANGED_ELSEWHERE};
+use laterna_core::api::command::{IdentifyRequest, MeId, OutputCommand, RouteAnswer, RouteRequest, WizardRequest, CHANGED_ELSEWHERE, DELAY_TEST_FLASHES};
 use laterna_core::ports::ConfigStore;
 use laterna_core::show::restart::{self, Drastic};
-use laterna_core::show::route::Route;
+use laterna_core::show::route::{describe, Route};
 
-use crate::clock::FrameRate;
+use crate::clock::{FrameRate, FrameTime};
 use crate::me::Cmd;
 use crate::multiview;
 use crate::outputs::{self, OutputsCmd};
@@ -24,6 +24,7 @@ impl Desk {
         match command {
             OutputCommand::Route { id, request } => self.route_request(id, request),
             OutputCommand::Identify { outputs } => self.identify(outputs),
+            OutputCommand::DelayTest { output } => self.delay_test(output),
             OutputCommand::Retry(id) => self.retry(id),
             OutputCommand::Fullscreen { me, on } => self.full_screen(me, on),
             OutputCommand::ShowWindow { me, open } => self.show_window(me, open),
@@ -143,6 +144,16 @@ impl Desk {
         }
     }
 
+    /// The delay test's flashes on `output`, and a click on the PA for each, planned for the same frames of the show clock.
+    fn delay_test(&self, output: Route) {
+        let times = delay_test_frames(self.clock.clock().tick().at);
+        log::info!("delay test: {} flashes on {}", times.len(), describe(&output));
+        for presenter in &self.routing.presenters {
+            let _ = presenter.commands.send(OutputsCmd::Flash(output.sink.clone(), times.clone()));
+        }
+        self.show.sound.clicks(&times);
+    }
+
     /// Every failed output is tried again, on a thread (it waits for every presenting thread).
     fn retry(&self, id: RequestId) {
         let (routing, answers) = (self.routing.clone(), self.answers.clone());
@@ -196,4 +207,11 @@ impl Desk {
             }
         }
     }
+}
+
+/// The frames of a delay test that begins at `now`: the first a second later (the sound device has time to open, the click is planned
+/// before it is heard, also with a delay below 0), then one every second, each a whole frame of the show clock.
+fn delay_test_frames(now: FrameTime) -> Vec<f64> {
+    let second = (now.rate.fps().round() as i64).max(1);
+    (1..=DELAY_TEST_FLASHES as i64).map(|n| now.plus(n * second).seconds()).collect()
 }

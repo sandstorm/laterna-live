@@ -5,6 +5,7 @@
 //! The monitor outputs carry the timeline open in an editor instead, never the show: while it plays, and while its playhead is moved
 //! by hand (`scrub` says where the read heads go, `tape` reads the songs there).
 
+mod click;
 mod drift;
 mod playback;
 mod player;

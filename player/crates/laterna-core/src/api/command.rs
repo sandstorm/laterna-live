@@ -168,7 +168,7 @@ impl Command {
         match self {
             Command::Me(..) | Command::Scene(..) | Command::Timeline(..) | Command::Music(..) => false,
             Command::Outputs(command) => match command {
-                OutputCommand::Route { .. } | OutputCommand::Identify { .. } | OutputCommand::Setup { request: WizardRequest::Start { .. } | WizardRequest::Answer { .. }, .. } => true,
+                OutputCommand::Route { .. } | OutputCommand::Identify { .. } | OutputCommand::DelayTest { .. } | OutputCommand::Setup { request: WizardRequest::Start { .. } | WizardRequest::Answer { .. }, .. } => true,
                 // (an output window is an output of the installation, saved in show.json; a key pressed by mistake must not
                 // take one on air away)
                 OutputCommand::Fullscreen { .. } | OutputCommand::ShowWindow { .. } => true,
@@ -292,6 +292,10 @@ pub enum OutputCommand {
     Route { id: RequestId, request: RouteRequest },
     /// these outputs show the test image for the next moment (asked again as long as it is wanted)
     Identify { outputs: Vec<IdentifyRequest> },
+    /// the sound's delay measured against the picture: `DELAY_TEST_FLASHES` white frames on this output, above all it shows, a
+    /// second apart; each with a click on the PA for the same frame of the show clock. A camera and a microphone where the audience
+    /// is say how much earlier the click is heard than the flash is seen
+    DelayTest { output: Route },
     /// the outputs that failed are tried again now (answer: `Answers::retry`)
     #[serde(skip)]
     Retry(RequestId),
@@ -356,6 +360,9 @@ pub struct RouteAnswer {
     /// the routing in effect with it
     pub revision: RoutingRevision,
 }
+
+/// How many flashes a delay test has (`OutputCommand::DelayTest`), a second apart.
+pub const DELAY_TEST_FLASHES: u32 = 8;
 
 /// An output that shows the test image: its route, the words for it (name, connection), flashing or not.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]

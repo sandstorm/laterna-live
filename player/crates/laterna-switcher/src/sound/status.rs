@@ -1,5 +1,5 @@
 //! `SoundStatus`: the sound devices there are, the ones that are open, and what is not heard and why; for the snapshot.
-//! What was asked of the sound threads waits here too: devices to be looked for, a test sound, the timeline the monitor follows and
+//! What was asked of the sound threads waits here too: devices to be looked for, a test sound, the delay test's clicks, the timeline the monitor follows and
 //! where its playhead was moved by hand.
 
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -17,6 +17,8 @@ pub struct SoundStatus {
     look: AtomicBool,
     /// a test sound is to be heard on this output
     test: Mutex<Option<SoundOutputId>>,
+    /// the delay test's clicks: the show clock's seconds of the frames they are for
+    clicks: Mutex<Vec<f64>>,
     monitor: Mutex<Monitored>,
 }
 
@@ -44,7 +46,7 @@ const MOST_WAITING: usize = 200;
 
 impl Default for SoundStatus {
     fn default() -> SoundStatus {
-        SoundStatus { view: Mutex::default(), look: AtomicBool::new(true), test: Mutex::default(), monitor: Mutex::default() }
+        SoundStatus { view: Mutex::default(), look: AtomicBool::new(true), test: Mutex::default(), clicks: Mutex::default(), monitor: Mutex::default() }
     }
 }
 
@@ -65,6 +67,15 @@ impl SoundStatus {
 
     pub(super) fn take_test(&self) -> Option<SoundOutputId> {
         self.test.lock().take()
+    }
+
+    /// A click on all of the show's outputs for each of these frames (the show clock's seconds): the delay test.
+    pub fn clicks(&self, times: &[f64]) {
+        self.clicks.lock().extend_from_slice(times);
+    }
+
+    pub(super) fn take_clicks(&self) -> Vec<f64> {
+        std::mem::take(&mut self.clicks.lock())
     }
 
     /// The timeline open in an editor is `scene` now: when that changes, the monitor follows it.

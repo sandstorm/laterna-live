@@ -465,3 +465,32 @@ fn the_monitor_on_a_device_of_its_own() {
     assert_eq!(stage.show.sound.view().open.as_deref(), Some("Fireface · Phones"));
     assert!(stage.show.sound.view().warnings.is_empty(), "{:?}", stage.show.sound.view().warnings);
 }
+
+/// The delay test's clicks: on every output of the show, each heard `delay` after the frame it is for, as a song's sample is; a
+/// bigger delay hears it later by as much.
+#[test]
+fn delay_test_clicks_heard_delay_after_their_frame() {
+    for delay in [0.0, 0.08, -0.02] {
+        let mut stage = Stage::new(3, 0.0, &[1, 2, 3]);
+        stage.monitors(&[3], "Fireface");
+        stage.show.state.change(|state| {
+            let mut sound = state.sound();
+            sound.delay = delay * 1000.0;
+            state.clone().with_sound(sound)
+        });
+        stage.go_on(0.2);
+        stage.show.sound.clicks(&[1.0, 2.0]);
+        stage.go_on(1.0);
+        assert!(stage.show.sound.view().open.is_some(), "opened for them");
+        stage.go_on(2.0);
+        let heard = clicked(&stage.channel(0), 0.3);
+        assert_eq!(heard.len(), 2, "delay {delay}: {heard:?}");
+        assert_eq!(clicked(&stage.channel(1), 0.3), heard, "on every output of the show");
+        assert_eq!(stage.loudest(2, 0, false), 0.0, "never on a monitor");
+        for (frame, at) in heard.iter().zip([1.0, 2.0]) {
+            let late = stage.moment(*frame) - at;
+            assert!((late - delay).abs() < 0.002, "delay {delay}: heard {:.1} ms after its frame", late * 1000.0);
+        }
+        assert_eq!(stage.show.sound.view().open, None, "let go once they are heard");
+    }
+}

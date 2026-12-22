@@ -4,6 +4,7 @@
 //! `reopen`). The switcher reaches these threads as `Presenter`s: a new routing comes in two steps over all of them
 //! (`routing`: `apply_routes`), each carried out by `reroute`.
 
+mod flash;
 mod outputs;
 mod present;
 mod presenter;

@@ -10,7 +10,7 @@ use laterna_core::api::command::{Command, InternalCommand, MeCommand, MeEdit, Me
 use laterna_core::api::handle::SwitcherHandle;
 use laterna_core::ports::{ConfigStore, ShownWindow, Windows, WindowUse};
 use laterna_core::show::brightness::Brightness;
-use laterna_core::show::config::DisplayId;
+use laterna_core::show::config::{DisplayId, MeSpec};
 use laterna_core::show::output_window::{OutputWindow, WindowId};
 use laterna_core::show::route::{OutputName, Route, Sink};
 use laterna_core::show::section::Section;
@@ -352,4 +352,26 @@ fn an_me_that_does_not_start_goes_back() {
     assert_eq!(saved.read().unwrap().mes[0].name, "A");
     h.send(Command::Me(MeId(0), MeCommand::Program { scene: id("01-red") }));
     until(&h, "it plays", |s| s.mes[0].view.program.is_some());
+}
+
+/// The delay test: the output is white in single frames a second apart (over its black program), the others are not.
+#[test]
+fn a_delay_test_flashes_one_output() {
+    let _gl = gl::TEST_LOCK.lock();
+    let gl = OffscreenGlContext::new(16, 16).unwrap();
+    let (tested, other) = (Route::program(Sink::Syphon("delay-test".into()), "A"), Route::program(Sink::Syphon("delay-other".into()), "A"));
+    let (sw, _) = start_with_windows(&gl, test_show().0, vec![MeSpec { routes: vec![tested.clone(), other], ..me("A") }], Arc::new(NotedWindows::default()));
+    let h = sw.handle();
+    until(&h, "frames", |_| recorded("delay-test").len() > 5);
+    h.send(Command::Outputs(OutputCommand::DelayTest { output: tested }));
+    std::thread::sleep(Duration::from_millis(9500));
+    let white = |name: &str| -> Vec<u64> {
+        let frames = recorded(name);
+        frames.iter().filter(|(_, rgba)| rgba.chunks_exact(4).all(|px| px[..3] == [255, 255, 255])).map(|(i, _)| *i).collect()
+    };
+    let flashed = white("delay-test");
+    // (a frame the busy test machine drops misses its flash)
+    assert!((6..=8).contains(&flashed.len()), "{flashed:?}");
+    assert!(flashed.windows(2).all(|pair| pair[1] - pair[0] >= 25), "one frame each, a second apart (30 fps): {flashed:?}");
+    assert!(white("delay-other").is_empty());
 }

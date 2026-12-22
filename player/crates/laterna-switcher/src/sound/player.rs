@@ -22,6 +22,7 @@ use super::scrub::{Scrub, ScrubMark, FOLLOW};
 use super::show_time::ShowTime;
 use super::status::Scrubbed;
 use super::tape::{DcBlock, Tape, TapeSong};
+use super::click::Clicks;
 use super::test_sound::TestSound;
 use super::voice::{Gains, BLOCK};
 
@@ -46,6 +47,8 @@ pub(super) struct Player {
     failed: Vec<(DeviceNeed, String, Instant)>,
     /// the test sound that is heard now
     test: Option<TestSound>,
+    /// the delay test's clicks still to be heard
+    clicks: Clicks,
     monitor: Monitor,
 }
 
@@ -129,7 +132,7 @@ impl Monitor {
 
 impl Player {
     pub(super) fn new(show: Show, speakers: Arc<dyn Speakers>) -> Player {
-        Player { show, speakers, epoch: Instant::now(), open: vec![], failed: vec![], test: None, monitor: Monitor::default() }
+        Player { show, speakers, epoch: Instant::now(), open: vec![], failed: vec![], test: None, clicks: Clicks::default(), monitor: Monitor::default() }
     }
 
     pub(super) fn run(mut self, stop: &AtomicBool) {
@@ -152,21 +155,23 @@ impl Player {
             self.test = Some(TestSound::new(output, show_now));
         }
         self.test.take_if(|test| test.is_over(show_now, outputs.delay / 1000.0));
+        self.clicks.add(self.show.sound.take_clicks());
+        self.clicks.forget_heard(show_now, outputs.delay / 1000.0);
         self.monitor.hear(self.show.sound.take_monitor(), self.epoch);
         let devices = Devices::of(&outputs);
         // (nothing to be heard, no device: another program may want it)
-        let pa = self.test.is_some() || !music.songs().is_empty() || timelines.values().any(|live| !live.timeline.songs.is_empty());
+        let pa = self.test.is_some() || self.clicks.any() || !music.songs().is_empty() || timelines.values().any(|live| !live.timeline.songs.is_empty());
         let monitor = self.monitor.timeline(&timelines).is_some();
         self.keep_open(devices.needs(&outputs, pa, monitor), now);
         let sound_now = now.saturating_duration_since(self.epoch).as_secs_f64();
-        let Player { show, open, test, monitor: monitored, .. } = self;
+        let Player { show, open, test, clicks, monitor: monitored, .. } = self;
         for open in open.iter_mut() {
             let (is_pa, is_monitor) = (devices.pa.as_ref() == Some(&open.need.device), devices.monitor.as_ref() == Some(&open.need.device));
             let queued = if is_pa { QUEUED } else { QUEUED_MONITOR };
             while open.speaker.queued() < queued {
                 let mut block = vec![0.0; BLOCK * open.speaker.channels()];
                 if is_pa {
-                    add(&mut block, &pa_block(show, &timelines, &outputs, music, test, open, show_now));
+                    add(&mut block, &pa_block(show, &timelines, &outputs, music, (test, clicks), open, show_now));
                 }
                 if is_monitor {
                     add(&mut block, &monitor_block(show, monitored, &timelines, &outputs, open, (show_now, sound_now), queued));
@@ -228,12 +233,16 @@ fn add(block: &mut [f32], sound: &[f32]) {
     }
 }
 
-/// The show's next block on `open`: the playing timelines, the music player, the test sound.
-fn pa_block(show: &Show, timelines: &BTreeMap<SceneId, LiveTimeline>, outputs: &SoundOutputs, music: &Music, test: &mut Option<TestSound>, open: &mut Open, show_now: f64) -> Vec<f32> {
+/// The show's next block on `open`: the playing timelines, the music player, the test sound, the delay test's clicks.
+fn pa_block(show: &Show, timelines: &BTreeMap<SceneId, LiveTimeline>, outputs: &SoundOutputs, music: &Music, (test, clicks): (&mut Option<TestSound>, &Clicks), open: &mut Open, show_now: f64) -> Vec<f32> {
+    // (what is for the show clock's `heard_at` is heard `delay` after it: so a click and its flash, planned for the same frame, meet
+    // on the wall once the delay is right)
     let heard_at = show_now + open.speaker.ahead() - outputs.delay / 1000.0;
     let mut wanted = wanted(show, timelines.iter(), |song, channels| gains(song, channels, outputs, open), open, heard_at);
     wanted.extend(wanted_music(show, music, outputs, open, heard_at));
     wanted.extend(test.as_mut().map(|test| test_block(test, outputs, open, heard_at)));
+    let everywhere = output_gains(&outputs.of_role(SoundRole::Pa).collect::<Vec<_>>(), open);
+    wanted.extend(clicks.wanted(heard_at, open.pa.block(), &everywhere));
     open.pa.render(wanted)
 }
 
