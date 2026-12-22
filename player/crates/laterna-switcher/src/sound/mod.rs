@@ -2,12 +2,16 @@
 //! have at the moment it is heard. The show clock leads: `drift` says how much faster or slower a `voice` plays to stay with it, `playback`
 //! mixes the voices onto the device's channels and fades where the sound does not go on. A timeline is heard once, on
 //! however many MEs it is, and whether it is on air or not. A device that is not there stops nothing.
+//! The monitor outputs carry the timeline open in an editor instead, never the show: while it plays, and while its playhead is moved
+//! by hand (`scrub` says where the read heads go, `tape` reads the songs there).
 
 mod drift;
 mod playback;
 mod player;
+mod scrub;
 mod show_time;
 mod status;
+mod tape;
 mod test_sound;
 mod voice;
 

@@ -214,7 +214,8 @@ impl Timelines {
                 self.new_songs = true;
             }
             TimelineCommand::AddSongFile { file } => return Err(format!("{:?} is no file of a linked folder", file)),
-            TimelineCommand::Edit { .. } => {}
+            // (edits: above; a scrub the desk gives to the sound)
+            TimelineCommand::Edit { .. } | TimelineCommand::Scrub { .. } => {}
         }
         self.show();
         Ok(())

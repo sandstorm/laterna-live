@@ -1,5 +1,7 @@
-//! `Player`: keeps the sound device open and its queue filled with what the playing timelines and the music player have at
-//! the moment it is heard. A device that is not there, or goes, is opened again every two seconds; the show goes on without it.
+//! `Player`: keeps the sound devices open and their queues filled. The show's sound (PA: the playing timelines, the music player, the
+//! test sound) goes to the device of the first PA output, at the moment it is heard; the monitor's (the timeline open in an editor,
+//! while it plays and while its playhead is moved by hand: `scrub`) to the device of the first monitor output, with no delay. That is
+//! one device or two. A device that is not there, or goes, is opened again every two seconds; the show goes on without it.
 
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -9,20 +11,23 @@ use std::time::{Duration, Instant};
 use laterna_base_media::audio::{Speaker, Speakers};
 use laterna_core::api::command::SceneId;
 use laterna_core::api::song_view::{SongFacts, SongOwner};
-use laterna_core::show::state::{Music, SoundOutput, SoundOutputs};
+use laterna_core::show::state::{Music, SoundOutput, SoundOutputs, SoundRole};
 use laterna_core::show::timeline::Song;
 
 use crate::show::music::MusicRun;
 use crate::show::timelines::{LiveTimeline, Transport};
 use crate::show::Show;
 use super::playback::{Playback, SongRun, Wanted};
+use super::scrub::{Scrub, ScrubMark, FOLLOW};
 use super::show_time::ShowTime;
+use super::status::Scrubbed;
+use super::tape::{DcBlock, Tape, TapeSong};
 use super::test_sound::TestSound;
-use super::voice::Gains;
+use super::voice::{Gains, BLOCK};
 
-/// Seconds of sound that wait in the device's queue: what a busy computer may be late by.
+/// Seconds of sound that wait in a device's queue: what a busy computer may be late by.
 const QUEUED: f64 = 0.06;
-/// How often the queue is filled.
+/// How often the queues are filled.
 const EVERY: Duration = Duration::from_millis(5);
 /// Between two tries to open a device.
 const RETRY: Duration = Duration::from_secs(2);
@@ -31,38 +36,96 @@ pub(super) struct Player {
     show: Show,
     speakers: Arc<dyn Speakers>,
     epoch: Instant,
-    open: Option<Open>,
-    /// why the device did not open, and when that was
-    failed: Option<(DeviceNeed, String, Instant)>,
+    /// one device, or the show's and the monitor's
+    open: Vec<Open>,
+    /// why a device did not open, and when that was
+    failed: Vec<(DeviceNeed, String, Instant)>,
     /// the test sound that is heard now
     test: Option<TestSound>,
+    monitor: Monitor,
 }
 
-/// The device the outputs name, and how many of its channels they use.
+/// A device the outputs name, and how many of its channels they use.
 #[derive(Clone, PartialEq, Debug)]
 struct DeviceNeed {
     device: String,
     channels: usize,
 }
 
+/// The device the show's sound goes to, and the monitor's (None: no output of that role).
+struct Devices {
+    pa: Option<String>,
+    monitor: Option<String>,
+}
+
 struct Open {
     need: DeviceNeed,
     speaker: Box<dyn Speaker>,
-    playback: Playback,
+    /// the show's songs on it
+    pa: Playback,
+    /// the monitored timeline while it plays
+    monitor: Playback,
+    /// the scrub's sound
+    dc: DcBlock,
 }
 
-impl DeviceNeed {
-    /// All sound goes to one device: the first output's.
-    fn of(outputs: &SoundOutputs) -> Option<DeviceNeed> {
-        let device = outputs.outputs.first()?.device.clone();
-        let channels = outputs.outputs.iter().filter(|output| output.device == device).map(|output| output.channel as usize).max()?;
-        Some(DeviceNeed { device, channels })
+/// The timeline the monitor follows, and its playhead moved by hand.
+#[derive(Default)]
+struct Monitor {
+    scene: Option<SceneId>,
+    scrub: Scrub,
+}
+
+impl Devices {
+    /// All of a role goes to one device: its first output's.
+    fn of(outputs: &SoundOutputs) -> Devices {
+        let first = |role| outputs.of_role(role).next().map(|output| output.device.clone());
+        Devices { pa: first(SoundRole::Pa), monitor: first(SoundRole::Monitor) }
+    }
+
+    fn of_role(&self, role: SoundRole) -> Option<&String> {
+        match role {
+            SoundRole::Pa => self.pa.as_ref(),
+            SoundRole::Monitor => self.monitor.as_ref(),
+        }
+    }
+
+    /// The devices to keep open: the show's while `pa` has something to hear, the monitor's while `monitor` has; one for both if
+    /// they are the same. Each with the channels of all its outputs, so that it stays open when the other role has nothing.
+    fn needs(&self, outputs: &SoundOutputs, pa: bool, monitor: bool) -> Vec<DeviceNeed> {
+        let mut devices: Vec<&String> = [self.pa.as_ref().filter(|_| pa), self.monitor.as_ref().filter(|_| monitor)].into_iter().flatten().collect();
+        devices.dedup();
+        let channels = |device: &String| {
+            let on = outputs.outputs.iter().filter(|output| output.device == *device && self.of_role(output.role) == Some(device));
+            on.map(|output| output.channel as usize).max().unwrap_or(1)
+        };
+        devices.into_iter().map(|device| DeviceNeed { device: device.clone(), channels: channels(device) }).collect()
+    }
+}
+
+impl Monitor {
+    /// What the editors said since the last time; `epoch`: the sound's clock.
+    fn hear(&mut self, (scene, scrubbed): (Option<SceneId>, Vec<Scrubbed>), epoch: Instant) {
+        if self.scene != scene {
+            self.scene = scene;
+            self.scrub.reset();
+        }
+        for said in scrubbed {
+            let arrived = said.arrived.saturating_duration_since(epoch).as_secs_f64();
+            self.scrub.mark(ScrubMark { at: said.at, moment: said.moment, arrived });
+        }
+    }
+
+    /// The timeline it follows, if that has songs.
+    fn timeline<'a>(&self, timelines: &'a BTreeMap<SceneId, LiveTimeline>) -> Option<(SceneId, &'a LiveTimeline)> {
+        let scene = self.scene.as_ref()?;
+        timelines.get(scene).filter(|live| !live.timeline.songs.is_empty()).map(|live| (scene.clone(), live))
     }
 }
 
 impl Player {
     pub(super) fn new(show: Show, speakers: Arc<dyn Speakers>) -> Player {
-        Player { show, speakers, epoch: Instant::now(), open: None, failed: None, test: None }
+        Player { show, speakers, epoch: Instant::now(), open: vec![], failed: vec![], test: None, monitor: Monitor::default() }
     }
 
     pub(super) fn run(mut self, stop: &AtomicBool) {
@@ -85,62 +148,125 @@ impl Player {
             self.test = Some(TestSound::new(output, show_now));
         }
         self.test.take_if(|test| test.is_over(show_now, outputs.delay / 1000.0));
+        self.monitor.hear(self.show.sound.take_monitor(), self.epoch);
+        let devices = Devices::of(&outputs);
         // (nothing to be heard, no device: another program may want it)
-        let sounds = self.test.is_some() || !music.songs().is_empty() || timelines.values().any(|live| !live.timeline.songs.is_empty());
-        self.keep_open(DeviceNeed::of(&outputs).filter(|_| sounds), now);
-        if let Some(open) = &mut self.open {
+        let pa = self.test.is_some() || !music.songs().is_empty() || timelines.values().any(|live| !live.timeline.songs.is_empty());
+        let monitor = self.monitor.timeline(&timelines).is_some();
+        self.keep_open(devices.needs(&outputs, pa, monitor), now);
+        let sound_now = now.saturating_duration_since(self.epoch).as_secs_f64();
+        let Player { show, open, test, monitor: monitored, .. } = self;
+        for open in open.iter_mut() {
+            let (is_pa, is_monitor) = (devices.pa.as_ref() == Some(&open.need.device), devices.monitor.as_ref() == Some(&open.need.device));
             while open.speaker.queued() < QUEUED {
-                let heard_at = show_now + open.speaker.ahead() - outputs.delay / 1000.0;
-                let mut wanted = wanted(&self.show, &timelines, &outputs, open, heard_at);
-                wanted.extend(wanted_music(&self.show, music, &outputs, open, heard_at));
-                wanted.extend(self.test.as_mut().map(|test| test_block(test, &outputs, open, heard_at)));
-                let block = open.playback.render(wanted);
+                let mut block = vec![0.0; BLOCK * open.speaker.channels()];
+                if is_pa {
+                    add(&mut block, &pa_block(show, &timelines, &outputs, music, test, open, show_now));
+                }
+                if is_monitor {
+                    add(&mut block, &monitor_block(show, monitored, &timelines, &outputs, open, (show_now, sound_now)));
+                }
                 open.speaker.write(&block);
             }
         }
-        let warnings = if sounds { self.warnings(&outputs) } else { vec![] };
-        self.show.sound.set(self.open.as_ref().map(|open| open.speaker.what()), warnings);
+        let warnings = if pa || monitor { self.warnings(&outputs, &devices) } else { vec![] };
+        let names: Vec<String> = self.open.iter().map(|open| open.speaker.what()).collect();
+        self.show.sound.set((!names.is_empty()).then(|| names.join(" · ")), warnings);
     }
 
-    /// The device `need` is open, if it can be.
-    fn keep_open(&mut self, need: Option<DeviceNeed>, now: Instant) {
-        if self.open.as_ref().is_some_and(|open| Some(&open.need) != need.as_ref() || open.speaker.failed()) {
-            self.open = None;
-        }
-        let Some(need) = need.filter(|_| self.open.is_none()) else { return };
-        if self.failed.as_ref().is_some_and(|(failed, _, at)| *failed == need && now.saturating_duration_since(*at) < RETRY) {
-            return;
-        }
-        match self.speakers.open(&need.device, need.channels) {
-            Ok(speaker) => {
-                let playback = Playback::new(speaker.rate(), speaker.channels());
-                (self.open, self.failed) = (Some(Open { need, speaker, playback }), None);
+    /// The devices `needs` are open, those that can be; the others are let go.
+    fn keep_open(&mut self, needs: Vec<DeviceNeed>, now: Instant) {
+        self.open.retain(|open| needs.contains(&open.need) && !open.speaker.failed());
+        self.failed.retain(|(failed, ..)| needs.contains(failed));
+        for need in needs {
+            let tried = |(failed, _, at): &(DeviceNeed, String, Instant)| *failed == need && now.saturating_duration_since(*at) < RETRY;
+            if self.open.iter().any(|open| open.need == need) || self.failed.iter().any(tried) {
+                continue;
             }
-            Err(e) => self.failed = Some((need, e, now)),
+            self.failed.retain(|(failed, ..)| *failed != need);
+            match self.speakers.open(&need.device, need.channels) {
+                Ok(speaker) => self.open.push(Open::new(need, speaker)),
+                Err(e) => self.failed.push((need, e, now)),
+            }
         }
     }
 
     /// What is not heard, and why.
-    fn warnings(&self, outputs: &SoundOutputs) -> Vec<String> {
+    fn warnings(&self, outputs: &SoundOutputs, devices: &Devices) -> Vec<String> {
         let failed = self.failed.iter().map(|(_, error, _)| format!("no sound: {}", error));
-        let silent = outputs.outputs.iter().filter_map(|output| self.why_silent(output, outputs));
+        let silent = outputs.outputs.iter().filter_map(|output| self.why_silent(output, outputs, devices));
         failed.chain(silent).collect()
     }
 
-    fn why_silent(&self, output: &SoundOutput, outputs: &SoundOutputs) -> Option<String> {
+    fn why_silent(&self, output: &SoundOutput, outputs: &SoundOutputs, devices: &Devices) -> Option<String> {
         let device = |name: &str| if name.is_empty() { "the system's output".to_string() } else { name.to_string() };
-        let first = outputs.outputs.first()?;
-        if output.device != first.device {
-            return Some(format!("\"{}\" is silent: all sound goes to one device, that of \"{}\" ({})", output.name, first.name, device(&first.device)));
+        if devices.of_role(output.role) != Some(&output.device) {
+            let first = outputs.of_role(output.role).next()?;
+            let what = if output.role == SoundRole::Monitor { "the monitor goes to one device" } else { "all sound goes to one device" };
+            return Some(format!("\"{}\" is silent: {}, that of \"{}\" ({})", output.name, what, first.name, device(&first.device)));
         }
-        let channels = self.open.as_ref()?.speaker.channels();
+        let channels = self.open.iter().find(|open| open.need.device == output.device)?.speaker.channels();
         (output.channel as usize > channels).then(|| format!("\"{}\" is silent: {} has {} channels, not {}", output.name, device(&output.device), channels, output.channel))
     }
 }
 
-/// The songs heard in the next block, which begins when the show clock is at `heard_at`.
-fn wanted(show: &Show, timelines: &BTreeMap<SceneId, LiveTimeline>, outputs: &SoundOutputs, open: &Open, heard_at: f64) -> Vec<Wanted> {
-    let block = open.playback.block();
+impl Open {
+    fn new(need: DeviceNeed, speaker: Box<dyn Speaker>) -> Open {
+        let (rate, channels) = (speaker.rate(), speaker.channels());
+        Open { need, speaker, pa: Playback::new(rate, channels), monitor: Playback::new(rate, channels), dc: DcBlock::new(channels) }
+    }
+}
+
+fn add(block: &mut [f32], sound: &[f32]) {
+    for (sample, more) in block.iter_mut().zip(sound) {
+        *sample += more;
+    }
+}
+
+/// The show's next block on `open`: the playing timelines, the music player, the test sound.
+fn pa_block(show: &Show, timelines: &BTreeMap<SceneId, LiveTimeline>, outputs: &SoundOutputs, music: &Music, test: &mut Option<TestSound>, open: &mut Open, show_now: f64) -> Vec<f32> {
+    let heard_at = show_now + open.speaker.ahead() - outputs.delay / 1000.0;
+    let mut wanted = wanted(show, timelines.iter(), |song, channels| gains(song, channels, outputs, open), open, heard_at);
+    wanted.extend(wanted_music(show, music, outputs, open, heard_at));
+    wanted.extend(test.as_mut().map(|test| test_block(test, outputs, open, heard_at)));
+    open.pa.render(wanted)
+}
+
+/// The monitor's next block on `open`: the timeline it follows while that plays, else its scrub. `now`: the show clock's seconds and
+/// the sound's.
+fn monitor_block(show: &Show, monitor: &mut Monitor, timelines: &BTreeMap<SceneId, LiveTimeline>, outputs: &SoundOutputs, open: &mut Open, now: (f64, f64)) -> Vec<f32> {
+    let to: Vec<&SoundOutput> = outputs.of_role(SoundRole::Monitor).collect();
+    let followed = monitor.timeline(timelines);
+    let playing = followed.as_ref().is_some_and(|(_, live)| live.transport.playing());
+    // (no delay: it goes with the editor's playhead, not with the wall)
+    let heard_at = now.0 + open.speaker.ahead();
+    let heard = followed.as_ref().filter(|_| playing).map(|(scene, live)| (scene, *live));
+    let wanted = wanted(show, heard.into_iter(), |_, channels| paired_gains(channels, &to, open), open, heard_at);
+    let mut block = open.monitor.render(wanted);
+    // (while it plays the tape stands)
+    if playing {
+        monitor.scrub.reset();
+    }
+    let Some((scene, live)) = followed.filter(|_| !playing && !monitor.scrub.is_silent()) else { return block };
+    let near = now.1 + open.speaker.queued() - QUEUED - FOLLOW;
+    let stretches = monitor.scrub.advance(near, open.monitor.block());
+    let tape = Tape { songs: live.timeline.songs.iter().filter_map(|song| tape_song(show, &scene, song, &to, open)).collect() };
+    let mut scrubbed = tape.read(&stretches, BLOCK, open.speaker.channels());
+    open.dc.filter(&mut scrubbed);
+    add(&mut block, &scrubbed);
+    block
+}
+
+fn tape_song(show: &Show, scene: &SceneId, song: &Song, to: &[&SoundOutput], open: &Open) -> Option<TapeSong> {
+    let sound = show.songs.sound(scene, song)?;
+    let gains = paired_gains(sound.channels(), to, open);
+    Some(TapeSong { start: song.start, end: song.end(), from: song.from, sound, gains })
+}
+
+/// The songs of `timelines` heard in the next block, which begins when the show clock is at `heard_at`; `gains` says where a song with
+/// so many channels goes.
+fn wanted<'a>(show: &Show, timelines: impl Iterator<Item = (&'a SceneId, &'a LiveTimeline)>, gains: impl Fn(&Song, usize) -> Gains, open: &Open, heard_at: f64) -> Vec<Wanted> {
+    let block = open.pa.block();
     let song = |(scene, live): (&SceneId, &LiveTimeline)| {
         let Transport::Playing { start, from, .. } = live.transport else { return None };
         let position = heard_at - start;
@@ -150,22 +276,22 @@ fn wanted(show: &Show, timelines: &BTreeMap<SceneId, LiveTimeline>, outputs: &So
         let sound = show.songs.sound(scene, song)?;
         let run = SongRun { owner: Some(SongOwner::Timeline(scene.clone())), song: song.id.0, file: song.file.clone(), origin: start + song.start - song.from };
         let level = live.transport.level(heard_at + block);
-        let gains = gains(song, sound.channels(), outputs, open).into_iter().map(|gain| gain * level).collect();
+        let gains = gains(song, sound.channels()).into_iter().map(|gain| gain * level).collect();
         Some(Wanted { run, at: position - song.start + song.from, sound, gains })
     };
-    timelines.iter().filter_map(song).collect()
+    timelines.filter_map(song).collect()
 }
 
 /// The music player's songs heard in the next block: one, or two that cross.
 fn wanted_music(show: &Show, music: &Music, outputs: &SoundOutputs, open: &Open, heard_at: f64) -> Vec<Wanted> {
-    let block = open.playback.block();
+    let block = open.pa.block();
     let to: Vec<&SoundOutput> = music.outputs(outputs).into_iter().filter_map(|id| outputs.find(id)).collect();
     let wanted = |run: &MusicRun| {
         let file = show.songs.music(&run.file)?;
         let loudness = file.facts().filter(|_| music.match_loudness()).map_or(1.0, match_factor);
         let level = volume_factor(music.volume()) * loudness * run.level(heard_at + block);
         let sound = file.sound?;
-        let gains = music_gains(sound.channels(), &to, open).into_iter().map(|gain| gain * level).collect();
+        let gains = paired_gains(sound.channels(), &to, open).into_iter().map(|gain| gain * level).collect();
         let song = SongRun { owner: Some(SongOwner::Music), song: run.song.0, file: run.file.clone(), origin: run.origin };
         Some(Wanted { run: song, at: heard_at - run.origin, sound, gains })
     };
@@ -183,9 +309,9 @@ fn match_factor(facts: &SongFacts) -> f32 {
     facts.loudness.map_or(1.0, |loudness| 10f64.powf(loudness.match_gain() / 20.0) as f32)
 }
 
-/// How loud each of the song's channels is on each of the device's: a pair of outputs has left and right, as has every
-/// further pair; one output alone has both. A third channel (a click) is not music.
-fn music_gains(song_channels: usize, outputs: &[&SoundOutput], open: &Open) -> Gains {
+/// How loud each of the song's channels is on each of the device's when it goes to `outputs` (the music player's, the monitor's): a
+/// pair of outputs has left and right, as has every further pair; one output alone has both. A third channel (a click) is not music.
+fn paired_gains(song_channels: usize, outputs: &[&SoundOutput], open: &Open) -> Gains {
     let sides = song_channels.min(2);
     let of_channel = |channel: usize| {
         if channel >= sides {
@@ -199,11 +325,11 @@ fn music_gains(song_channels: usize, outputs: &[&SoundOutput], open: &Open) -> G
     (0..song_channels).flat_map(of_channel).collect()
 }
 
-/// The test sound's next block.
+/// The test sound's next block (never on a monitor).
 fn test_block(test: &mut TestSound, outputs: &SoundOutputs, open: &Open, heard_at: f64) -> Wanted {
     let origin = test.began(heard_at);
     let run = SongRun { owner: None, song: test.output.0, file: "test sound".into(), origin };
-    let to = outputs.find(test.output).map(|output| output_gains(&[output], open)).unwrap_or_else(|| output_gains(&[], open));
+    let to = outputs.find_pa(test.output).map(|output| output_gains(&[output], open)).unwrap_or_else(|| output_gains(&[], open));
     Wanted { run, sound: test.sound.clone(), at: heard_at - origin, gains: to }
 }
 

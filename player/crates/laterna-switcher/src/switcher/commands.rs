@@ -93,6 +93,13 @@ impl Desk {
     }
 
     pub(super) fn timeline_command(&mut self, id: SceneId, command: TimelineCommand) {
+        // (only the monitor hears it: the timeline does not move, nor is it locked for it)
+        if let TimelineCommand::Scrub { at, moment } = command {
+            if at.is_finite() && moment.is_finite() {
+                self.show.sound.scrub(id, at.max(0.0), moment, Instant::now());
+            }
+            return;
+        }
         // (what a command before this one brought on air counts)
         self.lock_timelines();
         // (it logs why it did not)
@@ -168,6 +175,7 @@ impl Desk {
         self.timelines.set_on_air(|scene| views.iter().any(|view| view.shows(scene)));
         let on_me = views.iter().flat_map(|view| [view.program.as_ref().map(|on| &on.scene), view.preview.as_ref().map(|on| &on.scene)]).flatten();
         let edited = self.operator.edited_timeline(Instant::now());
+        self.show.sound.edited(edited.clone());
         let near = on_me.cloned().chain(edited).filter(|scene| self.timelines.has(scene));
         self.show.timelines.set_near(near.collect());
     }

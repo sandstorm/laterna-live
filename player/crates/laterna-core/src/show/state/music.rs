@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 
 use serde::{Deserialize, Serialize};
 
-use super::sound_outputs::{SoundOutputId, SoundOutputs};
+use super::sound_outputs::{SoundOutputId, SoundOutputs, SoundRole};
 
 /// The show's folder with the sound files that were brought in for the music player.
 pub const MUSIC_FOLDER: &str = "music";
@@ -95,9 +95,9 @@ impl Music {
         self.match_loudness
     }
 
-    /// The outputs it is heard on, in the show's order.
+    /// The outputs it is heard on, in the show's order: the show's, never a monitor.
     pub fn outputs(&self, all: &SoundOutputs) -> Vec<SoundOutputId> {
-        let ids = all.outputs.iter().map(|output| output.id);
+        let ids = all.of_role(SoundRole::Pa).map(|output| output.id);
         match &self.outputs {
             Some(chosen) => ids.filter(|id| chosen.contains(id)).collect(),
             None => ids.take(2).collect(),

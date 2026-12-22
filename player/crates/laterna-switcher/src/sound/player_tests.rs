@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 use laterna_base_media::audio::SoundFile;
 use laterna_core::api::song_view::{SongFileState, SongLoudness, SongTempo};
-use laterna_core::show::state::{MusicSongId, SoundOutputId};
+use laterna_core::show::state::{MusicSongId, SoundOutputId, SoundRole};
 use laterna_core::show::timeline::Timeline;
 use laterna_core::testing::capture_log;
 use parking_lot::Mutex;
@@ -18,10 +18,11 @@ use crate::testing::timeline_show;
 
 const RATE: f64 = 48000.0;
 
-/// A device of `channels` channels called Fireface.
+/// A device of `channels` channels called Fireface, and headphones of two called Phones.
 struct Fake {
     channels: usize,
     state: Arc<Mutex<State>>,
+    phones: Arc<Mutex<State>>,
 }
 
 #[derive(Default)]
@@ -35,27 +36,33 @@ struct State {
 }
 
 struct FakeSpeaker {
+    name: String,
     channels: usize,
     state: Arc<Mutex<State>>,
 }
 
 impl Speakers for Fake {
     fn list(&self) -> Vec<(String, u16)> {
-        vec![("Fireface".into(), self.channels as u16)]
+        vec![("Fireface".into(), self.channels as u16), ("Phones".into(), 2)]
     }
     fn open(&self, name: &str, _channels: usize) -> Result<Box<dyn Speaker>, String> {
-        let mut state = self.state.lock();
-        if state.unplugged || name != "Fireface" {
+        let (state, channels) = match name {
+            "Fireface" => (&self.state, self.channels),
+            "Phones" => (&self.phones, 2),
+            _ => return Err(format!("\"{name}\" is not there")),
+        };
+        let mut opened = state.lock();
+        if opened.unplugged {
             return Err(format!("\"{name}\" is not there"));
         }
-        state.opened += 1;
-        Ok(Box::new(FakeSpeaker { channels: self.channels, state: self.state.clone() }))
+        opened.opened += 1;
+        Ok(Box::new(FakeSpeaker { name: name.into(), channels, state: state.clone() }))
     }
 }
 
 impl Speaker for FakeSpeaker {
     fn what(&self) -> String {
-        "Fireface".into()
+        self.name.clone()
     }
     fn rate(&self) -> f64 {
         RATE
@@ -84,6 +91,7 @@ struct Stage {
     show: Show,
     player: Player,
     state: Arc<Mutex<State>>,
+    phones: Arc<Mutex<State>>,
     channels: usize,
     /// the device's clock runs this part too fast
     off: f64,
@@ -101,9 +109,32 @@ impl Stage {
         let output = |(i, channel): (usize, &u16)| json!({"id": i + 1, "name": format!("out {}", i + 1), "device": "Fireface", "channel": channel});
         let outputs = json!({"outputs": outputs.iter().enumerate().map(output).collect::<Vec<_>>()});
         show.state.change(|state| state.clone().with_sound(serde_json::from_value(outputs).unwrap()));
-        let state = Arc::new(Mutex::new(State::default()));
-        let player = Player::new(show.clone(), Arc::new(Fake { channels, state: state.clone() }));
-        Stage { show, player, state, channels, off, now: 0.0, epoch: Instant::now() }
+        let (state, phones) = (Arc::new(Mutex::new(State::default())), Arc::new(Mutex::new(State::default())));
+        let player = Player::new(show.clone(), Arc::new(Fake { channels, state: state.clone(), phones: phones.clone() }));
+        let epoch = player.epoch;
+        Stage { show, player, state, phones, channels, off, now: 0.0, epoch }
+    }
+
+    /// The outputs `monitors` (numbers from 1) are monitors, on `device`.
+    fn monitors(&self, monitors: &[usize], device: &str) {
+        self.show.state.change(|state| {
+            let mut sound = state.sound();
+            for k in monitors {
+                (sound.outputs[k - 1].role, sound.outputs[k - 1].device) = (SoundRole::Monitor, device.into());
+            }
+            state.clone().with_sound(sound)
+        });
+    }
+
+    /// The page moves the playhead from `from` at `speed` for `seconds`, saying so every 20 ms, 4 ms late.
+    fn scrub(&mut self, from: f64, speed: f64, seconds: f64) {
+        let began = self.now;
+        while self.now < began + seconds {
+            let moment = self.now - 0.004;
+            let arrived = self.epoch + Duration::from_secs_f64(self.now);
+            self.show.sound.scrub(SceneId::from(SCENE), from + speed * (moment - began), moment, arrived);
+            self.go_on(0.02);
+        }
     }
 
     /// The timeline has this song from 10 s on, called a.wav.
@@ -124,6 +155,7 @@ impl Stage {
         while self.now < until {
             self.now += 0.005;
             self.state.lock().heard += 0.005 * RATE * (1.0 + self.off);
+            self.phones.lock().heard += 0.005 * RATE;
             let now = self.epoch + Duration::from_secs_f64(self.now);
             self.player.step(self.now, now);
         }
@@ -132,6 +164,16 @@ impl Stage {
     /// Channel `channel` of what was written.
     fn channel(&self, channel: usize) -> Vec<f32> {
         self.state.lock().written.chunks_exact(self.channels).map(|frame| frame[channel]).collect()
+    }
+
+    /// The loudest sample on `channel` from the `from`-th frame on (of Phones, if `phones`).
+    fn loudest(&self, channel: usize, from: usize, phones: bool) -> f32 {
+        let (state, channels) = if phones { (&self.phones, 2) } else { (&self.state, self.channels) };
+        state.lock().written.chunks_exact(channels).skip(from).fold(0.0f32, |loudest, frame| loudest.max(frame[channel].abs()))
+    }
+
+    fn frames(&self) -> usize {
+        self.state.lock().written.len() / self.channels
     }
 
     /// The show's seconds at which the device plays its `frame`-th frame.
@@ -304,7 +346,7 @@ fn music_on_the_chosen_outputs() {
     let outputs = stage.show.state.shared().sound();
     let on = |channels: usize, ids: &[u32]| {
         let to: Vec<_> = ids.iter().filter_map(|id| outputs.find(SoundOutputId(*id))).collect();
-        music_gains(channels, &to, stage.player.open.as_ref().unwrap()).chunks(4).map(<[f32]>::to_vec).collect::<Vec<_>>()
+        paired_gains(channels, &to, &stage.player.open[0]).chunks(4).map(<[f32]>::to_vec).collect::<Vec<_>>()
     };
     assert_eq!(on(2, &[1, 2, 3, 4]), [[1.0, 0.0, 1.0, 0.0], [0.0, 1.0, 0.0, 1.0]]);
     assert_eq!(on(3, &[1, 2]), [[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0; 4]]);
@@ -345,4 +387,81 @@ fn one_device_for_all() {
     stage.song(clicks(5, 2), Transport::play(10.0, 0.0, 0.0));
     stage.go_on(0.5);
     assert!(stage.show.sound.view().warnings[0].starts_with("\"out 2\" is silent: all sound goes to one device"));
+}
+
+/// Left a tone of 440 Hz, right one of 660 Hz, for a minute.
+fn two_tones() -> SoundFile {
+    let tone = |hz: f64, i: usize| (std::f64::consts::TAU * hz * i as f64 / RATE).sin() as f32 * 0.5;
+    SoundFile::new(RATE, 2, (0..48000 * 60).flat_map(|i| [tone(440.0, i), tone(660.0, i)]).collect())
+}
+
+/// The timeline stands; its playhead moved by hand is heard on the monitors (left and right), never on the PA.
+#[test]
+fn the_scrub_on_the_monitors_only() {
+    let mut stage = Stage::new(4, 0.0, &[1, 2, 3, 4]);
+    stage.monitors(&[3, 4], "Fireface");
+    stage.song(two_tones(), Transport::Stopped(20.0));
+    stage.show.sound.edited(Some(SceneId::from(SCENE)));
+    stage.go_on(0.2);
+    let from = stage.frames();
+    stage.scrub(20.0, 1.0, 0.5);
+    assert_eq!((stage.loudest(0, 0, false), stage.loudest(1, 0, false)), (0.0, 0.0), "nothing on the PA");
+    assert!(stage.loudest(2, from, false) > 0.3 && stage.loudest(3, from, false) > 0.3, "the monitors hear it");
+    let monitor_left = stage.channel(2);
+    let heard = &monitor_left[from + 9600..from + 9600 + 4800];
+    let crossings = heard.windows(2).filter(|pair| (pair[0] < 0.0) != (pair[1] < 0.0)).count() as f64 / 2.0 / 0.1;
+    assert!((crossings - 440.0).abs() < 30.0, "left is left, at its pitch: {crossings} Hz");
+    // standing, it goes quiet
+    stage.go_on(0.3);
+    let end = stage.channel(2);
+    assert!(end[end.len() - 4800..].iter().all(|sample| sample.abs() < 1e-3));
+}
+
+/// While the timeline plays: the PA has it as before, the monitors have it when it is open in an editor; the music player and the
+/// test sound never are on a monitor.
+#[test]
+fn the_show_never_on_the_monitors() {
+    let mut stage = Stage::new(4, 0.0, &[1, 2, 3, 4]);
+    stage.monitors(&[3, 4], "Fireface");
+    stage.song(two_tones(), Transport::play(11.0, 0.0, 0.0));
+    stage.go_on(0.5);
+    assert!(stage.loudest(0, 0, false) > 0.3 && stage.loudest(1, 0, false) > 0.3);
+    assert_eq!(stage.loudest(2, 0, false) + stage.loudest(3, 0, false), 0.0, "not open in an editor: not on the monitors");
+    stage.show.sound.edited(Some(SceneId::from(SCENE)));
+    let from = stage.frames();
+    stage.go_on(0.5);
+    assert!(stage.loudest(2, from + 4800, false) > 0.3 && stage.loudest(3, from + 4800, false) > 0.3, "open in an editor: on the monitors too");
+    stage.transport(Transport::Stopped(12.0));
+    stage.show.music.set(crossing(&stage));
+    stage.show.sound.test(SoundOutputId(3));
+    let from = stage.frames();
+    stage.go_on(1.0);
+    assert!(stage.loudest(0, from, false) > 0.3, "the music on the PA");
+    assert_eq!(stage.loudest(2, from + 4800, false) + stage.loudest(3, from + 4800, false), 0.0, "neither music nor a test sound on a monitor");
+}
+
+/// Without a monitor output the scrub is silent, and nothing else changes.
+#[test]
+fn no_monitor_no_scrub() {
+    let mut stage = Stage::new(2, 0.0, &[1, 2]);
+    stage.song(two_tones(), Transport::Stopped(20.0));
+    stage.show.sound.edited(Some(SceneId::from(SCENE)));
+    stage.scrub(20.0, 1.0, 0.5);
+    assert!(stage.state.lock().written.iter().all(|sample| *sample == 0.0));
+    assert!(stage.show.sound.view().warnings.is_empty());
+}
+
+/// Monitors on headphones of their own: two devices, each with its sound.
+#[test]
+fn the_monitor_on_a_device_of_its_own() {
+    let mut stage = Stage::new(2, 0.0, &[1, 2, 1, 2]);
+    stage.monitors(&[3, 4], "Phones");
+    stage.song(two_tones(), Transport::Stopped(20.0));
+    stage.show.sound.edited(Some(SceneId::from(SCENE)));
+    stage.scrub(20.0, -0.5, 0.5);
+    assert!(stage.loudest(0, 0, true) > 0.2 && stage.loudest(1, 0, true) > 0.2, "on Phones");
+    assert_eq!(stage.loudest(0, 0, false) + stage.loudest(1, 0, false), 0.0, "not on the PA");
+    assert_eq!((stage.state.lock().opened, stage.phones.lock().opened), (1, 1));
+    assert_eq!(stage.show.sound.view().open.as_deref(), Some("Fireface · Phones"));
+    assert!(stage.show.sound.view().warnings.is_empty(), "{:?}", stage.show.sound.view().warnings);
 }

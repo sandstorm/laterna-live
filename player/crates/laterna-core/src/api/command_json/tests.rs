@@ -113,6 +113,8 @@ fn a_timeline() {
     same(r#"{"timeline": "shows/a", "do": "fadeOut"}"#, timeline(TimelineCommand::FadeOut));
     same(r#"{"timeline": "shows/a", "do": "addSongFile", "file": "set/a.mp3"}"#, timeline(TimelineCommand::AddSongFile { file: "set/a.mp3".into() }));
     same(r#"{"timeline": "shows/a", "do": "seek", "at": 60.5}"#, timeline(TimelineCommand::Seek { at: 60.5 }));
+    same(r#"{"timeline": "shows/a", "do": "scrub", "at": 12.25, "moment": 815.5}"#, timeline(TimelineCommand::Scrub { at: 12.25, moment: 815.5 }));
+    assert!(!timeline(TimelineCommand::Scrub { at: 1.0, moment: 1.0 }).needs_setup());
     same(r#"{"timeline": "shows/a", "do": "lock", "locked": false}"#, timeline(TimelineCommand::Lock { locked: false }));
     same(r#"{"timeline": "shows/a", "do": "edit", "edits": [{"do": "removeClip", "id": 7}]}"#, timeline(TimelineCommand::Edit { edits: vec![TimelineEdit::RemoveClip { id: ClipId(7) }] }));
     assert!(refused(r#"{"timeline": "shows/a", "do": "cut"}"#).contains("unknown variant"));

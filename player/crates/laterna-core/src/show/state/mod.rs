@@ -32,5 +32,5 @@ pub use scene_controls::{Preset, SceneControls};
 pub use scene_look::{AudioGain, FrameRateCap, RenderScale, Role, SceneLook};
 pub use show_state::{ShowState, VERSION};
 pub use song_folders::{linked_file, SongFolders};
-pub use sound_outputs::{ChannelOutputs, SoundOutput, SoundOutputId, SoundOutputs};
+pub use sound_outputs::{ChannelOutputs, SoundOutput, SoundOutputId, SoundOutputs, SoundRole};
 pub use values::{for_source, Animations, Values, PRESETS, SHOW_FILE};

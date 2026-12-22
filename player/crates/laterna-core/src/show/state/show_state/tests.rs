@@ -19,7 +19,7 @@ fn round_trip_keeps_everything() {
             "presets": {"3": {"values": {"level": 1.0}}}}},
         "onAir": {"LED": {"program": "g/a", "preview": null, "brightness": 0.5}},
         "selected": "g/a", "beat": {"input": "x", "channels": "1,2", "autoLevel": false, "level": 6.0, "attack": 0.5, "release": 0.25},
-        "sound": {"outputs": [{"id": 3, "name": "Click", "device": "Fireface", "channel": 5, "level": -3.0}], "delay": 40.0},
+        "sound": {"outputs": [{"id": 3, "name": "Click", "device": "Fireface", "channel": 5, "level": -3.0, "role": "monitor"}], "delay": 40.0},
         "timelinePositions": {"g/evening": 61.5}, "songFolders": ["/music/set"],
         "music": {"songs": [{"id": 4, "file": "set/a.mp3"}], "current": 4, "position": 12.5, "volume": 0.5, "afterSong": "stop", "matchLoudness": false, "folder": "/music/set", "outputs": [3]}});
     let s = ShowState::from_json(&v).unwrap();

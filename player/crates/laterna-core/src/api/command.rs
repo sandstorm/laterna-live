@@ -402,6 +402,10 @@ pub enum TimelineCommand {
     FadeOut,
     /// to `at` seconds from its start, playing or standing as before
     Seek { at: f64 },
+    /// an editor's playhead is at `at` seconds while it is moved by hand (standing, not playing): the monitor outputs follow it
+    /// like tape (`SoundRole::Monitor`). `moment`: when it was there, seconds of the page's own clock (the pitch comes from these, not
+    /// from when the command arrived). Said about every 20 ms while it moves; the timeline itself does not move by this
+    Scrub { at: f64, moment: f64 },
     /// unlocked (false): edits go on air at once, until it leaves program or is locked again
     Lock { locked: bool },
     /// a file of a linked folder (`<the folder's name>/<its path in there>`) among the timeline's sound files: it is read

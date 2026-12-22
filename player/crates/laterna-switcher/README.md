@@ -61,8 +61,13 @@ What fails takes only itself down: a scene's panic stays in its source (its last
 
 `sound::start(&show, speakers)` reads and plays them until its guard is dropped. A timeline is heard once, on however many MEs
 it is, from Play to Stop: a cut stops nothing. Clips under a song follow its beat, levels and hits at the timeline's position, so
-they look the same every time, also while the position is dragged. All sound goes to one device, with as many channels as its
+they look the same every time, also while the position is dragged. All the show's sound goes to one device, with as many channels as its
 outputs name (`SoundOutputs` in the show's state); a missing device or channel is a warning in the snapshot.
+
+**The monitor**: outputs with the role Monitor never carry the show. They carry the timeline open in an editor (`SoundStatus::edited`, or
+the one scrubbed last), while it plays and while its playhead is moved by hand (`TimelineCommand::Scrub`, about every 20 ms from the
+page): `sound::scrub` follows the playhead like tape (slow is pitched down, a step plays a 60 ms snippet, standing it fades out),
+`sound::tape` reads the songs there. They may be on a device of their own: then two are open.
 
 **The music player** (`switcher::music`, one per show; its playlist is `Music` in the show's state) uses the same loader and the same
 `sound::player`: `show::music` says which songs are heard when and how loud (a crossfade: two of them), the current and the next song are
