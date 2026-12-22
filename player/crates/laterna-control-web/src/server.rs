@@ -82,7 +82,7 @@ impl Slow {
 
     /// A turn, if fewer than `most` run.
     fn turn(&self) -> Option<SlowTurn> {
-        let taken = self.running.fetch_update(Ordering::Relaxed, Ordering::Relaxed, |now| (now < self.most).then_some(now + 1));
+        let taken = self.running.try_update(Ordering::Relaxed, Ordering::Relaxed, |now| (now < self.most).then_some(now + 1));
         taken.ok().map(|_| SlowTurn(self.running.clone()))
     }
 
