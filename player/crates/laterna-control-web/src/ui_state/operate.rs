@@ -4,6 +4,7 @@
 use std::collections::BTreeMap;
 
 use laterna_core::api::command::{MeId, SceneId, SurfaceView};
+use laterna_core::api::speed_editor::SpeedEditorView;
 use laterna_core::api::render_job::RenderJobView;
 use laterna_core::api::snapshot::{BeatPage, Param, ParamKind, SceneInfo, Snapshot};
 use laterna_core::ports::SourceKind;
@@ -83,6 +84,8 @@ pub struct LivePart {
     pub mes: Vec<Me>,
     pub beat: BeatPage,
     pub surface: SurfaceView,
+    /// the Speed Editor: what it reports, the page that edits with it, its lights
+    pub speed_editor: SpeedEditorView,
     /// the render started from Setup ("Show"), as it last said (null: there was none)
     pub render_job: Option<RenderJobView>,
     /// only the scenes that have run, or have values that move or hues
@@ -197,6 +200,7 @@ fn live(snapshot: &Snapshot) -> LivePart {
         mes: snapshot.mes.iter().map(|me| Me::of(me, snapshot)).collect(),
         beat: snapshot.beat.page.clone(),
         surface: snapshot.surface.clone(),
+        speed_editor: snapshot.speed_editor.clone(),
         render_job: snapshot.render_job.as_deref().cloned(),
         scenes: scenes.collect(),
     }

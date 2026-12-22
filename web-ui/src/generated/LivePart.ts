@@ -4,12 +4,17 @@ import type { Me } from "./Me.ts";
 import type { RenderJobView } from "./RenderJobView.ts";
 import type { SceneActivity } from "./SceneActivity.ts";
 import type { SceneId } from "./SceneId.ts";
+import type { SpeedEditorView } from "./SpeedEditorView.ts";
 import type { SurfaceView } from "./SurfaceView.ts";
 
 /**
  * What changes by itself while the show runs.
  */
 export type LivePart = { mes: Array<Me>, beat: BeatPage, surface: SurfaceView, 
+/**
+ * the Speed Editor: what it reports, the page that edits with it, its lights
+ */
+speedEditor: SpeedEditorView, 
 /**
  * the render started from Setup ("Show"), as it last said (null: there was none)
  */

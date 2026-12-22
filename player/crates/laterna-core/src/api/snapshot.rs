@@ -61,6 +61,8 @@ pub struct Snapshot {
     pub window_mode: WindowMode,
     pub outputs: OutputsView,
     pub surface: SurfaceView,
+    /// the Speed Editor: what it reports, the page that edits with it, its lights
+    pub speed_editor: crate::api::speed_editor::SpeedEditorView,
     /// the render started from Setup, as it last said (None: there was none)
     pub render_job: Option<Arc<RenderJobView>>,
     /// the latest answer to each kind of request

@@ -3,6 +3,7 @@
 use std::time::Instant;
 
 use laterna_core::api::command::{MeId, SceneId, SurfaceView, EDITED_FOR};
+use laterna_core::api::speed_editor::{SpeedEditorHolder, SpeedEditorInput};
 use laterna_core::show::settings::{EditorReload, ShowMode};
 
 /// The settings around the MEs, as the snapshot shows them.
@@ -17,6 +18,10 @@ pub(super) struct OperatorSettings {
     pub(super) edited_timeline: Option<(SceneId, Instant)>,
     /// The controller (APC Mini) as its thread last reported it (`InternalCommand::Surface`): its faders, picked up or not.
     pub(super) surface: SurfaceView,
+    /// The Speed Editor as its thread last reported it (`InternalCommand::SpeedEditor`).
+    pub(super) speed_editor_input: SpeedEditorInput,
+    /// The page that edits with it, and its lights (`ShowCommand::SpeedEditorLights`).
+    pub(super) speed_editor: SpeedEditorHolder,
     /// The displays plugged in, as the main thread last reported them (`InternalCommand::Displays`); empty until then.
     pub(super) displays: Vec<String>,
     /// The render started from Setup, as it last said (`InternalCommand::RenderJob`).
@@ -54,7 +59,7 @@ mod tests {
     fn an_editor_that_is_gone_is_forgotten() {
         let said = Instant::now();
         let edited_timeline = Some((SceneId::from("g/evening"), said));
-        let operator = OperatorSettings { active_me: MeId(0), mode: Default::default(), editor_reload: Default::default(), edited_timeline, surface: Default::default(), displays: vec![], render_job: None };
+        let operator = OperatorSettings { active_me: MeId(0), mode: Default::default(), editor_reload: Default::default(), edited_timeline, surface: Default::default(), displays: vec![], speed_editor_input: Default::default(), speed_editor: Default::default(), render_job: None };
         assert_eq!(operator.edited_timeline(said), Some("g/evening".into()));
         assert_eq!(operator.edited_timeline(said + EDITED_FOR), None);
     }
@@ -62,7 +67,7 @@ mod tests {
     #[test]
     fn the_first_editor_holds_until_it_closes_or_is_gone() {
         let said = Instant::now();
-        let mut operator = OperatorSettings { active_me: MeId(0), render_job: Default::default(), mode: Default::default(), editor_reload: Default::default(), edited_timeline: None, surface: Default::default(), displays: vec![] };
+        let mut operator = OperatorSettings { active_me: MeId(0), render_job: Default::default(), mode: Default::default(), editor_reload: Default::default(), edited_timeline: None, surface: Default::default(), displays: vec![], speed_editor_input: Default::default(), speed_editor: Default::default() };
         let (evening, morning) = (SceneId::from("g/evening"), SceneId::from("g/morning"));
         operator.edit_timeline(evening.clone(), said);
         operator.edit_timeline(morning.clone(), said);

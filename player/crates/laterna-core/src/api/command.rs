@@ -153,6 +153,8 @@ pub enum InternalCommand {
     SceneSaved(SceneId),
     /// a source parameter of the scene set live in the running copies, not kept (the editor: "port/<op>/<port>")
     Live { scene: SceneId, param: String, value: ParamValue },
+    /// what the Speed Editor reports now (`SpeedEditorInput::device` None: it is gone)
+    SpeedEditor(crate::api::speed_editor::SpeedEditorInput),
     /// how far the render started from Setup is (None: there is none)
     RenderJob(Option<crate::api::render_job::RenderJobView>),
 }
@@ -179,7 +181,7 @@ impl Command {
                 ShowCommand::AddGroup { .. } | ShowCommand::SetSoundOutputs { .. } | ShowCommand::TestSound { .. } => true,
                 ShowCommand::Rescan | ShowCommand::NewTimeline { .. } | ShowCommand::UnlinkSongFolder { .. } | ShowCommand::SetArrangement { .. } | ShowCommand::SetLook { .. } => false,
                 ShowCommand::Beat(_) | ShowCommand::Select { .. } | ShowCommand::ActiveMe { .. } | ShowCommand::Bank { .. } => false,
-                ShowCommand::SetEditorReload { .. } | ShowCommand::SetMode { .. } | ShowCommand::FindSoundDevices | ShowCommand::EditTimeline { .. } | ShowCommand::CloseTimeline { .. } => false,
+                ShowCommand::SpeedEditorLights { .. } | ShowCommand::SetEditorReload { .. } | ShowCommand::SetMode { .. } | ShowCommand::FindSoundDevices | ShowCommand::EditTimeline { .. } | ShowCommand::CloseTimeline { .. } => false,
             },
         }
     }
@@ -485,6 +487,9 @@ pub enum ShowCommand {
     SetEditorReload { reload: EditorReload },
     /// the installation can be changed from now on, or no longer (on every surface)
     SetMode { mode: ShowMode },
+    /// the Speed Editor's keys and wheel are for `page` (its Timelines screen), and these keys light. Said again and again while it
+    /// is (it holds for `speed_editor::HOLDS_FOR`); `take`: another page that holds it gives it up
+    SpeedEditorLights { page: crate::api::speed_editor::PageId, lights: Vec<crate::api::speed_editor::SpeedEditorKey>, take: bool },
     /// one more folder of scenes for the show (show.json's "groups"), while it plays (answer: `Answers::group`)
     #[serde(skip)]
     AddGroup { id: RequestId, group: NewGroup },

@@ -1,0 +1,10 @@
+[package]
+name = "laterna-control-speed-editor"
+version = "0.1.0"
+edition = "2021"
+description = "The Blackmagic DaVinci Resolve Speed Editor as the Timelines editor's keyboard: its keys and wheel to the show's snapshot, its lights from it"
+
+[dependencies]
+log = "0.4"
+laterna-core = { path = "../laterna-core" }
+hidapi = { version = "2", default-features = false, features = ["linux-static-hidraw"] } # the device (USB HID; Linux: libudev-dev)
