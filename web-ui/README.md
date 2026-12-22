@@ -10,7 +10,7 @@
 - `src/core/`: the show as the page knows it, without DOM. `Show` holds the state as last received and says which parts changed;
   a value changed here is shown at once, and is the show's again when that has it.
 - `src/hosts/`: what extensions work with: the window and its screens, dialogs (also the question before the show is interrupted), controls, faders, actions and keys, flyouts, linked folders and sound files.
-- `src/extensions/<name>/`: a feature each (alarms, animations, apc, arrange, automix, awake, beat, brightness, colors, grid, health, images, mes, music-player, renders, routing, scene-strip, show-menu, show-setup, sound-outputs, timeline, transition). They never import each other: they meet in `core/`, by an
+- `src/extensions/<name>/`: a feature each (alarms, animations, apc, arrange, automix, awake, beat, brightness, colors, grid, health, help, images, mes, music-player, renders, routing, scene-strip, show-menu, show-setup, sound-outputs, timeline, transition). They never import each other: they meet in `core/`, by an
   action, or in a place of the window.
 - `src/generated/`: the types of the JSON, from the Rust types (`mise r ui:types`). Never edited.
 - `src/extensions.ts`: the list of them; `src/main.ts`: the start.

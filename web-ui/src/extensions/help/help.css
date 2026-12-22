@@ -1,0 +1,315 @@
+/* The controllers' help: a drawing of the device and what its parts do */
+.help-buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.help-buttons__button {
+  height: 44px;
+  font-size: 13px;
+}
+
+/* nearly the whole page */
+.help-dialog {
+  max-width: 1280px;
+  width: calc(100% - 24px);
+  height: calc(100% - 24px);
+  max-height: none;
+  padding: 0;
+}
+
+.help {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.help__head {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.help__tab {
+  height: 40px;
+  padding: 0 16px;
+  font-weight: 600;
+}
+
+.help__tab--here {
+  background: var(--here);
+  box-shadow: var(--tab);
+}
+
+.help__space {
+  flex: 1;
+}
+
+.help__done {
+  height: 40px;
+  padding: 0 18px;
+  background: var(--light);
+  color: #000;
+  font-weight: 700;
+}
+
+.help__body {
+  flex: 1;
+  min-height: 0;
+}
+
+/* the drawing beside the list; on a narrow page above it */
+.help-page {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(280px, 2fr);
+  height: 100%;
+}
+
+@media (max-width: 820px) {
+  .help-page {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+}
+
+.help-page__drawing {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  padding: 14px;
+}
+
+.help-page__text {
+  overflow: auto;
+  padding: 12px 14px;
+  border-left: 1px solid var(--line);
+  -webkit-overflow-scrolling: touch;
+}
+
+.help-page__note {
+  margin: 0 0 10px;
+  color: var(--dim);
+  font-size: 13px;
+}
+
+.help-page__modes {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.help-page__mode {
+  flex: 1;
+  height: 40px;
+  font-weight: 700;
+  letter-spacing: .04em;
+}
+
+.help-page__mode--here {
+  background: var(--here);
+  box-shadow: var(--tab);
+}
+
+.help-list {
+  margin: 0;
+}
+
+.help-list__entry {
+  padding: 8px 10px;
+  border-radius: var(--corner);
+  cursor: default;
+}
+
+.help-list__entry--marked {
+  background: var(--btn-hi);
+  box-shadow: inset 3px 0 0 var(--light);
+}
+
+.help-list__title {
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.help-list__text {
+  margin: 2px 0 0;
+  color: var(--dim);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.help-list__entry--marked .help-list__text {
+  color: var(--fg);
+}
+
+/* the device */
+.device {
+  width: 100%;
+  height: 100%;
+  max-height: 100%;
+  font-family: -apple-system, system-ui, sans-serif;
+}
+
+.device__body {
+  fill: #1d1d1f;
+  stroke: #333;
+  stroke-width: 1;
+}
+
+.device__part {
+  cursor: pointer;
+}
+
+.device__part--unused {
+  opacity: .28;
+}
+
+.device__part--marked .device__cap,
+.device__part--marked.device__pad,
+.device__part--marked.device__round,
+.device__part--marked .device__wheel {
+  stroke: #fff;
+  stroke-width: 2.5;
+}
+
+.device__part--marked.device__label,
+.device__part--marked .device__label {
+  fill: #fff;
+  font-weight: 700;
+}
+
+.device__pad {
+  stroke: rgba(255,255,255,.12);
+  stroke-width: 1;
+}
+
+.device__pad--off {
+  fill: #2a2a2c;
+}
+
+.device__pad--red {
+  color: var(--red);
+  fill: currentColor;
+}
+
+.device__pad--green {
+  color: var(--green);
+  fill: currentColor;
+}
+
+.device__pad--blue {
+  color: var(--blue);
+  fill: currentColor;
+}
+
+.device__pad--white {
+  color: var(--light);
+  fill: currentColor;
+}
+
+.device__pad--grey {
+  color: #6e6e6e;
+  fill: currentColor;
+}
+
+.device__pad--purple {
+  color: #9a4dff;
+  fill: currentColor;
+}
+
+.device__pad--orange {
+  color: #ff8a1f;
+  fill: currentColor;
+}
+
+/* (dimmed as the device dims; its edge in the colour, so that it is not taken for grey) */
+.device__pad--dim {
+  fill-opacity: .22;
+  stroke: currentColor;
+  stroke-opacity: .8;
+  stroke-width: 1.5;
+}
+
+.device__round {
+  fill: #2f2f31;
+  stroke: rgba(255,255,255,.18);
+  stroke-width: 1;
+}
+
+.device__round--green {
+  fill: var(--green);
+}
+
+.device__round--red {
+  fill: var(--red);
+}
+
+.device__label {
+  fill: var(--dim);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.device__label--end {
+  text-anchor: end;
+}
+
+.device__label--middle {
+  text-anchor: middle;
+}
+
+.device__printed {
+  fill: #5c5c5c;
+  font-size: 7px;
+  letter-spacing: .03em;
+}
+
+.device__slot {
+  fill: #0b0b0b;
+}
+
+.device__cap {
+  fill: #3a3a3c;
+  stroke: rgba(255,255,255,.14);
+  stroke-width: 1;
+}
+
+.device__cap--key {
+  fill: #2c2c2e;
+}
+
+.device__key-label {
+  fill: #ddd;
+  font-size: 9.5px;
+  font-weight: 700;
+  text-anchor: middle;
+  letter-spacing: .02em;
+  pointer-events: none;
+}
+
+.device__led {
+  fill: #444;
+}
+
+.device__led--lit {
+  fill: #fff;
+}
+
+.device__wheel {
+  fill: #2c2c2e;
+  stroke: rgba(255,255,255,.14);
+  stroke-width: 1;
+}
+
+.device__wheel-rim {
+  fill: none;
+  stroke: #1a1a1a;
+  stroke-width: 2;
+}
+
+.device__dimple {
+  fill: #1f1f21;
+}

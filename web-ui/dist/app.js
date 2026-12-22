@@ -2086,9 +2086,9 @@ function formatValue(value) {
 
 // src/hosts/widgets/widgets.ts
 function segmented(choices, chosen, choose) {
-  const buttons2 = choices.map(([value, label, hint]) => {
+  const buttons2 = choices.map(([value, label2, hint]) => {
     const isChosen = value === chosen;
-    return html2`<button class=${classes("segmented__button", isChosen && "segmented__button--chosen")} title=${hint ?? null} aria-pressed=${String(isChosen)} onclick=${() => choose(value)}>${label}</button>`;
+    return html2`<button class=${classes("segmented__button", isChosen && "segmented__button--chosen")} title=${hint ?? null} aria-pressed=${String(isChosen)} onclick=${() => choose(value)}>${label2}</button>`;
   });
   return html2`<div class="segmented">${buttons2}</div>`;
 }
@@ -2137,7 +2137,7 @@ function onPress(button3, act) {
   });
 }
 var HOLD_MS = 600;
-function holdButton(label, act) {
+function holdButton(label2, act) {
   let timer;
   const letGo = () => {
     clearTimeout(timer);
@@ -2161,7 +2161,7 @@ function holdButton(label, act) {
     if (tapped) act.tap();
   };
   const noMenu = (event) => event.preventDefault();
-  const button3 = html2`<button class="hold-button" title="tap: recall · hold: store" onpointerdown=${press} onpointerup=${release} onpointerleave=${letGo} onpointercancel=${letGo} oncontextmenu=${noMenu}>${label}</button>`;
+  const button3 = html2`<button class="hold-button" title="tap: recall · hold: store" onpointerdown=${press} onpointerup=${release} onpointerleave=${letGo} onpointercancel=${letGo} oncontextmenu=${noMenu}>${label2}</button>`;
   return button3;
 }
 
@@ -2181,7 +2181,7 @@ var CURVES = [
 ];
 function curvesFor(param) {
   if (param.kind !== "color") return CURVES;
-  return [...CURVES.map(([curve2, label]) => [curve2, curve2 === "random" ? "random between" : label]), ["randomColor", "any colour"]];
+  return [...CURVES.map(([curve2, label2]) => [curve2, curve2 === "random" ? "random between" : label2]), ["randomColor", "any colour"]];
 }
 function movesFor(param) {
   const isColor2 = param.kind === "color";
@@ -2272,13 +2272,13 @@ var AnimationEditor = class {
   }
   #numberEnd(end, value) {
     const { param } = this.#edited;
-    const label = html2`<span>${end} ${formatValue(value)}</span>`;
+    const label2 = html2`<span>${end} ${formatValue(value)}</span>`;
     const input = numberInput(param.kind === "float" ? param : { min: null, max: null }, value, (value2) => {
-      label.textContent = `${end} ${formatValue(value2)}`;
+      label2.textContent = `${end} ${formatValue(value2)}`;
       this.#setEnd(end, value2);
     });
     input.classList.add("animation-editor__number");
-    return fragment`${label}${input}`;
+    return fragment`${label2}${input}`;
   }
   #setEnd(end, value) {
     this.#animation = { ...this.#animation, [end]: value };
@@ -2364,17 +2364,17 @@ var apc = {
 function rowsOf(me) {
   return [...me.dsks.map((_, k) => `dsk${k + 1}`), "pgm", "pvw"];
 }
-function isDskRow(row5) {
-  return row5.startsWith("dsk");
+function isDskRow(row6) {
+  return row6.startsWith("dsk");
 }
-function dskIndex(row5) {
-  return Number(row5.slice(3)) - 1;
+function dskIndex(row6) {
+  return Number(row6.slice(3)) - 1;
 }
-function rowLabel(row5) {
-  return isDskRow(row5) ? `DSK ${row5.slice(3)}` : row5.toUpperCase();
+function rowLabel(row6) {
+  return isDskRow(row6) ? `DSK ${row6.slice(3)}` : row6.toUpperCase();
 }
-function isVisible(arrangement, me, row5, scene) {
-  const settingRow = row5 === "pgm" ? "pvw" : row5;
+function isVisible(arrangement, me, row6, scene) {
+  const settingRow = row6 === "pgm" ? "pvw" : row6;
   const own = arrangement.buttons[me.name]?.[settingRow]?.[scene.id];
   const forAll = arrangement.buttons["*"]?.[settingRow]?.[scene.id];
   return own ?? forAll ?? isDskRow(settingRow) === (scene.look.role === "key");
@@ -2522,7 +2522,7 @@ var LiveScreen = class {
   /** The height of the rows that stretch, at their own size (px): the grid marks their labels with `data-stretches`. */
   #stretchable() {
     const labels2 = [...this.grid.querySelectorAll("[data-stretches]")];
-    return Math.max(1, labels2.reduce((sum, label) => sum + label.offsetHeight, 0) / this.#shown);
+    return Math.max(1, labels2.reduce((sum, label2) => sum + label2.offsetHeight, 0) / this.#shown);
   }
   /** As high as the rows may be so that the desk has room for its head (`data-desk-head`) and a row of faders. */
   #highest() {
@@ -2531,10 +2531,10 @@ var LiveScreen = class {
   }
   #deskNeeds() {
     const item = [...this.desk.children].find((child) => !child.hidden);
-    const fader = item?.querySelector(".fader");
-    const box = fader?.parentElement;
-    if (!fader || !box) return 0;
-    const controls = box.offsetHeight - fader.offsetHeight + LOWEST_FADER;
+    const fader2 = item?.querySelector(".fader");
+    const box = fader2?.parentElement;
+    if (!fader2 || !box) return 0;
+    const controls = box.offsetHeight - fader2.offsetHeight + LOWEST_FADER;
     const head2 = item.querySelector("[data-desk-head]");
     if (!head2) return controls + DESK_FRAME;
     const isBeside = head2.getBoundingClientRect().left >= box.getBoundingClientRect().right;
@@ -2781,13 +2781,13 @@ function groupsIn(state, bank) {
 function bankName(state, me, n, bank) {
   return state.show.arrangement.banks[me.name]?.names?.[n] || groupsIn(state, bank);
 }
-function setVisible(show2, me, { row: row5, scene, visible }) {
+function setVisible(show2, me, { row: row6, scene, visible }) {
   const { arrangement } = show2.state.show;
   const own = arrangement.banks[me.name];
   const kept3 = { ...own, cols: columnCount(show2.state, me), slots: sceneIdsInBanks(show2.state, me) };
   const banks = own?.slots ? arrangement.banks : { ...arrangement.banks, [me.name]: kept3 };
   const buttons2 = { ...arrangement.buttons[me.name] };
-  for (const each of isDskRow(row5) ? [row5] : ["pvw", "pgm"]) buttons2[each] = { ...buttons2[each], [scene.id]: visible };
+  for (const each of isDskRow(row6) ? [row6] : ["pvw", "pgm"]) buttons2[each] = { ...buttons2[each], [scene.id]: visible };
   saveArrangement(show2, { ...arrangement, banks, buttons: { ...arrangement.buttons, [me.name]: buttons2 } });
 }
 function ownBanks(state, me) {
@@ -2797,7 +2797,7 @@ function ownBanks(state, me) {
 }
 function banksByGroup(state, me, cols) {
   const { arrangement, scenes, groups } = state.show;
-  const hasButton = (i) => rowsOf(me).some((row5) => isVisible(arrangement, me, row5, scenes[i]));
+  const hasButton = (i) => rowsOf(me).some((row6) => isVisible(arrangement, me, row6, scenes[i]));
   const placed3 = groups.flatMap((_, group) => columnsInOrder(state, group)).filter(hasButton);
   return Array.from({ length: BANKS }, (_, k) => placed3.slice(k * cols, (k + 1) * cols));
 }
@@ -2832,10 +2832,10 @@ function withBankName(state, me, n, name) {
 }
 function withReset(state, me) {
   const { arrangement, scenes } = state.show;
-  const shown3 = Object.entries(arrangement.buttons[me.name] ?? {}).map(([row5, ids]) => [row5, Object.fromEntries(Object.entries(ids).filter(([, visible]) => visible))]);
+  const shown3 = Object.entries(arrangement.buttons[me.name] ?? {}).map(([row6, ids]) => [row6, Object.fromEntries(Object.entries(ids).filter(([, visible]) => visible))]);
   const own = Object.fromEntries(shown3);
   const kept3 = { ...arrangement, buttons: { ...arrangement.buttons, [me.name]: own } };
-  const hidden = scenes.filter((scene) => !rowsOf(me).some((row5) => isVisible(kept3, me, row5, scene)));
+  const hidden = scenes.filter((scene) => !rowsOf(me).some((row6) => isVisible(kept3, me, row6, scene)));
   const again = Object.fromEntries(hidden.map((scene) => [scene.id, true]));
   const buttons2 = hidden.length ? { ...own, pvw: { ...own.pvw, ...again }, pgm: { ...own.pgm, ...again } } : own;
   const cols = COLUMN_COUNTS.find((count2) => count2 >= columnCount(state, me) && count2 * BANKS >= scenes.length) ?? COLUMN_COUNTS.at(-1);
@@ -2843,10 +2843,10 @@ function withReset(state, me) {
   return { ...withBanks(state, me, { ...rest, cols }), buttons: { ...arrangement.buttons, [me.name]: buttons2 } };
 }
 function rowsBadge(state, me, scene) {
-  const on = ["pvw", ...rowsOf(me).filter(isDskRow)].filter((row5) => isVisible(state.show.arrangement, me, row5, scene));
+  const on = ["pvw", ...rowsOf(me).filter(isDskRow)].filter((row6) => isVisible(state.show.arrangement, me, row6, scene));
   if (!on.length) return "off";
   if (on.length === 1 && on[0] === "pvw") return "";
-  return on.map((row5) => row5 === "pvw" ? "PGM" : `K${row5.slice(3)}`).join(" ");
+  return on.map((row6) => row6 === "pvw" ? "PGM" : `K${row6.slice(3)}`).join(" ");
 }
 function withBanks({ show: { arrangement } }, me, banks) {
   return { ...arrangement, banks: { ...arrangement.banks, [me.name]: banks } };
@@ -2883,12 +2883,12 @@ function gapByMovingLast(slots, n) {
   return last;
 }
 function movedScenes(old, now, { from: from2, to }) {
-  const free = placesOf(now).filter((place3) => !samePlace(place3, to));
-  return placesOf(old).filter((place3) => !samePlace(place3, from2)).map(({ id, ...place3 }) => {
-    const nearest2 = free.filter((each) => each.id === id).sort((a, b) => distance(a, place3) - distance(b, place3))[0];
-    if (!nearest2) return { from: place3, to: null };
+  const free = placesOf(now).filter((place4) => !samePlace(place4, to));
+  return placesOf(old).filter((place4) => !samePlace(place4, from2)).map(({ id, ...place4 }) => {
+    const nearest2 = free.filter((each) => each.id === id).sort((a, b) => distance(a, place4) - distance(b, place4))[0];
+    if (!nearest2) return { from: place4, to: null };
     free.splice(free.indexOf(nearest2), 1);
-    return { from: place3, to: { bank: nearest2.bank, column: nearest2.column } };
+    return { from: place4, to: { bank: nearest2.bank, column: nearest2.column } };
   });
 }
 function placesOf(slots) {
@@ -2990,7 +2990,7 @@ var TileDrag = class {
   /** (the rows count thrice) */
   #nearestPlace(x, y) {
     const distance2 = ({ rect }) => Math.hypot(x - (rect.left + rect.right) / 2, 3 * (y - (rect.top + rect.bottom) / 2));
-    const { bank, column } = this.#places.reduce((best, place3) => distance2(place3) < distance2(best) ? place3 : best);
+    const { bank, column } = this.#places.reduce((best, place4) => distance2(place4) < distance2(best) ? place4 : best);
     return { bank, column };
   }
   /** Shows what a drop here would make of it: the hole where it goes, every other tile moved to its place. */
@@ -3014,7 +3014,7 @@ var TileDrag = class {
     tile.style.transform = goal ? `translate(${goal.left - rect.left}px, ${goal.top - rect.top}px)` : "";
   }
   #onPage(at) {
-    return this.#places.find((place3) => samePlace(place3, at));
+    return this.#places.find((place4) => samePlace(place4, at));
   }
 };
 
@@ -3056,10 +3056,10 @@ var ArrangeView = class {
   }
   /** The rows of the ME a scene can have a button on, to switch them. */
   #rowButtons(me, scene) {
-    return ["pvw", ...rowsOf(me).filter(isDskRow)].map((row5) => {
-      const isOn2 = isVisible(this.#show.state.show.arrangement, me, row5, scene);
-      const toggle2 = () => setVisible(this.#show, me, { row: row5, scene, visible: !isOn2 });
-      return html2`<button class=${classes("arrange__row-button", isOn2 && "arrange__row-button--on")} onclick=${toggle2}>${row5 === "pvw" ? "PGM / PVW" : rowLabel(row5)}</button>`;
+    return ["pvw", ...rowsOf(me).filter(isDskRow)].map((row6) => {
+      const isOn2 = isVisible(this.#show.state.show.arrangement, me, row6, scene);
+      const toggle2 = () => setVisible(this.#show, me, { row: row6, scene, visible: !isOn2 });
+      return html2`<button class=${classes("arrange__row-button", isOn2 && "arrange__row-button--on")} onclick=${toggle2}>${row6 === "pvw" ? "PGM / PVW" : rowLabel(row6)}</button>`;
     });
   }
   /** A bank: a button that shows it, its name, its places. */
@@ -3488,7 +3488,7 @@ function inputMenus(send) {
   return { elements: ["input", input, "channels", channels], show: show2 };
 }
 function setOptions(menu3, options, chosen) {
-  menu3.replaceChildren(...options.map(([value, label]) => html2`<option value=${value}>${label}</option>`));
+  menu3.replaceChildren(...options.map(([value, label2]) => html2`<option value=${value}>${label2}</option>`));
   menu3.value = chosen;
 }
 
@@ -3668,15 +3668,15 @@ var brightness = {
         sendBar(level);
       }
     };
-    const fader = new Fader({ min: 0, max: 1, value: 0, onValue: dragged2 });
+    const fader2 = new Fader({ min: 0, max: 1, value: 0, onValue: dragged2 });
     const switchTo = (next) => {
       job = next;
       keep(KEPT2, next);
       draw();
     };
-    const choice2 = (to, label, hint) => html2`<button class=${classes("master-fader__job", `master-fader__job--${to}`)} title=${hint} onclick=${() => switchTo(to)}>${label}</button>`;
+    const choice2 = (to, label2, hint) => html2`<button class=${classes("master-fader__job", `master-fader__job--${to}`)} title=${hint} onclick=${() => switchTo(to)}>${label2}</button>`;
     const jobs = html2`<div class="master-fader__jobs">${choice2("bar", "T-BAR", "Transition")}${choice2("bright", "BRIGHT", "Brightness")}</div>`;
-    const element = html2`<div class="control control--vertical brightness master-fader">${jobs}${value}${fader.element}${fader.number}</div>`;
+    const element = html2`<div class="control control--vertical brightness master-fader">${jobs}${value}${fader2.element}${fader2.number}</div>`;
     const writeBright = (level) => {
       value.textContent = `${Math.round(level * 100)}%`;
       element.classList.toggle("brightness--dimmed", level < 0.995);
@@ -3700,13 +3700,13 @@ var brightness = {
       followApc(apc2);
       for (const button3 of jobs.children) button3.classList.toggle("master-fader__job--on", button3.classList.contains(`master-fader__job--${job}`));
       element.title = job === "bar" ? "" : "dims everything this ME sends out (not the multiview)";
-      fader.mark(apc2, APC_FADER);
-      if (fader.held) return;
+      fader2.mark(apc2, APC_FADER);
+      if (fader2.held) return;
       if (job === "bright") {
-        fader.show(me.brightness);
+        fader2.show(me.brightness);
         writeBright(me.brightness);
       } else {
-        fader.show(barNow(me));
+        fader2.show(barNow(me));
         value.textContent = me.transitionPosition == null ? "" : `${Math.round(me.transitionPosition * 100)}%`;
         element.classList.remove("brightness--dimmed");
       }
@@ -3779,8 +3779,8 @@ function typedHex(text) {
   return /^#[0-9a-f]{6}$/i.test(hex) ? hex : null;
 }
 function canConnect(colors2) {
-  const roles = colors2.filter(({ label }) => /^(colA|colB|colC|colBg)$/.test(label));
-  return roles.length > 1 && roles.some(({ label }) => label === "colA");
+  const roles = colors2.filter(({ label: label2 }) => /^(colA|colB|colC|colBg)$/.test(label2));
+  return roles.length > 1 && roles.some(({ label: label2 }) => label2 === "colA");
 }
 function isColor(param) {
   return param.kind === "color";
@@ -3858,7 +3858,7 @@ var ColorPicker = class {
     const colors2 = target.scene.params.filter(isColor);
     this.#others = colors2.filter(({ name }) => name !== param.name);
     this.#disc = new ColorDisc(colors2, param, {
-      onTurn: (place3) => this.#change(hsvAt(place3, this.#now)),
+      onTurn: (place4) => this.#change(hsvAt(place4, this.#now)),
       onHold: (held) => this.#hold(held),
       onPick: pick
     });
@@ -3933,7 +3933,7 @@ var ColorPicker = class {
   }
 };
 function harmonyButtons(harmony) {
-  return HARMONIES.map(([each, label, hint]) => html2`<button class="segmented__button" title=${hint} onclick=${() => harmony.choose(each)}>${label}</button>`);
+  return HARMONIES.map(([each, label2, hint]) => html2`<button class="segmented__button" title=${hint} onclick=${() => harmony.choose(each)}>${label2}</button>`);
 }
 
 // src/extensions/colors/colors.ts
@@ -3949,15 +3949,15 @@ var colors = {
   }
 };
 function open({ show: show2, window: window3 }, { param, target, anchor }) {
-  const place3 = html2`<div></div>`;
+  const place4 = html2`<div></div>`;
   let picker = null;
   const pick = (next) => {
     picker?.dispose();
     picker = new ColorPicker(next, target, pick);
-    place3.replaceChildren(picker.element);
+    place4.replaceChildren(picker.element);
   };
   pick(param);
-  const flyout = window3.openFlyout(anchor, place3);
+  const flyout = window3.openFlyout(anchor, place4);
   if (!flyout) return;
   const follow = () => {
     if (target.isShown?.() === false || !hasColor(target, param)) flyout.close();
@@ -4013,9 +4013,9 @@ var BankScroller = class {
       return;
     }
     const { name, bank } = this.#show.activeMe;
-    const place3 = `${name} ${this.#stride()}`;
-    if (place3 !== this.#placed) {
-      this.#placed = place3;
+    const place4 = `${name} ${this.#stride()}`;
+    if (place4 !== this.#placed) {
+      this.#placed = place4;
       this.#swiped = false;
       element.scrollLeft = bank * this.#stride();
     }
@@ -4085,21 +4085,21 @@ function bankTally(me, ids) {
 }
 
 // src/extensions/grid/scene-button.ts
-function sceneButton(show2, { scene, row: row5 }) {
+function sceneButton(show2, { scene, row: row6 }) {
   const name = nameOf(show2.state, scene.id);
-  const picture2 = row5 === "pvw" ? scene.thumbnail : null;
+  const picture2 = row6 === "pvw" ? scene.thumbnail : null;
   const press = () => {
-    if (isDskRow(row5)) show2.send(armed(show2, dskIndex(row5), scene.id));
-    else show2.sendToMe({ do: row5 === "pgm" ? "program" : "cue", scene: scene.id });
+    if (isDskRow(row6)) show2.send(armed(show2, dskIndex(row6), scene.id));
+    else show2.sendToMe({ do: row6 === "pgm" ? "program" : "cue", scene: scene.id });
     selectPressed(show2, scene.id);
   };
-  const look = isDskRow(row5) ? "key" : row5;
+  const look = isDskRow(row6) ? "key" : row6;
   return html2`<button class=${classes("scene-button", `scene-button--${look}`, picture2 && "scene-button--picture")} style=${picture2 ? `background-image: url("${picture2}");` : null}
-      title=${name} data-id=${scene.id} data-row=${row5} onclick=${press}>
+      title=${name} data-id=${scene.id} data-row=${row6} onclick=${press}>
     ${topLine(scene)}
     ${scene.kind === "timeline" ? timelineSign() : null}
-    ${row5 !== "pgm" ? html2`<span class="scene-button__name">${name}</span>` : null}
-    ${isDskRow(row5) ? halves(show2, scene, dskIndex(row5)) : null}
+    ${row6 !== "pgm" ? html2`<span class="scene-button__name">${name}</span>` : null}
+    ${isDskRow(row6) ? halves(show2, scene, dskIndex(row6)) : null}
   </button>`;
 }
 function selButton(show2, scene) {
@@ -4199,21 +4199,21 @@ var GridView = class {
   #cells(me, bank) {
     const { arrangement, scenes } = this.#show.state.show;
     const cells = bank.map((i) => i === null ? html2`<div></div>` : selButton(this.#show, scenes[i]));
-    for (const row5 of lines(me)) {
+    for (const row6 of lines(me)) {
       for (const i of bank) {
-        if (row5 === null) cells.push(html2`<div></div>`);
-        else if (i === null || !isVisible(arrangement, me, row5, scenes[i])) cells.push(html2`<div class="grid__cell"><div class="grid__empty"></div></div>`);
-        else cells.push(html2`<div class="grid__cell">${sceneButton(this.#show, { scene: scenes[i], row: row5 })}</div>`);
+        if (row6 === null) cells.push(html2`<div></div>`);
+        else if (i === null || !isVisible(arrangement, me, row6, scenes[i])) cells.push(html2`<div class="grid__cell"><div class="grid__empty"></div></div>`);
+        else cells.push(html2`<div class="grid__cell">${sceneButton(this.#show, { scene: scenes[i], row: row6 })}</div>`);
       }
     }
     return cells;
   }
 };
 function lines(me) {
-  return rowsOf(me).flatMap((row5) => row5 === "pgm" && me.dsks.length ? [null, row5] : [row5]);
+  return rowsOf(me).flatMap((row6) => row6 === "pgm" && me.dsks.length ? [null, row6] : [row6]);
 }
 function labels(me) {
-  const rows = lines(me).map((row5) => row5 === null ? html2`<div></div>` : html2`<div class="grid__label" data-stretches>${rowLabel(row5)}</div>`);
+  const rows = lines(me).map((row6) => row6 === null ? html2`<div></div>` : html2`<div class="grid__label" data-stretches>${rowLabel(row6)}</div>`);
   return [html2`<div class="grid__label">BANK</div>`, html2`<div class="grid__rule"></div>`, html2`<div class="grid__label grid__label--sel">SEL</div>`, ...rows];
 }
 
@@ -4243,12 +4243,12 @@ function showTally(grid2, show2) {
   const me = show2.activeMe;
   for (const button3 of grid2.querySelectorAll(".sel-button")) showSel(button3, show2, me);
   for (const button3 of grid2.querySelectorAll(".scene-button")) {
-    const { id, row: row5 } = button3.dataset;
-    if (row5 === "pgm") button3.classList.toggle("scene-button--on", id === me.program?.scene);
-    else if (row5 === "pvw") {
+    const { id, row: row6 } = button3.dataset;
+    if (row6 === "pgm") button3.classList.toggle("scene-button--on", id === me.program?.scene);
+    else if (row6 === "pvw") {
       button3.classList.toggle("scene-button--on", id === me.preview?.scene);
       button3.classList.toggle("scene-button--mixing", me.transitionPosition != null);
-    } else showDsk(button3, me, dskIndex(row5));
+    } else showDsk(button3, me, dskIndex(row6));
   }
 }
 function showSel(button3, { state }, me) {
@@ -4332,9 +4332,9 @@ function sparkline({ title, hint, marks, value, note }) {
     <span class="sparkline__value">${value}<small class="sparkline__note">${note}</small></span>
   </div>`;
 }
-function withTip(mark2, tip) {
-  mark2.append(svg2`<title>${tip}</title>`);
-  return mark2;
+function withTip(mark3, tip) {
+  mark3.append(svg2`<title>${tip}</title>`);
+  return mark3;
 }
 function secondsAgo(seconds) {
   return seconds ? `${seconds} s ago` : "now";
@@ -4501,6 +4501,354 @@ function reasons(state, { displayFit, health: { paceMs, cause }, program }) {
   ];
 }
 
+// src/hosts/dialog/dialog.ts
+function openDialog(host, content, name = "") {
+  const dialog = html2`<dialog class=${`dialog ${name}`.trim()}>${content}</dialog>`;
+  dialog.addEventListener("close", () => dialog.remove());
+  host.append(dialog);
+  dialog.showModal();
+  return dialog;
+}
+function confirmInterruption(host, { question, effects, onAir, confirm }) {
+  return new Promise((answer) => {
+    const yes = () => {
+      answer(true);
+      dialog.close();
+    };
+    const dialog = openDialog(host, html2`<div>
+      <h3 class="dialog__title">${question}</h3>
+      ${onAir.length ? html2`<p class="dialog__on-air">ON AIR NOW: ${onAir.join(", ")}</p>` : null}
+      <ul class="dialog__effects">${effects.map((effect) => html2`<li class="dialog__effect">${effect}</li>`)}</ul>
+      <div class="dialog__buttons">
+        <button class="dialog__button" autofocus onclick=${() => dialog.close()}>Cancel</button>
+        <button class="dialog__button dialog__button--go" onclick=${yes}>${confirm}</button>
+      </div>
+    </div>`);
+    dialog.addEventListener("close", () => answer(false));
+  });
+}
+
+// src/extensions/help/model/apc-map.ts
+var APC_MAP = [
+  { id: "bank", title: "Banks", text: "Row 1. Picks the bank the columns play. Red: a scene of it is on air. Green: one comes next. White: else. The bank shown bright, the others dim; an empty one dark." },
+  { id: "sel", title: "SEL", text: "Row 2. The scene the faders and presets work on: blue. Again: none. A press in rows 3 to 6 selects too." },
+  { id: "dsk1", title: "DSK 1", text: "Row 3. Arms the scene as key 1. Green: comes with the next take. Red: on air. Blinking red: goes with the next take. CUT or AUTO takes it." },
+  { id: "dsk2", title: "DSK 2", text: "Row 4. The same for key 2." },
+  { id: "pgm", title: "PGM", text: "Row 5. Straight on air. Red: on program." },
+  { id: "pvw", title: "PVW", text: "Row 6. Cues on preview. Green: on preview." },
+  { id: "presets", title: "Presets", text: "Rows 7 and 8: the SEL scene's presets 1 to 14. Press: recall. Hold 0.6 s, or Shift + press: store (white while held). Blue: holds one." },
+  { id: "random", title: "Randomize", text: "Row 7, last pad. New random values for the SEL scene." },
+  { id: "reset", title: "Reset", text: "Row 8, last pad. The SEL scene's defaults." },
+  { id: "me", title: "ME 1, ME 2", text: "Which ME the APC plays. Lit: this one." },
+  { id: "dsk-auto", title: "DSK AUTO", text: "Beside the DSK rows. Mixes the key on or off. Lit: on air. Blinking: goes with the next take." },
+  { id: "tap", title: "TAP", text: "Tap tempo. Lit on the beat." },
+  { id: "cut", title: "CUT", text: "PVW to program at once. Lit: something on PVW." },
+  { id: "auto", title: "AUTO", text: "Mixes PVW to program. Blinks while it mixes." },
+  { id: "shift", title: "Shift", text: "Held: columns 9 to 16 of the bank and sliders 9 to 16 of the SEL scene; fader 9 is brightness; a preset pad stores." },
+  { id: "modes", title: "Fader modes", text: "Over each fader. Press: its value is fixed, follows the beat, follows the sound, in turn. Dark: fixed. Lit: beat. Blinking: sound." },
+  { id: "faders", title: "Faders 1–8", text: "The SEL scene's first eight sliders (Shift: 9 to 16), numbers and colours. A fader takes over once it reaches the value (pickup); the page shows where it stands." },
+  { id: "t-bar", title: "Fader 9", text: "T-bar: mixes PVW to program. Shift: the ME's brightness." },
+  { id: "free", title: "Unused", text: "Does nothing. No FTB on the APC: a stray press must not black out the show." }
+];
+var ROWS = ["bank", "sel", "dsk1", "dsk2", "pgm", "pvw", "presets", "presets"];
+var ROW_LABELS = ["BANK", "SEL", "DSK 1", "DSK 2", "PGM", "PVW", "PRESET", "PRESET"];
+function padPart(row6, col) {
+  if (row6 === 6 && col === 7) return "random";
+  if (row6 === 7 && col === 7) return "reset";
+  return ROWS[row6];
+}
+var SIDE_BUTTONS = [
+  { part: "me", label: "ME 1", printed: "CLIP STOP", lit: true },
+  { part: "me", label: "ME 2", printed: "SOLO", lit: false },
+  { part: "dsk-auto", label: "DSK 1 AUTO", printed: "MUTE", lit: true },
+  { part: "dsk-auto", label: "DSK 2 AUTO", printed: "REC ARM", lit: false },
+  { part: "free", label: "", printed: "SELECT", lit: false },
+  { part: "tap", label: "TAP", printed: "DRUM", lit: true },
+  { part: "cut", label: "CUT", printed: "NOTE", lit: true },
+  { part: "auto", label: "AUTO", printed: "STOP ALL", lit: true }
+];
+var MODE_BUTTONS = ["VOLUME", "PAN", "SEND", "DEVICE", "▲", "▼", "◀", "▶"].map((printed, k) => ({ part: "modes", label: "", printed, lit: k === 0 }));
+var EXAMPLE = [
+  "Rwwww...",
+  "--B-----",
+  "-----R--",
+  "------G-",
+  "-R------",
+  "---G----",
+  "BBB....P",
+  "B......O"
+];
+var COLOURS = { r: "red", g: "green", b: "blue", w: "white", "-": "grey", p: "purple", o: "orange" };
+function exampleLight(row6, col) {
+  const code = EXAMPLE[row6][col];
+  const colour = COLOURS[code.toLowerCase()];
+  if (!colour) return null;
+  return { colour, dim: code !== "-" && code === code.toLowerCase() };
+}
+
+// src/extensions/help/apc-drawing.ts
+var LEFT = 62;
+var TOP2 = 14;
+var PAD = { w: 40, h: 28, step: 48, rowStep: 36 };
+var GRID_W = 8 * PAD.step - 8;
+var GRID_H = 8 * PAD.rowStep - 8;
+var SIDE_X = LEFT + GRID_W + 22;
+var MODES_Y = TOP2 + GRID_H + 24;
+var FADER = { top: MODES_Y + 22, h: 120 };
+var FADER_AT = [0.7, 0.35, 0.9, 0.5, 0.15, 0.6, 0.8, 0.25, 0];
+var WIDTH = SIDE_X + 92;
+var HEIGHT = FADER.top + FADER.h + 30;
+var padX = (col) => LEFT + col * PAD.step;
+var padY = (row6) => TOP2 + row6 * PAD.rowStep;
+var columnX = (col) => padX(col) + PAD.w / 2;
+function apcDrawing() {
+  return svg2`<svg class="device" viewBox=${`0 0 ${WIDTH} ${HEIGHT}`} role="img" aria-label="APC mini mk2">
+    <rect class="device__body" x="2" y="2" width=${WIDTH - 4} height=${HEIGHT - 4} rx="10"/>
+    ${pads()}
+    ${SIDE_BUTTONS.map((button3, k) => sideButton(button3, k))}
+    ${MODE_BUTTONS.map((button3, k) => round(button3, columnX(k), MODES_Y, "red"))}
+    ${round({ part: "shift", label: "", printed: "", lit: false }, SIDE_X, MODES_Y, "green")}
+    ${label("shift", [SIDE_X + 16, MODES_Y + 4], "SHIFT")}
+    ${FADER_AT.map((at, k) => fader(k, at))}
+  </svg>`;
+}
+function pads() {
+  const out = [];
+  for (let row6 = 0; row6 < 8; row6++) {
+    out.push(label(padPart(row6, 0), [LEFT - 8, padY(row6) + PAD.h / 2 + 4], ROW_LABELS[row6], "end"));
+    for (let col = 0; col < 8; col++) out.push(pad(row6, col));
+  }
+  return out;
+}
+function pad(row6, col) {
+  const light = exampleLight(row6, col);
+  const look = light ? `device__pad--${light.colour}${light.dim ? " device__pad--dim" : ""}` : "device__pad--off";
+  return svg2`<rect class=${`device__part device__pad ${look}`} data-part=${padPart(row6, col)} x=${padX(col)} y=${padY(row6)} width=${PAD.w} height=${PAD.h} rx="3"/>`;
+}
+function sideButton(button3, k) {
+  const y = padY(k) + PAD.h / 2;
+  return svg2`<g>
+    ${round(button3, SIDE_X, y, "green")}
+    ${label(button3.part, [SIDE_X + 16, y + (button3.label ? 0 : 3)], button3.label || "—")}
+    <text class="device__printed" x=${SIDE_X + 16} y=${y + 10}>${button3.printed}</text>
+  </g>`;
+}
+function round({ part, lit, printed }, x, y, colour) {
+  return svg2`<circle class=${`device__part device__round${lit ? ` device__round--${colour}` : ""}`} data-part=${part} cx=${x} cy=${y} r="9"><title>${printed}</title></circle>`;
+}
+function fader(k, at) {
+  const x = k < 8 ? columnX(k) : SIDE_X;
+  const part = k < 8 ? "faders" : "t-bar";
+  const capY = FADER.top + (1 - at) * (FADER.h - 14);
+  return svg2`<g class="device__part device__fader" data-part=${part}>
+    <rect class="device__slot" x=${x - 3} y=${FADER.top} width="6" height=${FADER.h} rx="3"/>
+    <rect class="device__cap" x=${x - 14} y=${capY} width="28" height="14" rx="2"/>
+    <text class="device__label device__label--middle" x=${x} y=${FADER.top + FADER.h + 18}>${k < 8 ? k + 1 : "T-BAR"}</text>
+  </g>`;
+}
+function label(part, [x, y], text, anchor = "start") {
+  return svg2`<text class=${`device__part device__label device__label--${anchor}`} data-part=${part} x=${x} y=${y}>${text}</text>`;
+}
+
+// src/extensions/help/device-page.ts
+function devicePage({ drawing, entries, head: head2 }) {
+  const list3 = html2`<dl class="help-list">${entries.map(({ id, title, text }) => html2`<div class="help-list__entry" data-part=${id}>
+      <dt class="help-list__title">${title}</dt>
+      <dd class="help-list__text">${text}</dd>
+    </div>`)}</dl>`;
+  const page = html2`<div class="help-page">
+    <div class="help-page__drawing">${drawing}</div>
+    <div class="help-page__text">${head2 ?? null}${list3}</div>
+  </div>`;
+  page.addEventListener("pointerover", (event) => {
+    if (event.pointerType === "mouse") mark2(page, partAt(event.target));
+  });
+  page.addEventListener("pointerleave", () => mark2(page, null));
+  page.addEventListener("click", (event) => {
+    const part = partAt(event.target);
+    mark2(page, part);
+    if (part && drawing.contains(event.target)) list3.querySelector(`[data-part="${part}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  });
+  return page;
+}
+function partAt(target) {
+  const part = target instanceof Element ? target.closest("[data-part]")?.getAttribute("data-part") : null;
+  return part && part !== "none" ? part : null;
+}
+function mark2(page, part) {
+  for (const element of page.querySelectorAll("[data-part]")) {
+    const block = element.classList.contains("help-list__entry") ? "help-list__entry" : "device__part";
+    element.classList.toggle(`${block}--marked`, element.getAttribute("data-part") === part);
+  }
+}
+
+// src/extensions/help/model/speed-editor-map.ts
+var BOTH = (text) => ({ source: text, timeline: text });
+var CAMS = ["CAM1", "CAM2", "CAM3", "CAM4", "CAM5", "CAM6", "CAM7", "CAM8", "CAM9"];
+var SPEED_EDITOR_MAP = [
+  { id: "mode", title: "SOURCE / TIMELINE", keys: ["SOURCE", "TIMELINE"], ...BOTH("What the keys work on: the source (a scene with a preset) or the timeline.") },
+  { id: "jog-mode", title: "SHTL / JOG / SCRL", keys: ["SHTL", "JOG", "SCRL"], ...BOTH("What the wheel does. SHTL: runs at the speed it is turned. JOG: steps. SCRL: fast through all. Lit: the one on.") },
+  { id: "wheel", title: "Wheel", keys: ["WHEEL"], source: "Steps through the bank's scenes.", timeline: "Moves the playhead. After TRIM, ROLL, SLIP or TRANS DUR: changes that." },
+  { id: "cams", title: "CAM 1–9", keys: CAMS, source: "The bank's scenes 1 to 9 as the source, on PVW. Lit: the source.", timeline: null },
+  { id: "play", title: "STOP/PLAY", keys: ["STOP/PLAY"], source: "Plays the source on PVW, or stops.", timeline: "Plays from the playhead, or stops." },
+  { id: "marks", title: "IN / OUT", keys: ["IN", "OUT"], source: "Where the clip starts and ends: its length.", timeline: "Marks a part of the timeline." },
+  { id: "esc", title: "ESC", keys: ["ESC"], ...BOTH("Clears the marks.") },
+  { id: "insert", title: "SMART INSRT", keys: ["SMART INSRT"], source: "Puts the source in at the playhead; later clips move on.", timeline: null },
+  { id: "append", title: "APPND", keys: ["APPND"], source: "Puts the source after the last clip.", timeline: null },
+  { id: "ripple-overwrite", title: "RIPL O/WR", keys: ["RIPL O/WR"], source: "Replaces the clip at the playhead; later clips move.", timeline: null },
+  { id: "source-overwrite", title: "SRC O/WR", keys: ["SRC O/WR"], source: "Puts the source over what is at the playhead.", timeline: null },
+  { id: "place-on-top", title: "PLACE ON TOP", keys: ["PLACE ON TOP"], source: "Puts the source on a track above, at the playhead.", timeline: null },
+  { id: "trim", title: "TRIM IN / TRIM OUT", keys: ["TRIM IN", "TRIM OUT"], source: null, timeline: "Then the wheel moves the start or the end of the clip at the playhead." },
+  { id: "roll", title: "ROLL", keys: ["ROLL"], source: null, timeline: "Then the wheel moves the edit between two clips." },
+  { id: "slip", title: "SLIP SRC / SLIP DEST", keys: ["SLIP SRC", "SLIP DEST"], source: null, timeline: "Then the wheel moves what plays in the clip (SRC), or the clip between its neighbours (DEST)." },
+  { id: "split", title: "SPLIT", keys: ["SPLIT"], source: null, timeline: "Cuts the clip at the playhead in two." },
+  { id: "ripple-delete", title: "RIPL DEL", keys: ["RIPL DEL"], source: null, timeline: "Deletes the clip at the playhead; the gap closes." },
+  { id: "snap", title: "SNAP", keys: ["SNAP"], source: null, timeline: "Snaps to the beats; dissolves count in beats. Lit: on." },
+  { id: "full-view", title: "FULL VIEW", keys: ["FULL VIEW"], source: null, timeline: "Fits the whole timeline." },
+  { id: "close-up", title: "CLOSE UP", keys: ["CLOSE UP"], source: null, timeline: "Fits the clip at the playhead." },
+  { id: "transitions", title: "CUT / DIS / SMTH CUT", keys: ["CUT", "DIS", "SMTH CUT"], source: null, timeline: "The edit nearest the playhead: a cut, a dissolve, or a short dissolve. Lit: what it has." },
+  { id: "transition-length", title: "TRANS DUR", keys: ["TRANS DUR"], source: null, timeline: "Then the wheel sets the dissolve's length: beats with SNAP, else seconds." }
+];
+function keyFunction(key, mode) {
+  const entry = SPEED_EDITOR_MAP.find(({ keys: keys4 }) => keys4.includes(key));
+  const text = entry?.[mode];
+  return entry && text ? { id: entry.id, text } : null;
+}
+function entriesFor(mode) {
+  return SPEED_EDITOR_MAP.flatMap(({ id, title, [mode]: text }) => text ? [{ id, title, text }] : []);
+}
+function row(block, y, keys4, more = {}) {
+  const w = more.w ?? 1;
+  return keys4.map((key, k) => ({ key, block, x: k * w, y, ...more }));
+}
+var LEDS = /* @__PURE__ */ new Set(["CLOSE UP", "CUT", "DIS", "SMTH CUT", "TRANS", "SNAP", ...CAMS, "LIVE O/WR", "VIDEO ONLY", "AUDIO ONLY", "SHTL", "JOG", "SCRL"]);
+var SPEED_EDITOR_KEYS = [
+  ...row("edit", 0, ["SMART INSRT", "APPND", "RIPL O/WR"]),
+  ...row("edit", 1, ["CLOSE UP", "PLACE ON TOP", "SRC O/WR"]),
+  ...row("edit", 2, ["IN", "OUT"], { w: 1.5 }),
+  ...row("edit", 3, ["TRIM IN", "TRIM OUT", "ROLL"]),
+  ...row("edit", 4, ["SLIP SRC", "SLIP DEST", "TRANS DUR"]),
+  ...row("edit", 5, ["CUT", "DIS", "SMTH CUT"], { h: 1.25 }),
+  ...row("middle", 0, ["ESC", "SYNC BIN", "AUDIO LEVEL", "FULL VIEW"]),
+  ...row("middle", 1, ["TRANS", "SPLIT", "SNAP", "RIPL DEL"]),
+  ...row("middle", 2, ["CAM7", "CAM8", "CAM9", "LIVE O/WR"]),
+  ...row("middle", 3, ["CAM4", "CAM5", "CAM6", "VIDEO ONLY"]),
+  ...row("middle", 4, ["CAM1", "CAM2", "CAM3", "AUDIO ONLY"]),
+  ...row("middle", 5, ["STOP/PLAY"], { w: 4, h: 1.25 }),
+  ...row("right", 0, ["SOURCE", "TIMELINE"], { w: 1.5 }),
+  ...row("right", 1, ["SHTL", "JOG", "SCRL"]),
+  { key: "WHEEL", block: "right", x: 0, y: 2, w: 3, h: 3.25 }
+].map((key) => LEDS.has(key.key) ? { ...key, led: true } : key);
+var EXAMPLE_LIT = {
+  source: ["JOG", "CAM3"],
+  timeline: ["JOG", "DIS", "SNAP"]
+};
+function labelLines(label2) {
+  const words = label2.split(" ");
+  if (words.length < 2) return [label2];
+  const cut = words.length === 2 ? 1 : words.length - 1;
+  return [words.slice(0, cut).join(" "), words.slice(cut).join(" ")];
+}
+
+// src/extensions/help/speed-editor-drawing.ts
+var UNIT = 64;
+var GAP3 = 6;
+var MARGIN2 = 20;
+var BLOCK_GAP = 30;
+var BLOCK_X = { edit: MARGIN2, middle: MARGIN2 + 3 * UNIT + BLOCK_GAP, right: MARGIN2 + 7 * UNIT + 2 * BLOCK_GAP };
+var WIDTH2 = BLOCK_X.right + 3 * UNIT + MARGIN2 - GAP3;
+var HEIGHT2 = MARGIN2 + 6.25 * UNIT + MARGIN2 - GAP3;
+function speedEditorDrawing(mode) {
+  return svg2`<svg class="device" viewBox=${`0 0 ${WIDTH2} ${HEIGHT2}`} role="img" aria-label="Speed Editor">
+    <rect class="device__body" x="2" y="2" width=${WIDTH2 - 4} height=${HEIGHT2 - 4} rx="14"/>
+    ${SPEED_EDITOR_KEYS.map((key) => key.key === "WHEEL" ? wheel(key, mode) : keyCap(key, mode))}
+  </svg>`;
+}
+function place2({ block, x, y, w = 1, h = 1 }) {
+  return { x: BLOCK_X[block] + x * UNIT, y: MARGIN2 + y * UNIT, w: w * UNIT - GAP3, h: h * UNIT - GAP3 };
+}
+function partOf(key, mode) {
+  const does = keyFunction(key, mode);
+  return { part: does?.id ?? "none", look: does ? "" : " device__part--unused" };
+}
+function keyCap(key, mode) {
+  const { x, y, w, h } = place2(key);
+  const { part, look } = partOf(key.key, mode);
+  const lines2 = labelLines(key.key);
+  const lit = EXAMPLE_LIT[mode].includes(key.key);
+  return svg2`<g class=${`device__part device__key${look}`} data-part=${part} data-key=${key.key}>
+    <rect class="device__cap device__cap--key" x=${x} y=${y} width=${w} height=${h} rx="5"/>
+    ${key.led ? svg2`<rect class=${`device__led${lit ? " device__led--lit" : ""}`} x=${x + w / 2 - 9} y=${y + 6} width="18" height="3" rx="1.5"/>` : null}
+    ${lines2.map((line, k) => svg2`<text class="device__key-label" x=${x + w / 2} y=${y + h / 2 + 4 + (k - (lines2.length - 1) / 2) * 11}>${line}</text>`)}
+  </g>`;
+}
+function wheel(key, mode) {
+  const { x, y, w, h } = place2(key);
+  const r = Math.min(w, h) / 2 - 4;
+  const cx = x + w / 2;
+  const cy = y + h / 2 + 4;
+  const { part, look } = partOf(key.key, mode);
+  return svg2`<g class=${`device__part device__key${look}`} data-part=${part} data-key="WHEEL">
+    <circle class="device__wheel" cx=${cx} cy=${cy} r=${r} />
+    <circle class="device__wheel-rim" cx=${cx} cy=${cy} r=${r - 10} />
+    <circle class="device__dimple" cx=${cx + r * 0.45} cy=${cy - r * 0.45} r="12"/>
+  </g>`;
+}
+
+// src/extensions/help/help-dialog.ts
+var TITLES = { apc: "APC mini mk2", "speed-editor": "Speed Editor" };
+function openHelp(device) {
+  const body = html2`<div class="help__body"></div>`;
+  const tabs = Object.keys(TITLES).map((id) => html2`<button class="help__tab" data-device=${id} onclick=${() => show2(id)}>${TITLES[id]}</button>`);
+  const dialog = openDialog(document.body, html2`<div class="help">
+    <header class="help__head">${tabs}<span class="help__space"></span><button class="help__done" autofocus onclick=${() => dialog.close()}>Done</button></header>
+    ${body}
+  </div>`, "help-dialog");
+  const show2 = (shown3) => {
+    for (const tab of tabs) tab.classList.toggle("help__tab--here", tab.dataset.device === shown3);
+    body.replaceChildren(shown3 === "apc" ? apcPage() : speedEditorPage(body, "timeline"));
+  };
+  show2(device);
+}
+function apcPage() {
+  const head2 = html2`<p class="help-page__note">Columns: the scenes of the bank, 1 to 8 (Shift: 9 to 16). It plays the ME lit at the right.</p>`;
+  return devicePage({ drawing: apcDrawing(), entries: APC_MAP, head: head2 });
+}
+function speedEditorPage(body, mode) {
+  const to = (next) => body.replaceChildren(speedEditorPage(body, next));
+  const modes = ["source", "timeline"].map((m) => html2`<button class=${classes("help-page__mode", m === mode && "help-page__mode--here")} onclick=${() => to(m)}>${m.toUpperCase()}</button>`);
+  const head2 = html2`<div>
+    <p class="help-page__note">Timelines screen only. Elsewhere it does nothing. Dim keys: nothing in this mode.</p>
+    <div class="help-page__modes">${modes}</div>
+  </div>`;
+  const drawing = speedEditorDrawing(mode);
+  drawing.addEventListener("click", (event) => {
+    const key = event.target.closest("[data-key]")?.getAttribute("data-key");
+    if (key === "SOURCE" || key === "TIMELINE") to(key === "SOURCE" ? "source" : "timeline");
+  });
+  return devicePage({ drawing, entries: entriesFor(mode), head: head2 });
+}
+
+// src/extensions/help/help.ts
+var help = {
+  id: "help",
+  activate({ window: window3, actions, subscriptions }) {
+    const devices = [
+      { action: "help.apc", device: "apc", label: "APC help" },
+      { action: "help.speedEditor", device: "speed-editor", label: "Speed Editor help" }
+    ];
+    const open2 = (action) => {
+      window3.closeFlyout();
+      actions.run(action);
+    };
+    const buttons2 = devices.map(({ action, label: label2 }) => html2`<button class="help-buttons__button" onclick=${() => open2(action)}>${label2}</button>`);
+    subscriptions.push(
+      window3.addTo("menu", html2`<div class="help-buttons">${buttons2}</div>`, 60),
+      ...devices.map(({ action, device }) => actions.register(action, () => openHelp(device)))
+    );
+  }
+};
+
 // src/extensions/images/image-control.ts
 function imageControl(param, target, { extras, onError }) {
   const text = html2`<span class="control__value"></span>`;
@@ -4528,21 +4876,21 @@ function thumbnail(scene, choice2, choose) {
   </button>`;
 }
 function uploadButton(choose, onError) {
-  const label = html2`<span>＋ upload</span>`;
+  const label2 = html2`<span>＋ upload</span>`;
   const picked = async (event) => {
     const input = event.target;
     const file = input.files?.[0];
     if (!file) return;
-    label.textContent = "uploading…";
+    label2.textContent = "uploading…";
     try {
       choose(await upload(file));
     } catch (error) {
       onError(`upload: ${error instanceof Error ? error.message : error}`);
     }
-    label.textContent = "＋ upload";
+    label2.textContent = "＋ upload";
     input.value = "";
   };
-  return html2`<label class="image-choice image-choice--upload">${label}<input type="file" accept="image/png,image/jpeg,image/webp" onchange=${picked} hidden></label>`;
+  return html2`<label class="image-choice image-choice--upload">${label2}<input type="file" accept="image/png,image/jpeg,image/webp" onchange=${picked} hidden></label>`;
 }
 async function upload(file) {
   const response = await fetch(`/api/upload?name=${encodeURIComponent(file.name)}`, { method: "POST", body: file });
@@ -4581,8 +4929,8 @@ function meCard(state, me, options) {
 function tag(look, text) {
   return html2`<span class=${`me-card__tag me-card__tag--${look}`}>${text}</span>`;
 }
-function onBus(state, look, label, bus) {
-  return html2`<span class="me-card__bus">${tag(look, label)}${` ${bus ? nameOf(state, bus.scene) : "black"}`}</span>`;
+function onBus(state, look, label2, bus) {
+  return html2`<span class="me-card__bus">${tag(look, label2)}${` ${bus ? nameOf(state, bus.scene) : "black"}`}</span>`;
 }
 function healthButton({ health: health2 }, open2) {
   const load = health2.headroom == null ? "–" : percent(1 - health2.headroom);
@@ -4677,33 +5025,6 @@ function isSoundFile(name) {
 }
 function fileName(file) {
   return file.replace(/^.*\//, "").replace(/\.[^.]+$/, "");
-}
-
-// src/hosts/dialog/dialog.ts
-function openDialog(host, content, name = "") {
-  const dialog = html2`<dialog class=${`dialog ${name}`.trim()}>${content}</dialog>`;
-  dialog.addEventListener("close", () => dialog.remove());
-  host.append(dialog);
-  dialog.showModal();
-  return dialog;
-}
-function confirmInterruption(host, { question, effects, onAir, confirm }) {
-  return new Promise((answer) => {
-    const yes = () => {
-      answer(true);
-      dialog.close();
-    };
-    const dialog = openDialog(host, html2`<div>
-      <h3 class="dialog__title">${question}</h3>
-      ${onAir.length ? html2`<p class="dialog__on-air">ON AIR NOW: ${onAir.join(", ")}</p>` : null}
-      <ul class="dialog__effects">${effects.map((effect) => html2`<li class="dialog__effect">${effect}</li>`)}</ul>
-      <div class="dialog__buttons">
-        <button class="dialog__button" autofocus onclick=${() => dialog.close()}>Cancel</button>
-        <button class="dialog__button dialog__button--go" onclick=${yes}>${confirm}</button>
-      </div>
-    </div>`);
-    dialog.addEventListener("close", () => answer(false));
-  });
 }
 
 // src/hosts/linked-folders/search.ts
@@ -5122,8 +5443,8 @@ var PlaylistView = class {
   }
   /** The place in the list at the height `y` of the page; -1: beside it. */
   #placeAt(y) {
-    return [...this.element.children].findIndex((row5) => {
-      const { top, bottom } = row5.getBoundingClientRect();
+    return [...this.element.children].findIndex((row6) => {
+      const { top, bottom } = row6.getBoundingClientRect();
       return y >= top && y < bottom;
     });
   }
@@ -5273,22 +5594,22 @@ var MusicPanel = class {
       return toggle(name, heard.has(id), (on) => send({ do: "setMusicOutputs", outputs: on ? [...others2, id] : others2 }));
     });
     return [
-      row("after song", segmented([["keepGoing", "keep going"], ["stop", "stop"]], music.afterSong, (after) => send({ do: "setAfterSong", after }))),
-      row("loudness", toggle("match songs", music.matchLoudness, (on) => send({ do: "matchLoudness", on }))),
-      row("outputs", outputs.length ? html2`<div class="music-panel__outputs">${outputs}</div>` : html2`<span>none</span>`)
+      row2("after song", segmented([["keepGoing", "keep going"], ["stop", "stop"]], music.afterSong, (after) => send({ do: "setAfterSong", after }))),
+      row2("loudness", toggle("match songs", music.matchLoudness, (on) => send({ do: "matchLoudness", on }))),
+      row2("outputs", outputs.length ? html2`<div class="music-panel__outputs">${outputs}</div>` : html2`<span>none</span>`)
     ];
   }
 };
-function row(name, content) {
+function row2(name, content) {
   return html2`<div class="music-panel__row"><span class="music-panel__label">${name}</span>${content}</div>`;
 }
 function toggle(name, isOn2, set) {
   return html2`<button class=${classes("segmented__button", isOn2 && "segmented__button--chosen")} aria-pressed=${String(isOn2)} onclick=${() => set(!isOn2)}>${name}</button>`;
 }
 function volumeRow(set) {
-  const label = html2`<b class="music-panel__percent"></b>`;
+  const label2 = html2`<b class="music-panel__percent"></b>`;
   const draw = () => {
-    label.textContent = `${range.value} %`;
+    label2.textContent = `${range.value} %`;
     fillTrack(range);
   };
   let isHeld = false;
@@ -5303,7 +5624,7 @@ function volumeRow(set) {
     range.value = String(Math.round(volume * 100));
     draw();
   };
-  return { element: row("volume", html2`<div class="music-panel__slider">${range}${label}</div>`), show: show2 };
+  return { element: row2("volume", html2`<div class="music-panel__slider">${range}${label2}</div>`), show: show2 };
 }
 
 // src/extensions/music-player/music-player.ts
@@ -5407,7 +5728,7 @@ function songChoices({ songs }) {
   for (const { file, seconds, error } of songs) {
     if (seconds !== null && !error && !files2.has(file)) files2.set(file, `${file} · ${minutes(seconds)}`);
   }
-  return [...files2].map(([file, label]) => ({ file, label }));
+  return [...files2].map(([file, label2]) => ({ file, label: label2 }));
 }
 function minutes(seconds) {
   const whole = Math.round(seconds);
@@ -5469,8 +5790,8 @@ var RendersView = class {
     this.#state = state;
     const job = state.live.renderJob ?? null;
     morphChildren(this.#content, [
-      row2("Thumbnails", [this.#thumbnails(job)]),
-      row2("Audio gains", [this.#audio(state, job), ...this.#results(state, job)]),
+      row3("Thumbnails", [this.#thumbnails(job)]),
+      row3("Audio gains", [this.#audio(state, job), ...this.#results(state, job)]),
       ...job ? [this.#progress(job)] : [],
       html2`<div class="renders__message" role="status">${this.#message}</div>`
     ]);
@@ -5489,7 +5810,7 @@ var RendersView = class {
     return html2`<div>
       <div class="renders__line">
         <select class="renders__song" aria-label="song to hear" onchange=${chosen}>
-          ${songs.map(({ file, label }) => html2`<option value=${file} selected=${file === this.#song}>${label}</option>`)}
+          ${songs.map(({ file, label: label2 }) => html2`<option value=${file} selected=${file === this.#song}>${label2}</option>`)}
         </select>
         <button class="renders__button" disabled=${isRunning2(job)} onclick=${() => void this.#start("audioGains", { job: "audioGains", song: this.#song })}>measure…</button>
       </div>
@@ -5508,7 +5829,7 @@ var RendersView = class {
     if (!audio || !job || isRunning2(job)) return [];
     const rows = gainRows(audio, state.show.scenes, this.#by);
     const changes = changedLooks(rows, state.show.scenes);
-    const by = (value, label) => html2`<button class=${`renders__by${this.#by === value ? " renders__by--on" : ""}`} aria-pressed=${this.#by === value} onclick=${() => this.#choose(value)}>${label}</button>`;
+    const by = (value, label2) => html2`<button class=${`renders__by${this.#by === value ? " renders__by--on" : ""}`} aria-pressed=${this.#by === value} onclick=${() => this.#choose(value)}>${label2}</button>`;
     return [
       html2`<div class="renders__line">
         <span class="renders__hint">${audio.song}, ${audio.seconds} s from ${minutes(audio.start)}</span>
@@ -5535,19 +5856,19 @@ var RendersView = class {
     if (this.#state) this.draw(this.#state);
   }
 };
-function row2(label, content) {
-  return html2`<section class="renders__row"><h3 class="renders__label">${label}</h3><div>${content}</div></section>`;
+function row3(label2, content) {
+  return html2`<section class="renders__row"><h3 class="renders__label">${label2}</h3><div>${content}</div></section>`;
 }
 function table(rows) {
   const percent2 = (value) => value.toFixed(2);
   const gain = (value) => value.toFixed(2);
   return html2`<table class="renders__table">
     <thead><tr><th>Scene</th><th class="renders__number">Reaction %</th><th class="renders__number">Flicker %</th><th class="renders__number">Gain</th></tr></thead>
-    <tbody>${rows.map((row5) => html2`<tr class=${row5.new !== null && row5.new !== row5.old ? "renders__changed" : ""}>
-      <td>${row5.name}</td>
-      <td class="renders__number">${percent2(row5.reaction)}</td>
-      <td class="renders__number">${percent2(row5.unrest)}</td>
-      <td class="renders__number">${row5.new === null ? "none" : `${gain(row5.old)} → ${gain(row5.new)}`}</td>
+    <tbody>${rows.map((row6) => html2`<tr class=${row6.new !== null && row6.new !== row6.old ? "renders__changed" : ""}>
+      <td>${row6.name}</td>
+      <td class="renders__number">${percent2(row6.reaction)}</td>
+      <td class="renders__number">${percent2(row6.unrest)}</td>
+      <td class="renders__number">${row6.new === null ? "none" : `${gain(row6.old)} → ${gain(row6.new)}`}</td>
     </tr>`)}</tbody>
   </table>`;
 }
@@ -6009,8 +6330,8 @@ function liveSurfaces(applied2, wanted, routes) {
 }
 function inItsPlace({ routes: before }, routes, route) {
   const earlier = before.slice(0, before.indexOf(route)).map(outputKey);
-  const place3 = routes.findLastIndex((each) => earlier.includes(outputKey(each))) + 1;
-  return [...routes.slice(0, place3), route, ...routes.slice(place3)];
+  const place4 = routes.findLastIndex((each) => earlier.includes(outputKey(each))) + 1;
+  return [...routes.slice(0, place4), route, ...routes.slice(place4)];
 }
 function startsAlone(applied2, wanted) {
   const isSameOtherwise = wanted.frameRate === applied2.frameRate && sameJson(connectors(applied2), connectors(onNamesOf(wanted, applied2)));
@@ -6164,7 +6485,7 @@ var MeSettings = class {
   }
   #fields(now) {
     const number2 = (name, value, placeholder = null) => html2`<input class="me-settings__input" name=${name} type="number" step="any" inputmode="decimal" placeholder=${placeholder} value=${value ?? ""}>`;
-    const field = (label, input) => html2`<label class="me-settings__field">${label}${input}</label>`;
+    const field = (label2, input) => html2`<label class="me-settings__field">${label2}${input}</label>`;
     const setSize = (event, [width, height]) => {
       const { elements } = event.currentTarget.form;
       elements.width.value = String(width);
@@ -6809,7 +7130,7 @@ function deckLinkMenus(model, info, { key, spec }) {
 }
 function menu(choices, chosen, choose) {
   return html2`<select class="routing__select output-card__menu" onchange=${(event) => choose(event.target.value)}>
-    ${choices.map(([value, label]) => html2`<option value=${value} selected=${value === chosen}>${label}</option>`)}
+    ${choices.map(([value, label2]) => html2`<option value=${value} selected=${value === chosen}>${label2}</option>`)}
   </select>`;
 }
 
@@ -7002,16 +7323,16 @@ function meCard2({ model, changes }, me) {
   </div>`;
 }
 function multiviewCard(model, error) {
-  const label = { label: "MULTIVIEW", description: "every ME's program and preview", layers: null };
-  return html2`<div class="source-card source-card--multiview"><div class="source-card__feeds source-card__feeds--alone">${feedButton(model, MULTIVIEW, label)}</div>
+  const label2 = { label: "MULTIVIEW", description: "every ME's program and preview", layers: null };
+  return html2`<div class="source-card source-card--multiview"><div class="source-card__feeds source-card__feeds--alone">${feedButton(model, MULTIVIEW, label2)}</div>
     ${error ? html2`<div class="source-card__error">cannot be drawn: ${error}</div>` : null}
   </div>`;
 }
-function feedButton(model, source, { label, description, layers }) {
+function feedButton(model, source, { label: label2, description, layers }) {
   const isUsed = model.draft.routes.some((route) => route.open && sourceKey(route) === sourceKey(source));
   const isTarget = findOutput(model.draft, model.selected) !== void 0 || surfaceOfKey(model.selected) !== null && !source.multiview;
   return html2`<button class=${classes("feed", isUsed && "feed--used", isTarget && "feed--target")} data-source=${sourceKey(source)} onclick=${() => model.routeTo(source)}>
-    <div><b class="feed__label">${label}</b><br><small class="feed__description">${description}</small></div>
+    <div><b class="feed__label">${label2}</b><br><small class="feed__description">${description}</small></div>
     ${layers ? layersPicture(layers) : MULTIVIEW_PICTURE()}
   </button>`;
 }
@@ -7115,8 +7436,8 @@ function windowButtons(model, info) {
 function firstProgram({ mes: mes2 }) {
   return { me: mes2[0]?.name ?? "", feed: "program" };
 }
-function addButton(label, hint, add) {
-  return html2`<button class="board__add-button" title=${hint} onclick=${add}>${label}</button>`;
+function addButton(label2, hint, add) {
+  return html2`<button class="board__add-button" title=${hint} onclick=${add}>${label2}</button>`;
 }
 
 // src/extensions/routing/board/output-order.ts
@@ -7145,9 +7466,9 @@ var OutputOrder = class {
     const others2 = this.#model.draft.routes.map(outputKey).filter((each) => each !== key);
     followPointer(down, this.#cards, {
       move: ({ clientY }) => {
-        const place3 = this.#placeAt(clientY, key);
+        const place4 = this.#placeAt(clientY, key);
         this.dragged = key;
-        this.#keys = [...others2.slice(0, place3), key, ...others2.slice(place3)];
+        this.#keys = [...others2.slice(0, place4), key, ...others2.slice(place4)];
         this.#redraw();
       },
       done: ({ isKept }) => {
@@ -7346,14 +7667,14 @@ var Inspector = class {
     ];
   }
 };
-function number(label, value, set, min) {
+function number(label2, value, set, min) {
   const change = (event) => {
     const input = event.currentTarget;
     const typed = input.valueAsNumber;
     if (Number.isFinite(typed) && (min === void 0 || typed >= min)) set(typed);
     else input.value = String(value);
   };
-  return html2`<label class="inspector__number"><span class="inspector__label">${label}</span><input class="field inspector__input" type="number" step="any" value=${value} onchange=${change}></label>`;
+  return html2`<label class="inspector__number"><span class="inspector__label">${label2}</span><input class="field inspector__input" type="number" step="any" value=${value} onchange=${change}></label>`;
 }
 function sharpness(scale) {
   if (scale < 0.99) return `Enlarged to ${Math.round(100 / scale)} %: a little soft.`;
@@ -7407,8 +7728,8 @@ function snapAngle(degrees) {
 function nearest(places, lines2, near) {
   let best = null;
   for (const line of lines2) {
-    for (const place3 of places) {
-      const by = line - place3;
+    for (const place4 of places) {
+      const by = line - place4;
       if (Math.abs(by) <= near && (!best || Math.abs(by) < Math.abs(best.by))) best = { line, by };
     }
   }
@@ -7421,8 +7742,8 @@ var SectionBox = class {
   element;
   constructor({ key, onGrab, onKey, onKeyUp }) {
     const corners = CORNERS.map((corner) => {
-      const place3 = `${corner.bottom ? "bottom" : "top"}-${corner.right ? "right" : "left"}`;
-      return html2`<i class=${classes("section-box__corner", `section-box__corner--${place3}`)} onpointerdown=${(event) => onGrab(event, corner)}></i>`;
+      const place4 = `${corner.bottom ? "bottom" : "top"}-${corner.right ? "right" : "left"}`;
+      return html2`<i class=${classes("section-box__corner", `section-box__corner--${place4}`)} onpointerdown=${(event) => onGrab(event, corner)}></i>`;
     });
     this.element = html2`<div class="section-box" data-output=${key} role="group" onpointerdown=${(event) => onGrab(event, "all")} onkeydown=${onKey} onkeyup=${onKeyUp}>
       ${this.#name}<i class="section-box__turn" title="turn it" onpointerdown=${(event) => onGrab(event, "turn")}></i>${corners}
@@ -7644,7 +7965,7 @@ var ArrangeDialog = class {
   }
   #drawHead(surface, sections) {
     const { width, height } = pictureOf(this.#model.draft, surface.id);
-    const tool = (label, act, { isOn: isOn2 = false, title = "" } = {}) => html2`<button class=${classes("arrange-dialog__tool", isOn2 && "arrange-dialog__tool--on")} title=${title} aria-pressed=${String(isOn2)} onclick=${act}>${label}</button>`;
+    const tool = (label2, act, { isOn: isOn2 = false, title = "" } = {}) => html2`<button class=${classes("arrange-dialog__tool", isOn2 && "arrange-dialog__tool--on")} title=${title} aria-pressed=${String(isOn2)} onclick=${act}>${label2}</button>`;
     const placeSideBySide = () => this.#model.setSections(sideBySide(sections, { width, height }));
     morphChildren(this.#head, [
       html2`<h3 class="arrange-dialog__title">${surface.name}</h3>`,
@@ -7669,9 +7990,9 @@ var ArrangeDialog = class {
 
 // src/extensions/routing/wizard/card-picture.ts
 function cardPicture({ labels: labels2, below, current, clock }) {
-  const plug = (label, shows2, look) => html2`<div class=${`card-picture__connector ${look}`.trim()}><i class="card-picture__plug"></i><b class="card-picture__label">${label}</b><span class="card-picture__shows">${shows2}</span></div>`;
+  const plug = (label2, shows2, look) => html2`<div class=${`card-picture__connector ${look}`.trim()}><i class="card-picture__plug"></i><b class="card-picture__label">${label2}</b><span class="card-picture__shows">${shows2}</span></div>`;
   return html2`<div class="card-picture">
-    ${labels2.map((label, k) => plug(label, below[k] || "", current === k ? "card-picture__connector--current" : ""))}
+    ${labels2.map((label2, k) => plug(label2, below[k] || "", current === k ? "card-picture__connector--current" : ""))}
     ${clock ? plug("clock", "", "card-picture__connector--clock") : null}
   </div>`;
 }
@@ -7703,7 +8024,7 @@ function endPage(ok, text, { close }) {
   </div>`;
 }
 function questionPage(question, answer, { cancel }) {
-  const go = (to, label) => html2`<button class="dialog__button" onclick=${() => answer({ go: to })}>${label}</button>`;
+  const go = (to, label2) => html2`<button class="dialog__button" onclick=${() => answer({ go: to })}>${label2}</button>`;
   return html2`<div>
     <div class="wizard__step">${question.step}</div>
     ${question.text.filter(Boolean).map((text) => html2`<p class="wizard__text">${text}</p>`)}
@@ -7771,7 +8092,7 @@ var ResultPage = class {
     const chooseFeed = (event) => this.#feed = event.target.value;
     return html2`<div class="wizard__where">The new outputs show
       <select class="routing__select" onchange=${chooseMe}>${mes2.map((me) => html2`<option value=${me.name} selected=${me === this.#me}>${me.name}</option>`)}</select>
-      <select class="routing__select" onchange=${chooseFeed}>${feeds.map(({ id, label, description }) => html2`<option value=${id} selected=${id === this.#feed}>${label}: ${description}</option>`)}</select>
+      <select class="routing__select" onchange=${chooseFeed}>${feeds.map(({ id, label: label2, description }) => html2`<option value=${id} selected=${id === this.#feed}>${label2}: ${description}</option>`)}</select>
     </div>`;
   }
 };
@@ -8146,12 +8467,12 @@ var routing = {
 
 // src/extensions/scene-strip/control-menu.ts
 function controlMenu(items, close) {
-  const entry = ({ label, isOn: isOn2, act }) => {
+  const entry = ({ label: label2, isOn: isOn2, act }) => {
     const tap = () => {
       act();
       close();
     };
-    return html2`<button class=${classes("control-menu__item", isOn2 && "control-menu__item--on")} aria-pressed=${String(isOn2)} onclick=${tap}>${label}</button>`;
+    return html2`<button class=${classes("control-menu__item", isOn2 && "control-menu__item--on")} aria-pressed=${String(isOn2)} onclick=${tap}>${label2}</button>`;
   };
   return html2`<div class="control-menu">${items.map(entry)}</div>`;
 }
@@ -8225,7 +8546,7 @@ function resolution(look) {
   const size = {
     title: "resolution",
     hint: "a change reloads the patch",
-    choices: RESOLUTIONS.map(([div, label]) => ({ label, look: scaled2(div, scale?.dither ?? false) })),
+    choices: RESOLUTIONS.map(([div, label2]) => ({ label: label2, look: scaled2(div, scale?.dither ?? false) })),
     chosen: RESOLUTIONS.findIndex(([div]) => div === (scale?.div ?? 1)),
     usual: 0
   };
@@ -8269,14 +8590,14 @@ function settingsPanel(show2, scene) {
 }
 function menu2(show2, scene, { title, hint, choices, chosen }) {
   const choose = (event) => saveLook(show2, scene, choices[event.target.selectedIndex].look);
-  const options = choices.map(({ label }, k) => html2`<option selected=${k === chosen}>${label}</option>`);
+  const options = choices.map(({ label: label2 }, k) => html2`<option selected=${k === chosen}>${label2}</option>`);
   return html2`<label class="scene-settings__item" title=${hint ?? null}>${title}<select class="scene-settings__menu" onchange=${choose}>${options}</select></label>`;
 }
 function rowButtons(show2, me, scene) {
-  return ["pvw", ...rowsOf(me).filter(isDskRow)].map((row5) => {
-    const visible = isVisible(show2.state.show.arrangement, me, row5, scene);
-    const flip = () => setVisible(show2, me, { row: row5, scene, visible: !visible });
-    return html2`<button class=${classes("scene-settings__row", visible && "scene-settings__row--on")} onclick=${flip}>${row5 === "pvw" ? "PGM / PVW" : rowLabel(row5)}</button>`;
+  return ["pvw", ...rowsOf(me).filter(isDskRow)].map((row6) => {
+    const visible = isVisible(show2.state.show.arrangement, me, row6, scene);
+    const flip = () => setVisible(show2, me, { row: row6, scene, visible: !visible });
+    return html2`<button class=${classes("scene-settings__row", visible && "scene-settings__row--on")} onclick=${flip}>${row6 === "pvw" ? "PGM / PVW" : rowLabel(row6)}</button>`;
   });
 }
 
@@ -8454,11 +8775,11 @@ var StripView = class {
    *  held. */
   #markFaders(scene, surface) {
     const plays = !!surface.device && surface.selected === scene.id;
-    const faders = this.#shown.flatMap(({ fader }) => fader ?? []);
-    faders.forEach((fader, k) => {
+    const faders = this.#shown.flatMap(({ fader: fader2 }) => fader2 ?? []);
+    faders.forEach((fader2, k) => {
       const onApc = k - surface.firstColumn;
       const isOnApc = plays && onApc >= 0 && onApc < APC_FADERS;
-      fader.mark(isOnApc && surface.faders[onApc] || null, onApc + 1);
+      fader2.mark(isOnApc && surface.faders[onApc] || null, onApc + 1);
     });
   }
 };
@@ -8659,7 +8980,7 @@ function windowButtons2({ show: show2, window: window3, actions, subscriptions }
     { label: "full screen", key: "f", action: "show-menu.fullscreen", setup: true, act: () => void change(toggleFullScreen) },
     { label: "rescan", key: "s", action: "show-menu.rescan", setup: false, act: () => show2.send({ do: "rescan" }) }
   ];
-  const buttons2 = things.map(({ label, action }) => html2`<button class="menu-pair__button" onclick=${() => actions.run(action)}>${label}</button>`);
+  const buttons2 = things.map(({ label: label2, action }) => html2`<button class="menu-pair__button" onclick=${() => actions.run(action)}>${label2}</button>`);
   const draw = () => {
     const locked = show2.state.show.mode !== "setup";
     things.forEach(({ setup }, k) => buttons2[k].disabled = setup && locked);
@@ -8811,12 +9132,12 @@ var ShowSetupView = class {
     if (!setup) return morphChildren(this.#rows, said);
     morphChildren(this.#rows, [
       ...setup.note ? [html2`<p class="show-setup__note">${setup.note}</p>`] : [],
-      ...setup.configFile && setup.unused.length ? [row3("New scenes", this.#unused(setup))] : [],
-      row3("Files", files(setup)),
-      row3("Another show", this.#shows(setup)),
+      ...setup.configFile && setup.unused.length ? [row4("New scenes", this.#unused(setup))] : [],
+      row4("Files", files(setup)),
+      row4("Another show", this.#shows(setup)),
       said
     ]);
-    morphChildren(this.tablet, row3("Pair a tablet", [tablet(setup)]));
+    morphChildren(this.tablet, row4("Pair a tablet", [tablet(setup)]));
   }
   /** The folders with scenes that lie beside the show's own but are not in it. */
   #unused({ unused }) {
@@ -8827,7 +9148,7 @@ var ShowSetupView = class {
     </div>`);
   }
   #shows({ shows: shows2 }) {
-    const button3 = (label, act) => html2`<button class="show-setup__button" disabled=${this.#model.isBusy} onclick=${act}>${label}</button>`;
+    const button3 = (label2, act) => html2`<button class="show-setup__button" disabled=${this.#model.isBusy} onclick=${act}>${label2}</button>`;
     const line = ({ name, folder }) => html2`<div class="show-setup__line" id=${`show-${folder}`}>
       <div><b>${name}</b><div class="show-setup__path">${folder}</div></div>${button3("open…", () => void this.#open(folder))}
     </div>`;
@@ -8850,8 +9171,8 @@ var ShowSetupView = class {
     if (await this.#model.open(found2)) this.#leaving();
   }
 };
-function row3(label, content) {
-  return html2`<section class="show-setup__row"><h3 class="show-setup__label">${label}</h3><div>${content}</div></section>`;
+function row4(label2, content) {
+  return html2`<section class="show-setup__row"><h3 class="show-setup__label">${label2}</h3><div>${content}</div></section>`;
 }
 function files({ folder, configFile, stateFile, logFile }) {
   const list3 = [
@@ -8924,7 +9245,7 @@ var SoundOutputsView = class {
   }
   draw({ settings: settings3, now }) {
     this.#settings = settings3;
-    const button3 = (label, act) => html2`<button class="sound-outputs__button" onclick=${act}>${label}</button>`;
+    const button3 = (label2, act) => html2`<button class="sound-outputs__button" onclick=${act}>${label2}</button>`;
     morphChildren(this.#content, [
       ...settings3.outputs.map((output) => this.#line(output, now)),
       html2`<div class="sound-outputs__actions">${button3("+ output", () => this.#act.change(withNewOutput(this.#settings)))}${button3("find devices", () => this.#act.findDevices())}</div>`,
@@ -8941,7 +9262,7 @@ var SoundOutputsView = class {
     return html2`<div class="sound-outputs__line" id=${`sound-output-${id}`}>
       ${nameField(name, `Output ${id}`, (typed) => set({ name: typed || `Output ${id}` }))}
       <select class="sound-outputs__select" aria-label=${`device of ${name}`} onchange=${(event) => set({ device: chosen(event) })}>
-        ${deviceChoices(now, device).map(({ value, label }) => html2`<option value=${value} selected=${value === device}>${label}</option>`)}
+        ${deviceChoices(now, device).map(({ value, label: label2 }) => html2`<option value=${value} selected=${value === device}>${label2}</option>`)}
       </select>
       <select class="sound-outputs__select" aria-label=${`channel of ${name}`} onchange=${(event) => set({ channel: Number(chosen(event)) })}>
         ${channelChoices(now, output).map((each) => html2`<option value=${each} selected=${each === channel}>channel ${each}</option>`)}
@@ -10061,8 +10382,8 @@ function keyframeNav(editor, target, param) {
   };
   return { element: html2`<div class="keyframe-nav">${before}${here}${next}${reset}</div>`, sync };
 }
-function navButton(hint, label, act) {
-  return html2`<button class="keyframe-nav__button" title=${hint} aria-label=${label} onclick=${act}></button>`;
+function navButton(hint, label2, act) {
+  return html2`<button class="keyframe-nav__button" title=${hint} aria-label=${label2} onclick=${act}></button>`;
 }
 function setOrRemove(editor, target, param) {
   const { timeline: timeline2 } = editor.session;
@@ -10232,7 +10553,7 @@ function tileContent(state, scene) {
 }
 
 // src/extensions/timeline/library/add-scene.ts
-var MARGIN2 = 8;
+var MARGIN3 = 8;
 function addScene(editor, window3, { anchor, target, time, x }) {
   const { session, show: show2, view } = editor;
   const { timeline: timeline2 } = session;
@@ -10246,7 +10567,7 @@ function addScene(editor, window3, { anchor, target, time, x }) {
     session.change((before) => withNewClip(before, id, wanted, { time, target }));
     view.select(id);
   };
-  const row5 = (scene) => {
+  const row6 = (scene) => {
     const { name, picture: picture2 } = tileContent(show2.state, scene);
     const slots = Object.keys(timeline2.presets[scene.id] ?? sceneToAdd(show2.state, scene.id).presets).map(Number);
     return html2`<div class="add-scene">
@@ -10254,11 +10575,11 @@ function addScene(editor, window3, { anchor, target, time, x }) {
       ${slots.map((slot) => html2`<button class="add-scene__preset" onclick=${() => choose(scene.id, slot)} aria-label=${`${name.textContent} preset ${slot}`}>${slot}</button>`)}
     </div>`;
   };
-  placeAt(window3.openFlyout(anchor, html2`<div><h4>Scene, and its presets</h4>${fittingFirst(clipScenes(show2.state), target).map(row5)}</div>`), x);
+  placeAt(window3.openFlyout(anchor, html2`<div><h4>Scene, and its presets</h4>${fittingFirst(clipScenes(show2.state), target).map(row6)}</div>`), x);
 }
 function placeAt(flyout, x) {
   if (!flyout || x === void 0) return;
-  flyout.element.style.left = `${Math.max(MARGIN2, Math.min(innerWidth - flyout.element.offsetWidth - MARGIN2, x))}px`;
+  flyout.element.style.left = `${Math.max(MARGIN3, Math.min(innerWidth - flyout.element.offsetWidth - MARGIN3, x))}px`;
 }
 function fittingFirst(scenes, target) {
   const fits = (scene) => scene.look.role === "key" === (target.dsk !== void 0);
@@ -10277,14 +10598,14 @@ var LinkedSongs = class {
     this.#folders = new LinkedFolders({ show: editor.show, server, choose: (file) => this.#choose(file), say: (message) => window3.showMessage(message) });
     this.#content = html2`<div class="linked-songs">${this.#folders.element}</div>`;
   }
-  open(place3) {
-    const flyout = this.#parts.window.openFlyout(place3.anchor, this.#content);
+  open(place4) {
+    const flyout = this.#parts.window.openFlyout(place4.anchor, this.#content);
     if (!flyout) return;
-    this.#place = place3;
-    placeAt(flyout, place3.x);
+    this.#place = place4;
+    placeAt(flyout, place4.x);
     void this.#folders.open().then(() => {
       flyout.place();
-      placeAt(flyout, place3.x);
+      placeAt(flyout, place4.x);
       this.#folders.focusSearch();
     });
     flyout.onDidClose(() => this.#place = null);
@@ -10296,11 +10617,11 @@ var LinkedSongs = class {
   #choose(file) {
     const { editor, window: window3, waiting } = this.#parts;
     const { scene } = editor.view.now;
-    const place3 = this.#place;
+    const place4 = this.#place;
     window3.closeFlyout();
-    if (!scene || !place3) return;
+    if (!scene || !place4) return;
     editor.show.send({ timeline: scene, do: "addSongFile", file });
-    waiting.add({ scene, files: [file], time: place3.time });
+    waiting.add({ scene, files: [file], time: place4.time });
     waiting.placeReady();
   }
 };
@@ -10367,9 +10688,9 @@ var SongStrip = class {
     morphChildren(this.element, [
       html2`<div class="song-strip__title">${fileName(song.file)}<span class="song-strip__kind">song · ${timeText(song.length)}${song.from > 0 ? ` from ${timeText(song.from)} of the file` : ""}</span></div>`,
       ...problem ? [html2`<p class="song-strip__problem">It is not heard: ${problem}.</p>`] : [],
-      row4("Tempo", this.#tempo(song, file)),
-      row4("First beat", this.#firstBeat(song)),
-      ...file?.channels ? [row4("Heard on", this.#outputs(song, file.channels))] : []
+      row5("Tempo", this.#tempo(song, file)),
+      row5("First beat", this.#firstBeat(song)),
+      ...file?.channels ? [row5("Heard on", this.#outputs(song, file.channels))] : []
     ]);
   }
   #tempo(song, file) {
@@ -10425,7 +10746,7 @@ var SongStrip = class {
     this.#editor.session.change((now) => withChangedSong(now, song.id, (before) => ({ ...before, grid: change(before.grid) })));
   }
   /** A field whose number counts when it is left, or with Enter. */
-  #number(value, digits, { label, save }) {
+  #number(value, digits, { label: label2, save }) {
     const changed = (event) => {
       const input = event.target;
       const typed = parseFloat(input.value.replace(",", "."));
@@ -10435,14 +10756,14 @@ var SongStrip = class {
     const leaveOnEnter = (event) => {
       if (event.key === "Enter") event.target.blur();
     };
-    return html2`<input class="field song-strip__number" inputmode="decimal" aria-label=${label} value=${value.toFixed(digits)} onchange=${changed} onkeydown=${leaveOnEnter}>`;
+    return html2`<input class="field song-strip__number" inputmode="decimal" aria-label=${label2} value=${value.toFixed(digits)} onchange=${changed} onkeydown=${leaveOnEnter}>`;
   }
 };
-function row4(label, content) {
-  return html2`<div class="song-strip__row"><span class="song-strip__label">${label}</span><div class="song-strip__content">${content}</div></div>`;
+function row5(label2, content) {
+  return html2`<div class="song-strip__row"><span class="song-strip__label">${label2}</span><div class="song-strip__content">${content}</div></div>`;
 }
-function button(label, hint, act) {
-  return html2`<button class="song-strip__button" title=${hint} onclick=${act}>${label}</button>`;
+function button(label2, hint, act) {
+  return html2`<button class="song-strip__button" title=${hint} onclick=${act}>${label2}</button>`;
 }
 
 // src/extensions/timeline/songs/drop-files.ts
@@ -10580,10 +10901,10 @@ function addSong({ editor, window: window3, upload: upload2, linked }, { anchor,
     window3.closeFlyout();
     linked.open({ anchor, time, x });
   };
-  const row5 = (file) => html2`<button class="song-tile" onclick=${() => choose(file)}>${songTileContent(file)}</button>`;
+  const row6 = (file) => html2`<button class="song-tile" onclick=${() => choose(file)}>${songTileContent(file)}</button>`;
   const another = html2`<button class="song-tile song-tile--another" onclick=${pick}>＋ sound file…</button>`;
   const folders = html2`<button class="song-tile song-tile--another" onclick=${browse}>linked folders…</button>`;
-  placeAt(window3.openFlyout(anchor, html2`<div><h4>Song</h4>${another}${folders}${files2.map(row5)}</div>`), x);
+  placeAt(window3.openFlyout(anchor, html2`<div><h4>Song</h4>${another}${folders}${files2.map(row6)}</div>`), x);
 }
 
 // src/extensions/timeline/songs/wave.ts
@@ -10659,14 +10980,14 @@ function textOf(param, value) {
 }
 
 // src/extensions/timeline/value-lanes/value-drawing.ts
-var HEIGHT = 42;
+var HEIGHT3 = 42;
 var EDGE2 = 5;
 function heightOf(value, { min, max }) {
-  return HEIGHT - EDGE2 - (value - min) / (max - min) * (HEIGHT - 2 * EDGE2);
+  return HEIGHT3 - EDGE2 - (value - min) / (max - min) * (HEIGHT3 - 2 * EDGE2);
 }
 function curve({ keyframes, length, width, range }) {
   const points = waypoints(keyframes, length).map(({ at, value }) => `${(at / length * width).toFixed(1)},${heightOf(Number(value), range).toFixed(1)}`);
-  return svg2`<svg class="value-lane__curve" viewBox=${`0 0 ${width.toFixed(1)} ${HEIGHT}`} preserveAspectRatio="none"><polyline points=${points.join(" ")} /></svg>`;
+  return svg2`<svg class="value-lane__curve" viewBox=${`0 0 ${width.toFixed(1)} ${HEIGHT3}`} preserveAspectRatio="none"><polyline points=${points.join(" ")} /></svg>`;
 }
 function bandOf(param, way) {
   if (param.kind === "color") return [html2`<i class="value-lane__band" style=${{ background: gradient(way) }}></i>`];
@@ -10676,8 +10997,8 @@ function bandOf(param, way) {
     const to = Math.min(length, keyframes[k + 1]?.at ?? length);
     if (to <= from2) return [];
     const look = classes("value-lane__piece", param.kind === "bool" && keyframe.value === true && "value-lane__piece--on", jumps(param) && "value-lane__piece--jumps");
-    const place3 = { left: `${from2 / length * 100}%`, width: `${(to - from2) / length * 100}%`, paddingLeft: k === 0 && keyframe.at > 0 ? `calc(${(keyframe.at / length * way.width).toFixed(1)}px + 12px)` : "12px" };
-    return [html2`<span class=${look} style=${place3}>${textOf(param, keyframe.value)}</span>`];
+    const place4 = { left: `${from2 / length * 100}%`, width: `${(to - from2) / length * 100}%`, paddingLeft: k === 0 && keyframe.at > 0 ? `calc(${(keyframe.at / length * way.width).toFixed(1)}px + 12px)` : "12px" };
+    return [html2`<span class=${look} style=${place4}>${textOf(param, keyframe.value)}</span>`];
   });
 }
 function gradient({ keyframes, length }) {
@@ -10718,7 +11039,7 @@ var ValueLanes = class {
     const range = this.#ranges.get(name);
     const from2 = keyframe?.value;
     if (!range || typeof from2 !== "number") return () => void 0;
-    const perPixel = (range.max - range.min) / (HEIGHT - 2 * EDGE2);
+    const perPixel = (range.max - range.min) / (HEIGHT3 - 2 * EDGE2);
     return (y) => {
       const value = from2 + (fromY - y) * perPixel;
       return range.isFixed ? Math.min(range.max, Math.max(range.min, value)) : value;
@@ -10739,7 +11060,7 @@ var ValueLanes = class {
   #point(param, { at, value }, range) {
     const { keyframe: selected } = this.#editor.view.now;
     const isSelected = selected?.name === param.name && Math.abs(selected.at - at) < 1e-3;
-    const top = range ? heightOf(Number(value), range) : HEIGHT / 2;
+    const top = range ? heightOf(Number(value), range) : HEIGHT3 / 2;
     return html2`<i class=${classes("value-lane__point", isSelected && "value-lane__point--selected")} data-point=${at} title=${textOf(param, value)} style=${{ left: this.#pane.px(at), top: `${top.toFixed(1)}px` }}></i>`;
   }
 };
@@ -10750,13 +11071,13 @@ function emptyLane() {
 // src/extensions/timeline/tracks/clip-box.ts
 function clipBox(state, clip, { isSelected, isLocked, px }) {
   const scene = sceneById(state, clip.scene);
-  const label = labelOf2(state, clip);
+  const label2 = labelOf2(state, clip);
   const look = classes("clip", isSelected && "clip--selected", !scene && "clip--missing", isLocked && "clip--locked");
   const picture2 = scene?.thumbnail ? { backgroundImage: `url("${scene.thumbnail}")` } : {};
-  return html2`<div class=${look} data-clip=${clip.id} title=${scene ? label : `${clip.scene}: not in the show`} style=${{ left: px(clip.start), width: px(clip.length), ...picture2 }}>
+  return html2`<div class=${look} data-clip=${clip.id} title=${scene ? label2 : `${clip.scene}: not in the show`} style=${{ left: px(clip.start), width: px(clip.length), ...picture2 }}>
     ${clip.fade > 0 ? html2`<i class="clip__fade" style=${{ width: px(clip.fade) }}></i>` : null}
     ${clip.fadeOut > 0 ? html2`<i class="clip__fade clip__fade--out" style=${{ width: px(clip.fadeOut) }}></i>` : null}
-    <b class="clip__name">${label}</b>
+    <b class="clip__name">${label2}</b>
     ${keyframeMoments(clip).map((at) => html2`<i class="clip__keyframe" style=${{ left: px(at) }}></i>`)}
     <i class="clip__edge clip__edge--start" data-part="start"></i><i class="clip__edge clip__edge--end" data-part="end"></i>
     <i class="clip__fade-handle" data-part="fade" style=${{ left: px(clip.fade) }}></i>
@@ -10776,7 +11097,7 @@ function keyframeMoments(clip) {
 function showRows(content, rows) {
   const known = /* @__PURE__ */ new Map();
   for (const element of content.querySelectorAll("[data-clip], [data-song], [data-lane], [data-songs], .tracks__ruler")) known.set(keyOf(element), element);
-  place2(content, rows.map((row5) => kept2(known, row5)));
+  place3(content, rows.map((row6) => kept2(known, row6)));
 }
 function keyOf({ dataset, classList }) {
   if (dataset.clip !== void 0) return `clip ${dataset.clip}`;
@@ -10792,11 +11113,11 @@ function kept2(known, next) {
     for (const { name, value } of next.attributes) if (old.getAttribute(name) !== value) old.setAttribute(name, value);
   }
   const isTrack = next.dataset.lane !== void 0 || next.dataset.songs !== void 0;
-  if (isTrack) place2(element, [...next.children].map((child) => kept2(known, child)));
+  if (isTrack) place3(element, [...next.children].map((child) => kept2(known, child)));
   else if (element.innerHTML !== next.innerHTML) element.replaceChildren(...next.childNodes);
   return element;
 }
-function place2(parent, children) {
+function place3(parent, children) {
   const wanted = new Set(children);
   for (const child of [...parent.childNodes]) if (!wanted.has(child)) child.remove();
   children.forEach((child, k) => {
@@ -11214,8 +11535,8 @@ var TracksView = class {
   #songsHead() {
     const { view } = this.#editor;
     const { locksSongs } = view.now;
-    const label = locksSongs ? "Unlock songs" : "Lock songs";
-    const lock = html2`<button class=${classes("tracks__lock", locksSongs && "tracks__lock--on")} title=${label} aria-label=${label} onclick=${() => view.lockSongs(!locksSongs)}>${padlock(locksSongs)}</button>`;
+    const label2 = locksSongs ? "Unlock songs" : "Lock songs";
+    const lock = html2`<button class=${classes("tracks__lock", locksSongs && "tracks__lock--on")} title=${label2} aria-label=${label2} onclick=${() => view.lockSongs(!locksSongs)}>${padlock(locksSongs)}</button>`;
     return html2`<div class="tracks__head tracks__head--songs"><span class="tracks__name">Songs</span>${lock}</div>`;
   }
   #songsLane() {
@@ -11397,7 +11718,7 @@ var Toolbar = class {
   constructor(editor, zoom) {
     this.#editor = editor;
     const made = this.#buttons = buttons(editor, zoom);
-    this.#eases = new Map(EASES.map(([ease, label, hint]) => [ease, button2(label, hint, () => editor.ease(ease))]));
+    this.#eases = new Map(EASES.map(([ease, label2, hint]) => [ease, button2(label2, hint, () => editor.ease(ease))]));
     this.#easeGroup = html2`<div class="timeline-bar__eases">${[...this.#eases.values()]}</div>`;
     this.element = html2`<div class="timeline-bar">
       ${this.#transport}
@@ -11458,8 +11779,8 @@ function buttons(editor, zoom) {
     fitSelected: button2("Fit clip", "Selected clip (Z)", () => zoom.fitSelected())
   };
 }
-function button2(label, hint, act) {
-  return html2`<button class="timeline-bar__button" title=${hint} onclick=${act}>${label}</button>`;
+function button2(label2, hint, act) {
+  return html2`<button class="timeline-bar__button" title=${hint} onclick=${act}>${label2}</button>`;
 }
 
 // src/extensions/timeline/screen/values-panel.ts
@@ -11744,6 +12065,7 @@ var extensions = [
   brightness,
   alarms,
   showMenu,
+  help,
   apc,
   health,
   awake,
@@ -11811,18 +12133,18 @@ function colorControl(param, target, { extras, openPicker }) {
     <b class="control__name">${param.label}</b>${text}
   </button>`;
   const { hue } = target;
-  const fader = hue ? new Fader({ min: 0, max: 1, value: 0, look: "hue", onValue: (position) => hue.turn(param, position), onHold: (held) => target.hold?.(param, held) }) : null;
-  const element = html2`<div class="control control--vertical" data-param=${param.name}>${head2}${extras}${fader?.element ?? null}${fader?.number ?? null}</div>`;
+  const fader2 = hue ? new Fader({ min: 0, max: 1, value: 0, look: "hue", onValue: (position) => hue.turn(param, position), onHold: (held) => target.hold?.(param, held) }) : null;
+  const element = html2`<div class="control control--vertical" data-param=${param.name}>${head2}${extras}${fader2?.element ?? null}${fader2?.number ?? null}</div>`;
   const sync = () => {
     const color = target.valueOf(param);
     if (!Array.isArray(color)) return;
     text.textContent = head2.style.background = toHex(color);
     head2.classList.toggle("control__color--light", isLight(color));
-    fader?.setDisabled(target.isMoved(param));
+    fader2?.setDisabled(target.isMoved(param));
     const position = hue?.of(param);
-    if (fader && !fader.held && position !== void 0) fader.show(position);
+    if (fader2 && !fader2.held && position !== void 0) fader2.show(position);
   };
-  return { element, param, fader, sync };
+  return { element, param, fader: fader2, sync };
 }
 
 // src/hosts/controls/button-controls.ts
@@ -11869,18 +12191,18 @@ function faderControl(param, target, extras) {
     write2(value);
     target.set(param, value);
   };
-  const fader = new Fader({ min: param.min, max: param.max, value: Number(param.default), onValue, onHold: (held) => target.hold?.(param, held) });
+  const fader2 = new Fader({ min: param.min, max: param.max, value: Number(param.default), onValue, onHold: (held) => target.hold?.(param, held) });
   const element = html2`<div class="control control--vertical" data-param=${param.name}>
-    <b class="control__name" title=${param.label}>${param.label}</b>${text}${extras}${fader.element}${fader.number}
+    <b class="control__name" title=${param.label}>${param.label}</b>${text}${extras}${fader2.element}${fader2.number}
   </div>`;
   const sync = () => {
-    fader.setDisabled(target.isMoved(param));
+    fader2.setDisabled(target.isMoved(param));
     const value = target.valueOf(param);
-    if (fader.held || typeof value !== "number") return;
-    fader.show(value);
+    if (fader2.held || typeof value !== "number") return;
+    fader2.show(value);
     write2(value);
   };
-  return { element, param, fader, sync };
+  return { element, param, fader: fader2, sync };
 }
 
 // src/hosts/controls/field-controls.ts
@@ -11926,7 +12248,7 @@ function isTypedIn(input) {
 // src/hosts/controls/point-control.ts
 function pointControl(param, target, extras) {
   const text = valueText();
-  const { pad, show: show2 } = padOf(target.size);
+  const { pad: pad2, show: show2 } = padOf(target.size);
   const { min, max } = rangeOf2(param, target.size);
   let held = false;
   const write2 = (point) => {
@@ -11938,7 +12260,7 @@ function pointControl(param, target, extras) {
     target.set(param, point);
   };
   const moveTo = (event) => {
-    const at = pad.getBoundingClientRect();
+    const at = pad2.getBoundingClientRect();
     const x = clamp01((event.clientX - at.left) / at.width);
     const y = clamp01(1 - (event.clientY - at.top) / at.height);
     set([min[0] + x * (max[0] - min[0]), min[1] + y * (max[1] - min[1])]);
@@ -11947,37 +12269,37 @@ function pointControl(param, target, extras) {
     held = on;
     target.hold?.(param, on);
   };
-  pad.onpointerdown = (event) => {
+  pad2.onpointerdown = (event) => {
     if (target.isMoved(param)) return;
-    pad.setPointerCapture(event.pointerId);
+    pad2.setPointerCapture(event.pointerId);
     hold(true);
     moveTo(event);
   };
-  pad.onpointermove = (event) => {
+  pad2.onpointermove = (event) => {
     if (held) moveTo(event);
   };
-  pad.onpointerup = pad.onpointercancel = () => {
+  pad2.onpointerup = pad2.onpointercancel = () => {
     if (held) hold(false);
   };
-  pad.ondblclick = () => {
+  pad2.ondblclick = () => {
     if (!target.isMoved(param)) set([...param.default]);
   };
   const sync = () => {
     const value = target.valueOf(param);
     if (!held && Array.isArray(value)) write2([Number(value[0]) || 0, Number(value[1]) || 0]);
   };
-  return { element: controlBox(param, pad, { value: text, extras, more: "control--wide" }), param, fader: null, sync };
+  return { element: controlBox(param, pad2, { value: text, extras, more: "control--wide" }), param, fader: null, sync };
 }
 function padOf(size) {
   const horizontal = html2`<i class="pad__line pad__line--horizontal"></i>`;
   const vertical = html2`<i class="pad__line pad__line--vertical"></i>`;
   const dot2 = html2`<i class="pad__dot"></i>`;
-  const pad = html2`<div class="pad" style=${{ aspectRatio: `${size[0]} / ${size[1]}` }}>${horizontal}${vertical}${dot2}</div>`;
+  const pad2 = html2`<div class="pad" style=${{ aspectRatio: `${size[0]} / ${size[1]}` }}>${horizontal}${vertical}${dot2}</div>`;
   const show2 = (x, y) => {
     dot2.style.left = vertical.style.left = `${x * 100}%`;
     dot2.style.top = horizontal.style.top = `${(1 - y) * 100}%`;
   };
-  return { pad, show: show2 };
+  return { pad: pad2, show: show2 };
 }
 function rangeOf2(param, size) {
   const { min, max } = param;

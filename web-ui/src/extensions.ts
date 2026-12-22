@@ -9,6 +9,7 @@ import { brightness } from "./extensions/brightness/brightness.ts";
 import { colors } from "./extensions/colors/colors.ts";
 import { grid } from "./extensions/grid/grid.ts";
 import { health } from "./extensions/health/health.ts";
+import { help } from "./extensions/help/help.ts";
 import { images } from "./extensions/images/images.ts";
 import { mes } from "./extensions/mes/mes.ts";
 import { musicPlayer } from "./extensions/music-player/music-player.ts";
@@ -40,6 +41,7 @@ export const extensions: readonly Extension[] = [
   brightness,
   alarms,
   showMenu,
+  help,
   apc,
   health,
   awake,
