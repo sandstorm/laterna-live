@@ -15,9 +15,9 @@ use crate::show::catalog::Scene;
 use crate::show::settings::AutoRestart;
 use crate::show::brightness::Brightness;
 use crate::show::palette::Palette;
-use crate::show::config::MeName;
-use crate::show::ids::{BankId, SceneId};
-use crate::show::state::{Animations, Arrangement, Music, MusicSongId, OnAir, PRESETS, PerFrame, SceneLook, ShowState, Values};
+use laterna_show_types::ids::{BankId, MeName, SceneId};
+use laterna_show_types::controls::{Animations, PRESETS, Values};
+use crate::show::state::{Arrangement, Music, MusicSongId, OnAir, PerFrame, SceneLook, ShowState};
 
 pub struct State {
     /// the state as last changed, handed out whole (`shared`)

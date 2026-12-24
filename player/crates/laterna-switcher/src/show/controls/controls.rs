@@ -4,9 +4,10 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::SystemTime;
 
-use laterna_core::show::ids::{ControlName, SceneId};
+use laterna_show_types::ids::{ControlName, SceneId};
 use laterna_core::show::catalog::Catalog;
-use laterna_core::show::state::{for_source, AudioGain, State};
+use laterna_show_types::controls::for_source;
+use laterna_core::show::state::{AudioGain, State};
 use laterna_source::{Param, ParamKind, ParamValue};
 use parking_lot::Mutex;
 
@@ -27,7 +28,7 @@ pub struct Controls {
     pub(super) saved: Cached<Option<SystemTime>>,
     pub(super) rng: Mutex<u64>,
     /// per scene and control: the colour as its fader set it
-    pub(super) hues: Mutex<HashMap<(SceneId, ControlName), laterna_core::show::hue::Set>>,
+    pub(super) hues: Mutex<HashMap<(SceneId, ControlName), laterna_show_types::colour::hue::Set>>,
 }
 
 impl Controls {

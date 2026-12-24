@@ -2,7 +2,8 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::show::state::{AfterSong, MusicSongId, SoundOutputId};
+use laterna_show_types::sound::SoundOutputId;
+use crate::show::state::{AfterSong, MusicSongId};
 
 /// The show's one music player, independent of what the MEs show. One music at a time: it and the timelines with songs fade
 /// each other out.

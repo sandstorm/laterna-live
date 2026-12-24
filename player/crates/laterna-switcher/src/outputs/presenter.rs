@@ -2,9 +2,9 @@
 
 use std::sync::mpsc::Sender;
 
-use laterna_core::show::show_seconds::ShowSeconds;
+use laterna_show_types::time::ShowSeconds;
 use laterna_core::api::command::IdentifyRequest;
-use laterna_core::show::config::MeName;
+use laterna_show_types::ids::MeName;
 use laterna_core::show::route::{Route, Sink};
 
 use super::routing::RoutePhase;

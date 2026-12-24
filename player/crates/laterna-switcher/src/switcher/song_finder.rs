@@ -9,10 +9,11 @@ use std::sync::mpsc::{channel, RecvTimeoutError, Sender};
 use std::sync::Arc;
 use std::time::Duration;
 
-use laterna_core::show::ids::SceneId;
+use laterna_show_types::ids::SceneId;
 use laterna_core::api::song_view::SongOwner;
 use laterna_core::ports::TimelineStore;
-use laterna_core::show::state::{linked_file, SongFolders, MUSIC_FOLDER};
+use laterna_show_types::sound::linked_file;
+use laterna_core::show::state::{SongFolders, MUSIC_FOLDER};
 
 use crate::playing::songs::{SongPlace, Songs};
 

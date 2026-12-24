@@ -53,7 +53,7 @@ fn keep_broken(file: &Path) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use laterna_core::show::ids::SceneId;
+    use laterna_show_types::ids::SceneId;
     use laterna_core::show::state::Role;
     use serde_json::json;
 

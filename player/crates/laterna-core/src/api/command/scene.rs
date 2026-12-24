@@ -3,9 +3,9 @@
 use laterna_source::ParamValue;
 use serde::{Deserialize, Serialize};
 
-use crate::show::ids::{ControlName, PresetSlot};
-use crate::show::color_wheel::Harmony;
-use crate::show::state::Animation;
+use laterna_show_types::ids::{ControlName, PresetSlot};
+use laterna_show_types::colour::Harmony;
+use laterna_show_types::controls::Animation;
 
 /// The controls of a scene (a SEL strip, faders).
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]

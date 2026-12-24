@@ -1,7 +1,7 @@
 //! The music player on a show clock set by hand, its songs read already.
 
 use laterna_base_media::audio::SoundFile;
-use laterna_core::show::show_seconds::ShowSeconds;
+use laterna_show_types::time::ShowSeconds;
 use laterna_core::api::song_view::{SongFacts, SongFileState, SongOwner, SongTempo};
 use laterna_core::testing::MemoryTimelines;
 

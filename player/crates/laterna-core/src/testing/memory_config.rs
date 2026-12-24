@@ -5,7 +5,8 @@ use parking_lot::Mutex;
 
 use crate::show::config::MeEdit;
 use crate::ports::ConfigStore;
-use crate::show::config::{Group, MeConfig, MeName, MeSpec, NewGroup, ShowConfig, ShowMe, ShowMes};
+use laterna_show_types::ids::MeName;
+use crate::show::config::{Group, MeConfig, MeSpec, NewGroup, ShowConfig, ShowMe, ShowMes};
 use crate::show::route::Route;
 use crate::show::surface::Surface;
 

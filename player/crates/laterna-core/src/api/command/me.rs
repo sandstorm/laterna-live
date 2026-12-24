@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::show::automix::Automix;
 use crate::show::brightness::Brightness;
-use crate::show::ids::{DskId, SceneId};
+use laterna_show_types::ids::{DskId, SceneId};
 
 /// What an ME does, as on an ATEM.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]

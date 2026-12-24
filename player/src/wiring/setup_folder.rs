@@ -4,7 +4,8 @@
 use std::path::{Path, PathBuf};
 
 use laterna_control_web::{FoundShow, ShowFiles, ShowFolder};
-use laterna_core::show::config::{Group, MeName};
+use laterna_show_types::ids::MeName;
+use laterna_core::show::config::Group;
 use laterna_store_folder::{config_file, folders_with_scenes, scan, shows_beside, sound_files, state_file, ShowJson};
 
 use crate::process::restart;

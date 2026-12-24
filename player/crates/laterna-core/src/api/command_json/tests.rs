@@ -4,13 +4,14 @@ use serde_json::{json, Value};
 
 use crate::api::command::*;
 use crate::show::config::MeEdit;
-use crate::show::ids::{BankId, DskId, MeId, PresetSlot, SceneId};
+use laterna_show_types::ids::{BankId, DskId, MeId, PresetSlot, SceneId};
 use crate::api::speed_editor::{PageId, SpeedEditorKey, SpeedEditorWheel};
 use crate::show::automix::{Automix, Take};
 use crate::show::brightness::Brightness;
-use crate::show::color_wheel::Harmony;
+use laterna_show_types::colour::Harmony;
 use crate::show::settings::{EditorReload, FullScreen, ShowMode};
-use crate::show::state::{AfterSong, Arrangement, MusicSongId, SceneLook, SoundOutputId, SoundSettings};
+use laterna_show_types::sound::SoundOutputId;
+use crate::show::state::{AfterSong, Arrangement, MusicSongId, SceneLook, SoundSettings};
 use crate::show::timeline::{ClipId, TimelineEdit};
 use laterna_source::ParamValue;
 

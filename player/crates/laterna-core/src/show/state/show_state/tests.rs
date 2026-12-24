@@ -1,10 +1,11 @@
 use super::*;
-use crate::show::ids::PresetSlot;
+use laterna_show_types::ids::PresetSlot;
 use crate::show::brightness::Brightness;
 use crate::show::config::Group;
 use crate::show::catalog::Scene;
 use crate::show::settings::{AutoRestart, AutomixPicks};
-use crate::show::state::{Animations, FrameRateCap, OnAir, Row, Values};
+use laterna_show_types::controls::{Animations, Values};
+use crate::show::state::{FrameRateCap, OnAir, Row};
 use laterna_source::ParamValue;
 use serde_json::json;
 
@@ -100,7 +101,7 @@ fn restart_and_visibility() {
     assert!(s.per_frame(AutoRestart(true)).auto_restart(&scene("bg/b", 0), &groups).0, "--auto-restart");
     let s = s.with_arrangement(Arrangement::parse(&json!({"buttons": {"*": {"pvw": {"bg/a": false}}}})).unwrap());
     assert!(!s.visible(&"LED".into(), Row::Pgm, &"bg/a".into()), "PGM follows PVW, \"*\" for all");
-    assert!(s.visible(&"LED".into(), Row::Pvw, &"bg/b".into()) && !s.visible(&"LED".into(), Row::Dsk(crate::show::ids::DskId(0)), &"bg/b".into()), "a background");
-    assert!(!s.visible(&"LED".into(), Row::Pvw, &"bg/k".into()) && s.visible(&"LED".into(), Row::Dsk(crate::show::ids::DskId(7)), &"bg/k".into()), "a key");
+    assert!(s.visible(&"LED".into(), Row::Pvw, &"bg/b".into()) && !s.visible(&"LED".into(), Row::Dsk(laterna_show_types::ids::DskId(0)), &"bg/b".into()), "a background");
+    assert!(!s.visible(&"LED".into(), Row::Pvw, &"bg/k".into()) && s.visible(&"LED".into(), Row::Dsk(laterna_show_types::ids::DskId(7)), &"bg/k".into()), "a key");
     assert!(s.with_look(&"bg/k".into(), SceneLook::default()).scenes.get("bg/k").is_none(), "a background with nothing set is not stored");
 }

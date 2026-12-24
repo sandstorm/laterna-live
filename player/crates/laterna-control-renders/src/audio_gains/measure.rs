@@ -10,7 +10,7 @@
 //! it meets the target, between the measured levels on a log scale: the analysers work in dB, so a reaction does not
 //! grow in proportion to the level.
 
-use laterna_core::show::ids::SceneId;
+use laterna_show_types::ids::SceneId;
 use laterna_core::api::render_job::AudioReaction;
 
 /// The "audio" fader's levels each scene is rendered at, besides 0.

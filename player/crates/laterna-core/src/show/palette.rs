@@ -5,16 +5,16 @@
 //! the palette's colours (the beat, the sound) and how they are connected goes along. The scenes' own colours stay stored
 //! as they are.
 
-use crate::show::ids::ControlName;
+use laterna_show_types::ids::ControlName;
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Deserializer, Serialize};
 
 use laterna_source::ParamValue;
 
-use super::color_wheel::{in_hue, Color, ColorRole, ColorWheel, Harmony};
-use super::hue::{hsv, rgb};
-use super::state::{Animation, Animations};
+use laterna_show_types::colour::{Color, ColorRole, ColorWheel, Harmony, in_hue};
+use laterna_show_types::colour::hue::{hsv, rgb};
+use laterna_show_types::controls::{Animation, Animations};
 
 /// Darker or greyer than this a colour has no hue to turn the others to.
 const NO_HUE: f64 = 0.02;
@@ -161,7 +161,7 @@ impl Palette {
 mod tests {
     use laterna_source::{Param, ParamKind};
 
-    use crate::show::state::{Ends, Signal};
+    use laterna_show_types::controls::{Ends, Signal};
     use super::*;
 
     const RED: Color = [1.0, 0.0, 0.0, 1.0];

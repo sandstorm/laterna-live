@@ -2,7 +2,7 @@
 //! follow a new name; those of a removed ME go.
 
 use serde_json::{json, Map, Value};
-use laterna_core::show::config::MeName;
+use laterna_show_types::ids::MeName;
 
 const MAX_MES: usize = 8;
 const SIZES: std::ops::RangeInclusive<u64> = 16..=8192;

@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use serde::Serialize;
 
-use crate::show::ids::SceneId;
+use laterna_show_types::ids::SceneId;
 
 /// Waveform peaks a second (`SongFacts::peaks`).
 pub const PEAKS_PER_SECOND: u32 = 50;

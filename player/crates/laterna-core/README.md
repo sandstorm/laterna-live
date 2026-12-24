@@ -28,7 +28,8 @@ the preview and then swaps, FTB fades to black. Frame rates are exact `FrameRate
 
 ```rust
 use laterna_core::api::snapshot::ParamValue;
-use laterna_core::show::state::{Animation, Role, SceneLook, ShowState};
+use laterna_show_types::controls::Animation;
+use laterna_core::show::state::{Role, SceneLook, ShowState};
 use serde_json::json;
 
 // A value is changed by making a new one: the old state stays as it was. Each part changes on its own.
@@ -39,7 +40,7 @@ assert_eq!(state.controls("led/01-waves").values()["speed"], ParamValue::Float(0
 
 // JSON (state.json, a page's message) is parsed once, where it comes in; what is wrong is an error there.
 let up: Animation = serde_json::from_value(json!({"mode": "beat", "curve": "sine", "beats": 4, "from": 0.5, "to": 2})).unwrap();
-let state = state.with_controls("led/01-waves", |controls| controls.with_animations([("speed".to_string(), up)].into()));
+let state = state.with_controls("led/01-waves", |controls| controls.with_animations([("speed".into(), up)].into()));
 assert_eq!(state.controls("led/01-waves").animations()["speed"].mode(), "beat");
 assert!(serde_json::from_value::<Animation>(json!({"mode": "beat", "curve": "wobble"})).is_err());
 ```
@@ -116,7 +117,8 @@ s.answers.retry.as_ref().filter(|a| a.id == ask); // Some(Answered { id, answer:
 ## Example: a controller and the side that answers it
 
 ```rust
-use laterna_core::api::command::{Command, Inbound, MeCommand, MeId, SceneId};
+use laterna_show_types::ids::{MeId, SceneId};
+use laterna_core::api::command::{Command, Inbound, MeCommand};
 use laterna_core::api::handle;
 use laterna_core::api::me_view::{MeView, OnProgram};
 use laterna_core::api::snapshot::{MeSnapshot, Snapshot};

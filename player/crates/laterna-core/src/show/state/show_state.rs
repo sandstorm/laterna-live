@@ -5,8 +5,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::show::ids::SceneId;
-use crate::show::config::MeName;
+use laterna_show_types::ids::{MeName, SceneId};
 use super::arrangement::Arrangement;
 use super::beat::BeatSettings;
 use super::lenient;

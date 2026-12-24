@@ -1,6 +1,6 @@
 //! `MusicSound`: what the music player plays, as samples for those who listen to an input: the scenes' analysers.
 
-use laterna_core::show::show_seconds::ShowSeconds;
+use laterna_show_types::time::ShowSeconds;
 use std::sync::Arc;
 use std::time::Instant;
 

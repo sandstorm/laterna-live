@@ -6,9 +6,8 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::show::ids::SceneId;
+use laterna_show_types::ids::{MeName, SceneId};
 use crate::show::banks;
-use crate::show::config::MeName;
 use super::buttons::Buttons;
 
 /// How the grid is laid out. Its JSON: `{"order": [id], "buttons": {…}, "banks": {ME: {"cols", "slots", "names"}}}`,

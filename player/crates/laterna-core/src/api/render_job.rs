@@ -4,7 +4,7 @@
 
 use serde::Serialize;
 
-use crate::show::ids::SceneId;
+use laterna_show_types::ids::SceneId;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]

@@ -4,7 +4,7 @@
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
 use laterna_core::api::wizard::{WizardAnswer, WizardQuestion, WizardResult};
-use laterna_core::show::config::MeName;
+use laterna_show_types::ids::MeName;
 use laterna_core::show::route::{describe, Feed, Route, Shown, Sink};
 use serde_json::Value;
 

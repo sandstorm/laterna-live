@@ -4,8 +4,8 @@
 use std::sync::Arc;
 
 use laterna_base_media::audio::SoundFile;
-use laterna_core::show::show_seconds::ShowSeconds;
-use laterna_core::show::state::SoundOutputId;
+use laterna_show_types::time::ShowSeconds;
+use laterna_show_types::sound::SoundOutputId;
 
 const RATE: f64 = 48000.0;
 /// Its notes: Hz, and when each begins (s).

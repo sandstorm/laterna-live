@@ -2,7 +2,7 @@
 //! clock as a song's sample is: heard `SoundOutputs::delay` after it. Its flash is on the wall in the same frame, so what a microphone
 //! hears early or late beside what a camera sees is what the delay lacks.
 
-use laterna_core::show::show_seconds::ShowSeconds;
+use laterna_show_types::time::ShowSeconds;
 use std::sync::Arc;
 
 use laterna_base_media::audio::SoundFile;

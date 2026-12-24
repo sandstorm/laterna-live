@@ -19,7 +19,7 @@ use std::path::PathBuf;
 
 use laterna_source::ParamValue;
 
-use crate::show::ids::{ControlName, MeId, SceneId};
+use laterna_show_types::ids::{ControlName, MeId, SceneId};
 use crate::show::output_window::WindowId;
 
 pub use beat::{BeatCommand, TempoScale};

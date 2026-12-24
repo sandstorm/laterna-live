@@ -3,7 +3,7 @@
 
 use std::path::{Path, PathBuf};
 
-use laterna_core::show::config::MeName;
+use laterna_show_types::ids::MeName;
 
 pub trait ShowFolder: Send + Sync {
     fn files(&self) -> ShowFiles;

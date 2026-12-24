@@ -1,7 +1,7 @@
 //! The TalkerAPI commands the editor sends, answered the way cables standalone's electron_api.js does, reduced to
 //! patches (no project ops, no op development); plus `nativeValue`, a value edited in the editor.
 
-use laterna_core::show::ids::{ControlName, SceneId};
+use laterna_show_types::ids::{ControlName, SceneId};
 use laterna_core::api::command::InternalCommand;
 use laterna_core::api::snapshot::ParamValue;
 use serde_json::{json, Value};

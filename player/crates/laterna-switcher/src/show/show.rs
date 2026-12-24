@@ -10,7 +10,7 @@ use std::time::{Instant, SystemTime};
 use laterna_core::ports::{SourceLoader, Store};
 use laterna_core::show::catalog::Catalog;
 use laterna_core::show::costs::Costs;
-use laterna_core::show::ids::SceneId;
+use laterna_show_types::ids::SceneId;
 use laterna_core::show::settings::AutoRestart;
 use laterna_core::show::state::State;
 use parking_lot::Mutex;

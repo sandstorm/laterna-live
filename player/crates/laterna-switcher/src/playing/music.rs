@@ -5,7 +5,7 @@ use std::f64::consts::FRAC_PI_2;
 use std::sync::Arc;
 
 use arc_swap::ArcSwap;
-use laterna_core::show::show_seconds::ShowSeconds;
+use laterna_show_types::time::ShowSeconds;
 use laterna_core::show::state::MusicSongId;
 
 use crate::playing::timelines::FADE_OUT;

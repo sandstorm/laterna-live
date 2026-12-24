@@ -9,7 +9,7 @@ export interface Hsv {
   readonly bright: number;
 }
 
-/** How a scene's colours can be connected: the button and what it does. The show does it (laterna-core's color_wheel). */
+/** How a scene's colours can be connected: the button and what it does. The show does it (laterna-show-types' ColorWheel). */
 export const HARMONIES: readonly (readonly [harmony: Harmony | null, label: string, hint: string])[] = [
   [null, "free", "each colour on its own"],
   ["similar", "similar", "neighbours on the wheel"],

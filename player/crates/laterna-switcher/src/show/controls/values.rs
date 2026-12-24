@@ -2,10 +2,10 @@
 
 use std::collections::BTreeMap;
 
-use laterna_core::show::ids::{ControlName, PresetSlot, SceneId};
-use laterna_core::show::hue;
+use laterna_show_types::ids::{ControlName, PresetSlot, SceneId};
+use laterna_show_types::colour::hue;
 use laterna_core::show::palette::Palette;
-use laterna_core::show::state::{Animations, PRESETS, Values};
+use laterna_show_types::controls::{Animations, PRESETS, Values};
 use laterna_source::{Param, ParamKind, ParamValue};
 
 use super::controls::Controls;
@@ -30,7 +30,7 @@ impl Controls {
         }
     }
 
-    /// Where the fader of each colour of `scene` is (laterna-core's `hue`), as it is now, in the `palette` its ME keeps:
+    /// Where the fader of each colour of `scene` is (laterna-show-types' `colour::hue`), as it is now, in the `palette` its ME keeps:
     /// {name: 0..1}.
     pub fn hues(&self, scene: &SceneId, palette: Option<&Palette>) -> BTreeMap<ControlName, f64> {
         let defs = self.own_params(scene);

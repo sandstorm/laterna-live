@@ -7,7 +7,8 @@ use std::sync::Arc;
 
 use laterna_base_media::audio;
 use laterna_core::ports::ConfigStore;
-use laterna_core::show::config::{DisplayId, Group, MeConfig, MeName, MeSpec, ShowConfig};
+use laterna_show_types::ids::MeName;
+use laterna_core::show::config::{DisplayId, Group, MeConfig, MeSpec, ShowConfig};
 use laterna_core::show::output_window::{OutputWindow, WindowId};
 use laterna_core::show::route::{self, Route, Sink};
 use laterna_core::show::settings::{AutoRestart, FullScreen, KeepAfloat, Startup, WindowMode};

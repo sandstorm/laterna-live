@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use crate::show::ids::SceneId;
+use laterna_show_types::ids::SceneId;
 use crate::show::timeline::Timeline;
 
 #[derive(Clone, PartialEq, Debug)]

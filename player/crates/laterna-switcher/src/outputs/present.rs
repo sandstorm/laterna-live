@@ -1,7 +1,7 @@
 //! A frame sent to every output and window; one that fails is closed and listed as down.
 
 use laterna_base_gl::{OffscreenGlContext, Picture};
-use laterna_core::show::show_seconds::ShowSeconds;
+use laterna_show_types::time::ShowSeconds;
 use laterna_core::ports::OutputError;
 use laterna_core::show::route::{describe, Route};
 

@@ -3,7 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::show::ids::SceneId;
+use laterna_show_types::ids::SceneId;
 use crate::show::brightness::Brightness;
 use crate::show::palette::Palette;
 

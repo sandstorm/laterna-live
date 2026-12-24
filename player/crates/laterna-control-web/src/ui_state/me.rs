@@ -4,13 +4,12 @@
 use std::time::Duration;
 
 use laterna_algo_frametime::{Cost, FrameRate};
-use laterna_core::show::ids::{BankId, SceneId};
+use laterna_show_types::ids::{BankId, MeName, SceneId};
 use laterna_core::api::me_view::{DisplayFit, FadeToBlack, MeView, RetryIn};
 use laterna_core::api::snapshot::{MeSnapshot, Snapshot};
 use laterna_core::show::automix::Automix;
 use laterna_core::show::brightness::Brightness;
 use laterna_core::show::palette::KeepsColors;
-use laterna_core::show::config::MeName;
 use laterna_core::show::route::{first_window, Route};
 use laterna_core::show::settings::{FullScreen, TransitionRate};
 use serde::Serialize;

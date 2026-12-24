@@ -18,7 +18,8 @@
 use std::collections::HashMap;
 use std::path::Path;
 
-use laterna_core::show::config::{Group, MeConfig, MeName, MeSpec, Reference, ShowConfig};
+use laterna_show_types::ids::MeName;
+use laterna_core::show::config::{Group, MeConfig, MeSpec, Reference, ShowConfig};
 use laterna_core::show::route::{self, Route, RouteJson};
 use laterna_core::show::settings::AutoRestart;
 use laterna_core::show::surface::{self, Surface};

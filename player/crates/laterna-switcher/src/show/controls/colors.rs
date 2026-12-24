@@ -1,9 +1,9 @@
-//! A scene's colours connected (laterna-core's `color_wheel`): kept, and handed to its running sources. Its colours as the
+//! A scene's colours connected (laterna-show-types' `ColorWheel`): kept, and handed to its running sources. Its colours as the
 //! `Palette` an ME keeps, and that palette changed with the scene's controls.
 
-use laterna_core::show::ids::{ControlName, SceneId};
+use laterna_show_types::ids::{ControlName, SceneId};
 use laterna_core::api::command::SceneCommand;
-use laterna_core::show::color_wheel::{ColorRole, ColorWheel, Harmony};
+use laterna_show_types::colour::{ColorRole, ColorWheel, Harmony};
 use laterna_core::show::palette::Palette;
 use laterna_core::show::state::SceneControls;
 use laterna_source::ParamValue;
@@ -64,7 +64,7 @@ impl Controls {
             }
             SceneCommand::SetAnimation { name, animation } => {
                 shown(name)?;
-                if animation.is_some_and(|animation| !matches!(animation.ends, laterna_core::show::state::Ends::Colors(..))) {
+                if animation.is_some_and(|animation| !matches!(animation.ends, laterna_show_types::controls::Ends::Colors(..))) {
                     log::warn!("{} {}: a colour cannot follow numbers", scene, name);
                     return Some(kept);
                 }

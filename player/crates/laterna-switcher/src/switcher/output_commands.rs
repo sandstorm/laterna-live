@@ -1,10 +1,10 @@
 //! Commands for the outputs: routing (with the MEs and the frame rate it is for), identify, retry, the show's frame rate, the DeckLink setup. The
 //! answers of those that wait for the presenting threads are kept by their own threads (`record`) for the next snapshot.
 
-use laterna_core::show::show_seconds::ShowSeconds;
+use laterna_show_types::time::ShowSeconds;
 use laterna_core::api::answer::RequestId;
 use laterna_core::api::command::{IdentifyRequest, OutputCommand, RouteAnswer, RouteRequest, WizardRequest, CHANGED_ELSEWHERE, DELAY_TEST_FLASHES};
-use laterna_core::show::ids::MeId;
+use laterna_show_types::ids::MeId;
 use laterna_core::ports::ConfigStore;
 use laterna_core::show::restart::{self, Drastic};
 use laterna_core::show::route::{describe, Route};

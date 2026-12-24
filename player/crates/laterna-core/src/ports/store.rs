@@ -6,7 +6,8 @@ use std::path::{Path, PathBuf};
 use laterna_algo_frametime::FrameRate;
 
 use crate::show::config::MeEdit;
-use crate::show::config::{MeName, NewGroup, ShowConfig, ShowMes};
+use laterna_show_types::ids::MeName;
+use crate::show::config::{NewGroup, ShowConfig, ShowMes};
 use crate::show::route::Route;
 use crate::show::surface::Surface;
 use crate::show::state::ShowState;

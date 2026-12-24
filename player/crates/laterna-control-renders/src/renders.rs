@@ -14,8 +14,9 @@ use laterna_core::api::render_job::{AudioMeasurement, RenderJobKind, RenderJobVi
 use laterna_core::api::snapshot::Snapshot;
 use laterna_core::api::song_view::{SongFileState, SongOwner};
 use laterna_core::show::catalog::Scene;
-use laterna_core::show::config::MeName;
-use laterna_core::show::state::{linked_file, MUSIC_FOLDER};
+use laterna_show_types::ids::MeName;
+use laterna_show_types::sound::linked_file;
+use laterna_core::show::state::MUSIC_FOLDER;
 
 use crate::audio_gains::{self, measure, Hearing};
 use crate::thumbnails;

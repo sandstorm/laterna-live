@@ -7,7 +7,7 @@
 use std::sync::Arc;
 use std::time::Instant;
 
-use laterna_core::show::ids::SceneId;
+use laterna_show_types::ids::SceneId;
 use laterna_core::api::command::DskCommand;
 
 use crate::source::SourceThread;

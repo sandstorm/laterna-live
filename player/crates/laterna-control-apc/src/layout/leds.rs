@@ -5,11 +5,12 @@
 
 use std::time::Instant;
 
-use laterna_core::show::ids::{DskId, SceneId};
+use laterna_show_types::ids::{DskId, SceneId};
 use laterna_core::api::me_view::{DskView, MeView};
 use laterna_core::api::snapshot::Snapshot;
 use laterna_core::show::catalog::Scene;
-use laterna_core::show::state::{Row, PRESETS};
+use laterna_show_types::controls::PRESETS;
+use laterna_core::show::state::Row;
 
 use super::grid::{preset_slot, AUTO, CUT, DSK_AUTO, DSK_ROWS, MES, PRESET_COLS, ROW_BANK, ROW_DSK, ROW_PGM, ROW_PRESETS, ROW_PVW, ROW_SEL, TAP};
 use super::state::ApcMemory;

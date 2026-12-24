@@ -3,11 +3,12 @@
 
 use std::sync::Arc;
 
-use laterna_core::show::show_seconds::ShowSeconds;
+use laterna_show_types::time::ShowSeconds;
 use laterna_core::api::command::MusicCommand;
-use laterna_core::show::ids::SceneId;
+use laterna_show_types::ids::SceneId;
 use laterna_core::api::music_view::{MusicTransport, MusicView};
-use laterna_core::show::state::{linked_file, AfterSong, Music, MusicSong, MusicSongId, State};
+use laterna_show_types::sound::linked_file;
+use laterna_core::show::state::{AfterSong, Music, MusicSong, MusicSongId, State};
 
 use crate::playing::music::{Leaves, LiveMusic, MusicNow, MusicRun, CROSSFADE};
 use crate::playing::songs::Songs;

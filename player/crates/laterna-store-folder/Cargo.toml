@@ -7,6 +7,7 @@ description = "A show as a folder: reads and checks show.json, finds the scenes,
 [dependencies]
 log = "0.4"
 laterna-core = { path = "../laterna-core" }
+laterna-show-types = { path = "../laterna-show-types" } # the ids, a control's values, the show clock's seconds
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tempfile = "3"

@@ -4,8 +4,9 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use laterna_base_gl::{self as gl, OffscreenGlContext};
-use laterna_core::show::color_wheel::Harmony;
-use laterna_core::show::state::{Animation, AudioGain, Ends, FrameRateCap, RenderScale, Signal};
+use laterna_show_types::colour::Harmony;
+use laterna_show_types::controls::{Animation, Ends, Signal};
+use laterna_core::show::state::{AudioGain, FrameRateCap, RenderScale};
 use laterna_core::testing::{capture_log, log_lines};
 use laterna_source::ParamValue;
 use parking_lot::{Condvar, Mutex};

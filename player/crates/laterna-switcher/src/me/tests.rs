@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 use laterna_base_gl::{self as gl, OffscreenGlContext};
 use laterna_core::show::timeline::TrackTarget;
 use laterna_core::api::command::{DskCommand, MeCommand};
-use laterna_core::show::ids::{DskId, SceneId};
+use laterna_show_types::ids::{DskId, SceneId};
 use laterna_core::ports::OutputFactory;
 use laterna_core::show::config::{MeConfig, MeSpec};
 use laterna_core::show::state::OnAir;

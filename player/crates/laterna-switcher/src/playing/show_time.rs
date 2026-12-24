@@ -1,7 +1,7 @@
 //! `ShowTime`: the show clock between its ticks. A tick's time is even, the moment its thread gets to run is not: the
 //! difference to the wall clock is smoothed.
 
-use laterna_core::show::show_seconds::ShowSeconds;
+use laterna_show_types::time::ShowSeconds;
 use std::time::Instant;
 
 use crate::clock::Tick;

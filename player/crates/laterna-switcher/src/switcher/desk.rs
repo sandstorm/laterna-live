@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
-use laterna_core::show::ids::{MeId, SceneId};
+use laterna_show_types::ids::{MeId, SceneId};
 use laterna_core::api::answer::Answers;
 use laterna_core::api::command::{Command, Inbound, OutputCommand, RouteAnswer, RoutingRevision, ShowCommand};
 use laterna_core::api::handle::CommandInbox;

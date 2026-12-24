@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 
 use laterna_algo_frametime::Cost;
 use laterna_core::api::command::MeCommand;
-use laterna_core::show::ids::SceneId;
+use laterna_show_types::ids::SceneId;
 use laterna_core::api::me_view::MeView;
 use laterna_core::api::snapshot::Snapshot;
 use laterna_core::show::catalog::Scene;

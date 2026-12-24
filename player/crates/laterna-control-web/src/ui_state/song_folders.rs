@@ -2,7 +2,7 @@
 //! hold thousands.
 
 use laterna_core::api::snapshot::Snapshot;
-use laterna_core::show::state::linked_file;
+use laterna_show_types::sound::linked_file;
 use serde::Serialize;
 use ts_rs::TS;
 

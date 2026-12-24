@@ -436,7 +436,7 @@ The group `show` is new in the dependency test: below `core`, above `source`; ad
   `show/color_wheel.rs`, `show/state/values.rs`, `animation.rs`, `Preset` (out of `scene_controls.rs`), `ChannelOutputs`
   (out of `sound_outputs.rs`), `linked_file`. Feature `ts` as core has it. `laterna-core` exports them under their old
   paths for this commit only.
-- **4b.** The imports in every crate name `laterna_show_types`; core's old paths go. (Owner 2026-12-24: the control
+- **4b.** (done 2026-12-24) The imports in every crate name `laterna_show_types`; core's old paths go. (Owner 2026-12-24: the control
   data `Values`, `Animation`, `Preset` lie here for now; whether "controls" becomes a concept of its own is decided in
   step 7.)
 - **4c. `laterna-show-timeline`, the data.** `laterna-core/src/show/timeline/` as `timeline/` and `edit/`; then

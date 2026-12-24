@@ -4,7 +4,7 @@
 use std::time::Instant;
 
 use laterna_core::api::command::{Command, ControllerView, SceneCommand};
-use laterna_core::show::ids::{BankId, PresetSlot, SceneId};
+use laterna_show_types::ids::{BankId, PresetSlot, SceneId};
 use laterna_core::api::snapshot::Snapshot;
 
 use super::grid::{Half, HOLD};

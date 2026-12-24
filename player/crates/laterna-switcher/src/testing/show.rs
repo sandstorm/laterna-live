@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use laterna_base_gl::{self as gl, OffscreenGlContext};
-use laterna_core::show::ids::SceneId;
+use laterna_show_types::ids::SceneId;
 use laterna_core::show::catalog::{Catalog, Scene};
 use laterna_core::show::config::Group;
 use laterna_core::show::state::{RenderScale, Role, SceneLook, ShowState};

@@ -4,7 +4,7 @@
 
 use std::collections::BTreeMap;
 
-use laterna_core::show::ids::SceneId;
+use laterna_show_types::ids::SceneId;
 use serde::Serialize;
 use serde_json::value::{to_raw_value, RawValue};
 use ts_rs::TS;

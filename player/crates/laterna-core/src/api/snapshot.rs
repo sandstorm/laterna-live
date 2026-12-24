@@ -11,7 +11,7 @@ use serde::Serialize;
 
 pub use laterna_source::{Param, ParamKind, ParamValue};
 
-use crate::show::ids::{BankId, ControlName, MeId, SceneId};
+use laterna_show_types::ids::{BankId, ControlName, MeId, MeName, SceneId};
 use crate::api::answer::Answers;
 use crate::api::command::{RoutingRevision, ControllerView};
 use crate::api::me_view::{MeView, RetryIn};
@@ -22,11 +22,12 @@ use crate::api::timeline_view::TimelineView;
 use crate::api::wizard::WizardView;
 use crate::ports::SourceKind;
 use crate::show::catalog::Scene;
-use crate::show::config::{Group, MeName, ShowMes};
+use crate::show::config::{Group, ShowMes};
 use crate::show::route::Route;
 use crate::show::surface::Surface;
 use crate::show::settings::{AutoRestart, EditorReload, ShowMode, WindowMode};
-use crate::show::state::{BeatSettings, PerFrame, ShowState, Values};
+use laterna_show_types::controls::Values;
+use crate::show::state::{BeatSettings, PerFrame, ShowState};
 
 #[derive(Clone, Default)]
 pub struct Snapshot {

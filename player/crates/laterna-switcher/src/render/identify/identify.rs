@@ -3,7 +3,7 @@
 use std::time::{Duration, Instant};
 
 use laterna_base_gl::{self as gl, GLuint, Gl, Picture, RenderTarget};
-use laterna_core::show::show_seconds::ShowSeconds;
+use laterna_show_types::time::ShowSeconds;
 use laterna_core::api::command::IdentifyRequest;
 use laterna_core::show::route::{Route, Shown as Source, Sink};
 

@@ -2,10 +2,10 @@
 
 use std::sync::Arc;
 
-use laterna_core::show::ids::{ControlName, SceneId};
+use laterna_show_types::ids::{ControlName, SceneId};
 use laterna_core::api::command::BeatCommand;
 use laterna_core::show::palette::Palette;
-use laterna_core::show::state::{Curve, Each, Ends, Animation, Animations, Signal, Values};
+use laterna_show_types::controls::{Animation, Animations, Curve, Each, Ends, Signal, Values};
 use laterna_source::{Param, ParamKind, ParamValue};
 
 use crate::playing::beat::animation_value;

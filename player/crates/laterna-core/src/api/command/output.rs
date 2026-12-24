@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use crate::api::answer::RequestId;
 use crate::api::wizard::WizardAnswer;
 use crate::show::config::MeEdit;
-use crate::show::ids::MeId;
+use laterna_show_types::ids::MeId;
 use crate::show::route::Route;
 use crate::show::settings::FullScreen;
 use crate::show::surface::Surface;

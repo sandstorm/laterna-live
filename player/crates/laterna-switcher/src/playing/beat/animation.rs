@@ -1,7 +1,7 @@
 //! What an animated value (laterna-core's `Animation`) is at a moment of the beat (`Now`).
 
-use laterna_core::show::ids::ControlName;
-use laterna_core::show::state::{Animation, Curve, Each, Ends, Signal, PICKED_CURVES};
+use laterna_show_types::ids::ControlName;
+use laterna_show_types::controls::{Animation, Curve, Each, Ends, PICKED_CURVES, Signal};
 use laterna_source::ParamValue;
 
 use super::beat::Now;

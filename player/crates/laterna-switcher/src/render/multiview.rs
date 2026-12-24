@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use laterna_base_gl::{self as gl, GLuint, OffscreenGlContext, RenderTarget};
 use laterna_core::api::command::{EditedView, FaderView};
-use laterna_core::show::ids::SceneId;
+use laterna_show_types::ids::SceneId;
 use laterna_core::api::snapshot::Snapshot;
 
 use crate::frames::{Frames, MAX_SCALE, TILE_W};

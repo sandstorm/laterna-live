@@ -6,10 +6,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use laterna_base_media::audio::Speakers;
-use laterna_core::show::show_seconds::ShowSeconds;
-use laterna_core::show::ids::SceneId;
+use laterna_show_types::time::ShowSeconds;
+use laterna_show_types::ids::SceneId;
 use laterna_core::api::song_view::{SoundDevice, SoundView};
-use laterna_core::show::state::SoundOutputId;
+use laterna_show_types::sound::SoundOutputId;
 use parking_lot::Mutex;
 
 pub struct SoundStatus {

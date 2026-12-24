@@ -2,7 +2,7 @@
 //! the name ops are loaded by); a save tells the show to load the scene again.
 
 use laterna_core::api::command::InternalCommand;
-use laterna_core::show::ids::SceneId;
+use laterna_show_types::ids::SceneId;
 use serde_json::{json, Value};
 
 use crate::backend::Ctx;

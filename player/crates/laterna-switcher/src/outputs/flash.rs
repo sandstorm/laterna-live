@@ -2,7 +2,7 @@
 //! image) for the one frame of the show clock it is for; a click on the PA is planned for the same frame (`sound/click.rs`).
 
 use laterna_base_gl::{self as gl, Gl, Picture, RenderTarget};
-use laterna_core::show::show_seconds::ShowSeconds;
+use laterna_show_types::time::ShowSeconds;
 use laterna_core::show::route::{Route, Sink};
 
 use crate::clock::FrameRate;

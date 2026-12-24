@@ -4,7 +4,7 @@
 //! `{"result": {..}}`, an answer `{"pick": n}`, `{"go": "left"}` or `{"me": .., "feed": ..}`.
 
 use serde::{Deserialize, Serialize};
-use crate::show::config::MeName;
+use laterna_show_types::ids::MeName;
 
 /// The setup: there (built with DeckLink), running or not, the question it asks now, how its last run ended.
 #[derive(Clone, Default, PartialEq, Debug)]

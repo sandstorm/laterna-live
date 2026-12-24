@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 
 use laterna_core::api::snapshot::Snapshot;
-use laterna_core::show::config::MeName;
+use laterna_show_types::ids::MeName;
 use serde::Serialize;
 use ts_rs::TS;
 

@@ -4,7 +4,7 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
-use crate::show::state::ChannelOutputs;
+use laterna_show_types::sound::ChannelOutputs;
 use super::beat_grid::BeatGrid;
 use super::{is_length, is_moment};
 

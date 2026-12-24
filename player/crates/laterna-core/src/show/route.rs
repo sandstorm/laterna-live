@@ -6,8 +6,8 @@ use std::collections::{HashMap, HashSet};
 
 use serde::{Deserialize, Serialize};
 
-use crate::show::ids::DskId;
-use crate::show::config::{DisplayId, MeName};
+use laterna_show_types::ids::{DskId, MeName};
+use crate::show::config::DisplayId;
 use crate::show::output_window::{OutputWindow, WindowId};
 use crate::show::section::Section;
 use crate::show::surface::SurfaceId;

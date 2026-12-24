@@ -2,7 +2,7 @@
 //! a row stop it), frames dropped (their cause: `drop_cause`), the time of each stage of a frame (CPU, and GPU where
 //! the driver can measure it), summed up per second. What is wrong now, for the view: `warnings`.
 
-use laterna_core::show::ids::SceneId;
+use laterna_show_types::ids::SceneId;
 use std::sync::Arc;
 use std::sync::atomic::AtomicU64;
 use std::time::{Duration, Instant};

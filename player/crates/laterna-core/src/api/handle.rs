@@ -65,7 +65,7 @@ impl CommandInbox {
 mod tests {
     use super::*;
     use crate::api::command::{Command, MeCommand};
-    use crate::show::ids::MeId;
+    use laterna_show_types::ids::MeId;
 
     #[test]
     fn commands_in_snapshots_out() {

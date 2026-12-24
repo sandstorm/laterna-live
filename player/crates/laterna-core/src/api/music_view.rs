@@ -1,8 +1,8 @@
 //! What the music player does at the moment, as controllers see it. Its playlist and settings are in the show's state
 //! (`Music`), what is known of its files in the snapshot's songs.
 
-use crate::show::ids::SceneId;
-use crate::show::show_seconds::ShowSeconds;
+use laterna_show_types::ids::SceneId;
+use laterna_show_types::time::ShowSeconds;
 use crate::show::state::MusicSongId;
 
 #[derive(Clone, PartialEq, Debug, Default)]

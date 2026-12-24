@@ -1,7 +1,7 @@
 //! What is wrong with an ME now, for its view (`MeView::warnings`): its outputs', its scenes' (crashed, hanging) and
 //! a crash of its own code.
 
-use laterna_core::show::ids::SceneId;
+use laterna_show_types::ids::SceneId;
 use super::me::Me;
 
 impl Me {

@@ -7,7 +7,7 @@ use laterna_algo_frametime::{Cost, Drops, FrameRate, Load, Stage, TimeWindowStat
 use serde::{Serialize, Serializer};
 
 use crate::api::command::DskCommand;
-use crate::show::ids::{DskId, SceneId};
+use laterna_show_types::ids::{DskId, SceneId};
 use crate::show::automix::Automix;
 use crate::show::brightness::Brightness;
 use crate::show::route::Route;

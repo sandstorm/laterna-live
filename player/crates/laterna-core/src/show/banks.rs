@@ -4,8 +4,7 @@
 //! `"banks": {"<ME>": {"cols": 8..16, "slots": [[id | null, …], …], "names": ["…" | "", …]}}` (no "slots": one after
 //! the other; scenes in columns past "cols" are kept but not shown; no name: named after the groups of its scenes).
 
-use crate::show::config::MeName;
-use crate::show::ids::{DskId, SceneId};
+use laterna_show_types::ids::{DskId, MeName, SceneId};
 use crate::show::catalog::Scene;
 use crate::show::state::{MeBanks, Row, ShowState};
 

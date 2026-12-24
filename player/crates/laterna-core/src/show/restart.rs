@@ -5,7 +5,7 @@
 use laterna_algo_frametime::FrameRate;
 
 use crate::show::config::MeEdit;
-use crate::show::config::MeName;
+use laterna_show_types::ids::MeName;
 use crate::show::route::{Route, Sink};
 
 /// A change the show starts again for: everything is closed in order and opened anew.

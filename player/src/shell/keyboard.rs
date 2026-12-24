@@ -3,7 +3,7 @@
 
 use std::time::{Duration, Instant};
 
-use laterna_core::show::ids::{MeId, SceneId};
+use laterna_show_types::ids::{MeId, SceneId};
 use laterna_core::api::command::{Command, MeCommand, OutputCommand, ShowCommand};
 use laterna_core::api::snapshot::Snapshot;
 use laterna_core::show::automix::Automix;

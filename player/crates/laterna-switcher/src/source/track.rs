@@ -10,11 +10,12 @@ use std::sync::Arc;
 use std::time::SystemTime;
 
 use laterna_base_gl::{Gl, OffscreenGlContext, ShareGroup};
-use laterna_core::show::ids::SceneId;
+use laterna_show_types::ids::SceneId;
 use laterna_core::ports::{SourceKind, SourceLoader};
 use laterna_core::show::catalog::Catalog;
-use laterna_core::show::color_wheel::Harmony;
-use laterna_core::show::state::{for_source, Animations, FrameRateCap, RenderScale, State, Values};
+use laterna_show_types::colour::Harmony;
+use laterna_show_types::controls::{Animations, Values, for_source};
+use laterna_core::show::state::{FrameRateCap, RenderScale, State};
 use laterna_core::show::timeline::{Clip, ClipId, ClipLook, Timeline, TrackTarget};
 use laterna_source::{Param, ParamKind, ParamValue, Source};
 

@@ -2,12 +2,12 @@
 //! groups of scenes, the frame rate and the reference (what drives the show clock). It does not change while the show runs; what changes the MEs
 //! starts the show again.
 
-pub use laterna_show_types::ids::MeName;
 use std::collections::HashMap;
 use std::path::PathBuf;
 
 use laterna_algo_frametime::FrameRate;
 
+use laterna_show_types::ids::MeName;
 use crate::show::route::{Route, Shown};
 use crate::show::settings::AutoRestart;
 use crate::show::surface::Surface;

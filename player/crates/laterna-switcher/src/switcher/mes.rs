@@ -5,7 +5,8 @@ use std::sync::Arc;
 use laterna_core::api::command::{MeCommand, RouteRequest};
 use laterna_core::show::config::MeEdit;
 use laterna_core::ports::ConfigStore;
-use laterna_core::show::config::{MeName, MeSpec};
+use laterna_show_types::ids::MeName;
+use laterna_core::show::config::MeSpec;
 use laterna_core::show::surface;
 
 use crate::frames::Frames;

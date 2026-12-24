@@ -106,7 +106,7 @@ use laterna_core::api::command::{Command, MeCommand};
 use laterna_core::ports::NoWindows;
 use laterna_core::show::catalog::{Catalog, Scene};
 use laterna_core::show::config::{Group, MeConfig, MeSpec};
-use laterna_core::show::ids::MeId;
+use laterna_show_types::ids::MeId;
 use laterna_core::show::route::{Route, Sink};
 use laterna_core::show::settings::{AutoRestart, EditorReload, Startup, TransitionRate, WindowMode};
 use laterna_core::testing::{MemoryStore, MemoryTimelines};

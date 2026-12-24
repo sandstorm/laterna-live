@@ -5,12 +5,12 @@ use std::sync::mpsc::{Sender, channel};
 
 use arc_swap::ArcSwap;
 use laterna_base_gl::{self as gl, ShareGroup};
-use laterna_core::show::ids::{ControlName, SceneId};
+use laterna_show_types::ids::{ControlName, MeName, SceneId};
 use laterna_core::api::command::MeCommand;
 use laterna_core::api::me_view::MeView;
 use laterna_core::ports::OutputFactory;
 use laterna_core::show::automix::Automix;
-use laterna_core::show::config::{MeName, MeSpec};
+use laterna_core::show::config::MeSpec;
 use laterna_core::show::settings::{EditorReload, TransitionRate};
 
 use crate::clock::{ClockRole, FrameRate};

@@ -1,7 +1,7 @@
 //! The timelines as Operate sees them: where each one is comes with every state, what is in it only when asked for
 //! (GET /api/timeline), because that is long and seldom changes.
 
-use laterna_core::show::ids::SceneId;
+use laterna_show_types::ids::SceneId;
 use laterna_core::api::snapshot::Snapshot;
 use laterna_core::api::timeline_view::TimelineView;
 use laterna_core::show::timeline::Timeline;

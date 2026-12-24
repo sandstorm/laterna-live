@@ -4,7 +4,8 @@ use std::path::PathBuf;
 
 use laterna_base_media::audio::SoundFile;
 use laterna_core::api::song_view::{SongFileState, SongLoudness, SongTempo};
-use laterna_core::show::state::{MusicSongId, SoundOutputId, SoundRole};
+use laterna_show_types::sound::SoundOutputId;
+use laterna_core::show::state::{MusicSongId, SoundRole};
 use laterna_core::show::timeline::Timeline;
 use laterna_core::testing::capture_log;
 use parking_lot::Mutex;

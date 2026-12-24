@@ -9,7 +9,7 @@ use arc_swap::ArcSwap;
 use parking_lot::Mutex;
 
 use crate::show::config::Group;
-use crate::show::ids::SceneId;
+use laterna_show_types::ids::SceneId;
 
 /// A scene: one column of the grid, what the operator cues (a cables patch, an ISF shader or Shadertoy code; a
 /// source renders it).

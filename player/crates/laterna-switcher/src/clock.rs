@@ -3,7 +3,7 @@
 //! tick. Or a `ClockThread` advances it at the frame rate ("reference": "internal"). A tick's time is a frame number at
 //! the frame rate (`FrameTime`), kept with the wall clock in whole frames (`Steady`).
 
-use laterna_core::show::show_seconds::ShowSeconds;
+use laterna_show_types::time::ShowSeconds;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;

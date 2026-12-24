@@ -3,14 +3,15 @@
 
 use std::collections::BTreeMap;
 
-use laterna_core::show::ids::{ControlName, MeId, SceneId};
+use laterna_show_types::ids::{ControlName, MeId, SceneId};
 use laterna_core::api::command::ControllerView;
 use laterna_core::api::speed_editor::SpeedEditorView;
 use laterna_core::api::render_job::RenderJobView;
 use laterna_core::api::snapshot::{BeatPage, Param, ParamKind, SceneInfo, Snapshot};
 use laterna_core::ports::SourceKind;
 use laterna_core::show::settings::{AutoRestart, EditorReload, ShowMode, WindowMode};
-use laterna_core::show::state::{Arrangement, SceneControls, SceneLook, Values};
+use laterna_show_types::controls::Values;
+use laterna_core::show::state::{Arrangement, SceneControls, SceneLook};
 use serde::Serialize;
 use ts_rs::TS;
 

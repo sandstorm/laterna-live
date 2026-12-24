@@ -6,9 +6,10 @@ use super::timeline::EditedView;
 
 use crate::api::answer::RequestId;
 use crate::show::config::NewGroup;
-use crate::show::ids::{BankId, MeId, SceneId};
+use laterna_show_types::ids::{BankId, MeId, SceneId};
 use crate::show::settings::{EditorReload, ShowMode};
-use crate::show::state::{Arrangement, SceneLook, SoundOutputId, SoundOutputs};
+use laterna_show_types::sound::SoundOutputId;
+use crate::show::state::{Arrangement, SceneLook, SoundOutputs};
 
 /// The show as a whole.
 #[derive(PartialEq, Debug, Serialize, Deserialize)]

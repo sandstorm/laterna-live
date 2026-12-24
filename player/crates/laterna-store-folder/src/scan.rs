@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 use laterna_core::show::catalog::Scene;
 use laterna_core::show::config::Group;
-use laterna_core::show::ids::SceneId;
+use laterna_show_types::ids::SceneId;
 
 /// The scenes of the groups: each group's subfolders that `source_file` finds a file in (the caller decides what
 /// counts, e.g. patch.json, image.glsl, *.fs), sorted by name, the groups in order. An id is the folder relative to

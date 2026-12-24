@@ -4,7 +4,7 @@ use std::fmt::Write;
 use std::time::Duration;
 
 use laterna_algo_frametime::{Cost, Load};
-use laterna_core::show::ids::SceneId;
+use laterna_show_types::ids::SceneId;
 
 /// A second of a patch on air.
 pub(super) struct Sample {

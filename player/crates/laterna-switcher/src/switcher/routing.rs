@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use laterna_core::api::command::{RouteAnswer, RouteRequest};
 use laterna_core::ports::ConfigStore;
-use laterna_core::show::config::MeName;
+use laterna_show_types::ids::MeName;
 use laterna_core::show::restart::Drastic;
 use laterna_core::show::route::{self, Route};
 use laterna_core::show::surface::{self, Surface};

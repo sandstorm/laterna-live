@@ -38,7 +38,7 @@ impl Store for FolderStore {
 mod tests {
     use super::*;
     use crate::delayed_writer::{AT_MOST, QUIET};
-    use laterna_core::show::ids::SceneId;
+    use laterna_show_types::ids::SceneId;
     use laterna_core::show::state::Arrangement;
     use serde_json::{json, Value};
     use std::path::Path;

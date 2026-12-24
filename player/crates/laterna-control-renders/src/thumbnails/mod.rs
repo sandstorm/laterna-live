@@ -17,7 +17,7 @@ use laterna_core::api::handle::SwitcherHandle;
 use laterna_core::api::me_view::MeView;
 use laterna_core::api::snapshot::Snapshot;
 use laterna_core::ports::SourceKind;
-use laterna_core::show::config::MeName;
+use laterna_show_types::ids::MeName;
 
 mod picture;
 mod shot;

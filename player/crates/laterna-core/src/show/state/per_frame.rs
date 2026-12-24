@@ -3,9 +3,9 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 
-use crate::show::ids::SceneId;
+use laterna_show_types::ids::{MeName, SceneId};
 use crate::show::catalog::Scene;
-use crate::show::config::{Group, MeName};
+use crate::show::config::Group;
 use crate::show::brightness::Brightness;
 use crate::show::palette::{KeepsColors, Palette};
 use crate::show::settings::{AutoRestart, AutomixPicks};

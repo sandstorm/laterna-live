@@ -7,9 +7,9 @@ use serde::{Deserialize, Serialize};
 
 use laterna_source::ParamValue;
 
-use crate::show::ids::{ControlName, PresetSlot};
-use crate::show::color_wheel::Harmony;
-use laterna_show_types::controls::{Animation, Animations, Preset, Values, PRESETS};
+use laterna_show_types::ids::{ControlName, PresetSlot};
+use laterna_show_types::colour::Harmony;
+use laterna_show_types::controls::{Animation, Animations, PRESETS, Preset, Values};
 
 /// One scene's controls as set. Its JSON: `{"values": {name: value}, "harmony": "triad", "animations": {name: animation},
 /// "lastAnimations": {name: {mode: animation}}, "presets": {"1".."14": {"values": {…}, "animations": {…}}}}`, empty

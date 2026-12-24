@@ -8,8 +8,7 @@ use std::time::{Duration, Instant};
 use arc_swap::ArcSwap;
 use laterna_algo_frametime::Stage;
 use laterna_core::api::me_view::MeView;
-use laterna_core::show::config::MeName;
-use laterna_core::show::ids::SceneId;
+use laterna_show_types::ids::{MeName, SceneId};
 
 use crate::me::MeHandle;
 

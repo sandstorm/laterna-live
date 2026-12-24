@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use laterna_core::show::ids::SceneId;
+use laterna_show_types::ids::SceneId;
 
 use crate::source::{SourceThread, Status};
 

@@ -9,7 +9,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use laterna_core::show::catalog::Scene;
-use laterna_core::show::state::SHOW_FILE;
+use laterna_show_types::controls::SHOW_FILE;
 use parking_lot::Mutex;
 
 /// The show's shared images (uploads from Operate land here).

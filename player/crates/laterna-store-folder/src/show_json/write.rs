@@ -4,7 +4,8 @@
 use std::path::{Path, PathBuf};
 
 use laterna_core::show::config::MeEdit;
-use laterna_core::show::config::{MeName, NewGroup, ShowMes};
+use laterna_show_types::ids::MeName;
+use laterna_core::show::config::{NewGroup, ShowMes};
 use laterna_core::show::route::{Route, Shown};
 use laterna_core::show::surface::Surface;
 use laterna_core::FrameRate;

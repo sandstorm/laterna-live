@@ -4,8 +4,8 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::show::ids::{PresetSlot, SceneId};
-use crate::show::state::Preset;
+use laterna_show_types::ids::{PresetSlot, SceneId};
+use laterna_show_types::controls::Preset;
 use super::clip::{Clip, ClipId};
 use super::song::{Song, SongId};
 use super::timeline::{cleaned_presets, cleaned_songs, Timeline};

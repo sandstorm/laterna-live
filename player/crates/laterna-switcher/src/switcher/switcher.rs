@@ -6,9 +6,9 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use laterna_core::show::show_seconds::ShowSeconds;
+use laterna_show_types::time::ShowSeconds;
 use laterna_core::api::command::MeCommand;
-use laterna_core::show::ids::MeId;
+use laterna_show_types::ids::MeId;
 use laterna_core::api::handle::{self, SwitcherHandle};
 use laterna_core::show::config::Reference;
 use laterna_core::show::output_window::{OutputWindow, WindowId};

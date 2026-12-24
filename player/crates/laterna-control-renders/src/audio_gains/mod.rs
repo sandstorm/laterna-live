@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
 use std::time::Duration;
 
-use laterna_core::show::ids::SceneId;
+use laterna_show_types::ids::SceneId;
 use measure::{compare, motion, Measured, LEVELS};
 
 use crate::laterna_render::render;

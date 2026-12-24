@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use laterna_algo_audio_beat::{Estimate, Grid, Tempo};
-use laterna_core::show::show_seconds::ShowSeconds;
+use laterna_show_types::time::ShowSeconds;
 use laterna_core::api::command::BeatCommand;
 use laterna_core::api::snapshot::{BeatPage, BeatView, Loudness, SoundInput};
 use laterna_core::show::state::MusicSongId;

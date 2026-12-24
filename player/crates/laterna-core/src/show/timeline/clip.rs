@@ -5,9 +5,9 @@ use std::collections::BTreeMap;
 use laterna_source::{Param, ParamKind};
 use serde::{Deserialize, Serialize};
 
-use crate::show::ids::{ControlName, PresetSlot, SceneId};
-use crate::show::color_wheel::Harmony;
-use crate::show::state::{Animations, Preset, Values};
+use laterna_show_types::ids::{ControlName, PresetSlot, SceneId};
+use laterna_show_types::colour::Harmony;
+use laterna_show_types::controls::{Animations, Preset, Values};
 use super::keyframes::Keyframes;
 use super::{is_length, is_moment};
 

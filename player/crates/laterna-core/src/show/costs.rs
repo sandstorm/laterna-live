@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 use laterna_algo_frametime::Cost;
 use parking_lot::Mutex;
 
-use crate::show::ids::SceneId;
+use laterna_show_types::ids::SceneId;
 
 /// A scene measured this recently runs now.
 const RUNNING: Duration = Duration::from_millis(2500);

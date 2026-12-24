@@ -5,12 +5,12 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use laterna_core::show::show_seconds::ShowSeconds;
+use laterna_show_types::time::ShowSeconds;
 use laterna_core::api::command::TimelineCommand;
-use laterna_core::show::ids::SceneId;
+use laterna_show_types::ids::SceneId;
 use laterna_core::api::timeline_view::TimelineView;
 use laterna_core::ports::TimelineStore;
-use laterna_core::show::state::linked_file;
+use laterna_show_types::sound::linked_file;
 use laterna_core::show::timeline::{Timeline, TimelineEdit};
 
 use crate::playing::timelines::{LiveTimeline, LiveTimelines, Transport};

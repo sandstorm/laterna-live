@@ -8,7 +8,7 @@ use std::time::SystemTime;
 
 use arc_swap::ArcSwap;
 use laterna_base_media::audio::SoundFile;
-use laterna_core::show::ids::SceneId;
+use laterna_show_types::ids::SceneId;
 use laterna_core::api::song_view::{SongFacts, SongFileState, SongFileView, SongOwner, SongTempo};
 use laterna_core::show::timeline::{BeatGrid, Song};
 use parking_lot::Mutex;

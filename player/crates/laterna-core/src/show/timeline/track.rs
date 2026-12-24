@@ -4,8 +4,7 @@ use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
-use crate::show::ids::DskId;
-use crate::show::config::MeName;
+use laterna_show_types::ids::{DskId, MeName};
 use super::clip::{Clip, ClipId};
 
 /// What a track plays on: an ME's background (`dsk` None), or one of its downstream keys. As JSON: `{"me": "STAGE",

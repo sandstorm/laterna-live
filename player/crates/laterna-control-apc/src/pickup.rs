@@ -3,7 +3,7 @@
 
 use std::time::{Duration, Instant};
 
-use laterna_core::show::ids::{ControlName, SceneId};
+use laterna_show_types::ids::{ControlName, SceneId};
 use laterna_core::api::command::FaderView;
 use laterna_core::show::brightness::Brightness;
 

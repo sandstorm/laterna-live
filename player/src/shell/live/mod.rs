@@ -5,7 +5,7 @@
 mod start;
 mod window_events;
 
-use laterna_core::show::ids::SceneId;
+use laterna_show_types::ids::SceneId;
 use std::path::Path;
 use std::time::{Duration, Instant};
 

@@ -9,8 +9,8 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use laterna_base_media::audio::{Speaker, Speakers};
-use laterna_core::show::show_seconds::ShowSeconds;
-use laterna_core::show::ids::SceneId;
+use laterna_show_types::time::ShowSeconds;
+use laterna_show_types::ids::SceneId;
 use laterna_core::api::song_view::{SongFacts, SongOwner};
 use laterna_core::show::state::{Music, SoundOutput, SoundOutputs, SoundRole};
 use laterna_core::show::timeline::Song;

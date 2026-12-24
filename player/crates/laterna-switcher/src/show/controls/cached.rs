@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use laterna_core::show::ids::SceneId;
+use laterna_show_types::ids::SceneId;
 use parking_lot::Mutex;
 
 /// How old an answer about a file may be.

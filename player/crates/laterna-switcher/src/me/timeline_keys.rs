@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use laterna_base_gl::GLuint;
-use laterna_core::show::ids::{DskId, SceneId};
+use laterna_show_types::ids::{DskId, SceneId};
 use laterna_core::show::timeline::TrackTarget;
 
 use crate::source::registry::SourceRequest;

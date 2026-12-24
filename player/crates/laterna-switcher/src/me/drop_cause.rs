@@ -4,7 +4,7 @@
 use std::time::Duration;
 
 use laterna_algo_frametime::{Cost, Stage, TimeWindowStats};
-use laterna_core::show::ids::SceneId;
+use laterna_show_types::ids::SceneId;
 
 use super::health::Health;
 use super::me::Me;

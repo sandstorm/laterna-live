@@ -2,8 +2,8 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use laterna_algo_frametime::{Cost, FrameRate, STAGES, TimeWindowStats, Times};
-use laterna_core::show::show_seconds::ShowSeconds;
-use laterna_core::show::ids::{BankId, MeId, PresetSlot, SceneId};
+use laterna_show_types::time::ShowSeconds;
+use laterna_show_types::ids::{BankId, MeId, PresetSlot, SceneId};
 use laterna_core::api::command::{FaderView, ControllerView};
 use laterna_core::api::me_view::{DisplayFit, DskView, FadeToBlack, Fit, MeView, OnPreview, OnProgram, RetryIn};
 use laterna_core::api::snapshot::{BeatPage, MeSnapshot, MultiviewView, OutputsView, Param, ParamKind, ParamValue, SceneInfo, Snapshot, SoundInput};
@@ -15,7 +15,8 @@ use laterna_core::show::catalog::Scene;
 use laterna_core::show::config::Group;
 use laterna_core::show::route::Route;
 use laterna_core::show::settings::{AutoRestart, EditorReload, ShowMode, TransitionRate, WindowMode};
-use laterna_core::show::state::{Animation, BeatSettings, Role, SceneControls, SceneLook, ShowState, Values};
+use laterna_show_types::controls::{Animation, Values};
+use laterna_core::show::state::{BeatSettings, Role, SceneControls, SceneLook, ShowState};
 use serde_json::{Value, json};
 
 mod show_setup;

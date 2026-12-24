@@ -13,7 +13,8 @@ use std::path::{Path, PathBuf};
 
 use laterna_core::show::config::MeEdit;
 use laterna_core::ports::ConfigStore;
-use laterna_core::show::config::{MeName, NewGroup, ShowConfig, ShowMes};
+use laterna_show_types::ids::MeName;
+use laterna_core::show::config::{NewGroup, ShowConfig, ShowMes};
 use laterna_core::show::route::Route;
 use laterna_core::show::surface::Surface;
 use laterna_core::FrameRate;

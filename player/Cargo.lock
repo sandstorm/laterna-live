@@ -1214,6 +1214,7 @@ dependencies = [
  "laterna-core",
  "laterna-io-decklink",
  "laterna-io-syphon",
+ "laterna-show-types",
  "laterna-source",
  "laterna-source-cables",
  "laterna-source-isf",
@@ -1302,6 +1303,7 @@ version = "0.1.0"
 dependencies = [
  "core-foundation 0.10.1",
  "laterna-core",
+ "laterna-show-types",
  "log",
  "midir",
  "serde_json",
@@ -1313,6 +1315,7 @@ version = "0.1.0"
 dependencies = [
  "cap-std",
  "laterna-core",
+ "laterna-show-types",
  "log",
  "parking_lot",
  "percent-encoding",
@@ -1327,6 +1330,7 @@ version = "0.1.0"
 dependencies = [
  "laterna-base-media",
  "laterna-core",
+ "laterna-show-types",
  "log",
 ]
 
@@ -1346,6 +1350,7 @@ dependencies = [
  "laterna-algo-frametime",
  "laterna-base-media",
  "laterna-core",
+ "laterna-show-types",
  "libc",
  "log",
  "parking_lot",
@@ -1477,6 +1482,7 @@ name = "laterna-store-folder"
 version = "0.1.0"
 dependencies = [
  "laterna-core",
+ "laterna-show-types",
  "log",
  "serde",
  "serde_json",
@@ -1495,6 +1501,7 @@ dependencies = [
  "laterna-base-gl",
  "laterna-base-media",
  "laterna-core",
+ "laterna-show-types",
  "laterna-source",
  "libc",
  "log",
