@@ -3,7 +3,7 @@
 Laterna Live (binary `laterna`, the switcher; `laterna-render` renders for conformance): native (Rust, no JS engine) live video and shader tool. It plays
 cables.gl patches, ISF and Shadertoy shaders, and ships a conformance suite that compares it frame by frame
 against the real cables runtime in headless Chrome. Read README.md (what exists), TODO.md (what's next),
-docs/protocol.md (frame protocol + laterna-render's CLI contract). `docs/` is curated by a person; `docs/agent-notes/` holds dated notes written by agents, never updated (handoff-2026-12.md: decisions, history, gotchas; restructure-2026-12-19.md: the restructuring in progress). New agent write-ups go to `docs/agent-notes/`.
+docs/protocol.md (frame protocol + laterna-render's CLI contract), docs/ARCHITECTURE.md (how the Rust code is cut into modules and what changes next: a proposal of 2026-12-24 until the owner agreed). `docs/` is curated by a person; `docs/agent-notes/` holds dated notes written by agents, never updated (handoff-2026-12.md: decisions, history, gotchas; restructure-2026-12-19.md: the restructuring in progress). New agent write-ups go to `docs/agent-notes/`.
 
 ## Owner preferences (keep these)
 
