@@ -3,19 +3,18 @@
 //! the thread looks, the newest search only, and hands what it found to `Songs`. While a file is not found, it looks again now and
 //! then: a disk may be mounted later.
 
-use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::sync::mpsc::{channel, RecvTimeoutError, Sender};
 use std::sync::Arc;
 use std::time::Duration;
 
-use laterna_show_types::ids::SceneId;
 use laterna_core::api::song_view::SongOwner;
 use laterna_show_timeline::TimelineStore;
 use laterna_show_types::sound::linked_file;
 use laterna_core::show::state::{SongFolders, MUSIC_FOLDER};
 
 use crate::playing::songs::{SongPlace, Songs};
+use super::timelines::TimelineSearch;
 
 /// While a file is not found, it is looked for again after this long.
 pub(super) const LOOK_AGAIN: Duration = Duration::from_secs(5);
@@ -30,20 +29,10 @@ pub(super) struct SongSearch {
     pub(super) music: Vec<String>,
 }
 
-/// A timeline's sound files: those beside its file, and the linked ones it has.
-pub(super) struct TimelineSearch {
-    pub(super) scene: SceneId,
-    pub(super) file: PathBuf,
-    /// the linked files it uses, used since the show started, or that were chosen for it
-    pub(super) linked: BTreeSet<String>,
-    /// ... of them, those it uses now: kept also when their folder is not linked any more
-    pub(super) used: BTreeSet<String>,
-}
-
 impl SongSearch {
     /// What each owner can use, as the disk has it now.
     pub(super) fn places(&self, store: &dyn TimelineStore) -> Vec<(SongOwner, Vec<SongPlace>)> {
-        let timelines = self.timelines.iter().map(|timeline| (SongOwner::Timeline(timeline.scene.clone()), timeline.places(&self.folders, store)));
+        let timelines = self.timelines.iter().map(|timeline| (SongOwner::Timeline(timeline.scene.clone()), places_of(timeline, &self.folders, store)));
         let music = self.music.iter().map(|file| {
             let path = match linked_file(file) {
                 Some((folder, below)) => self.folders.find(folder).and_then(|folder| store.linked_song(folder, below)),
@@ -55,16 +44,15 @@ impl SongSearch {
     }
 }
 
-impl TimelineSearch {
-    fn places(&self, folders: &SongFolders, store: &dyn TimelineStore) -> Vec<SongPlace> {
-        let linked = |name: &String| {
-            let (folder, below) = linked_file(name)?;
-            let folder = folders.find(folder);
-            let path = folder.and_then(|folder| store.linked_song(folder, below));
-            (folder.is_some() || self.used.contains(name)).then(|| SongPlace { name: name.clone(), path })
-        };
-        store.songs(&self.file).into_iter().filter_map(SongPlace::beside).chain(self.linked.iter().filter_map(linked)).collect()
-    }
+/// The sound files a timeline can use: `search`, with the linked `folders`, as the disk has it now.
+fn places_of(search: &TimelineSearch, folders: &SongFolders, store: &dyn TimelineStore) -> Vec<SongPlace> {
+    let linked = |name: &String| {
+        let (folder, below) = linked_file(name)?;
+        let folder = folders.find(folder);
+        let path = folder.and_then(|folder| store.linked_song(folder, below));
+        (folder.is_some() || search.used.contains(name)).then(|| SongPlace { name: name.clone(), path })
+    };
+    store.songs(&search.file).into_iter().filter_map(SongPlace::beside).chain(search.linked.iter().filter_map(linked)).collect()
 }
 
 /// The thread that looks. It ends with the desk (its last search may still be looked at).
@@ -123,6 +111,7 @@ mod tests {
     use std::time::{Duration, Instant};
 
     use laterna_show_timeline::Timeline;
+    use laterna_show_timeline::testing::MemoryTimelines;
     use parking_lot::Mutex;
 
     use super::*;
@@ -151,6 +140,22 @@ mod tests {
 
     fn search(files: &[&str]) -> SongSearch {
         SongSearch { show: "/show".into(), folders: SongFolders::default(), timelines: vec![], music: files.iter().map(|file| file.to_string()).collect() }
+    }
+
+    #[test]
+    fn files_of_linked_folders() {
+        let folders = SongFolders::default().with("/music/set".into()).unwrap();
+        let songs = |linked: &[&str], used: &[&str], folders: &SongFolders| {
+            let names = |names: &[&str]| names.iter().map(|name| name.to_string()).collect();
+            let timeline = TimelineSearch { scene: "g/show".into(), file: "g/show".into(), linked: names(linked), used: names(used) };
+            let search = SongSearch { show: "/show".into(), folders: folders.clone(), timelines: vec![timeline], music: vec![] };
+            let (_, songs) = search.places(&MemoryTimelines::default()).into_iter().find(|(owner, _)| *owner == SongOwner::Timeline("g/show".into())).unwrap();
+            songs.into_iter().map(|song| (song.name, song.path)).collect::<Vec<_>>()
+        };
+        let found = |name: &str| (name.to_string(), Some(PathBuf::from("/music").join(name)));
+        let linked = ["set/a.mp3", "set/late/b.mp3", "set/none.mp3"];
+        assert_eq!(songs(&linked, &["set/none.mp3"], &folders), [found("set/a.mp3"), found("set/late/b.mp3"), ("set/none.mp3".into(), None)]);
+        assert_eq!(songs(&linked, &["set/none.mp3"], &SongFolders::default()), [("set/none.mp3".into(), None)], "unlinked: only what it uses, not found");
     }
 
     /// Asking returns at once while the disk hangs; of what was asked meanwhile only the newest is looked for.

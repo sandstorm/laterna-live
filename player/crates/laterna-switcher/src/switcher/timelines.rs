@@ -11,7 +11,6 @@ use laterna_show_types::ids::SceneId;
 use laterna_show_types::sound::linked_file;
 
 use crate::playing::timelines::{LiveTimeline, Transport};
-use super::song_finder::TimelineSearch;
 
 pub(super) struct Timelines {
     store: Arc<dyn TimelineStore>,
@@ -42,6 +41,16 @@ impl Refusals {
         self.last = Some((reason.to_string(), now));
         !logged
     }
+}
+
+/// What is looked for as a timeline's sound files: those beside its file, and the linked ones it has.
+pub(super) struct TimelineSearch {
+    pub(super) scene: SceneId,
+    pub(super) file: PathBuf,
+    /// the linked files it uses, used since the show started, or that were chosen for it
+    pub(super) linked: BTreeSet<String>,
+    /// ... of them, those it uses now: kept also when their folder is not linked any more
+    pub(super) used: BTreeSet<String>,
 }
 
 /// A timeline of the show.
@@ -137,7 +146,7 @@ impl Timelines {
         self.store.create(&group.join(name).join("timeline.json"))
     }
 
-    /// The sound files each of them can use, with those of the linked `folders`.
+    /// What is looked for as the sound files of each of them.
     pub(super) fn song_search(&self) -> Vec<TimelineSearch> {
         self.timelines.iter().map(|(scene, running)| running.song_search(scene)).collect()
     }
@@ -307,9 +316,6 @@ mod tests {
     use super::*;
     use laterna_show_timeline::testing::MemoryTimelines;
     use serde_json::json;
-    use super::super::song_finder::SongSearch;
-    use laterna_core::api::song_view::SongOwner;
-    use laterna_core::show::state::SongFolders;
 
     fn edit(scene: &str) -> TimelineCommand {
         serde_json::from_value(json!({"do": "edit", "edits": [{"do": "putClip", "target": {"me": "A"}, "clip": {"id": 1, "start": 0, "length": 8, "scene": scene}}]})).unwrap()
@@ -426,32 +432,30 @@ mod tests {
     }
 
     #[test]
-    fn files_of_linked_folders() {
+    fn what_is_looked_for() {
         let (mut t, store, id) = timelines();
         let song = |id: u32, file: &str| json!({"do": "putSong", "song": {"id": id, "file": file, "start": 100 * id, "length": 60.0, "grid": {"bpm": 120.0, "first": 0.0}}});
         let edit = |edit: serde_json::Value| serde_json::from_value::<TimelineCommand>(json!({"do": "edit", "edits": [edit]})).unwrap();
-        let folders = SongFolders::default().with("/music/set".into()).unwrap();
-        let songs = |t: &Timelines, folders: &SongFolders| {
-            let search = SongSearch { show: "/show".into(), folders: folders.clone(), timelines: t.song_search(), music: vec![] };
-            let (_, songs) = search.places(&*store).into_iter().find(|(owner, _)| *owner == SongOwner::Timeline("g/show".into())).unwrap();
-            songs.into_iter().map(|song| (song.name, song.path)).collect::<Vec<_>>()
+        let files = |t: &Timelines| {
+            let search = t.song_search().into_iter().find(|search| search.scene == "g/show").unwrap();
+            assert_eq!(search.file, Path::new("g/show"));
+            (search.linked.into_iter().collect::<Vec<_>>(), search.used.into_iter().collect::<Vec<_>>())
         };
-        let found = |name: &str| (name.to_string(), Some(PathBuf::from("/music").join(name)));
+        let names = |names: &[&str]| names.iter().map(|name| name.to_string()).collect::<Vec<_>>();
         t.command(&id, TimelineCommand::AddSongFile { file: "set/a.mp3".into() }, ShowSeconds(0.0)).unwrap();
         assert!(t.take_new_songs() && !t.take_new_songs());
         assert!(t.command(&id, TimelineCommand::AddSongFile { file: "set/../../b.mp3".into() }, ShowSeconds(0.0)).is_err());
-        assert_eq!(songs(&t, &folders), [found("set/a.mp3")]);
+        assert_eq!(files(&t), (names(&["set/a.mp3"]), names(&[])));
         t.command(&id, edit(song(1, "set/late/b.mp3")), ShowSeconds(0.0)).unwrap();
         assert!(t.take_new_songs());
         t.command(&id, edit(song(2, "set/none.mp3")), ShowSeconds(0.0)).unwrap();
         t.command(&id, edit(json!({"do": "removeSong", "id": 1})), ShowSeconds(0.0)).unwrap();
-        assert_eq!(songs(&t, &folders), [found("set/a.mp3"), found("set/late/b.mp3"), ("set/none.mp3".into(), None)], "a removed one can come back");
-        assert_eq!(songs(&t, &SongFolders::default()), [("set/none.mp3".into(), None)], "unlinked: only what it uses, not found");
+        assert_eq!(files(&t), (names(&["set/a.mp3", "set/late/b.mp3", "set/none.mp3"]), names(&["set/none.mp3"])), "a removed one can come back");
         // started again: what its songs name
         store.flush();
         let mut again = Timelines::new(store.clone());
         again.set_scenes([(id.clone(), PathBuf::from("g/show"))].into_iter(), &BTreeMap::new());
-        assert_eq!(songs(&again, &folders), [("set/none.mp3".into(), None)]);
+        assert_eq!(files(&again), (names(&["set/none.mp3"]), names(&["set/none.mp3"])));
     }
 
     #[test]
