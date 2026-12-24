@@ -7,7 +7,8 @@ use laterna_core::ports::{ConfigStore, OutputFactory};
 use laterna_core::show::settings::WindowMode;
 use laterna_switcher::clock::FrameRate;
 use laterna_switcher::show::Show;
-use laterna_switcher::switcher::{self, Switcher, Wizard};
+use laterna_switcher::switcher::{self, Wizard};
+use laterna_switcher::Switcher;
 
 use crate::wiring::controllers::Controllers;
 

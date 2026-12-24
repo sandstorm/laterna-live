@@ -10,7 +10,7 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 use laterna_base_gl::{self as gl, OffscreenGlContext};
-use laterna_switcher::switcher::Switcher;
+use laterna_switcher::Switcher;
 use winit::event_loop::ActiveEventLoop;
 
 use super::keyboard::Keyboard;

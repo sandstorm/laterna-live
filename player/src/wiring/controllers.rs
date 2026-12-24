@@ -10,7 +10,7 @@ use laterna_control_apc as apc;
 use laterna_control_speed_editor as speed_editor;
 use laterna_control_web as web;
 use laterna_switcher::show::Show;
-use laterna_switcher::switcher::Switcher;
+use laterna_switcher::Switcher;
 
 use laterna_control_renders::{Renders, Thumbnails};
 use crate::wiring::setup_folder::SetupFolder;

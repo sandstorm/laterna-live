@@ -102,17 +102,19 @@ switcher.ending();                     // Some(Restart) once what needs a new st
 ```rust
 use std::sync::Arc;
 use laterna_base_gl::OffscreenGlContext;
-use laterna_core::api::command::{Command, MeCommand, MeId, SceneId};
+use laterna_core::api::command::{Command, MeCommand};
 use laterna_core::ports::NoWindows;
 use laterna_core::show::catalog::{Catalog, Scene};
 use laterna_core::show::config::{Group, MeConfig, MeSpec};
+use laterna_core::show::ids::MeId;
 use laterna_core::show::route::{Route, Sink};
 use laterna_core::show::settings::{AutoRestart, EditorReload, Startup, TransitionRate, WindowMode};
 use laterna_core::testing::{MemoryStore, MemoryTimelines};
 use laterna_core::FrameRate;
 use laterna_switcher::show::Show;
-use laterna_switcher::switcher::{Config, Ports, Switcher};
+use laterna_switcher::switcher::{Config, Ports};
 use laterna_switcher::testing::{recorded, recording_outputs, TestLoader, RED};
+use laterna_switcher::Switcher;
 
 fn main() -> Result<(), String> {
     // One group with one scene; its file names the test source that fills red.
@@ -124,7 +126,7 @@ fn main() -> Result<(), String> {
 
     // An ME of 64x32 at 25 fps; its program goes to an output that keeps its frames in memory
     // (a recording output takes the place of a Syphon server here).
-    let route = Route::program(Sink::Syphon("led-out".into()), "LED");
+    let route = Route::program(Sink::Syphon("led-out".into()), &"LED".into());
     let led = MeSpec { name: "LED".into(), config: MeConfig { width: Some(64), height: Some(32), ..Default::default() }, routes: vec![route] };
     let config = Config {
         mes: vec![led],

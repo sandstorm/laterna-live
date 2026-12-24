@@ -7,7 +7,7 @@ use std::time::Instant;
 use laterna_base_gl::{self as gl, OffscreenGlContext};
 use laterna_core::ports::{NoWindows, Windows};
 use laterna_core::show::settings::WindowMode;
-use laterna_switcher::switcher::{self, Switcher};
+use laterna_switcher::{switcher, Switcher};
 use winit::event_loop::ActiveEventLoop;
 
 use super::Live;

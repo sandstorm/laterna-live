@@ -12,7 +12,7 @@ use laterna_base_gl::OffscreenGlContext;
 use laterna_core::api::command::InternalCommand;
 use laterna_core::ports::ShownWindow;
 use laterna_core::show::output_window::WindowId;
-use laterna_switcher::switcher::Switcher;
+use laterna_switcher::Switcher;
 use winit::event_loop::ActiveEventLoop;
 
 use display_mode::would_switch;

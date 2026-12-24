@@ -25,3 +25,4 @@ mod timing;
 
 pub use multiview::Captured;
 pub use outputs::PresentedWindow;
+pub use switcher::Switcher;
