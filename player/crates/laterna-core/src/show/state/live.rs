@@ -5,7 +5,6 @@
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
-use parking_lot::Mutex;
 use serde_json::Value;
 
 use crate::ports::Store;
@@ -18,22 +17,23 @@ use laterna_show_types::ids::{BankId, MeName, SceneId};
 use laterna_show_types::controls::{Animations, PRESETS, Values};
 use crate::show::state::{Arrangement, BeatSettings, MusicSongId, OnAir, PerFrame, Playlist, SceneControls, SceneLook, ShowState, SongFolders, SoundOutputs};
 
+/// Only the command loop changes it; any thread may read what it published.
 pub struct State {
     /// the state as last changed, handed out whole (`shared`)
-    state: Mutex<Arc<ShowState>>,
+    state: Published<ShowState>,
     per_frame: Published<PerFrame>,
     sound_outputs: Published<SoundOutputs>,
     playlist: Published<Playlist>,
-    store: Box<dyn Store>,
+    store: Arc<dyn Store>,
     /// --auto-restart: every scene restarts on take, not only keys
     auto_restart_all: AutoRestart,
     /// the bank shown, per ME (not kept)
-    bank: Mutex<HashMap<MeName, BankId>>,
+    bank: Published<HashMap<MeName, BankId>>,
 }
 
 impl State {
     /// The state `store` kept; a SEL scene that is gone is none.
-    pub fn load(store: Box<dyn Store>, scenes: &[Scene], auto_restart_all: AutoRestart) -> Result<State, String> {
+    pub fn load(store: Arc<dyn Store>, scenes: &[Scene], auto_restart_all: AutoRestart) -> Result<State, String> {
         let mut state = store.load()?;
         if state.selected().is_some_and(|selected| !scenes.iter().any(|scene| scene.id == *selected)) {
             state = state.with_selected(None);
@@ -42,7 +42,7 @@ impl State {
             per_frame: Published::new(state.per_frame(auto_restart_all)),
             sound_outputs: Published::new(state.sound()),
             playlist: Published::new(state.music().clone()),
-            state: Mutex::new(Arc::new(state)),
+            state: Published::new(state),
             store,
             auto_restart_all,
             bank: Default::default(),
@@ -71,19 +71,18 @@ impl State {
 
     /// Reads the state.
     pub fn read<R>(&self, f: impl FnOnce(&ShowState) -> R) -> R {
-        f(&self.state.lock())
+        f(&self.state.get())
     }
 
     /// Replaces the state by what `f` makes of it: then published to the threads (what of it changed) and handed
     /// to the store.
     fn change(&self, f: impl FnOnce(&ShowState) -> ShowState) {
-        let mut state = self.state.lock();
-        let changed = f(&state);
+        let changed = f(&self.state.get());
         self.per_frame.set_if_new(changed.per_frame(self.auto_restart_all));
         self.sound_outputs.set_if_new(changed.sound());
         self.playlist.set_if_new(changed.music().clone());
         self.store.save(&changed);
-        *state = Arc::new(changed);
+        self.state.set(Arc::new(changed));
     }
 
     /// Writes what is not written yet (quitting).
@@ -108,15 +107,17 @@ impl State {
 
     /// The whole state, for the snapshot (the same `Arc` until it changes).
     pub fn shared(&self) -> Arc<ShowState> {
-        self.state.lock().clone()
+        self.state.get()
     }
 
     /// The bank (`banks`) an ME shows on controllers.
     pub fn bank(&self, me: &MeName) -> BankId {
-        self.bank.lock().get(me).copied().unwrap_or_default()
+        self.bank.get().get(me).copied().unwrap_or_default()
     }
     pub fn set_bank(&self, me: &MeName, bank: BankId) {
-        self.bank.lock().insert(me.clone(), BankId(bank.0.min(crate::show::banks::BANKS as u8 - 1)));
+        let mut banks = (*self.bank.get()).clone();
+        banks.insert(me.clone(), BankId(bank.0.min(crate::show::banks::BANKS as u8 - 1)));
+        self.bank.set(Arc::new(banks));
     }
 
     /// The SEL scene (whose controls are shown).
@@ -240,7 +241,7 @@ pub mod tests {
     /// A state in memory, and its store.
     pub fn in_memory(scenes: &[Scene]) -> (State, Arc<MemoryStore>) {
         let store = Arc::new(MemoryStore::default());
-        (State::load(Box::new(store.clone()), scenes, AutoRestart(false)).unwrap(), store)
+        (State::load(store.clone(), scenes, AutoRestart(false)).unwrap(), store)
     }
 
     #[test]
@@ -277,6 +278,6 @@ pub mod tests {
     #[test]
     fn sel_that_is_gone_is_none() {
         let store = MemoryStore::new(ShowState::default().with_selected(Some(SceneId::from("g/gone"))));
-        assert_eq!(State::load(Box::new(store), &[], AutoRestart(false)).unwrap().selected(), None);
+        assert_eq!(State::load(Arc::new(store), &[], AutoRestart(false)).unwrap().selected(), None);
     }
 }

@@ -19,15 +19,15 @@ use laterna_core::show::config::{MeConfig, MeSpec, NewGroup, ShowConfig};
 use laterna_core::show::palette::KeepsColors;
 use laterna_core::show::output_window::WindowId;
 use laterna_core::show::route::{Feed, Route, Shown, Sink};
-use laterna_core::show::settings::{EditorReload, ShowMode, Startup, TransitionRate, WindowMode};
+use laterna_core::show::settings::{AutoRestart, EditorReload, ShowMode, Startup, TransitionRate, WindowMode};
 use laterna_show_timeline::testing::MemoryTimelines;
 use laterna_core::testing::MemoryConfig;
 use laterna_source::ParamValue;
 use serde_json::json;
 
 use crate::clock::FrameRate;
-use crate::show::Show;
-use crate::testing::{grouped_show, pair_show, pixel_if_drawn, recorded, recording_outputs, test_show, timeline_show};
+use crate::testing::TestShow;
+use crate::testing::{grouped_show, pair_show, pixel_if_drawn, recorded, recording_outputs, test_show, timeline_show, TestLoader};
 use super::{Config, Ports, Switcher};
 
 pub(super) fn me(name: &str) -> MeSpec {
@@ -41,28 +41,27 @@ fn edit(was: Option<&str>, name: &str, width: u32, height: u32, dsks: Option<u32
 
 /// A switcher of one ME "A" over the test show, its config kept in memory.
 fn start(gl: &OffscreenGlContext) -> (Switcher, Arc<MemoryConfig>) {
-    let (show, _) = test_show();
-    start_show(gl, show, vec![me("A")])
+    start_show(gl, test_show(), vec![me("A")])
 }
 
-fn start_show(gl: &OffscreenGlContext, show: Show, mes: Vec<MeSpec>) -> (Switcher, Arc<MemoryConfig>) {
+fn start_show(gl: &OffscreenGlContext, show: TestShow, mes: Vec<MeSpec>) -> (Switcher, Arc<MemoryConfig>) {
     start_with_windows(gl, show, mes, Arc::new(NoWindows))
 }
 
 /// Headless, the multiview in window 1.
 fn config(mes: Vec<MeSpec>, startup: Startup) -> Config {
-    Config { mes, reference: None, frame_rate: FrameRate::per_second(30), vsync: false, transition_rate: TransitionRate::from_secs(0.2), automix: None, startup, editor_reload: EditorReload::PreviewOnly, multiview: vec![Route::floating_multiview(WindowId(1))], surfaces: vec![], window_mode: WindowMode::Headless, measure: None }
+    Config { mes, reference: None, frame_rate: FrameRate::per_second(30), vsync: false, transition_rate: TransitionRate::from_secs(0.2), automix: None, startup, editor_reload: EditorReload::PreviewOnly, multiview: vec![Route::floating_multiview(WindowId(1))], surfaces: vec![], auto_restart_all: AutoRestart(false), window_mode: WindowMode::Headless, measure: None }
 }
 
 /// Recording outputs, timelines in memory.
-fn ports(gl: &OffscreenGlContext, config: Option<Arc<MemoryConfig>>, windows: Arc<dyn WindowsPort>) -> Ports {
-    Ports { outputs: Arc::new(recording_outputs), config: config.map(|config| config as Arc<dyn ConfigStore>), timelines: Arc::new(MemoryTimelines::default()), windows, wizard: None, log: |_| vec![], gl: gl.share_group() }
+fn ports(gl: &OffscreenGlContext, show: &TestShow, config: Option<Arc<MemoryConfig>>, windows: Arc<dyn WindowsPort>) -> Ports {
+    Ports { store: show.store.clone(), sources: Arc::new(TestLoader), outputs: Arc::new(recording_outputs), config: config.map(|config| config as Arc<dyn ConfigStore>), timelines: Arc::new(MemoryTimelines::default()), windows, wizard: None, log: |_| vec![], gl: gl.share_group() }
 }
 
 /// ... whose multiview is in window 1.
-pub(super) fn start_with_windows(gl: &OffscreenGlContext, show: Show, mes: Vec<MeSpec>, windows: Arc<dyn WindowsPort>) -> (Switcher, Arc<MemoryConfig>) {
+pub(super) fn start_with_windows(gl: &OffscreenGlContext, show: TestShow, mes: Vec<MeSpec>, windows: Arc<dyn WindowsPort>) -> (Switcher, Arc<MemoryConfig>) {
     let saved = Arc::new(MemoryConfig::new(ShowConfig { mes: mes.clone(), groups: show.catalog.groups().to_vec(), frame_rate: None, reference: None, multiview: vec![Route::floating_multiview(WindowId(1))], surfaces: vec![], keep_display_mode: false }));
-    let switcher = Switcher::start(config(mes, Startup::Fresh), show, ports(gl, Some(saved.clone()), windows)).unwrap();
+    let switcher = Switcher::start(config(mes, Startup::Fresh), show.catalog.clone(), ports(gl, &show, Some(saved.clone()), windows)).unwrap();
     switcher.handle().send(Command::Show(ShowCommand::SetMode { mode: ShowMode::Setup }));
     (switcher, saved)
 }
@@ -212,8 +211,8 @@ fn a_timeline_on_air_is_locked() {
 fn one_music_at_a_time() {
     let _gl = gl::TEST_LOCK.lock();
     let gl = OffscreenGlContext::new(16, 16).unwrap();
-    let show = timeline_show();
-    let (sw, _) = start_show(&gl, show.clone(), vec![me("A")]);
+    let (sw, _) = start_show(&gl, timeline_show(), vec![me("A")]);
+    let songs = sw.sound_reads().playing.songs;
     let h = sw.handle();
     let timeline = |command| h.send(Command::Timeline(id("02-timeline"), command));
     let music = |command| h.send(Command::Music(command));
@@ -223,11 +222,11 @@ fn one_music_at_a_time() {
     timeline(TimelineCommand::Edit { edits: serde_json::from_value(song).unwrap() });
     music(MusicCommand::AddSongs { files: vec!["a.mp3".into()] });
     let key = (SongOwner::Music, "a.mp3".to_string());
-    until(&h, "looked for", |_| show.songs.files().contains_key(&key));
+    until(&h, "looked for", |_| songs.files().contains_key(&key));
     let facts = SongFacts { seconds: 600.0, channels: 1, tempo: SongTempo::None, loudness: None, peaks: Default::default() };
     let sound = Arc::new(laterna_base_media::audio::SoundFile::new(10.0, 1, vec![0.0; 6000]));
-    let was = show.songs.files()[&key].clone();
-    show.songs.change(&key, &was, |file| (file.state, file.sound) = (SongFileState::Ready(facts), Some(sound)));
+    let was = songs.files()[&key].clone();
+    songs.change(&key, &was, |file| (file.state, file.sound) = (SongFileState::Ready(facts), Some(sound)));
 
     music(MusicCommand::PlayMusic);
     until(&h, "music", plays);
@@ -255,7 +254,7 @@ fn a_timeline_stands_where_it_was_left() {
     let gl = OffscreenGlContext::new(16, 16).unwrap();
     let show = timeline_show();
     let start = |startup| {
-        Switcher::start(config(vec![me("A")], startup), show.clone(), ports(&gl, None, Arc::new(NoWindows))).unwrap()
+        Switcher::start(config(vec![me("A")], startup), show.catalog.clone(), ports(&gl, &show, None, Arc::new(NoWindows))).unwrap()
     };
     let first = start(Startup::Fresh);
     let h = first.handle();
@@ -264,7 +263,7 @@ fn a_timeline_stands_where_it_was_left() {
     send(TimelineCommand::Play);
     until(&h, "plays", |s| s.timelines[0].position > 60.1);
     drop(first);
-    let left = show.state.shared().timeline_positions()[&id("02-timeline")];
+    let left = show.store.saved().timeline_positions()[&id("02-timeline")];
     assert!(left > 60.1, "{}", left);
     let again = start(Startup::LastOnAir);
     let timeline = again.handle().snapshot().timelines[0].clone();
@@ -430,8 +429,7 @@ fn every_handle_sees_the_answer() {
 fn an_me_keeps_its_colours() {
     let _gl = gl::TEST_LOCK.lock();
     let gl = OffscreenGlContext::new(16, 16).unwrap();
-    let show = pair_show();
-    let (sw, _) = start_show(&gl, show.clone(), vec![me("A"), me("B"), me("C")]);
+    let (sw, _) = start_show(&gl, pair_show(), vec![me("A"), me("B"), me("C")]);
     let h = sw.handle();
     let (first, second) = (id("01-pair"), id("02-pair"));
     let color = |c: [f64; 4]| SceneCommand::SetValue { name: "colB".into(), value: ParamValue::Color(c) };
@@ -444,7 +442,7 @@ fn an_me_keeps_its_colours() {
     until(&h, "cued", |s| rows(s).1 == Some(SceneId(second.0.clone())));
     // which colours the running copies of the second scene show (0 or 1: the part is lit; black: no frame yet)
     let shown = || {
-        let mut colors: Vec<_> = show.sources.running(&second).iter().map(|copy| pixel_if_drawn(&gl, copy, 2, (4, 4)).unwrap_or_default()).map(|[r, g, b, _]| [r, g, b].map(|part| (part > 64) as u8)).collect();
+        let mut colors: Vec<_> = sw.sources.running(&second).iter().map(|copy| pixel_if_drawn(&gl, copy, 2, (4, 4)).unwrap_or_default()).map(|[r, g, b, _]| [r, g, b].map(|part| (part > 64) as u8)).collect();
         colors.sort();
         colors
     };
@@ -463,7 +461,7 @@ fn an_me_keeps_its_colours() {
     h.send(Command::Scene(second.clone(), color([0.5, 0.0, 0.0, 1.0])));
     shows("the kept colour changed, on this ME", &[green, red]);
     until(&h, "seen", |s| s.info[1].animation_values.get("colB").and_then(|value| value.as_color()).is_some_and(|c| c[0] > 0.4 && c[1] < 0.1));
-    assert!(show.state.values(&second).is_empty(), "the scene's own colours stay");
+    assert!(h.snapshot().state.controls(&second).values().is_empty(), "the scene's own colours stay");
     until(&h, "the first too", |s| s.info[0].animation_values.get("colB") == Some(&ParamValue::Color([0.5, 0.0, 0.0, 1.0])));
     // taken, the first one changed on preview, taken, and back: always the colour set last
     h.send(Command::Me(MeId(0), MeCommand::Cut));

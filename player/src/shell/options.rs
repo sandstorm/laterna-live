@@ -3,10 +3,10 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use laterna_core::ports::{ConfigStore, OutputFactory};
+use laterna_core::ports::{ConfigStore, OutputFactory, SourceLoader, Store};
+use laterna_core::show::catalog::Catalog;
 use laterna_core::show::settings::WindowMode;
 use laterna_switcher::clock::FrameRate;
-use laterna_switcher::show::Show;
 use laterna_switcher::switcher::{self, Wizard};
 use laterna_switcher::Switcher;
 
@@ -15,7 +15,12 @@ use crate::wiring::controllers::Controllers;
 /// What the switcher is started with, once the GL context is there.
 pub struct Start {
     pub switcher: switcher::Config,
-    pub show: Show,
+    /// the show's scenes
+    pub catalog: Catalog,
+    /// where its state is kept
+    pub store: Arc<dyn Store>,
+    /// loads its scenes
+    pub sources: Arc<dyn SourceLoader>,
     /// the controllers and workers beside the switcher, started once it runs
     pub controllers: Box<dyn FnOnce(&Switcher) -> Controllers>,
 }

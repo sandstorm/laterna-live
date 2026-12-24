@@ -1,6 +1,5 @@
 //! A `Store` that keeps the state in memory.
 
-use std::sync::Arc;
 
 use parking_lot::Mutex;
 
@@ -36,15 +35,6 @@ impl Store for MemoryStore {
     fn save(&self, state: &ShowState) {
         *self.state.lock() = state.clone();
         *self.saves.lock() += 1;
-    }
-}
-
-impl Store for Arc<MemoryStore> {
-    fn load(&self) -> Result<ShowState, String> {
-        (**self).load()
-    }
-    fn save(&self, state: &ShowState) {
-        (**self).save(state)
     }
 }
 

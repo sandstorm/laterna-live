@@ -21,6 +21,7 @@ use laterna_switcher::switcher::measure;
 use crate::cli::{decklink_specs, SwitcherArgs};
 use crate::process::{logger, restart};
 use crate::shell;
+use crate::wiring::source_loader::SourceKinds;
 use crate::wiring::{controllers, decklink, output_factory, show_folder};
 
 /// A measuring run (`laterna measure`): its settings, and the file its table goes to.
@@ -67,8 +68,8 @@ fn run_show(root: PathBuf, config: Option<Arc<dyn ConfigStore>>, f: &SwitcherArg
     if let Some(crash) = restart::crash_before() {
         log::error!("the show crashed and was started again: {}", crash);
     }
-    let store = if measure.is_some() { FolderStore::for_measuring(root.clone()) } else { FolderStore::open(root.clone()) };
-    let show = show_folder::open(root, show_config.groups, AutoRestart(f.auto_restart), store, env)?;
+    let catalog = show_folder::catalog(root.clone(), show_config.groups)?;
+    let store = if measure.is_some() { FolderStore::for_measuring(root) } else { FolderStore::open(root) };
     let flags = ShowFlags::of(f, restart::started_again() && config.is_some());
     let frame_rate = flags.fps.or(show_config.frame_rate).unwrap_or(FrameRate::per_second(60));
     let (measure, measure_out) = measure.unzip();
@@ -84,11 +85,14 @@ fn run_show(root: PathBuf, config: Option<Arc<dyn ConfigStore>>, f: &SwitcherArg
             editor_reload: f.editor_reload,
             multiview: show_config.multiview,
             surfaces: show_config.surfaces,
+            auto_restart_all: AutoRestart(f.auto_restart),
             window_mode: window_mode(f),
             measure,
         },
-        show: show.clone(),
-        controllers: Box::new(move |switcher| controllers::start(controllers, &show, switcher)),
+        catalog,
+        store: Arc::new(store),
+        sources: Arc::new(SourceKinds::new(env)),
+        controllers: Box::new(move |switcher| controllers::start(controllers, switcher)),
     };
     let output_settings = output_factory::OutputSettings {
         #[cfg(all(any(target_os = "macos", target_os = "linux"), feature = "decklink"))]

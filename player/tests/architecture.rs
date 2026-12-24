@@ -74,7 +74,7 @@ fn a_crate_depends_only_on_groups_above_it() {
 /// laterna-switcher's modules in their order (its lib.rs): a module uses only those before it. `testing` is last: it
 /// may use all of them.
 const SWITCHER_ORDER: [&str; 13] =
-    ["clock", "timing", "frames", "playing", "render", "source", "sound", "show", "outputs", "me", "multiview", "switcher", "testing"];
+    ["clock", "timing", "frames", "playing", "render", "source", "sound", "controls", "outputs", "me", "multiview", "switcher", "testing"];
 
 /// The `.rs` files below `folder`.
 fn rust_files(folder: &Path, found: &mut Vec<PathBuf>) {
@@ -155,7 +155,16 @@ fn the_rules_are_pure() {
             broken.extend(named.map(|word| format!("{name}/{}: `{word}`", path.strip_prefix(&src).unwrap().display())));
         }
     }
-    assert!(seen > 10, "the crates were not found");
+    // the show's state as well, which the command loop changes and the threads read
+    let state = crates_folder().join("laterna-core/src/show/state");
+    let mut files = Vec::new();
+    rust_files(&state, &mut files);
+    for path in &files {
+        let code = without_tests(path);
+        let named = NOT_IN_RULES.iter().filter(|word| code.contains(**word));
+        broken.extend(named.map(|word| format!("{}: `{word}`", path.display())));
+    }
+    assert!(seen > 10 && !files.is_empty(), "the crates were not found");
     assert!(broken.is_empty(), "{}", broken.join("\n"));
 }
 

@@ -127,7 +127,7 @@ fn an_me_has_several_windows() {
     let _gl = gl::TEST_LOCK.lock();
     let gl = OffscreenGlContext::new(16, 16).unwrap();
     let windows = Arc::new(NotedWindows::default());
-    let (sw, saved) = start_with_windows(&gl, test_show().0, vec![me("A"), me("B")], windows.clone());
+    let (sw, saved) = start_with_windows(&gl, test_show(), vec![me("A"), me("B")], windows.clone());
     let h = sw.handle();
     h.send(Command::Me(MeId(0), MeCommand::Program { scene: id("01-red") }));
     until(&h, "on air", |s| s.mes[0].view.program.is_some());
@@ -160,7 +160,7 @@ fn an_me_has_several_windows() {
 fn windows_are_let_go() {
     let _gl = gl::TEST_LOCK.lock();
     let gl = OffscreenGlContext::new(16, 16).unwrap();
-    let (sw, _) = start_with_windows(&gl, test_show().0, vec![me("A"), me("B")], Arc::new(NotedWindows::default()));
+    let (sw, _) = start_with_windows(&gl, test_show(), vec![me("A"), me("B")], Arc::new(NotedWindows::default()));
     let h = sw.handle();
     assert_eq!(ask(&h, live(vec![of_a(window(2)), floating()])), applied());
     let (multiview, of_me) = (open_window(&sw, &gl, 1), open_window(&sw, &gl, 2));
@@ -178,7 +178,7 @@ fn windows_are_let_go() {
 fn a_routing_from_an_older_one_is_refused() {
     let _gl = gl::TEST_LOCK.lock();
     let gl = OffscreenGlContext::new(16, 16).unwrap();
-    let (sw, _) = start_with_windows(&gl, test_show().0, vec![me("A")], Arc::new(NotedWindows::default()));
+    let (sw, _) = start_with_windows(&gl, test_show(), vec![me("A")], Arc::new(NotedWindows::default()));
     let h = sw.handle();
     let loaded = h.snapshot().outputs.revision;
     let from = |revision: RoutingRevision, routes: Vec<Route>| RouteRequest { revision: Some(revision), ..live(routes) };
@@ -200,7 +200,7 @@ fn a_routing_from_an_older_one_is_refused() {
 fn the_multiview_goes_to_several_outputs() {
     let _gl = gl::TEST_LOCK.lock();
     let gl = OffscreenGlContext::new(16, 16).unwrap();
-    let (sw, _) = start_with_windows(&gl, test_show().0, vec![me("A")], Arc::new(NotedWindows::default()));
+    let (sw, _) = start_with_windows(&gl, test_show(), vec![me("A")], Arc::new(NotedWindows::default()));
     let h = sw.handle();
     let card = Route::multiview(Sink::DeckLink("multiview-card:1080p50:fill".into()));
     let request = RouteRequest { restart: false, ..live(vec![floating(), card.clone(), Route::multiview(Sink::Syphon("multiview".into()))]) };
@@ -236,7 +236,7 @@ fn keys_act_on_an_mes_first_window() {
     let _gl = gl::TEST_LOCK.lock();
     let gl = OffscreenGlContext::new(16, 16).unwrap();
     let windows = Arc::new(NotedWindows::default());
-    let (sw, saved) = start_with_windows(&gl, test_show().0, vec![me("A")], windows.clone());
+    let (sw, saved) = start_with_windows(&gl, test_show(), vec![me("A")], windows.clone());
     let h = sw.handle();
     windows.until("the multiview", |shown| shown.len() == 1 && shown[0].window.keep_afloat == KeepAfloat(true));
     h.send(InternalCommand::Displays(vec!["one".into(), "two".into()]));
@@ -269,7 +269,7 @@ fn keys_act_on_an_mes_first_window() {
 fn drastic_changes_start_the_show_again() {
     let _gl = gl::TEST_LOCK.lock();
     let gl = OffscreenGlContext::new(16, 16).unwrap();
-    let (sw, saved) = start_with_windows(&gl, test_show().0, vec![me("A")], Arc::new(NotedWindows::default()));
+    let (sw, saved) = start_with_windows(&gl, test_show(), vec![me("A")], Arc::new(NotedWindows::default()));
     let h = sw.handle();
     h.send(InternalCommand::Displays(vec!["one".into(), "two".into()]));
     assert_eq!(ask(&h, live(vec![of_a(full(2, 1)), floating()])), applied(), "a new full screen window: at once");
@@ -293,7 +293,7 @@ fn one_me_changes_with_its_sections() {
     let _gl = gl::TEST_LOCK.lock();
     let gl = OffscreenGlContext::new(16, 16).unwrap();
     let windows = Arc::new(NotedWindows::default());
-    let (sw, saved) = start_with_windows(&gl, test_show().0, vec![me("A"), me("B")], windows.clone());
+    let (sw, saved) = start_with_windows(&gl, test_show(), vec![me("A"), me("B")], windows.clone());
     let h = sw.handle();
     h.send(Command::Me(MeId(0), MeCommand::Program { scene: id("01-red") }));
     until(&h, "on air", |s| s.mes[0].view.program.is_some());
@@ -325,7 +325,7 @@ fn more_than_one_me_starts_the_show_again() {
     let alone = || edit(Some("A"), "WALL", 64);
     let rate = FrameRate::per_second(25);
     for (mes, frame_rate) in [(vec![alone(), edit(Some("B"), "B", 64)], None), (vec![alone(), edit(Some("B"), "B", 32), edit(None, "C", 32)], None), (vec![alone()], None), (vec![alone(), edit(Some("B"), "B", 32)], Some(rate))] {
-        let (sw, saved) = start_with_windows(&gl, test_show().0, vec![me("A"), me("B")], Arc::new(NotedWindows::default()));
+        let (sw, saved) = start_with_windows(&gl, test_show(), vec![me("A"), me("B")], Arc::new(NotedWindows::default()));
         let h = sw.handle();
         let frames = sw.mes()[0].frames.clone();
         h.send(Command::Me(MeId(0), MeCommand::Brightness { brightness: Brightness::new(0.5) }));
@@ -343,7 +343,7 @@ fn more_than_one_me_starts_the_show_again() {
 fn an_me_that_does_not_start_goes_back() {
     let _gl = gl::TEST_LOCK.lock();
     let gl = OffscreenGlContext::new(16, 16).unwrap();
-    let (sw, saved) = start_with_windows(&gl, test_show().0, vec![me("A")], Arc::new(NotedWindows::default()));
+    let (sw, saved) = start_with_windows(&gl, test_show(), vec![me("A")], Arc::new(NotedWindows::default()));
     let h = sw.handle();
     let routes = vec![of_a(window(2)), floating()];
     assert_eq!(ask(&h, live(routes.clone())), applied());
@@ -362,7 +362,7 @@ fn a_delay_test_flashes_one_output() {
     let _gl = gl::TEST_LOCK.lock();
     let gl = OffscreenGlContext::new(16, 16).unwrap();
     let (tested, other) = (Route::program(Sink::Syphon("delay-test".into()), &"A".into()), Route::program(Sink::Syphon("delay-other".into()), &"A".into()));
-    let (sw, _) = start_with_windows(&gl, test_show().0, vec![MeSpec { routes: vec![tested.clone(), other], ..me("A") }], Arc::new(NotedWindows::default()));
+    let (sw, _) = start_with_windows(&gl, test_show(), vec![MeSpec { routes: vec![tested.clone(), other], ..me("A") }], Arc::new(NotedWindows::default()));
     let h = sw.handle();
     until(&h, "frames", |_| recorded("delay-test").len() > 5);
     h.send(Command::Outputs(OutputCommand::DelayTest { output: tested }));

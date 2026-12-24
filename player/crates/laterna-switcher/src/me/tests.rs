@@ -22,9 +22,7 @@ pub(crate) fn recording() -> Arc<dyn OutputFactory> {
     Arc::new(crate::testing::recording_outputs)
 }
 
-pub(crate) fn test_show() -> crate::show::Show {
-    crate::testing::test_show().0
-}
+pub(crate) use crate::testing::test_show;
 
 /// A key whose scene has an out animation (`outSeconds`, set from outside here, as the patch would): going off
 /// sets `onAir` to 0 and keeps the key up for that long.

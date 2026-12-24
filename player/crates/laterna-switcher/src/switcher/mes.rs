@@ -45,7 +45,7 @@ impl Desk {
             }
         };
         let (old, routes) = (self.config.mes[i].clone(), self.routing.routes.lock().clone());
-        self.show.state.rename_mes(&renamed);
+        self.state.rename_mes(&renamed);
         let surfaces = self.routing.surfaces.lock().clone();
         *self.routing.routes.lock() = routing::adjusted(&routing::on_new_names(&routes, &renamed), &request.routes);
         *self.routing.surfaces.lock() = request.surfaces.clone().unwrap_or_else(|| surface::on_new_names(&surfaces, &renamed));
@@ -54,7 +54,7 @@ impl Desk {
         if let Err(e) = &started {
             log::warn!("ME {}: {}; it goes back to how it was", name, e);
             let _ = config.take_back();
-            self.show.state.rename_mes(&back(&renamed));
+            self.state.rename_mes(&back(&renamed));
             *self.routing.routes.lock() = routes;
             *self.routing.surfaces.lock() = surfaces;
             self.restore_me(i, old);
@@ -88,7 +88,7 @@ impl Desk {
         let settings = self.me_settings(i, &spec);
         let (fps, own_frame_rate, name) = (settings.frame_rate, spec.config.frame_rate.is_some(), spec.name.clone());
         let handle = me::start(spec.clone(), self.ports.gl, settings, self.ports.outputs.clone())?;
-        handle.send(Cmd::Me(MeCommand::Brightness { brightness: self.show.state.brightness(&handle.name) }));
+        handle.send(Cmd::Me(MeCommand::Brightness { brightness: self.state.brightness(&handle.name) }));
         let slot = &mut self.mes[i];
         let info = MeInfo { name: handle.name.clone(), frames: handle.frames.clone() };
         (slot.frame_rate, slot.own_frame_rate) = (fps, own_frame_rate);
@@ -111,7 +111,7 @@ impl Desk {
             automix: self.config.automix,
             frame_rate: spec.config.frame_rate.unwrap_or(self.clock.frame_rate()),
             vsync: self.config.vsync,
-            show: self.show.for_me(&spec.name),
+            show: self.me_reads(&spec.name),
             clock: self.clock.clock().clone(),
             clock_role: self.clock.role(i),
             reader: i,

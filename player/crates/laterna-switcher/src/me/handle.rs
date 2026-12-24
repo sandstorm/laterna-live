@@ -9,15 +9,35 @@ use laterna_show_types::ids::{ControlName, MeName, SceneId};
 use laterna_core::api::command::MeCommand;
 use laterna_core::api::me_view::MeView;
 use laterna_core::ports::OutputFactory;
+use laterna_core::show::catalog::Catalog;
+use laterna_core::show::costs::Costs;
+use laterna_core::show::published::Reader;
+use laterna_core::show::state::{OnAir, PerFrame};
+use laterna_show_timeline::PlayingTimelines;
 use laterna_core::show::automix::Automix;
 use laterna_core::show::config::MeSpec;
 use laterna_core::show::settings::{EditorReload, TransitionRate};
 
 use crate::clock::{ClockRole, FrameRate};
 use crate::outputs::{OutputPorts, Outputs, OutputsCmd, Presenter, PresentedWindows};
-use crate::show::MeReads;
 use crate::frames::Frames;
+use crate::playing::beat::Beat;
+use crate::source::registry::SourceRegistry;
 use super::me::Me;
+
+/// What an ME reads of the show, and where it reports what a scene costs.
+#[derive(Clone)]
+pub struct MeReads {
+    pub catalog: Arc<Catalog>,
+    pub per_frame: Reader<PerFrame>,
+    /// what was on it when it last ran (None: nothing known)
+    pub left: Option<OnAir>,
+    /// the running sources, shared between the MEs
+    pub sources: Arc<SourceRegistry>,
+    pub costs: Arc<Costs>,
+    pub beat: Arc<Beat>,
+    pub timelines: Reader<PlayingTimelines>,
+}
 
 /// How an ME runs, besides its `MeSpec`.
 pub struct MeSettings {

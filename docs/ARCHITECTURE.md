@@ -476,7 +476,9 @@ The group `show` is new in the dependency test: below `core`, above `source`; ad
   name) The sound first, as the smallest: `SoundReads` in place of `SoundParts`, no `Arc<State>` in it.
 - **6c.** (done 2026-12-24; what was on an ME last it gets when it starts; the buttons and the audio gains are in
   `PerFrame`) The tracks (`TrackReads`), then the MEs (`MeReads`).
-- **6d.** The command loop owns what changes (`Desk { controls, timelines, music, … }`); `Show` goes; the binary gets
+- **6d.** (done 2026-12-24) `Switcher::start(config, catalog, ports)`, the `Store` and the `SourceLoader` among the `Ports`;
+  tests of the threads have a `TestShow`. `Controls` and `Music` hold the `State` with the loop until their concepts own
+  their part of it (step 7); a new source reads its scene's values on the thread that asks for it. The command loop owns what changes (`Desk { controls, timelines, music, … }`); `Show` goes; the binary gets
   what it reads of it from the `Snapshot` or a reader.
 - **Rule 3 of the test** then holds for `State` too: no `Mutex` in it.
 
@@ -490,7 +492,7 @@ For each: what it uses and who uses it (the report), then a crate if that goes o
 
 1. **music:** `Playlist`, `Music`, `PlayingMusic` (core `show/state/music.rs`, switcher `switcher/music.rs`, `playing/music.rs`).
 2. **mixing:** `MeOnAir`, automix, and from the switcher `me/transition.rs`, `me/dsk_state.rs`, `me/automix.rs`.
-3. **controls:** `SceneControls`, `SceneLook`, buttons, palette, and the switcher's `show/controls/`.
+3. **controls:** `SceneControls`, `SceneLook`, buttons, palette, and the switcher's `controls/`.
 4. **routing:** `route`, `surface`, `output_window`, `restart`, with `config` and `settings` (they use each other: one
    crate or a folder).
 

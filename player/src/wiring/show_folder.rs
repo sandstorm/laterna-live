@@ -1,31 +1,31 @@
-//! A show folder as laterna-core's `Show`: its scenes scanned (laterna-store-folder), its state in state.json, the
-//! scenes loaded by `SourceKinds`.
+//! A show folder's scenes as laterna-core's `Catalog`, scanned by laterna-store-folder.
 
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 
 use laterna_core::show::catalog::Catalog;
-use laterna_switcher::show::Show;
 use laterna_core::show::config::Group;
-use laterna_core::show::settings::AutoRestart;
-use laterna_source::Env;
-use laterna_store_folder::FolderStore;
 
-use crate::wiring::source_loader::SourceKinds;
-
-/// The show in `root` with these groups, its state kept in `store`, its sources loaded in `env`.
-pub fn open(root: PathBuf, groups: Vec<Group>, auto_restart_all: AutoRestart, store: FolderStore, env: Env) -> Result<Show, String> {
+/// The scenes of the show in `root` with these groups.
+pub fn catalog(root: PathBuf, groups: Vec<Group>) -> Result<Catalog, String> {
     let catalog = Catalog::new(root, groups, Box::new(|root: &Path, groups: &[Group]| laterna_store_folder::scan(root, groups, crate::wiring::source_kinds::source_file)))?;
     if catalog.scenes().is_empty() {
         let folders: Vec<String> = catalog.groups().iter().map(|g| g.folder.display().to_string()).collect();
         return Err(format!("{}: no subfolders with a patch.json, image.glsl, timeline.json or *.fs", folders.join(", ")));
     }
-    Show::with(catalog, Box::new(store), Arc::new(SourceKinds::new(env)), auto_restart_all)
+    Ok(catalog)
 }
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Arc;
+
     use super::*;
+    use crate::wiring::source_loader::SourceKinds;
+    use laterna_core::show::settings::AutoRestart;
+    use laterna_core::show::state::State;
+    use laterna_source::Env;
+    use laterna_store_folder::FolderStore;
+    use laterna_switcher::source::ShaderWatch;
     const RENDER: Env = Env::render(Env::PROTOCOL_SEED);
     use laterna_core::show::brightness::Brightness;
     use std::time::SystemTime;
@@ -41,17 +41,19 @@ mod tests {
         }
         std::fs::write(root.join("g/a/a.fs"), "/*{}*/").unwrap();
         std::fs::write(root.join("g/b/patch.json"), "{}").unwrap();
-        let show = open(root.clone(), vec![Group { name: "g".into(), folder: root.join("g"), auto_restart: None }], AutoRestart(false), FolderStore::open(root.clone()), RENDER).unwrap();
-        assert!(show.changed_shaders().is_empty(), "the first look only takes note");
+        let catalog = catalog(root.clone(), vec![Group { name: "g".into(), folder: root.join("g"), auto_restart: None }]).unwrap();
+        let (loader, mut watch) = (SourceKinds::new(RENDER), ShaderWatch::default());
+        let mut changed = || watch.changed(&catalog, &loader);
+        assert!(changed().is_empty(), "the first look only takes note");
         let later = SystemTime::now() + std::time::Duration::from_secs(5);
         let touch = |p: &str| std::fs::File::options().write(true).create(true).open(root.join(p)).unwrap().set_modified(later).unwrap();
         touch("g/a/logo.png");
         touch("g/b/patch.json");
-        assert!(show.changed_shaders().is_empty(), "not again within half a second");
+        assert!(changed().is_empty(), "not again within half a second");
         std::thread::sleep(std::time::Duration::from_millis(520));
-        assert_eq!(show.changed_shaders(), ["g/a"]);
+        assert_eq!(changed(), ["g/a"]);
         std::thread::sleep(std::time::Duration::from_millis(520));
-        assert!(show.changed_shaders().is_empty(), "once");
+        assert!(changed().is_empty(), "once");
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -65,23 +67,28 @@ mod tests {
             std::fs::write(root.join(p).join("patch.json"), "{}").unwrap();
         }
         let groups = || vec![Group { name: "bg".into(), folder: root.join("bg"), auto_restart: None }, Group { name: "lt".into(), folder: root.join("lt"), auto_restart: Some(AutoRestart(true)) }];
-        let show = open(root.clone(), groups(), AutoRestart(false), FolderStore::open(root.clone()), RENDER).unwrap();
-        let e = show.catalog.scenes();
+        let open = || {
+            let catalog = catalog(root.clone(), groups()).unwrap();
+            let state = State::load(Arc::new(FolderStore::open(root.clone())), &catalog.scenes(), AutoRestart(false)).unwrap();
+            (catalog, state)
+        };
+        let (shown, state) = open();
+        let e = shown.scenes();
         assert_eq!(e.iter().map(|e| e.id.as_str()).collect::<Vec<_>>(), ["bg/01-a", "lt/03-lt-x"]);
-        assert!(!show.state.per_frame().auto_restart(&e[0], &show.catalog.groups()).0);
-        assert!(show.state.per_frame().auto_restart(&e[1], &show.catalog.groups()).0, "its group restarts");
-        show.state.set_arrangement(laterna_core::show::state::Arrangement::parse(&serde_json::json!({"order": ["lt/03-lt-x"]})).unwrap());
-        show.state.set_look(&"bg/01-a".into(), laterna_core::show::state::SceneLook { auto_restart: Some(AutoRestart(true)), ..Default::default() });
-        show.state.set_brightness(&"LED".into(), Brightness::new(0.42));
-        show.state.set_selected(Some("bg/01-a".into()));
-        assert!(show.state.per_frame().auto_restart(&e[0], &show.catalog.groups()).0);
-        show.state.flush();
+        assert!(!state.per_frame().auto_restart(&e[0], &shown.groups()).0);
+        assert!(state.per_frame().auto_restart(&e[1], &shown.groups()).0, "its group restarts");
+        state.set_arrangement(laterna_core::show::state::Arrangement::parse(&serde_json::json!({"order": ["lt/03-lt-x"]})).unwrap());
+        state.set_look(&"bg/01-a".into(), laterna_core::show::state::SceneLook { auto_restart: Some(AutoRestart(true)), ..Default::default() });
+        state.set_brightness(&"LED".into(), Brightness::new(0.42));
+        state.set_selected(Some("bg/01-a".into()));
+        assert!(state.per_frame().auto_restart(&e[0], &shown.groups()).0);
+        state.flush();
         assert!(root.join("state.json").is_file() && !root.join("layout.json").exists());
-        drop(show);
-        let again = open(root.clone(), groups(), AutoRestart(false), FolderStore::open(root.clone()), RENDER).unwrap();
-        assert_eq!((again.state.brightness(&"LED".into()), again.state.selected()), (Brightness::new(0.42), Some("bg/01-a".into())));
-        assert_eq!(again.state.read(|s| s.arrangement().order.clone()), [laterna_show_types::ids::SceneId::from("lt/03-lt-x")]);
-        assert!(open(root.clone(), vec![Group { name: "x".into(), folder: root.join("lt/03-lt-x"), auto_restart: None }], AutoRestart(false), FolderStore::open(root.clone()), RENDER).is_err(), "no scenes");
+        drop(state);
+        let (_, again) = open();
+        assert_eq!((again.brightness(&"LED".into()), again.selected()), (Brightness::new(0.42), Some("bg/01-a".into())));
+        assert_eq!(again.read(|s| s.arrangement().order.clone()), [laterna_show_types::ids::SceneId::from("lt/03-lt-x")]);
+        assert!(catalog(root.clone(), vec![Group { name: "x".into(), folder: root.join("lt/03-lt-x"), auto_restart: None }]).is_err(), "no scenes");
         let _ = std::fs::remove_dir_all(&root);
     }
 

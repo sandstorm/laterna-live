@@ -30,4 +30,4 @@ mod transition;
 mod view;
 mod warnings;
 
-pub use handle::{start, Cmd, MeHandle, MeSettings};
+pub use handle::{start, Cmd, MeHandle, MeReads, MeSettings};

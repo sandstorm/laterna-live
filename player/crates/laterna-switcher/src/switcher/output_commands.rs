@@ -90,7 +90,7 @@ impl Desk {
     fn start_again(&self, id: RequestId, request: &RouteRequest, drastic: Drastic, config: &dyn ConfigStore) {
         let answer = match config.save_for_restart(&request.routes, request.surfaces.as_deref().unwrap_or_default(), request.frame_rate, request.mes.as_deref()) {
             Ok(renamed) => {
-                self.show.state.rename_mes(&renamed);
+                self.state.rename_mes(&renamed);
                 log::info!("{} changes: the show starts again", drastic.name());
                 *self.shared.ending.lock() = Some(Ending::Restart);
                 RouteAnswer { saved: true, restarts: true, ..Default::default() }
@@ -153,7 +153,7 @@ impl Desk {
         for presenter in &self.routing.presenters {
             let _ = presenter.commands.send(OutputsCmd::Flash(output.sink.clone(), times.clone()));
         }
-        self.show.sound.clicks(&times);
+        self.sound.clicks(&times);
     }
 
     /// Every failed output is tried again, on a thread (it waits for every presenting thread).

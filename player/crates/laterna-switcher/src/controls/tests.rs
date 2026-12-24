@@ -17,7 +17,8 @@ use crate::testing::{read_pixel, test_show};
 #[test]
 fn controls_values_presets() {
     let _gl = laterna_base_gl::TEST_LOCK.lock();
-    let (show, store) = test_show();
+    let show = test_show();
+    let store = &show.store;
     let controls = &show.controls;
     let e = show.catalog.find(&"video/02-glow".into()).unwrap();
     assert_eq!(controls.param_defs(&"video/02-glow".into()).iter().map(|p| p.name.as_str()).collect::<Vec<_>>()[..1], [AUDIO], "first, for every patch");

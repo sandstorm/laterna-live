@@ -1,5 +1,6 @@
 //! `Switcher`: starts the clock, the MEs and the command loop, and is what the window side holds.
 
+use std::collections::BTreeSet;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
@@ -8,19 +9,30 @@ use std::time::{Duration, Instant};
 
 use laterna_show_types::time::ShowSeconds;
 use laterna_core::api::command::MeCommand;
-use laterna_show_types::ids::MeId;
+use laterna_show_types::ids::{MeId, SceneId};
 use laterna_core::api::handle::{self, SwitcherHandle};
+use laterna_core::show::catalog::Catalog;
 use laterna_core::show::config::Reference;
+use laterna_core::show::costs::Costs;
 use laterna_core::show::output_window::{OutputWindow, WindowId};
 use laterna_core::show::route::{self, first_window, Route, Sink};
+use laterna_core::show::published::Published;
 use laterna_core::show::settings::{Startup, WindowMode};
+use laterna_core::show::state::State;
 use parking_lot::Mutex;
 
 use crate::clock::{Clock, ClockRole, ClockThread};
-use crate::me::{self, Cmd, MeSettings};
+use crate::me::{self, Cmd, MeReads, MeSettings};
 use crate::multiview::{self, Captured, MultiviewHandle, MultiviewSettings};
 use crate::outputs::{self, OutputPorts, OutputsCmd, PresentedWindow, Presenter, PresentedWindows};
-use crate::show::Show;
+use crate::controls::Controls;
+use crate::playing::beat::{Beat, MusicBeat};
+use crate::playing::music::PlayingMusic;
+use crate::playing::songs::Songs;
+use crate::playing::Playing;
+use crate::sound::{SoundReads, SoundStatus};
+use crate::source::registry::SourceRegistry;
+use crate::source::{ShaderWatch, TrackReads};
 use super::config::{Config, Ending, MeInfo, Ports};
 use super::desk::Desk;
 use super::me_slot::MeSlot;
@@ -30,7 +42,7 @@ use super::measure::{self, Measure};
 use super::routing::Routing;
 use super::music::Music;
 use super::song_finder::{SongFinder, LOOK_AGAIN};
-use laterna_show_timeline::Timelines;
+use laterna_show_timeline::{PlayingTimelines, Timelines};
 use super::watchdog::Watchdog;
 
 /// How long a thread may take to let go of a window (a frame, unless it hangs).
@@ -42,6 +54,11 @@ pub struct Switcher {
     clock: Arc<Clock>,
     /// Counts the main thread's rounds (`alive`), for the watchdog.
     main_thread_frames: Arc<AtomicU64>,
+    /// for the threads the window side starts beside it
+    sound: SoundReads,
+    /// the running sources, for tests
+    #[cfg(test)]
+    pub(super) sources: Arc<SourceRegistry>,
     thread: Option<JoinHandle<()>>,
 }
 
@@ -61,19 +78,30 @@ pub(super) struct Shared {
 }
 
 impl Switcher {
-    /// Starts the clock, the MEs and the multiview (their outputs open) and the loop; returns once the first snapshot is published.
-    pub fn start(config: Config, show: Show, ports: Ports) -> Result<Switcher, String> {
+    /// Starts the show of `catalog`: the clock, the MEs and the multiview (their outputs open) and the loop; returns once the first snapshot is published.
+    pub fn start(config: Config, catalog: Arc<Catalog>, ports: Ports) -> Result<Switcher, String> {
         if config.mes.is_empty() {
             return Err("no MEs".into());
         }
+        let state = Arc::new(State::load(ports.store.clone(), &catalog.scenes(), config.auto_restart_all)?);
         if config.startup == Startup::Fresh {
-            show.state.forget_last();
+            state.forget_last();
         }
-        let clock = show.clock.clone();
+        let (clock, songs, costs) = (Arc::new(Clock::default()), Arc::new(Songs::default()), Arc::new(Costs::default()));
+        let (playing_timelines, playing_music) = (Published::<PlayingTimelines>::default(), Published::<PlayingMusic>::default());
+        let near_timelines = Published::<BTreeSet<SceneId>>::default();
+        let beat_settings = state.read(|state| state.beat().cloned()).unwrap_or_default();
+        let beat = Arc::new(Beat::with_music(beat_settings, MusicBeat { clock: clock.clone(), music: playing_music.reader(), songs: songs.clone() }));
+        let sources = Arc::new(SourceRegistry::new(ports.sources.clone()));
+        let controls = Controls::new(catalog.clone(), state.clone(), sources.clone(), beat.clone());
+        sources.play_timelines(TrackReads { catalog: catalog.clone(), per_frame: state.per_frame_reader(), beat: beat.clone(), clock: clock.clone(), timelines: playing_timelines.reader(), songs: songs.clone(), loader: ports.sources.clone() });
+        let playing = Playing { beat: beat.clone(), clock: clock.clone(), timelines: playing_timelines.reader(), near: near_timelines.reader(), music: playing_music.reader(), songs: songs.clone() };
+        let sound = SoundReads { outputs: state.sound_outputs_reader(), playlist: state.playlist_reader(), playing, status: Arc::new(SoundStatus::default()) };
+        let me_reads = MeReads { catalog: catalog.clone(), per_frame: state.per_frame_reader(), left: None, sources: sources.clone(), costs: costs.clone(), beat: beat.clone(), timelines: playing_timelines.reader() };
         let leader = leader_me(&config)?;
         let clock_thread = start_clock(&config, &clock, leader);
         let presented_windows = Arc::new(PresentedWindows::default());
-        let started = start_mes(&config, &show, &ports, &clock, leader, &presented_windows)?;
+        let started = start_mes(&config, (&state, &me_reads), &ports, &clock, leader, &presented_windows)?;
         let (handle, inbox) = handle::pair();
         let multiview = start_multiview(&config, &ports, &clock, &started.infos, &presented_windows, handle.clone());
         let mut presenters: Vec<Presenter> = started.slots.iter().flat_map(|slot| &slot.me).map(|me| me.presenter()).collect();
@@ -87,7 +115,7 @@ impl Switcher {
         });
         let mut routes: Vec<Route> = config.mes.iter().flat_map(|spec| spec.routes.iter()).chain(&config.multiview).cloned().collect();
         if let Some(asked) = config.measure.as_ref() {
-            *shared.measure.lock() = Some(start_measuring(asked, &config, &show, &started.infos, &mut routes)?);
+            *shared.measure.lock() = Some(start_measuring(asked, &config, &me_reads, &started.infos, &mut routes)?);
             // (not saved: a measuring run changes nothing)
             outputs::apply_routes(&presenters, &routes)?;
         }
@@ -95,8 +123,8 @@ impl Switcher {
         let main_thread_frames = Arc::new(AtomicU64::new(0));
         let operator = OperatorSettings { active_me: MeId(0), mode: Default::default(), editor_reload: config.editor_reload, edited_timeline: None, controller: Default::default(), displays: vec![], render_job: None, speed_editor_input: Default::default(), speed_editor: Default::default() };
         let timelines = Timelines::new(ports.timelines.clone());
-        let music = Music::new(show.state.clone(), show.songs.clone(), show.music.clone());
-        let song_finder = SongFinder::start(ports.timelines.clone(), show.songs.clone(), LOOK_AGAIN);
+        let music = Music::new(state.clone(), songs.clone(), playing_music);
+        let song_finder = SongFinder::start(ports.timelines.clone(), songs.clone(), LOOK_AGAIN);
         let mut desk = Desk {
             song_finder,
             show_mes: ports.config.as_ref().and_then(|config| config.mes()),
@@ -104,7 +132,17 @@ impl Switcher {
             operator,
             config,
             ports,
-            show,
+            catalog,
+            state,
+            sources: sources.clone(),
+            costs,
+            controls,
+            beat,
+            songs,
+            sound: sound.status.clone(),
+            playing_timelines,
+            near_timelines,
+            shaders: ShaderWatch::default(),
             inbox,
             multiview,
             mes: started.slots,
@@ -124,11 +162,21 @@ impl Switcher {
         desk.follow_windows();
         desk.publish();
         let thread = std::thread::Builder::new().name("switcher".into()).spawn(move || desk.run()).map_err(|e| e.to_string())?;
-        Ok(Switcher { handle, shared, clock, main_thread_frames, thread: Some(thread) })
+        Ok(Switcher { handle, shared, clock, main_thread_frames, sound, #[cfg(test)] sources, thread: Some(thread) })
     }
 
     pub fn handle(&self) -> SwitcherHandle {
         self.handle.clone()
+    }
+
+    /// What the sound reads of the show (`sound::start`).
+    pub fn sound_reads(&self) -> SoundReads {
+        self.sound.clone()
+    }
+
+    /// The show's tempo and sound levels, for whoever listens to the sound input.
+    pub fn beat(&self) -> Arc<Beat> {
+        self.sound.playing.beat.clone()
     }
 
     /// The show clock now, seconds.
@@ -244,7 +292,8 @@ struct StartedMes {
     infos: Vec<MeInfo>,
 }
 
-fn start_mes(config: &Config, show: &Show, ports: &Ports, clock: &Arc<Clock>, leader: Option<usize>, presented_windows: &Arc<PresentedWindows>) -> Result<StartedMes, String> {
+/// `reads`: what every ME reads of the show; what was on each is in `state`.
+fn start_mes(config: &Config, (state, reads): (&State, &MeReads), ports: &Ports, clock: &Arc<Clock>, leader: Option<usize>, presented_windows: &Arc<PresentedWindows>) -> Result<StartedMes, String> {
     let mut started = StartedMes { slots: vec![], infos: vec![] };
     for (reader, spec) in config.mes.iter().cloned().enumerate() {
         let settings = MeSettings {
@@ -252,7 +301,7 @@ fn start_mes(config: &Config, show: &Show, ports: &Ports, clock: &Arc<Clock>, le
             automix: config.automix,
             frame_rate: spec.config.frame_rate.unwrap_or(config.frame_rate),
             vsync: config.vsync,
-            show: show.for_me(&spec.name),
+            show: MeReads { left: state.on_air(&spec.name), ..reads.clone() },
             clock: clock.clone(),
             clock_role: if leader == Some(reader) { ClockRole::Leader } else { ClockRole::Follower },
             reader,
@@ -262,7 +311,7 @@ fn start_mes(config: &Config, show: &Show, ports: &Ports, clock: &Arc<Clock>, le
         let own_frame_rate = spec.config.frame_rate.is_some();
         let name = spec.name.clone();
         let handle = me::start(spec, ports.gl, settings, ports.outputs.clone()).map_err(|e| format!("ME {}: {}", name, e))?;
-        handle.send(Cmd::Me(MeCommand::Brightness { brightness: show.state.brightness(&handle.name) }));
+        handle.send(Cmd::Me(MeCommand::Brightness { brightness: state.brightness(&handle.name) }));
         started.infos.push(MeInfo { name: handle.name.clone(), frames: handle.frames.clone() });
         started.slots.push(MeSlot { me: Some(handle), frame_rate: fps, own_frame_rate });
     }
@@ -283,7 +332,7 @@ fn start_multiview(config: &Config, ports: &Ports, clock: &Arc<Clock>, mes: &[Me
 }
 
 /// A measuring run on the ME with the largest picture, with an output window (added to `routes`): as demanding as it gets.
-fn start_measuring(asked: &measure::Settings, config: &Config, show: &Show, infos: &[MeInfo], routes: &mut Vec<Route>) -> Result<Measure, String> {
+fn start_measuring(asked: &measure::Settings, config: &Config, show: &MeReads, infos: &[MeInfo], routes: &mut Vec<Route>) -> Result<Measure, String> {
     let me = (0..infos.len()).max_by_key(|&i| infos[i].frames.width as i64 * infos[i].frames.height as i64).unwrap_or(0);
     let name = &infos[me].name;
     if config.window_mode == WindowMode::Windows && first_window(routes, name).is_none() {

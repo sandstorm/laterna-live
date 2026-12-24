@@ -15,7 +15,7 @@ use super::*;
 use crate::playing::music::{Leaves, PlayingMusic, CROSSFADE};
 use crate::playing::songs::{SongPlace, Songs};
 use laterna_show_timeline::FADE_OUT;
-use crate::show::Show;
+use crate::testing::TestShow;
 use crate::testing::timeline_show;
 
 const RATE: f64 = 48000.0;
@@ -90,7 +90,7 @@ impl Speaker for FakeSpeaker {
 
 /// A show whose timeline is heard on a fake device; its clock is set by hand.
 struct Stage {
-    show: Show,
+    show: TestShow,
     player: Player,
     state: Arc<Mutex<State>>,
     phones: Arc<Mutex<State>>,

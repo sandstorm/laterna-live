@@ -7,5 +7,5 @@ mod show;
 mod sources;
 
 pub use outputs::{recorded, recording_outputs, CARD_SIZE};
-pub use show::{grouped_show, pair_show, pixel_if_drawn, read_pixel, spawn, test_show, timeline_show, wait_ready};
+pub use show::{grouped_show, pair_show, pixel_if_drawn, read_pixel, spawn, test_show, timeline_show, wait_ready, TestShow};
 pub use sources::{times, TestLoader, CRASH, GLOW, HEARS, PAIR, RED, STUCK_AT_3, STUCK_GO, TIMELINE, TIMES};

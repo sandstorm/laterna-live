@@ -15,21 +15,20 @@ impl Desk {
     pub(super) fn publish(&mut self) {
         self.published = Instant::now();
         self.music.set_held_by(self.timelines.songs_on_air().cloned());
-        let show = &self.show;
-        let (scenes, per_frame) = (show.catalog.scenes(), show.state.per_frame());
+        let (scenes, per_frame) = (self.catalog.scenes(), self.state.per_frame());
         self.inbox.publish(Snapshot {
             mes: self.me_snapshots(),
             active_me: self.operator.active_me,
-            groups: show.catalog.groups().to_vec(),
+            groups: self.catalog.groups().to_vec(),
             info: self.scene_infos(&scenes, &per_frame),
             per_frame,
-            beat: show.beat.view(),
+            beat: self.beat.view(),
             timelines: self.timelines.views(self.clock.clock().seconds()),
             edited_timeline: self.operator.edited_timeline(self.published),
             edited_view: self.operator.edited_view(self.published),
-            songs: Arc::new(show.songs.view()),
+            songs: Arc::new(self.songs.view()),
             music: self.music.view(self.clock.clock().seconds()),
-            sound: show.sound.view(),
+            sound: self.sound.view(),
             log: (self.ports.log)(40),
             mode: self.operator.mode,
             editor_reload: self.operator.editor_reload,
@@ -46,30 +45,29 @@ impl Desk {
 
     /// The state as controllers show it: the selected scene in the colours the active ME keeps.
     fn shown_state(&self) -> Arc<ShowState> {
-        let state = self.show.state.shared();
+        let state = self.state.shared();
         let Some(id) = state.selected() else { return state };
         let Some((_, palette)) = self.kept_colors(id) else { return state };
-        let shown = self.show.controls.controls_in(&palette, id);
+        let shown = self.controls.controls_in(&palette, id);
         Arc::new((*state).clone().with_controls(id, |_| shown))
     }
 
     /// Per scene, in the catalog's order: what the show knows about it beside the catalog.
     fn scene_infos(&self, scenes: &[Scene], per_frame: &PerFrame) -> Vec<SceneInfo> {
-        let show = &self.show;
-        let groups = show.catalog.groups();
+        let groups = self.catalog.groups();
         let palette = |scene: &Scene| self.kept_colors(&scene.id).map(|(_, palette)| palette);
         let info = |scene: &Scene| {
-            let params = show.controls.param_defs(&scene.id);
+            let params = self.controls.param_defs(&scene.id);
             SceneInfo {
-                kind: show.sources.loader().kind(&scene.file),
+                kind: self.sources.loader().kind(&scene.file),
                 camera: laterna_algo_camera::CameraNames::of(params.iter().map(|param| param.name.as_str())).is_some(),
                 params,
-                params_known: show.controls.params_known(&scene.id),
-                animation_values: show.controls.animation_values(&scene.id, palette(scene).as_deref()),
-                hues: show.controls.hues(&scene.id, palette(scene).as_deref()),
+                params_known: self.controls.params_known(&scene.id),
+                animation_values: self.controls.animation_values(&scene.id, palette(scene).as_deref()),
+                hues: self.controls.hues(&scene.id, palette(scene).as_deref()),
                 auto_restart: per_frame.auto_restart(scene, &groups),
-                note: show.sources.note(&scene.id),
-                cost: show.costs.get(&scene.id),
+                note: self.sources.note(&scene.id),
+                cost: self.costs.get(&scene.id),
             }
         };
         scenes.iter().map(info).collect()
@@ -82,7 +80,7 @@ impl Desk {
                 name: me.name.clone(),
                 size: (me.frames.width, me.frames.height),
                 view: me.view(),
-                bank: self.show.state.bank(&me.name),
+                bank: self.state.bank(&me.name),
             })
         };
         self.mes.iter().filter_map(snapshot).collect()

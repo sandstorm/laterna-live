@@ -16,7 +16,7 @@ use serde_json::json;
 
 use crate::clock::{Clock, Tick};
 use laterna_show_timeline::{PlayingTimeline, Transport};
-use crate::show::Show;
+use crate::testing::TestShow;
 use crate::testing::{read_pixel, times, timeline_show, wait_ready};
 use super::orphans::join_orphans;
 use super::registry::SourceRequest;
@@ -25,7 +25,7 @@ use super::source_thread::SourceThread;
 /// The show's timeline `video/02-timeline` with one track, and what is seen of it. GL in turns, as the program does it on
 /// ANGLE over OpenGL: there draws of several threads at once get lost.
 struct Seen {
-    show: Show,
+    show: TestShow,
     clock: Arc<Clock>,
     /// (None only while it is dropped)
     source: Option<Arc<SourceThread>>,

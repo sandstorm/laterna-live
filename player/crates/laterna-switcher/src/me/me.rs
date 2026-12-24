@@ -15,7 +15,7 @@ use laterna_core::show::state::PerFrame;
 
 use crate::outputs::Outputs;
 use crate::render::mixer::Mixer;
-use crate::show::MeReads;
+use super::handle::MeReads;
 use crate::source::{FreshFrames, SourceThread};
 use super::dsks::Dsk;
 use super::feeds::Feeds;

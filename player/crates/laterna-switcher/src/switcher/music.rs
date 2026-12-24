@@ -24,7 +24,7 @@ const HEARD_AFTER: f64 = 1.2;
 pub(super) struct Music {
     state: Arc<State>,
     songs: Arc<Songs>,
-    live: Arc<Published<PlayingMusic>>,
+    live: Published<PlayingMusic>,
     /// the current song (None: it stands)
     playing: Option<MusicRun>,
     /// begins when `playing` is over
@@ -50,7 +50,7 @@ struct Start {
 }
 
 impl Music {
-    pub(super) fn new(state: Arc<State>, songs: Arc<Songs>, live: Arc<Published<PlayingMusic>>) -> Music {
+    pub(super) fn new(state: Arc<State>, songs: Arc<Songs>, live: Published<PlayingMusic>) -> Music {
         Music { state, songs, live, playing: None, follows: None, past: vec![], chosen: None, starts: None, held_by: None, started: false, new_songs: false }
     }
 

@@ -2,7 +2,7 @@
 //! same size runs gets that one, so it renders once per show tick. A saved scene file is a new source (the key holds
 //! its save time). Also what loading a scene said last (an error, unsupported ops).
 //!
-//! Only the MEs ask for sources; the controls (`show::controls`) reach every running copy of a scene through `running`.
+//! Only the MEs ask for sources; the controls (`controls`) reach every running copy of a scene through `running`.
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -23,7 +23,7 @@ use crate::source::{SourceSpec, SourceThread, TrackLoader, TrackReads};
 /// timeline's by the track too.
 type SourceKey = (PathBuf, Option<SystemTime>, (i32, i32), RenderScale, Option<TrackTarget>);
 
-/// What a new source gets before its first frame (the scene's control values: `show::controls`).
+/// What a new source gets before its first frame (the scene's control values: `controls`).
 pub type Prime = Box<dyn Fn(&SceneId, &SourceThread) + Send + Sync>;
 
 pub struct SourceRegistry {

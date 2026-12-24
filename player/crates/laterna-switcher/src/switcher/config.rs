@@ -4,13 +4,13 @@ use std::sync::Arc;
 
 use laterna_base_gl::ShareGroup;
 use laterna_show_timeline::TimelineStore;
-use laterna_core::ports::{ConfigStore, OutputFactory, Windows};
+use laterna_core::ports::{ConfigStore, OutputFactory, SourceLoader, Store, Windows};
 use laterna_core::show::automix::Automix;
 use laterna_show_types::ids::MeName;
 use laterna_core::show::config::{MeSpec, Reference};
 use laterna_core::show::route::Route;
 use laterna_core::show::surface::Surface;
-use laterna_core::show::settings::{EditorReload, Startup, TransitionRate, WindowMode};
+use laterna_core::show::settings::{AutoRestart, EditorReload, Startup, TransitionRate, WindowMode};
 
 use crate::clock::FrameRate;
 use crate::frames::Frames;
@@ -38,14 +38,20 @@ pub struct Config {
     pub multiview: Vec<Route>,
     /// the surfaces the outputs are on
     pub surfaces: Vec<Surface>,
+    /// every scene restarts on take (--auto-restart), not only keys
+    pub auto_restart_all: AutoRestart,
     /// with windows, or without
     pub window_mode: WindowMode,
     /// every scene on air in turn, measured (`measure`); the operator's ME commands are ignored while it runs
     pub measure: Option<measure::Settings>,
 }
 
-/// What the switcher works with besides the show.
+/// What the switcher reaches the outside world through.
 pub struct Ports {
+    /// where the show's state is kept
+    pub store: Arc<dyn Store>,
+    /// loads the scenes
+    pub sources: Arc<dyn SourceLoader>,
     pub outputs: Arc<dyn OutputFactory>,
     /// where the routing, the frame rate and the MEs are saved (None: changes last until the end)
     pub config: Option<Arc<dyn ConfigStore>>,

@@ -25,22 +25,22 @@ impl Live {
     /// Starts the switcher (its threads share textures with `gl`), its windows (they open in the first `follow`) and the
     /// controllers.
     pub(in crate::shell) fn start(start: Start, opts: &Options, gl: OffscreenGlContext) -> Result<Live, String> {
-        let Start { switcher: config, show, controllers } = start;
+        let Start { switcher: config, catalog, store, sources, controllers } = start;
         crate::display::stay_awake();
         if let Some(n) = crate::process::restart::note() {
             log::info!("{}", n);
         }
         serialize_gl_if_needed(&gl);
-        let groups = show.catalog.groups().len();
-        log::info!("show: {} scenes in {} group{}", show.catalog.scenes().len(), groups, if groups == 1 { "" } else { "s" });
+        let groups = catalog.groups().len();
+        log::info!("show: {} scenes in {} group{}", catalog.scenes().len(), groups, if groups == 1 { "" } else { "s" });
         let settings = WindowSettings { vsync: opts.vsync, keep_display_mode: opts.keep_display_mode };
         let (port, port_end) = OutputWindowsPort::new();
         let (windows, output_windows): (Arc<dyn Windows>, _) = match opts.window_mode {
             WindowMode::Windows => (port, Some(OutputWindows::new(port_end, settings))),
             WindowMode::Headless => (Arc::new(NoWindows), None),
         };
-        let ports = switcher::Ports { outputs: opts.outputs.clone(), config: opts.config.clone(), timelines: Arc::new(laterna_store_folder::FolderTimelines::new()), windows, wizard: opts.wizard, log: crate::process::logger::last, gl: gl.share_group() };
-        let switcher = Switcher::start(config, show, ports)?;
+        let ports = switcher::Ports { store, sources, outputs: opts.outputs.clone(), config: opts.config.clone(), timelines: Arc::new(laterna_store_folder::FolderTimelines::new()), windows, wizard: opts.wizard, log: crate::process::logger::last, gl: gl.share_group() };
+        let switcher = Switcher::start(config, Arc::new(catalog), ports)?;
         let controllers = controllers(&switcher);
         #[cfg(target_os = "macos")]
         if let (Some(address), true) = (&controllers.web_ui, output_windows.is_some()) {

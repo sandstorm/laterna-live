@@ -59,7 +59,7 @@ What fails takes only itself down: a scene's panic stays in its source (its last
                    └─► levels, hits (whole song) ─► Songs::now(position) ─► clips      └ the show clock leads: ± 0.2 % speed
 ```
 
-`sound::start(&show, speakers)` reads and plays them until its guard is dropped. A timeline is heard once, on however many MEs
+`sound::start(switcher.sound_reads(), speakers)` reads and plays them until its guard is dropped. A timeline is heard once, on however many MEs
 it is, from Play to Stop: a cut stops nothing. Clips under a song follow its beat, levels and hits at the timeline's position, so
 they look the same every time, also while the position is dragged. All the show's sound goes to one device, with as many channels as its
 outputs name (`SoundOutputs` in the show's state); a missing device or channel is a warning in the snapshot.
@@ -75,13 +75,12 @@ kept decoded. While it plays, `Beat` takes tempo and levels from the song. The d
 
 ## Input
 
-A `Show` (the catalog, the state through a `Store`, a `SourceLoader`), a `Config` (the MEs, the clock, the frame rate)
-and the `Ports`:
+A `Catalog` (the show's scenes), a `Config` (the MEs, the clock, the frame rate) and the `Ports` (the state's `Store`, the
+`SourceLoader`, the outputs, …):
 
 ```rust
-let show = Show::with(catalog, Box::new(store), Arc::new(loader), AutoRestart(false))?;
-let ports = Ports { outputs: Arc::new(open_outputs), config: Some(config_store), timelines, windows: Arc::new(NoWindows), wizard: None, log: |_| vec![], gl: gl.share_group() };
-let switcher = Switcher::start(config, show, ports)?;   // returns once the first snapshot is published
+let ports = Ports { store: Arc::new(store), sources: Arc::new(loader), outputs: Arc::new(open_outputs), config: Some(config_store), timelines, windows: Arc::new(NoWindows), wizard: None, log: |_| vec![], gl: gl.share_group() };
+let switcher = Switcher::start(config, Arc::new(catalog), ports)?;   // returns once the first snapshot is published
 switcher.handle().send(Command::Me(MeId(0), MeCommand::Cut));
 ```
 
@@ -106,13 +105,12 @@ use laterna_core::api::command::{Command, MeCommand};
 use laterna_core::ports::NoWindows;
 use laterna_core::show::catalog::{Catalog, Scene};
 use laterna_core::show::config::{Group, MeConfig, MeSpec};
-use laterna_show_types::ids::MeId;
+use laterna_show_types::ids::{MeId, SceneId};
 use laterna_core::show::route::{Route, Sink};
 use laterna_core::show::settings::{AutoRestart, EditorReload, Startup, TransitionRate, WindowMode};
 use laterna_show_timeline::testing::MemoryTimelines;
 use laterna_core::testing::MemoryStore;
 use laterna_core::FrameRate;
-use laterna_switcher::show::Show;
 use laterna_switcher::switcher::{Config, Ports};
 use laterna_switcher::testing::{recorded, recording_outputs, TestLoader, RED};
 use laterna_switcher::Switcher;
@@ -122,8 +120,6 @@ fn main() -> Result<(), String> {
     let groups = vec![Group { name: "led".into(), folder: "show/led".into(), auto_restart: None }];
     let scenes = vec![Scene { id: "led/01-red".into(), name: "01-red".into(), group: 0, file: format!("show/led/01-red/{}", RED).into() }];
     let catalog = Catalog::fixed("show".into(), groups, scenes);
-    // The show: its state kept in memory, scenes loaded by TestLoader (a real one loads patches and shaders).
-    let show = Show::with(catalog, Box::new(MemoryStore::default()), Arc::new(TestLoader), AutoRestart(false))?;
 
     // An ME of 64x32 at 25 fps; its program goes to an output that keeps its frames in memory
     // (a recording output takes the place of a Syphon server here).
@@ -139,13 +135,16 @@ fn main() -> Result<(), String> {
         startup: Startup::Fresh,
         editor_reload: EditorReload::PreviewOnly,
         multiview: vec![],
+        surfaces: vec![],
+        auto_restart_all: AutoRestart(false),
         window_mode: WindowMode::Headless,
         measure: None,
     };
     // Every thread's context is made in the share group of this one.
     let gl = OffscreenGlContext::new(16, 16)?;
-    let ports = Ports { outputs: Arc::new(recording_outputs), config: None, timelines: Arc::new(MemoryTimelines::default()), windows: Arc::new(NoWindows), wizard: None, log: |_| vec![], gl: gl.share_group() };
-    let switcher = Switcher::start(config, show, ports)?;
+    // The state is kept in memory, the scenes are loaded by TestLoader (a real one loads patches and shaders).
+    let ports = Ports { store: Arc::new(MemoryStore::default()), sources: Arc::new(TestLoader), outputs: Arc::new(recording_outputs), config: None, timelines: Arc::new(MemoryTimelines::default()), windows: Arc::new(NoWindows), wizard: None, log: |_| vec![], gl: gl.share_group() };
+    let switcher = Switcher::start(config, Arc::new(catalog), ports)?;
 
     // Cue the scene and cut it on air; a second later the output has had its frames.
     let handle = switcher.handle();

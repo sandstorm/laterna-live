@@ -12,6 +12,7 @@ mod link;
 mod orphans;
 pub mod registry;
 mod renderer;
+mod shader_watch;
 mod source_thread;
 #[cfg(test)]
 mod tests;
@@ -25,4 +26,5 @@ pub use fresh_frames::FreshFrames;
 pub use link::{Animations, Status, AUDIO};
 pub use orphans::join_orphans;
 pub use source_thread::{SourceSpec, SourceThread};
+pub use shader_watch::ShaderWatch;
 pub use track::{TrackLoader, TrackReads};

@@ -19,7 +19,7 @@ impl Desk {
     pub(super) fn me_command(&mut self, me: MeId, command: MeCommand) {
         let Some(handle) = self.me(me) else { return log::warn!("no ME {}", me.index()) };
         if let MeCommand::Brightness { brightness } = &command {
-            self.show.state.set_brightness(&handle.name, *brightness);
+            self.state.set_brightness(&handle.name, *brightness);
         }
         if let MeCommand::KeepColors { on } = &command {
             return self.keep_colors(me, *on);
@@ -39,31 +39,31 @@ impl Desk {
             None => "each scene in its own colours",
         };
         log::info!("{}: {}", handle.name, says);
-        self.show.state.set_palette(&handle.name, palette);
+        self.state.set_palette(&handle.name, palette);
     }
 
     /// The colours of the background on program (None: it has none, or black).
     fn program_colors(&self, me: &MeHandle) -> Option<Palette> {
         let view = me.view();
         let scene = &view.program.as_ref()?.scene;
-        let background = !self.show.state.per_frame().is_key(scene);
-        background.then(|| self.show.controls.palette_of(scene)).flatten()
+        let background = !self.state.per_frame().is_key(scene);
+        background.then(|| self.controls.palette_of(scene)).flatten()
     }
 
     /// The MEs that wait for colours to keep: from the scene on program, once that has some.
     pub(super) fn wait_for_colors(&self) {
-        let per_frame = self.show.state.per_frame();
+        let per_frame = self.state.per_frame();
         for me in self.running_mes().filter(|me| per_frame.keeps_colors(&me.name) == KeepsColors::Waiting) {
             if let Some(palette) = self.program_colors(me) {
                 log::info!("{}: keeps the colours of its program", me.name);
-                self.show.state.set_palette(&me.name, Some(palette));
+                self.state.set_palette(&me.name, Some(palette));
             }
         }
     }
 
     /// The colours the active ME keeps, and its name, when it shows `scene` in them (not a key).
     pub(super) fn kept_colors(&self, scene: &SceneId) -> Option<(MeName, Arc<Palette>)> {
-        let per_frame = self.show.state.per_frame();
+        let per_frame = self.state.per_frame();
         let me = self.me(self.operator.active_me)?;
         let palette = per_frame.palette(&me.name).filter(|_| !per_frame.is_key(scene))?;
         Some((me.name.clone(), palette.clone()))
@@ -72,8 +72,8 @@ impl Desk {
     /// While the active ME keeps its own colours, a command for a colour of `scene` changes those instead. Whether it did.
     pub(super) fn changed_kept_colors(&self, scene: &SceneId, command: &SceneCommand) -> bool {
         let Some((me, kept)) = self.kept_colors(scene) else { return false };
-        let Some(palette) = self.show.controls.palette_after(&kept, scene, command) else { return false };
-        self.show.state.set_palette(&me, Some(palette));
+        let Some(palette) = self.controls.palette_after(&kept, scene, command) else { return false };
+        self.state.set_palette(&me, Some(palette));
         true
     }
 
@@ -81,7 +81,7 @@ impl Desk {
         // (only the monitor hears it: the timeline does not move, nor is it locked for it)
         if let TimelineCommand::Scrub { at, moment } = command {
             if at.is_finite() && moment.is_finite() {
-                self.show.sound.scrub(id, at.max(0.0), moment, Instant::now());
+                self.sound.scrub(id, at.max(0.0), moment, Instant::now());
             }
             return;
         }
@@ -123,14 +123,14 @@ impl Desk {
     }
 
     fn new_timeline(&self, group: &str, name: &str) -> Result<(), String> {
-        let groups = self.show.catalog.groups();
+        let groups = self.catalog.groups();
         let group = groups.iter().find(|other| other.name == group).ok_or_else(|| format!("no group {}", group))?;
         self.timelines.create(&group.folder, name)
     }
 
     /// The show's folders looked at again.
     fn rescan(&mut self) {
-        match self.show.catalog.rescan() {
+        match self.catalog.rescan() {
             Ok(count) => {
                 log::info!("rescan: {} scenes", count);
                 self.find_timelines();
@@ -141,9 +141,9 @@ impl Desk {
 
     /// The show's timelines as the catalog has them now.
     pub(super) fn find_timelines(&mut self) {
-        let scenes = self.show.catalog.scenes();
-        let timelines = scenes.iter().filter(|scene| self.show.sources.is_timeline(scene));
-        let left = self.show.state.shared();
+        let scenes = self.catalog.scenes();
+        let timelines = scenes.iter().filter(|scene| self.sources.is_timeline(scene));
+        let left = self.state.shared();
         self.timelines.set_scenes(timelines.map(|scene| (scene.id.clone(), scene.file.clone())), left.timeline_positions());
         self.publish_timelines();
         self.find_songs();
@@ -151,18 +151,18 @@ impl Desk {
 
     /// The sources that show the timelines and the sound read them as they are now, from their next frame on.
     pub(super) fn publish_timelines(&self) {
-        self.show.timelines.set(self.timelines.playing());
+        self.playing_timelines.set(self.timelines.playing());
     }
 
     /// The sound files looked for again, on a thread: the timelines' and the music player's.
     fn find_songs(&self) {
-        let folders = self.show.state.shared().song_folders().clone();
-        let show = self.show.catalog.root().to_path_buf();
+        let folders = self.state.shared().song_folders().clone();
+        let show = self.catalog.root().to_path_buf();
         self.song_finder.find(SongSearch { show, folders, timelines: self.timelines.song_search(), music: self.music.files() });
     }
 
     fn set_song_folders(&self, folders: SongFolders) {
-        self.show.state.set_song_folders(folders);
+        self.state.set_song_folders(folders);
         self.find_songs();
     }
 
@@ -173,34 +173,33 @@ impl Desk {
         self.timelines.set_on_air(|scene| views.iter().any(|view| view.shows(scene)));
         let on_me = views.iter().flat_map(|view| [view.program.as_ref().map(|on| &on.scene), view.preview.as_ref().map(|on| &on.scene)]).flatten();
         let edited = self.operator.edited_timeline(Instant::now());
-        self.show.sound.edited(edited.clone());
+        self.sound.edited(edited.clone());
         let near = on_me.cloned().chain(edited).filter(|scene| self.timelines.has(scene));
-        self.show.near.set_if_new(near.collect());
+        self.near_timelines.set_if_new(near.collect());
     }
 
     pub(super) fn show_command(&mut self, command: ShowCommand) {
-        let show = self.show.clone();
         match command {
             ShowCommand::Rescan => self.rescan(),
             ShowCommand::NewTimeline { group, name } => match self.new_timeline(&group, &name) {
                 Ok(()) => self.rescan(),
                 Err(e) => log::warn!("new timeline: {}", e),
             },
-            ShowCommand::SetArrangement { arrangement } => show.state.set_arrangement(arrangement),
+            ShowCommand::SetArrangement { arrangement } => self.state.set_arrangement(arrangement),
             ShowCommand::SetLook { scene, look } => {
-                show.state.set_look(&scene, look);
-                show.controls.look_changed(&scene);
+                self.state.set_look(&scene, look);
+                self.controls.look_changed(&scene);
             }
-            ShowCommand::Beat(beat) => show.controls.beat(beat),
-            ShowCommand::SetSoundOutputs { outputs } => show.state.set_sound_outputs(outputs),
-            ShowCommand::UnlinkSongFolder { name } => self.set_song_folders(show.state.shared().song_folders().without(&name)),
-            ShowCommand::TestSound { output } => show.sound.test(output),
-            ShowCommand::FindSoundDevices => show.sound.find_devices(),
-            ShowCommand::Select { scene } => show.state.set_selected(scene),
+            ShowCommand::Beat(beat) => self.controls.beat(beat),
+            ShowCommand::SetSoundOutputs { outputs } => self.state.set_sound_outputs(outputs),
+            ShowCommand::UnlinkSongFolder { name } => self.set_song_folders(self.state.shared().song_folders().without(&name)),
+            ShowCommand::TestSound { output } => self.sound.test(output),
+            ShowCommand::FindSoundDevices => self.sound.find_devices(),
+            ShowCommand::Select { scene } => self.state.set_selected(scene),
             ShowCommand::ActiveMe { me } => self.set_active_me(me),
             ShowCommand::Bank { me, bank } => {
                 if let Some(me) = self.me(me) {
-                    show.state.set_bank(&me.name, bank);
+                    self.state.set_bank(&me.name, bank);
                 }
             }
             ShowCommand::SetEditorReload { reload } => self.set_editor_reload(reload),
@@ -224,7 +223,7 @@ impl Desk {
             InternalCommand::SpeedEditor(input) => self.operator.speed_editor_input = input,
             InternalCommand::RenderJob(job) => self.operator.render_job = job.map(std::sync::Arc::new),
             InternalCommand::SongAdded => self.find_songs(),
-            InternalCommand::LinkSongFolder(folder) => match self.show.state.shared().song_folders().with(folder) {
+            InternalCommand::LinkSongFolder(folder) => match self.state.shared().song_folders().with(folder) {
                 Ok(folders) => self.set_song_folders(folders),
                 Err(e) => log::warn!("songs: {}", e),
             },

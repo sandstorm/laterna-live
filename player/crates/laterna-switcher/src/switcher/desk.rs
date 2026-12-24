@@ -1,22 +1,32 @@
 //! The command loop's side (`Desk`): everything it carries out commands on, in parts (`MeSlot`, `ShowClock`,
 //! `Timelines`, `Music`, `OperatorSettings`, `Watchdog`), and its rounds.
 
+use std::collections::BTreeSet;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
-use laterna_show_types::ids::{MeId, SceneId};
+use laterna_show_types::ids::{MeId, MeName, SceneId};
 use laterna_core::api::answer::Answers;
 use laterna_core::api::command::{Command, Inbound, OutputCommand, RouteAnswer, RoutingRevision, ShowCommand};
 use laterna_core::api::handle::CommandInbox;
 use laterna_core::ports::ShownWindow;
 use laterna_core::show::settings::{ShowMode, WindowMode, NOT_IN_SETUP_MODE};
 use parking_lot::Mutex;
+use laterna_core::show::catalog::Catalog;
 use laterna_core::show::config::ShowMes;
+use laterna_core::show::costs::Costs;
+use laterna_core::show::published::Published;
+use laterna_core::show::state::State;
 
-use crate::me::{Cmd, MeHandle};
+use crate::controls::Controls;
+use crate::me::{Cmd, MeHandle, MeReads};
+use crate::playing::beat::Beat;
+use crate::playing::songs::Songs;
+use crate::sound::SoundStatus;
+use crate::source::registry::SourceRegistry;
+use crate::source::ShaderWatch;
 use crate::multiview::MultiviewHandle;
-use crate::show::Show;
 use super::config::{Config, Ending, Ports};
 use super::me_slot::MeSlot;
 use super::measure::Next;
@@ -26,7 +36,7 @@ use super::operator::OperatorSettings;
 use super::routing::Routing;
 use super::show_clock::ShowClock;
 use super::switcher::Shared;
-use laterna_show_timeline::Timelines;
+use laterna_show_timeline::{PlayingTimelines, Timelines};
 use super::watchdog::Watchdog;
 
 /// How often the snapshot is published at least (the controllers' pace).
@@ -41,8 +51,27 @@ pub(super) struct Desk {
     pub(super) config: Config,
     /// Where outputs, show.json, the windows, the wizard and the log are reached.
     pub(super) ports: Ports,
-    /// The show: catalog, state, sources, controls, beat.
-    pub(super) show: Show,
+    /// The show's scenes.
+    pub(super) catalog: Arc<Catalog>,
+    /// What is kept between runs. This loop alone changes it: here, and through `controls` and `music`.
+    pub(super) state: Arc<State>,
+    /// The scenes' running sources, shared between the MEs.
+    pub(super) sources: Arc<SourceRegistry>,
+    /// What each scene costs, as the MEs report it.
+    pub(super) costs: Arc<Costs>,
+    /// The scenes' control values, presets and animations.
+    pub(super) controls: Arc<Controls>,
+    pub(super) beat: Arc<Beat>,
+    /// The sound files of the timelines and the music player.
+    pub(super) songs: Arc<Songs>,
+    /// Between this loop and the sound: what is heard, tests, the monitor.
+    pub(super) sound: Arc<SoundStatus>,
+    /// The timelines as the threads that show and play them read them (`publish_timelines`).
+    pub(super) playing_timelines: Published<PlayingTimelines>,
+    /// Those that may play soon (`Playing::near`).
+    pub(super) near_timelines: Published<BTreeSet<SceneId>>,
+    /// Which shader folders changed on disk.
+    pub(super) shaders: ShaderWatch,
     /// Commands in, snapshots out.
     pub(super) inbox: CommandInbox,
     /// The multiview's thread, or why it did not start. Field order = drop order: it reads the MEs' frames, so it ends
@@ -88,6 +117,11 @@ impl Desk {
         self.mes.get(id.index()).and_then(|slot| slot.me.as_ref())
     }
 
+    /// What ME `me` reads of the show.
+    pub(super) fn me_reads(&self, me: &MeName) -> MeReads {
+        MeReads { catalog: self.catalog.clone(), per_frame: self.state.per_frame_reader(), left: self.state.on_air(me), sources: self.sources.clone(), costs: self.costs.clone(), beat: self.beat.clone(), timelines: self.playing_timelines.reader() }
+    }
+
     /// The running MEs.
     pub(super) fn running_mes(&self) -> impl Iterator<Item = &MeHandle> {
         self.mes.iter().filter_map(|slot| slot.me.as_ref())
@@ -119,7 +153,7 @@ impl Desk {
                 self.keep_positions();
             }
             // shader folders reload like a save in the editor
-            for id in self.show.changed_shaders() {
+            for id in self.shaders.changed(&self.catalog, &**self.sources.loader()) {
                 self.route_saved(&id);
             }
             if asked || self.published.elapsed() >= PUBLISH {
@@ -150,7 +184,7 @@ impl Desk {
     fn keep_on_air(&self) {
         for me in self.running_mes() {
             if let Some(on) = me.view().on_air() {
-                self.show.state.set_on_air(&me.name, on);
+                self.state.set_on_air(&me.name, on);
             }
         }
     }
@@ -159,7 +193,7 @@ impl Desk {
     fn keep_positions(&mut self) {
         self.positions_kept = Instant::now();
         let now = self.clock.clock().seconds();
-        self.show.state.set_timeline_positions(self.timelines.positions(now));
+        self.state.set_timeline_positions(self.timelines.positions(now));
         self.music.keep_position(now);
     }
 
@@ -168,7 +202,7 @@ impl Desk {
     pub(super) fn close(&mut self) {
         self.watchdog.stop();
         self.keep_positions();
-        self.show.state.flush();
+        self.state.flush();
         self.timelines.flush();
         log::info!("quitting: closing the outputs");
         self.multiview = Err("the show ends".into());
@@ -185,7 +219,7 @@ impl Desk {
             Command::Me(me, command) => self.me_command(me, command),
             Command::Scene(id, command) => {
                 if !self.changed_kept_colors(&id, &command) {
-                    self.show.controls.command(&id, command);
+                    self.controls.command(&id, command);
                 }
             }
             Command::Timeline(id, command) => self.timeline_command(id, command),

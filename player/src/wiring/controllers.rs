@@ -9,7 +9,6 @@ use laterna_base_media::audio::SystemSpeakers;
 use laterna_control_apc as apc;
 use laterna_control_speed_editor as speed_editor;
 use laterna_control_web as web;
-use laterna_switcher::show::Show;
 use laterna_switcher::Switcher;
 
 use laterna_control_renders::{Renders, Thumbnails};
@@ -84,11 +83,11 @@ pub fn check(s: &Settings) -> Result<(), String> {
     s.web.as_ref().map_or(Ok(()), |addr| web::port_free(addr, Duration::from_secs(8)))
 }
 
-/// Starts them for `switcher` (of `show`).
-pub fn start(s: Settings, show: &Show, switcher: &Switcher) -> Controllers {
+/// Starts them for `switcher`.
+pub fn start(s: Settings, switcher: &Switcher) -> Controllers {
     let mut workers = Workers::default();
-    workers.start(crate::wiring::beat_listener::listen(show.beat.clone()));
-    workers.start(laterna_switcher::sound::start(show.for_sound(), Arc::new(SystemSpeakers)));
+    workers.start(crate::wiring::beat_listener::listen(switcher.beat()));
+    workers.start(laterna_switcher::sound::start(switcher.sound_reads(), Arc::new(SystemSpeakers)));
     workers.start(apc::start(switcher.handle()));
     workers.start(speed_editor::start(switcher.handle()));
     let Some(addr) = s.web else { return Controllers { workers, web_ui: None } };
