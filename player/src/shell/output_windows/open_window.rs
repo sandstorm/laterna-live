@@ -7,7 +7,7 @@ use laterna_base_gl::OffscreenGlContext;
 use laterna_core::ports::{ShownWindow, WindowUse};
 use laterna_core::show::config::DisplayId;
 use laterna_core::show::output_window::WindowId;
-use laterna_switcher::outputs::OutSurface;
+use laterna_switcher::OutSurface;
 use winit::dpi::{LogicalSize, PhysicalPosition};
 use winit::event_loop::ActiveEventLoop;
 use winit::monitor::MonitorHandle;

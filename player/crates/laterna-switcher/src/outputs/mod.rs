@@ -20,5 +20,7 @@ mod windows;
 
 pub use outputs::{Outputs, OutputPorts};
 pub use presenter::{OutputsCmd, Presenter};
-pub use routing::{apply_routes, retry_outputs, RoutePhase};
+pub use routing::{apply_routes, retry_outputs};
+#[cfg(test)]
+pub(crate) use routing::RoutePhase;
 pub use surface::{OutSurface, Surfaces};

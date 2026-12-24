@@ -80,6 +80,13 @@ impl FrameRate {
     }
 
     /// As a person writes it: "50", "59.94", "23.98" (two decimals at most; `from_fps` reads it back as this rate).
+    /// How many refreshes of a display at `hz` a frame lasts, if it is a whole number (59.94 Hz counts as 60).
+    pub fn refreshes(self, hz: f64) -> Option<u32> {
+        let fps = self.fps();
+        let per_frame = (hz / fps).round();
+        (per_frame >= 1.0 && (hz - per_frame * fps).abs() <= 0.1 * per_frame).then_some(per_frame as u32)
+    }
+
     pub fn to_fps_2(self) -> f64 {
         (self.fps() * 100.0).round() / 100.0
     }
@@ -190,6 +197,15 @@ impl FrameTime {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn whole_refreshes() {
+        let r = super::FrameRate::per_second;
+        assert_eq!(r(60).refreshes(60.0), Some(1));
+        assert_eq!(r(60).refreshes(59.94), Some(1));
+        assert_eq!(r(60).refreshes(120.0), Some(2));
+        assert_eq!(r(50).refreshes(60.0), None);
+    }
+
     use super::*;
 
     #[test]

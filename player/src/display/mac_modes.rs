@@ -2,7 +2,6 @@
 
 use core_graphics::display::{CGConfigureOption, CGDisplay, CGDisplayMode};
 use laterna_core::FrameRate;
-use laterna_switcher::me::refreshes;
 
 use super::mode::{advice, pick, Mode};
 
@@ -117,7 +116,7 @@ pub fn set_rate(id: u32, fps: FrameRate) -> Result<Switched, String> {
     let to = modes(id)
         .into_iter()
         .filter(|m| m.io_flags() & INTERLACED == 0 && (mode(m).size, mode(m).pixels) == (now.size, now.pixels))
-        .filter_map(|m| Some((refreshes(mode(&m).hz, fps)?, m)))
+        .filter_map(|m| Some((fps.refreshes(mode(&m).hz)?, m)))
         .min_by_key(|(n, _)| *n)
         .ok_or(format!("it has no refresh rate for {} fps at this size", fps))?
         .1;

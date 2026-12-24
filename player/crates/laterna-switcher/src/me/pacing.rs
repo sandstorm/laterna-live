@@ -145,7 +145,7 @@ impl Pacing {
     /// Whether a refresh (of a display with `hz`) without a new picture is a missed frame. Not for a follower whose frames the
     /// display does not fit: at 50 fps, 20 of 120 refreshes a second are always left over, and no frame is late.
     fn refreshes_count(&self, hz: f64) -> bool {
-        self.clock_role == ClockRole::Leader || refreshes(hz, self.target_rate).is_some()
+        self.clock_role == ClockRole::Leader || self.target_rate.refreshes(hz).is_some()
     }
 
     /// The output window's display sets this ME's pace (its swap waits for the refresh).
@@ -164,7 +164,7 @@ impl Pacing {
     /// The output window's display, if it does not refresh a whole number of times per frame: the window sets the
     /// pace (frames come evenly, at the wrong rate) or not (some frames show longer than others).
     pub fn display_fit(&self, window: Option<&OutSurface>) -> Option<DisplayFit> {
-        let hz = window.map(OutSurface::hz).filter(|hz| *hz > 0.0 && refreshes(*hz, self.target_rate).is_none())?;
+        let hz = window.map(OutSurface::hz).filter(|hz| *hz > 0.0 && self.target_rate.refreshes(*hz).is_none())?;
         Some(DisplayFit { hz, fit: if self.vsynced(window) { Fit::Wrong } else { Fit::Uneven } })
     }
 
@@ -261,13 +261,6 @@ impl Pacing {
     }
 }
 
-/// How many refreshes a frame lasts, if it is a whole number (59.94 Hz counts as 60).
-pub fn refreshes(hz: f64, rate: FrameRate) -> Option<u32> {
-    let fps = rate.fps();
-    let per_frame = (hz / fps).round();
-    (per_frame >= 1.0 && (hz - per_frame * fps).abs() <= 0.1 * per_frame).then_some(per_frame as u32)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -286,14 +279,6 @@ mod tests {
         assert_eq!((p.target_rate, p.clocked), (r(50), false), "a failed card's rate stays");
         p.follow(None, false);
         assert_eq!(p.target_rate, r(30));
-    }
-
-    #[test]
-    fn whole_refreshes() {
-        assert_eq!(refreshes(60.0, r(60)), Some(1));
-        assert_eq!(refreshes(59.94, r(60)), Some(1));
-        assert_eq!(refreshes(120.0, r(60)), Some(2));
-        assert_eq!(refreshes(60.0, r(50)), None);
     }
 
     #[test]

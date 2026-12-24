@@ -11,9 +11,10 @@ use parking_lot::Mutex;
 use serde_json::json;
 
 use super::*;
-use crate::show::music::{Leaves, MusicNow, CROSSFADE};
-use crate::show::songs::{SongPlace, Songs};
-use crate::show::timelines::FADE_OUT;
+use crate::playing::music::{Leaves, MusicNow, CROSSFADE};
+use crate::playing::songs::{SongPlace, Songs};
+use crate::playing::timelines::FADE_OUT;
+use crate::show::Show;
 use crate::testing::timeline_show;
 
 const RATE: f64 = 48000.0;
@@ -110,7 +111,7 @@ impl Stage {
         let outputs = json!({"outputs": outputs.iter().enumerate().map(output).collect::<Vec<_>>()});
         show.state.change(|state| state.clone().with_sound(serde_json::from_value(outputs).unwrap()));
         let (state, phones) = (Arc::new(Mutex::new(State::default())), Arc::new(Mutex::new(State::default())));
-        let player = Player::new(show.clone(), Arc::new(Fake { channels, state: state.clone(), phones: phones.clone() }));
+        let player = Player::new(show.for_sound(), Arc::new(Fake { channels, state: state.clone(), phones: phones.clone() }));
         let epoch = player.epoch;
         Stage { show, player, state, phones, channels, off, now: 0.0, epoch }
     }

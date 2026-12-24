@@ -14,12 +14,12 @@ use laterna_core::api::song_view::{SongFacts, SongOwner};
 use laterna_core::show::state::{Music, SoundOutput, SoundOutputs, SoundRole};
 use laterna_core::show::timeline::Song;
 
-use crate::show::music::MusicRun;
-use crate::show::timelines::{LiveTimeline, Transport};
-use crate::show::Show;
+use crate::playing::music::MusicRun;
+use crate::playing::timelines::{LiveTimeline, Transport};
+use super::SoundParts;
 use super::playback::{Playback, SongRun, Wanted};
 use super::scrub::{Scrub, ScrubMark, FOLLOW};
-use super::show_time::ShowTime;
+use crate::playing::ShowTime;
 use super::status::Scrubbed;
 use super::tape::{DcBlock, Tape, TapeSong};
 use super::click::Clicks;
@@ -38,7 +38,7 @@ const EVERY: Duration = Duration::from_millis(5);
 const RETRY: Duration = Duration::from_secs(2);
 
 pub(super) struct Player {
-    show: Show,
+    show: SoundParts,
     speakers: Arc<dyn Speakers>,
     epoch: Instant,
     /// one device, or the show's and the monitor's
@@ -131,14 +131,14 @@ impl Monitor {
 }
 
 impl Player {
-    pub(super) fn new(show: Show, speakers: Arc<dyn Speakers>) -> Player {
+    pub(super) fn new(show: SoundParts, speakers: Arc<dyn Speakers>) -> Player {
         Player { show, speakers, epoch: Instant::now(), open: vec![], failed: vec![], test: None, clicks: Clicks::default(), monitor: Monitor::default() }
     }
 
     pub(super) fn run(mut self, stop: &AtomicBool) {
         let mut time = ShowTime::new(self.epoch);
         while !stop.load(Ordering::Relaxed) {
-            if let Some((tick, at)) = self.show.timelines.last_tick() {
+            if let Some((tick, at)) = self.show.playing.timelines.last_tick() {
                 let now = Instant::now();
                 self.step(time.at(now, tick, at), now);
             }
@@ -150,7 +150,7 @@ impl Player {
     fn step(&mut self, show_now: f64, now: Instant) {
         let state = self.show.state.shared();
         let (outputs, music) = (state.sound(), state.music());
-        let timelines = self.show.timelines.all();
+        let timelines = self.show.playing.timelines.all();
         if let Some(output) = self.show.sound.take_test() {
             self.test = Some(TestSound::new(output, show_now));
         }
@@ -234,7 +234,7 @@ fn add(block: &mut [f32], sound: &[f32]) {
 }
 
 /// The show's next block on `open`: the playing timelines, the music player, the test sound, the delay test's clicks.
-fn pa_block(show: &Show, timelines: &BTreeMap<SceneId, LiveTimeline>, outputs: &SoundOutputs, music: &Music, (test, clicks): (&mut Option<TestSound>, &Clicks), open: &mut Open, show_now: f64) -> Vec<f32> {
+fn pa_block(show: &SoundParts, timelines: &BTreeMap<SceneId, LiveTimeline>, outputs: &SoundOutputs, music: &Music, (test, clicks): (&mut Option<TestSound>, &Clicks), open: &mut Open, show_now: f64) -> Vec<f32> {
     // (what is for the show clock's `heard_at` is heard `delay` after it: so a click and its flash, planned for the same frame, meet
     // on the wall once the delay is right)
     let heard_at = show_now + open.speaker.ahead() - outputs.delay / 1000.0;
@@ -248,7 +248,7 @@ fn pa_block(show: &Show, timelines: &BTreeMap<SceneId, LiveTimeline>, outputs: &
 
 /// The monitor's next block on `open`: the timeline it follows while that plays, else its scrub. `now`: the show clock's seconds and
 /// the sound's.
-fn monitor_block(show: &Show, monitor: &mut Monitor, timelines: &BTreeMap<SceneId, LiveTimeline>, outputs: &SoundOutputs, open: &mut Open, now: (f64, f64), queued: f64) -> Vec<f32> {
+fn monitor_block(show: &SoundParts, monitor: &mut Monitor, timelines: &BTreeMap<SceneId, LiveTimeline>, outputs: &SoundOutputs, open: &mut Open, now: (f64, f64), queued: f64) -> Vec<f32> {
     let to: Vec<&SoundOutput> = outputs.of_role(SoundRole::Monitor).collect();
     let followed = monitor.timeline(timelines);
     let playing = followed.as_ref().is_some_and(|(_, live)| live.transport.playing());
@@ -271,15 +271,15 @@ fn monitor_block(show: &Show, monitor: &mut Monitor, timelines: &BTreeMap<SceneI
     block
 }
 
-fn tape_song(show: &Show, scene: &SceneId, song: &Song, to: &[&SoundOutput], open: &Open) -> Option<TapeSong> {
-    let sound = show.songs.sound(scene, song)?;
+fn tape_song(show: &SoundParts, scene: &SceneId, song: &Song, to: &[&SoundOutput], open: &Open) -> Option<TapeSong> {
+    let sound = show.playing.songs.sound(scene, song)?;
     let gains = paired_gains(sound.channels(), to, open);
     Some(TapeSong { start: song.start, end: song.end(), from: song.from, sound, gains })
 }
 
 /// The songs of `timelines` heard in the next block, which begins when the show clock is at `heard_at`; `gains` says where a song with
 /// so many channels goes.
-fn wanted<'a>(show: &Show, timelines: impl Iterator<Item = (&'a SceneId, &'a LiveTimeline)>, gains: impl Fn(&Song, usize) -> Gains, open: &Open, heard_at: f64) -> Vec<Wanted> {
+fn wanted<'a>(show: &SoundParts, timelines: impl Iterator<Item = (&'a SceneId, &'a LiveTimeline)>, gains: impl Fn(&Song, usize) -> Gains, open: &Open, heard_at: f64) -> Vec<Wanted> {
     let block = open.pa.block();
     let song = |(scene, live): (&SceneId, &LiveTimeline)| {
         let Transport::Playing { start, from, .. } = live.transport else { return None };
@@ -287,7 +287,7 @@ fn wanted<'a>(show: &Show, timelines: impl Iterator<Item = (&'a SceneId, &'a Liv
         // (one that begins within the block begins there: silence is before its first sample)
         let sounds = |song: &&Song| song.start.max(from) < position + block && position < song.end();
         let song = live.timeline.songs.iter().rfind(sounds)?;
-        let sound = show.songs.sound(scene, song)?;
+        let sound = show.playing.songs.sound(scene, song)?;
         let run = SongRun { owner: Some(SongOwner::Timeline(scene.clone())), song: song.id.0, file: song.file.clone(), origin: start + song.start - song.from };
         let level = live.transport.level(heard_at + block);
         let gains = gains(song, sound.channels()).into_iter().map(|gain| gain * level).collect();
@@ -297,11 +297,11 @@ fn wanted<'a>(show: &Show, timelines: impl Iterator<Item = (&'a SceneId, &'a Liv
 }
 
 /// The music player's songs heard in the next block: one, or two that cross.
-fn wanted_music(show: &Show, music: &Music, outputs: &SoundOutputs, open: &Open, heard_at: f64) -> Vec<Wanted> {
+fn wanted_music(show: &SoundParts, music: &Music, outputs: &SoundOutputs, open: &Open, heard_at: f64) -> Vec<Wanted> {
     let block = open.pa.block();
     let to: Vec<&SoundOutput> = music.outputs(outputs).into_iter().filter_map(|id| outputs.find(id)).collect();
     let wanted = |run: &MusicRun| {
-        let file = show.songs.music(&run.file)?;
+        let file = show.playing.songs.music(&run.file)?;
         let loudness = file.facts().filter(|_| music.match_loudness()).map_or(1.0, match_factor);
         let level = volume_factor(music.volume()) * loudness * run.level(heard_at + block);
         let sound = file.sound?;
@@ -310,7 +310,7 @@ fn wanted_music(show: &Show, music: &Music, outputs: &SoundOutputs, open: &Open,
         Some(Wanted { run: song, at: heard_at - run.origin, sound, gains })
     };
     let sounds = |run: &&MusicRun| run.begins() < heard_at + block && heard_at < run.end();
-    show.music.now().runs.iter().filter(sounds).filter_map(wanted).collect()
+    show.playing.music.now().runs.iter().filter(sounds).filter_map(wanted).collect()
 }
 
 /// What the slider at `volume` (0..1) multiplies a sample with: even steps for the ear.

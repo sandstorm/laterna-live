@@ -13,9 +13,9 @@ use laterna_core::api::song_view::{SongFacts, SongFileState, SongFileView, SongO
 use laterna_core::show::timeline::{BeatGrid, Song};
 use parking_lot::Mutex;
 
-use crate::show::beat::Now;
-use crate::show::music::MusicRun;
-use crate::show::timelines::LiveTimeline;
+use crate::playing::beat::Now;
+use crate::playing::music::MusicRun;
+use crate::playing::timelines::LiveTimeline;
 use super::levels::SongLevels;
 
 /// Who plays a sound file, and its name there.
@@ -160,7 +160,7 @@ mod tests {
     use laterna_core::show::timeline::Timeline;
     use serde_json::json;
 
-    use crate::show::timelines::Transport;
+    use crate::playing::timelines::Transport;
 
     #[test]
     fn the_beat_at_a_position() {

@@ -12,7 +12,6 @@ mod dsk_state;
 mod dsks;
 mod feeds;
 mod frame_loop;
-mod frames;
 mod handle;
 mod health;
 mod loading;
@@ -31,6 +30,4 @@ mod transition;
 mod view;
 mod warnings;
 
-pub use frames::{Frames, MAX_SCALE, TILE_W};
 pub use handle::{start, Cmd, MeHandle, MeSettings};
-pub use pacing::refreshes;

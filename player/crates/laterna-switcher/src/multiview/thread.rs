@@ -11,7 +11,7 @@ use laterna_core::api::handle::SwitcherHandle;
 use laterna_core::api::snapshot::MultiviewView;
 
 use crate::clock::{Clock, FrameRate, Tick};
-use crate::me::{Frames, MAX_SCALE};
+use crate::frames::{Frames, MAX_SCALE};
 use crate::outputs::{Outputs, OutputsCmd};
 use crate::render::multiview::{rows_size, Multiview};
 use crate::source::catch;

@@ -16,9 +16,9 @@ use laterna_source::{Param, ParamValue};
 use parking_lot::{Condvar, Mutex};
 
 use crate::clock::Tick;
-use crate::show::beat::{Beat, Now};
+use crate::playing::beat::{Beat, Now};
 use super::catch::catch;
-use super::frame_ring::FrameRing;
+use crate::frames::frame_ring::FrameRing;
 use super::link::{Animations, AUDIO_GAIN, STUCK, SourceState, Status, ThreadLink};
 use super::orphans::ORPHANS;
 use super::thread;

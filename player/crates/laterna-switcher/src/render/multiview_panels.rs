@@ -5,7 +5,7 @@ use std::time::Instant;
 use laterna_core::api::command::FaderView;
 use laterna_core::api::snapshot::BeatView;
 
-use crate::me::TILE_W;
+use crate::frames::TILE_W;
 use super::multiview::{BEAT_H, BRIGHT_W, Rect, STRIPE};
 
 /// What is active or marked: no colour of its own (red is on air, green comes next, yellow warns), as in the Web UI.

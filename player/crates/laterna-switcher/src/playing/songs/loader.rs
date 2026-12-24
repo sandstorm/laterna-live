@@ -12,7 +12,7 @@ use laterna_algo_audio_beat::Net;
 use laterna_base_media::audio::{Loudness, SoundFile};
 use laterna_core::api::song_view::{SongFacts, SongFileState, SongLoudness, SongOwner, SongTempo, PEAKS_PER_SECOND};
 
-use crate::show::Show;
+use crate::playing::Playing;
 use super::levels::SongLevels;
 use super::songs::{SongFile, SongKey};
 
@@ -25,7 +25,7 @@ const TRY_AGAIN: Duration = Duration::from_secs(5);
 const REST: u32 = 3;
 
 pub(crate) struct Loader {
-    show: Show,
+    show: Playing,
     /// finds a song's beat; made for the first one
     net: Option<Net>,
     /// the song read last, while it is heard and measured
@@ -45,7 +45,7 @@ struct Measuring {
 }
 
 impl Loader {
-    pub(crate) fn new(show: Show) -> Loader {
+    pub(crate) fn new(show: Playing) -> Loader {
         Loader { show, net: None, measuring: None, failed_at: BTreeMap::new(), try_again: TRY_AGAIN }
     }
 
@@ -208,8 +208,8 @@ mod tests {
     use laterna_core::show::timeline::Timeline;
     use serde_json::json;
 
-    use crate::show::songs::SongPlace;
-    use crate::show::timelines::{LiveTimeline, Transport};
+    use crate::playing::songs::SongPlace;
+    use crate::playing::timelines::{LiveTimeline, Transport};
     use crate::testing::timeline_show;
     use super::*;
 
@@ -224,7 +224,7 @@ mod tests {
         let timeline = Arc::new(Timeline::from_json(&json!({"version": 1, "songs": [song(1, "tone.mp3"), song(2, "tone.m4a"), song(3, "tone.flac")]})).unwrap());
         let at = |position: f64| show.timelines.set([(scene.clone(), LiveTimeline { timeline: timeline.clone(), transport: Transport::Stopped(position) })].into());
         show.timelines.set_near([scene.clone()].into());
-        let mut loader = Loader::new(show.clone());
+        let mut loader = Loader::new(show.playing());
         let mut in_memory = |position: f64| {
             at(position);
             while loader.step() {}
@@ -264,7 +264,7 @@ mod tests {
         let at = |position: f64| show.timelines.set([(scene.clone(), LiveTimeline { timeline: timeline.clone(), transport: Transport::Stopped(position) })].into());
         let state = |name: &str| show.songs.files()[&(SongOwner::Timeline(scene.clone()), name.to_string())].clone();
         show.timelines.set_near([scene.clone()].into());
-        let mut loader = Loader::new(show.clone());
+        let mut loader = Loader::new(show.playing());
         at(1.0);
         assert!(loader.step(), "the first song read, ahead");
         assert_eq!(state("tone.flac").state, SongFileState::Waiting, "not measured yet");
@@ -289,7 +289,7 @@ mod tests {
         show.timelines.set([(scene.clone(), LiveTimeline { timeline, transport: Transport::Stopped(0.0) })].into());
         show.timelines.set_near([scene.clone()].into());
         let state = || show.songs.files()[&(SongOwner::Timeline(scene.clone()), "tone.flac".to_string())].state.clone();
-        let mut loader = Loader::new(show.clone());
+        let mut loader = Loader::new(show.playing());
         assert!(loader.step());
         assert!(matches!(state(), SongFileState::Failed(_)));
         assert!(!loader.step(), "not at once");

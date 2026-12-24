@@ -14,7 +14,7 @@ use laterna_source::ParamValue;
 use serde_json::json;
 
 use crate::clock::{Clock, Tick};
-use crate::show::timelines::{LiveTimeline, Transport};
+use crate::playing::timelines::{LiveTimeline, Transport};
 use crate::show::Show;
 use crate::testing::{read_pixel, times, timeline_show, wait_ready};
 use super::orphans::join_orphans;

@@ -7,7 +7,7 @@ use std::sync::Arc;
 use arc_swap::ArcSwap;
 use laterna_core::show::state::MusicSongId;
 
-use crate::show::timelines::FADE_OUT;
+use crate::playing::timelines::FADE_OUT;
 
 /// Seconds two songs are heard together when "next" is pressed.
 pub const CROSSFADE: f64 = 2.0;

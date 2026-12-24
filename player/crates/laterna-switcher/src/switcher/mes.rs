@@ -7,7 +7,8 @@ use laterna_core::ports::ConfigStore;
 use laterna_core::show::config::{MeName, MeSpec};
 use laterna_core::show::surface;
 
-use crate::me::{self, Cmd, Frames, MeSettings};
+use crate::frames::Frames;
+use crate::me::{self, Cmd, MeSettings};
 use crate::multiview;
 use crate::outputs::Presenter;
 use super::config::{Ending, MeInfo};

@@ -14,12 +14,13 @@ use laterna_core::show::settings::AutoRestart;
 use laterna_core::show::state::State;
 use parking_lot::Mutex;
 
-use crate::show::beat::{Beat, MusicBeat};
+use crate::playing::beat::{Beat, MusicBeat};
 use crate::show::controls::Controls;
-use crate::show::music::LiveMusic;
-use crate::show::songs::Songs;
-use crate::show::timelines::LiveTimelines;
-use crate::sound::SoundStatus;
+use crate::playing::music::LiveMusic;
+use crate::playing::songs::Songs;
+use crate::playing::timelines::LiveTimelines;
+use crate::playing::Playing;
+use crate::sound::{SoundParts, SoundStatus};
 use crate::source::registry::SourceRegistry;
 use crate::source::TrackParts;
 
@@ -59,6 +60,16 @@ impl Show {
     /// What an ME gets of the show.
     pub fn for_me(&self) -> MeParts {
         MeParts { catalog: self.catalog.clone(), state: self.state.clone(), sources: self.sources.clone(), costs: self.costs.clone(), beat: self.beat.clone(), timelines: self.timelines.clone() }
+    }
+
+    /// What plays in time.
+    pub fn playing(&self) -> Playing {
+        Playing { beat: self.beat.clone(), timelines: self.timelines.clone(), music: self.music.clone(), songs: self.songs.clone() }
+    }
+
+    /// What the sound gets of the show.
+    pub fn for_sound(&self) -> SoundParts {
+        SoundParts { state: self.state.clone(), playing: self.playing(), sound: self.sound.clone() }
     }
 
     /// Scenes the loader watches (`SourceLoader::watched`) whose stamp changed since the last call (looked at every

@@ -11,7 +11,7 @@ use laterna_core::show::surface::Surface;
 use laterna_core::show::settings::{EditorReload, Startup, TransitionRate, WindowMode};
 
 use crate::clock::FrameRate;
-use crate::me::Frames;
+use crate::frames::Frames;
 use super::measure;
 use super::setup::Wizard;
 

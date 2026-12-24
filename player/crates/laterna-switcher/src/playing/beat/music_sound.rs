@@ -6,8 +6,8 @@ use std::time::Instant;
 use laterna_base_media::audio::SoundFile;
 
 use super::MusicBeat;
-use crate::show::music::MusicRun;
-use crate::sound::ShowTime;
+use crate::playing::music::MusicRun;
+use crate::playing::ShowTime;
 
 /// More than this (seconds) is not caught up with: the thread stood still, or the show clock jumped.
 const LONGEST: f64 = 0.2;
@@ -77,9 +77,9 @@ fn mono_at(sound: &SoundFile, at: f64) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::show::beat::{Beat, Settings};
-    use crate::show::music::{LiveMusic, MusicNow};
-    use crate::show::songs::{SongLevels, SongPlace, Songs};
+    use crate::playing::beat::{Beat, Settings};
+    use crate::playing::music::{LiveMusic, MusicNow};
+    use crate::playing::songs::{SongLevels, SongPlace, Songs};
     use laterna_core::api::command::{BeatCommand, TempoScale};
     use laterna_core::api::song_view::{SongFacts, SongFileState, SongOwner, SongTempo};
     use laterna_core::show::state::{MusicSongId, SoundSettings};

@@ -7,9 +7,9 @@ use laterna_core::api::command::{MusicCommand, SceneId};
 use laterna_core::api::music_view::{MusicTransport, MusicView};
 use laterna_core::show::state::{linked_file, AfterSong, Music, MusicSong, MusicSongId, State};
 
-use crate::show::music::{Leaves, LiveMusic, MusicNow, MusicRun, CROSSFADE};
-use crate::show::songs::Songs;
-use crate::show::timelines::FADE_OUT;
+use crate::playing::music::{Leaves, LiveMusic, MusicNow, MusicRun, CROSSFADE};
+use crate::playing::songs::Songs;
+use crate::playing::timelines::FADE_OUT;
 use super::timelines::SOUND_LEAD;
 
 /// A song that follows without a gap is known this many seconds before: the device's queue and an earlier sound

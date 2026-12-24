@@ -11,7 +11,7 @@ use laterna_core::ports::TimelineStore;
 use laterna_core::show::state::linked_file;
 use laterna_core::show::timeline::{Timeline, TimelineEdit};
 
-use crate::show::timelines::{LiveTimeline, LiveTimelines, Transport};
+use crate::playing::timelines::{LiveTimeline, LiveTimelines, Transport};
 use super::song_finder::TimelineSearch;
 
 pub(super) struct Timelines {

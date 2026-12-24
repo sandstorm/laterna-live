@@ -15,7 +15,7 @@ use laterna_core::show::settings::{EditorReload, TransitionRate};
 use crate::clock::{ClockRole, FrameRate};
 use crate::outputs::{OutputPorts, Outputs, OutputsCmd, Presenter, Surfaces};
 use crate::show::MeParts;
-use super::frames::Frames;
+use crate::frames::Frames;
 use super::me::Me;
 
 /// How an ME runs, besides its `MeSpec`.

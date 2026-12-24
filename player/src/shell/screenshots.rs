@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use std::sync::mpsc::Receiver;
 use std::time::Duration;
 
-use laterna_switcher::multiview::Captured;
+use laterna_switcher::Captured;
 
 /// Where the screenshots go, and how many there are.
 pub(super) struct Screenshots {

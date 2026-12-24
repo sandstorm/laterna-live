@@ -11,7 +11,7 @@ use laterna_core::api::snapshot::MultiviewView;
 use laterna_core::show::route::Route;
 
 use crate::clock::{Clock, FrameRate};
-use crate::me::Frames;
+use crate::frames::Frames;
 use crate::outputs::{OutputPorts, OutputsCmd, Presenter};
 use super::thread::MultiviewThread;
 

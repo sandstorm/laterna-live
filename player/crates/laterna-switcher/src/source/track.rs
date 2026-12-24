@@ -20,9 +20,9 @@ use laterna_source::{Param, ParamKind, ParamValue, Source};
 
 use crate::clock::Tick;
 use crate::render::mixer::Mixer;
-use crate::show::beat::{Beat, Now};
-use crate::show::songs::Songs;
-use crate::show::timelines::{LiveTimeline, LiveTimelines};
+use crate::playing::beat::{Beat, Now};
+use crate::playing::songs::Songs;
+use crate::playing::timelines::{LiveTimeline, LiveTimelines};
 use super::fresh_frames::FreshFrames;
 use super::link::{Status, AUDIO};
 use super::source_thread::{SourceSpec, SourceThread};

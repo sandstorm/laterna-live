@@ -12,7 +12,7 @@ use laterna_algo_audio_beat::{Net, MEMORY};
 use laterna_algo_audio_levels::{AutoGain, Levels, Meter};
 use laterna_base_media::audio::{self, Feed};
 use laterna_core::api::snapshot::Loudness;
-use laterna_switcher::show::beat::{Beat, Settings};
+use laterna_switcher::playing::beat::{Beat, Settings};
 
 /// Seconds between two looks for the tempo.
 const LOOK: f64 = 1.0;

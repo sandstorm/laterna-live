@@ -10,7 +10,7 @@ use laterna_base_gl::{self as gl, GLuint, OffscreenGlContext, RenderTarget};
 use laterna_core::api::command::{EditedView, FaderView, SceneId};
 use laterna_core::api::snapshot::Snapshot;
 
-use crate::me::{Frames, MAX_SCALE, TILE_W};
+use crate::frames::{Frames, MAX_SCALE, TILE_W};
 use super::multiview_panels::{beat_panel, bright_bar, fader_panel, pixel_text, LIGHT};
 
 /// Per ME a row of two tiles (PVW | PGM), TILE_W wide each, after the active-ME stripe.

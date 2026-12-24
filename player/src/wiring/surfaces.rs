@@ -88,7 +88,7 @@ pub fn check(s: &Settings) -> Result<(), String> {
 pub fn start(s: Settings, show: &Show, switcher: &Switcher) -> Surfaces {
     let mut workers = Workers::default();
     workers.start(crate::wiring::beat_listener::listen(show.beat.clone()));
-    workers.start(laterna_switcher::sound::start(show, Arc::new(SystemSpeakers)));
+    workers.start(laterna_switcher::sound::start(show.for_sound(), Arc::new(SystemSpeakers)));
     workers.start(apc::start(switcher.handle()));
     workers.start(speed_editor::start(switcher.handle()));
     let Some(addr) = s.web else { return Surfaces { workers, web_ui: None } };

@@ -6,8 +6,8 @@ use std::sync::atomic::AtomicU64;
 
 use laterna_base_gl::{self as gl, GLuint, RenderTarget};
 
-use crate::source::frame_ring::{FrameRing, RING};
-use super::frames::{shrunk_size, Frames, MAX_SCALE, TILE_W};
+use crate::frames::frame_ring::{FrameRing, RING};
+use crate::frames::{shrunk_size, Frames, MAX_SCALE, TILE_W};
 
 /// The ME's tiles for the multiview and the slot it writes this frame.
 pub(super) struct MultiviewTiles {

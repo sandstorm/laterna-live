@@ -54,7 +54,7 @@ What fails takes only itself down: a scene's panic stays in its source (its last
 ## A timeline's songs
 
 ```
- sound files ─► show::songs (loader thread) ─► samples of the songs played soon ─► sound::player ─► Speaker (a device's queue)
+ sound files ─► playing::songs (loader thread) ─► samples of the songs played soon ─► sound::player ─► Speaker (a device's queue)
  beside it         │                                                                   ▲
                    └─► levels, hits (whole song) ─► Songs::now(position) ─► clips      └ the show clock leads: ± 0.2 % speed
 ```
@@ -70,7 +70,7 @@ page): `sound::scrub` follows the playhead like tape (slow is pitched down, a st
 `sound::tape` reads the songs there. They may be on a device of their own: then two are open.
 
 **The music player** (`switcher::music`, one per show; its playlist is `Music` in the show's state) uses the same loader and the same
-`sound::player`: `show::music` says which songs are heard when and how loud (a crossfade: two of them), the current and the next song are
+`sound::player`: `playing::music` says which songs are heard when and how loud (a crossfade: two of them), the current and the next song are
 kept decoded. While it plays, `Beat` takes tempo and levels from the song. The desk keeps it to one music at a time.
 
 ## Input

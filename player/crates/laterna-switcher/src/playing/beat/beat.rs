@@ -9,9 +9,9 @@ use laterna_core::api::snapshot::{BeatPage, BeatView, Loudness, SoundInput};
 use laterna_core::show::state::MusicSongId;
 use parking_lot::Mutex;
 
-use crate::show::music::LiveMusic;
-use crate::show::songs::Songs;
-use crate::show::timelines::LiveTimelines;
+use crate::playing::music::LiveMusic;
+use crate::playing::songs::Songs;
+use crate::playing::timelines::LiveTimelines;
 use super::by_hand::ByHand;
 use super::music_sound::MusicSound;
 

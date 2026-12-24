@@ -98,6 +98,6 @@ impl Me {
         }
         choices.retain(|&index| !recent.contains(&scenes[index].id));
         let seed = format!("{}{:?}", self.name, self.age.started_at);
-        (!choices.is_empty()).then(|| choices[(crate::show::beat::chance(&seed, takes as i64) * choices.len() as f64) as usize])
+        (!choices.is_empty()).then(|| choices[(crate::playing::beat::chance(&seed, takes as i64) * choices.len() as f64) as usize])
     }
 }

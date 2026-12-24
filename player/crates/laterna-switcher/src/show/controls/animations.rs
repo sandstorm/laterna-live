@@ -7,7 +7,7 @@ use laterna_core::show::palette::Palette;
 use laterna_core::show::state::{Curve, Each, Ends, Animation, Animations, Signal, Values};
 use laterna_source::{Param, ParamKind, ParamValue};
 
-use crate::show::beat::animation_value;
+use crate::playing::beat::animation_value;
 use crate::source::AUDIO;
 use super::controls::Controls;
 

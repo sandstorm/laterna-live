@@ -9,7 +9,7 @@ use laterna_core::show::state::{for_source, AudioGain, State};
 use laterna_source::{Param, ParamKind, ParamValue};
 use parking_lot::Mutex;
 
-use crate::show::beat::Beat;
+use crate::playing::beat::Beat;
 use crate::source::registry::SourceRegistry;
 use crate::source::{AUDIO, SourceThread, Status};
 use super::cached::Cached;

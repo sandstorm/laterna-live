@@ -39,7 +39,7 @@ impl Stage {
         self.show.songs.set_files(search.places(&MemoryTimelines::default()));
     }
 
-    fn change(&self, file: &str, change: impl FnOnce(&mut crate::show::songs::SongFile)) {
+    fn change(&self, file: &str, change: impl FnOnce(&mut crate::playing::songs::SongFile)) {
         let key = (SongOwner::Music, file.to_string());
         let was = self.show.songs.files()[&key].clone();
         self.show.songs.change(&key, &was, change);

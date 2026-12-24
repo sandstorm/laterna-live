@@ -5,7 +5,7 @@ use std::sync::atomic::AtomicU32;
 
 use laterna_base_gl::GLuint;
 
-use crate::source::frame_ring::{FrameRing, RING};
+use super::frame_ring::{FrameRing, RING};
 
 /// The ME's frames for the multiview: a `FrameRing` (its flag: the frame has a preview).
 pub struct Frames {
@@ -33,7 +33,7 @@ pub const TILE_W: i32 = 640;
 pub const MAX_SCALE: i32 = 3;
 
 /// The size for frames of `w` x `h` in the multiview: at most `widest` wide, same aspect.
-pub(super) fn shrunk_size(w: i32, h: i32, widest: i32) -> (i32, i32) {
+pub(crate) fn shrunk_size(w: i32, h: i32, widest: i32) -> (i32, i32) {
     if w <= widest {
         (w, h)
     } else {

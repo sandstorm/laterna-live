@@ -1,7 +1,6 @@
 //! Display modes: what a display runs at, the mode a show wants, and what is wrong with a display for it.
 
 use laterna_core::FrameRate;
-use laterna_switcher::me::refreshes;
 
 /// A display mode: points, pixels (more than the points: scaled, "HiDPI") and refresh rate (0: unknown).
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -42,7 +41,7 @@ pub(super) fn pick(modes: &[Mode], size: (u64, u64), fps: FrameRate) -> Option<u
         .iter()
         .enumerate()
         .filter(|(_, m)| m.size == size && m.pixels == size)
-        .filter_map(|(i, m)| refreshes(m.hz, fps).map(|n| (n, (m.hz - n as f64 * fps.fps()).abs(), i)))
+        .filter_map(|(i, m)| fps.refreshes(m.hz).map(|n| (n, (m.hz - n as f64 * fps.fps()).abs(), i)))
         .collect();
     fit.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)));
     fit.first().map(|f| f.2)
@@ -51,7 +50,7 @@ pub(super) fn pick(modes: &[Mode], size: (u64, u64), fps: FrameRate) -> Option<u
 /// What is wrong with the display for a show at `fps`. `own`: the operator's display (only its rate counts).
 pub(super) fn advice(m: &Mode, own: bool, mirrored: bool, size: (u64, u64), fps: FrameRate) -> Option<String> {
     let mut v = vec![];
-    if m.hz > 0.0 && refreshes(m.hz, fps).is_none() {
+    if m.hz > 0.0 && fps.refreshes(m.hz).is_none() {
         v.push(format!("it refreshes at {} Hz, the show is set to {} fps: set it to {} Hz", rate(m.hz), fps, fps));
     }
     if !own {
