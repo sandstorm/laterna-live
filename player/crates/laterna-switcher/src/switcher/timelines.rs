@@ -10,14 +10,12 @@ use laterna_show_timeline::{Timeline, TimelineCommand, TimelineEdit, TimelineSto
 use laterna_show_types::ids::SceneId;
 use laterna_show_types::sound::linked_file;
 
-use crate::playing::timelines::{LiveTimeline, LiveTimelines, Transport};
+use crate::playing::timelines::{LiveTimeline, Transport};
 use super::song_finder::TimelineSearch;
 
 pub(super) struct Timelines {
     store: Arc<dyn TimelineStore>,
     timelines: BTreeMap<SceneId, Running>,
-    /// what the sources that show them read
-    live: Arc<LiveTimelines>,
     /// one of them uses a sound file it did not use before
     new_songs: bool,
 }
@@ -102,8 +100,8 @@ fn linked_songs(timeline: &Timeline) -> BTreeSet<String> {
 }
 
 impl Timelines {
-    pub(super) fn new(store: Arc<dyn TimelineStore>, live: Arc<LiveTimelines>) -> Timelines {
-        Timelines { store, timelines: BTreeMap::new(), live, new_songs: false }
+    pub(super) fn new(store: Arc<dyn TimelineStore>) -> Timelines {
+        Timelines { store, timelines: BTreeMap::new(), new_songs: false }
     }
 
     /// The show's timelines are these scenes, with their files: new ones are read and stand where they were left
@@ -127,7 +125,6 @@ impl Timelines {
             }
             self.timelines.insert(scene, running);
         }
-        self.show();
     }
 
     /// An empty timeline in the folder `name` of the group's folder; the next scan finds it.
@@ -154,10 +151,10 @@ impl Timelines {
         std::mem::take(&mut self.new_songs)
     }
 
-    /// The sources show them as they are now, from their next frame on.
-    fn show(&self) {
+    /// What the sources that show them and the sound read: what is in each one, and where it is.
+    pub(super) fn playing(&self) -> BTreeMap<SceneId, LiveTimeline> {
         let live = |running: &Running| LiveTimeline { timeline: running.timeline.clone(), transport: running.transport };
-        self.live.set(self.timelines.iter().map(|(scene, running)| (scene.clone(), live(running))).collect());
+        self.timelines.iter().map(|(scene, running)| (scene.clone(), live(running))).collect()
     }
 
     /// Which ones are on air now, as `on_air` says: one that comes on air is locked.
@@ -216,7 +213,6 @@ impl Timelines {
             // (edits: above; a scrub the desk gives to the sound)
             TimelineCommand::Edit { .. } | TimelineCommand::Scrub { .. } => {}
         }
-        self.show();
         Ok(())
     }
 
@@ -230,7 +226,6 @@ impl Timelines {
     /// The timelines with songs fade out: the music player plays.
     pub(super) fn fade_out_songs(&mut self, now: ShowSeconds) {
         self.fade_out_but(None, now);
-        self.show();
     }
 
     /// Whether one plays its songs.
@@ -243,17 +238,15 @@ impl Timelines {
         self.timelines.iter().find(|(_, running)| running.on_air && running.plays_songs()).map(|(scene, _)| scene)
     }
 
-    /// Those that faded out before `now` stand.
-    pub(super) fn settle(&mut self, now: ShowSeconds) {
+    /// Those that faded out before `now` stand. Whether one did.
+    pub(super) fn settle(&mut self, now: ShowSeconds) -> bool {
         let mut changed = false;
         for running in self.timelines.values_mut() {
             let settled = running.transport.settled(now);
             changed |= settled != running.transport;
             running.transport = settled;
         }
-        if changed {
-            self.show();
-        }
+        changed
     }
 
     /// All of `edits` or, with an error, none.
@@ -277,7 +270,6 @@ impl Timelines {
             running.linked.append(&mut linked_songs(&running.timeline));
             self.new_songs |= running.linked.len() > linked;
             self.store.save(&running.file, &running.timeline);
-            self.show();
         }
         Ok(())
     }
@@ -326,7 +318,7 @@ mod tests {
     /// The timelines "g/show" and "g/other", empty.
     fn timelines() -> (Timelines, Arc<MemoryTimelines>, SceneId) {
         let store = Arc::new(MemoryTimelines::default());
-        let mut timelines = Timelines::new(store.clone(), Default::default());
+        let mut timelines = Timelines::new(store.clone());
         timelines.set_scenes(["g/show", "g/other"].map(|id| (SceneId::from(id), PathBuf::from(id))).into_iter(), &BTreeMap::new());
         (timelines, store, "g/show".into())
     }
@@ -372,7 +364,7 @@ mod tests {
         let left = t.positions(ShowSeconds(14.0));
         assert_eq!(left[&id], 34.0);
         let scenes = || [(id.clone(), PathBuf::from("g/show"))].into_iter();
-        let mut again = Timelines::new(store, Default::default());
+        let mut again = Timelines::new(store);
         again.set_scenes(scenes(), &left);
         assert_eq!((view(&again, ShowSeconds(3.0)).playing, view(&again, ShowSeconds(3.0)).position), (false, 34.0), "waits for Play");
         again.command(&id, TimelineCommand::Seek { at: 5.0 }, ShowSeconds(4.0)).unwrap();
@@ -457,7 +449,7 @@ mod tests {
         assert_eq!(songs(&t, &SongFolders::default()), [("set/none.mp3".into(), None)], "unlinked: only what it uses, not found");
         // started again: what its songs name
         store.flush();
-        let mut again = Timelines::new(store.clone(), Default::default());
+        let mut again = Timelines::new(store.clone());
         again.set_scenes([(id.clone(), PathBuf::from("g/show"))].into_iter(), &BTreeMap::new());
         assert_eq!(songs(&again, &folders), [("set/none.mp3".into(), None)]);
     }

@@ -109,7 +109,9 @@ impl Desk {
             self.follow_windows();
             self.measure_step();
             self.lock_timelines();
-            self.timelines.settle(self.clock.clock().seconds());
+            if self.timelines.settle(self.clock.clock().seconds()) {
+                self.publish_timelines();
+            }
             self.play_music();
             self.wait_for_colors();
             self.keep_on_air();

@@ -104,7 +104,9 @@ impl Desk {
         // (what a command before this one brought on air counts)
         self.lock_timelines();
         // (it logs why it did not)
-        let _ = self.timelines.command(&id, command, self.clock.clock().seconds());
+        if self.timelines.command(&id, command, self.clock.clock().seconds()).is_ok() {
+            self.publish_timelines();
+        }
         if self.timelines.take_new_songs() {
             self.find_songs();
         }
@@ -115,7 +117,10 @@ impl Desk {
         self.lock_timelines();
         let now = self.clock.clock().seconds();
         match self.music.command(command, now, self.timelines.songs_on_air()) {
-            Ok(Did::Start) => self.timelines.fade_out_songs(now),
+            Ok(Did::Start) => {
+                self.timelines.fade_out_songs(now);
+                self.publish_timelines();
+            }
             Ok(Did::Files) => self.find_songs(),
             Ok(Did::Nothing) => {}
             Err(e) => log::warn!("music: {}", e),
@@ -154,7 +159,13 @@ impl Desk {
         let timelines = scenes.iter().filter(|scene| self.show.sources.is_timeline(scene));
         let left = self.show.state.shared();
         self.timelines.set_scenes(timelines.map(|scene| (scene.id.clone(), scene.file.clone())), left.timeline_positions());
+        self.publish_timelines();
         self.find_songs();
+    }
+
+    /// The sources that show the timelines and the sound read them as they are now, from their next frame on.
+    pub(super) fn publish_timelines(&self) {
+        self.show.timelines.set(self.timelines.playing());
     }
 
     /// The sound files looked for again, on a thread: the timelines' and the music player's.
