@@ -33,7 +33,7 @@ impl Drop for Workers {
     }
 }
 
-pub struct Surfaces {
+pub struct Controllers {
     pub workers: Workers,
     /// The Web UI on this machine (the E key opens the editor there). `None` when the Web UI is off.
     pub web_ui: Option<WebUiAddress>,
@@ -85,13 +85,13 @@ pub fn check(s: &Settings) -> Result<(), String> {
 }
 
 /// Starts them for `switcher` (of `show`).
-pub fn start(s: Settings, show: &Show, switcher: &Switcher) -> Surfaces {
+pub fn start(s: Settings, show: &Show, switcher: &Switcher) -> Controllers {
     let mut workers = Workers::default();
     workers.start(crate::wiring::beat_listener::listen(show.beat.clone()));
     workers.start(laterna_switcher::sound::start(show.for_sound(), Arc::new(SystemSpeakers)));
     workers.start(apc::start(switcher.handle()));
     workers.start(speed_editor::start(switcher.handle()));
-    let Some(addr) = s.web else { return Surfaces { workers, web_ui: None } };
+    let Some(addr) = s.web else { return Controllers { workers, web_ui: None } };
     let editor: Option<web::Fallback> = if s.edit {
         let native = laterna_source_cables::ops::registry().keys().map(|k| k.to_string()).collect();
         match laterna_control_editor::Backend::new(&s.root, native, crate::process::paths::config_file("editor-settings.json"), switcher.handle()) {
@@ -127,5 +127,5 @@ pub fn start(s: Settings, show: &Show, switcher: &Switcher) -> Surfaces {
             None
         }
     };
-    Surfaces { workers, web_ui }
+    Controllers { workers, web_ui }
 }

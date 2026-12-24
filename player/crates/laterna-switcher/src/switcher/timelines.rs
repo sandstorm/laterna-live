@@ -1,5 +1,5 @@
 //! `Timelines`: the show's timelines while it runs: what is in them, where they are, and whether they can be changed. The
-//! switcher holds the one valid version of each; control surfaces send their edits and see everybody's in the snapshot.
+//! switcher holds the one valid version of each; controllers send their edits and see everybody's in the snapshot.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};

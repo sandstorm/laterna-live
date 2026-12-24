@@ -9,14 +9,14 @@ use laterna_switcher::clock::FrameRate;
 use laterna_switcher::show::Show;
 use laterna_switcher::switcher::{self, Switcher, Wizard};
 
-use crate::wiring::surfaces::Surfaces;
+use crate::wiring::controllers::Controllers;
 
 /// What the switcher is started with, once the GL context is there.
 pub struct Start {
     pub switcher: switcher::Config,
     pub show: Show,
-    /// the control surfaces and workers beside the switcher, started once it runs
-    pub surfaces: Box<dyn FnOnce(&Switcher) -> Surfaces>,
+    /// the controllers and workers beside the switcher, started once it runs
+    pub controllers: Box<dyn FnOnce(&Switcher) -> Controllers>,
 }
 
 pub struct Options {

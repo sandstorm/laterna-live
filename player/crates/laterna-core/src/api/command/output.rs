@@ -112,7 +112,7 @@ pub struct IdentifyRequest {
 #[serde(tag = "do", rename_all = "camelCase")]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub enum WizardRequest {
-    /// a surface shows it (the setup ends when none has for a while)
+    /// a controller shows it (the setup ends when none has for a while)
     Look,
     /// with a made-up card (`simulate`) or the real ones
     Start {

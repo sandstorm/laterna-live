@@ -1,4 +1,4 @@
-//! What the music player does at the moment, as control surfaces see it. Its playlist and settings are in the show's state
+//! What the music player does at the moment, as controllers see it. Its playlist and settings are in the show's state
 //! (`Music`), what is known of its files in the snapshot's songs.
 
 use crate::show::ids::SceneId;

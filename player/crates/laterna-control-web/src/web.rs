@@ -128,7 +128,7 @@ impl Web {
         Ok(())
     }
 
-    /// GET /api/setup: the DeckLink setup as it is; Setup is open (the setup ends when no surface shows it).
+    /// GET /api/setup: the DeckLink setup as it is; Setup is open (the setup ends when no controller shows it).
     pub(crate) fn look_at_setup(&self) -> WizardState {
         self.show.send(Command::Outputs(OutputCommand::Setup { id: RequestId::fresh(), request: WizardRequest::Look }));
         ui_state::wizard(&self.show.snapshot(), None)

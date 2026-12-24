@@ -1,4 +1,4 @@
-//! Banks, as on a mixing desk: eight sets of columns per ME, one of them on control surfaces at a time. Which scene
+//! Banks, as on a mixing desk: eight sets of columns per ME, one of them on controllers at a time. Which scene
 //! sits where is free (a scene on several banks, gaps); an ME without an arrangement of its own has its scenes one
 //! after the other, as many to a bank as it has columns. In the state:
 //! `"banks": {"<ME>": {"cols": 8..16, "slots": [[id | null, …], …], "names": ["…" | "", …]}}` (no "slots": one after

@@ -191,7 +191,7 @@ impl Beat {
         BeatView { on: self.on(), bpm: now.bpm, beat: now.beat, levels: now.levels, at: Instant::now(), page: self.page() }
     }
 
-    /// Everything about the tempo and the sound, for control surfaces that show it all.
+    /// Everything about the tempo and the sound, for controllers that show it all.
     pub fn page(&self) -> BeatPage {
         let now = self.now();
         let state = self.state.lock();

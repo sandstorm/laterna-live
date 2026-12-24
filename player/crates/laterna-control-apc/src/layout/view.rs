@@ -1,8 +1,7 @@
 //! `ApcView`: the active ME as the controller shows it, read from one snapshot, and the faders' targets.
 
-use laterna_core::show::ids::ControlName;
+use laterna_core::show::ids::{ControlName, MeId, SceneId};
 use laterna_core::api::command::{Command, MeCommand};
-use laterna_core::show::ids::{MeId, SceneId};
 use laterna_core::api::me_view::DskView;
 use laterna_core::api::snapshot::{ParamKind, Snapshot};
 use laterna_core::show::banks::{banks, columns, Slots};

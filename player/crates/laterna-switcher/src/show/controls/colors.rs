@@ -1,10 +1,9 @@
 //! A scene's colours connected (laterna-core's `color_wheel`): kept, and handed to its running sources. Its colours as the
 //! `Palette` an ME keeps, and that palette changed with the scene's controls.
 
-use laterna_core::show::ids::ControlName;
+use laterna_core::show::ids::{ControlName, SceneId};
 use laterna_core::api::command::SceneCommand;
 use laterna_core::show::color_wheel::{ColorRole, ColorWheel, Harmony};
-use laterna_core::show::ids::SceneId;
 use laterna_core::show::palette::Palette;
 use laterna_core::show::state::SceneControls;
 use laterna_source::ParamValue;
@@ -80,7 +79,7 @@ impl Controls {
         }
     }
 
-    /// The controls of `scene` as a surface shows them on an ME that keeps `palette`: the palette's harmony, and what moves its
+    /// The controls of `scene` as a controller shows them on an ME that keeps `palette`: the palette's harmony, and what moves its
     /// colours.
     pub fn controls_in(&self, palette: &Palette, scene: &SceneId) -> SceneControls {
         let controls = self.state.read(|state| state.controls(scene).clone());

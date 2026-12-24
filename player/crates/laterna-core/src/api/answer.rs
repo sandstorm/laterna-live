@@ -1,6 +1,6 @@
 //! Answers come out the way everything else does: in the `Snapshot`. A command that has an answer (a routing, a
 //! retry, a folder of scenes added, a step of the DeckLink setup) carries a `RequestId` its sender chose; whatever plays the show
-//! puts the outcome in `Snapshot::answers` with that id, and every surface sees it. Only the latest answer per kind
+//! puts the outcome in `Snapshot::answers` with that id, and every controller sees it. Only the latest answer per kind
 //! is kept: enough while one operator at a time routes or runs the setup (an answer replaces the one
 //! before it of the same kind, read or not).
 

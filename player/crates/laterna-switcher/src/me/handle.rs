@@ -5,8 +5,7 @@ use std::sync::mpsc::{Sender, channel};
 
 use arc_swap::ArcSwap;
 use laterna_base_gl::{self as gl, ShareGroup};
-use laterna_core::show::ids::ControlName;
-use laterna_core::show::ids::SceneId;
+use laterna_core::show::ids::{ControlName, SceneId};
 use laterna_core::api::command::MeCommand;
 use laterna_core::api::me_view::MeView;
 use laterna_core::ports::OutputFactory;

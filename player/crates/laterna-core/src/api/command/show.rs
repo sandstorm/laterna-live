@@ -36,9 +36,9 @@ pub enum ShowCommand {
     TestSound { output: SoundOutputId },
     /// the SEL scene, whose controls a SEL strip and faders show
     Select { scene: Option<SceneId> },
-    /// the ME control surfaces act on
+    /// the ME controllers act on
     ActiveMe { me: MeId },
-    /// the bank (`banks`) an ME shows on control surfaces
+    /// the bank (`banks`) an ME shows on controllers
     Bank { me: MeId, bank: BankId },
     /// this timeline is open in an editor: its previews fill the multiview. Said again and again while it is (it holds for
     /// `EDITED_FOR`); while another one holds, it waits
@@ -51,7 +51,7 @@ pub enum ShowCommand {
     CloseTimeline { scene: SceneId },
     /// a scene saved in the editor reloads on preview only, or on program too
     SetEditorReload { reload: EditorReload },
-    /// the installation can be changed from now on, or no longer (on every surface)
+    /// the installation can be changed from now on, or no longer (on every controller)
     SetMode { mode: ShowMode },
     /// the Speed Editor's keys and wheel are for `page` (its Timelines screen), these keys light and the wheel reports as `wheel`
     /// says. Said again and again while it is (it holds for `speed_editor::HOLDS_FOR`); `take`: another page that holds it gives it up

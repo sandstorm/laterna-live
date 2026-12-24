@@ -1,4 +1,4 @@
-//! One way in, one way out: a control surface holds a `SwitcherHandle`, sends `Command`s with it (never blocks; the
+//! One way in, one way out: a controller holds a `SwitcherHandle`, sends `Command`s with it (never blocks; the
 //! show's own parts send `InternalCommand`s the same way) and reads the last published `Snapshot` (no lock). Whatever plays the show holds the `CommandInbox`: it takes the commands and
 //! publishes.
 

@@ -1,4 +1,4 @@
-//! What a control surface asks of the running show: one `Command` type for every surface (a page, a controller, a
+//! What a controller asks of the running show: one `Command` type for every one of them (a page, hardware, a
 //! keyboard, a script), as Rust values or as JSON (`command_json`); what only the show's own parts send is an
 //! `InternalCommand`. A scene is always named by its id (`SceneId`), never by its place in the catalog, which a
 //! rescan changes. What only a window shell does (quit, capture the multiview, a keyboard cursor) is not a command.
@@ -19,8 +19,7 @@ use std::path::PathBuf;
 
 use laterna_source::ParamValue;
 
-use crate::show::ids::ControlName;
-use crate::show::ids::{MeId, SceneId};
+use crate::show::ids::{ControlName, MeId, SceneId};
 use crate::show::output_window::WindowId;
 
 pub use beat::{BeatCommand, TempoScale};
@@ -32,7 +31,7 @@ pub use scene::SceneCommand;
 pub use show::ShowCommand;
 pub use timeline::{EDITED_FOR, EditedView, TimelineCommand};
 
-/// What a control surface asks of the show. Its JSON names the target first, then what to do (`"do"`) and its
+/// What a controller asks of the show. Its JSON names the target first, then what to do (`"do"`) and its
 /// values: `{"me": 0, "do": "cue", "scene": "led/x"}`, `{"me": 0, "dsk": 1, "do": "arm", "scene": "lt/a", "armed":
 /// true}`, `{"scene": "led/x", "do": "setValue", "name": "speed", "value": 0.5}`, `{"do": "tap"}` (command_json.rs).
 /// The commands that wait for an answer (they carry a `RequestId`) have no JSON: their sender chooses the id.
@@ -99,7 +98,7 @@ impl Command {
     }
 }
 
-/// What a `SwitcherHandle` carries: a surface's command, or one of the show's own parts'.
+/// What a `SwitcherHandle` carries: a controller's command, or one of the show's own parts'.
 #[derive(PartialEq, Debug)]
 pub enum Inbound {
     Command(Command),

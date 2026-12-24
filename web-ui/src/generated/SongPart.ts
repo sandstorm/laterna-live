@@ -9,6 +9,6 @@ export type SongPart = {
  */
 at: number, name: string, 
 /**
- * what is shown in it stays as it is: a control surface refuses edits that would change it
+ * what is shown in it stays as it is: a controller refuses edits that would change it
  */
 locked: boolean, };

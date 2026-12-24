@@ -17,7 +17,7 @@ use super::keyboard::Keyboard;
 use super::output_windows::OutputWindows;
 use super::quit::Quit;
 use super::screenshots::Screenshots;
-use crate::wiring::surfaces::{WebUiAddress, Workers};
+use crate::wiring::controllers::{WebUiAddress, Workers};
 
 /// How long quitting may take before the process ends anyway (longer than the sources' own wait).
 const QUIT_WAIT: Duration = Duration::from_secs(20);
@@ -28,7 +28,7 @@ const ROUND: Duration = Duration::from_micros(16_667);
 /// The running show on the main thread. Field order = drop order: the workers, the switcher (its threads end and free
 /// their GL objects), the windows, the context.
 pub(in crate::shell) struct Live {
-    /// The helpers beside the switcher: control surfaces, the sound input, thumbnails. Dropped first, in reverse
+    /// The helpers beside the switcher: controllers, the sound input, thumbnails. Dropped first, in reverse
     /// order (the controller goes dark, the sound input stops).
     workers: Workers,
     /// The switcher: its threads, its handle (commands in, snapshots out), its MEs.

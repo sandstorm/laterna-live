@@ -2,9 +2,8 @@
 
 use std::sync::Arc;
 
-use laterna_core::show::ids::ControlName;
+use laterna_core::show::ids::{ControlName, SceneId};
 use laterna_core::api::command::BeatCommand;
-use laterna_core::show::ids::SceneId;
 use laterna_core::show::palette::Palette;
 use laterna_core::show::state::{Curve, Each, Ends, Animation, Animations, Signal, Values};
 use laterna_source::{Param, ParamKind, ParamValue};

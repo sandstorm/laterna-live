@@ -4,7 +4,7 @@ use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, NSObject};
 use objc2::{class, define_class, msg_send, sel, DefinedClass, MainThreadMarker, MainThreadOnly};
 
-use crate::wiring::surfaces::WebUiAddress;
+use crate::wiring::controllers::WebUiAddress;
 
 define_class!(
     /// What the menu's item calls.

@@ -4,8 +4,7 @@
 use std::sync::Arc;
 use std::time::Instant;
 
-use laterna_core::show::ids::SceneId;
-use laterna_core::show::ids::DskId;
+use laterna_core::show::ids::{DskId, SceneId};
 use laterna_core::show::state::RenderScale;
 use laterna_core::show::timeline::TrackTarget;
 

@@ -2,8 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use laterna_core::show::ids::ControlName;
-use laterna_core::show::ids::{PresetSlot, SceneId};
+use laterna_core::show::ids::{ControlName, PresetSlot, SceneId};
 use laterna_core::show::hue;
 use laterna_core::show::palette::Palette;
 use laterna_core::show::state::{Animations, PRESETS, Values};

@@ -1,4 +1,4 @@
-//! The sound files of the timelines and the music player, and the sound outputs, as control surfaces see them.
+//! The sound files of the timelines and the music player, and the sound outputs, as controllers see them.
 
 use std::sync::Arc;
 

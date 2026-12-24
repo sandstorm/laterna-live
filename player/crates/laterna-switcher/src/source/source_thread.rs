@@ -8,12 +8,11 @@ use std::time::{Duration, Instant};
 
 use laterna_algo_frametime::Cost;
 use laterna_base_gl::{GLuint, Gl, ShareGroup};
-use laterna_core::show::ids::ControlName;
+use laterna_core::show::ids::{ControlName, SceneId};
 use laterna_core::ports::SourceLoader;
 use laterna_core::show::color_wheel::Harmony;
 use laterna_core::show::palette::Palette;
 use laterna_core::show::state::{AudioGain, FrameRateCap, RenderScale};
-use laterna_core::show::ids::SceneId;
 use laterna_source::{Param, ParamValue};
 use parking_lot::{Condvar, Mutex};
 

@@ -17,7 +17,7 @@ use super::run::run;
 /// `WizardAnswer` as JSON; Err when it does not finish.
 pub type Wizard = fn(simulate: bool, ask: &mut dyn FnMut(Value) -> Result<Value, String>) -> Result<Value, String>;
 
-/// No surface showed the question for so long: the wizard ends.
+/// No controller showed the question for so long: the wizard ends.
 const AWAY: Duration = Duration::from_secs(180);
 
 #[derive(Default)]
@@ -30,7 +30,7 @@ pub(super) struct State {
     pub(super) question: Option<WizardQuestion>,
     pub(super) answer: Option<WizardAnswer>,
     pub(super) cancelled: bool,
-    /// when a surface last showed it
+    /// when a controller last showed it
     pub(super) seen: Option<Instant>,
     pub(super) ended: Option<WizardEnd>,
 }
@@ -54,7 +54,7 @@ impl Setup {
         self.lock().off_air
     }
 
-    /// What the surfaces show.
+    /// What the controllers show.
     pub fn view(&self) -> WizardView {
         let state = self.lock();
         WizardView {
@@ -65,7 +65,7 @@ impl Setup {
         }
     }
 
-    /// A surface shows it.
+    /// A controller shows it.
     pub fn look(&self) {
         self.lock().seen = Some(Instant::now());
     }
@@ -141,7 +141,7 @@ pub fn start(routing: &Arc<Routing>, simulate: bool) -> Result<(), String> {
     Ok(())
 }
 
-/// A `WizardRequest` carried out (an answer waits a moment for the next question). Each says a surface shows it.
+/// A `WizardRequest` carried out (an answer waits a moment for the next question). Each says a controller shows it.
 pub fn request(routing: &Arc<Routing>, req: WizardRequest) -> Result<(), String> {
     match req {
         WizardRequest::Look => {}

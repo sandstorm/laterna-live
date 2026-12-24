@@ -1,6 +1,6 @@
 //! `State`: the show's state while the show runs: one owner, changed by calls, kept by the `Store` (which writes it
 //! elsewhere, later). The MEs read what they need in every frame from a `PerFrame` that is swapped whenever it
-//! changes: the frame loop never waits for the lock control surfaces take.
+//! changes: the frame loop never waits for the lock controllers take.
 
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
@@ -97,7 +97,7 @@ impl State {
         self.state.lock().clone()
     }
 
-    /// The bank (`banks`) an ME shows on control surfaces.
+    /// The bank (`banks`) an ME shows on controllers.
     pub fn bank(&self, me: &MeName) -> BankId {
         self.bank.lock().get(me).copied().unwrap_or_default()
     }

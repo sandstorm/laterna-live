@@ -5,10 +5,9 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
-use laterna_core::show::ids::SceneId;
+use laterna_core::show::ids::{MeId, SceneId};
 use laterna_core::api::answer::Answers;
 use laterna_core::api::command::{Command, Inbound, OutputCommand, RouteAnswer, RoutingRevision, ShowCommand};
-use laterna_core::show::ids::MeId;
 use laterna_core::api::handle::CommandInbox;
 use laterna_core::ports::ShownWindow;
 use laterna_core::show::settings::{ShowMode, WindowMode, NOT_IN_SETUP_MODE};
@@ -30,7 +29,7 @@ use super::switcher::Shared;
 use super::timelines::Timelines;
 use super::watchdog::Watchdog;
 
-/// How often the snapshot is published at least (the control surfaces' pace).
+/// How often the snapshot is published at least (the controllers' pace).
 pub(super) const PUBLISH: Duration = Duration::from_millis(30);
 
 /// How often it is kept where the timelines are: as much is lost when the program crashes.

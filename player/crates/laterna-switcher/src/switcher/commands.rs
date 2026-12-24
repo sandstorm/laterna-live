@@ -241,7 +241,7 @@ impl Desk {
         }
     }
 
-    /// The ME control surfaces act on, if there is one `id`.
+    /// The ME controllers act on, if there is one `id`.
     fn set_active_me(&mut self, id: MeId) {
         if let Some(name) = self.me(id).map(|me| me.name.clone()) {
             self.operator.active_me = id;

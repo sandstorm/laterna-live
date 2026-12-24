@@ -1,4 +1,4 @@
-//! `TimelineEdit`: one change to a timeline. Several control surfaces work on the same one at once: each sends only what
+//! `TimelineEdit`: one change to a timeline. Several controllers work on the same one at once: each sends only what
 //! it changed, and gets what the others did. What one drag or key press does is a list of them: every clip as it is
 //! afterwards, the ones that made room too. The list is checked, never completed: all of it is applied, or nothing.
 
@@ -12,7 +12,7 @@ use super::timeline::{cleaned_presets, cleaned_songs, Timeline};
 use super::track::{Track, TrackTarget};
 
 /// A change to one thing, named by its number: two surfaces that change different things do not disturb each other; of
-/// two changes to the same thing the later one counts. A surface makes up the numbers of new clips and songs at random,
+/// two changes to the same thing the later one counts. A controller makes up the numbers of new clips and songs at random,
 /// so that two never choose the same one. As JSON: `{"do": "putClip", "target": {"me": "STAGE"}, "clip": {…}}`.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 #[serde(tag = "do", rename_all = "camelCase")]

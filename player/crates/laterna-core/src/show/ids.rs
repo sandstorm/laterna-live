@@ -77,7 +77,7 @@ impl DskId {
     }
 }
 
-/// A bank of an ME's grid by its place, from 0 (the control surfaces show one at a time).
+/// A bank of an ME's grid by its place, from 0 (the controllers show one at a time).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Default, Debug, Serialize, Deserialize)]
 #[serde(transparent)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]

@@ -43,7 +43,7 @@ impl Desk {
         });
     }
 
-    /// The state as control surfaces show it: the selected scene in the colours the active ME keeps.
+    /// The state as controllers show it: the selected scene in the colours the active ME keeps.
     fn shown_state(&self) -> Arc<ShowState> {
         let state = self.show.state.shared();
         let Some(id) = state.selected() else { return state };

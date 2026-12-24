@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use crate::show::timeline::TimelineEdit;
 
 /// What a timeline does: it plays with the show clock from `Play` to `Stop`, on air or not; a cut neither starts nor
-/// stops it. On program it is locked: edits are refused, from every surface, until it is unlocked.
+/// stops it. On program it is locked: edits are refused, from every controller, until it is unlocked.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 #[serde(tag = "do", rename_all = "camelCase")]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]

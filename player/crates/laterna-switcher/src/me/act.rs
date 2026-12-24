@@ -3,9 +3,8 @@
 use std::sync::Arc;
 use std::time::Instant;
 
-use laterna_core::show::ids::ControlName;
+use laterna_core::show::ids::{ControlName, SceneId};
 use laterna_core::api::command::MeCommand;
-use laterna_core::show::ids::SceneId;
 use laterna_core::show::settings::{EditorReload, TransitionRate};
 use laterna_core::show::transition_bar::BarPosition;
 

@@ -4,7 +4,7 @@
 
 The centre, in the sense of ports and adapters: plain values and traits. No threads of its own (only
 `ports::retire_on_thread` lends one to an output that closes slowly), no GL calls, no files, sockets, devices or
-windows. Adapters (stores, outputs, control surfaces) implement its ports or speak its `Command` and `Snapshot`,
+windows. Adapters (stores, outputs, controllers) implement its ports or speak its `Command` and `Snapshot`,
 and need nothing else.
 
 ## A show, briefly
@@ -74,7 +74,7 @@ handle.send(Command::Scene(SceneId("led/01-waves".into()), SceneCommand::SetValu
 // a command that has an answer names itself; the answer comes in the snapshot (below)
 let ask = RequestId::fresh();
 handle.send(Command::Outputs(OutputCommand::Retry(ask)));
-// what only the show's own parts tell it (windows, a hardware surface, the editor) is an InternalCommand
+// what only the show's own parts tell it (windows, a hardware controller, the editor) is an InternalCommand
 handle.send(InternalCommand::Displays(vec!["Built-in".into()]));
 ```
 
@@ -99,7 +99,7 @@ impl Store for MyStore {
 
 The `Snapshot` is swapped whole, so a reader sees one moment: everything that comes out of the show is in it, answers too. Only
 the latest answer per kind is kept (`Answers`: route, retry, mes, setup), which is enough while one operator at a
-time routes, saves MEs or runs the DeckLink setup; every surface sees it, and a reload or a second device shows the
+time routes, saves MEs or runs the DeckLink setup; every controller sees it, and a reload or a second device shows the
 setup at the same question.
 
 ```rust
@@ -113,7 +113,7 @@ s.outputs.setup;                       // the DeckLink setup: running, its quest
 s.answers.retry.as_ref().filter(|a| a.id == ask); // Some(Answered { id, answer: Ok(()) }) once it is done
 ```
 
-## Example: a control surface and the side that answers it
+## Example: a controller and the side that answers it
 
 ```rust
 use laterna_core::api::command::{Command, Inbound, MeCommand, MeId, SceneId};
@@ -125,10 +125,10 @@ use std::sync::Arc;
 use std::time::Duration;
 
 fn main() {
-    // One pair: the SwitcherHandle goes to every control surface, the CommandInbox to what plays the show.
+    // One pair: the SwitcherHandle goes to every controller, the CommandInbox to what plays the show.
     let (handle, inbox) = handle::pair();
 
-    // A control surface cues a scene on ME 0 and takes it.
+    // A controller cues a scene on ME 0 and takes it.
     handle.send(Command::Me(MeId(0), MeCommand::Cue { scene: SceneId("led/01-waves".into()) }));
     handle.send(Command::Me(MeId(0), MeCommand::Cut));
 
@@ -139,7 +139,7 @@ fn main() {
     let me = MeSnapshot { name: "LED".into(), size: (768, 256), view: Arc::new(view), ..Default::default() };
     inbox.publish(Snapshot { mes: vec![me], state: Arc::new(ShowState::default()), ..Default::default() });
 
-    // The surface reads the new moment whole.
+    // The controller reads the new moment whole.
     println!("{} commands; on air: {:?}", taken.len(), handle.snapshot().mes[0].view.program);
 }
 ```
@@ -150,4 +150,4 @@ snapshot), `laterna-source` (`Source`, `Param`), `laterna-base-gl` (only the typ
 context, a framebuffer), serde, arc-swap, parking_lot, thiserror and log.
 
 Feature `ts`: `ts_rs::TS` on the types surfaces see as JSON (the state, routes, `Animation`, the DeckLink setup's
-question, `BeatPage`, `MeEdit`, the commands: `command_json::CommandJson` is the TypeScript type of `Command`), so that a surface written in TypeScript can generate its types from them.
+question, `BeatPage`, `MeEdit`, the commands: `command_json::CommandJson` is the TypeScript type of `Command`), so that a controller written in TypeScript can generate its types from them.

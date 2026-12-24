@@ -45,7 +45,7 @@ pub struct SongPart {
     /// seconds in the file
     pub at: f64,
     pub name: String,
-    /// what is shown in it stays as it is: a control surface refuses edits that would change it
+    /// what is shown in it stays as it is: a controller refuses edits that would change it
     #[serde(default)]
     pub locked: bool,
 }

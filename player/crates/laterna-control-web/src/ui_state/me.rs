@@ -39,7 +39,7 @@ pub struct Me {
     pub automix: Option<Automix>,
     /// every background shows in the colours the ME keeps
     pub keeps_colors: KeepsColors,
-    /// the bank control surfaces show
+    /// the bank controllers show
     pub bank: BankId,
     /// its first window is open (false: closed, or it has none)
     pub window_open: bool,

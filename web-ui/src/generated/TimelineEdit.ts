@@ -10,7 +10,7 @@ import type { TrackTarget } from "./TrackTarget.ts";
 
 /**
  * A change to one thing, named by its number: two surfaces that change different things do not disturb each other; of
- * two changes to the same thing the later one counts. A surface makes up the numbers of new clips and songs at random,
+ * two changes to the same thing the later one counts. A controller makes up the numbers of new clips and songs at random,
  * so that two never choose the same one. As JSON: `{"do": "putClip", "target": {"me": "STAGE"}, "clip": {…}}`.
  */
 export type TimelineEdit = { "do": "putClip", target: TrackTarget, clip: Clip, } | { "do": "removeClip", id: ClipId, } | { "do": "putSong", song: Song, } | { "do": "removeSong", id: SongId, } | { "do": "setPreset", scene: SceneId, slot: PresetSlot, preset: Preset | null, };

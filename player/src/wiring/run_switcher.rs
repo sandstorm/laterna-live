@@ -1,4 +1,4 @@
-//! The switcher from the command line: the show (show.json, or a folder as one ME), the surfaces beside it, and
+//! The switcher from the command line: the show (show.json, or a folder as one ME), the controllers beside it, and
 //! the shell that runs it until it quits.
 
 use std::collections::HashMap;
@@ -19,7 +19,7 @@ use laterna_switcher::switcher::measure;
 use crate::cli::{decklink_specs, SwitcherArgs};
 use crate::process::{logger, restart};
 use crate::shell;
-use crate::wiring::{decklink, outputs, show_folder, surfaces};
+use crate::wiring::{controllers, decklink, outputs, show_folder};
 
 /// A measuring run (`laterna measure`): its settings, and the file its table goes to.
 pub type Measure = (measure::Settings, Option<PathBuf>);
@@ -43,7 +43,7 @@ fn run_show(root: PathBuf, config: Option<Arc<dyn ConfigStore>>, f: &SwitcherArg
         let _ = audio::SPEC.set(spec.clone());
     }
     let show_config = config.as_ref().map_or_else(|| folder_show(&root, f), |config| config.read())?;
-    let mut surfaces = surfaces::Settings {
+    let mut controllers = controllers::Settings {
         root: root.clone(),
         web: web_address(f, measure.is_some()),
         pin: f.pin.clone().filter(|p| !p.is_empty()),
@@ -54,12 +54,12 @@ fn run_show(root: PathBuf, config: Option<Arc<dyn ConfigStore>>, f: &SwitcherArg
         devices: decklink::devices,
         log: None,
     };
-    surfaces::check(&surfaces)?;
+    controllers::check(&controllers)?;
     if measure.is_none() {
         crate::process::terminal::banner(&root);
     }
-    surfaces.log = logger::install(!cfg!(test));
-    if let Some(file) = &surfaces.log {
+    controllers.log = logger::install(!cfg!(test));
+    if let Some(file) = &controllers.log {
         log::info!("log: {}", file.display());
     }
     if let Some(crash) = restart::crash_before() {
@@ -85,7 +85,7 @@ fn run_show(root: PathBuf, config: Option<Arc<dyn ConfigStore>>, f: &SwitcherArg
             measure,
         },
         show: show.clone(),
-        surfaces: Box::new(move |switcher| surfaces::start(surfaces, &show, switcher)),
+        controllers: Box::new(move |switcher| controllers::start(controllers, &show, switcher)),
     };
     let output_settings = outputs::OutputSettings {
         #[cfg(all(any(target_os = "macos", target_os = "linux"), feature = "decklink"))]

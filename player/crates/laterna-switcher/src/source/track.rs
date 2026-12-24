@@ -1,5 +1,5 @@
 //! `TrackSource`: a track of a timeline as a `Source`, so that an ME cues, takes and mixes it like any scene. Every clip
-//! runs as a copy of its scene on a thread of its own, which no control surface reaches: the clip's look alone sets it.
+//! runs as a copy of its scene on a thread of its own, which no controller reaches: the clip's look alone sets it.
 //! The clip after the ones shown is loaded ahead and waits at its first frame. In a fade or a dissolve two clips are seen, mixed
 //! as an ME's AUTO mixes. A scene's time is the timeline's since its clip is seen (its start, or before it in a dissolve):
 //! it stands while the timeline stands and jumps with it. Then a scene renders only when it is set anew.

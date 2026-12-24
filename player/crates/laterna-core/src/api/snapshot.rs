@@ -1,5 +1,5 @@
 //! What the running show looks like, as one value: published by its owner whenever something changed (at most
-//! some 30 times a second), read by every control surface without a lock (`SwitcherHandle::snapshot`). Each surface turns it into its
+//! some 30 times a second), read by every controller without a lock (`SwitcherHandle::snapshot`). Each turns it into its
 //! own output (JSON, LEDs, a table).
 
 use std::collections::BTreeMap;
@@ -11,10 +11,9 @@ use serde::Serialize;
 
 pub use laterna_source::{Param, ParamKind, ParamValue};
 
-use crate::show::ids::ControlName;
+use crate::show::ids::{BankId, ControlName, MeId, SceneId};
 use crate::api::answer::Answers;
 use crate::api::command::{RoutingRevision, ControllerView};
-use crate::show::ids::{BankId, MeId, SceneId};
 use crate::api::me_view::{MeView, RetryIn};
 use crate::api::music_view::MusicView;
 use crate::api::render_job::RenderJobView;
@@ -32,7 +31,7 @@ use crate::show::state::{BeatSettings, PerFrame, ShowState, Values};
 #[derive(Clone, Default)]
 pub struct Snapshot {
     pub mes: Vec<MeSnapshot>,
-    /// the ME control surfaces act on
+    /// the ME controllers act on
     pub active_me: MeId,
     pub scenes: Arc<Vec<Scene>>,
     pub groups: Vec<Group>,
@@ -92,7 +91,7 @@ pub struct MeSnapshot {
     /// its frame size
     pub size: (i32, i32),
     pub view: Arc<MeView>,
-    /// the bank control surfaces show
+    /// the bank controllers show
     pub bank: BankId,
 }
 
@@ -129,7 +128,7 @@ pub struct BeatView {
     pub levels: [f32; 4],
     /// when it was taken
     pub at: Instant,
-    /// settings, tempo, levels, the sound inputs, for control surfaces that show them all
+    /// settings, tempo, levels, the sound inputs, for controllers that show them all
     pub page: BeatPage,
 }
 

@@ -9,7 +9,7 @@ use laterna_core::show::settings::{EditorReload, ShowMode};
 
 /// The settings around the MEs, as the snapshot shows them.
 pub(super) struct OperatorSettings {
-    /// The ME the control surfaces act on (`ShowCommand::ActiveMe`): the first at the start.
+    /// The ME the controllers act on (`ShowCommand::ActiveMe`): the first at the start.
     pub(super) active_me: MeId,
     /// Whether the installation can be changed (`ShowCommand::SetMode`); not at the start.
     pub(super) mode: ShowMode,

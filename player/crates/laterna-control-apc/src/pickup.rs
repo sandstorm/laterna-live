@@ -3,10 +3,9 @@
 
 use std::time::{Duration, Instant};
 
-use laterna_core::show::ids::ControlName;
+use laterna_core::show::ids::{ControlName, SceneId};
 use laterna_core::api::command::FaderView;
 use laterna_core::show::brightness::Brightness;
-use laterna_core::show::ids::SceneId;
 
 use crate::device::FADERS;
 use crate::layout::Half;
@@ -112,7 +111,7 @@ impl Pickup {
         *other = Catch::default();
         let Some(t) = target else { return false };
         let value = t.norm();
-        // set from elsewhere since (another control surface, a preset): pick it up again (what it set arrives a frame late)
+        // set from elsewhere since (another controller, a preset): pick it up again (what it set arrives a frame late)
         if f.picked_up && f.set.is_some_and(|(x, at)| (x - value).abs() > CATCH && now.saturating_duration_since(at) > Duration::from_millis(300)) {
             f.picked_up = false;
         }

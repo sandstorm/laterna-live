@@ -1,4 +1,4 @@
-//! Akai APC Mini MK2 as a show's hardware surface (one device; it follows the active ME and switches it).
+//! Akai APC Mini MK2 as a show's hardware controller (one device; it follows the active ME and switches it).
 //!
 //! `device` talks to the APC (MIDI in and out), `layout` says what its pads, buttons and faders mean for the show,
 //! `pickup` keeps the faders from making values jump. This file connects them to the show's `SwitcherHandle`: it looks for

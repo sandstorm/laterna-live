@@ -186,7 +186,7 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
     or a folder, the switcher's `Config`, the shell started), `outputs` (the `OutputFactory`: DeckLink and
     Syphon), `decklink` (device lists, the wizard for Setup), `devices` (`laterna devices`), `source_loader`
     (the three source crates as `SourceLoader`) with `source_kinds` (`SourceKinds`: what a folder holds; dev/laterna-render includes the same file), `show_folder` (a show folder as `Show`),
-    `surfaces` (the Web UI, editor, APC, Speed Editor, sound input, thumbnails and renders started beside the switcher, `Workers` dropped in
+    `controllers` (the Web UI, editor, APC, Speed Editor, sound input, thumbnails and renders started beside the switcher, `Workers` dropped in
     reverse order), `setup_folder` (`SetupFolder`: the web crate's `ShowFolder`), `beat_listener` (the sound input for `Beat`);
   - `process/` (the process the show runs in): `supervisor/` (the process the operator starts runs the show as a child and starts it again after a crash, at most 3 times a minute: `rules`, `handover` (the show's folder and the crash report, in a temp folder), `signals`; LATERNA_NO_SUPERVISOR=1 for a debugger), `crash_report/` (a crash's signal, thread and stack to stderr, the log and the supervisor, from the signal handler; panics), `restart` (another
     number of MEs, a drastic routing or another show: start the process again, and back if it does not start), `stop` (Ctrl+C and `kill` end the show in order), `logger` (`fern`: stderr, the log file, the last lines for the Web UI), `terminal` (the banner), `paths` (~/.config/laterna);

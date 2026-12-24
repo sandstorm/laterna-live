@@ -317,7 +317,7 @@ mise run conformance          # → out/report/index.html
   (show.json, the scenes in the folder, `state.json`), the outputs `io-decklink` and `io-syphon`, and what operates the
   switcher: `control-web` (the control page), `control-apc` (the APC Mini MK2), `control-editor` (the
   cables editor's backend). The `laterna` binary wires the source crates,
-  outputs and control surfaces to laterna-switcher and runs the windows; `dev/laterna-render` is the development binary
+  outputs and controllers to laterna-switcher and runs the windows; `dev/laterna-render` is the development binary
   that renders frames for conformance, thumbnails and stills (source crates only).
 - `conformance/`: the test harness, TypeScript on Node 22, no npm packages.
 - `tutorial/`: the tutorial. `tools/`: generators for the shows and assets.

@@ -45,7 +45,7 @@ automix: Automix | null,
  */
 keepsColors: KeepsColors, 
 /**
- * the bank control surfaces show
+ * the bank controllers show
  */
 bank: BankId, 
 /**

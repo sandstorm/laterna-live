@@ -1,6 +1,6 @@
 //! A render started from Setup ("Show"): new thumbnails for every scene, or how strongly each scene reacts to a song and
 //! the audio gains that even them out. It runs outside the show (in the binary); this is what it says of itself
-//! (`InternalCommand::RenderJob`), and every surface reads it in `Snapshot::render_job`.
+//! (`InternalCommand::RenderJob`), and every controller reads it in `Snapshot::render_job`.
 
 use serde::Serialize;
 

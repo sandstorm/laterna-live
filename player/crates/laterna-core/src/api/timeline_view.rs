@@ -1,4 +1,4 @@
-//! `TimelineView`: a timeline as control surfaces see it: what is in it, where it is, whether it can be changed.
+//! `TimelineView`: a timeline as controllers see it: what is in it, where it is, whether it can be changed.
 
 use std::sync::Arc;
 

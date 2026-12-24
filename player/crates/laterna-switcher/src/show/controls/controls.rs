@@ -4,9 +4,8 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::SystemTime;
 
-use laterna_core::show::ids::ControlName;
+use laterna_core::show::ids::{ControlName, SceneId};
 use laterna_core::show::catalog::Catalog;
-use laterna_core::show::ids::SceneId;
 use laterna_core::show::state::{for_source, AudioGain, State};
 use laterna_source::{Param, ParamKind, ParamValue};
 use parking_lot::Mutex;
