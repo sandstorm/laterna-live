@@ -449,7 +449,7 @@ The group `show` is new in the dependency test: below `core`, above `source`; ad
   switcher: `Timelines` returns what the readers get (`playing()`) and the command loop publishes it; the search for
   sound files (`song_finder`, a thread) is handed what to look for (`song_search()`, as today) and stays in the
   switcher. `LiveTimelines` becomes `PlayingTimelines`.
-- **4e.** The crate's README in the algo crates' shape, with an example that runs as a doc test: a timeline, a `Play`,
+- **4e.** (done 2026-12-24) The crate's README in the algo crates' shape, with an example that runs as a doc test: a timeline, a `Play`,
   a refused edit on program.
 - **Done when** "timeline" has scatter 1 in the report apart from the engine's readers, and the crate names no
   `std::thread`, no `Mutex`, no `laterna_base_gl` (rule 3 of the test, switched on for it).
