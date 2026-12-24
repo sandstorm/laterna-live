@@ -26,7 +26,7 @@ fn show(state: ShowState) -> Snapshot {
         Param { name: "level".into(), label: "level".into(), kind: ParamKind::Float { min: Some(0.0), max: Some(2.0) }, default: ParamValue::Float(0.0) },
         Param { name: "tint".into(), label: "tint".into(), kind: ParamKind::Color, default: ParamValue::Color([0.0, 1.0, 0.0, 1.0]) },
     ];
-    let info = SceneInfo { params, hues: [("tint".to_string(), 0.33)].into(), ..Default::default() };
+    let info = SceneInfo { params, hues: [("tint".into(), 0.33)].into(), ..Default::default() };
     let view = MeView { dsks: vec![DskView::default(), DskView::default()], ..Default::default() };
     Snapshot {
         mes: vec![MeSnapshot { name: "LED".into(), view: Arc::new(view), ..Default::default() }],

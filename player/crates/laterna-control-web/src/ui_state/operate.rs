@@ -3,6 +3,7 @@
 
 use std::collections::BTreeMap;
 
+use laterna_core::show::ids::ControlName;
 use laterna_core::api::command::SurfaceView;
 use laterna_core::show::ids::{MeId, SceneId};
 use laterna_core::api::speed_editor::SpeedEditorView;
@@ -149,7 +150,7 @@ pub struct SceneActivity {
     /// the values that follow something, as they are now
     pub animation_values: Values,
     /// where a colour's hue fader is, 0..1
-    pub hues: BTreeMap<String, f64>,
+    pub hues: BTreeMap<ControlName, f64>,
 }
 
 /// What a frame of a scene takes, in ms.

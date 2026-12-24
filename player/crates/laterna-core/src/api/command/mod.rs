@@ -19,6 +19,7 @@ use std::path::PathBuf;
 
 use laterna_source::ParamValue;
 
+use crate::show::ids::ControlName;
 use crate::show::ids::{MeId, SceneId};
 use crate::show::output_window::WindowId;
 
@@ -63,7 +64,7 @@ pub enum InternalCommand {
     /// a scene was saved (the editor): reloaded where it runs
     SceneSaved(SceneId),
     /// a source parameter of the scene set live in the running copies, not kept (the editor: "port/<op>/<port>")
-    Live { scene: SceneId, param: String, value: ParamValue },
+    Live { scene: SceneId, param: ControlName, value: ParamValue },
     /// what the Speed Editor reports now (`SpeedEditorInput::device` None: it is gone)
     SpeedEditor(crate::api::speed_editor::SpeedEditorInput),
     /// how far the render started from Setup is (None: there is none)

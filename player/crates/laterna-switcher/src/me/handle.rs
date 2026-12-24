@@ -5,6 +5,7 @@ use std::sync::mpsc::{Sender, channel};
 
 use arc_swap::ArcSwap;
 use laterna_base_gl::{self as gl, ShareGroup};
+use laterna_core::show::ids::ControlName;
 use laterna_core::show::ids::SceneId;
 use laterna_core::api::command::MeCommand;
 use laterna_core::api::me_view::MeView;
@@ -46,7 +47,7 @@ pub enum Cmd {
     Saved { scene: SceneId, reload: EditorReload },
     /// a value edited in the editor (a source param, e.g. "port/<op>/<port>") for the copies of `scene` here;
     /// those on air (PGM, a key on) only with `EditorReload::AlsoProgram`
-    Edit { scene: SceneId, param: String, value: laterna_source::ParamValue, reload: EditorReload },
+    Edit { scene: SceneId, param: ControlName, value: laterna_source::ParamValue, reload: EditorReload },
     /// another frame rate (an output with a clock keeps its own)
     FrameRate(FrameRate),
     Quit,

@@ -5,6 +5,7 @@ use std::f64::consts::FRAC_PI_2;
 use std::sync::Arc;
 
 use arc_swap::ArcSwap;
+use laterna_core::show::show_seconds::ShowSeconds;
 use laterna_core::show::state::MusicSongId;
 
 use crate::playing::timelines::FADE_OUT;
@@ -18,7 +19,7 @@ pub struct MusicRun {
     pub song: MusicSongId,
     pub file: String,
     /// when its file's start would be, in seconds of the show clock
-    pub origin: f64,
+    pub origin: ShowSeconds,
     /// where in the file it begins, seconds
     pub from: f64,
     /// how long the file is
@@ -32,19 +33,19 @@ pub struct MusicRun {
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Leaves {
     /// the music ends (`FADE_OUT`)
-    FadeOut(f64),
+    FadeOut(ShowSeconds),
     /// another song comes in over it (`CROSSFADE`)
-    Crossfade(f64),
+    Crossfade(ShowSeconds),
 }
 
 impl MusicRun {
     /// Seconds in the file when the show clock is at `now`.
-    pub fn position(&self, now: f64) -> f64 {
+    pub fn position(&self, now: ShowSeconds) -> f64 {
         (now.min(self.end()) - self.origin).max(self.from)
     }
 
     /// When it is over, by itself or because it leaves.
-    pub fn end(&self) -> f64 {
+    pub fn end(&self) -> ShowSeconds {
         let over = self.origin + self.seconds;
         match self.leaves {
             Some(Leaves::FadeOut(gone) | Leaves::Crossfade(gone)) => over.min(gone),
@@ -52,7 +53,7 @@ impl MusicRun {
         }
     }
 
-    pub fn begins(&self) -> f64 {
+    pub fn begins(&self) -> ShowSeconds {
         self.origin + self.from
     }
 
@@ -61,7 +62,7 @@ impl MusicRun {
     }
 
     /// 0..1 at `now`. Two songs that cross are as loud together as one alone; one that ends fades as a timeline does.
-    pub fn level(&self, now: f64) -> f32 {
+    pub fn level(&self, now: ShowSeconds) -> f32 {
         let part = |seconds: f64, of: f64| (seconds / of).clamp(0.0, 1.0);
         let rises = if self.fades_in { (part(now - self.begins(), CROSSFADE) * FRAC_PI_2).sin() } else { 1.0 };
         let falls = match self.leaves {
@@ -97,7 +98,7 @@ impl LiveMusic {
     }
 
     /// The song that counts when the show clock is at `now`: of two that cross the new one.
-    pub fn heard(&self, now: f64) -> Option<MusicRun> {
+    pub fn heard(&self, now: ShowSeconds) -> Option<MusicRun> {
         self.0.load().runs.iter().rfind(|run| run.begins() <= now && now < run.end()).cloned()
     }
 }

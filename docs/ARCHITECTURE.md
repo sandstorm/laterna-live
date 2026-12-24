@@ -414,10 +414,10 @@ One commit per line; each changes signatures and their callers only.
   hold the same ids: `Scene::id`, `PerFrame`, a source's name, the parameters of `Controls` and what an ME compares scenes by.
 - **2b (done 2026-12-24).** `laterna-switcher` `Controls` (ten setters and the readers beside them), `SourceRegistry`, `Costs`.
 - **2c (done 2026-12-24).** `me::Cmd` and `MeHandle`, `linked`, the snapshot's builders (`publish`).
-- **2d.** New value objects: `ShowSeconds` (the show clock's seconds; today `now: f64`), `ControlName`. They are made
+- **2d (done 2026-12-24).** New value objects: `ShowSeconds` (the show clock's seconds; today `now: f64`), `ControlName`. They are made
   where the text or number enters (`command_json`, the clock) and unwrapped where it leaves.
 - **Done when** the count of `id|scene|me: &str` in core and switcher (91 today) is only what stands at an edge, each
-  with a reason.
+  with a reason. (2026-12-24: 15 left, all of them helpers of tests that take text for short.)
 
 ### Step 3: names (section 8)
 

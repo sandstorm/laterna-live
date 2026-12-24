@@ -3,6 +3,7 @@
 //! tick. Or a `ClockThread` advances it at the frame rate ("reference": "internal"). A tick's time is a frame number at
 //! the frame rate (`FrameTime`), kept with the wall clock in whole frames (`Steady`).
 
+use laterna_core::show::show_seconds::ShowSeconds;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
@@ -45,8 +46,8 @@ impl Tick {
     }
 
     /// The show's time in seconds.
-    pub fn seconds(&self) -> f64 {
-        self.at.seconds()
+    pub fn seconds(&self) -> ShowSeconds {
+        ShowSeconds(self.at.seconds())
     }
 }
 
@@ -99,7 +100,7 @@ impl Clock {
     }
 
     /// The show's time now, in seconds: the last tick's.
-    pub fn seconds(&self) -> f64 {
+    pub fn seconds(&self) -> ShowSeconds {
         self.tick().seconds()
     }
 

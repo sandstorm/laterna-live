@@ -1,6 +1,7 @@
 //! The music player on a show clock set by hand, its songs read already.
 
 use laterna_base_media::audio::SoundFile;
+use laterna_core::show::show_seconds::ShowSeconds;
 use laterna_core::api::song_view::{SongFacts, SongFileState, SongOwner, SongTempo};
 use laterna_core::testing::MemoryTimelines;
 
@@ -51,7 +52,7 @@ impl Stage {
     }
 
     fn at(&mut self, now: f64, command: MusicCommand) -> Did {
-        let did = self.player.command(command, now, None).unwrap();
+        let did = self.player.command(command, ShowSeconds(now), None).unwrap();
         if did == Did::Files {
             self.find();
         }
@@ -61,13 +62,13 @@ impl Stage {
     /// The command loop's rounds until `now`.
     fn until(&mut self, from: f64, now: f64) {
         for round in 0..=((now - from) * 20.0) as usize {
-            self.player.settle(from + round as f64 / 20.0);
+            self.player.settle(ShowSeconds(from + round as f64 / 20.0));
         }
     }
 
     /// The current song, its position in tenths of a second, whether it plays; the next song.
     fn now(&self, now: f64) -> (u32, i64, bool, u32) {
-        let view = self.player.view(now, None);
+        let view = self.player.view(ShowSeconds(now), None);
         let plays = matches!(view.transport, MusicTransport::Playing { .. } | MusicTransport::FadingOut { .. });
         let current = self.show.state.shared().music().current().unwrap().id.0;
         (current, (view.position * 10.0).round() as i64, plays, view.next.map_or(0, |id| id.0))
@@ -87,7 +88,7 @@ fn plays_pauses_and_seeks() {
     stage.at(50.0, MusicCommand::PlayMusic);
     stage.at(55.0, MusicCommand::SeekMusic { at: 5.0 });
     assert_eq!(stage.now(56.0), (1, 60, true, 2));
-    assert!(stage.player.command(MusicCommand::SeekMusic { at: f64::NAN }, 56.0, None).is_err());
+    assert!(stage.player.command(MusicCommand::SeekMusic { at: f64::NAN }, ShowSeconds(56.0), None).is_err());
 }
 
 /// Song after song without a gap or a fade, after the last one the first.
@@ -97,7 +98,7 @@ fn keeps_going() {
     stage.at(-0.1, MusicCommand::PlayMusic);
     stage.until(0.0, 99.5);
     let runs = stage.show.music.now().runs.clone();
-    assert_eq!(runs.iter().map(|run| (run.song, run.begins(), run.fades_in)).collect::<Vec<_>>(), [(A, 0.0, false), (B, 100.0, false)], "known before it begins");
+    assert_eq!(runs.iter().map(|run| (run.song, run.begins(), run.fades_in)).collect::<Vec<_>>(), [(A, ShowSeconds(0.0), false), (B, ShowSeconds(100.0), false)], "known before it begins");
     stage.until(99.5, 110.0);
     assert_eq!(stage.now(110.0), (2, 100, true, 3));
     stage.until(110.0, 310.0);
@@ -127,7 +128,7 @@ fn a_folder_is_the_playlist() {
     assert_eq!((songs, state.music().folder()), (vec!["set/a.mp3", "set/d.mp3"], Some("set")));
     assert_eq!(stage.show.music.now().runs.len(), 1, "it plays on");
     for wrong in [MusicCommand::PlayFolder { folder: "set".into(), files: vec!["other/a.mp3".into()] }, MusicCommand::PlayFolder { folder: "set".into(), files: vec![] }] {
-        assert!(stage.player.command(wrong, 1.0, None).is_err());
+        assert!(stage.player.command(wrong, ShowSeconds(1.0), None).is_err());
     }
 }
 
@@ -142,8 +143,8 @@ fn a_chosen_song_comes_next() {
     assert_eq!(stage.now(21.1), (3, 10, true, 1));
     let runs = stage.show.music.now().runs.clone();
     let level = |song, now| runs.iter().find(|run| run.song == song).unwrap().level(now);
-    assert_eq!((level(A, 20.1), level(C, 20.1), level(A, 22.1), level(C, 22.1)), (1.0, 0.0, 0.0, 1.0));
-    let both = level(A, 21.1).powi(2) + level(C, 21.1).powi(2);
+    assert_eq!((level(A, ShowSeconds(20.1)), level(C, ShowSeconds(20.1)), level(A, ShowSeconds(22.1)), level(C, ShowSeconds(22.1))), (1.0, 0.0, 0.0, 1.0));
+    let both = level(A, ShowSeconds(21.1)).powi(2) + level(C, ShowSeconds(21.1)).powi(2);
     assert!((both - 1.0).abs() < 1e-5, "as loud together as one alone: {both}");
     stage.until(20.0, 30.0);
     assert_eq!(stage.show.music.now().runs.len(), 1);
@@ -156,7 +157,7 @@ fn waits_for_a_song_that_is_not_read() {
     stage.at(0.0, MusicCommand::AddSongs { files: vec!["set/d.mp3".into()] });
     let d = MusicSongId(4);
     assert_eq!(stage.at(0.0, MusicCommand::ChooseSong { song: d }), Did::Start);
-    assert_eq!(stage.player.view(0.0, None).transport, MusicTransport::Starting);
+    assert_eq!(stage.player.view(ShowSeconds(0.0), None).transport, MusicTransport::Starting);
     assert_eq!(stage.show.music.now().soon[0], "set/d.mp3", "read first");
     stage.read("set/d.mp3");
     stage.until(5.0, 6.0);
@@ -169,7 +170,7 @@ fn a_song_that_cannot_be_read_is_left_out() {
     stage.change("set/b.mp3", |file| file.state = SongFileState::Failed("no sound".into()));
     assert_eq!(stage.now(0.0).3, 3);
     stage.at(0.0, MusicCommand::ChooseSong { song: B });
-    assert_eq!(stage.player.view(0.0, None).transport, MusicTransport::Stopped);
+    assert_eq!(stage.player.view(ShowSeconds(0.0), None).transport, MusicTransport::Stopped);
 }
 
 #[test]
@@ -178,7 +179,7 @@ fn fades_out() {
     stage.at(-0.1, MusicCommand::PlayMusic);
     stage.at(10.0, MusicCommand::FadeOutMusic);
     stage.until(10.0, 12.0);
-    assert!(matches!(stage.player.view(12.0, None).transport, MusicTransport::FadingOut { .. }));
+    assert!(matches!(stage.player.view(ShowSeconds(12.0), None).transport, MusicTransport::FadingOut { .. }));
     stage.until(12.0, 20.0);
     assert_eq!(stage.now(20.0), (1, 140, false, 2), "stands where it was silent");
     stage.at(20.0, MusicCommand::PlayMusic);
@@ -193,7 +194,7 @@ fn a_timeline_on_air_keeps_it_silent() {
     let mut stage = Stage::new();
     let timeline = SceneId::from("g/evening");
     for command in [MusicCommand::PlayMusic, MusicCommand::NextSong, MusicCommand::ChooseSong { song: B }] {
-        assert!(stage.player.command(command, 0.0, Some(&timeline)).unwrap_err().contains("g/evening"));
+        assert!(stage.player.command(command, ShowSeconds(0.0), Some(&timeline)).unwrap_err().contains("g/evening"));
     }
     assert_eq!(stage.now(0.0), (2, 0, false, 3), "the tapped song is ready");
 }
@@ -202,10 +203,10 @@ fn a_timeline_on_air_keeps_it_silent() {
 fn the_song_that_plays_stays_in_the_playlist() {
     let mut stage = Stage::new();
     stage.at(0.0, MusicCommand::PlayMusic);
-    assert!(stage.player.command(MusicCommand::DropSong { song: A }, 1.0, None).is_err());
+    assert!(stage.player.command(MusicCommand::DropSong { song: A }, ShowSeconds(1.0), None).is_err());
     stage.at(1.0, MusicCommand::DropSong { song: B });
     assert_eq!(stage.now(1.1), (1, 10, true, 3));
-    assert!(stage.player.command(MusicCommand::AddSongs { files: vec!["../a.mp3".into()] }, 1.0, None).is_err());
+    assert!(stage.player.command(MusicCommand::AddSongs { files: vec!["../a.mp3".into()] }, ShowSeconds(1.0), None).is_err());
 }
 
 /// After a restart it stands where it was.
@@ -213,9 +214,9 @@ fn the_song_that_plays_stays_in_the_playlist() {
 fn stands_where_it_was_left() {
     let mut stage = Stage::new();
     stage.at(-0.1, MusicCommand::NextSong);
-    stage.player.keep_position(30.0);
+    stage.player.keep_position(ShowSeconds(30.0));
     let again = MusicPlayer::new(stage.show.state.clone(), stage.show.songs.clone(), stage.show.music.clone());
-    let view = again.view(0.0, None);
+    let view = again.view(ShowSeconds(0.0), None);
     assert_eq!((view.transport, view.position), (MusicTransport::Stopped, 30.0));
     assert_eq!(stage.show.state.shared().music().current().unwrap().id, B);
 }

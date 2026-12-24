@@ -21,6 +21,7 @@ export type { CardPicture } from "./CardPicture.ts";
 export type { Clip } from "./Clip.ts";
 export type { ClipId } from "./ClipId.ts";
 export type { Command } from "./Command.ts";
+export type { ControlName } from "./ControlName.ts";
 export type { ControlsPart } from "./ControlsPart.ts";
 export type { Cost } from "./Cost.ts";
 export type { Curve } from "./Curve.ts";

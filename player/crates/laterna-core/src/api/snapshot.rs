@@ -11,6 +11,7 @@ use serde::Serialize;
 
 pub use laterna_source::{Param, ParamKind, ParamValue};
 
+use crate::show::ids::ControlName;
 use crate::api::answer::Answers;
 use crate::api::command::{RoutingRevision, SurfaceView};
 use crate::show::ids::{BankId, MeId, SceneId};
@@ -108,7 +109,7 @@ pub struct SceneInfo {
     /// the values that follow something, as they are now
     pub animation_values: Values,
     /// where each colour's fader is, 0..1, by name
-    pub hues: BTreeMap<String, f64>,
+    pub hues: BTreeMap<ControlName, f64>,
     /// restarts on take
     pub auto_restart: AutoRestart,
     /// why it does not run (it failed to load, crashed)

@@ -4,6 +4,7 @@
 use std::sync::Arc;
 
 use laterna_base_media::audio::SoundFile;
+use laterna_core::show::show_seconds::ShowSeconds;
 use laterna_core::api::song_view::SongOwner;
 
 use super::drift::{Correction, Drift};
@@ -17,8 +18,8 @@ pub(super) struct SongRun {
     /// its number in the timeline or the playlist
     pub(super) song: u32,
     pub(super) file: String,
-    /// when its file's start would be, in seconds of the show clock
-    pub(super) origin: f64,
+    /// when its file's start would be
+    pub(super) origin: ShowSeconds,
 }
 
 impl SongRun {
@@ -100,7 +101,7 @@ impl Playback {
 mod tests {
     use super::*;
 
-    fn run(song: u32, origin: f64) -> SongRun {
+    fn run(song: u32, origin: ShowSeconds) -> SongRun {
         SongRun { owner: Some(SongOwner::Timeline("g/show".into())), song, file: "a.wav".into(), origin }
     }
 
@@ -113,7 +114,7 @@ mod tests {
     /// The song's channels on the device's outputs 3, 1 and 2.
     const GAINS: [f32; 9] = [0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0];
 
-    fn wanted(song: u32, origin: f64, at: f64, sound: &Arc<SoundFile>) -> Vec<Wanted> {
+    fn wanted(song: u32, origin: ShowSeconds, at: f64, sound: &Arc<SoundFile>) -> Vec<Wanted> {
         vec![Wanted { run: run(song, origin), sound: sound.clone(), at, gains: GAINS.to_vec() }]
     }
 
@@ -127,7 +128,7 @@ mod tests {
     fn channels_on_their_outputs() {
         let (sound, mut playback) = (tone(), Playback::new(48000.0, 3));
         let block = playback.block();
-        let heard: Vec<f32> = (0..20).flat_map(|k| playback.render(wanted(1, 0.0, 1.0 + k as f64 * block, &sound))).collect();
+        let heard: Vec<f32> = (0..20).flat_map(|k| playback.render(wanted(1, ShowSeconds(0.0), 1.0 + k as f64 * block, &sound))).collect();
         let loudest = |output: usize| heard.chunks_exact(3).map(|frame| frame[output].abs()).fold(0.0, f32::max);
         for (output, expected) in [(0, 0.5), (1, 0.25), (2, 1.0)] {
             assert!((loudest(output) - expected).abs() < 0.02, "output {output}: {}", loudest(output));
@@ -147,7 +148,7 @@ mod tests {
                 for k in 0..(6.0 / block) as usize {
                     now += block * (1.0 + 0.004 * (k as f64 / 50.0).sin());
                     let turn = (now / seconds).floor();
-                    let of = |turn: f64| Wanted { run: run(1, turn * seconds), sound: sound.clone(), at: now - turn * seconds, gains: vec![0.5; channels * 2] };
+                    let of = |turn: f64| Wanted { run: run(1, ShowSeconds(turn * seconds)), sound: sound.clone(), at: now - turn * seconds, gains: vec![0.5; channels * 2] };
                     let ends_in_block = now + block > (turn + 1.0) * seconds;
                     let heard = playback.render(std::iter::once(of(turn)).chain(ends_in_block.then(|| of(turn + 1.0))).collect());
                     assert!(heard.iter().all(|sample| sample.is_finite() && sample.abs() < 4.0), "{song_rate} {device_rate} {now}");
@@ -162,15 +163,15 @@ mod tests {
         let (sound, mut playback) = (tone(), Playback::new(48000.0, 3));
         let block = playback.block();
         let mut heard = vec![];
-        let mut play = |blocks: usize, song: u32, origin: f64, from: f64| {
+        let mut play = |blocks: usize, song: u32, origin: ShowSeconds, from: f64| {
             for k in 0..blocks {
                 heard.extend(playback.render(wanted(song, origin, from + k as f64 * block, &sound)));
             }
         };
-        play(30, 1, 0.0, 0.0013);
-        play(30, 1, -4.0, 4.0123);
-        play(30, 2, 9.0, 0.5);
-        play(400, 2, 9.0, 1.2);
+        play(30, 1, ShowSeconds(0.0), 0.0013);
+        play(30, 1, ShowSeconds(-4.0), 4.0123);
+        play(30, 2, ShowSeconds(9.0), 0.5);
+        play(400, 2, ShowSeconds(9.0), 1.2);
         for _ in 0..5 {
             heard.extend(playback.render(vec![]));
         }

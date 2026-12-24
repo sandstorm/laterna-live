@@ -76,7 +76,7 @@ fn the_frame_asked_for_is_there_after_the_wait() {
     wait_ready(&s);
     for n in 1..20 {
         let level = (n % 2) as f64;
-        s.set_param("level", ParamValue::Float(level));
+        s.set_param(&"level".into(), ParamValue::Float(level));
         s.tick(Tick::frame(n, FrameRate::per_second(50)), FrameRateCap::default());
         assert!(s.wait_for_frame(Instant::now() + Duration::from_secs(5)));
         assert_eq!(read_pixel(&gl, &s, 0, (8, 8))[0], (level * 255.0) as u8, "frame {n}");
@@ -197,7 +197,7 @@ fn values_reach_the_source() {
     let _gl = gl::TEST_LOCK.lock();
     let gl = OffscreenGlContext::new(16, 16).unwrap();
     let s = spawn("glow", GLOW, (16, 16), RenderScale::default(), false, &gl);
-    s.set_param("level", laterna_source::ParamValue::Float(1.0));
+    s.set_param(&"level".into(), laterna_source::ParamValue::Float(1.0));
     wait_ready(&s);
     assert_eq!(s.params().iter().map(|p| p.name.as_str()).collect::<Vec<_>>(), ["level", "tint", "on"]);
     assert_eq!(read_pixel(&gl, &s, 0, (8, 8)), [255, 0, 0, 255]);
@@ -219,7 +219,7 @@ fn it_hears_at_its_fader_times_its_gain() {
         read_pixel(&gl, &s, 0, (8, 8))[0]
     };
     assert_eq!(heard(1), 128, "the gain alone");
-    s.set_param(AUDIO, ParamValue::Float(0.5));
+    s.set_param(&AUDIO.into(), ParamValue::Float(0.5));
     assert_eq!(heard(2), 64, "fader and gain");
     s.set_audio_gain(AudioGain(2.0));
     assert_eq!(heard(3), 255, "a new gain, the fader as it was");
@@ -247,7 +247,7 @@ fn connected_colours_follow_the_main_one() {
     assert_eq!(second(), [false, true, false], "green, as set");
     s.set_harmony(Some(Harmony::Monochrome));
     assert_eq!(second(), [true, false, false], "in the hue of the main colour");
-    s.set_param("colA", ParamValue::Color([0.0, 0.0, 1.0, 1.0]));
+    s.set_param(&"colA".into(), ParamValue::Color([0.0, 0.0, 1.0, 1.0]));
     assert_eq!(second(), [false, false, true]);
     let still = Ends::Colors([1.0, 0.0, 0.0, 1.0], [1.0, 0.0, 0.0, 1.0]);
     let beat = Arc::new(Beat::new(Default::default()));

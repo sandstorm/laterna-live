@@ -1,5 +1,6 @@
 //! `MusicSound`: what the music player plays, as samples for those who listen to an input: the scenes' analysers.
 
+use laterna_core::show::show_seconds::ShowSeconds;
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -18,7 +19,7 @@ pub struct MusicSound {
     rate: f64,
     time: ShowTime,
     /// the show clock's second up to which it was read
-    read: Option<f64>,
+    read: Option<ShowSeconds>,
 }
 
 impl MusicSound {
@@ -35,7 +36,7 @@ impl MusicSound {
         self.up_to(now)
     }
 
-    fn up_to(&mut self, now: f64) -> Vec<f32> {
+    fn up_to(&mut self, now: ShowSeconds) -> Vec<f32> {
         let from = self.read.filter(|read| (now - LONGEST..=now + LONGEST).contains(read)).unwrap_or(now);
         let count = ((now - from) * self.rate).max(0.0) as usize;
         self.read = Some(from + count as f64 / self.rate);
@@ -49,7 +50,7 @@ impl MusicSound {
     }
 
     /// `run` as it sounds from the show clock's second `from` on.
-    fn add(&self, samples: &mut [f32], from: f64, run: &MusicRun, sound: &Arc<SoundFile>) {
+    fn add(&self, samples: &mut [f32], from: ShowSeconds, run: &MusicRun, sound: &Arc<SoundFile>) {
         let level = run.level(from);
         for (k, sample) in samples.iter_mut().enumerate() {
             let at = from + k as f64 / self.rate;
@@ -97,25 +98,25 @@ mod tests {
             file.state = SongFileState::Ready(SongFacts { seconds: 10.0, channels: 3, tempo: SongTempo::Found { bpm: 120.0, first: 0.0 }, loudness: None, peaks: Arc::default() });
             file.sound = Some(sound.clone());
         });
-        live.set(MusicNow { runs: vec![run(1, 0.0)], soon: vec![] });
+        live.set(MusicNow { runs: vec![run(1, ShowSeconds(0.0))], soon: vec![] });
         MusicBeat { clock: Default::default(), music: live, songs }
     }
 
-    fn run(song: u32, origin: f64) -> MusicRun {
+    fn run(song: u32, origin: ShowSeconds) -> MusicRun {
         MusicRun { song: MusicSongId(song), file: "a.wav".into(), origin, from: 0.0, seconds: 10.0, fades_in: false, leaves: None }
     }
 
     #[test]
     fn the_song_as_samples() {
         let mut sound = MusicSound::new(playing(), 48000.0);
-        assert!(sound.up_to(1.0).is_empty(), "from here on");
-        let block = sound.up_to(1.005);
+        assert!(sound.up_to(ShowSeconds(1.0)).is_empty(), "from here on");
+        let block = sound.up_to(ShowSeconds(1.005));
         assert!(block.len().abs_diff(240) <= 1 && block.iter().all(|sample| (sample - 0.25).abs() < 1e-6), "both sides, no click");
-        let total: usize = (2..=20).map(|k| sound.up_to(1.0 + 0.005 * k as f64).len()).sum();
+        let total: usize = (2..=20).map(|k| sound.up_to(ShowSeconds(1.0 + 0.005 * k as f64)).len()).sum();
         assert!((total + block.len()).abs_diff(4800) <= 1, "none left out");
-        assert!(sound.up_to(5.0).is_empty(), "not caught up with");
-        sound.up_to(9.9);
-        let end = sound.up_to(10.05);
+        assert!(sound.up_to(ShowSeconds(5.0)).is_empty(), "not caught up with");
+        sound.up_to(ShowSeconds(9.9));
+        let end = sound.up_to(ShowSeconds(10.05));
         assert!(end[0] > 0.2 && end[end.len() - 1] == 0.0, "silent when it is over");
     }
 
@@ -132,11 +133,11 @@ mod tests {
         assert_eq!(page(), (60.0, false, false));
         beat.command(BeatCommand::Bpm { bpm: 97.0 });
         assert_eq!(page(), (97.0, false, false));
-        assert_eq!(beat.now().levels, music.songs.music_now(&run(1, 0.0), 0.0, 0.01, 0.25).unwrap().levels);
+        assert_eq!(beat.now().levels, music.songs.music_now(&run(1, ShowSeconds(0.0)), 0.0, 0.01, 0.25).unwrap().levels);
         beat.command(BeatCommand::AutoTempo { on: true });
         assert_eq!(page(), (120.0, true, true));
         beat.command(BeatCommand::Bpm { bpm: 97.0 });
-        music.music.set(MusicNow { runs: vec![run(2, 0.0)], soon: vec![] });
+        music.music.set(MusicNow { runs: vec![run(2, ShowSeconds(0.0))], soon: vec![] });
         assert_eq!(page(), (120.0, true, true), "another song");
     }
 

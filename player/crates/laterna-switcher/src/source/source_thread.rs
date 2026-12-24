@@ -8,6 +8,7 @@ use std::time::{Duration, Instant};
 
 use laterna_algo_frametime::Cost;
 use laterna_base_gl::{GLuint, Gl, ShareGroup};
+use laterna_core::show::ids::ControlName;
 use laterna_core::ports::SourceLoader;
 use laterna_core::show::color_wheel::Harmony;
 use laterna_core::show::palette::Palette;
@@ -139,20 +140,20 @@ impl SourceThread {
     }
 
     /// Sets the scene's number variable `name` before its next frame (a cables patch: patch.setVarValue).
-    pub fn set_var(&self, name: &str, value: f64) {
+    pub fn set_var(&self, name: &ControlName, value: f64) {
         self.set_param(name, ParamValue::Float(value));
     }
 
     /// How strongly it hears the sound before its "audio" fader, from its next frame on.
     pub fn set_audio_gain(&self, gain: AudioGain) {
-        self.set_param(AUDIO_GAIN, ParamValue::Float(gain.factor()));
+        self.set_param(&AUDIO_GAIN.into(), ParamValue::Float(gain.factor()));
     }
 
     /// Sets a control (or a cables patch's variable) before its next frame.
-    pub fn set_param(&self, name: &str, value: ParamValue) {
+    pub fn set_param(&self, name: &ControlName, value: ParamValue) {
         let mut state = self.state();
         state.vars.retain(|(set, _)| set != name);
-        state.vars.push((name.to_string(), value));
+        state.vars.push((name.clone(), value));
     }
 
     /// The values that follow the beat or the sound from its next frame on (all of them).

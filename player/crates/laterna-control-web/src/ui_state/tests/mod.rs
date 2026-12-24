@@ -2,6 +2,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use laterna_algo_frametime::{Cost, FrameRate, STAGES, TimeWindowStats, Times};
+use laterna_core::show::show_seconds::ShowSeconds;
 use laterna_core::show::ids::SceneId;
 use laterna_core::api::command::{FaderView, SurfaceView};
 use laterna_core::show::ids::{BankId, MeId, PresetSlot};
@@ -67,10 +68,10 @@ fn busy_show() -> Snapshot {
     let stage = MeView { error: Some("stopped".into()), frame_rate: FrameRate::new(60000, 1001), ..Default::default() };
     let up = serde_json::from_value::<Animation>(json!({"mode": "beat", "curve": "sine", "beats": 4, "from": [0, 0, 0, 1], "to": [1, 0.5, 0, 1]})).unwrap();
     let controls = |c: SceneControls| {
-        c.with_value("speed", ParamValue::Float(0.5))
-            .with_value("tint", ParamValue::Color([1.0, 0.5, 0.0, 1.0]))
-            .with_animations([("tint".to_string(), up)].into())
-            .with_preset(PresetSlot(3), Values::from([("speed".to_string(), ParamValue::Float(1.0))]))
+        c.with_value(&"speed".into(), ParamValue::Float(0.5))
+            .with_value(&"tint".into(), ParamValue::Color([1.0, 0.5, 0.0, 1.0]))
+            .with_animations([("tint".into(), up)].into())
+            .with_preset(PresetSlot(3), Values::from([("speed".into(), ParamValue::Float(1.0))]))
     };
     let state = ShowState::default()
         .with_look(&"lt/x".into(), SceneLook::default().with_role(Role::Key))
@@ -87,7 +88,7 @@ fn busy_show() -> Snapshot {
     ];
     let cost = Cost { mean: ms(5), cpu: ms(2), max: ms(9), turn: ms(1), fps: 50.0, gpu: Some(ms(1)) };
     let info = vec![
-        SceneInfo { kind: SourceKind::Cables, params, params_known: true, animation_values: Values::from([("tint".to_string(), ParamValue::Color([0.5; 4]))]), hues: [("tint".to_string(), 0.25)].into(), cost: Some((cost, true)), ..Default::default() },
+        SceneInfo { kind: SourceKind::Cables, params, params_known: true, animation_values: Values::from([("tint".into(), ParamValue::Color([0.5; 4]))]), hues: [("tint".into(), 0.25)].into(), cost: Some((cost, true)), ..Default::default() },
         SceneInfo { kind: SourceKind::Isf, auto_restart: AutoRestart(true), note: Some("failed".into()), cost: Some((Cost { gpu: None, ..cost }, false)), ..Default::default() },
         SceneInfo { kind: SourceKind::Shadertoy, ..Default::default() },
     ];
@@ -217,7 +218,7 @@ fn the_music_player() {
     let quiet = quiet_show();
     let state = Arc::new((*quiet.state).clone().with_music(quiet.state.music().clone().with_files(["a.mp3", "set/b.mp3"].map(String::from))));
     let at = |origin: f64, position: f64| {
-        let music = MusicView { transport: MusicTransport::Playing { origin }, position, next: Some(MusicSongId(1)), held_by: None };
+        let music = MusicView { transport: MusicTransport::Playing { origin: ShowSeconds(origin) }, position, next: Some(MusicSongId(1)), held_by: None };
         Snapshot { state: state.clone(), songs: songs.clone(), music, ..quiet_show() }
     };
     let sent_first = sent(&quiet_show(), &at(10.0, 4.0));
@@ -267,7 +268,7 @@ fn quiet_show() -> Snapshot {
 
 /// `quiet_show` with `speed` set in these scenes.
 fn with_speed(scenes: &[&str]) -> Snapshot {
-    let set = |state: ShowState, scene: &&str| state.with_controls(&SceneId::from(*scene), |controls| controls.with_value("speed", ParamValue::Float(2.0)));
+    let set = |state: ShowState, scene: &&str| state.with_controls(&SceneId::from(*scene), |controls| controls.with_value(&"speed".into(), ParamValue::Float(2.0)));
     let show = quiet_show();
     Snapshot { state: Arc::new(scenes.iter().fold((*show.state).clone(), set)), ..show }
 }

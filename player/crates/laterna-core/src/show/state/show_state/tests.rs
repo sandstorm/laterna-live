@@ -27,7 +27,7 @@ fn round_trip_keeps_everything() {
     assert_eq!(ShowState::from_json(&s.to_json()).unwrap(), s);
     assert_eq!(s.on_air(&"LED".into()).on_air(), Some(OnAir { program: Some("g/a".into()), preview: None }));
     let controls = s.controls(&"g/a".into());
-    assert_eq!(controls.preset(PresetSlot(3)).map(|p| (p.values.clone(), p.animations.clone())), Some((Values::from([("level".to_string(), ParamValue::Float(1.0))]), Animations::new())));
+    assert_eq!(controls.preset(PresetSlot(3)).map(|p| (p.values.clone(), p.animations.clone())), Some((Values::from([("level".into(), ParamValue::Float(1.0))]), Animations::new())));
     assert_eq!(controls.values()["tint"], ParamValue::Color([1.0, 0.5, 0.0, 1.0]));
     assert_eq!(controls.animations()["level"].mode(), "beat");
     assert_eq!(s.look(&"g/a".into()).role, Role::Key);
@@ -64,7 +64,7 @@ fn automix_leaves_out_what_is_set_so() {
 
 #[test]
 fn parts_change_on_their_own() {
-    let s = ShowState::default().with_controls(&"x".into(), |c| c.with_value("level", ParamValue::Float(1.0))).with_on_air(&"LED".into(), |m| m.with_brightness(Brightness::new(0.4217)));
+    let s = ShowState::default().with_controls(&"x".into(), |c| c.with_value(&"level".into(), ParamValue::Float(1.0))).with_on_air(&"LED".into(), |m| m.with_brightness(Brightness::new(0.4217)));
     let s = s.with_arrangement(Arrangement::parse(&json!({"order": ["x"]})).unwrap());
     assert_eq!(s.arrangement().order, [SceneId::from("x")]);
     assert_eq!((s.controls(&"x".into()).values()["level"].clone(), s.on_air(&"LED".into()).brightness), (ParamValue::Float(1.0), Brightness::new(0.422)), "the rest stays");

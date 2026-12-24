@@ -1,6 +1,7 @@
 //! Commands for the outputs: routing (with the MEs and the frame rate it is for), identify, retry, the show's frame rate, the DeckLink setup. The
 //! answers of those that wait for the presenting threads are kept by their own threads (`record`) for the next snapshot.
 
+use laterna_core::show::show_seconds::ShowSeconds;
 use laterna_core::api::answer::RequestId;
 use laterna_core::api::command::{IdentifyRequest, OutputCommand, RouteAnswer, RouteRequest, WizardRequest, CHANGED_ELSEWHERE, DELAY_TEST_FLASHES};
 use laterna_core::show::ids::MeId;
@@ -212,7 +213,7 @@ impl Desk {
 
 /// The frames of a delay test that begins at `now`: the first a second later (the sound device has time to open, the click is planned
 /// before it is heard, also with a delay below 0), then one every second, each a whole frame of the show clock.
-fn delay_test_frames(now: FrameTime) -> Vec<f64> {
+fn delay_test_frames(now: FrameTime) -> Vec<ShowSeconds> {
     let second = (now.rate.fps().round() as i64).max(1);
-    (1..=DELAY_TEST_FLASHES as i64).map(|n| now.plus(n * second).seconds()).collect()
+    (1..=DELAY_TEST_FLASHES as i64).map(|n| ShowSeconds(now.plus(n * second).seconds())).collect()
 }

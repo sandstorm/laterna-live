@@ -1,5 +1,6 @@
 //! `ApcView`: the active ME as the controller shows it, read from one snapshot, and the faders' targets.
 
+use laterna_core::show::ids::ControlName;
 use laterna_core::api::command::{Command, MeCommand};
 use laterna_core::show::ids::{MeId, SceneId};
 use laterna_core::api::me_view::DskView;
@@ -66,12 +67,12 @@ impl<'a> ApcView<'a> {
             let values = self.show.state.controls(&id).values().clone();
             let ranged = info.params.iter().filter_map(|p| match p.kind {
                 ParamKind::Float { min: Some(min), max: Some(max) } if max > min => {
-                    let value = values.get(&p.name).and_then(|v| v.as_f64()).or(p.default.as_f64()).unwrap_or(min);
-                    Some(Target::Param { id: id.clone(), name: p.name.clone(), label: p.label.clone(), min, max, value })
+                    let value = values.get(p.name.as_str()).and_then(|v| v.as_f64()).or(p.default.as_f64()).unwrap_or(min);
+                    Some(Target::Param { id: id.clone(), name: ControlName(p.name.clone()), label: p.label.clone(), min, max, value })
                 }
                 ParamKind::Color => {
-                    let pos = info.hues.get(&p.name).copied()?;
-                    Some(Target::Hue { id: id.clone(), name: p.name.clone(), label: p.label.clone(), pos })
+                    let pos = info.hues.get(p.name.as_str()).copied()?;
+                    Some(Target::Hue { id: id.clone(), name: ControlName(p.name.clone()), label: p.label.clone(), pos })
                 }
                 _ => None,
             });

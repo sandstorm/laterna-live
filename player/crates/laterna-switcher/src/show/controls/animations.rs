@@ -2,6 +2,7 @@
 
 use std::sync::Arc;
 
+use laterna_core::show::ids::ControlName;
 use laterna_core::api::command::BeatCommand;
 use laterna_core::show::ids::SceneId;
 use laterna_core::show::palette::Palette;
@@ -14,9 +15,9 @@ use super::controls::Controls;
 
 /// Whether `name` (one of `defs`, else not known yet) can be moved by `animation`: a number between numbers, a colour between
 /// colours.
-fn fits(defs: &[Param], name: &str, animation: &Animation) -> bool {
+fn fits(defs: &[Param], name: &ControlName, animation: &Animation) -> bool {
     let fits_kind = |param: &Param| matches!((&param.kind, animation.ends), (ParamKind::Float { .. }, Ends::Numbers(..)) | (ParamKind::Color, Ends::Colors(..)));
-    defs.iter().find(|param| param.name == name).is_none_or(fits_kind)
+    defs.iter().find(|param| *name == *param.name).is_none_or(fits_kind)
 }
 
 impl Controls {
@@ -50,7 +51,7 @@ impl Controls {
 
     /// The value `name` follows `to` from now on (None: fixed again, at what it was set to). An animation whose ends do
     /// not fit the control is refused (logged).
-    pub fn set_animation(&self, scene: &SceneId, name: &str, to: Option<Animation>) {
+    pub fn set_animation(&self, scene: &SceneId, name: &ControlName, to: Option<Animation>) {
         if let Some(animation) = to.filter(|animation| !fits(&self.param_defs(scene), name, animation)) {
             return log::warn!("{} {}: cannot follow {} (its ends are not of the control's kind)", scene, name, serde_json::to_string(&animation).unwrap_or_default());
         }
@@ -60,7 +61,7 @@ impl Controls {
             self.state.change(|state| state.clone().with_controls(scene, |controls| controls.with_last_animation(name, old)));
         }
         if let Some(animation) = to {
-            all.insert(name.to_string(), animation);
+            all.insert(name.clone(), animation);
         }
         self.set_animations(scene, all);
         if to.is_none() {
@@ -69,9 +70,9 @@ impl Controls {
     }
 
     /// The running sources of `scene` get the value `name` was set to (or its default) again.
-    fn fix(&self, scene: &SceneId, name: &str) {
+    fn fix(&self, scene: &SceneId, name: &ControlName) {
         let set = self.state.values(scene).get(name).cloned();
-        let Some(value) = set.or_else(|| self.param_defs(scene).into_iter().find(|p| p.name == name).map(|p| p.default)) else { return };
+        let Some(value) = set.or_else(|| self.param_defs(scene).into_iter().find(|p| *name == *p.name).map(|p| p.default)) else { return };
         for source in self.sources.running(scene) {
             source.set_param(name, self.for_source(value.clone()));
         }
@@ -79,7 +80,7 @@ impl Controls {
 
     /// The button over a fader: fixed, then with the beat, then with the sound, then fixed again. Beat and sound as they
     /// were last for this value, else as `first_ends` and `first_signal` make them.
-    pub fn cycle_animation(&self, scene: &SceneId, name: &str) {
+    pub fn cycle_animation(&self, scene: &SceneId, name: &ControlName) {
         let now = self.state.animations(scene).get(name).copied();
         let value = self.state.values(scene).get(name).cloned();
         if let Some(next) = self.next_animation(scene, name, now, value) {
@@ -89,7 +90,7 @@ impl Controls {
 
     /// What follows on `now` when the button over the fader of `name` is tapped (`value`: what it is set to, None: its
     /// default). None: it cannot follow anything.
-    pub(super) fn next_animation(&self, scene: &SceneId, name: &str, now: Option<Animation>, value: Option<ParamValue>) -> Option<Option<Animation>> {
+    pub(super) fn next_animation(&self, scene: &SceneId, name: &ControlName, now: Option<Animation>, value: Option<ParamValue>) -> Option<Option<Animation>> {
         let mode = match now.map(|animation| animation.mode()) {
             None => "beat",
             Some("beat") => "audio",
@@ -98,7 +99,7 @@ impl Controls {
         if let Some(last) = self.state.read(|state| state.controls(scene).last_animations(name)).get(mode).copied() {
             return Some(Some(last));
         }
-        let param = self.own_params(scene).into_iter().find(|p| p.name == name)?;
+        let param = self.own_params(scene).into_iter().find(|p| *name == *p.name)?;
         let value = value.unwrap_or_else(|| param.default.clone());
         // the ends it has, else from its value
         let ends = now.map(|animation| animation.ends).or_else(|| first_ends(&param.kind, &value))?;

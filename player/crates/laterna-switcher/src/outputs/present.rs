@@ -1,6 +1,7 @@
 //! A frame sent to every output and window; one that fails is closed and listed as down.
 
 use laterna_base_gl::{OffscreenGlContext, Picture};
+use laterna_core::show::show_seconds::ShowSeconds;
 use laterna_core::ports::OutputError;
 use laterna_core::show::route::{describe, Route};
 
@@ -10,7 +11,7 @@ use super::surface::OutSurface;
 
 impl Outputs {
     /// The test images of this moment (`time`: the show clock's) and the delay test's flashes, before the frame is presented.
-    pub fn draw_test_images(&mut self, gl: &OffscreenGlContext, time: f64, rate: FrameRate) {
+    pub fn draw_test_images(&mut self, gl: &OffscreenGlContext, time: ShowSeconds, rate: FrameRate) {
         self.identify.draw(&gl.gl, time, rate, gl.fbo);
         self.flash.frame(&gl.gl, time, rate);
     }

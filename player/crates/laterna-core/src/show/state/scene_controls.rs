@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use laterna_source::ParamValue;
 
+use crate::show::ids::ControlName;
 use crate::show::ids::PresetSlot;
 use crate::show::color_wheel::Harmony;
 use super::animation::Animation;
@@ -33,16 +34,16 @@ pub struct SceneControls {
     pub(super) animations: Animations,
     /// what moved a value last, by mode ("beat", "audio"): what cycling the value's button brings back
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
-    #[cfg_attr(feature = "ts", ts(as = "Option<BTreeMap<String, Animations>>", optional))]
-    pub(super) last_animations: BTreeMap<String, Animations>,
+    #[cfg_attr(feature = "ts", ts(as = "Option<BTreeMap<ControlName, BTreeMap<String, Animation>>>", optional))]
+    pub(super) last_animations: BTreeMap<ControlName, BTreeMap<String, Animation>>,
     /// the slots that hold something
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     #[cfg_attr(feature = "ts", ts(as = "Option<BTreeMap<PresetSlot, Preset>>", optional))]
     pub(super) presets: BTreeMap<PresetSlot, Preset>,
     /// the values that randomizing leaves as they are (a background colour that must stay)
     #[serde(skip_serializing_if = "BTreeSet::is_empty")]
-    #[cfg_attr(feature = "ts", ts(as = "Option<Vec<String>>", optional))]
-    pub(super) pinned: BTreeSet<String>,
+    #[cfg_attr(feature = "ts", ts(as = "Option<Vec<ControlName>>", optional))]
+    pub(super) pinned: BTreeSet<ControlName>,
 }
 
 /// A preset: every value, and what moved them, when it was stored.
@@ -66,8 +67,8 @@ impl SceneControls {
         &self.values
     }
 
-    pub fn with_value(mut self, name: &str, v: ParamValue) -> SceneControls {
-        self.values.insert(name.to_string(), v);
+    pub fn with_value(mut self, name: &ControlName, v: ParamValue) -> SceneControls {
+        self.values.insert(name.clone(), v);
         self
     }
 
@@ -95,25 +96,25 @@ impl SceneControls {
     }
 
     /// What moved `name` last, by mode ("beat", "audio").
-    pub fn last_animations(&self, name: &str) -> Animations {
+    pub fn last_animations(&self, name: &ControlName) -> BTreeMap<String, Animation> {
         self.last_animations.get(name).cloned().unwrap_or_default()
     }
 
     /// With `old` kept as what moved `name` last in its mode.
-    pub fn with_last_animation(mut self, name: &str, old: Animation) -> SceneControls {
-        self.last_animations.entry(name.to_string()).or_default().insert(old.mode().to_string(), old);
+    pub fn with_last_animation(mut self, name: &ControlName, old: Animation) -> SceneControls {
+        self.last_animations.entry(name.clone()).or_default().insert(old.mode().to_string(), old);
         self
     }
 
     /// Whether randomizing leaves `name` as it is.
-    pub fn is_pinned(&self, name: &str) -> bool {
+    pub fn is_pinned(&self, name: &ControlName) -> bool {
         self.pinned.contains(name)
     }
 
     /// `name` pinned (randomizing leaves it as it is), or not.
-    pub fn with_pinned(mut self, name: &str, pinned: bool) -> SceneControls {
+    pub fn with_pinned(mut self, name: &ControlName, pinned: bool) -> SceneControls {
         if pinned {
-            self.pinned.insert(name.to_string());
+            self.pinned.insert(name.clone());
         } else {
             self.pinned.remove(name);
         }
@@ -162,12 +163,12 @@ mod tests {
     #[test]
     fn presets_and_animations() {
         let up = animation(json!({"mode": "audio", "band": "all", "from": 0, "to": 1}));
-        let c = SceneControls::default().with_animations(Animations::from([("level".to_string(), up)]));
-        let c = c.with_preset(PresetSlot(4), Values::from([("level".to_string(), ParamValue::Float(0.5))])).with_preset(PresetSlot(15), Values::new());
+        let c = SceneControls::default().with_animations(Animations::from([("level".into(), up)]));
+        let c = c.with_preset(PresetSlot(4), Values::from([("level".into(), ParamValue::Float(0.5))])).with_preset(PresetSlot(15), Values::new());
         assert_eq!(c.filled_slots(), std::array::from_fn(|k| k == 3));
         assert_eq!(c.preset(PresetSlot(4)).unwrap().animations["level"], up);
-        let c = c.with_last_animation("level", up).with_last_animation("level", animation(json!({"mode": "beat", "curve": "sine", "beats": 4, "from": 0, "to": 1})));
-        assert_eq!(c.last_animations("level").keys().collect::<Vec<_>>(), ["audio", "beat"]);
+        let c = c.with_last_animation(&"level".into(), up).with_last_animation(&"level".into(), animation(json!({"mode": "beat", "curve": "sine", "beats": 4, "from": 0, "to": 1})));
+        assert_eq!(c.last_animations(&"level".into()).keys().collect::<Vec<_>>(), ["audio", "beat"]);
         let v = serde_json::to_value(&c).unwrap();
         assert_eq!(v["presets"]["4"]["values"], json!({"level": 0.5}));
         assert_eq!(serde_json::from_value::<SceneControls>(v).unwrap(), c, "read as written");

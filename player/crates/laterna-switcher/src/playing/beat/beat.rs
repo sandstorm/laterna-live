@@ -4,6 +4,7 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use laterna_algo_audio_beat::{Estimate, Grid, Tempo};
+use laterna_core::show::show_seconds::ShowSeconds;
 use laterna_core::api::command::BeatCommand;
 use laterna_core::api::snapshot::{BeatPage, BeatView, Loudness, SoundInput};
 use laterna_core::show::state::MusicSongId;
@@ -77,7 +78,7 @@ pub struct MusicBeat {
 
 impl MusicBeat {
     /// The song that is heard when the show clock is at `show_time`, its beat and its sound (None: no music plays).
-    fn now(&self, show_time: f64, settings: &Settings) -> Option<(MusicSongId, Now)> {
+    fn now(&self, show_time: ShowSeconds, settings: &Settings) -> Option<(MusicSongId, Now)> {
         let run = self.music.heard(show_time)?;
         let now = self.songs.music_now(&run, run.position(show_time), settings.attack, settings.release)?;
         Some((run.song, now))
@@ -114,11 +115,11 @@ impl Beat {
 
     /// The beat and the sound now.
     pub fn now(&self) -> Now {
-        self.at(self.music.as_ref().map_or(0.0, |music| music.clock.seconds()), self.time())
+        self.at(self.music.as_ref().map(|music| music.clock.seconds()).unwrap_or_default(), self.time())
     }
 
     /// The beat and the sound when the show clock is at `show_time`, and this one at `t` (`time`).
-    pub fn at(&self, show_time: f64, t: f64) -> Now {
+    pub fn at(&self, show_time: ShowSeconds, t: f64) -> Now {
         let state = self.state.lock();
         let input = state.heard(t);
         let Some((song, now)) = self.song(show_time, &state) else { return input };
@@ -132,7 +133,7 @@ impl Beat {
     }
 
     /// The music player's song, if it counts: no device is chosen instead.
-    fn song(&self, show_time: f64, state: &State) -> Option<(MusicSongId, Now)> {
+    fn song(&self, show_time: ShowSeconds, state: &State) -> Option<(MusicSongId, Now)> {
         let hears_device = !state.settings.input.is_empty() && !state.settings.hears_music_player();
         self.music.as_ref().filter(|_| !hears_device)?.now(show_time, &state.settings)
     }

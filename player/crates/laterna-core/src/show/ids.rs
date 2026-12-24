@@ -1,6 +1,7 @@
 //! What the parts of a show are named by: a scene (`SceneId`: its folder, never its place in the catalog, which a
-//! rescan changes), an ME, a DSK, a bank of the grid, a preset slot. As JSON each is its plain value.
+//! rescan changes), an ME, a DSK, a bank of the grid, a preset slot, a scene's control. As JSON each is its plain value.
 
+use laterna_source::Param;
 use serde::{Deserialize, Serialize};
 
 /// A scene by its id: its folder below the show root (`Scene::id`). As JSON: the id as text.
@@ -97,5 +98,54 @@ pub struct PresetSlot(pub u8);
 impl PresetSlot {
     pub fn number(self) -> usize {
         self.0 as usize
+    }
+}
+
+/// A control of a scene by its name: what its values, animations, keyframes and faders go by. The scene's source names it
+/// (`Param::name`). As JSON: the name as text.
+#[derive(Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Debug, Serialize, Deserialize)]
+#[serde(transparent)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct ControlName(pub String);
+
+impl ControlName {
+    /// The control `param` of a source.
+    pub fn of(param: &Param) -> ControlName {
+        ControlName(param.name.clone())
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl std::fmt::Display for ControlName {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        f.pad(&self.0)
+    }
+}
+
+impl PartialEq<str> for ControlName {
+    fn eq(&self, other: &str) -> bool {
+        self.0 == other
+    }
+}
+
+impl PartialEq<&str> for ControlName {
+    fn eq(&self, other: &&str) -> bool {
+        self.0 == *other
+    }
+}
+
+/// Maps keyed by `ControlName` are looked up by `&str`: a `Param`'s name.
+impl std::borrow::Borrow<str> for ControlName {
+    fn borrow(&self) -> &str {
+        &self.0
+    }
+}
+
+impl From<&str> for ControlName {
+    fn from(s: &str) -> ControlName {
+        ControlName(s.to_string())
     }
 }

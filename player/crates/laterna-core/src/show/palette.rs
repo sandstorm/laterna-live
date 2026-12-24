@@ -5,6 +5,7 @@
 //! the palette's colours (the beat, the sound) and how they are connected goes along. The scenes' own colours stay stored
 //! as they are.
 
+use crate::show::ids::ControlName;
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Deserializer, Serialize};
@@ -35,7 +36,7 @@ pub enum KeepsColors {
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 struct KeptColor {
     /// the control it comes from (random colours are drawn by its name: the same ones as there)
-    name: String,
+    name: ControlName,
     color: Color,
     /// what moves it (one this version cannot read: none)
     #[serde(default, deserialize_with = "readable", skip_serializing_if = "Option::is_none")]
@@ -65,7 +66,7 @@ impl Palette {
     pub fn of(wheel: &ColorWheel, animations: &Animations, harmony: Option<Harmony>, level: f64) -> Option<Palette> {
         let mut colors = BTreeMap::new();
         for (name, role, color) in wheel.colors() {
-            colors.entry(role).or_insert(KeptColor { name: name.to_string(), color, animation: animations.get(name).copied() });
+            colors.entry(role).or_insert(KeptColor { name: name.clone(), color, animation: animations.get(name).copied() });
         }
         colors.contains_key(&ColorRole::Main).then_some(Palette { colors, harmony, level })
     }
@@ -88,7 +89,7 @@ impl Palette {
     }
 
     /// The colours that move, now: `value(animation, name, level)` is what an animation makes of the colour `name`.
-    pub fn moving(&self, value: impl Fn(&Animation, &str, f64) -> ParamValue) -> Moving {
+    pub fn moving(&self, value: impl Fn(&Animation, &ControlName, f64) -> ParamValue) -> Moving {
         let now = |(role, kept): (&ColorRole, &KeptColor)| Some((*role, value(kept.animation.as_ref()?, &kept.name, self.level).as_color()?));
         self.colors.iter().filter_map(now).collect()
     }
@@ -100,8 +101,8 @@ impl Palette {
 
     /// The colours of the scene `wheel` in this palette, every one of them. `moving`: the palette's own that move, as they
     /// are now.
-    pub fn applied(&self, wheel: &ColorWheel, moving: &Moving) -> Vec<(String, ParamValue)> {
-        wheel.colors().map(|(name, role, own)| (name.to_string(), ParamValue::Color(self.shade(role, own, moving)))).collect()
+    pub fn applied(&self, wheel: &ColorWheel, moving: &Moving) -> Vec<(ControlName, ParamValue)> {
+        wheel.colors().map(|(name, role, own)| (name.clone(), ParamValue::Color(self.shade(role, own, moving)))).collect()
     }
 
     /// The colour `own` of a scene, for `role`, in this palette (its opacity stays).
@@ -134,7 +135,7 @@ impl Palette {
     }
 
     /// With the colour `name` of the scene `wheel` set to `color` (connected: the main one turns so that it gets that hue).
-    pub fn with_color(mut self, wheel: &ColorWheel, name: &str, color: Color) -> Palette {
+    pub fn with_color(mut self, wheel: &ColorWheel, name: &ControlName, color: Color) -> Palette {
         let Some((role, _)) = wheel.color(name) else { return self };
         if let (Some(harmony), Some(main)) = (self.harmony, self.colors.get_mut(&ColorRole::Main)) {
             let (hue, strong, bright) = hsv(color);
@@ -143,15 +144,15 @@ impl Palette {
             }
         }
         let animation = self.colors.remove(&role).and_then(|kept| kept.animation);
-        self.colors.insert(role, KeptColor { name: name.to_string(), color, animation });
+        self.colors.insert(role, KeptColor { name: name.clone(), color, animation });
         self
     }
 
     /// With the colour `name` of the scene `wheel` moved by `animation` (None: fixed again).
-    pub fn with_animation(mut self, wheel: &ColorWheel, name: &str, animation: Option<Animation>) -> Palette {
+    pub fn with_animation(mut self, wheel: &ColorWheel, name: &ControlName, animation: Option<Animation>) -> Palette {
         let Some((role, own)) = wheel.color(name) else { return self };
         let color = self.shade(role, own, &vec![]);
-        self.colors.entry(role).or_insert(KeptColor { name: name.to_string(), color, animation: None }).animation = animation;
+        self.colors.entry(role).or_insert(KeptColor { name: name.clone(), color, animation: None }).animation = animation;
         self
     }
 }
@@ -171,7 +172,7 @@ mod tests {
         ColorWheel::of(&colors.iter().map(param).collect::<Vec<_>>())
     }
 
-    fn near(colors: &[(String, ParamValue)], want: &[Color]) -> bool {
+    fn near(colors: &[(ControlName, ParamValue)], want: &[Color]) -> bool {
         colors.len() == want.len() && colors.iter().zip(want).all(|((_, a), b)| (0..4).all(|k| (a.as_color().unwrap()[k] - b[k]).abs() < 1e-9))
     }
 
@@ -192,10 +193,10 @@ mod tests {
     #[test]
     fn what_moves_and_connects_goes_along() {
         let from = wheel(&[("colA", RED), ("colB", [0.0, 1.0, 0.0, 1.0])]);
-        let moves = Animations::from([("colA".to_string(), between(RED, NAVY))]);
+        let moves = Animations::from([("colA".into(), between(RED, NAVY))]);
         let palette = Palette::of(&from, &moves, Some(Harmony::Monochrome), 0.5).unwrap();
         let moving = palette.moving(|_, name, level| {
-            assert_eq!((name, level), ("colA", 0.5));
+            assert_eq!((name.as_str(), level), ("colA", 0.5));
             ParamValue::Color([0.0, 0.0, 0.5, 1.0])
         });
         let other = wheel(&[("colA", [0.4, 0.4, 0.0, 1.0]), ("colB", [0.6, 0.6, 0.0, 1.0])]);
@@ -208,21 +209,21 @@ mod tests {
         let dim = wheel(&[("colA", [0.1, 0.0, 0.0, 1.0]), ("colC", [0.0, 0.0, 0.0, 1.0])]);
         let palette = Palette::of(&from, &Animations::new(), None, 1.0).unwrap();
         let (blue, green) = ([0.0, 0.0, 0.5, 1.0], [0.0, 0.5, 0.0, 1.0]);
-        let changed = palette.clone().with_color(&dim, "colA", blue).with_color(&dim, "colC", green);
+        let changed = palette.clone().with_color(&dim, &"colA".into(), blue).with_color(&dim, &"colC".into(), green);
         assert!(near(&changed.applied(&dim, &vec![]), &[blue, green]), "as they were set, however dark the scene's own are");
         assert!(near(&changed.applied(&from, &vec![]), &[blue]), "in the first scene too");
         // connected: the accent turned, the main one goes along
-        let turned = palette.clone().with_harmony(Some(Harmony::Monochrome)).with_color(&dim, "colC", green);
+        let turned = palette.clone().with_harmony(Some(Harmony::Monochrome)).with_color(&dim, &"colC".into(), green);
         assert!(near(&turned.applied(&from, &vec![]), &[[0.0, 1.0, 0.0, 1.0]]));
         // moved, then fixed again: as it was
-        let moved = palette.clone().with_animation(&dim, "colA", Some(between(RED, NAVY)));
+        let moved = palette.clone().with_animation(&dim, &"colA".into(), Some(between(RED, NAVY)));
         assert_eq!(moved.animation(ColorRole::Main), Some(between(RED, NAVY)));
-        assert_eq!(moved.with_animation(&dim, "colA", None), palette);
+        assert_eq!(moved.with_animation(&dim, &"colA".into(), None), palette);
     }
 
     #[test]
     fn kept_as_json() {
-        let moves = Animations::from([("colA".to_string(), between(RED, NAVY))]);
+        let moves = Animations::from([("colA".into(), between(RED, NAVY))]);
         let palette = Palette::of(&wheel(&[("colA", RED), ("colBg", NAVY)]), &moves, Some(Harmony::Triad), 1.0).unwrap();
         let json = serde_json::to_value(&palette).unwrap();
         assert_eq!((&json["harmony"], &json["colors"]["background"]["name"]), (&serde_json::json!("triad"), &serde_json::json!("colBg")));

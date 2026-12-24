@@ -1,5 +1,6 @@
 //! The music player: its playlist with what is known of each file, what plays, how it plays.
 
+use laterna_core::show::show_seconds::ShowSeconds;
 use laterna_core::show::ids::SceneId;
 use laterna_core::api::music_view::MusicTransport;
 use laterna_core::api::snapshot::Snapshot;
@@ -32,7 +33,7 @@ pub struct MusicPart {
     pub held_by: Option<SceneId>,
     /// the show clock's second at which the current song's file began
     #[serde(skip)]
-    origin: Option<f64>,
+    origin: Option<ShowSeconds>,
 }
 
 #[derive(Clone, Copy, Serialize, TS)]
@@ -64,7 +65,7 @@ impl MusicPart {
     /// What it is compared by: that a song plays on is no change.
     pub(super) fn without_time(&self) -> impl Serialize {
         let position = if self.origin.is_some() { 0.0 } else { self.position };
-        (MusicPart { position, ..self.clone() }, self.origin)
+        (MusicPart { position, ..self.clone() }, self.origin.map(ShowSeconds::as_f64))
     }
 }
 

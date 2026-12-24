@@ -10,6 +10,7 @@ use std::time::{Duration, Instant};
 
 use laterna_algo_frametime::FrameTime;
 use laterna_base_gl::{OffscreenGlContext, RenderTarget, ShareGroup};
+use laterna_core::show::ids::ControlName;
 use laterna_core::show::color_wheel::{ColorWheel, Harmony};
 use laterna_core::show::palette::Palette;
 use laterna_core::show::state::FrameRateCap;
@@ -57,7 +58,7 @@ pub(super) struct Renderer {
     pub(super) cap: FrameRateCap,
     /// the tick it rendered last (a capped one does not render every tick)
     pub(super) rendered: Option<FrameTime>,
-    pub(super) vars: Vec<(String, ParamValue)>,
+    pub(super) vars: Vec<(ControlName, ParamValue)>,
     pub(super) animations: Animations,
     pub(super) beat: Option<Arc<Beat>>,
     /// its colours as they are set, and how they are connected
@@ -285,7 +286,7 @@ impl Renderer {
         let (source, vars, fbo) = (self.source.as_mut().expect("loaded"), &mut self.vars, self.work.fbo);
         catch(|| {
             for (name, value) in vars.drain(..) {
-                source.set_param(&name, &value);
+                source.set_param(name.as_str(), &value);
             }
             source.frame(time, fbo);
         })
@@ -295,14 +296,14 @@ impl Renderer {
     /// source hears the sound at both (the gain does not move the values that follow the beat: it calibrates what the
     /// scene makes of the sound itself).
     fn take_audio_level(&mut self) {
-        let last = |vars: &[(String, ParamValue)], wanted: &str| vars.iter().rev().find(|(name, _)| name == wanted).map(|(_, value)| value.as_f64().unwrap_or(1.0));
+        let last = |vars: &[(ControlName, ParamValue)], wanted: &str| vars.iter().rev().find(|(name, _)| *name == *wanted).map(|(_, value)| value.as_f64().unwrap_or(1.0));
         let (level, gain) = (last(&self.vars, AUDIO), last(&self.vars, AUDIO_GAIN));
         if level.is_none() && gain.is_none() {
             return;
         }
         self.level = level.unwrap_or(self.level);
         self.gain = gain.unwrap_or(self.gain);
-        self.vars.retain(|(name, _)| name != AUDIO && name != AUDIO_GAIN);
+        self.vars.retain(|(name, _)| *name != AUDIO && *name != AUDIO_GAIN);
         self.source.as_mut().expect("loaded").set_audio_level((self.level * self.gain) as f32);
     }
 
@@ -318,13 +319,13 @@ impl Renderer {
         if self.heard.is_some() {
             return self.heard;
         }
-        let ahead = smoothed_ahead(self.ahead, beat.time() - self.tick.seconds());
+        let ahead = smoothed_ahead(self.ahead, beat.time() - self.tick.seconds().as_f64());
         self.ahead = Some(ahead);
-        Some(beat.at(self.tick.seconds(), self.tick.seconds() + ahead))
+        Some(beat.at(self.tick.seconds(), self.tick.seconds().as_f64() + ahead))
     }
 
     /// The values that follow the beat or the sound, `now`.
-    fn animation_values(&self, now: &Now) -> Vec<(String, ParamValue)> {
+    fn animation_values(&self, now: &Now) -> Vec<(ControlName, ParamValue)> {
         self.animations.iter().map(|(name, animation)| (name.clone(), animation_value(animation, name, now, self.level))).collect()
     }
 

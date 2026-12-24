@@ -9,6 +9,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use laterna_base_media::audio::{Speaker, Speakers};
+use laterna_core::show::show_seconds::ShowSeconds;
 use laterna_core::show::ids::SceneId;
 use laterna_core::api::song_view::{SongFacts, SongOwner};
 use laterna_core::show::state::{Music, SoundOutput, SoundOutputs, SoundRole};
@@ -147,7 +148,7 @@ impl Player {
     }
 
     /// The show clock is at `show_now` seconds.
-    fn step(&mut self, show_now: f64, now: Instant) {
+    fn step(&mut self, show_now: ShowSeconds, now: Instant) {
         let state = self.show.state.shared();
         let (outputs, music) = (state.sound(), state.music());
         let timelines = self.show.playing.timelines.all();
@@ -234,7 +235,7 @@ fn add(block: &mut [f32], sound: &[f32]) {
 }
 
 /// The show's next block on `open`: the playing timelines, the music player, the test sound, the delay test's clicks.
-fn pa_block(show: &SoundParts, timelines: &BTreeMap<SceneId, LiveTimeline>, outputs: &SoundOutputs, music: &Music, (test, clicks): (&mut Option<TestSound>, &Clicks), open: &mut Open, show_now: f64) -> Vec<f32> {
+fn pa_block(show: &SoundParts, timelines: &BTreeMap<SceneId, LiveTimeline>, outputs: &SoundOutputs, music: &Music, (test, clicks): (&mut Option<TestSound>, &Clicks), open: &mut Open, show_now: ShowSeconds) -> Vec<f32> {
     // (what is for the show clock's `heard_at` is heard `delay` after it: so a click and its flash, planned for the same frame, meet
     // on the wall once the delay is right)
     let heard_at = show_now + open.speaker.ahead() - outputs.delay / 1000.0;
@@ -248,7 +249,7 @@ fn pa_block(show: &SoundParts, timelines: &BTreeMap<SceneId, LiveTimeline>, outp
 
 /// The monitor's next block on `open`: the timeline it follows while that plays, else its scrub. `now`: the show clock's seconds and
 /// the sound's.
-fn monitor_block(show: &SoundParts, monitor: &mut Monitor, timelines: &BTreeMap<SceneId, LiveTimeline>, outputs: &SoundOutputs, open: &mut Open, now: (f64, f64), queued: f64) -> Vec<f32> {
+fn monitor_block(show: &SoundParts, monitor: &mut Monitor, timelines: &BTreeMap<SceneId, LiveTimeline>, outputs: &SoundOutputs, open: &mut Open, now: (ShowSeconds, f64), queued: f64) -> Vec<f32> {
     let to: Vec<&SoundOutput> = outputs.of_role(SoundRole::Monitor).collect();
     let followed = monitor.timeline(timelines);
     let playing = followed.as_ref().is_some_and(|(_, live)| live.transport.playing());
@@ -279,7 +280,7 @@ fn tape_song(show: &SoundParts, scene: &SceneId, song: &Song, to: &[&SoundOutput
 
 /// The songs of `timelines` heard in the next block, which begins when the show clock is at `heard_at`; `gains` says where a song with
 /// so many channels goes.
-fn wanted<'a>(show: &SoundParts, timelines: impl Iterator<Item = (&'a SceneId, &'a LiveTimeline)>, gains: impl Fn(&Song, usize) -> Gains, open: &Open, heard_at: f64) -> Vec<Wanted> {
+fn wanted<'a>(show: &SoundParts, timelines: impl Iterator<Item = (&'a SceneId, &'a LiveTimeline)>, gains: impl Fn(&Song, usize) -> Gains, open: &Open, heard_at: ShowSeconds) -> Vec<Wanted> {
     let block = open.pa.block();
     let song = |(scene, live): (&SceneId, &LiveTimeline)| {
         let Transport::Playing { start, from, .. } = live.transport else { return None };
@@ -297,7 +298,7 @@ fn wanted<'a>(show: &SoundParts, timelines: impl Iterator<Item = (&'a SceneId, &
 }
 
 /// The music player's songs heard in the next block: one, or two that cross.
-fn wanted_music(show: &SoundParts, music: &Music, outputs: &SoundOutputs, open: &Open, heard_at: f64) -> Vec<Wanted> {
+fn wanted_music(show: &SoundParts, music: &Music, outputs: &SoundOutputs, open: &Open, heard_at: ShowSeconds) -> Vec<Wanted> {
     let block = open.pa.block();
     let to: Vec<&SoundOutput> = music.outputs(outputs).into_iter().filter_map(|id| outputs.find(id)).collect();
     let wanted = |run: &MusicRun| {
@@ -340,7 +341,7 @@ fn paired_gains(song_channels: usize, outputs: &[&SoundOutput], open: &Open) -> 
 }
 
 /// The test sound's next block (never on a monitor).
-fn test_block(test: &mut TestSound, outputs: &SoundOutputs, open: &Open, heard_at: f64) -> Wanted {
+fn test_block(test: &mut TestSound, outputs: &SoundOutputs, open: &Open, heard_at: ShowSeconds) -> Wanted {
     let origin = test.began(heard_at);
     let run = SongRun { owner: None, song: test.output.0, file: "test sound".into(), origin };
     let to = outputs.find_pa(test.output).map(|output| output_gains(&[output], open)).unwrap_or_else(|| output_gains(&[], open));

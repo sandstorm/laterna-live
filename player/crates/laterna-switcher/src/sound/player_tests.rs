@@ -158,7 +158,7 @@ impl Stage {
             self.state.lock().heard += 0.005 * RATE * (1.0 + self.off);
             self.phones.lock().heard += 0.005 * RATE;
             let now = self.epoch + Duration::from_secs_f64(self.now);
-            self.player.step(self.now, now);
+            self.player.step(ShowSeconds(self.now), now);
         }
     }
 
@@ -215,7 +215,7 @@ fn clicked(sound: &[f32], least: f32) -> Vec<usize> {
 fn stays_with_the_show_clock() {
     let mut stage = Stage::new(3, 0.0002, &[1, 2, 3]);
     // (played from 9.5 s on, half a second before the song)
-    stage.song(clicks(300, 3), Transport::play(9.5, 0.0, 0.0));
+    stage.song(clicks(300, 3), Transport::play(9.5, ShowSeconds(0.0), 0.0));
     stage.go_on(290.0);
     let heard = clicked(&stage.channel(0), 0.3);
     assert!(heard.len() >= 288, "{} clicks", heard.len());
@@ -229,7 +229,7 @@ fn stays_with_the_show_clock() {
 #[test]
 fn three_channels_on_three_outputs() {
     let mut stage = Stage::new(8, 0.0, &[3, 4, 8]);
-    stage.song(clicks(5, 3), Transport::play(10.0, 0.0, 0.1));
+    stage.song(clicks(5, 3), Transport::play(10.0, ShowSeconds(0.0), 0.1));
     stage.go_on(3.0);
     // (a click between two of the device's samples is a little lower)
     for (channel, expected) in [(0, 0.0), (1, 0.0), (2, 1.0), (3, 0.5), (6, 0.0), (7, 0.25)] {
@@ -246,7 +246,7 @@ fn three_channels_on_three_outputs() {
 fn a_device_with_too_few_channels() {
     let mut stage = Stage::new(2, 0.0, &[1, 2, 3]);
     let third = SoundFile::new(RATE, 3, (0..48000 * 3).flat_map(|_| [0.0, 0.0, 1.0]).collect());
-    stage.song(third, Transport::play(10.0, 0.0, 0.1));
+    stage.song(third, Transport::play(10.0, ShowSeconds(0.0), 0.1));
     stage.go_on(2.0);
     assert!(stage.state.lock().written.iter().all(|sample| *sample == 0.0), "not mixed into another channel");
     assert_eq!(stage.show.sound.view().warnings, ["\"out 3\" is silent: Fireface has 2 channels, not 3"]);
@@ -258,7 +258,7 @@ fn stop_and_an_unplugged_device() {
     stage.song(SoundFile::new(RATE, 1, vec![0.5; 48000 * 60]), Transport::Stopped(12.0));
     stage.go_on(0.5);
     assert!(stage.channel(0).iter().all(|sample| *sample == 0.0), "it stands: silence");
-    stage.transport(Transport::play(12.0, stage.now, 0.0));
+    stage.transport(Transport::play(12.0, ShowSeconds(stage.now), 0.0));
     stage.go_on(1.0);
     let sound = |stage: &Stage, channel: usize| *stage.channel(channel).last().unwrap();
     assert!((sound(&stage, 0) - 0.5).abs() < 0.01 && (sound(&stage, 1) - 0.5).abs() < 0.01, "one channel: on the first two outputs");
@@ -285,10 +285,10 @@ fn stop_and_an_unplugged_device() {
 #[test]
 fn songs_fade_out() {
     let mut stage = Stage::new(1, 0.0, &[1]);
-    stage.song(SoundFile::new(RATE, 1, vec![0.5; 48000 * 60]), Transport::play(12.0, 0.0, 0.0));
+    stage.song(SoundFile::new(RATE, 1, vec![0.5; 48000 * 60]), Transport::play(12.0, ShowSeconds(0.0), 0.0));
     stage.go_on(1.0);
     let from = stage.channel(0).len();
-    stage.transport(Transport::play(12.0, 0.0, 0.0).fade_out(stage.now));
+    stage.transport(Transport::play(12.0, ShowSeconds(0.0), 0.0).fade_out(ShowSeconds(stage.now)));
     stage.go_on(FADE_OUT + 0.2);
     let heard = &stage.channel(0)[from..];
     assert!((heard[0] - 0.5).abs() < 0.02 && *heard.last().unwrap() == 0.0);
@@ -309,9 +309,9 @@ fn crossing(stage: &Stage) -> MusicNow {
         stage.show.songs.change(&key, &was, |song| (song.state, song.sound) = (SongFileState::Ready(facts), Some(Arc::new(SoundFile::new(RATE, 1, vec![0.5; 48000 * 60])))));
     }
     stage.show.state.change_music(|music| music.with_files(files.map(String::from)).with_volume(1.0).with_match_loudness(false));
-    let run = |song: u32, origin: f64| MusicRun { song: MusicSongId(song), file: files[song as usize - 1].into(), origin, from: 0.0, seconds: 60.0, fades_in: false, leaves: None };
-    let first = MusicRun { leaves: Some(Leaves::Crossfade(1.0 + CROSSFADE)), ..run(1, 0.0) };
-    MusicNow { runs: vec![first, MusicRun { fades_in: true, ..run(2, 1.0) }], soon: vec![] }
+    let run = |song: u32, origin: ShowSeconds| MusicRun { song: MusicSongId(song), file: files[song as usize - 1].into(), origin, from: 0.0, seconds: 60.0, fades_in: false, leaves: None };
+    let first = MusicRun { leaves: Some(Leaves::Crossfade(ShowSeconds(1.0 + CROSSFADE))), ..run(1, ShowSeconds(0.0)) };
+    MusicNow { runs: vec![first, MusicRun { fades_in: true, ..run(2, ShowSeconds(1.0)) }], soon: vec![] }
 }
 
 #[test]
@@ -385,7 +385,7 @@ fn one_device_for_all() {
         sound.outputs[1].device = "USB".into();
         state.clone().with_sound(sound)
     });
-    stage.song(clicks(5, 2), Transport::play(10.0, 0.0, 0.0));
+    stage.song(clicks(5, 2), Transport::play(10.0, ShowSeconds(0.0), 0.0));
     stage.go_on(0.5);
     assert!(stage.show.sound.view().warnings[0].starts_with("\"out 2\" is silent: all sound goes to one device"));
 }
@@ -424,7 +424,7 @@ fn the_scrub_on_the_monitors_only() {
 fn the_show_never_on_the_monitors() {
     let mut stage = Stage::new(4, 0.0, &[1, 2, 3, 4]);
     stage.monitors(&[3, 4], "Fireface");
-    stage.song(two_tones(), Transport::play(11.0, 0.0, 0.0));
+    stage.song(two_tones(), Transport::play(11.0, ShowSeconds(0.0), 0.0));
     stage.go_on(0.5);
     assert!(stage.loudest(0, 0, false) > 0.3 && stage.loudest(1, 0, false) > 0.3);
     assert_eq!(stage.loudest(2, 0, false) + stage.loudest(3, 0, false), 0.0, "not open in an editor: not on the monitors");
@@ -480,7 +480,7 @@ fn delay_test_clicks_heard_delay_after_their_frame() {
             state.clone().with_sound(sound)
         });
         stage.go_on(0.2);
-        stage.show.sound.clicks(&[1.0, 2.0]);
+        stage.show.sound.clicks(&[ShowSeconds(1.0), ShowSeconds(2.0)]);
         stage.go_on(1.0);
         assert!(stage.show.sound.view().open.is_some(), "opened for them");
         stage.go_on(2.0);

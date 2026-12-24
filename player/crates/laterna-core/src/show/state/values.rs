@@ -1,6 +1,7 @@
 //! The scenes' control values (`ParamValue`) and what moves them (`Animation`), by control name. Whether a value fits
 //! its control is checked where the controls are known (`ParamValue::fits`).
 
+use crate::show::ids::ControlName;
 use std::collections::BTreeMap;
 
 use laterna_source::ParamValue;
@@ -8,10 +9,10 @@ use laterna_source::ParamValue;
 use super::animation::Animation;
 
 /// Control values by name.
-pub type Values = BTreeMap<String, ParamValue>;
+pub type Values = BTreeMap<ControlName, ParamValue>;
 
 /// What moves values, by name.
-pub type Animations = BTreeMap<String, Animation>;
+pub type Animations = BTreeMap<ControlName, Animation>;
 
 /// Preset slots per scene.
 pub const PRESETS: usize = 14;

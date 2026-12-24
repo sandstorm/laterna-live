@@ -6,6 +6,7 @@ use std::time::{Duration, Instant};
 
 use laterna_algo_frametime::Cost;
 use laterna_base_gl::GLuint;
+use laterna_core::show::ids::ControlName;
 use laterna_core::show::color_wheel::Harmony;
 use laterna_core::show::palette::Palette;
 use laterna_core::show::state::{Animation, FrameRateCap};
@@ -25,7 +26,7 @@ pub enum Status {
 }
 
 /// name -> what it follows
-pub type Animations = Arc<Vec<(String, Animation)>>;
+pub type Animations = Arc<Vec<(ControlName, Animation)>>;
 
 /// Every scene's first control: how strongly the beat and the sound move it, both the values that follow them and what
 /// the scene hears itself (0..2, 1: as it is).
@@ -68,7 +69,7 @@ pub(super) struct SourceState {
     /// "unsupported: ..." from the load report
     pub(super) load_note: Option<String>,
     /// parameter values to set (`onAir`, the scene's controls), before the next frame
-    pub(super) vars: Vec<(String, ParamValue)>,
+    pub(super) vars: Vec<(ControlName, ParamValue)>,
     /// the values that follow the beat or the sound, worked out at each frame
     pub(super) animations: Animations,
     pub(super) beat: Option<Arc<Beat>>,

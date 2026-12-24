@@ -40,7 +40,7 @@ fn key_plays_its_out_animation() {
         std::thread::sleep(Duration::from_millis(20));
     }
     assert_eq!(src.out_seconds(), None, "no out animation: a fade");
-    src.set_var("outSeconds", 0.2);
+    src.set_var(&"outSeconds".into(), 0.2);
     let mut t = 0;
     while src.out_seconds().is_none() && t < 200 {
         src.tick(crate::clock::Tick::frame(t + 1, crate::clock::FrameRate::per_second(50)), Default::default());

@@ -2,6 +2,7 @@
 //! image) for the one frame of the show clock it is for; a click on the PA is planned for the same frame (`sound/click.rs`).
 
 use laterna_base_gl::{self as gl, Gl, Picture, RenderTarget};
+use laterna_core::show::show_seconds::ShowSeconds;
 use laterna_core::show::route::{Route, Sink};
 
 use crate::clock::FrameRate;
@@ -9,8 +10,8 @@ use crate::clock::FrameRate;
 /// The flashes waiting for their frame on this thread's outputs, and the white picture they show.
 #[derive(Default)]
 pub struct Flash {
-    /// an output, and the show clock's seconds of the frame it is white in
-    waiting: Vec<(Sink, f64)>,
+    /// an output, and the moment of the frame it is white in
+    waiting: Vec<(Sink, ShowSeconds)>,
     /// the outputs white in this frame
     now: Vec<Sink>,
     white: Option<White>,
@@ -22,8 +23,8 @@ struct White {
 }
 
 impl Flash {
-    /// `sink` is white in the frames at `times` (the show clock's seconds); `size`: the pictures' here.
-    pub fn add(&mut self, g: &Gl, sink: Sink, times: Vec<f64>, size: (i32, i32)) -> Result<(), String> {
+    /// `sink` is white in the frames at `times`; `size`: the pictures' here.
+    pub fn add(&mut self, g: &Gl, sink: Sink, times: Vec<ShowSeconds>, size: (i32, i32)) -> Result<(), String> {
         self.waiting.extend(times.into_iter().map(|at| (sink.clone(), at)));
         if self.white.as_ref().is_some_and(|white| white.size != size) {
             self.clear(g);
@@ -42,9 +43,9 @@ impl Flash {
         Ok(())
     }
 
-    /// The frame at `time` (the show clock's seconds) begins: the outputs whose flash is in it are white. Past ones are forgotten;
+    /// The frame at `time` begins: the outputs whose flash is in it are white. Past ones are forgotten;
     /// once none waits, the white picture goes.
-    pub fn frame(&mut self, g: &Gl, time: f64, rate: FrameRate) {
+    pub fn frame(&mut self, g: &Gl, time: ShowSeconds, rate: FrameRate) {
         if self.waiting.is_empty() && self.now.is_empty() {
             return;
         }
@@ -72,7 +73,7 @@ impl Flash {
 }
 
 /// A flash for `at` is in the frame at `time`: the one nearest to it (`half`: half a frame's seconds).
-fn is_frame_of(time: f64, at: f64, half: f64) -> bool {
+fn is_frame_of(time: ShowSeconds, at: ShowSeconds, half: f64) -> bool {
     (time - at).abs() < half
 }
 
@@ -87,8 +88,8 @@ mod tests {
         for rate in [FrameRate::per_second(50), FrameRate::new(60000, 1001), FrameRate::per_second(25)] {
             let half = rate.period().as_secs_f64() / 2.0;
             for planned in [10, 123_456, 9_999_999] {
-                let at = FrameTime::new(planned, rate).seconds();
-                let white: Vec<i64> = (planned - 3..planned + 3).filter(|n| is_frame_of(FrameTime::new(*n, rate).seconds(), at, half)).collect();
+                let at = ShowSeconds(FrameTime::new(planned, rate).seconds());
+                let white: Vec<i64> = (planned - 3..planned + 3).filter(|n| is_frame_of(ShowSeconds(FrameTime::new(*n, rate).seconds()), at, half)).collect();
                 assert_eq!(white, [planned], "{rate}");
             }
         }

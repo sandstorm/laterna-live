@@ -3,6 +3,7 @@
 use std::sync::Arc;
 use std::time::Instant;
 
+use laterna_core::show::ids::ControlName;
 use laterna_core::api::command::MeCommand;
 use laterna_core::show::ids::SceneId;
 use laterna_core::show::settings::{EditorReload, TransitionRate};
@@ -39,7 +40,7 @@ impl Me {
 
     /// A value edited in the editor, in the copies of `scene` on this ME: preview, the fresh copies waiting for a
     /// take, keys off air; PGM and keys on air only with `EditorReload::AlsoProgram`.
-    pub(super) fn edit_value(&mut self, scene: &SceneId, param: &str, value: laterna_source::ParamValue, reload: EditorReload) {
+    pub(super) fn edit_value(&mut self, scene: &SceneId, param: &ControlName, value: laterna_source::ParamValue, reload: EditorReload) {
         let on_air = reload == EditorReload::AlsoProgram;
         let mut targets: Vec<&Arc<SourceThread>> = vec![];
         targets.extend(self.program.pvw.iter().chain(self.program.restart_copy.src.iter()));

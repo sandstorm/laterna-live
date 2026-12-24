@@ -40,7 +40,7 @@ fn controls_values_presets() {
         unreachable!()
     };
     let a = show.sources.source(SourceRequest { target: TrackTarget { me: "A".into(), dsk: None }, scene: &e, size: (8, 8), scale: Default::default(), fresh: false, held: false, own: false }, gl.share_group()).unwrap();
-    controls.set_param(&"video/02-glow".into(), "level", ParamValue::Float(1.0));
+    controls.set_param(&"video/02-glow".into(), &"level".into(), ParamValue::Float(1.0));
     assert_eq!(red(&a), 255, "live on the running copy");
     let b = show.sources.source(SourceRequest { target: TrackTarget { me: "A".into(), dsk: None }, scene: &e, size: (8, 8), scale: Default::default(), fresh: true, held: false, own: false }, gl.share_group()).unwrap();
     assert_eq!(red(&b), 255, "a new copy starts with it");
@@ -57,8 +57,8 @@ fn controls_values_presets() {
     // a value that follows the beat: on a running copy and a new one, kept by presets, fixed again with null
     let animation = |v: Value| serde_json::from_value::<Animation>(v).unwrap();
     let up = animation(json!({"mode": "audio", "band": "all", "from": 0.5, "to": 1.0}));
-    controls.set_animation(&"video/02-glow".into(), "level", Some(up));
-    controls.set_animation(&"video/02-glow".into(), "tint", Some(up));
+    controls.set_animation(&"video/02-glow".into(), &"level".into(), Some(up));
+    controls.set_animation(&"video/02-glow".into(), &"tint".into(), Some(up));
     assert!(show.state.animations(&"video/02-glow".into()).get("tint").is_none(), "a colour does not follow numbers");
     let c = show.sources.source(SourceRequest { target: TrackTarget { me: "A".into(), dsk: None }, scene: &e, size: (8, 8), scale: Default::default(), fresh: true, held: false, own: false }, gl.share_group()).unwrap();
     assert!((127..=128).contains(&red(&c)), "silence: where it starts");
@@ -73,16 +73,16 @@ fn controls_values_presets() {
     show.state.set_arrangement(laterna_core::show::state::Arrangement::parse(&json!({"order": [], "buttons": {}})).unwrap());
     assert_eq!(show.state.to_json()["beat"]["attack"], json!(0.5));
     assert_eq!(show.state.animations(&"video/02-glow".into())["level"], up, "an arrangement from the page keeps it");
-    controls.set_animation(&"video/02-glow".into(), "level", None);
+    controls.set_animation(&"video/02-glow".into(), &"level".into(), None);
     assert!(show.state.animations(&"video/02-glow".into()).is_empty());
     // the button over the fader: fixed, beat, sound, fixed; each as it was last
     let next = |n: &str| {
-        controls.cycle_animation(&"video/02-glow".into(), n);
+        controls.cycle_animation(&"video/02-glow".into(), &n.into());
         show.state.animations(&"video/02-glow".into()).get(n).copied()
     };
     assert_eq!(serde_json::to_value(next("level").unwrap()).unwrap()["curve"], "sine", "never followed the beat: a first choice");
     let beat = animation(json!({"mode": "beat", "curve": "up", "beats": 2, "from": 0.2, "to": 0.4}));
-    controls.set_animation(&"video/02-glow".into(), "level", Some(beat));
+    controls.set_animation(&"video/02-glow".into(), &"level".into(), Some(beat));
     assert_eq!(next("level"), Some(up), "the sound as it was set");
     assert_eq!(next("level"), None);
     assert_eq!(next("level"), Some(beat));
@@ -94,11 +94,11 @@ fn controls_values_presets() {
     assert_eq!(next("tint"), None);
     // a colour's fader: blue is two thirds around, the top is white, the bottom black
     assert!((controls.hues(&"video/02-glow".into(), None)["tint"] - (0.1 + 0.8 * 2.0 / 3.0)).abs() < 1e-9);
-    controls.set_hue(&"video/02-glow".into(), "tint", 1.0);
+    controls.set_hue(&"video/02-glow".into(), &"tint".into(), 1.0);
     assert_eq!(show.state.values(&"video/02-glow".into())["tint"], ParamValue::Color([1.0, 1.0, 1.0, 0.5]));
-    controls.set_hue(&"video/02-glow".into(), "tint", 0.0);
+    controls.set_hue(&"video/02-glow".into(), &"tint".into(), 0.0);
     assert_eq!(show.state.values(&"video/02-glow".into())["tint"], ParamValue::Color([0.0, 0.0, 0.0, 0.5]));
-    controls.set_hue(&"video/02-glow".into(), "tint", 0.97);
+    controls.set_hue(&"video/02-glow".into(), &"tint".into(), 0.97);
     assert_eq!(controls.hues(&"video/02-glow".into(), None)["tint"], 0.97, "where it was put");
 
     controls.randomize(&"video/02-glow".into());
@@ -108,20 +108,20 @@ fn controls_values_presets() {
     assert_eq!(v["tint"].as_color().unwrap()[3], 0.5, "alpha kept");
     assert_eq!(v["on"], ParamValue::Bool(true), "bools stay");
     // a pinned value stays as it is
-    controls.pin(&"video/02-glow".into(), "tint", true);
+    controls.pin(&"video/02-glow".into(), &"tint".into(), true);
     let tint = v["tint"].clone();
     for _ in 0..5 {
         controls.randomize(&"video/02-glow".into());
         assert_eq!(show.state.values(&"video/02-glow".into())["tint"], tint, "pinned");
     }
-    controls.pin(&"video/02-glow".into(), "tint", false);
+    controls.pin(&"video/02-glow".into(), &"tint".into(), false);
     controls.randomize(&"video/02-glow".into());
     assert_ne!(show.state.values(&"video/02-glow".into())["tint"], tint, "not pinned any more");
 
     // kept in the state (the store writes it); a new arrangement keeps them
     show.state.set_arrangement(laterna_core::show::state::Arrangement::parse(&json!({"order": [], "buttons": {}})).unwrap());
-    controls.set_param(&"video/02-glow".into(), "level", ParamValue::Float(0.25));
-    controls.set_param(&"video/02-glow".into(), "level", ParamValue::Bool(true));
+    controls.set_param(&"video/02-glow".into(), &"level".into(), ParamValue::Float(0.25));
+    controls.set_param(&"video/02-glow".into(), &"level".into(), ParamValue::Bool(true));
     assert_eq!(store.saved().controls(&"video/02-glow".into()).values()["level"], ParamValue::Float(0.25), "a bool for a number: refused");
     assert!(store.saved().controls(&"video/02-glow".into()).filled_slots()[2]);
 }

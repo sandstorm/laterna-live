@@ -41,7 +41,7 @@ impl Dsk {
     /// The source plays its out animation: `onAir` 0.
     fn went_out(&mut self, played: bool) {
         if let Some(source) = self.src.as_ref().filter(|_| played) {
-            source.set_var("onAir", 0.0);
+            source.set_var(&"onAir".into(), 0.0);
             self.air_var = false;
         }
     }
@@ -99,7 +99,7 @@ impl Dsk {
         // `onAir` back to 1 (it was 0 after an out animation; a fresh copy has the scene's own value)
         if !self.air_var {
             if let Some(source) = self.src.as_ref() {
-                source.set_var("onAir", 1.0);
+                source.set_var(&"onAir".into(), 1.0);
             }
             self.air_var = true;
         }

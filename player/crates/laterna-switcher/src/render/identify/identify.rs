@@ -3,6 +3,7 @@
 use std::time::{Duration, Instant};
 
 use laterna_base_gl::{self as gl, GLuint, Gl, Picture, RenderTarget};
+use laterna_core::show::show_seconds::ShowSeconds;
 use laterna_core::api::command::IdentifyRequest;
 use laterna_core::show::route::{Route, Shown as Source, Sink};
 
@@ -111,7 +112,7 @@ impl Identify {
     }
 
     /// Draws this frame's (`time`: the show clock's). Leaves the scissor off and no framebuffer of its own bound (`back`).
-    pub fn draw(&mut self, g: &Gl, time: f64, rate: FrameRate, back: GLuint) {
+    pub fn draw(&mut self, g: &Gl, time: ShowSeconds, rate: FrameRate, back: GLuint) {
         if self.shown.is_empty() && self.grid.is_none() {
             return;
         }
@@ -119,7 +120,7 @@ impl Identify {
             return self.clear(g);
         }
         for shown in &self.shown {
-            shown.draw(g, time, rate);
+            shown.draw(g, time.as_f64(), rate);
         }
         unsafe {
             (g.Disable)(gl::SCISSOR_TEST);

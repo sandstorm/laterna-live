@@ -6,6 +6,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use laterna_base_media::audio::Speakers;
+use laterna_core::show::show_seconds::ShowSeconds;
 use laterna_core::show::ids::SceneId;
 use laterna_core::api::song_view::{SoundDevice, SoundView};
 use laterna_core::show::state::SoundOutputId;
@@ -18,7 +19,7 @@ pub struct SoundStatus {
     /// a test sound is to be heard on this output
     test: Mutex<Option<SoundOutputId>>,
     /// the delay test's clicks: the show clock's seconds of the frames they are for
-    clicks: Mutex<Vec<f64>>,
+    clicks: Mutex<Vec<ShowSeconds>>,
     monitor: Mutex<Monitored>,
 }
 
@@ -70,11 +71,11 @@ impl SoundStatus {
     }
 
     /// A click on all of the show's outputs for each of these frames (the show clock's seconds): the delay test.
-    pub fn clicks(&self, times: &[f64]) {
+    pub fn clicks(&self, times: &[ShowSeconds]) {
         self.clicks.lock().extend_from_slice(times);
     }
 
-    pub(super) fn take_clicks(&self) -> Vec<f64> {
+    pub(super) fn take_clicks(&self) -> Vec<ShowSeconds> {
         std::mem::take(&mut self.clicks.lock())
     }
 

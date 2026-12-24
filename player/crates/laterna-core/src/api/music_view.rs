@@ -2,6 +2,7 @@
 //! (`Music`), what is known of its files in the snapshot's songs.
 
 use crate::show::ids::SceneId;
+use crate::show::show_seconds::ShowSeconds;
 use crate::show::state::MusicSongId;
 
 #[derive(Clone, PartialEq, Debug, Default)]
@@ -22,6 +23,6 @@ pub enum MusicTransport {
     /// it plays as soon as the song is read
     Starting,
     /// `origin`: the show clock's second at which the song's file began (another one: it was moved, or another song plays)
-    Playing { origin: f64 },
-    FadingOut { origin: f64 },
+    Playing { origin: ShowSeconds },
+    FadingOut { origin: ShowSeconds },
 }

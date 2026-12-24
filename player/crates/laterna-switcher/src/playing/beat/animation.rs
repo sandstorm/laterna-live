@@ -1,5 +1,6 @@
 //! What an animated value (laterna-core's `Animation`) is at a moment of the beat (`Now`).
 
+use laterna_core::show::ids::ControlName;
 use laterna_core::show::state::{Animation, Curve, Each, Ends, Signal, PICKED_CURVES};
 use laterna_source::ParamValue;
 
@@ -7,7 +8,7 @@ use super::beat::Now;
 
 /// What a value moved by `animation` is `now`. `name`: the value's own; two that are random do not go together.
 /// `level`: how far it goes from its first end (1: as set, 0: not at all; more: sooner at the other end).
-pub fn animation_value(animation: &Animation, name: &str, now: &Now, level: f64) -> ParamValue {
+pub fn animation_value(animation: &Animation, name: &ControlName, now: &Now, level: f64) -> ParamValue {
     let along_ends = match animation.signal {
         Signal::Level(band) => Position::Along(now.levels[band] as f64),
         Signal::Hits { band, each } => on_hits(animation, name, now, band, each),
@@ -32,7 +33,7 @@ enum Position {
 }
 
 /// A step at each of the band's hits: to the other end, to a random number or colour; at once, or gliding (`soft`).
-fn on_hits(animation: &Animation, name: &str, now: &Now, band: usize, each: Each) -> Position {
+fn on_hits(animation: &Animation, name: &ControlName, now: &Now, band: usize, each: Each) -> Position {
     let (n, ago) = now.hits[band];
     let p = (ago / if animation.soft { now.release.max(0.4) } else { now.attack }).min(1.0);
     match each {
@@ -46,7 +47,7 @@ fn on_hits(animation: &Animation, name: &str, now: &Now, band: usize, each: Each
 }
 
 /// A random number or colour every `beats` beats; quickly there (the attack), or on the way all the time (`soft`).
-fn random_on_beat(animation: &Animation, curve: Curve, beats: f64, name: &str, now: &Now) -> Position {
+fn random_on_beat(animation: &Animation, curve: Curve, beats: f64, name: &ControlName, now: &Now) -> Position {
     // (no tempo yet: the first one)
     let b = now.beat.unwrap_or(0.0) / beats;
     let (n, secs) = (b.floor(), beats * 60.0 / now.bpm.max(1.0));
@@ -59,14 +60,14 @@ fn random_on_beat(animation: &Animation, curve: Curve, beats: f64, name: &str, n
 }
 
 /// `curve` once every `beats` beats (no tempo yet: 0).
-fn on_beat(curve: Curve, beats: f64, name: &str, now: &Now) -> f64 {
+fn on_beat(curve: Curve, beats: f64, name: &ControlName, now: &Now) -> f64 {
     let Some(beat) = now.beat else { return 0.0 };
     let n = (beat / beats).floor();
     along(curve, beat / beats - n, n as i64, beats * 60.0 / now.bpm.max(1.0), name, now)
 }
 
 /// On the way (`p`: 0..1) from one random colour to the `n`-th; as opaque as the first end (a number: the first end).
-fn any_color(animation: &Animation, name: &str, n: i64, p: f64, level: f64) -> ParamValue {
+fn any_color(animation: &Animation, name: &ControlName, n: i64, p: f64, level: f64) -> ParamValue {
     match animation.ends {
         Ends::Colors(own, _) => ParamValue::Color(between(own, between(random_color(name, n - 1, own[3]), random_color(name, n, own[3]), p), level.min(1.0))),
         Ends::Numbers(a, _) => ParamValue::Float(a),
@@ -78,15 +79,15 @@ fn between(a: [f64; 4], b: [f64; 4], k: f64) -> [f64; 4] {
 }
 
 /// On the way (`p`: 0..1) from one random number to the `n`-th.
-fn step(name: &str, n: i64, p: f64) -> f64 {
-    let (a, b) = (chance(name, n - 1), chance(name, n));
+fn step(name: &ControlName, n: i64, p: f64) -> f64 {
+    let (a, b) = (chance(name.as_str(), n - 1), chance(name.as_str(), n));
     a + (b - a) * p
 }
 
 /// The `n`-th random colour of `name`: strong, and clearly another hue than the one before.
-fn random_color(name: &str, n: i64, alpha: f64) -> [f64; 4] {
-    let hue = (chance(name, 0) + n as f64 * 0.381_966 + 0.16 * chance(name, n)).rem_euclid(1.0);
-    let pale = 0.25 * chance(name, n ^ 0x5555);
+fn random_color(name: &ControlName, n: i64, alpha: f64) -> [f64; 4] {
+    let hue = (chance(name.as_str(), 0) + n as f64 * 0.381_966 + 0.16 * chance(name.as_str(), n)).rem_euclid(1.0);
+    let pale = 0.25 * chance(name.as_str(), n ^ 0x5555);
     let part = |off: f64| {
         let h = ((hue + off).fract() * 6.0 - 3.0).abs() - 1.0;
         pale + (1.0 - pale) * h.clamp(0.0, 1.0)
@@ -95,7 +96,7 @@ fn random_color(name: &str, n: i64, alpha: f64) -> [f64; 4] {
 }
 
 /// `curve` at `p` (0..1) of its `n`-th time, which takes `secs`: 0..1.
-fn along(curve: Curve, p: f64, n: i64, secs: f64, name: &str, now: &Now) -> f64 {
+fn along(curve: Curve, p: f64, n: i64, secs: f64, name: &ControlName, now: &Now) -> f64 {
     match curve {
         Curve::Sine => 0.5 - 0.5 * (std::f64::consts::TAU * p).cos(),
         Curve::Triangle => 1.0 - (2.0 * p - 1.0).abs(),
@@ -108,7 +109,7 @@ fn along(curve: Curve, p: f64, n: i64, secs: f64, name: &str, now: &Now) -> f64 
         }
         Curve::Random | Curve::RandomColor => step(name, n, (p * secs / now.attack).min(1.0)),
         Curve::RandomCurve => {
-            let one = PICKED_CURVES[(chance(name, n) * PICKED_CURVES.len() as f64) as usize];
+            let one = PICKED_CURVES[(chance(name.as_str(), n) * PICKED_CURVES.len() as f64) as usize];
             along(one, p, n, secs, name, now)
         }
     }
@@ -130,7 +131,7 @@ mod tests {
     #[test]
     fn values_animation() {
         let now = |beat: f64| Now { beat: Some(beat), bpm: 120.0, levels: [0.5, 0.0, 0.0, 1.0], hits: [(0, 9.0); 4], attack: 0.1, release: 0.2 };
-        let number = |a: &Animation, name: &str, now: &Now| animation_value(a, name, now, 1.0).as_f64().unwrap();
+        let number = |a: &Animation, name: &str, now: &Now| animation_value(a, &name.into(), now, 1.0).as_f64().unwrap();
         let a = |v: Value| serde_json::from_value::<Animation>(v).unwrap();
         let beat = |curve: &str, beats: f64| a(json!({"mode": "beat", "curve": curve, "beats": beats, "from": 10, "to": 20}));
         assert_eq!(number(&a(json!({"mode": "audio", "band": "bass", "from": 2, "to": 0})), "x", &now(0.0)), 1.0, "also downwards");
@@ -152,10 +153,10 @@ mod tests {
         assert!((y - (x + z) / 2.0).abs() < 1e-9 && x != z);
         // colours: between two, or any; the next one is clearly another
         let c = a(json!({"mode": "beat", "curve": "up", "beats": 1, "from": [0, 0, 0, 1], "to": [1, 0.5, 0, 1]}));
-        assert_eq!(animation_value(&c, "x", &now(0.5), 1.0), ParamValue::Color([0.5, 0.25, 0.0, 1.0]));
-        assert_eq!(animation_value(&c, "x", &now(0.5), 0.0), ParamValue::Color([0.0, 0.0, 0.0, 1.0]), "no intensity: the first end");
+        assert_eq!(animation_value(&c, &"x".into(), &now(0.5), 1.0), ParamValue::Color([0.5, 0.25, 0.0, 1.0]));
+        assert_eq!(animation_value(&c, &"x".into(), &now(0.5), 0.0), ParamValue::Color([0.0, 0.0, 0.0, 1.0]), "no intensity: the first end");
         let any = a(json!({"mode": "beat", "curve": "randomColor", "beats": 1, "from": [0, 0, 0, 0.5], "to": [1, 1, 1, 1]}));
-        let cs: Vec<[f64; 4]> = (0..60).map(|k| animation_value(&any, "x", &now(k as f64 + 0.5), 1.0).as_color().unwrap()).collect();
+        let cs: Vec<[f64; 4]> = (0..60).map(|k| animation_value(&any, &"x".into(), &now(k as f64 + 0.5), 1.0).as_color().unwrap()).collect();
         assert!(cs.iter().all(|c| c[3] == 0.5 && c[..3].iter().all(|v| (0.0..=1.0).contains(v))));
         assert!(cs.windows(2).all(|w| (0..3).map(|i| (w[0][i] - w[1][i]).abs()).sum::<f64>() > 0.4), "{:?}", cs);
         // a step at each hit: the other end, at once or gliding

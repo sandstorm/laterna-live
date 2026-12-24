@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use laterna_source::{Param, ParamKind};
 use serde::{Deserialize, Serialize};
 
+use crate::show::ids::ControlName;
 use crate::show::ids::{PresetSlot, SceneId};
 use crate::show::color_wheel::Harmony;
 use crate::show::state::{Animations, Preset, Values};
@@ -52,8 +53,8 @@ pub struct Clip {
     pub values: Values,
     /// values that move, by name
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    #[cfg_attr(feature = "ts", ts(as = "Option<BTreeMap<String, Keyframes>>", optional))]
-    pub keyframes: BTreeMap<String, Keyframes>,
+    #[cfg_attr(feature = "ts", ts(as = "Option<BTreeMap<ControlName, Keyframes>>", optional))]
+    pub keyframes: BTreeMap<ControlName, Keyframes>,
 }
 
 /// Two fades that are longer than the clip by no more than this (seconds) fit into it: lengths are sums, and those are rounded.
@@ -112,13 +113,13 @@ impl Clip {
         let at = time - self.start;
         let value = |param: &Param| {
             let steps = matches!(param.kind, ParamKind::Choice { .. });
-            let keyed = self.keyframes.get(&param.name).and_then(|keyframes| keyframes.value(at, steps));
-            let own = || self.values.get(&param.name).cloned();
-            let preset = || stored.and_then(|preset| preset.values.get(&param.name).cloned());
+            let keyed = self.keyframes.get(param.name.as_str()).and_then(|keyframes| keyframes.value(at, steps));
+            let own = || self.values.get(param.name.as_str()).cloned();
+            let preset = || stored.and_then(|preset| preset.values.get(param.name.as_str()).cloned());
             let fits = |value: &laterna_source::ParamValue| value.fits(&param.kind);
             keyed.filter(fits).or_else(|| own().filter(fits)).or_else(|| preset().filter(fits)).unwrap_or_else(|| param.default.clone())
         };
-        let values = params.iter().filter(|param| param.kind != ParamKind::Event).map(|param| (param.name.clone(), value(param))).collect();
+        let values = params.iter().filter(|param| param.kind != ParamKind::Event).map(|param| (ControlName::of(param), value(param))).collect();
         let animations = stored.map(|preset| preset.animations.clone()).unwrap_or_default().into_iter().filter(|(name, _)| !self.sets(name)).collect();
         ClipLook { values, animations, harmony: stored.and_then(|preset| preset.harmony) }
     }
@@ -133,7 +134,7 @@ impl Clip {
     }
 
     /// Whether the clip sets `name` itself, instead of following its preset.
-    pub fn sets(&self, name: &str) -> bool {
+    pub fn sets(&self, name: &ControlName) -> bool {
         self.values.contains_key(name) || self.keyframes.get(name).is_some_and(|keyframes| !keyframes.is_empty())
     }
 

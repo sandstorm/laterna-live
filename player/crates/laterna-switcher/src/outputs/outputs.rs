@@ -4,6 +4,7 @@ use std::sync::Arc;
 use std::sync::mpsc::{channel, Receiver};
 
 use laterna_base_gl::OffscreenGlContext;
+use laterna_core::show::show_seconds::ShowSeconds;
 use laterna_core::api::command::IdentifyRequest;
 use laterna_core::api::me_view::RetryIn;
 use laterna_core::ports::{Output, OutputError, OutputFactory};
@@ -117,7 +118,7 @@ impl Outputs {
         }
     }
 
-    fn flash(&mut self, gl: &OffscreenGlContext, sink: Sink, times: Vec<f64>, size: (i32, i32)) {
+    fn flash(&mut self, gl: &OffscreenGlContext, sink: Sink, times: Vec<ShowSeconds>, size: (i32, i32)) {
         let routed = self.routes().any(|route| route.sink.is(&sink));
         if !routed {
             return;

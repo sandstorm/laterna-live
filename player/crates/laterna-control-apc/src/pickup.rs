@@ -3,6 +3,7 @@
 
 use std::time::{Duration, Instant};
 
+use laterna_core::show::ids::ControlName;
 use laterna_core::api::command::FaderView;
 use laterna_core::show::brightness::Brightness;
 use laterna_core::show::ids::SceneId;
@@ -16,8 +17,8 @@ const CATCH: f64 = 0.02;
 /// What a fader moves: a number or a colour's hue of the SEL scene, the transition bar, or the ME's brightness.
 #[derive(Clone)]
 pub enum Target {
-    Param { id: SceneId, name: String, label: String, min: f64, max: f64, value: f64 },
-    Hue { id: SceneId, name: String, label: String, pos: f64 },
+    Param { id: SceneId, name: ControlName, label: String, min: f64, max: f64, value: f64 },
+    Hue { id: SceneId, name: ControlName, label: String, pos: f64 },
     /// where the bar stands now: where it rests, or as far as it mixes from there
     TransitionBar(f64),
     Brightness(Brightness),

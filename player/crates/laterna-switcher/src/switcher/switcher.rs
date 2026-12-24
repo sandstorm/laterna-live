@@ -6,6 +6,7 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
+use laterna_core::show::show_seconds::ShowSeconds;
 use laterna_core::api::command::MeCommand;
 use laterna_core::show::ids::MeId;
 use laterna_core::api::handle::{self, SwitcherHandle};
@@ -130,7 +131,7 @@ impl Switcher {
     }
 
     /// The show clock now, seconds.
-    pub fn show_time(&self) -> f64 {
+    pub fn show_time(&self) -> ShowSeconds {
         self.clock.seconds()
     }
 

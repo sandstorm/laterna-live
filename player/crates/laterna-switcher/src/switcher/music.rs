@@ -3,6 +3,7 @@
 
 use std::sync::Arc;
 
+use laterna_core::show::show_seconds::ShowSeconds;
 use laterna_core::api::command::MusicCommand;
 use laterna_core::show::ids::SceneId;
 use laterna_core::api::music_view::{MusicTransport, MusicView};
@@ -63,7 +64,7 @@ impl MusicPlayer {
 
     /// Carries out `command` when the show clock is at `now`. `held_by`: the timeline on air that plays its songs; with one,
     /// no music starts. Err: why it did not.
-    pub(super) fn command(&mut self, command: MusicCommand, now: f64, held_by: Option<&SceneId>) -> Result<Did, String> {
+    pub(super) fn command(&mut self, command: MusicCommand, now: ShowSeconds, held_by: Option<&SceneId>) -> Result<Did, String> {
         let did = match command {
             MusicCommand::PlayMusic | MusicCommand::NextSong if held_by.is_some() => Err(held(held_by)),
             MusicCommand::PlayMusic => self.play(),
@@ -134,7 +135,7 @@ impl MusicPlayer {
         }
     }
 
-    fn pause(&mut self, now: f64) -> Result<Did, String> {
+    fn pause(&mut self, now: ShowSeconds) -> Result<Did, String> {
         self.starts = None;
         self.past.clear();
         self.stand(now);
@@ -142,14 +143,14 @@ impl MusicPlayer {
     }
 
     /// Nothing starts any more; what plays gets quieter, then it stands.
-    pub(super) fn fade_out(&mut self, now: f64) {
+    pub(super) fn fade_out(&mut self, now: ShowSeconds) {
         self.starts = None;
         if let Some(run) = self.playing.as_mut().filter(|run| !run.fading_out()) {
             run.leaves = Some(Leaves::FadeOut(now + FADE_OUT));
         }
     }
 
-    fn seek(&mut self, at: f64, now: f64) -> Result<Did, String> {
+    fn seek(&mut self, at: f64, now: ShowSeconds) -> Result<Did, String> {
         if !at.is_finite() {
             return Err("no such position".into());
         }
@@ -225,7 +226,7 @@ impl MusicPlayer {
     }
 
     /// `song` from `from` seconds of it on, first heard at `begins` of the show clock. None: it is not read yet.
-    fn run(&self, id: MusicSongId, from: f64, begins: f64) -> Option<MusicRun> {
+    fn run(&self, id: MusicSongId, from: f64, begins: ShowSeconds) -> Option<MusicRun> {
         let file = self.music().find(id)?.file.clone();
         let known = self.songs.music(&file)?;
         known.sound.as_ref()?;
@@ -234,7 +235,7 @@ impl MusicPlayer {
     }
 
     /// What the time brings: called in every round of the command loop, and after every command.
-    pub(super) fn settle(&mut self, now: f64) {
+    pub(super) fn settle(&mut self, now: ShowSeconds) {
         self.past.retain(|run| now < run.end() + HEARD_AFTER);
         if self.playing.as_ref().is_some_and(|run| now >= run.end()) {
             self.song_is_over(now);
@@ -244,7 +245,7 @@ impl MusicPlayer {
         self.show();
     }
 
-    fn song_is_over(&mut self, now: f64) {
+    fn song_is_over(&mut self, now: ShowSeconds) {
         let Some(run) = self.playing.clone() else { return };
         let is_whole = now >= run.origin + run.seconds;
         let goes_on = !run.fading_out() && self.music().after_song() == AfterSong::KeepGoing;
@@ -265,7 +266,7 @@ impl MusicPlayer {
     }
 
     /// The song that waits to begin does, once it is read; over the one that plays, if one does.
-    fn start(&mut self, now: f64) {
+    fn start(&mut self, now: ShowSeconds) {
         let Some(Start { song, from }) = self.starts else { return };
         let begins = now + SOUND_LEAD;
         if let Some(run) = self.run(song, from, begins) {
@@ -287,20 +288,20 @@ impl MusicPlayer {
     }
 
     /// It stands where it is.
-    fn stand(&mut self, now: f64) {
+    fn stand(&mut self, now: ShowSeconds) {
         self.keep_position(now);
         self.playing = None;
     }
 
     /// Where it is is kept: it stands there when the show starts again.
-    pub(super) fn keep_position(&self, now: f64) {
+    pub(super) fn keep_position(&self, now: ShowSeconds) {
         if let Some(run) = &self.playing {
             self.state.set_music_position(run.song, run.position(now));
         }
     }
 
     /// The song that begins when the one that plays is over, shortly before that.
-    fn follower(&self, now: f64) -> Option<MusicRun> {
+    fn follower(&self, now: ShowSeconds) -> Option<MusicRun> {
         let run = self.playing.as_ref().filter(|run| run.leaves.is_none() && now > run.end() - KNOWN_BEFORE)?;
         let goes_on = self.starts.is_none() && self.music().after_song() == AfterSong::KeepGoing;
         self.run(self.next().filter(|_| goes_on)?, 0.0, run.end())
@@ -317,7 +318,7 @@ impl MusicPlayer {
         self.live.set(MusicNow { runs, soon });
     }
 
-    pub(super) fn view(&self, now: f64, held_by: Option<&SceneId>) -> MusicView {
+    pub(super) fn view(&self, now: ShowSeconds, held_by: Option<&SceneId>) -> MusicView {
         let transport = match &self.playing {
             Some(run) if run.fading_out() => MusicTransport::FadingOut { origin: run.origin },
             Some(run) => MusicTransport::Playing { origin: run.origin },

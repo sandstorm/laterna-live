@@ -4,6 +4,7 @@
 use std::sync::Arc;
 
 use laterna_base_media::audio::SoundFile;
+use laterna_core::show::show_seconds::ShowSeconds;
 use laterna_core::show::state::SoundOutputId;
 
 const RATE: f64 = 48000.0;
@@ -20,22 +21,22 @@ pub(super) struct TestSound {
     pub(super) output: SoundOutputId,
     pub(super) sound: Arc<SoundFile>,
     /// when it was asked for, and when it began, in seconds of the show clock
-    asked: f64,
-    began: Option<f64>,
+    asked: ShowSeconds,
+    began: Option<ShowSeconds>,
 }
 
 impl TestSound {
-    pub(super) fn new(output: SoundOutputId, now: f64) -> TestSound {
+    pub(super) fn new(output: SoundOutputId, now: ShowSeconds) -> TestSound {
         TestSound { output, sound: Arc::new(chime()), asked: now, began: None }
     }
 
     /// When it began: in the block heard at `heard_at`, if that is the first one.
-    pub(super) fn began(&mut self, heard_at: f64) -> f64 {
+    pub(super) fn began(&mut self, heard_at: ShowSeconds) -> ShowSeconds {
         *self.began.get_or_insert(heard_at)
     }
 
     /// `delay`: how much later the show's sound is heard, seconds.
-    pub(super) fn is_over(&self, now: f64, delay: f64) -> bool {
+    pub(super) fn is_over(&self, now: ShowSeconds, delay: f64) -> bool {
         match self.began {
             Some(began) => now > began + delay + LENGTH + DRAIN,
             None => now > self.asked + GIVE_UP,

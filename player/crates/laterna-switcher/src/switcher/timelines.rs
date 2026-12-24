@@ -5,6 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use laterna_core::show::show_seconds::ShowSeconds;
 use laterna_core::api::command::TimelineCommand;
 use laterna_core::show::ids::SceneId;
 use laterna_core::api::timeline_view::TimelineView;
@@ -34,15 +35,15 @@ pub(super) const SOUND_LEAD: f64 = 0.1;
 #[derive(Default)]
 struct Refusals {
     count: u64,
-    /// why the last one was, and when (the show clock's seconds)
-    last: Option<(String, f64)>,
+    /// why the last one was, and when
+    last: Option<(String, ShowSeconds)>,
 }
 
 impl Refusals {
     /// One more, at `now`; whether it is worth a line in the log.
-    fn add(&mut self, reason: &str, now: f64) -> bool {
+    fn add(&mut self, reason: &str, now: ShowSeconds) -> bool {
         self.count += 1;
-        let logged = self.last.as_ref().is_some_and(|(last, at)| last == reason && now - at < SAME_REFUSAL);
+        let logged = self.last.as_ref().is_some_and(|(last, at)| last == reason && now - *at < SAME_REFUSAL);
         self.last = Some((reason.to_string(), now));
         !logged
     }
@@ -118,7 +119,7 @@ impl Timelines {
             let running = match before.remove(&scene) {
                 Some(broken) if broken.error.is_some() => {
                     // (another revision: the pages fetch what is in it)
-                    let read = Running::read(file, broken.transport.position(0.0), &*self.store);
+                    let read = Running::read(file, broken.transport.position(ShowSeconds::default()), &*self.store);
                     Running { revision: broken.revision + 1, ..read }
                 }
                 Some(running) => running,
@@ -172,7 +173,7 @@ impl Timelines {
 
     /// Carries out `command` on the timeline `scene`; `now`: the show clock's seconds. An error, which is in the log: why
     /// it did not.
-    pub(super) fn command(&mut self, scene: &SceneId, command: TimelineCommand, now: f64) -> Result<(), String> {
+    pub(super) fn command(&mut self, scene: &SceneId, command: TimelineCommand, now: ShowSeconds) -> Result<(), String> {
         let done = match command {
             TimelineCommand::Edit { edits } => self.edit(scene, edits).map_err(|reason| (self.refused(scene, &reason, now), reason)),
             command => self.play(scene, command, now).map_err(|reason| (true, reason)),
@@ -186,12 +187,12 @@ impl Timelines {
     }
 
     /// Counts a refused list of edits; whether to log it.
-    fn refused(&mut self, scene: &SceneId, reason: &str, now: f64) -> bool {
+    fn refused(&mut self, scene: &SceneId, reason: &str, now: ShowSeconds) -> bool {
         self.timelines.get_mut(scene).is_none_or(|running| running.refusals.add(reason, now))
     }
 
     /// Every command but the edits: where it is, and its lock.
-    fn play(&mut self, scene: &SceneId, command: TimelineCommand, now: f64) -> Result<(), String> {
+    fn play(&mut self, scene: &SceneId, command: TimelineCommand, now: ShowSeconds) -> Result<(), String> {
         let running = self.timelines.get_mut(scene).ok_or("there is no such timeline")?;
         let position = running.transport.position(now);
         match command {
@@ -223,14 +224,14 @@ impl Timelines {
     }
 
     /// Two songs at once are never meant: the timelines with songs fade out, but for `scene`.
-    fn fade_out_but(&mut self, scene: Option<&SceneId>, now: f64) {
+    fn fade_out_but(&mut self, scene: Option<&SceneId>, now: ShowSeconds) {
         for (_, other) in self.timelines.iter_mut().filter(|(other, running)| Some(*other) != scene && running.has_songs()) {
             other.transport = other.transport.fade_out(now);
         }
     }
 
     /// The timelines with songs fade out: the music player plays.
-    pub(super) fn fade_out_songs(&mut self, now: f64) {
+    pub(super) fn fade_out_songs(&mut self, now: ShowSeconds) {
         self.fade_out_but(None, now);
         self.show();
     }
@@ -246,7 +247,7 @@ impl Timelines {
     }
 
     /// Those that faded out before `now` stand.
-    pub(super) fn settle(&mut self, now: f64) {
+    pub(super) fn settle(&mut self, now: ShowSeconds) {
         let mut changed = false;
         for running in self.timelines.values_mut() {
             let settled = running.transport.settled(now);
@@ -285,7 +286,7 @@ impl Timelines {
     }
 
     /// Everything about them when the show clock is at `now`.
-    pub(super) fn views(&self, now: f64) -> Vec<TimelineView> {
+    pub(super) fn views(&self, now: ShowSeconds) -> Vec<TimelineView> {
         let view = |(scene, running): (&SceneId, &Running)| TimelineView {
             scene: scene.clone(),
             timeline: running.timeline.clone(),
@@ -302,7 +303,7 @@ impl Timelines {
     }
 
     /// Where each of them is when the show clock is at `now`, in seconds.
-    pub(super) fn positions(&self, now: f64) -> BTreeMap<SceneId, f64> {
+    pub(super) fn positions(&self, now: ShowSeconds) -> BTreeMap<SceneId, f64> {
         self.timelines.iter().map(|(scene, running)| (scene.clone(), running.transport.position(now))).collect()
     }
 
@@ -333,7 +334,7 @@ mod tests {
         (timelines, store, "g/show".into())
     }
 
-    fn view(timelines: &Timelines, now: f64) -> TimelineView {
+    fn view(timelines: &Timelines, now: ShowSeconds) -> TimelineView {
         timelines.views(now).into_iter().find(|view| view.scene.as_str() == "g/show").unwrap()
     }
 
@@ -352,41 +353,41 @@ mod tests {
     fn plays_with_the_show_clock() {
         let (mut t, _, id) = timelines();
         let at = |t: &Timelines, now| (view(t, now).playing, view(t, now).position);
-        assert_eq!(at(&t, 100.0), (false, 0.0), "stands until Play");
-        t.command(&id, TimelineCommand::Play, 100.0).unwrap();
-        assert_eq!(at(&t, 107.5), (true, 7.5));
-        t.command(&id, TimelineCommand::Play, 107.5).unwrap();
-        assert_eq!(at(&t, 108.0), (true, 8.0), "Play again changes nothing");
-        t.command(&id, TimelineCommand::Seek { at: 60.0 }, 110.0).unwrap();
-        assert_eq!(at(&t, 111.0), (true, 61.0), "goes on from there");
-        t.command(&id, TimelineCommand::Stop, 112.0).unwrap();
-        t.command(&id, TimelineCommand::Seek { at: -3.0 }, 112.0).unwrap();
-        assert_eq!(at(&t, 500.0), (false, 0.0));
-        assert!(t.command(&id, TimelineCommand::Seek { at: f64::NAN }, 0.0).is_err());
-        assert!(t.command(&"g/none".into(), TimelineCommand::Play, 0.0).is_err());
+        assert_eq!(at(&t, ShowSeconds(100.0)), (false, 0.0), "stands until Play");
+        t.command(&id, TimelineCommand::Play, ShowSeconds(100.0)).unwrap();
+        assert_eq!(at(&t, ShowSeconds(107.5)), (true, 7.5));
+        t.command(&id, TimelineCommand::Play, ShowSeconds(107.5)).unwrap();
+        assert_eq!(at(&t, ShowSeconds(108.0)), (true, 8.0), "Play again changes nothing");
+        t.command(&id, TimelineCommand::Seek { at: 60.0 }, ShowSeconds(110.0)).unwrap();
+        assert_eq!(at(&t, ShowSeconds(111.0)), (true, 61.0), "goes on from there");
+        t.command(&id, TimelineCommand::Stop, ShowSeconds(112.0)).unwrap();
+        t.command(&id, TimelineCommand::Seek { at: -3.0 }, ShowSeconds(112.0)).unwrap();
+        assert_eq!(at(&t, ShowSeconds(500.0)), (false, 0.0));
+        assert!(t.command(&id, TimelineCommand::Seek { at: f64::NAN }, ShowSeconds(0.0)).is_err());
+        assert!(t.command(&"g/none".into(), TimelineCommand::Play, ShowSeconds(0.0)).is_err());
     }
 
     #[test]
     fn it_stands_where_it_was_left() {
         let (mut t, store, id) = timelines();
-        t.command(&id, TimelineCommand::Seek { at: 30.0 }, 0.0).unwrap();
-        t.command(&id, TimelineCommand::Play, 10.0).unwrap();
-        let left = t.positions(14.0);
+        t.command(&id, TimelineCommand::Seek { at: 30.0 }, ShowSeconds(0.0)).unwrap();
+        t.command(&id, TimelineCommand::Play, ShowSeconds(10.0)).unwrap();
+        let left = t.positions(ShowSeconds(14.0));
         assert_eq!(left[&id], 34.0);
         let scenes = || [(id.clone(), PathBuf::from("g/show"))].into_iter();
         let mut again = Timelines::new(store, Default::default());
         again.set_scenes(scenes(), &left);
-        assert_eq!((view(&again, 3.0).playing, view(&again, 3.0).position), (false, 34.0), "waits for Play");
-        again.command(&id, TimelineCommand::Seek { at: 5.0 }, 4.0).unwrap();
+        assert_eq!((view(&again, ShowSeconds(3.0)).playing, view(&again, ShowSeconds(3.0)).position), (false, 34.0), "waits for Play");
+        again.command(&id, TimelineCommand::Seek { at: 5.0 }, ShowSeconds(4.0)).unwrap();
         again.set_scenes(scenes(), &left);
-        assert_eq!(view(&again, 4.0).position, 5.0, "a rescan does not move it");
+        assert_eq!(view(&again, ShowSeconds(4.0)).position, 5.0, "a rescan does not move it");
     }
 
     /// One with a song from its start on.
     fn with_song(timelines: &mut Timelines, scene: &str) -> SceneId {
         let id = SceneId::from(scene);
         let song = json!({"do": "edit", "edits": [{"do": "putSong", "song": {"id": 1, "file": "a.wav", "start": 0.0, "length": 600.0, "grid": {"bpm": 120.0, "first": 0.0}}}]});
-        timelines.command(&id, serde_json::from_value(song).unwrap(), 0.0).unwrap();
+        timelines.command(&id, serde_json::from_value(song).unwrap(), ShowSeconds(0.0)).unwrap();
         id
     }
 
@@ -398,39 +399,39 @@ mod tests {
             let view = t.views(now).into_iter().find(|view| view.scene == *id).unwrap();
             (view.playing, view.fading_out, (view.position * 1000.0).round() / 1000.0)
         };
-        t.command(&id, TimelineCommand::Play, 0.0).unwrap();
-        t.command(&id, TimelineCommand::FadeOut, 10.1).unwrap();
-        t.command(&id, TimelineCommand::FadeOut, 12.1).unwrap();
-        t.settle(13.0);
-        assert_eq!(now(&t, &id, 13.0), (true, true, 12.9), "plays on; asked again, it takes no longer");
-        t.settle(20.0);
-        assert_eq!(now(&t, &id, 20.0), (false, false, 14.0), "stands where it was silent");
-        t.command(&id, TimelineCommand::Play, 20.0).unwrap();
-        t.command(&id, TimelineCommand::FadeOut, 22.0).unwrap();
-        t.command(&id, TimelineCommand::Play, 23.0).unwrap();
-        t.settle(40.0);
-        assert!(now(&t, &id, 40.0).0 && !now(&t, &id, 40.0).1, "Play while it fades: it plays");
-        t.command(&silent, TimelineCommand::Play, 40.0).unwrap();
-        assert!(!now(&t, &id, 40.0).1, "one without songs disturbs nobody");
-        t.command(&silent, TimelineCommand::FadeOut, 41.0).unwrap();
-        assert_eq!(now(&t, &silent, 41.0), (false, false, 1.0), "no songs: stands at once");
+        t.command(&id, TimelineCommand::Play, ShowSeconds(0.0)).unwrap();
+        t.command(&id, TimelineCommand::FadeOut, ShowSeconds(10.1)).unwrap();
+        t.command(&id, TimelineCommand::FadeOut, ShowSeconds(12.1)).unwrap();
+        t.settle(ShowSeconds(13.0));
+        assert_eq!(now(&t, &id, ShowSeconds(13.0)), (true, true, 12.9), "plays on; asked again, it takes no longer");
+        t.settle(ShowSeconds(20.0));
+        assert_eq!(now(&t, &id, ShowSeconds(20.0)), (false, false, 14.0), "stands where it was silent");
+        t.command(&id, TimelineCommand::Play, ShowSeconds(20.0)).unwrap();
+        t.command(&id, TimelineCommand::FadeOut, ShowSeconds(22.0)).unwrap();
+        t.command(&id, TimelineCommand::Play, ShowSeconds(23.0)).unwrap();
+        t.settle(ShowSeconds(40.0));
+        assert!(now(&t, &id, ShowSeconds(40.0)).0 && !now(&t, &id, ShowSeconds(40.0)).1, "Play while it fades: it plays");
+        t.command(&silent, TimelineCommand::Play, ShowSeconds(40.0)).unwrap();
+        assert!(!now(&t, &id, ShowSeconds(40.0)).1, "one without songs disturbs nobody");
+        t.command(&silent, TimelineCommand::FadeOut, ShowSeconds(41.0)).unwrap();
+        assert_eq!(now(&t, &silent, ShowSeconds(41.0)), (false, false, 1.0), "no songs: stands at once");
     }
 
     #[test]
     fn one_timeline_is_heard() {
         let (mut t, _, _) = timelines();
         let (first, second) = (with_song(&mut t, "g/show"), with_song(&mut t, "g/other"));
-        t.command(&first, TimelineCommand::Play, 0.0).unwrap();
-        t.command(&second, TimelineCommand::Play, 5.0).unwrap();
-        let fading = |t: &Timelines| t.views(5.0).iter().map(|view| (view.scene.clone(), view.playing, view.fading_out)).collect::<Vec<_>>();
+        t.command(&first, TimelineCommand::Play, ShowSeconds(0.0)).unwrap();
+        t.command(&second, TimelineCommand::Play, ShowSeconds(5.0)).unwrap();
+        let fading = |t: &Timelines| t.views(ShowSeconds(5.0)).iter().map(|view| (view.scene.clone(), view.playing, view.fading_out)).collect::<Vec<_>>();
         assert_eq!(fading(&t), [(second.clone(), true, false), (first.clone(), true, true)]);
-        t.settle(9.5);
+        t.settle(ShowSeconds(9.5));
         assert_eq!(fading(&t), [(second.clone(), true, false), (first.clone(), false, false)]);
         // the music player
         assert!(t.play_songs() && t.songs_on_air().is_none());
         t.set_on_air(|scene| *scene == second);
         assert_eq!(t.songs_on_air(), Some(&second));
-        t.fade_out_songs(10.0);
+        t.fade_out_songs(ShowSeconds(10.0));
         assert_eq!(fading(&t), [(second, true, true), (first, false, false)]);
         assert!(!t.play_songs() && t.songs_on_air().is_none());
     }
@@ -447,14 +448,14 @@ mod tests {
             songs.into_iter().map(|song| (song.name, song.path)).collect::<Vec<_>>()
         };
         let found = |name: &str| (name.to_string(), Some(PathBuf::from("/music").join(name)));
-        t.command(&id, TimelineCommand::AddSongFile { file: "set/a.mp3".into() }, 0.0).unwrap();
+        t.command(&id, TimelineCommand::AddSongFile { file: "set/a.mp3".into() }, ShowSeconds(0.0)).unwrap();
         assert!(t.take_new_songs() && !t.take_new_songs());
-        assert!(t.command(&id, TimelineCommand::AddSongFile { file: "set/../../b.mp3".into() }, 0.0).is_err());
+        assert!(t.command(&id, TimelineCommand::AddSongFile { file: "set/../../b.mp3".into() }, ShowSeconds(0.0)).is_err());
         assert_eq!(songs(&t, &folders), [found("set/a.mp3")]);
-        t.command(&id, edit(song(1, "set/late/b.mp3")), 0.0).unwrap();
+        t.command(&id, edit(song(1, "set/late/b.mp3")), ShowSeconds(0.0)).unwrap();
         assert!(t.take_new_songs());
-        t.command(&id, edit(song(2, "set/none.mp3")), 0.0).unwrap();
-        t.command(&id, edit(json!({"do": "removeSong", "id": 1})), 0.0).unwrap();
+        t.command(&id, edit(song(2, "set/none.mp3")), ShowSeconds(0.0)).unwrap();
+        t.command(&id, edit(json!({"do": "removeSong", "id": 1})), ShowSeconds(0.0)).unwrap();
         assert_eq!(songs(&t, &folders), [found("set/a.mp3"), found("set/late/b.mp3"), ("set/none.mp3".into(), None)], "a removed one can come back");
         assert_eq!(songs(&t, &SongFolders::default()), [("set/none.mp3".into(), None)], "unlinked: only what it uses, not found");
         // started again: what its songs name
@@ -468,41 +469,41 @@ mod tests {
     fn play_waits_for_the_first_beat() {
         let (mut t, _, id) = timelines();
         let song = json!({"do": "edit", "edits": [{"do": "putSong", "song": {"id": 1, "file": "a.wav", "start": 4.0, "length": 60.0, "grid": {"bpm": 120.0, "first": 0.0}}}]});
-        t.command(&id, serde_json::from_value(song).unwrap(), 0.0).unwrap();
-        t.command(&id, TimelineCommand::Seek { at: 4.0 }, 0.0).unwrap();
-        t.command(&id, TimelineCommand::Play, 50.0).unwrap();
-        let at = [50.05, 50.1, 51.1].map(|now| (view(&t, now).position * 1000.0).round());
+        t.command(&id, serde_json::from_value(song).unwrap(), ShowSeconds(0.0)).unwrap();
+        t.command(&id, TimelineCommand::Seek { at: 4.0 }, ShowSeconds(0.0)).unwrap();
+        t.command(&id, TimelineCommand::Play, ShowSeconds(50.0)).unwrap();
+        let at = [50.05, 50.1, 51.1].map(|now| (view(&t, ShowSeconds(now)).position * 1000.0).round());
         assert_eq!(at, [4000.0, 4000.0, 5000.0], "a tenth of a second for the sound device");
     }
 
     #[test]
     fn leaving_the_air_does_not_stop_it() {
         let (mut t, _, id) = timelines();
-        t.command(&id, TimelineCommand::Play, 0.0).unwrap();
+        t.command(&id, TimelineCommand::Play, ShowSeconds(0.0)).unwrap();
         t.set_on_air(|_| true);
         t.set_on_air(|_| false);
-        assert_eq!((view(&t, 9.0).playing, view(&t, 9.0).position), (true, 9.0));
+        assert_eq!((view(&t, ShowSeconds(9.0)).playing, view(&t, ShowSeconds(9.0)).position), (true, 9.0));
     }
 
     #[test]
     fn on_air_it_is_locked() {
         let (mut t, store, id) = timelines();
-        t.command(&id, edit("g/a"), 0.0).unwrap();
-        assert_eq!((view(&t, 0.0).revision, store.saved("g/show").as_ref()), (1, Some(&*view(&t, 0.0).timeline)));
-        t.command(&id, edit("g/a"), 0.0).unwrap();
-        assert_eq!(view(&t, 0.0).revision, 1, "the same again is no change");
-        t.command(&id, TimelineCommand::Lock { locked: false }, 0.0).unwrap();
+        t.command(&id, edit("g/a"), ShowSeconds(0.0)).unwrap();
+        assert_eq!((view(&t, ShowSeconds(0.0)).revision, store.saved("g/show").as_ref()), (1, Some(&*view(&t, ShowSeconds(0.0)).timeline)));
+        t.command(&id, edit("g/a"), ShowSeconds(0.0)).unwrap();
+        assert_eq!(view(&t, ShowSeconds(0.0)).revision, 1, "the same again is no change");
+        t.command(&id, TimelineCommand::Lock { locked: false }, ShowSeconds(0.0)).unwrap();
         t.set_on_air(|_| true);
-        assert!(view(&t, 0.0).locked, "unlocking it before does not count");
-        assert!(t.command(&id, edit("g/b"), 0.0).unwrap_err().contains("locked"));
-        t.command(&id, TimelineCommand::Play, 0.0).unwrap();
-        t.command(&id, TimelineCommand::Lock { locked: false }, 0.0).unwrap();
+        assert!(view(&t, ShowSeconds(0.0)).locked, "unlocking it before does not count");
+        assert!(t.command(&id, edit("g/b"), ShowSeconds(0.0)).unwrap_err().contains("locked"));
+        t.command(&id, TimelineCommand::Play, ShowSeconds(0.0)).unwrap();
+        t.command(&id, TimelineCommand::Lock { locked: false }, ShowSeconds(0.0)).unwrap();
         t.set_on_air(|_| true);
-        t.command(&id, edit("g/b"), 0.0).unwrap();
-        assert_eq!((view(&t, 0.0).revision, view(&t, 0.0).locked), (2, false), "unlocked: edits go on air");
+        t.command(&id, edit("g/b"), ShowSeconds(0.0)).unwrap();
+        assert_eq!((view(&t, ShowSeconds(0.0)).revision, view(&t, ShowSeconds(0.0)).locked), (2, false), "unlocked: edits go on air");
         t.set_on_air(|_| false);
         t.set_on_air(|_| true);
-        assert!(view(&t, 0.0).locked, "the next time it is locked again");
+        assert!(view(&t, ShowSeconds(0.0)).locked, "the next time it is locked again");
     }
 
     #[test]
@@ -510,42 +511,42 @@ mod tests {
         let (mut t, store, id) = timelines();
         let clip = |id: u32, start: f64| json!({"do": "putClip", "target": {"me": "A"}, "clip": {"id": id, "start": start, "length": 8, "scene": "g/a"}});
         let edit = |edits: serde_json::Value| serde_json::from_value::<TimelineCommand>(json!({"do": "edit", "edits": edits})).unwrap();
-        t.command(&id, edit(json!([clip(1, 0.0)])), 0.0).unwrap();
-        let before = view(&t, 0.0);
-        assert!(t.command(&id, edit(json!([clip(3, 20.0), clip(2, 4.0)])), 0.0).unwrap_err().contains("overlap"));
-        assert_eq!(view(&t, 0.0), TimelineView { refused: 1, ..before.clone() }, "clip 3 would fit, but the list is one");
+        t.command(&id, edit(json!([clip(1, 0.0)])), ShowSeconds(0.0)).unwrap();
+        let before = view(&t, ShowSeconds(0.0));
+        assert!(t.command(&id, edit(json!([clip(3, 20.0), clip(2, 4.0)])), ShowSeconds(0.0)).unwrap_err().contains("overlap"));
+        assert_eq!(view(&t, ShowSeconds(0.0)), TimelineView { refused: 1, ..before.clone() }, "clip 3 would fit, but the list is one");
         assert_eq!(store.saved("g/show").as_ref(), Some(&*before.timeline));
         t.set_on_air(|_| true);
-        t.command(&id, edit(json!([clip(2, 8.0)])), 0.0).unwrap_err();
-        assert_eq!((view(&t, 0.0).revision, view(&t, 0.0).refused), (1, 2), "locked: refused too");
-        t.command(&id, TimelineCommand::Seek { at: f64::NAN }, 0.0).unwrap_err();
-        assert_eq!(view(&t, 0.0).refused, 2, "no edit");
+        t.command(&id, edit(json!([clip(2, 8.0)])), ShowSeconds(0.0)).unwrap_err();
+        assert_eq!((view(&t, ShowSeconds(0.0)).revision, view(&t, ShowSeconds(0.0)).refused), (1, 2), "locked: refused too");
+        t.command(&id, TimelineCommand::Seek { at: f64::NAN }, ShowSeconds(0.0)).unwrap_err();
+        assert_eq!(view(&t, ShowSeconds(0.0)).refused, 2, "no edit");
     }
 
     #[test]
     fn a_refusal_is_logged_once_per_drag() {
         let mut refusals = Refusals::default();
-        assert_eq!([0.0, 0.1, 9.0, 18.0].map(|now| refusals.add("overlap", now)), [true, false, false, false]);
-        assert_eq!([refusals.add("locked", 18.1), refusals.add("locked", 40.0)], [true, true], "another one; the same much later");
+        assert_eq!([0.0, 0.1, 9.0, 18.0].map(|now| refusals.add("overlap", ShowSeconds(now))), [true, false, false, false]);
+        assert_eq!([refusals.add("locked", ShowSeconds(18.1)), refusals.add("locked", ShowSeconds(40.0))], [true, true], "another one; the same much later");
         assert_eq!(refusals.count, 6);
     }
 
     #[test]
     fn what_cannot_be_edited() {
         let (mut t, store, id) = timelines();
-        assert!(t.command(&id, edit("g/other"), 0.0).unwrap_err().contains("cannot be a clip"));
+        assert!(t.command(&id, edit("g/other"), ShowSeconds(0.0)).unwrap_err().contains("cannot be a clip"));
         store.break_file("g/broken");
-        t.command(&id, edit("g/a"), 0.0).unwrap();
+        t.command(&id, edit("g/a"), ShowSeconds(0.0)).unwrap();
         t.set_scenes(["g/show", "g/broken"].map(|id| (SceneId::from(id), PathBuf::from(id))).into_iter(), &BTreeMap::new());
-        assert_eq!(view(&t, 0.0).revision, 1, "a rescan leaves it as it is");
-        assert!(t.command(&"g/broken".into(), edit("g/a"), 0.0).unwrap_err().contains("cannot be read"));
+        assert_eq!(view(&t, ShowSeconds(0.0)).revision, 1, "a rescan leaves it as it is");
+        assert!(t.command(&"g/broken".into(), edit("g/a"), ShowSeconds(0.0)).unwrap_err().contains("cannot be read"));
         assert_eq!(store.saved("g/broken"), None, "its file stays");
-        assert_eq!((view(&t, 0.0).refused, t.views(0.0).iter().map(|view| view.refused).sum::<u64>()), (1, 2), "counted");
-        assert!(t.command(&"g/other".into(), TimelineCommand::Play, 0.0).is_err(), "gone from the show");
+        assert_eq!((view(&t, ShowSeconds(0.0)).refused, t.views(ShowSeconds(0.0)).iter().map(|view| view.refused).sum::<u64>()), (1, 2), "counted");
+        assert!(t.command(&"g/other".into(), TimelineCommand::Play, ShowSeconds(0.0)).is_err(), "gone from the show");
         store.repair_file("g/broken");
         t.set_scenes(["g/show", "g/broken"].map(|id| (SceneId::from(id), PathBuf::from(id))).into_iter(), &BTreeMap::new());
-        let repaired = t.views(0.0).into_iter().find(|view| view.scene.as_str() == "g/broken").unwrap();
+        let repaired = t.views(ShowSeconds(0.0)).into_iter().find(|view| view.scene.as_str() == "g/broken").unwrap();
         assert_eq!((repaired.error, repaired.revision), (None, 1), "repaired, a rescan reads it again");
-        t.command(&"g/broken".into(), edit("g/a"), 0.0).unwrap();
+        t.command(&"g/broken".into(), edit("g/a"), ShowSeconds(0.0)).unwrap();
     }
 }
