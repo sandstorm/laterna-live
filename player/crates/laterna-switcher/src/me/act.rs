@@ -60,8 +60,8 @@ impl Me {
     /// A scene saved in the editor: reloaded where it is on preview (and on program with `EditorReload::AlsoProgram`).
     pub(super) fn reload_saved(&mut self, name: &SceneId, reload: EditorReload) {
         let pgm_too = reload == EditorReload::AlsoProgram;
-        if self.index_of(name).is_none() && self.show.parts.catalog.rescan().is_ok() {
-            self.show.scenes = self.show.parts.catalog.scenes();
+        if self.index_of(name).is_none() && self.show.reads.catalog.rescan().is_ok() {
+            self.show.scenes = self.show.reads.catalog.scenes();
         }
         let Some(index) = self.index_of(name) else { return };
         let shows = |source: &Option<Arc<SourceThread>>| source.as_ref().is_some_and(|source| source.name == *name);

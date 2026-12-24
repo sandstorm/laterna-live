@@ -252,7 +252,7 @@ fn start_mes(config: &Config, show: &Show, ports: &Ports, clock: &Arc<Clock>, le
             automix: config.automix,
             frame_rate: spec.config.frame_rate.unwrap_or(config.frame_rate),
             vsync: config.vsync,
-            show: show.for_me(),
+            show: show.for_me(&spec.name),
             clock: clock.clone(),
             clock_role: if leader == Some(reader) { ClockRole::Leader } else { ClockRole::Follower },
             reader,

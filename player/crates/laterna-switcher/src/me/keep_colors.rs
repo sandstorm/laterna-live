@@ -17,7 +17,7 @@ impl Me {
         let shown = [&program.pgm, &program.pvw, &program.restart_copy.src].into_iter().flatten();
         for source in shown.chain(loading).filter(|source| !self.show.per_frame.is_key(&source.name)) {
             if palette.is_some() && !source.own() && !on_key(source) {
-                self.show.parts.sources.take_over(source, self.reader);
+                self.show.reads.sources.take_over(source, self.reader);
             }
             if source.own() {
                 source.set_palette(palette.clone());

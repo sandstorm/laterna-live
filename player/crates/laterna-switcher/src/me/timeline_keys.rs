@@ -38,7 +38,7 @@ impl Me {
     /// The tracks of the timelines on program and preview, once a frame: new ones start, others end.
     pub(super) fn follow_timeline_keys(&mut self) {
         let mut wanted: Vec<(SceneId, usize)> = vec![];
-        let timelines = self.show.parts.timelines.get();
+        let timelines = self.show.reads.timelines.get();
         for scene in [&self.program.pgm, &self.program.pvw].into_iter().flatten().map(|source| &source.name) {
             let Some(live) = timelines.get(scene) else { continue };
             for dsk in 0..self.dsks.len() {
@@ -56,7 +56,7 @@ impl Me {
             let Some(index) = self.index_of(&name) else { continue };
             let scene = &self.show.scenes[index];
             let request = SourceRequest { scene, size: (self.width, self.height), scale: self.show.per_frame.scale(&name), target: self.dsk_target(dsk), fresh: false, held: false, own: false };
-            match self.show.parts.sources.source(request, self.gl.share_group()) {
+            match self.show.reads.sources.source(request, self.gl.share_group()) {
                 Ok(source) => self.timeline_keys.push(TimelineKey { dsk, source }),
                 Err(e) => log::warn!("{}: KEY {} of {}: {}", self.name, dsk + 1, name, e),
             }

@@ -16,7 +16,7 @@ use laterna_core::show::published::Reader;
 use laterna_core::show::catalog::Catalog;
 use laterna_show_types::colour::Harmony;
 use laterna_show_types::controls::{Animations, Values, for_source};
-use laterna_core::show::state::{FrameRateCap, RenderScale, State};
+use laterna_core::show::state::{FrameRateCap, PerFrame, RenderScale};
 use laterna_show_timeline::{Clip, ClipId, ClipLook, PlayingTimeline, PlayingTimelines, Timeline, TrackTarget};
 use laterna_source::{Param, ParamKind, ParamValue, Source};
 
@@ -28,11 +28,11 @@ use super::fresh_frames::FreshFrames;
 use super::link::{Status, AUDIO};
 use super::source_thread::{SourceSpec, SourceThread};
 
-/// What a track takes of the show.
+/// What a track reads of the show.
 #[derive(Clone)]
-pub struct TrackParts {
+pub struct TrackReads {
     pub catalog: Arc<Catalog>,
-    pub state: Arc<State>,
+    pub per_frame: Reader<PerFrame>,
     pub beat: Arc<Beat>,
     pub clock: Arc<Clock>,
     pub timelines: Reader<PlayingTimelines>,
@@ -43,7 +43,7 @@ pub struct TrackParts {
 
 /// Loads the track `target` of the timeline `scene`, whatever file it is asked for.
 pub struct TrackLoader {
-    pub parts: TrackParts,
+    pub reads: TrackReads,
     pub scene: SceneId,
     pub target: TrackTarget,
     /// the size it renders at
@@ -66,7 +66,7 @@ impl SourceLoader for TrackLoader {
             mixer: Mixer::new(&context.gl)?,
             group: context.share_group(),
             size: self.size,
-            parts: self.parts.clone(),
+            reads: self.reads.clone(),
             scene: self.scene.clone(),
             target: self.target.clone(),
             clips: BTreeMap::new(),
@@ -82,7 +82,7 @@ struct TrackSource {
     mixer: Mixer,
     group: ShareGroup,
     size: (i32, i32),
-    parts: TrackParts,
+    reads: TrackReads,
     scene: SceneId,
     target: TrackTarget,
     /// the clips shown and the next one
@@ -100,8 +100,8 @@ const READER: usize = 0;
 impl Source for TrackSource {
     /// `time` is not used: where the timeline is, is the show clock's matter.
     fn frame(&mut self, _time: f64, fbo: u32) {
-        let tick = self.parts.clock.tick();
-        let Some(live) = self.parts.timelines.get().get(&self.scene).cloned() else { return self.draw(fbo, &[]) };
+        let tick = self.reads.clock.tick();
+        let Some(live) = self.reads.timelines.get().get(&self.scene).cloned() else { return self.draw(fbo, &[]) };
         let position = live.transport.position(tick.seconds());
         let playing = live.transport.playing();
         let timeline = &*live.timeline;
@@ -150,13 +150,13 @@ struct At {
 impl TrackSource {
     /// The beat and the sound of the song at `position`, if there is one: the same every time, playing or not.
     fn heard(&self, live: &PlayingTimeline, position: f64) -> Option<Now> {
-        let settings = self.parts.beat.settings();
-        self.parts.songs.now(&self.scene, live, position, settings.attack, settings.release)
+        let settings = self.reads.beat.settings();
+        self.reads.songs.now(&self.scene, live, position, settings.attack, settings.release)
     }
 
     /// Lets go of every clip that is none of `wanted`, or shows another scene than it did, or at another scale.
     fn keep_only(&mut self, wanted: &[Option<&Clip>]) {
-        let per_frame = self.parts.state.per_frame();
+        let per_frame = self.reads.per_frame.get();
         self.clips.retain(|id, running| {
             let clip = wanted.iter().flatten().find(|clip| clip.id == *id);
             clip.is_some_and(|clip| clip.scene == running.scene && running.source.scale == per_frame.scale(&clip.scene))
@@ -169,14 +169,14 @@ impl TrackSource {
         if self.clips.contains_key(&clip.id) {
             return;
         }
-        let Some(scene) = self.parts.catalog.find(&clip.scene) else { return self.report(clip, "there is no such scene") };
-        let scale: RenderScale = self.parts.state.per_frame().scale(&scene.id);
-        let spec = SourceSpec { name: scene.id.clone(), file: scene.file, loader: self.parts.loader.clone(), size: self.size, scale, held: true };
+        let Some(scene) = self.reads.catalog.find(&clip.scene) else { return self.report(clip, "there is no such scene") };
+        let scale: RenderScale = self.reads.per_frame.get().scale(&scene.id);
+        let spec = SourceSpec { name: scene.id.clone(), file: scene.file, loader: self.reads.loader.clone(), size: self.size, scale, held: true };
         match SourceThread::spawn(spec, self.group.clone()) {
             Ok(source) => {
-                source.set_audio_gain(self.parts.state.read(|state| state.look(&scene.id).audio_gain.unwrap_or_default()));
+                source.set_audio_gain(self.reads.per_frame.get().audio_gain(&scene.id));
                 let mut running = RunningClip { scene: clip.scene.clone(), source, params: None, sent: Values::new(), animations: Animations::new(), harmony: None, asked: None };
-                running.set(&self.parts, timeline.first_look(clip));
+                running.set(&self.reads, timeline.first_look(clip));
                 self.clips.insert(clip.id, running);
             }
             Err(e) => self.report(clip, &e),
@@ -197,11 +197,11 @@ impl TrackSource {
             running.params = Some(with_audio(running.source.params()));
         }
         let look = running.params.as_ref().map(|params| timeline.look(clip, params, position));
-        let set_anew = look.is_some_and(|look| running.set(&self.parts, look));
+        let set_anew = look.is_some_and(|look| running.set(&self.reads, look));
         // (seen from before its start in a dissolve: its time does not begin below 0)
         let time = position - clip.seen_from();
         if playing {
-            running.source.tick_at(tick, self.parts.state.per_frame().cap(&clip.scene), time, heard);
+            running.source.tick_at(tick, self.reads.per_frame.get().cap(&clip.scene), time, heard);
         } else if set_anew || running.asked != Some(time) {
             // (whatever its frame rate cap: no other frame comes after this one)
             running.source.tick_at(tick, FrameRateCap::default(), time, heard);
@@ -249,23 +249,23 @@ struct RunningClip {
 
 impl RunningClip {
     /// Sets the scene to `look`: what changed since the last one; false: nothing did.
-    fn set(&mut self, parts: &TrackParts, look: ClipLook) -> bool {
+    fn set(&mut self, reads: &TrackReads, look: ClipLook) -> bool {
         if (&look.values, &look.animations, look.harmony) == (&self.sent, &self.animations, self.harmony) {
             return false;
         }
         for (name, value) in &look.values {
             if self.sent.get(name) != Some(value) {
-                self.source.set_param(name, for_source(parts.catalog.root(), value.clone()));
+                self.source.set_param(name, for_source(reads.catalog.root(), value.clone()));
             }
         }
         if look.animations != self.animations {
             // a value that no longer moves: as it is set
             for name in self.animations.keys().filter(|name| !look.animations.contains_key(*name)) {
                 if let Some(value) = look.values.get(name) {
-                    self.source.set_param(name, for_source(parts.catalog.root(), value.clone()));
+                    self.source.set_param(name, for_source(reads.catalog.root(), value.clone()));
                 }
             }
-            self.source.set_animations(&parts.beat, Arc::new(look.animations.clone().into_iter().collect()));
+            self.source.set_animations(&reads.beat, Arc::new(look.animations.clone().into_iter().collect()));
         }
         if look.harmony != self.harmony {
             self.source.set_harmony(look.harmony);

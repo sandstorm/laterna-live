@@ -54,6 +54,11 @@ impl State {
         self.per_frame.get()
     }
 
+    /// For the threads that show scenes.
+    pub fn per_frame_reader(&self) -> Reader<PerFrame> {
+        self.per_frame.reader()
+    }
+
     /// For the sound's thread: where songs are heard.
     pub fn sound_outputs_reader(&self) -> Reader<SoundOutputs> {
         self.sound_outputs.reader()

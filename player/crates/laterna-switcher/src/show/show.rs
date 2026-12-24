@@ -1,6 +1,6 @@
 //! The show's parts while it runs, each with one job: `Catalog` (the scenes), `State` (what is kept between runs),
 //! `SourceRegistry` (running sources, shared between the MEs), `Costs`, `Controls` (control values, presets, animations),
-//! the beat. The MEs get the catalog, the state's `PerFrame`, the registry, the costs and the beat (`MeParts`); control
+//! the beat. The MEs get the catalog, the state's `PerFrame`, the registry, the costs and the beat (`MeReads`); control
 //! surfaces the rest.
 
 use std::collections::{BTreeSet, HashMap};
@@ -10,10 +10,10 @@ use std::time::{Instant, SystemTime};
 use laterna_core::ports::{SourceLoader, Store};
 use laterna_core::show::catalog::Catalog;
 use laterna_core::show::costs::Costs;
-use laterna_show_types::ids::SceneId;
+use laterna_show_types::ids::{MeName, SceneId};
 use laterna_core::show::published::{Published, Reader};
 use laterna_core::show::settings::AutoRestart;
-use laterna_core::show::state::State;
+use laterna_core::show::state::{OnAir, PerFrame, State};
 use laterna_show_timeline::PlayingTimelines;
 use parking_lot::Mutex;
 
@@ -25,7 +25,7 @@ use crate::playing::songs::Songs;
 use crate::playing::Playing;
 use crate::sound::{SoundReads, SoundStatus};
 use crate::source::registry::SourceRegistry;
-use crate::source::TrackParts;
+use crate::source::TrackReads;
 
 #[derive(Clone)]
 pub struct Show {
@@ -61,13 +61,13 @@ impl Show {
         let beat = Arc::new(Beat::with_music(settings, MusicBeat { clock: clock.clone(), music: music.reader(), songs: songs.clone() }));
         let sources = Arc::new(SourceRegistry::new(loader));
         let controls = Controls::new(catalog.clone(), state.clone(), sources.clone(), beat.clone());
-        sources.play_timelines(TrackParts { catalog: catalog.clone(), state: state.clone(), beat: beat.clone(), clock: clock.clone(), timelines: timelines.reader(), songs: songs.clone(), loader: sources.loader().clone() });
+        sources.play_timelines(TrackReads { catalog: catalog.clone(), per_frame: state.per_frame_reader(), beat: beat.clone(), clock: clock.clone(), timelines: timelines.reader(), songs: songs.clone(), loader: sources.loader().clone() });
         Ok(Show { catalog, state, sources, costs: Default::default(), controls, beat, clock, timelines, near, music, songs, sound: Default::default(), shaders: Default::default() })
     }
 
-    /// What an ME gets of the show.
-    pub fn for_me(&self) -> MeParts {
-        MeParts { catalog: self.catalog.clone(), state: self.state.clone(), sources: self.sources.clone(), costs: self.costs.clone(), beat: self.beat.clone(), timelines: self.timelines.reader() }
+    /// What ME `me` reads of the show.
+    pub fn for_me(&self, me: &MeName) -> MeReads {
+        MeReads { catalog: self.catalog.clone(), per_frame: self.state.per_frame_reader(), left: self.state.on_air(me), sources: self.sources.clone(), costs: self.costs.clone(), beat: self.beat.clone(), timelines: self.timelines.reader() }
     }
 
     /// What plays in time.
@@ -102,12 +102,14 @@ impl Show {
     }
 }
 
-/// What an ME uses of the show: the scenes, the state (its `PerFrame` in every frame; what was on air), the running
-/// sources, the costs it reports, the beat (automix), the timelines (their keys).
+/// What an ME reads of the show, and where it reports what a scene costs.
 #[derive(Clone)]
-pub struct MeParts {
+pub struct MeReads {
     pub catalog: Arc<Catalog>,
-    pub state: Arc<State>,
+    pub per_frame: Reader<PerFrame>,
+    /// what was on it when it last ran (None: nothing known)
+    pub left: Option<OnAir>,
+    /// the running sources, shared between the MEs
     pub sources: Arc<SourceRegistry>,
     pub costs: Arc<Costs>,
     pub beat: Arc<Beat>,

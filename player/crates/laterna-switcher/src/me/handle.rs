@@ -15,7 +15,7 @@ use laterna_core::show::settings::{EditorReload, TransitionRate};
 
 use crate::clock::{ClockRole, FrameRate};
 use crate::outputs::{OutputPorts, Outputs, OutputsCmd, Presenter, PresentedWindows};
-use crate::show::MeParts;
+use crate::show::MeReads;
 use crate::frames::Frames;
 use super::me::Me;
 
@@ -27,7 +27,7 @@ pub struct MeSettings {
     pub frame_rate: FrameRate,
     /// swaps of one of its windows wait for the display (and pace the ME)
     pub vsync: bool,
-    pub show: MeParts,
+    pub show: MeReads,
     pub clock: Arc<crate::clock::Clock>,
     /// this ME advances the show clock, or waits for its ticks
     pub clock_role: ClockRole,

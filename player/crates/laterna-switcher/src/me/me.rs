@@ -15,7 +15,7 @@ use laterna_core::show::state::PerFrame;
 
 use crate::outputs::Outputs;
 use crate::render::mixer::Mixer;
-use crate::show::MeParts;
+use crate::show::MeReads;
 use crate::source::{FreshFrames, SourceThread};
 use super::dsks::Dsk;
 use super::feeds::Feeds;
@@ -82,10 +82,9 @@ pub(super) struct Me {
     pub(super) gl: OffscreenGlContext,
 }
 
-/// The show as an ME sees it: its parts, and the scenes and state as of this frame.
+/// The show as an ME sees it: what it reads, and the scenes and state as of this frame.
 pub(super) struct MeShow {
-    /// The show's catalog, state, sources, costs and beat, shared with the switcher.
-    pub(super) parts: MeParts,
+    pub(super) reads: MeReads,
     /// The scenes as of this frame (`refresh` at its start; after a rescan at once).
     pub(super) scenes: Arc<Vec<Scene>>,
     /// What this frame reads of the show's state: frame rate caps, render scales, restart on take, the keys.
@@ -93,15 +92,15 @@ pub(super) struct MeShow {
 }
 
 impl MeShow {
-    fn new(parts: MeParts) -> MeShow {
-        let (scenes, per_frame) = (parts.catalog.scenes(), parts.state.per_frame());
-        MeShow { parts, scenes, per_frame }
+    fn new(reads: MeReads) -> MeShow {
+        let (scenes, per_frame) = (reads.catalog.scenes(), reads.per_frame.get());
+        MeShow { reads, scenes, per_frame }
     }
 
     /// The scenes and the state as of now (at the start of a frame, after a rescan).
     pub(super) fn refresh(&mut self) {
-        self.scenes = self.parts.catalog.scenes();
-        self.per_frame = self.parts.state.per_frame();
+        self.scenes = self.reads.catalog.scenes();
+        self.per_frame = self.reads.per_frame.get();
     }
 }
 
@@ -156,7 +155,7 @@ impl Me {
     /// Program and preview as they were when the show last ran. The first time (or if those scenes are gone): black
     /// on program, the first background on preview. Keys and FTB start off.
     pub(super) fn power_up(&mut self) {
-        if let Some(on_air) = self.show.parts.state.on_air(&self.name) {
+        if let Some(on_air) = self.show.reads.left.clone() {
             // the program first: it lands first, so a scene on both is one running copy
             for (id, dest) in [(on_air.program, Dest::Pgm), (on_air.preview, Dest::Pvw { reloaded: false })] {
                 if let Some(index) = id.and_then(|id| self.index_of(&id)) {

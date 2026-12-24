@@ -111,7 +111,7 @@ impl Desk {
             automix: self.config.automix,
             frame_rate: spec.config.frame_rate.unwrap_or(self.clock.frame_rate()),
             vsync: self.config.vsync,
-            show: self.show.for_me(),
+            show: self.show.for_me(&spec.name),
             clock: self.clock.clock().clone(),
             clock_role: self.clock.role(i),
             reader: i,

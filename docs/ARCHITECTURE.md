@@ -474,7 +474,8 @@ The group `show` is new in the dependency test: below `core`, above `source`; ad
   them (three `ArcSwap`s by hand today).
 - **6b.** (done 2026-12-24; `LiveTimelines` went with it: the clock, the timelines and those that are near are read by
   name) The sound first, as the smallest: `SoundReads` in place of `SoundParts`, no `Arc<State>` in it.
-- **6c.** The tracks (`TrackReads`), then the MEs (`MeReads`).
+- **6c.** (done 2026-12-24; what was on an ME last it gets when it starts; the buttons and the audio gains are in
+  `PerFrame`) The tracks (`TrackReads`), then the MEs (`MeReads`).
 - **6d.** The command loop owns what changes (`Desk { controls, timelines, music, … }`); `Show` goes; the binary gets
   what it reads of it from the `Snapshot` or a reader.
 - **Rule 3 of the test** then holds for `State` too: no `Mutex` in it.

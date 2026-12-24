@@ -29,7 +29,7 @@ impl Me {
         };
         let target = TrackTarget { me: self.name.clone(), dsk };
         let request = SourceRequest { target, scene: &scene, size: (self.width, self.height), scale: self.show.per_frame.scale(&scene.id), fresh, held, own: palette.is_some() };
-        match self.show.parts.sources.source(request, self.gl.share_group()) {
+        match self.show.reads.sources.source(request, self.gl.share_group()) {
             Ok(source) => {
                 if palette.is_some() {
                     source.set_palette(palette);
@@ -55,10 +55,10 @@ impl Me {
             let (source, dest) = self.program.loading.remove(k);
             if let Status::Failed(e) = status {
                 log::warn!("{}: {}: {}", self.name, source.name, e);
-                self.show.parts.sources.set_note(&source.name, Some(e));
+                self.show.reads.sources.set_note(&source.name, Some(e));
                 continue;
             }
-            self.show.parts.sources.set_note(&source.name, source.load_note());
+            self.show.reads.sources.set_note(&source.name, source.load_note());
             self.put(source, dest);
         }
     }
@@ -206,10 +206,10 @@ impl Me {
     /// The catalog index of the source's scene, if that restarts on take (a timeline never does: it goes on).
     fn restarts_on_take(&self, source: &Option<Arc<SourceThread>>) -> Option<usize> {
         let index = self.index_of(&source.as_ref()?.name)?;
-        if self.show.parts.sources.is_timeline(&self.show.scenes[index]) {
+        if self.show.reads.sources.is_timeline(&self.show.scenes[index]) {
             return None;
         }
-        self.show.per_frame.auto_restart(&self.show.scenes[index], &self.show.parts.catalog.groups()).0.then_some(index)
+        self.show.per_frame.auto_restart(&self.show.scenes[index], &self.show.reads.catalog.groups()).0.then_some(index)
     }
 
     /// A scene whose render scale changed (setup, ⚙) is loaded again at that size where it is; a waiting fresh copy

@@ -17,7 +17,7 @@ use laterna_core::show::state::RenderScale;
 use laterna_show_timeline::TrackTarget;
 use parking_lot::Mutex;
 
-use crate::source::{SourceSpec, SourceThread, TrackLoader, TrackParts};
+use crate::source::{SourceSpec, SourceThread, TrackLoader, TrackReads};
 
 /// A running source is shared by the scene file, its save time, the output size and the render scale; a
 /// timeline's by the track too.
@@ -35,7 +35,7 @@ pub struct SourceRegistry {
     notes: Mutex<HashMap<SceneId, String>>,
     prime: OnceLock<Prime>,
     /// what a timeline's tracks take of the show
-    tracks: OnceLock<TrackParts>,
+    tracks: OnceLock<TrackReads>,
 }
 
 /// What an ME asks the registry for.
@@ -69,14 +69,14 @@ impl SourceRegistry {
     }
 
     /// The scenes that are timelines play from now on (set once).
-    pub fn play_timelines(&self, parts: TrackParts) {
-        let _ = self.tracks.set(parts);
+    pub fn play_timelines(&self, reads: TrackReads) {
+        let _ = self.tracks.set(reads);
     }
 
     /// What loads `request`'s scene: a timeline's track, else the loader.
     fn loader_for(&self, request: &SourceRequest) -> Arc<dyn SourceLoader> {
         match self.tracks.get().filter(|_| self.is_timeline(request.scene)) {
-            Some(parts) => Arc::new(TrackLoader { parts: parts.clone(), scene: request.scene.id.clone(), target: request.target.clone(), size: request.scale.of(request.size.0, request.size.1) }),
+            Some(reads) => Arc::new(TrackLoader { reads: reads.clone(), scene: request.scene.id.clone(), target: request.target.clone(), size: request.scale.of(request.size.0, request.size.1) }),
             None => self.loader.clone(),
         }
     }

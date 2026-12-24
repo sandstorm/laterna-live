@@ -1,4 +1,4 @@
-//! What an ME needs from the state in every frame.
+//! What an ME, and a timeline's track, read of the state in every frame.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
@@ -9,8 +9,9 @@ use crate::show::config::Group;
 use crate::show::brightness::Brightness;
 use crate::show::palette::{KeepsColors, Palette};
 use crate::show::settings::{AutoRestart, AutomixPicks};
+use super::buttons::{Buttons, Row};
 use super::ShowState;
-use super::scene_look::{FrameRateCap, RenderScale, Role, SceneLook};
+use super::scene_look::{AudioGain, FrameRateCap, RenderScale, Role, SceneLook};
 
 /// What an ME needs from the state in every frame, published as a new `Arc` when it changes (no lock in the frame
 /// loop).
@@ -20,6 +21,8 @@ pub struct PerFrame {
     scales: HashMap<SceneId, RenderScale>,
     auto_restart: HashMap<SceneId, AutoRestart>,
     automix: HashMap<SceneId, AutomixPicks>,
+    audio_gains: HashMap<SceneId, AudioGain>,
+    buttons: Buttons,
     brightness: HashMap<MeName, Brightness>,
     /// per ME that keeps its colours: which
     palettes: HashMap<MeName, Arc<Palette>>,
@@ -40,6 +43,8 @@ impl ShowState {
             scales: by_scene(looks, |look| look.render_scale),
             auto_restart: by_scene(looks, |look| look.auto_restart),
             automix: by_scene(looks, |look| look.automix),
+            audio_gains: by_scene(looks, |look| look.audio_gain),
+            buttons: self.arrangement.buttons.clone(),
             brightness: self.on_air.iter().map(|(me, on_air)| (me.clone(), on_air.brightness)).collect(),
             palettes: self.on_air.iter().filter_map(|(me, on_air)| Some((me.clone(), Arc::new(on_air.palette.clone().filter(|palette| !palette.is_waiting())?)))).collect(),
             waiting: self.on_air.iter().filter(|(_, on_air)| on_air.palette.as_ref().is_some_and(Palette::is_waiting)).map(|(me, _)| me.clone()).collect(),
@@ -95,6 +100,16 @@ impl PerFrame {
             return restart;
         }
         AutoRestart(self.is_key(&scene.id) || self.auto_restart_all.0)
+    }
+
+    pub fn audio_gain(&self, scene: &SceneId) -> AudioGain {
+        self.audio_gains.get(scene).copied().unwrap_or_default()
+    }
+
+    /// Whether `scene` has a button on `row` of ME `me`.
+    pub fn visible(&self, me: &MeName, row: Row, scene: &SceneId) -> bool {
+        let role = if self.is_key(scene) { Role::Key } else { Role::Background };
+        self.buttons.shown(me, row, scene, role)
     }
 
     /// Automix may pick the scene.

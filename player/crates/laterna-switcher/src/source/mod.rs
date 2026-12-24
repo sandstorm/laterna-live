@@ -25,4 +25,4 @@ pub use fresh_frames::FreshFrames;
 pub use link::{Animations, Status, AUDIO};
 pub use orphans::join_orphans;
 pub use source_thread::{SourceSpec, SourceThread};
-pub use track::{TrackLoader, TrackParts};
+pub use track::{TrackLoader, TrackReads};

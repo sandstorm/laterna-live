@@ -57,12 +57,12 @@ impl Me {
     /// What automix does now, if it is on and it is time. It waits while a timeline is on program or preview: the
     /// operator takes that.
     pub(super) fn automix_step(&mut self) -> Option<MeCommand> {
-        let timelines = self.show.parts.timelines.get();
+        let timelines = self.show.reads.timelines.get();
         if [&self.program.pgm, &self.program.pvw].into_iter().flatten().any(|source| timelines.get(&source.name).is_some()) {
             return None;
         }
         let mut automixer = self.automix.automixer.take()?;
-        let now = self.show.parts.beat.now();
+        let now = self.show.reads.beat.now();
         let program = &self.program;
         let other_on_preview = program.pvw.as_ref().is_some_and(|pvw| program.pgm.as_ref().is_none_or(|pgm| pgm.name != pvw.name));
         let sees = Sees {
@@ -93,7 +93,7 @@ impl Me {
         }
         let scenes = &self.show.scenes;
         let per_frame = &self.show.per_frame;
-        let mut choices: Vec<usize> = self.show.parts.state.read(|state| (0..scenes.len()).filter(|&index| !self.show.parts.sources.is_timeline(&scenes[index])).filter(|&index| per_frame.automix(&scenes[index].id).0 && state.visible(&self.name, Row::Pvw, &scenes[index].id)).collect());
+        let mut choices: Vec<usize> = (0..scenes.len()).filter(|&index| !self.show.reads.sources.is_timeline(&scenes[index])).filter(|&index| per_frame.automix(&scenes[index].id).0 && per_frame.visible(&self.name, Row::Pvw, &scenes[index].id)).collect();
         while recent.len() > 4.min(choices.len().saturating_sub(1)) {
             recent.pop_front();
         }
