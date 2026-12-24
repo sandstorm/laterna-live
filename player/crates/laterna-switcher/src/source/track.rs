@@ -10,7 +10,7 @@ use std::sync::Arc;
 use std::time::SystemTime;
 
 use laterna_base_gl::{Gl, OffscreenGlContext, ShareGroup};
-use laterna_core::api::command::SceneId;
+use laterna_core::show::ids::SceneId;
 use laterna_core::ports::{SourceKind, SourceLoader};
 use laterna_core::show::catalog::Catalog;
 use laterna_core::show::color_wheel::Harmony;

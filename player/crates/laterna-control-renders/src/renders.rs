@@ -8,7 +8,8 @@ use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 
 use laterna_core::ports::RenderJobs;
-use laterna_core::api::command::{InternalCommand, SceneId};
+use laterna_core::api::command::InternalCommand;
+use laterna_core::show::ids::SceneId;
 use laterna_core::api::handle::SwitcherHandle;
 use laterna_core::api::render_job::{AudioMeasurement, RenderJobKind, RenderJobView, RenderProgress};
 use laterna_core::api::snapshot::Snapshot;

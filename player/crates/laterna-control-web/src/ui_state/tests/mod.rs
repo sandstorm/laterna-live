@@ -2,7 +2,8 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use laterna_algo_frametime::{Cost, FrameRate, STAGES, TimeWindowStats, Times};
-use laterna_core::api::command::{BankId, FaderView, MeId, PresetSlot, SurfaceView};
+use laterna_core::api::command::{FaderView, SurfaceView};
+use laterna_core::show::ids::{BankId, MeId, PresetSlot};
 use laterna_core::api::me_view::{DisplayFit, DskView, FadeToBlack, Fit, MeView, OnPreview, OnProgram, RetryIn};
 use laterna_core::api::snapshot::{BeatPage, MeSnapshot, MultiviewView, OutputsView, Param, ParamKind, ParamValue, SceneInfo, Snapshot, SoundInput};
 use laterna_core::api::wizard::{CardPicture, WizardEnd, WizardItem, WizardQuestion, WizardScreen, WizardStep, WizardView};

@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use laterna_source::ParamValue;
 
-use crate::api::command::PresetSlot;
+use crate::show::ids::PresetSlot;
 use crate::show::color_wheel::Harmony;
 use super::animation::Animation;
 use super::values::{Animations, Values, PRESETS};

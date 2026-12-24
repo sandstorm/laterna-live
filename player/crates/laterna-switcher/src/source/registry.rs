@@ -10,7 +10,7 @@ use std::sync::{Arc, OnceLock, Weak};
 use std::time::SystemTime;
 
 use laterna_base_gl::ShareGroup;
-use laterna_core::api::command::SceneId;
+use laterna_core::show::ids::SceneId;
 use laterna_core::ports::{SourceKind, SourceLoader};
 use laterna_core::show::catalog::Scene;
 use laterna_core::show::state::RenderScale;

@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::api::command::{DskId, SceneId};
+use crate::show::ids::{DskId, SceneId};
 use crate::show::config::{MeName, MAX_DSKS};
 use super::scene_look::Role;
 

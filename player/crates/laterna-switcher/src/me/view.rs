@@ -3,7 +3,7 @@
 use std::sync::Arc;
 use std::time::Instant;
 
-use laterna_core::api::command::SceneId;
+use laterna_core::show::ids::SceneId;
 use laterna_core::api::me_view::{DskView, FadeToBlack, MeView, OnPreview, OnProgram};
 
 use super::health::LastSecond;

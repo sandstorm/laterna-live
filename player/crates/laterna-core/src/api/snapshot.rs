@@ -12,7 +12,8 @@ use serde::Serialize;
 pub use laterna_source::{Param, ParamKind, ParamValue};
 
 use crate::api::answer::Answers;
-use crate::api::command::{BankId, MeId, RoutingRevision, SceneId, SurfaceView};
+use crate::api::command::{RoutingRevision, SurfaceView};
+use crate::show::ids::{BankId, MeId, SceneId};
 use crate::api::me_view::{MeView, RetryIn};
 use crate::api::music_view::MusicView;
 use crate::api::render_job::RenderJobView;

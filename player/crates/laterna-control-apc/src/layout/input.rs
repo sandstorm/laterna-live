@@ -2,7 +2,8 @@
 
 use std::time::Instant;
 
-use laterna_core::api::command::{BankId, BeatCommand, Command, DskId, MeCommand, MeId, PresetSlot, SceneId, ShowCommand, SceneCommand};
+use laterna_core::api::command::{BeatCommand, Command, MeCommand, ShowCommand, SceneCommand};
+use laterna_core::show::ids::{BankId, DskId, MeId, PresetSlot, SceneId};
 use laterna_core::api::snapshot::{ParamValue, Snapshot};
 use laterna_core::show::brightness::Brightness;
 use laterna_core::show::transition_bar::BarPosition;

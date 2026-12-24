@@ -6,7 +6,9 @@ use std::time::{Duration, Instant};
 
 use laterna_base_gl::{self as gl, OffscreenGlContext};
 use laterna_core::api::answer::RequestId;
-use laterna_core::api::command::{Command, InternalCommand, MeCommand, MeEdit, MeId, OutputCommand, RouteAnswer, RouteRequest, RoutingRevision};
+use laterna_core::api::command::{Command, InternalCommand, MeCommand, OutputCommand, RouteAnswer, RouteRequest, RoutingRevision};
+use laterna_core::show::config::MeEdit;
+use laterna_core::show::ids::MeId;
 use laterna_core::api::handle::SwitcherHandle;
 use laterna_core::ports::{ConfigStore, ShownWindow, Windows, WindowUse};
 use laterna_core::show::brightness::Brightness;

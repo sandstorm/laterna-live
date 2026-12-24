@@ -6,7 +6,8 @@ use std::time::{Duration, Instant};
 use laterna_algo_frametime::{Cost, Drops, FrameRate, Load, Stage, TimeWindowStats};
 use serde::{Serialize, Serializer};
 
-use crate::api::command::{DskCommand, DskId, SceneId};
+use crate::api::command::DskCommand;
+use crate::show::ids::{DskId, SceneId};
 use crate::show::automix::Automix;
 use crate::show::brightness::Brightness;
 use crate::show::route::Route;

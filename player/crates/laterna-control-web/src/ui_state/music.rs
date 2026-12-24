@@ -1,6 +1,6 @@
 //! The music player: its playlist with what is known of each file, what plays, how it plays.
 
-use laterna_core::api::command::SceneId;
+use laterna_core::show::ids::SceneId;
 use laterna_core::api::music_view::MusicTransport;
 use laterna_core::api::snapshot::Snapshot;
 use laterna_core::api::song_view::{SongFileState, SongOwner};

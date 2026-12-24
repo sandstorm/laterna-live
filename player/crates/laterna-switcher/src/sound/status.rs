@@ -6,7 +6,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use laterna_base_media::audio::Speakers;
-use laterna_core::api::command::SceneId;
+use laterna_core::show::ids::SceneId;
 use laterna_core::api::song_view::{SoundDevice, SoundView};
 use laterna_core::show::state::SoundOutputId;
 use parking_lot::Mutex;

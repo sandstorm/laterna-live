@@ -4,7 +4,7 @@ import { pairedDifferences, type Window } from "./pairs.ts";
 import { robust } from "./robust.ts";
 import { clapTimes, flashTimes, type CameraFrame } from "./video-events.ts";
 
-/** The flashes of a delay test, a second apart, the first a second after it is asked for (DELAY_TEST_FLASHES in command.rs). */
+/** The flashes of a delay test, a second apart, the first a second after it is asked for (DELAY_TEST_FLASHES in laterna-core, api/command/output.rs). */
 export const FLASHES = 8;
 /** How long the page listens and looks after it asked for them (ms). */
 export const FLASHES_LAST_MS = (FLASHES + 1.5) * 1000;

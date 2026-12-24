@@ -5,7 +5,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use laterna_core::api::command::{SceneId, TimelineCommand};
+use laterna_core::api::command::TimelineCommand;
+use laterna_core::show::ids::SceneId;
 use laterna_core::api::timeline_view::TimelineView;
 use laterna_core::ports::TimelineStore;
 use laterna_core::show::state::linked_file;

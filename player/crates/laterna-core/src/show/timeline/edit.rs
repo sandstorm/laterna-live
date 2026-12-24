@@ -4,7 +4,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::api::command::{PresetSlot, SceneId};
+use crate::show::ids::{PresetSlot, SceneId};
 use crate::show::state::Preset;
 use super::clip::{Clip, ClipId};
 use super::song::{Song, SongId};

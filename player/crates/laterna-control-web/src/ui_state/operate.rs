@@ -3,7 +3,8 @@
 
 use std::collections::BTreeMap;
 
-use laterna_core::api::command::{MeId, SceneId, SurfaceView};
+use laterna_core::api::command::SurfaceView;
+use laterna_core::show::ids::{MeId, SceneId};
 use laterna_core::api::speed_editor::SpeedEditorView;
 use laterna_core::api::render_job::RenderJobView;
 use laterna_core::api::snapshot::{BeatPage, Param, ParamKind, SceneInfo, Snapshot};

@@ -2,7 +2,7 @@
 //! act on an ME's first window (keys, a controller) or that a window's own close button sends. All of them are changes of
 //! the routing.
 
-use laterna_core::api::command::MeId;
+use laterna_core::show::ids::MeId;
 use laterna_core::ports::{ShownWindow, WindowUse};
 use laterna_core::show::config::DisplayId;
 use laterna_core::show::output_window::{OutputWindow, WindowId};

@@ -3,7 +3,8 @@
 
 use std::sync::Arc;
 
-use laterna_core::api::command::{MeCommand, SceneId};
+use laterna_core::api::command::MeCommand;
+use laterna_core::show::ids::SceneId;
 use laterna_core::api::me_view::MeView;
 use laterna_core::show::config::MeName;
 use laterna_core::show::timeline::Timeline;

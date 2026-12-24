@@ -4,7 +4,8 @@ use std::time::Instant;
 
 use std::sync::Arc;
 
-use laterna_core::api::command::{InternalCommand, MeCommand, MeId, MusicCommand, SceneId, ShowCommand, SceneCommand, TimelineCommand};
+use laterna_core::api::command::{InternalCommand, MeCommand, MusicCommand, ShowCommand, SceneCommand, TimelineCommand};
+use laterna_core::show::ids::{MeId, SceneId};
 use laterna_core::show::config::MeName;
 use laterna_core::show::palette::{KeepsColors, Palette};
 use laterna_core::show::settings::{EditorReload, ShowMode};

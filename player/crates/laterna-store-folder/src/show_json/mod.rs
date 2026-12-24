@@ -11,7 +11,7 @@ mod write;
 
 use std::path::{Path, PathBuf};
 
-use laterna_core::api::command::MeEdit;
+use laterna_core::show::config::MeEdit;
 use laterna_core::ports::ConfigStore;
 use laterna_core::show::config::{MeName, NewGroup, ShowConfig, ShowMes};
 use laterna_core::show::route::Route;

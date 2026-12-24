@@ -1,4 +1,5 @@
-use laterna_core::api::command::{Command, MeCommand, MeId};
+use laterna_core::api::command::{Command, MeCommand};
+use laterna_core::show::ids::MeId;
 use laterna_core::show::config::DisplayId;
 use laterna_core::show::output_window::{OutputWindow, WindowId};
 use laterna_core::show::route::{OutputName, Route, Sink};

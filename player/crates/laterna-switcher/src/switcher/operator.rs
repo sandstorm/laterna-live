@@ -2,7 +2,8 @@
 
 use std::time::Instant;
 
-use laterna_core::api::command::{EditedView, MeId, SceneId, SurfaceView, EDITED_FOR};
+use laterna_core::api::command::{EditedView, SurfaceView, EDITED_FOR};
+use laterna_core::show::ids::{MeId, SceneId};
 use laterna_core::api::speed_editor::{SpeedEditorHolder, SpeedEditorInput};
 use laterna_core::show::settings::{EditorReload, ShowMode};
 

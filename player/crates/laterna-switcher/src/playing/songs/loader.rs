@@ -204,7 +204,7 @@ impl Loader {
 mod tests {
     use std::path::{Path, PathBuf};
 
-    use laterna_core::api::command::SceneId;
+    use laterna_core::show::ids::SceneId;
     use laterna_core::show::timeline::Timeline;
     use serde_json::json;
 

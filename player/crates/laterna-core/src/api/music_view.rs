@@ -1,7 +1,7 @@
 //! What the music player does at the moment, as control surfaces see it. Its playlist and settings are in the show's state
 //! (`Music`), what is known of its files in the snapshot's songs.
 
-use crate::api::command::SceneId;
+use crate::show::ids::SceneId;
 use crate::show::state::MusicSongId;
 
 #[derive(Clone, PartialEq, Debug, Default)]

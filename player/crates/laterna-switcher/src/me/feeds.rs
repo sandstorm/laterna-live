@@ -161,6 +161,6 @@ mod tests {
         assert_eq!(layers_of(Feed::Program, 0.5, &mix, &keys), (vec![(1, 0.375), (2, 0.125)], vec![(3, 0.5), (5, 0.25)]));
         assert_eq!(layers_of(Feed::Clean, 1.0, &mix, &keys), (mix.to_vec(), vec![]));
         assert_eq!(layers_of(Feed::Dsks, 1.0, &mix, &keys), (vec![], vec![(3, 1.0), (5, 0.5)]));
-        assert_eq!(layers_of(Feed::Dsk(laterna_core::api::command::DskId(2)), 1.0, &mix, &keys), (vec![], vec![(5, 0.5)]));
+        assert_eq!(layers_of(Feed::Dsk(laterna_core::show::ids::DskId(2)), 1.0, &mix, &keys), (vec![], vec![(5, 0.5)]));
     }
 }

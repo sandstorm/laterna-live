@@ -3,7 +3,8 @@
 
 use std::collections::VecDeque;
 
-use laterna_core::api::command::{MeCommand, SceneId};
+use laterna_core::api::command::MeCommand;
+use laterna_core::show::ids::SceneId;
 use laterna_core::show::automix::Automix;
 use laterna_core::show::state::Row;
 

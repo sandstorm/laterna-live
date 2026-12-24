@@ -1,0 +1,83 @@
+//! What the parts of a show are named by: a scene (`SceneId`: its folder, never its place in the catalog, which a
+//! rescan changes), an ME, a DSK, a bank of the grid, a preset slot. As JSON each is its plain value.
+
+use serde::{Deserialize, Serialize};
+
+/// A scene by its id: its folder below the show root (`Scene::id`). As JSON: the id as text.
+#[derive(Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Debug, Serialize, Deserialize)]
+#[serde(transparent)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct SceneId(pub String);
+
+impl SceneId {
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+/// Maps keyed by `SceneId` are looked up by `&str`.
+impl std::borrow::Borrow<str> for SceneId {
+    fn borrow(&self) -> &str {
+        &self.0
+    }
+}
+
+impl From<&str> for SceneId {
+    fn from(s: &str) -> SceneId {
+        SceneId(s.to_string())
+    }
+}
+
+/// An ME by its place in the show (show.json's order; the MEs do not change while the show runs). As JSON: the
+/// index.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Default, Debug, Serialize, Deserialize)]
+#[serde(transparent)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct MeId(pub usize);
+
+impl MeId {
+    pub fn index(self) -> usize {
+        self.0
+    }
+}
+
+/// A downstream key (DSK) of an ME by its place, from 0 (its row and feed: "dsk1" for 0).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Debug, Serialize, Deserialize)]
+#[serde(transparent)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct DskId(pub u8);
+
+impl DskId {
+    pub fn index(self) -> usize {
+        self.0 as usize
+    }
+
+    /// Its row's and feed's name: "dsk1", "dsk2", …
+    pub fn name(self) -> String {
+        format!("dsk{}", self.0 + 1)
+    }
+}
+
+/// A bank of an ME's grid by its place, from 0 (the control surfaces show one at a time).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Default, Debug, Serialize, Deserialize)]
+#[serde(transparent)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct BankId(pub u8);
+
+impl BankId {
+    pub fn index(self) -> usize {
+        self.0 as usize
+    }
+}
+
+/// A preset slot of a scene, from 1 (as the pads and the page number them) to `PRESETS`.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Debug, Serialize, Deserialize)]
+#[serde(transparent)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct PresetSlot(pub u8);
+
+impl PresetSlot {
+    pub fn number(self) -> usize {
+        self.0 as usize
+    }
+}

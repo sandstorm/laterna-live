@@ -3,7 +3,7 @@
 use std::sync::Arc;
 use std::time::Instant;
 
-use laterna_core::api::command::BankId;
+use laterna_core::show::ids::BankId;
 use laterna_core::api::snapshot::{MeSnapshot, MultiviewView, OutputsView, SceneInfo, Snapshot};
 use laterna_core::show::catalog::Scene;
 use laterna_core::show::state::{PerFrame, ShowState};

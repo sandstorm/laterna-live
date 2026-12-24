@@ -3,7 +3,8 @@
 
 use std::sync::Arc;
 
-use laterna_core::api::command::{MusicCommand, SceneId};
+use laterna_core::api::command::MusicCommand;
+use laterna_core::show::ids::SceneId;
 use laterna_core::api::music_view::{MusicTransport, MusicView};
 use laterna_core::show::state::{linked_file, AfterSong, Music, MusicSong, MusicSongId, State};
 

@@ -1,7 +1,8 @@
 use std::sync::Arc;
 use std::time::Instant;
 
-use laterna_core::api::command::{BankId, BeatCommand, Command, DskCommand, DskId, MeCommand, MeId, PresetSlot, SceneId, ShowCommand, SceneCommand};
+use laterna_core::api::command::{BeatCommand, Command, DskCommand, MeCommand, ShowCommand, SceneCommand};
+use laterna_core::show::ids::{BankId, DskId, MeId, PresetSlot, SceneId};
 use laterna_core::api::me_view::{DskView, MeView, OnProgram};
 use laterna_core::api::snapshot::{MeSnapshot, Param, ParamKind, ParamValue, SceneInfo, Snapshot};
 use laterna_core::show::brightness::Brightness;

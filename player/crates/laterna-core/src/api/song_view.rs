@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use serde::Serialize;
 
-use crate::api::command::SceneId;
+use crate::show::ids::SceneId;
 
 /// Waveform peaks a second (`SongFacts::peaks`).
 pub const PEAKS_PER_SECOND: u32 = 50;

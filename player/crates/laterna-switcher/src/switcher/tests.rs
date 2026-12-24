@@ -4,7 +4,9 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use laterna_base_gl::{self as gl, OffscreenGlContext};
-use laterna_core::api::command::{BankId, Command, DskCommand, DskId, MeCommand, MeEdit, MeId, MusicCommand, OutputCommand, PresetSlot, RouteAnswer, RouteRequest, SceneId, WizardRequest, ShowCommand, SceneCommand, TimelineCommand};
+use laterna_core::api::command::{Command, DskCommand, MeCommand, MusicCommand, OutputCommand, RouteAnswer, RouteRequest, WizardRequest, ShowCommand, SceneCommand, TimelineCommand};
+use laterna_core::show::config::MeEdit;
+use laterna_core::show::ids::{BankId, DskId, MeId, PresetSlot, SceneId};
 use laterna_core::api::answer::{Answered, RequestId};
 use laterna_core::api::handle::SwitcherHandle;
 use laterna_core::api::music_view::MusicTransport;

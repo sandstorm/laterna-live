@@ -2,7 +2,8 @@
 //! answers of those that wait for the presenting threads are kept by their own threads (`record`) for the next snapshot.
 
 use laterna_core::api::answer::RequestId;
-use laterna_core::api::command::{IdentifyRequest, MeId, OutputCommand, RouteAnswer, RouteRequest, WizardRequest, CHANGED_ELSEWHERE, DELAY_TEST_FLASHES};
+use laterna_core::api::command::{IdentifyRequest, OutputCommand, RouteAnswer, RouteRequest, WizardRequest, CHANGED_ELSEWHERE, DELAY_TEST_FLASHES};
+use laterna_core::show::ids::MeId;
 use laterna_core::ports::ConfigStore;
 use laterna_core::show::restart::{self, Drastic};
 use laterna_core::show::route::{describe, Route};

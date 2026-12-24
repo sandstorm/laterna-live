@@ -4,7 +4,7 @@ use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
-use crate::api::command::DskId;
+use crate::show::ids::DskId;
 use crate::show::config::MeName;
 use super::clip::{Clip, ClipId};
 

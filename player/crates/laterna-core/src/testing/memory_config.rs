@@ -3,7 +3,7 @@
 use laterna_algo_frametime::FrameRate;
 use parking_lot::Mutex;
 
-use crate::api::command::MeEdit;
+use crate::show::config::MeEdit;
 use crate::ports::ConfigStore;
 use crate::show::config::{Group, MeConfig, MeName, MeSpec, NewGroup, ShowConfig, ShowMe, ShowMes};
 use crate::show::route::Route;

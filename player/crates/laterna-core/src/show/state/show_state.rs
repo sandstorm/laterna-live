@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::api::command::SceneId;
+use crate::show::ids::SceneId;
 use crate::show::config::MeName;
 use super::arrangement::Arrangement;
 use super::beat::BeatSettings;

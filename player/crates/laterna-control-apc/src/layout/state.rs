@@ -3,7 +3,8 @@
 
 use std::time::Instant;
 
-use laterna_core::api::command::{BankId, Command, SurfaceView, PresetSlot, SceneId, SceneCommand};
+use laterna_core::api::command::{Command, SurfaceView, SceneCommand};
+use laterna_core::show::ids::{BankId, PresetSlot, SceneId};
 use laterna_core::api::snapshot::Snapshot;
 
 use super::grid::{Half, HOLD};

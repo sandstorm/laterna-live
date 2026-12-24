@@ -118,7 +118,7 @@ pub fn apply(routing: &Routing) -> RouteAnswer {
 pub mod tests {
     use std::sync::mpsc::Sender;
 
-    use laterna_core::api::command::MeEdit;
+    use laterna_core::show::config::MeEdit;
     use laterna_core::show::config::{DisplayId, ShowConfig};
     use laterna_core::show::output_window::{OutputWindow, WindowId};
     use laterna_core::show::route::Sink;

@@ -4,7 +4,7 @@
 
 use laterna_algo_frametime::FrameRate;
 
-use crate::api::command::MeEdit;
+use crate::show::config::MeEdit;
 use crate::show::config::MeName;
 use crate::show::route::{Route, Sink};
 

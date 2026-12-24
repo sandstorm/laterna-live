@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use laterna_source::Param;
 use serde_json::Value;
 
-use crate::api::command::{PresetSlot, SceneId};
+use crate::show::ids::{PresetSlot, SceneId};
 use crate::show::state::{Preset, PRESETS};
 use super::clip::{Clip, ClipLook};
 use super::song::Song;
@@ -152,7 +152,7 @@ mod tests {
     #[test]
     fn at_a_moment() {
         let timeline = Timeline::from_json(&show()).unwrap();
-        let target = |dsk: Option<u8>| TrackTarget { me: "STAGE".into(), dsk: dsk.map(crate::api::command::DskId) };
+        let target = |dsk: Option<u8>| TrackTarget { me: "STAGE".into(), dsk: dsk.map(crate::show::ids::DskId) };
         let scene = |dsk, time| timeline.track(&target(dsk)).and_then(|track| track.at(time)).map(|shown| shown.clip.scene.as_str());
         assert_eq!([scene(None, 2.0), scene(Some(0), 2.0), scene(Some(1), 2.0), scene(None, 1e6)], [Some("led/a"), Some("lt/a"), None, None]);
         // the first song begins 2 s into its file, its first bar is at 3 s there

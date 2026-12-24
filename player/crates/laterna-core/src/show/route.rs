@@ -6,7 +6,7 @@ use std::collections::{HashMap, HashSet};
 
 use serde::{Deserialize, Serialize};
 
-use crate::api::command::DskId;
+use crate::show::ids::DskId;
 use crate::show::config::{DisplayId, MeName};
 use crate::show::output_window::{OutputWindow, WindowId};
 use crate::show::section::Section;

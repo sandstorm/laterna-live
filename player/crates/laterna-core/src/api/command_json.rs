@@ -96,7 +96,8 @@ fn family<T: DeserializeOwned>(v: &Value) -> Option<Result<T, serde_json::Error>
 }
 
 #[cfg(feature = "ts")]
-use crate::api::command::{DskCommand, DskId, MeId, SceneCommand, SceneId, TimelineCommand};
+use crate::api::command::{DskCommand, SceneCommand, TimelineCommand};
+use crate::show::ids::{DskId, MeId, SceneId};
 
 /// The TypeScript type of `Command`'s JSON (only for the bindings).
 #[cfg(feature = "ts")]

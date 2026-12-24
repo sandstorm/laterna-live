@@ -4,7 +4,7 @@
 use std::time::Duration;
 
 use laterna_algo_frametime::{Cost, FrameRate};
-use laterna_core::api::command::{BankId, SceneId};
+use laterna_core::show::ids::{BankId, SceneId};
 use laterna_core::api::me_view::{DisplayFit, FadeToBlack, MeView, RetryIn};
 use laterna_core::api::snapshot::{MeSnapshot, Snapshot};
 use laterna_core::show::automix::Automix;

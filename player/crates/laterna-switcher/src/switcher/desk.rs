@@ -6,7 +6,8 @@ use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
 use laterna_core::api::answer::Answers;
-use laterna_core::api::command::{Command, Inbound, MeId, OutputCommand, RouteAnswer, RoutingRevision, ShowCommand};
+use laterna_core::api::command::{Command, Inbound, OutputCommand, RouteAnswer, RoutingRevision, ShowCommand};
+use laterna_core::show::ids::MeId;
 use laterna_core::api::handle::CommandInbox;
 use laterna_core::ports::ShownWindow;
 use laterna_core::show::settings::{ShowMode, WindowMode, NOT_IN_SETUP_MODE};

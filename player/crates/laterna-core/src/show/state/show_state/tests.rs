@@ -1,5 +1,5 @@
 use super::*;
-use crate::api::command::PresetSlot;
+use crate::show::ids::PresetSlot;
 use crate::show::brightness::Brightness;
 use crate::show::config::Group;
 use crate::show::catalog::Scene;
@@ -100,7 +100,7 @@ fn restart_and_visibility() {
     assert!(s.per_frame(AutoRestart(true)).auto_restart(&scene("bg/b", 0), &groups).0, "--auto-restart");
     let s = s.with_arrangement(Arrangement::parse(&json!({"buttons": {"*": {"pvw": {"bg/a": false}}}})).unwrap());
     assert!(!s.visible("LED", Row::Pgm, "bg/a"), "PGM follows PVW, \"*\" for all");
-    assert!(s.visible("LED", Row::Pvw, "bg/b") && !s.visible("LED", Row::Dsk(crate::api::command::DskId(0)), "bg/b"), "a background");
-    assert!(!s.visible("LED", Row::Pvw, "bg/k") && s.visible("LED", Row::Dsk(crate::api::command::DskId(7)), "bg/k"), "a key");
+    assert!(s.visible("LED", Row::Pvw, "bg/b") && !s.visible("LED", Row::Dsk(crate::show::ids::DskId(0)), "bg/b"), "a background");
+    assert!(!s.visible("LED", Row::Pvw, "bg/k") && s.visible("LED", Row::Dsk(crate::show::ids::DskId(7)), "bg/k"), "a key");
     assert!(s.with_look("bg/k", SceneLook::default()).scenes.get("bg/k").is_none(), "a background with nothing set is not stored");
 }

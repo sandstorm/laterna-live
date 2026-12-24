@@ -16,7 +16,7 @@ use crate::show::settings::AutoRestart;
 use crate::show::brightness::Brightness;
 use crate::show::palette::Palette;
 use crate::show::config::MeName;
-use crate::api::command::SceneId;
+use crate::show::ids::SceneId;
 use crate::show::state::{Animations, Arrangement, Music, MusicSongId, OnAir, PRESETS, PerFrame, SceneLook, ShowState, Values};
 
 pub struct State {
