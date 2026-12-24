@@ -18,7 +18,7 @@ pub(super) struct MeAutomix {
     automixer: Option<Automixer>,
     /// The backgrounds that were on program when automix cued the last ones, oldest first: the next pick is none of
     /// them. At most 4 (fewer when there are fewer to pick from); kept while automix is off.
-    recent: VecDeque<String>,
+    recent: VecDeque<SceneId>,
 }
 
 impl MeAutomix {
@@ -58,7 +58,7 @@ impl Me {
     /// operator takes that.
     pub(super) fn automix_step(&mut self) -> Option<MeCommand> {
         let timelines = &self.show.parts.timelines;
-        if [&self.program.pgm, &self.program.pvw].into_iter().flatten().any(|source| timelines.get(&SceneId(source.name.clone())).is_some()) {
+        if [&self.program.pgm, &self.program.pvw].into_iter().flatten().any(|source| timelines.get(&source.name).is_some()) {
             return None;
         }
         let mut automixer = self.automix.automixer.take()?;
@@ -74,7 +74,7 @@ impl Me {
             busy: program.transition.busy(),
         };
         let command = match automixer.step(sees) {
-            Some(Move::Cue) => self.another_background(automixer.takes()).map(|index| MeCommand::Cue { scene: SceneId(self.show.scenes[index].id.clone()) }),
+            Some(Move::Cue) => self.another_background(automixer.takes()).map(|index| MeCommand::Cue { scene: self.show.scenes[index].id.clone() }),
             Some(Move::Cut) => Some(MeCommand::Cut),
             Some(Move::Auto) => Some(MeCommand::Auto),
             None => None,

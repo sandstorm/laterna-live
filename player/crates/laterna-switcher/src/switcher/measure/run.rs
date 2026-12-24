@@ -37,7 +37,7 @@ pub struct Measure {
     /// the ME it runs on
     pub me: usize,
     settings: Settings,
-    ids: Vec<String>,
+    ids: Vec<SceneId>,
     /// so many patches; the ids after them are measured again
     patches: usize,
     at: usize,
@@ -55,8 +55,8 @@ pub enum Next {
 
 impl Measure {
     pub fn new(me: usize, settings: Settings, scenes: &[Scene]) -> Result<Measure, String> {
-        let wanted = |id: &String| settings.only.is_empty() || settings.only.iter().any(|part| id.contains(part.as_str()));
-        let ids: Vec<String> = scenes.iter().map(|scene| scene.id.clone()).filter(wanted).collect();
+        let wanted = |id: &SceneId| settings.only.is_empty() || settings.only.iter().any(|part| id.as_str().contains(part.as_str()));
+        let ids: Vec<SceneId> = scenes.iter().map(|scene| scene.id.clone()).filter(wanted).collect();
         if ids.is_empty() {
             return Err(format!("measure: no patch matches {}", settings.only.join(", ")));
         }
@@ -75,7 +75,7 @@ impl Measure {
         match &mut self.phase {
             None => {
                 self.phase = Some(Phase::Loading(now, false));
-                Next::Command(MeCommand::Program { scene: SceneId(id) })
+                Next::Command(MeCommand::Program { scene: id })
             }
             Some(Phase::Loading(since, cued)) => {
                 let (since, cued) = (*since, *cued);
@@ -106,15 +106,15 @@ impl Measure {
 
     /// Waits for the patch on program, then puts it on preview too; it settles once both show it and nothing loads.
     /// `note`: what the show says about the patch, the reason when it does not go on air.
-    fn loading(&mut self, id: String, view: &MeView, since: Instant, cued: bool, note: Option<String>) -> Next {
+    fn loading(&mut self, id: SceneId, view: &MeView, since: Instant, cued: bool, note: Option<String>) -> Next {
         let now = Instant::now();
         // (measured again right after itself: it is still on, and settles again)
-        let on_air = view.program.as_ref().is_some_and(|program| program.scene.0 == id);
+        let on_air = view.program.as_ref().is_some_and(|program| program.scene == id);
         if on_air && !cued {
             self.phase = Some(Phase::Loading(since, true));
-            return Next::Command(MeCommand::Cue { scene: SceneId(id) });
+            return Next::Command(MeCommand::Cue { scene: id });
         }
-        let on_preview = view.preview.as_ref().is_some_and(|preview| preview.scene.0 == id);
+        let on_preview = view.preview.as_ref().is_some_and(|preview| preview.scene == id);
         let gave_up = now - since > LOAD_LIMIT || (!on_air && now - since > Duration::from_secs(1) && view.loading.is_empty());
         if on_air && view.loading.is_empty() && on_preview {
             self.phase = Some(Phase::Settling(now));
@@ -178,7 +178,7 @@ mod tests {
         let mut m = Measure {
             me: 0,
             settings: Settings { each: 2, only: vec![] },
-            ids: vec![String::new(); 4],
+            ids: vec![SceneId::from(""); 4],
             patches: 4,
             at: 4,
             phase: None,

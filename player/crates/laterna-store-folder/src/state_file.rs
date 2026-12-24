@@ -78,7 +78,7 @@ mod tests {
         assert_eq!(std::fs::read_to_string(r.join(LAYOUT)).unwrap(), layout, "never touched");
         std::fs::write(r.join(STATE), r#"{"version": 4, "arrangement": {"order": ["g/lt-b"]}, "scenes": {"g/lt-b": {"role": "key"}}}"#).unwrap();
         let s = load(&r);
-        assert_eq!((s.arrangement().order.clone(), s.look("g/lt-b").role, s.look("g/a").role), (vec![SceneId::from("g/lt-b")], Role::Key, Role::Background));
+        assert_eq!((s.arrangement().order.clone(), s.look(&"g/lt-b".into()).role, s.look(&"g/a".into()).role), (vec![SceneId::from("g/lt-b")], Role::Key, Role::Background));
     }
 
     /// A state.json cut in half, or of another version, is kept aside; the show starts empty.

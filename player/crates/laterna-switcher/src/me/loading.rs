@@ -4,6 +4,7 @@
 use std::sync::Arc;
 use std::time::Instant;
 
+use laterna_core::show::ids::SceneId;
 use laterna_core::show::ids::DskId;
 use laterna_core::show::state::RenderScale;
 use laterna_core::show::timeline::TrackTarget;
@@ -22,7 +23,7 @@ impl Me {
         // restart on take: the fresh copy waits at its first frame until the take
         let held = matches!(dest, Dest::RestartCopy | Dest::RestartCopyDsk(_));
         self.program.loading.retain(|(_, loading_for)| !loading_for.same_place(dest));
-        let palette = self.show.per_frame.palette(self.name.as_str()).filter(|_| dest.colored() && !self.show.per_frame.is_key(&scene.id)).cloned();
+        let palette = self.show.per_frame.palette(&self.name).filter(|_| dest.colored() && !self.show.per_frame.is_key(&scene.id)).cloned();
         let dsk = match dest {
             Dest::Dsk(k) | Dest::RestartCopyDsk(k) => Some(DskId(k as u8)),
             _ => None,
@@ -55,10 +56,10 @@ impl Me {
             let (source, dest) = self.program.loading.remove(k);
             if let Status::Failed(e) = status {
                 log::warn!("{}: {}: {}", self.name, source.name, e);
-                self.show.parts.sources.set_note(&source.name, Some(e));
+                self.show.parts.sources.set_note(source.name.as_str(), Some(e));
                 continue;
             }
-            self.show.parts.sources.set_note(&source.name, source.load_note());
+            self.show.parts.sources.set_note(source.name.as_str(), source.load_note());
             self.put(source, dest);
         }
     }
@@ -224,7 +225,7 @@ impl Me {
         };
         // only what is wanted now counts as asked for (half, full, half again: loaded again)
         self.program.rescaled.retain(|(scene, scale)| per_frame.scale(scene) == *scale);
-        let mut todo: Vec<(String, RenderScale, Dest)> = vec![];
+        let mut todo: Vec<(SceneId, RenderScale, Dest)> = vec![];
         if let Some((scene, scale)) = stale(&self.program.pgm) {
             todo.push((scene, scale, Dest::Pgm));
         }

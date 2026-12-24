@@ -24,7 +24,7 @@ impl Me {
         std::mem::swap(&mut program.pgm, &mut program.pvw);
         let stale = std::mem::take(&mut program.pgm_stale);
         program.transition.end_auto();
-        let name = |source: &Option<Arc<SourceThread>>| source.as_ref().map_or("black".to_string(), |source| source.name.clone());
+        let name = |source: &Option<Arc<SourceThread>>| source.as_ref().map_or("black".to_string(), |source| source.name.to_string());
         log::info!("{}: on air: {} (preview: {})", self.name, name(&self.program.pgm), name(&self.program.pvw));
         // the scene that went off air runs on, on preview (restart on take: `arm` loads its next fresh copy);
         // saved in the editor while it was on air: loaded again (unless something was cued)
@@ -39,7 +39,7 @@ impl Me {
 
     /// A value edited in the editor, in the copies of `scene` on this ME: preview, the fresh copies waiting for a
     /// take, keys off air; PGM and keys on air only with `EditorReload::AlsoProgram`.
-    pub(super) fn edit_value(&mut self, scene: &str, param: &str, value: laterna_source::ParamValue, reload: EditorReload) {
+    pub(super) fn edit_value(&mut self, scene: &SceneId, param: &str, value: laterna_source::ParamValue, reload: EditorReload) {
         let on_air = reload == EditorReload::AlsoProgram;
         let mut targets: Vec<&Arc<SourceThread>> = vec![];
         targets.extend(self.program.pvw.iter().chain(self.program.restart_copy.src.iter()));
@@ -52,19 +52,19 @@ impl Me {
             }
             targets.extend(key.restart_copy.src.iter());
         }
-        for source in targets.into_iter().filter(|source| source.name == scene) {
+        for source in targets.into_iter().filter(|source| source.name == *scene) {
             source.set_param(param, value.clone());
         }
     }
 
     /// A scene saved in the editor: reloaded where it is on preview (and on program with `EditorReload::AlsoProgram`).
-    pub(super) fn reload_saved(&mut self, name: &str, reload: EditorReload) {
+    pub(super) fn reload_saved(&mut self, name: &SceneId, reload: EditorReload) {
         let pgm_too = reload == EditorReload::AlsoProgram;
         if self.index_of(name).is_none() && self.show.parts.catalog.rescan().is_ok() {
             self.show.scenes = self.show.parts.catalog.scenes();
         }
         let Some(index) = self.index_of(name) else { return };
-        let shows = |source: &Option<Arc<SourceThread>>| source.as_ref().is_some_and(|source| source.name == name);
+        let shows = |source: &Option<Arc<SourceThread>>| source.as_ref().is_some_and(|source| source.name == *name);
         for k in 0..self.dsks.len() {
             if shows(&self.dsks[k].src) {
                 log::info!("{}: saved {}: reloading on KEY {}", self.name, name, k + 1);
@@ -91,9 +91,9 @@ impl Me {
 
     /// The catalog index of the scene `id`; one that is not in the catalog (gone with a rescan) is said.
     pub(super) fn scene(&self, id: &SceneId) -> Option<usize> {
-        let index = self.index_of(id.as_str());
+        let index = self.index_of(id);
         if index.is_none() {
-            log::warn!("{}: {}: no such scene (rescanned?)", self.name, id.as_str());
+            log::warn!("{}: {}: no such scene (rescanned?)", self.name, id);
         }
         index
     }

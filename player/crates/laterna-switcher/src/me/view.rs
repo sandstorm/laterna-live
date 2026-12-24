@@ -3,7 +3,6 @@
 use std::sync::Arc;
 use std::time::Instant;
 
-use laterna_core::show::ids::SceneId;
 use laterna_core::api::me_view::{DskView, FadeToBlack, MeView, OnPreview, OnProgram};
 
 use super::health::LastSecond;
@@ -17,9 +16,9 @@ impl Me {
         let t = &self.program.transition;
         let LastSecond { timing, drops } = self.health.last_second().clone();
         self.views.store(Arc::new(MeView {
-            program: self.program.pgm.as_ref().map(|s| OnProgram { scene: SceneId(s.name.clone()), render_time: s.took() }),
-            preview: self.program.pvw.as_ref().map(|s| OnPreview { scene: SceneId(s.name.clone()), render_time: s.took(), held: s.held() }),
-            loading: self.program.loading.iter().map(|(s, _)| s.name.clone()).collect(),
+            program: self.program.pgm.as_ref().map(|s| OnProgram { scene: s.name.clone(), render_time: s.took() }),
+            preview: self.program.pvw.as_ref().map(|s| OnPreview { scene: s.name.clone(), render_time: s.took(), held: s.held() }),
+            loading: self.program.loading.iter().map(|(s, _)| s.name.to_string()).collect(),
             transition_position: t.mix(now),
             bar_rest: t.bar_rest(),
             transition_rate: t.rate(),
@@ -39,7 +38,7 @@ impl Me {
             down: self.outputs.down(),
             sizes: self.outputs.shown_sizes(),
             retry_in: self.outputs.retry_in(),
-            dsks: self.dsks.iter().map(|d| DskView { source: d.src.as_ref().map(|s| SceneId(s.name.clone())), on_air: d.state.on(), level: d.state.level(), tie: d.state.tie(), rate: d.state.rate() }).collect(),
+            dsks: self.dsks.iter().map(|d| DskView { source: d.src.as_ref().map(|s| s.name.clone()), on_air: d.state.on(), level: d.state.level(), tie: d.state.tie(), rate: d.state.rate() }).collect(),
         }));
     }
 }

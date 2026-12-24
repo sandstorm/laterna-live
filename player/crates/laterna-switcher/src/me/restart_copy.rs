@@ -2,6 +2,8 @@
 
 use std::sync::Arc;
 
+use laterna_core::show::ids::SceneId;
+
 use crate::source::{SourceThread, Status};
 
 /// Restart on take: a fresh copy of a scene, loading in the background and then waiting at its first frame for
@@ -10,7 +12,7 @@ use crate::source::{SourceThread, Status};
 pub struct RestartCopy {
     pub src: Option<Arc<SourceThread>>,
     /// the scene it was asked for
-    pub(super) scene: Option<String>,
+    pub(super) scene: Option<SceneId>,
 }
 
 /// What a take finds of a fresh copy.
@@ -24,12 +26,12 @@ pub enum Taken {
 
 impl RestartCopy {
     /// Asks for a fresh copy of `scene`; true when it was not asked for yet (then the caller loads it).
-    pub fn want(&mut self, scene: &str) -> bool {
-        if self.scene.as_deref() == Some(scene) {
+    pub fn want(&mut self, scene: &SceneId) -> bool {
+        if self.scene.as_ref() == Some(scene) {
             return false;
         }
         self.src = None;
-        self.scene = Some(scene.to_string());
+        self.scene = Some(scene.clone());
         true
     }
 
@@ -40,15 +42,15 @@ impl RestartCopy {
 
     /// A loaded copy: kept when it is the one asked for.
     pub fn arrive(&mut self, s: Arc<SourceThread>) {
-        if self.scene.as_deref() == Some(s.name.as_str()) {
+        if self.scene.as_ref() == Some(&s.name) {
             self.src = Some(s);
         }
     }
 
     /// The take of `scene`: its copy, started, if it is ready; nothing is asked for afterwards.
-    pub fn take(&mut self, scene: &str) -> Taken {
-        let asked = self.scene.take().is_some_and(|p| p == scene);
-        match self.src.take().filter(|f| f.name == scene && f.status() == Status::Ready) {
+    pub fn take(&mut self, scene: &SceneId) -> Taken {
+        let asked = self.scene.take().is_some_and(|asked| asked == *scene);
+        match self.src.take().filter(|f| f.name == *scene && f.status() == Status::Ready) {
             Some(f) => {
                 f.start();
                 Taken::Ready(f)

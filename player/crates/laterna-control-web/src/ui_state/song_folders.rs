@@ -33,7 +33,7 @@ pub fn song_folders(snapshot: &Snapshot, disk: &dyn ShowFolder) -> Vec<SongFolde
         name: name.to_string(),
         path: path.display().to_string(),
         files: disk.sound_files(path),
-        used: snapshot.scenes.iter().filter(|scene| uses(&scene.id, name)).map(|scene| scene.name.clone()).chain(in_playlist(name).then(|| MUSIC.to_string())).collect(),
+        used: snapshot.scenes.iter().filter(|scene| uses(scene.id.as_str(), name)).map(|scene| scene.name.clone()).chain(in_playlist(name).then(|| MUSIC.to_string())).collect(),
     };
     snapshot.state.song_folders().iter().map(folder).collect()
 }

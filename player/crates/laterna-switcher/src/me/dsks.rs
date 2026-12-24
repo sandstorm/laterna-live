@@ -7,6 +7,7 @@
 use std::sync::Arc;
 use std::time::Instant;
 
+use laterna_core::show::ids::SceneId;
 use laterna_core::api::command::DskCommand;
 
 use crate::source::SourceThread;
@@ -164,8 +165,8 @@ impl Me {
     }
 
     /// The scene `name` is loading for DSK `k`.
-    fn loading_for_dsk(&self, k: usize, name: &str) -> bool {
-        self.program.loading.iter().any(|(source, dest)| *dest == Dest::Dsk(k) && source.name == name)
+    fn loading_for_dsk(&self, k: usize, name: &SceneId) -> bool {
+        self.program.loading.iter().any(|(source, dest)| *dest == Dest::Dsk(k) && source.name == *name)
     }
 
     /// The keys going on air start (see `Dsk::start`).

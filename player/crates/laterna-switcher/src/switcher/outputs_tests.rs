@@ -64,7 +64,7 @@ fn full(id: u32, display: usize) -> OutputWindow {
 }
 
 fn of_a(window: OutputWindow) -> Route {
-    Route::program(Sink::Window(window), "A")
+    Route::program(Sink::Window(window), &"A".into())
 }
 
 /// The multiview as the show starts with it.
@@ -144,7 +144,7 @@ fn an_me_has_several_windows() {
     sw.present_window(WindowId(2), second.clone());
     sw.present_window(WindowId(3), third.clone());
     // window 3 to B, which shows nothing
-    assert_eq!(ask(&h, live(vec![of_a(window(2)), Route::program(Sink::Window(window(3)), "B"), floating()])), applied());
+    assert_eq!(ask(&h, live(vec![of_a(window(2)), Route::program(Sink::Window(window(3)), &"B".into()), floating()])), applied());
     until_pixels(&sw, &gl, &[(2, &second), (3, &third)], "one moved", &[red, black]);
     sw.present_window(WindowId(2), second.clone());
     // A started again with another size: its window has its picture again
@@ -299,8 +299,8 @@ fn one_me_changes_with_its_sections() {
     until(&h, "on air", |s| s.mes[0].view.program.is_some());
     assert_eq!(ask(&h, live(vec![of_a(window(2)), floating()])), applied());
     let of_b = sw.mes()[1].frames.clone();
-    let wall = |section: (i32, i32)| Route { section: Some(Section::whole(section)), surface: Some(SurfaceId(1)), ..Route::program(Sink::Window(window(2)), "WALL") };
-    let routes = vec![wall((64, 18)), Route::program(Sink::Window(window(3)), "B"), floating()];
+    let wall = |section: (i32, i32)| Route { section: Some(Section::whole(section)), surface: Some(SurfaceId(1)), ..Route::program(Sink::Window(window(2)), &"WALL".into()) };
+    let routes = vec![wall((64, 18)), Route::program(Sink::Window(window(3)), &"B".into()), floating()];
     let mes = vec![edit(Some("A"), "WALL", 64), edit(Some("B"), "B", 32)];
     let surfaces = vec![Surface { id: SurfaceId(1), name: "Wall".into(), me: "WALL".into(), feed: Default::default() }];
     let request = RouteRequest { surfaces: Some(surfaces.clone()), ..apply(routes.clone(), mes.clone()) };
@@ -329,12 +329,12 @@ fn more_than_one_me_starts_the_show_again() {
         let h = sw.handle();
         let frames = sw.mes()[0].frames.clone();
         h.send(Command::Me(MeId(0), MeCommand::Brightness { brightness: Brightness::new(0.5) }));
-        let routes = vec![Route::program(Sink::Window(window(2)), "WALL"), floating()];
+        let routes = vec![Route::program(Sink::Window(window(2)), &"WALL".into()), floating()];
         let request = RouteRequest { frame_rate, ..apply(routes.clone(), mes.clone()) };
         assert_eq!(ask(&h, request), RouteAnswer { saved: true, restarts: true, ..Default::default() });
         assert_eq!((sw.ending(), Arc::ptr_eq(&frames, &sw.mes()[0].frames)), (Some(Ending::Restart), true), "nothing starts again in place");
         assert_eq!((saved.saved().routes, saved.saved().mes, saved.saved().frame_rate), (Some(routes), Some(mes), frame_rate));
-        assert_eq!(h.snapshot().state.on_air("WALL").brightness.get(), 0.5, "what is kept of it follows its name");
+        assert_eq!(h.snapshot().state.on_air(&"WALL".into()).brightness.get(), 0.5, "what is kept of it follows its name");
     }
 }
 
@@ -347,7 +347,7 @@ fn an_me_that_does_not_start_goes_back() {
     let h = sw.handle();
     let routes = vec![of_a(window(2)), floating()];
     assert_eq!(ask(&h, live(routes.clone())), applied());
-    let huge = apply(vec![Route::program(Sink::Window(window(2)), "WALL"), floating()], vec![edit(Some("A"), "WALL", 10_000_000)]);
+    let huge = apply(vec![Route::program(Sink::Window(window(2)), &"WALL".into()), floating()], vec![edit(Some("A"), "WALL", 10_000_000)]);
     let refused = ask(&h, huge);
     assert!(refused.error.unwrap().contains("all is as before") && !refused.partly);
     assert_eq!((sw.ending(), sw.mes()[0].name.as_str(), h.snapshot().outputs.routes.clone()), (None, "A", routes));
@@ -361,7 +361,7 @@ fn an_me_that_does_not_start_goes_back() {
 fn a_delay_test_flashes_one_output() {
     let _gl = gl::TEST_LOCK.lock();
     let gl = OffscreenGlContext::new(16, 16).unwrap();
-    let (tested, other) = (Route::program(Sink::Syphon("delay-test".into()), "A"), Route::program(Sink::Syphon("delay-other".into()), "A"));
+    let (tested, other) = (Route::program(Sink::Syphon("delay-test".into()), &"A".into()), Route::program(Sink::Syphon("delay-other".into()), &"A".into()));
     let (sw, _) = start_with_windows(&gl, test_show().0, vec![MeSpec { routes: vec![tested.clone(), other], ..me("A") }], Arc::new(NotedWindows::default()));
     let h = sw.handle();
     until(&h, "frames", |_| recorded("delay-test").len() > 5);

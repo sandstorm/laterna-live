@@ -24,13 +24,13 @@ use crate::source::{SourceSpec, SourceThread, TrackLoader, TrackParts};
 type SourceKey = (PathBuf, Option<SystemTime>, (i32, i32), RenderScale, Option<TrackTarget>);
 
 /// What a new source gets before its first frame (the scene's control values: `show::controls`).
-pub type Prime = Box<dyn Fn(&str, &SourceThread) + Send + Sync>;
+pub type Prime = Box<dyn Fn(&SceneId, &SourceThread) + Send + Sync>;
 
 pub struct SourceRegistry {
     loader: Arc<dyn SourceLoader>,
     shared: Mutex<HashMap<SourceKey, Weak<SourceThread>>>,
-    /// every source made (shared or held), by id: control values reach them all
-    all: Mutex<Vec<(String, Weak<SourceThread>)>>,
+    /// every source made (shared or held), by scene: control values reach them all
+    all: Mutex<Vec<(SceneId, Weak<SourceThread>)>>,
     /// per id: the last load error or unsupported ops
     notes: Mutex<HashMap<String, String>>,
     prime: OnceLock<Prime>,
@@ -76,7 +76,7 @@ impl SourceRegistry {
     /// What loads `request`'s scene: a timeline's track, else the loader.
     fn loader_for(&self, request: &SourceRequest) -> Arc<dyn SourceLoader> {
         match self.tracks.get().filter(|_| self.is_timeline(request.scene)) {
-            Some(parts) => Arc::new(TrackLoader { parts: parts.clone(), scene: SceneId(request.scene.id.clone()), target: request.target.clone(), size: request.scale.of(request.size.0, request.size.1) }),
+            Some(parts) => Arc::new(TrackLoader { parts: parts.clone(), scene: request.scene.id.clone(), target: request.target.clone(), size: request.scale.of(request.size.0, request.size.1) }),
             None => self.loader.clone(),
         }
     }
@@ -125,11 +125,11 @@ impl SourceRegistry {
         true
     }
 
-    /// Every running copy of the scene `id`.
-    pub fn running(&self, id: &str) -> Vec<Arc<SourceThread>> {
+    /// Every running copy of `scene`.
+    pub fn running(&self, scene: &SceneId) -> Vec<Arc<SourceThread>> {
         let mut all = self.all.lock();
         all.retain(|(_, source)| source.strong_count() > 0);
-        all.iter().filter(|(scene, _)| scene == id).filter_map(|(_, source)| source.upgrade()).collect()
+        all.iter().filter(|(id, _)| id == scene).filter_map(|(_, source)| source.upgrade()).collect()
     }
 
     pub fn note(&self, id: &str) -> Option<String> {

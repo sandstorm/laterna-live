@@ -3,7 +3,6 @@
 use std::sync::Arc;
 use std::time::Instant;
 
-use laterna_core::show::ids::BankId;
 use laterna_core::api::snapshot::{MeSnapshot, MultiviewView, OutputsView, SceneInfo, Snapshot};
 use laterna_core::show::catalog::Scene;
 use laterna_core::show::state::{PerFrame, ShowState};
@@ -68,8 +67,8 @@ impl Desk {
                 animation_values: show.controls.animation_values(&scene.id, palette(scene).as_deref()),
                 hues: show.controls.hues(&scene.id, palette(scene).as_deref()),
                 auto_restart: per_frame.auto_restart(scene, &groups),
-                note: show.sources.note(&scene.id),
-                cost: show.costs.get(&scene.id),
+                note: show.sources.note(scene.id.as_str()),
+                cost: show.costs.get(scene.id.as_str()),
             }
         };
         scenes.iter().map(info).collect()
@@ -82,7 +81,7 @@ impl Desk {
                 name: me.name.clone(),
                 size: (me.frames.width, me.frames.height),
                 view: me.view(),
-                bank: BankId(self.show.state.bank(&me.name) as u8),
+                bank: self.show.state.bank(&me.name),
             })
         };
         self.mes.iter().filter_map(snapshot).collect()

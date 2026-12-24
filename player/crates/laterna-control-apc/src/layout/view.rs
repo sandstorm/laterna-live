@@ -1,7 +1,7 @@
 //! `ApcView`: the active ME as the controller shows it, read from one snapshot, and the faders' targets.
 
 use laterna_core::api::command::{Command, MeCommand};
-use laterna_core::show::ids::MeId;
+use laterna_core::show::ids::{MeId, SceneId};
 use laterna_core::api::me_view::DskView;
 use laterna_core::api::snapshot::{ParamKind, Snapshot};
 use laterna_core::show::banks::{banks, columns, Slots};
@@ -28,7 +28,7 @@ impl<'a> ApcView<'a> {
     pub(super) fn of(s: &'a Snapshot, half: Half) -> Option<ApcView<'a>> {
         let me = s.active_me.index().min(s.mes.len().checked_sub(1)?);
         let m = &s.mes[me];
-        let banks = banks(&s.state, m.name.as_str(), &s.scenes, m.view.dsks.len());
+        let banks = banks(&s.state, &m.name, &s.scenes, m.view.dsks.len());
         Some(ApcView { me, banks, bank: m.bank.index(), half, show: s })
     }
     pub(super) fn me_name(&self) -> &MeName {
@@ -38,7 +38,7 @@ impl<'a> ApcView<'a> {
     pub(super) fn at(&self, col: usize) -> Option<&'a Scene> {
         let column = self.half.first_column() + col;
         // a scene past the ME's columns is kept in the bank but has no button, as on the page
-        if column >= columns(&self.show.state, self.me_name().as_str()) {
+        if column >= columns(&self.show.state, self.me_name()) {
             return None;
         }
         self.banks[self.bank].get(column).copied().flatten().map(|i| &self.show.scenes[i])
@@ -51,8 +51,8 @@ impl<'a> ApcView<'a> {
     pub(super) fn visible(&self, row: Row, e: &Scene) -> bool {
         self.show.state.visible(self.me_name(), row, &e.id)
     }
-    pub(super) fn selected(&self) -> Option<String> {
-        self.show.selected().map(String::from)
+    pub(super) fn selected(&self) -> Option<SceneId> {
+        self.show.selected().cloned()
     }
     pub(super) fn act(&self, c: MeCommand) -> Command {
         Command::Me(MeId(self.me), c)

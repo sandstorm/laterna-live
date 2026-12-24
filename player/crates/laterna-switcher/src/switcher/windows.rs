@@ -43,7 +43,7 @@ impl Desk {
     /// The first window of ME `me`.
     pub(super) fn window_of(&self, me: MeId) -> Option<OutputWindow> {
         let name = self.me(me.index())?.name.clone();
-        first_window(&self.routing.routes.lock(), name.as_str()).map(|(_, window)| *window)
+        first_window(&self.routing.routes.lock(), &name).map(|(_, window)| *window)
     }
 
     /// The operator closed a window: its output is switched off, its settings stay.
@@ -68,7 +68,7 @@ impl Desk {
     fn change_window(&mut self, me: MeId, open: bool, change: impl Fn(OutputWindow) -> OutputWindow) {
         let Some(name) = self.me(me.index()).map(|me| me.name.clone()) else { return };
         self.change_routes(|routes| {
-            let first = first_window(routes, name.as_str()).map(|(_, window)| window.id);
+            let first = first_window(routes, &name).map(|(_, window)| window.id);
             match first {
                 Some(id) => {
                     for route in routes.iter_mut() {
@@ -79,7 +79,7 @@ impl Desk {
                         route.open = open;
                     }
                 }
-                None if open => routes.push(Route::program(Sink::Window(change(OutputWindow::new(route::free_window(routes)))), name.as_str())),
+                None if open => routes.push(Route::program(Sink::Window(change(OutputWindow::new(route::free_window(routes)))), &name)),
                 None => {}
             }
         });

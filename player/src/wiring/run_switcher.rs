@@ -149,18 +149,19 @@ fn config_store(dir: &Path) -> Option<Arc<dyn ConfigStore>> {
 /// A folder of patches as a show of one ME, set up by the output flags.
 fn folder_show(folder: &Path, f: &SwitcherArgs) -> Result<ShowConfig, String> {
     let name = folder.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "ME".into());
+    let me = MeName(name.clone());
     let flags = me_flags(f);
-    let mut routes = route::from_flags(&name, &flags);
+    let mut routes = route::from_flags(&me, &flags);
     if f.fullscreen || f.output_window {
         let window = OutputWindow { display: f.display.map(DisplayId), full_screen: FullScreen(f.fullscreen), ..OutputWindow::new(WindowId(1)) };
-        routes.push(Route::program(Sink::Window(window), &name));
+        routes.push(Route::program(Sink::Window(window), &me));
     }
     let mut multiview = Route::floating_multiview(route::free_window(&routes));
     if let Sink::Window(window) = &mut multiview.sink {
         window.keep_afloat = KeepAfloat(!f.no_always_on_top);
     }
-    let group = Group { name: name.clone(), folder: folder.to_path_buf(), auto_restart: None };
-    let me = MeSpec { name: MeName(name), config: MeConfig::from_flags(&flags)?, routes };
+    let group = Group { name, folder: folder.to_path_buf(), auto_restart: None };
+    let me = MeSpec { name: me, config: MeConfig::from_flags(&flags)?, routes };
     Ok(ShowConfig { mes: vec![me], groups: vec![group], frame_rate: None, reference: None, multiview: vec![multiview], surfaces: vec![], keep_display_mode: false })
 }
 

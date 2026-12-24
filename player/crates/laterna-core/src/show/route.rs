@@ -141,8 +141,8 @@ pub struct Route {
 
 impl Route {
     /// The program feed of `me` with FTB, on.
-    pub fn program(sink: Sink, me: &str) -> Route {
-        Route { sink, name: None, shows: Shown::Me { me: me.into(), feed: Feed::Program, ftb: true }, trim: 1.0, section: None, surface: None, open: true }
+    pub fn program(sink: Sink, me: &MeName) -> Route {
+        Route { sink, name: None, shows: Shown::Me { me: me.clone(), feed: Feed::Program, ftb: true }, trim: 1.0, section: None, surface: None, open: true }
     }
 
     /// The multiview, on.
@@ -172,7 +172,7 @@ impl Route {
         }
     }
 
-    pub fn shows_me(&self, name: &str) -> bool {
+    pub fn shows_me(&self, name: &MeName) -> bool {
         self.me().is_some_and(|me| me == name)
     }
 
@@ -194,7 +194,7 @@ impl Route {
 }
 
 /// The window keys and commands of ME `me` act on: its first one.
-pub fn first_window<'a>(routes: &'a [Route], me: &str) -> Option<(&'a Route, &'a OutputWindow)> {
+pub fn first_window<'a>(routes: &'a [Route], me: &MeName) -> Option<(&'a Route, &'a OutputWindow)> {
     routes.iter().filter(|route| route.shows_me(me)).find_map(|route| Some((route, route.sink.window()?)))
 }
 
@@ -296,7 +296,7 @@ impl From<Route> for RouteJson {
 
 /// The routes of the command line's output flags for a folder without show.json (`decklink`: specs separated by
 /// commas or lines, `syphon`: a name, or empty / "true" for "Laterna"): program feeds with FTB.
-pub fn from_flags(me: &str, flags: &HashMap<String, String>) -> Vec<Route> {
+pub fn from_flags(me: &MeName, flags: &HashMap<String, String>) -> Vec<Route> {
     let decklink_specs = flags.get("decklink").into_iter().flat_map(|list| list.split(['\n', ','])).map(str::trim).filter(|spec| !spec.is_empty());
     let mut routes: Vec<Route> = decklink_specs.map(|spec| Route::program(Sink::DeckLink(spec.to_string()), me)).collect();
     if let Some(name) = flags.get("syphon") {
@@ -428,9 +428,9 @@ mod tests {
         assert!(window(1, 0).is(&window(1, 1)) && !window(1, 0).is(&window(2, 0)));
         let card = |spec: &str| Sink::DeckLink(spec.into());
         assert!(card("0:1080p50").is(&card("0:1080p50")) && !card("0:1080p50").is(&card("0:1080p25")));
-        let routes = [Route::program(card("0"), "LED"), Route::program(window(2, 0), "VIDEO"), Route::program(window(1, 0), "LED"), Route::program(window(3, 0), "LED")];
-        assert_eq!(first_window(&routes, "LED").map(|(_, window)| window.id), Some(WindowId(1)));
-        assert_eq!(first_window(&routes, "KEY"), None);
+        let routes = [Route::program(card("0"), &"LED".into()), Route::program(window(2, 0), &"VIDEO".into()), Route::program(window(1, 0), &"LED".into()), Route::program(window(3, 0), &"LED".into())];
+        assert_eq!(first_window(&routes, &"LED".into()).map(|(_, window)| window.id), Some(WindowId(1)));
+        assert_eq!(first_window(&routes, &"KEY".into()), None);
         assert_eq!(free_window(&routes), WindowId(4));
     }
 
@@ -450,7 +450,7 @@ mod tests {
             assert!(serde_json::from_value::<Route>(wrong.clone()).is_err(), "{}", wrong);
         }
         let f = HashMap::from([("decklink".to_string(), "0:1080p50:fill, 1:1080p50:key".to_string()), ("syphon".to_string(), "".to_string())]);
-        let flags = from_flags("KEY", &f);
+        let flags = from_flags(&"KEY".into(), &f);
         assert_eq!(flags.len(), 3);
         assert_eq!(flags[1].sink, Sink::DeckLink("1:1080p50:key".into()));
         assert_eq!(flags[2].sink, Sink::Syphon("Laterna".into()));

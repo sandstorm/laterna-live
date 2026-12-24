@@ -3,8 +3,9 @@
 
 use std::time::{Duration, Instant};
 
+use laterna_core::show::ids::SceneId;
 use laterna_core::api::command::{Command, MeCommand, OutputCommand, ShowCommand};
-use laterna_core::show::ids::{MeId, SceneId};
+use laterna_core::show::ids::MeId;
 use laterna_core::api::snapshot::Snapshot;
 use laterna_core::show::automix::Automix;
 use laterna_core::show::output_window::WindowId;
@@ -24,7 +25,7 @@ pub(super) struct Keyboard {
     ctrl: bool,
     /// For each ME, the scene the arrow keys moved to. `None` (or an ME not in it yet): the
     /// first scene. Enter cues it, E opens it in the editor.
-    scene_at: Vec<Option<String>>,
+    scene_at: Vec<Option<SceneId>>,
     /// Keys pressed since the last frame, in order; `take` carries them out.
     pressed: Vec<KeyAction>,
     /// When Q was pressed. Q again within `QUIT_TWICE` quits; any other key clears it.
@@ -41,7 +42,7 @@ pub(super) struct KeysTaken {
     /// Q twice: quit
     pub(super) quit: bool,
     /// E: open this scene in the editor
-    pub(super) edit: Option<String>,
+    pub(super) edit: Option<SceneId>,
 }
 
 impl Keyboard {
@@ -82,7 +83,7 @@ impl Keyboard {
         let at = self.scene_at[me].as_ref().and_then(|id| s.scenes.iter().position(|e| e.id == *id)).unwrap_or(0);
         let c = match k {
             KeyAction::Me(c) => Some(Command::Me(MeId(me), c)),
-            KeyAction::Cue => s.scenes.get(at).map(|e| Command::Me(MeId(me), MeCommand::Cue { scene: SceneId(e.id.clone()) })),
+            KeyAction::Cue => s.scenes.get(at).map(|e| Command::Me(MeId(me), MeCommand::Cue { scene: e.id.clone() })),
             KeyAction::Up | KeyAction::Down => {
                 let len = s.scenes.len().max(1);
                 let i = if k == KeyAction::Up { (at + len - 1) % len } else { (at + 1) % len };
@@ -99,12 +100,12 @@ impl Keyboard {
             }
             KeyAction::OutputWindow(at) => {
                 let i = me_of(s, at).unwrap_or(me);
-                let open = first_window(&s.outputs.routes, s.mes[i].name.as_str()).is_some_and(|(route, _)| route.open);
+                let open = first_window(&s.outputs.routes, &s.mes[i].name).is_some_and(|(route, _)| route.open);
                 Some(Command::Outputs(OutputCommand::ShowWindow { me: MeId(i), open: !open }))
             }
             KeyAction::Fullscreen(at) => {
                 let i = me_of(s, at).unwrap_or(me);
-                let full = first_window(&s.outputs.routes, s.mes[i].name.as_str()).is_some_and(|(route, window)| route.open && window.full_screen.0);
+                let full = first_window(&s.outputs.routes, &s.mes[i].name).is_some_and(|(route, window)| route.open && window.full_screen.0);
                 Some(Command::Outputs(OutputCommand::Fullscreen { me: MeId(i), on: FullScreen(!full) }))
             }
             KeyAction::FadeToBlack => Some(Command::Me(MeId(me), MeCommand::FadeToBlack { on: !s.mes[me].view.fade_to_black.on })),

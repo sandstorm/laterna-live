@@ -102,7 +102,7 @@ fn run(root: &Path, mes: &[(MeName, (i32, i32))], show: &SwitcherHandle, stop: &
         return;
     }
     let snapshot = show.snapshot();
-    let todo: Vec<Scene> = snapshot.scenes.iter().filter(|e| !has_thumbnail(&root.join(&e.id)) && !gave_none(&e.file)).cloned().collect();
+    let todo: Vec<Scene> = snapshot.scenes.iter().filter(|e| !has_thumbnail(&root.join(e.id.as_str())) && !gave_none(&e.file)).cloned().collect();
     if todo.is_empty() {
         return;
     }
@@ -115,10 +115,10 @@ fn run(root: &Path, mes: &[(MeName, (i32, i32))], show: &SwitcherHandle, stop: &
         let size = size_for(&snapshot.groups[e.group].folder, mes);
         match shot(&exe, &e.file, size, Pace::Gentle(PACE), stop).and_then(|png| {
             // (the editor may have saved one meanwhile)
-            if has_thumbnail(&root.join(&e.id)) {
+            if has_thumbnail(&root.join(e.id.as_str())) {
                 return Ok(());
             }
-            save(&root.join(&e.id), &png)
+            save(&root.join(e.id.as_str()), &png)
         }) {
             Ok(()) => made += 1,
             Err(_) if stop.load(Ordering::Relaxed) => return,
@@ -145,7 +145,7 @@ pub fn scenes(snapshot: &Snapshot) -> Vec<Scene> {
 /// A new thumbnail of `scene` as fast as it renders (Setup asked for it); one that stays black gets none.
 pub fn renew(exe: &Path, root: &Path, scene: &Scene, size: (i32, i32), stop: &AtomicBool) -> Result<(), String> {
     let png = shot(exe, &scene.file, size, Pace::Full, stop)?;
-    save(&root.join(&scene.id), &png)?;
+    save(&root.join(scene.id.as_str()), &png)?;
     let _ = std::fs::remove_file(scene.file.with_file_name(NONE));
     Ok(())
 }

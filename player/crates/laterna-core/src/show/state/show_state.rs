@@ -114,44 +114,44 @@ impl ShowState {
         ShowState { arrangement: arrangement.cleaned(), ..self }
     }
 
-    /// How the operator set up the scene `id`.
-    pub fn look(&self, id: &str) -> &SceneLook {
-        self.scenes.get(id).unwrap_or(&NO_LOOK)
+    /// How the operator set up `scene`.
+    pub fn look(&self, scene: &SceneId) -> &SceneLook {
+        self.scenes.get(scene).unwrap_or(&NO_LOOK)
     }
 
-    pub fn with_look(mut self, id: &str, look: SceneLook) -> ShowState {
+    pub fn with_look(mut self, scene: &SceneId, look: SceneLook) -> ShowState {
         let look = look.cleaned();
         if look.is_default() {
-            self.scenes.remove(id);
+            self.scenes.remove(scene);
         } else {
-            self.scenes.insert(SceneId(id.to_string()), look);
+            self.scenes.insert(scene.clone(), look);
         }
         self
     }
 
-    /// The controls of the scene `id` as set.
-    pub fn controls(&self, id: &str) -> &SceneControls {
-        self.controls.get(id).unwrap_or(&NO_CONTROLS)
+    /// The controls of `scene` as set.
+    pub fn controls(&self, scene: &SceneId) -> &SceneControls {
+        self.controls.get(scene).unwrap_or(&NO_CONTROLS)
     }
 
-    /// With the controls of `id` as `change` makes them of what they are.
-    pub fn with_controls(mut self, id: &str, change: impl FnOnce(SceneControls) -> SceneControls) -> ShowState {
-        let changed = change(self.controls.remove(id).unwrap_or_default());
+    /// With the controls of `scene` as `change` makes them of what they are.
+    pub fn with_controls(mut self, scene: &SceneId, change: impl FnOnce(SceneControls) -> SceneControls) -> ShowState {
+        let changed = change(self.controls.remove(scene).unwrap_or_default());
         if !changed.is_empty() {
-            self.controls.insert(SceneId(id.to_string()), changed);
+            self.controls.insert(scene.clone(), changed);
         }
         self
     }
 
     /// An ME as it was left (an ME not named: black, full brightness).
-    pub fn on_air(&self, me: &str) -> MeOnAir {
+    pub fn on_air(&self, me: &MeName) -> MeOnAir {
         self.on_air.get(me).cloned().unwrap_or_default()
     }
 
     /// With an ME as `change` makes it of what it is.
-    pub fn with_on_air(mut self, me: &str, change: impl FnOnce(MeOnAir) -> MeOnAir) -> ShowState {
+    pub fn with_on_air(mut self, me: &MeName, change: impl FnOnce(MeOnAir) -> MeOnAir) -> ShowState {
         let changed = change(self.on_air(me));
-        self.on_air.insert(MeName(me.to_string()), changed);
+        self.on_air.insert(me.clone(), changed);
         self
     }
 
@@ -163,14 +163,14 @@ impl ShowState {
 
     /// These MEs (old name, new name) keep their banks, buttons, brightness and what was on them.
     pub fn with_mes_renamed(mut self, renamed: &[(MeName, MeName)]) -> ShowState {
-        let moved: Vec<_> = renamed.iter().filter_map(|(old, new)| Some((new.clone(), self.on_air.remove(old.as_str())?))).collect();
+        let moved: Vec<_> = renamed.iter().filter_map(|(old, new)| Some((new.clone(), self.on_air.remove(old)?))).collect();
         self.on_air.extend(moved);
         ShowState { arrangement: self.arrangement.with_mes_renamed(renamed), ..self }
     }
 
     /// The SEL scene.
-    pub fn selected(&self) -> Option<&str> {
-        self.selected.as_ref().map(SceneId::as_str)
+    pub fn selected(&self) -> Option<&SceneId> {
+        self.selected.as_ref()
     }
 
     pub fn with_selected(self, selected: Option<SceneId>) -> ShowState {
@@ -222,9 +222,9 @@ impl ShowState {
         ShowState { timeline_positions: cleaned_positions(positions), ..self }
     }
 
-    /// Whether the scene `id` has a button on `row` of ME `me` (`Buttons::shown`, by its role where not set).
-    pub fn visible(&self, me: &str, row: super::buttons::Row, id: &str) -> bool {
-        self.arrangement.buttons.shown(me, row, id, self.look(id).role)
+    /// Whether `scene` has a button on `row` of ME `me` (`Buttons::shown`, by its role where not set).
+    pub fn visible(&self, me: &MeName, row: super::buttons::Row, scene: &SceneId) -> bool {
+        self.arrangement.buttons.shown(me, row, scene, self.look(scene).role)
     }
 }
 

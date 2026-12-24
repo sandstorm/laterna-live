@@ -73,15 +73,15 @@ pub struct Snapshot {
 }
 
 impl Snapshot {
-    /// The scene `id` and what is known about it.
-    pub fn scene(&self, id: &str) -> Option<(&Scene, &SceneInfo)> {
-        let i = self.scenes.iter().position(|s| s.id == id)?;
+    /// `scene` and what is known about it.
+    pub fn scene(&self, scene: &SceneId) -> Option<(&Scene, &SceneInfo)> {
+        let i = self.scenes.iter().position(|s| s.id == *scene)?;
         Some((&self.scenes[i], self.info.get(i)?))
     }
 
     /// The SEL scene, if it is there.
-    pub fn selected(&self) -> Option<&str> {
-        self.state.selected().filter(|id| self.scenes.iter().any(|s| s.id == *id))
+    pub fn selected(&self) -> Option<&SceneId> {
+        self.state.selected().filter(|selected| self.scenes.iter().any(|s| s.id == **selected))
     }
 }
 

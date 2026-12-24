@@ -157,7 +157,7 @@ impl TrackSource {
         let per_frame = self.parts.state.per_frame();
         self.clips.retain(|id, running| {
             let clip = wanted.iter().flatten().find(|clip| clip.id == *id);
-            clip.is_some_and(|clip| clip.scene == running.scene && running.source.scale == per_frame.scale(clip.scene.as_str()))
+            clip.is_some_and(|clip| clip.scene == running.scene && running.source.scale == per_frame.scale(&clip.scene))
         });
         self.reported.retain(|id| wanted.iter().flatten().any(|clip| clip.id == *id));
     }
@@ -167,7 +167,7 @@ impl TrackSource {
         if self.clips.contains_key(&clip.id) {
             return;
         }
-        let Some(scene) = self.parts.catalog.find(clip.scene.as_str()) else { return self.report(clip, "there is no such scene") };
+        let Some(scene) = self.parts.catalog.find(&clip.scene) else { return self.report(clip, "there is no such scene") };
         let scale: RenderScale = self.parts.state.per_frame().scale(&scene.id);
         let spec = SourceSpec { name: scene.id.clone(), file: scene.file, loader: self.parts.loader.clone(), size: self.size, scale, held: true };
         match SourceThread::spawn(spec, self.group.clone()) {
@@ -199,7 +199,7 @@ impl TrackSource {
         // (seen from before its start in a dissolve: its time does not begin below 0)
         let time = position - clip.seen_from();
         if playing {
-            running.source.tick_at(tick, self.parts.state.per_frame().cap(clip.scene.as_str()), time, heard);
+            running.source.tick_at(tick, self.parts.state.per_frame().cap(&clip.scene), time, heard);
         } else if set_anew || running.asked != Some(time) {
             // (whatever its frame rate cap: no other frame comes after this one)
             running.source.tick_at(tick, FrameRateCap::default(), time, heard);

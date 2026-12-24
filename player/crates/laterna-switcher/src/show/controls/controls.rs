@@ -5,6 +5,7 @@ use std::sync::Arc;
 use std::time::SystemTime;
 
 use laterna_core::show::catalog::Catalog;
+use laterna_core::show::ids::SceneId;
 use laterna_core::show::state::{for_source, AudioGain, State};
 use laterna_source::{Param, ParamKind, ParamValue};
 use parking_lot::Mutex;
@@ -20,13 +21,13 @@ pub struct Controls {
     pub(super) sources: Arc<SourceRegistry>,
     /// the show's beat and sound, which values can follow
     pub beat: Arc<Beat>,
-    /// per id: the controls its source offers (with the file's save time they were read for)
-    pub(super) defs: Mutex<HashMap<String, (Option<SystemTime>, Vec<Param>)>>,
-    /// per id: the scene file's save time
+    /// per scene: the controls its source offers (with the file's save time they were read for)
+    pub(super) defs: Mutex<HashMap<SceneId, (Option<SystemTime>, Vec<Param>)>>,
+    /// per scene: the scene file's save time
     pub(super) saved: Cached<Option<SystemTime>>,
     pub(super) rng: Mutex<u64>,
-    /// per id and control: the colour as its fader set it
-    pub(super) hues: Mutex<HashMap<(String, String), laterna_core::show::hue::Set>>,
+    /// per scene and control: the colour as its fader set it
+    pub(super) hues: Mutex<HashMap<(SceneId, String), laterna_core::show::hue::Set>>,
 }
 
 impl Controls {
@@ -35,33 +36,33 @@ impl Controls {
         let rng = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map(|d| d.as_nanos() as u64).unwrap_or(1) | 1;
         let controls = Arc::new(Controls { catalog, state, sources, beat, defs: Default::default(), saved: Default::default(), rng: Mutex::new(rng), hues: Default::default() });
         let weak = Arc::downgrade(&controls);
-        controls.sources.on_new(Box::new(move |id, source| {
+        controls.sources.on_new(Box::new(move |scene, source| {
             if let Some(controls) = weak.upgrade() {
-                controls.prime(id, source);
+                controls.prime(scene, source);
             }
         }));
         controls
     }
 
-    /// The values set and what they follow, for a new source of `id`.
-    pub(super) fn prime(&self, id: &str, source: &SourceThread) {
-        for (name, value) in self.state.values(id) {
+    /// The values set and what they follow, for a new source of `scene`.
+    pub(super) fn prime(&self, scene: &SceneId, source: &SourceThread) {
+        for (name, value) in self.state.values(scene) {
             source.set_param(&name, self.for_source(value));
         }
-        source.set_animations(&self.beat, self.animations_of(id));
-        source.set_harmony(self.harmony(id));
-        source.set_audio_gain(self.audio_gain(id));
+        source.set_animations(&self.beat, self.animations_of(scene));
+        source.set_harmony(self.harmony(scene));
+        source.set_audio_gain(self.audio_gain(scene));
     }
 
-    /// How strongly the scene `id` hears the sound before its "audio" fader (its look's).
-    fn audio_gain(&self, id: &str) -> AudioGain {
-        self.state.read(|state| state.look(id).audio_gain.unwrap_or_default())
+    /// How strongly `scene` hears the sound before its "audio" fader (its look's).
+    fn audio_gain(&self, scene: &SceneId) -> AudioGain {
+        self.state.read(|state| state.look(scene).audio_gain.unwrap_or_default())
     }
 
     /// The scene's look changed: where it runs, it hears the sound at its gain from the next frame on.
-    pub fn look_changed(&self, id: &str) {
-        for source in self.sources.running(id) {
-            source.set_audio_gain(self.audio_gain(id));
+    pub fn look_changed(&self, scene: &SceneId) {
+        for source in self.sources.running(scene) {
+            source.set_audio_gain(self.audio_gain(scene));
         }
     }
 
@@ -70,31 +71,31 @@ impl Controls {
         for_source(self.catalog.root(), value)
     }
 
-    /// The controls of the scene `id`: first, for every scene, how strongly the sound moves it; then its own.
-    pub fn param_defs(&self, id: &str) -> Vec<Param> {
+    /// The controls of `scene`: first, for every scene, how strongly the sound moves it; then its own.
+    pub fn param_defs(&self, scene: &SceneId) -> Vec<Param> {
         let audio = Param { name: AUDIO.into(), label: "audio".into(), kind: ParamKind::Float { min: Some(0.0), max: Some(2.0) }, default: ParamValue::Float(1.0) };
-        std::iter::once(audio).chain(self.own_params(id)).collect()
+        std::iter::once(audio).chain(self.own_params(scene)).collect()
     }
 
     /// The scene's own controls: what its running source offers, an ISF file's inputs, else none known yet (a cables
     /// patch's variables show once it ran).
-    pub fn own_params(&self, id: &str) -> Vec<Param> {
-        let Some(scene) = self.catalog.find(id) else { return vec![] };
-        let saved = self.saved.get(id, || self.sources.loader().stamp(&scene.file));
-        if let Some((read_for, params)) = self.defs.lock().get(id) {
+    pub fn own_params(&self, scene: &SceneId) -> Vec<Param> {
+        let Some(found) = self.catalog.find(scene) else { return vec![] };
+        let saved = self.saved.get(scene, || self.sources.loader().stamp(&found.file));
+        if let Some((read_for, params)) = self.defs.lock().get(scene) {
             if *read_for == saved {
                 return params.clone();
             }
         }
         // a copy that has loaded knows (none is an answer too)
-        let running = self.sources.running(id).into_iter().find(|source| source.status() == Status::Ready).map(|source| source.params());
-        let Some(params) = running.or_else(|| self.sources.loader().params(&scene.file)) else { return vec![] };
-        self.defs.lock().insert(id.to_string(), (saved, params.clone()));
+        let running = self.sources.running(scene).into_iter().find(|source| source.status() == Status::Ready).map(|source| source.params());
+        let Some(params) = running.or_else(|| self.sources.loader().params(&found.file)) else { return vec![] };
+        self.defs.lock().insert(scene.clone(), (saved, params.clone()));
         params
     }
 
-    /// Whether the controls of `id` are known (an ISF file's, or its source loaded once): none known means none.
-    pub fn params_known(&self, id: &str) -> bool {
-        self.defs.lock().contains_key(id)
+    /// Whether the controls of `scene` are known (an ISF file's, or its source loaded once): none known means none.
+    pub fn params_known(&self, scene: &SceneId) -> bool {
+        self.defs.lock().contains_key(scene)
     }
 }

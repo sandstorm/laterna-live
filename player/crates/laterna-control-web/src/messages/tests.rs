@@ -29,8 +29,8 @@ fn a_routing() {
     let request = routing(sent).unwrap();
     let window = OutputWindow { display: Some(DisplayId(1)), full_screen: FullScreen(true), ..OutputWindow::new(WindowId(2)) };
     assert_eq!(request.routes, [
-        Route::program(Sink::Syphon("x".into()), "LED"),
-        Route::program(Sink::Window(window), "LED").with_open(false),
+        Route::program(Sink::Syphon("x".into()), &"LED".into()),
+        Route::program(Sink::Window(window), &"LED".into()).with_open(false),
         Route::multiview(Sink::DeckLink("0:1080p50:fill".into())).with_name(OutputName::new("Desk")),
     ]);
     assert_eq!((request.frame_rate, request.adjust, request.restart), (Some(FrameRate::per_second(25)), false, true));

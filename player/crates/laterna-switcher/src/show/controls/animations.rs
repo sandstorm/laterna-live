@@ -3,6 +3,7 @@
 use std::sync::Arc;
 
 use laterna_core::api::command::BeatCommand;
+use laterna_core::show::ids::SceneId;
 use laterna_core::show::palette::Palette;
 use laterna_core::show::state::{Curve, Each, Ends, Animation, Animations, Signal, Values};
 use laterna_source::{Param, ParamKind, ParamValue};
@@ -20,84 +21,84 @@ fn fits(defs: &[Param], name: &str, animation: &Animation) -> bool {
 
 impl Controls {
     /// What the values of a source follow; only of controls that are numbers or colours, with ends of their kind.
-    pub(super) fn animations_of(&self, id: &str) -> crate::source::Animations {
-        let defs = self.param_defs(id);
-        Arc::new(self.state.animations(id).into_iter().filter(|(name, animation)| fits(&defs, name, animation)).collect())
+    pub(super) fn animations_of(&self, scene: &SceneId) -> crate::source::Animations {
+        let defs = self.param_defs(scene);
+        Arc::new(self.state.animations(scene).into_iter().filter(|(name, animation)| fits(&defs, name, animation)).collect())
     }
 
-    /// The values of `id` that are not as they are set, as they are now: those that follow something, the colours connected
+    /// The values of `scene` that are not as they are set, as they are now: those that follow something, the colours connected
     /// to its main one, or all its colours in the `palette` its ME keeps.
-    pub fn animation_values(&self, id: &str, palette: Option<&Palette>) -> Values {
+    pub fn animation_values(&self, scene: &SceneId, palette: Option<&Palette>) -> Values {
         let now = self.beat.now();
-        let level = self.state.values(id).get(AUDIO).and_then(|value| value.as_f64()).unwrap_or(1.0);
-        let moving: Vec<_> = self.animations_of(id).iter().map(|(name, animation)| (name.clone(), animation_value(animation, name, &now, level))).collect();
-        let colors = match (palette, self.harmony(id)) {
-            (Some(palette), _) => palette.applied(&self.color_wheel(id), &palette.moving(|animation, name, level| animation_value(animation, name, &now, level))),
-            (None, Some(harmony)) => self.color_wheel(id).connected(harmony, &moving),
+        let level = self.state.values(scene).get(AUDIO).and_then(|value| value.as_f64()).unwrap_or(1.0);
+        let moving: Vec<_> = self.animations_of(scene).iter().map(|(name, animation)| (name.clone(), animation_value(animation, name, &now, level))).collect();
+        let colors = match (palette, self.harmony(scene)) {
+            (Some(palette), _) => palette.applied(&self.color_wheel(scene), &palette.moving(|animation, name, level| animation_value(animation, name, &now, level))),
+            (None, Some(harmony)) => self.color_wheel(scene).connected(harmony, &moving),
             (None, None) => vec![],
         };
         moving.into_iter().chain(colors).collect()
     }
 
-    pub(super) fn set_animations(&self, id: &str, animations: Animations) {
-        self.state.change(|state| state.clone().with_controls(id, |controls| controls.with_animations(animations)));
-        let fitting = self.animations_of(id);
-        for source in self.sources.running(id) {
+    pub(super) fn set_animations(&self, scene: &SceneId, animations: Animations) {
+        self.state.change(|state| state.clone().with_controls(scene, |controls| controls.with_animations(animations)));
+        let fitting = self.animations_of(scene);
+        for source in self.sources.running(scene) {
             source.set_animations(&self.beat, fitting.clone());
         }
     }
 
     /// The value `name` follows `to` from now on (None: fixed again, at what it was set to). An animation whose ends do
     /// not fit the control is refused (logged).
-    pub fn set_animation(&self, id: &str, name: &str, to: Option<Animation>) {
-        if let Some(animation) = to.filter(|animation| !fits(&self.param_defs(id), name, animation)) {
-            return log::warn!("{} {}: cannot follow {} (its ends are not of the control's kind)", id, name, serde_json::to_string(&animation).unwrap_or_default());
+    pub fn set_animation(&self, scene: &SceneId, name: &str, to: Option<Animation>) {
+        if let Some(animation) = to.filter(|animation| !fits(&self.param_defs(scene), name, animation)) {
+            return log::warn!("{} {}: cannot follow {} (its ends are not of the control's kind)", scene, name, serde_json::to_string(&animation).unwrap_or_default());
         }
-        let mut all = self.state.animations(id);
+        let mut all = self.state.animations(scene);
         // what it followed is kept, one per mode, for `cycle_animation`
         if let Some(old) = all.remove(name).filter(|old| Some(old.mode()) != to.map(|animation| animation.mode())) {
-            self.state.change(|state| state.clone().with_controls(id, |controls| controls.with_last_animation(name, old)));
+            self.state.change(|state| state.clone().with_controls(scene, |controls| controls.with_last_animation(name, old)));
         }
         if let Some(animation) = to {
             all.insert(name.to_string(), animation);
         }
-        self.set_animations(id, all);
+        self.set_animations(scene, all);
         if to.is_none() {
-            self.fix(id, name);
+            self.fix(scene, name);
         }
     }
 
-    /// The running sources of `id` get the value `name` was set to (or its default) again.
-    fn fix(&self, id: &str, name: &str) {
-        let set = self.state.values(id).get(name).cloned();
-        let Some(value) = set.or_else(|| self.param_defs(id).into_iter().find(|p| p.name == name).map(|p| p.default)) else { return };
-        for source in self.sources.running(id) {
+    /// The running sources of `scene` get the value `name` was set to (or its default) again.
+    fn fix(&self, scene: &SceneId, name: &str) {
+        let set = self.state.values(scene).get(name).cloned();
+        let Some(value) = set.or_else(|| self.param_defs(scene).into_iter().find(|p| p.name == name).map(|p| p.default)) else { return };
+        for source in self.sources.running(scene) {
             source.set_param(name, self.for_source(value.clone()));
         }
     }
 
     /// The button over a fader: fixed, then with the beat, then with the sound, then fixed again. Beat and sound as they
     /// were last for this value, else as `first_ends` and `first_signal` make them.
-    pub fn cycle_animation(&self, id: &str, name: &str) {
-        let now = self.state.animations(id).get(name).copied();
-        let value = self.state.values(id).get(name).cloned();
-        if let Some(next) = self.next_animation(id, name, now, value) {
-            self.set_animation(id, name, next);
+    pub fn cycle_animation(&self, scene: &SceneId, name: &str) {
+        let now = self.state.animations(scene).get(name).copied();
+        let value = self.state.values(scene).get(name).cloned();
+        if let Some(next) = self.next_animation(scene, name, now, value) {
+            self.set_animation(scene, name, next);
         }
     }
 
     /// What follows on `now` when the button over the fader of `name` is tapped (`value`: what it is set to, None: its
     /// default). None: it cannot follow anything.
-    pub(super) fn next_animation(&self, id: &str, name: &str, now: Option<Animation>, value: Option<ParamValue>) -> Option<Option<Animation>> {
+    pub(super) fn next_animation(&self, scene: &SceneId, name: &str, now: Option<Animation>, value: Option<ParamValue>) -> Option<Option<Animation>> {
         let mode = match now.map(|animation| animation.mode()) {
             None => "beat",
             Some("beat") => "audio",
             Some(_) => return Some(None),
         };
-        if let Some(last) = self.state.read(|state| state.controls(id).last_animations(name)).get(mode).copied() {
+        if let Some(last) = self.state.read(|state| state.controls(scene).last_animations(name)).get(mode).copied() {
             return Some(Some(last));
         }
-        let param = self.own_params(id).into_iter().find(|p| p.name == name)?;
+        let param = self.own_params(scene).into_iter().find(|p| p.name == name)?;
         let value = value.unwrap_or_else(|| param.default.clone());
         // the ends it has, else from its value
         let ends = now.map(|animation| animation.ends).or_else(|| first_ends(&param.kind, &value))?;

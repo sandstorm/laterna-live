@@ -115,9 +115,9 @@ impl Me {
     /// ME `me` of `snapshot` as Operate shows it.
     pub fn of(me: &MeSnapshot, snapshot: &Snapshot) -> Me {
         let view = &me.view;
-        let cost_of = |id: &str| snapshot.scene(id).and_then(|(_, info)| info.cost);
-        let on_air = view.program.as_ref().and_then(|program| cost_of(program.scene.as_str())).filter(|(_, live)| *live).map(|(cost, _)| cost);
-        let cap = view.program.as_ref().map_or(0.0, |program| snapshot.per_frame.cap(program.scene.as_str()).fps);
+        let cost_of = |scene: &SceneId| snapshot.scene(scene).and_then(|(_, info)| info.cost);
+        let on_air = view.program.as_ref().and_then(|program| cost_of(&program.scene)).filter(|(_, live)| *live).map(|(cost, _)| cost);
+        let cap = view.program.as_ref().map_or(0.0, |program| snapshot.per_frame.cap(&program.scene).fps);
         Me {
             name: me.name.clone(),
             size: me.size,
@@ -129,10 +129,10 @@ impl Me {
             fade_to_black: view.fade_to_black,
             brightness: view.brightness,
             automix: view.automix,
-            keeps_colors: snapshot.per_frame.keeps_colors(me.name.as_str()),
+            keeps_colors: snapshot.per_frame.keeps_colors(&me.name),
             bank: me.bank,
-            window_open: first_window(&snapshot.outputs.routes, me.name.as_str()).is_some_and(|(route, _)| route.open),
-            window_full_screen: first_window(&snapshot.outputs.routes, me.name.as_str()).map_or(FullScreen(false), |(_, window)| window.full_screen),
+            window_open: first_window(&snapshot.outputs.routes, &me.name).is_some_and(|(route, _)| route.open),
+            window_full_screen: first_window(&snapshot.outputs.routes, &me.name).map_or(FullScreen(false), |(_, window)| window.full_screen),
             measured_fps: view.measured_fps,
             error: view.error.clone(),
             warnings: view.warnings.clone(),
@@ -168,13 +168,13 @@ fn gpu_load(snapshot: &Snapshot) -> f32 {
 }
 
 /// The GPU's time per second of what is on air (program and keys that show) and of the preview, if it is another.
-fn gpu_parts(view: &MeView, cost_of: &dyn Fn(&str) -> Option<(Cost, bool)>) -> GpuParts {
-    let keys = view.dsks.iter().filter(|dsk| dsk.level > 0.0).filter_map(|dsk| dsk.source.as_ref().map(SceneId::as_str));
-    let mut air: Vec<&str> = view.program.iter().map(|program| program.scene.as_str()).chain(keys).collect();
+fn gpu_parts(view: &MeView, cost_of: &dyn Fn(&SceneId) -> Option<(Cost, bool)>) -> GpuParts {
+    let keys = view.dsks.iter().filter(|dsk| dsk.level > 0.0).filter_map(|dsk| dsk.source.as_ref());
+    let mut air: Vec<&SceneId> = view.program.iter().map(|program| &program.scene).chain(keys).collect();
     air.sort();
     air.dedup();
-    let of = |id: &str| cost_of(id).filter(|(_, live)| *live).map_or(0.0, |(cost, _)| cost.gpu.unwrap_or_default().as_secs_f32() * cost.fps);
-    let preview = view.preview.as_ref().map(|preview| preview.scene.as_str()).filter(|id| !air.contains(id));
+    let of = |scene: &SceneId| cost_of(scene).filter(|(_, live)| *live).map_or(0.0, |(cost, _)| cost.gpu.unwrap_or_default().as_secs_f32() * cost.fps);
+    let preview = view.preview.as_ref().map(|preview| &preview.scene).filter(|scene| !air.contains(scene));
     GpuParts { air: air.iter().map(|id| of(id)).sum(), preview: preview.map_or(0.0, of) }
 }
 

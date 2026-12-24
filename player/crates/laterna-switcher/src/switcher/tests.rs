@@ -83,7 +83,7 @@ fn show_mode_keeps_the_installation() {
     assert_eq!(answer(&h, group, |s| s.answers.group.as_ref()), Err(refused));
     assert_eq!(saved.saved(), before);
     h.send(Command::Me(MeId(0), MeCommand::Cue { scene: id("01-red") }));
-    until(&h, "a cue", |s| rows(s).1 == Some(id("01-red").0));
+    until(&h, "a cue", |s| rows(s).1 == Some(SceneId(id("01-red").0)));
 }
 
 /// Waits (20 s at most) until the snapshot shows `ok`.
@@ -107,9 +107,9 @@ pub(super) fn answer<T: Clone>(h: &SwitcherHandle, id: RequestId, kind: impl Fn(
     }
 }
 
-fn rows(s: &Snapshot) -> (Option<String>, Option<String>) {
+fn rows(s: &Snapshot) -> (Option<SceneId>, Option<SceneId>) {
     let v = &s.mes[0].view;
-    (v.program.as_ref().map(|p| p.scene.0.clone()), v.preview.as_ref().map(|p| p.scene.0.clone()))
+    (v.program.as_ref().map(|p| p.scene.clone()), v.preview.as_ref().map(|p| p.scene.clone()))
 }
 
 pub(super) fn id(s: &str) -> SceneId {
@@ -123,7 +123,7 @@ fn cue_cut_auto() {
     let gl = OffscreenGlContext::new(16, 16).unwrap();
     let (sw, _) = start(&gl);
     let h = sw.handle();
-    let some = |s: &str| Some(format!("video/{}", s));
+    let some = |s: &str| Some(id(s));
     h.send(Command::Me(MeId(0), MeCommand::Cue { scene: id("01-red") }));
     until(&h, "cued", |s| rows(s).1 == some("01-red"));
     h.send(Command::Me(MeId(0), MeCommand::Cut));
@@ -158,7 +158,7 @@ fn values_and_presets() {
     let (sw, _) = start(&gl);
     let h = sw.handle();
     let glow = id("02-glow");
-    let level = |s: &Snapshot| s.state.controls(glow.as_str()).values().get("level").cloned();
+    let level = |s: &Snapshot| s.state.controls(&glow).values().get("level").cloned();
     let set = |v: f64| h.send(Command::Scene(glow.clone(), SceneCommand::SetValue { name: "level".into(), value: ParamValue::Float(v) }));
     set(0.5);
     until(&h, "set", |s| level(s) == Some(ParamValue::Float(0.5)));
@@ -191,7 +191,7 @@ fn a_timeline_on_air_is_locked() {
     assert!(!h.snapshot().timelines[0].locked, "off air");
     let to_program = |scene| {
         h.send(Command::Me(MeId(0), MeCommand::Program { scene: id(scene) }));
-        until(&h, "on program", |s| rows(s).0 == Some(format!("video/{}", scene)));
+        until(&h, "on program", |s| rows(s).0 == Some(id(scene)));
     };
     to_program("02-timeline");
     until(&h, "locked", |s| s.timelines[0].on_air && s.timelines[0].locked);
@@ -310,7 +310,7 @@ fn a_timeline_takes_its_dsk() {
     gl.release_current();
     // (GL in turns, as the program does it on ANGLE over OpenGL: draws of several threads at once get lost there)
     gl::SERIALIZE.store(true, std::sync::atomic::Ordering::Relaxed);
-    let route = Route { shows: Shown::Me { me: "A".into(), feed: Feed::Dsk(DskId(0)), ftb: true }, ..Route::program(Sink::Syphon("timeline-dsk".into()), "A") };
+    let route = Route { shows: Shown::Me { me: "A".into(), feed: Feed::Dsk(DskId(0)), ftb: true }, ..Route::program(Sink::Syphon("timeline-dsk".into()), &"A".into()) };
     let (sw, _) = start_show(&gl, timeline_show(), vec![MeSpec { routes: vec![route], ..me("A") }]);
     let h = sw.handle();
     // red and alpha of the DSK's feed
@@ -389,8 +389,8 @@ fn changed_mes_are_rebuilt_in_place() {
     assert!(!Arc::ptr_eq(&frames, &me.frames), "new frames");
     until(&h, "rebuilt", |s| s.mes[0].name == "WALL" && s.mes[0].size == (48, 16) && s.mes[0].view.dsks.len() == 1 && rows(s).1 == Some("video/01-red".into()));
     let s = h.snapshot();
-    assert!(s.outputs.routes[0].shows_me("WALL"), "the route follows the name");
-    assert_eq!((s.state.on_air("WALL").brightness.get(), s.state.on_air("A").brightness.get()), (0.5, 1.0));
+    assert!(s.outputs.routes[0].shows_me(&"WALL".into()), "the route follows the name");
+    assert_eq!((s.state.on_air(&"WALL".into()).brightness.get(), s.state.on_air(&"A".into()).brightness.get()), (0.5, 1.0));
     assert_eq!(saved.read().unwrap().mes[0].name, "WALL");
     // it runs: cut what came back on preview
     h.send(Command::Me(MeId(0), MeCommand::Cut));
@@ -439,10 +439,10 @@ fn an_me_keeps_its_colours() {
     h.send(Command::Me(MeId(1), MeCommand::Program { scene: second.clone() }));
     until(&h, "on air", |s| s.mes[..2].iter().all(|me| me.view.program.is_some()));
     h.send(Command::Me(MeId(0), MeCommand::Cue { scene: second.clone() }));
-    until(&h, "cued", |s| rows(s).1 == Some(second.0.clone()));
+    until(&h, "cued", |s| rows(s).1 == Some(SceneId(second.0.clone())));
     // which colours the running copies of the second scene show (0 or 1: the part is lit; black: no frame yet)
     let shown = || {
-        let mut colors: Vec<_> = show.sources.running(second.as_str()).iter().map(|copy| pixel_if_drawn(&gl, copy, 2, (4, 4)).unwrap_or_default()).map(|[r, g, b, _]| [r, g, b].map(|part| (part > 64) as u8)).collect();
+        let mut colors: Vec<_> = show.sources.running(&second).iter().map(|copy| pixel_if_drawn(&gl, copy, 2, (4, 4)).unwrap_or_default()).map(|[r, g, b, _]| [r, g, b].map(|part| (part > 64) as u8)).collect();
         colors.sort();
         colors
     };
@@ -456,27 +456,27 @@ fn an_me_keeps_its_colours() {
     let (red, green, blue) = ([1, 0, 0], [0, 1, 0], [0, 0, 1]);
     shows("one copy on both MEs, in its own colour", &[green]);
     keep(true);
-    until(&h, "kept", |s| s.per_frame.palette("A").is_some() && s.per_frame.palette("B").is_none());
+    until(&h, "kept", |s| s.per_frame.palette(&"A".into()).is_some() && s.per_frame.palette(&"B".into()).is_none());
     shows("a copy of its own, in the program's colour", &[blue, green]);
     h.send(Command::Scene(second.clone(), color([0.5, 0.0, 0.0, 1.0])));
     shows("the kept colour changed, on this ME", &[green, red]);
     until(&h, "seen", |s| s.info[1].animation_values.get("colB").and_then(|value| value.as_color()).is_some_and(|c| c[0] > 0.4 && c[1] < 0.1));
-    assert!(show.state.values(second.as_str()).is_empty(), "the scene's own colours stay");
+    assert!(show.state.values(&second).is_empty(), "the scene's own colours stay");
     until(&h, "the first too", |s| s.info[0].animation_values.get("colB") == Some(&ParamValue::Color([0.5, 0.0, 0.0, 1.0])));
     // taken, the first one changed on preview, taken, and back: always the colour set last
     h.send(Command::Me(MeId(0), MeCommand::Cut));
-    until(&h, "taken", |s| rows(s) == (Some(second.0.clone()), Some(first.0.clone())));
+    until(&h, "taken", |s| rows(s) == (Some(SceneId(second.0.clone())), Some(SceneId(first.0.clone()))));
     h.send(Command::Scene(first.clone(), color([0.0, 0.0, 1.0, 1.0])));
     shows("changed on preview: on program too", &[blue, green]);
     h.send(Command::Me(MeId(0), MeCommand::Cut));
-    until(&h, "back", |s| rows(s) == (Some(first.0.clone()), Some(second.0.clone())));
+    until(&h, "back", |s| rows(s) == (Some(SceneId(first.0.clone())), Some(SceneId(second.0.clone()))));
     h.send(Command::Scene(first.clone(), SceneCommand::Hue { name: "colB".into(), pos: 0.1 }));
     shows("changed on program: on preview too", &[green, red]);
     keep(false);
     shows("each in its own again", &[green, green]);
     // with nothing on air: the colours of the next scene that has some
     h.send(Command::Me(MeId(2), MeCommand::KeepColors { on: true }));
-    until(&h, "waits", |s| s.per_frame.keeps_colors("C") == KeepsColors::Waiting);
+    until(&h, "waits", |s| s.per_frame.keeps_colors(&"C".into()) == KeepsColors::Waiting);
     h.send(Command::Me(MeId(2), MeCommand::Program { scene: first.clone() }));
-    until(&h, "has them", |s| s.per_frame.keeps_colors("C") == KeepsColors::On);
+    until(&h, "has them", |s| s.per_frame.keeps_colors(&"C".into()) == KeepsColors::On);
 }

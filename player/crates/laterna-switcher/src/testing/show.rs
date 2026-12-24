@@ -5,6 +5,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use laterna_base_gl::{self as gl, OffscreenGlContext};
+use laterna_core::show::ids::SceneId;
 use laterna_core::show::catalog::{Catalog, Scene};
 use laterna_core::show::config::Group;
 use laterna_core::show::state::{RenderScale, Role, SceneLook, ShowState};
@@ -19,9 +20,9 @@ use super::sources::{TestLoader, GLOW, PAIR, RED, TIMELINE, TIMES};
 pub fn test_show() -> (Show, Arc<MemoryStore>) {
     let root = PathBuf::from("/test");
     let groups = vec![Group { name: "video".into(), folder: root.join("video"), auto_restart: None }];
-    let scene = |name: &str, file: &str| Scene { id: format!("video/{}", name), name: name.into(), group: 0, file: root.join("video").join(name).join(file) };
+    let scene = |name: &str, file: &str| Scene { id: SceneId(format!("video/{}", name)), name: name.into(), group: 0, file: root.join("video").join(name).join(file) };
     let scenes = vec![scene("01-red", RED), scene("02-glow", GLOW), scene("03-lt-key", RED), scene("04-red", RED)];
-    let state = ShowState::default().with_look("video/03-lt-key", SceneLook::default().with_role(Role::Key));
+    let state = ShowState::default().with_look(&"video/03-lt-key".into(), SceneLook::default().with_role(Role::Key));
     let store = Arc::new(MemoryStore::new(state));
     let show = Show::with(Catalog::fixed(root.clone(), groups, scenes), Box::new(store.clone()), Arc::new(TestLoader), laterna_core::show::settings::AutoRestart(false)).expect("a test show");
     (show, store)
@@ -32,7 +33,7 @@ pub fn test_show() -> (Show, Arc<MemoryStore>) {
 pub fn timeline_show() -> Show {
     let root = PathBuf::from("/test");
     let groups = vec![Group { name: "video".into(), folder: root.join("video"), auto_restart: None }];
-    let scene = |name: &str, file: &str| Scene { id: format!("video/{}", name), name: name.into(), group: 0, file: root.join("video").join(name).join(file) };
+    let scene = |name: &str, file: &str| Scene { id: SceneId(format!("video/{}", name)), name: name.into(), group: 0, file: root.join("video").join(name).join(file) };
     let catalog = Catalog::fixed(root.clone(), groups, vec![scene("01-red", RED), scene("02-timeline", TIMELINE), scene("03-glow", GLOW), scene("04-times", TIMES)]);
     Show::with(catalog, Box::new(Arc::new(MemoryStore::new(ShowState::default()))), Arc::new(TestLoader), laterna_core::show::settings::AutoRestart(false)).expect("a test show")
 }
@@ -41,7 +42,7 @@ pub fn timeline_show() -> Show {
 pub fn pair_show() -> Show {
     let root = PathBuf::from("/test");
     let groups = vec![Group { name: "video".into(), folder: root.join("video"), auto_restart: None }];
-    let scene = |name: &str| Scene { id: format!("video/{}", name), name: name.into(), group: 0, file: root.join("video").join(name).join(PAIR) };
+    let scene = |name: &str| Scene { id: SceneId(format!("video/{}", name)), name: name.into(), group: 0, file: root.join("video").join(name).join(PAIR) };
     let catalog = Catalog::fixed(root.clone(), groups, vec![scene("01-pair"), scene("02-pair")]);
     Show::with(catalog, Box::new(Arc::new(MemoryStore::new(ShowState::default()))), Arc::new(TestLoader), laterna_core::show::settings::AutoRestart(false)).expect("a test show")
 }
@@ -53,7 +54,7 @@ pub fn grouped_show() -> Show {
     let group = |name: &str| Group { name: name.into(), folder: root.join(name), auto_restart: None };
     let groups = vec![group("video"), group("songs")];
     let scan = |_: &std::path::Path, groups: &[Group]| {
-        let scene = |group: usize, name: &str, file: &str| Scene { id: format!("{}/{}", groups[group].name, name), name: name.into(), group, file: groups[group].folder.join(name).join(file) };
+        let scene = |group: usize, name: &str, file: &str| Scene { id: SceneId(format!("{}/{}", groups[group].name, name)), name: name.into(), group, file: groups[group].folder.join(name).join(file) };
         let of = |(at, group): (usize, &Group)| if group.name == "songs" { vec![scene(at, "01-red", RED), scene(at, "02-timeline", TIMELINE)] } else { vec![scene(at, "01-red", RED)] };
         Ok(groups.iter().enumerate().flat_map(of).collect())
     };

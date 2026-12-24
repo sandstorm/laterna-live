@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use crate::show::ids::SceneId;
 use crate::show::catalog::Scene;
-use crate::show::config::Group;
+use crate::show::config::{Group, MeName};
 use crate::show::brightness::Brightness;
 use crate::show::palette::{KeepsColors, Palette};
 use crate::show::settings::{AutoRestart, AutomixPicks};
@@ -16,17 +16,17 @@ use super::scene_look::{FrameRateCap, RenderScale, Role, SceneLook};
 /// loop).
 #[derive(Clone, Default, PartialEq, Debug)]
 pub struct PerFrame {
-    caps: HashMap<String, FrameRateCap>,
-    scales: HashMap<String, RenderScale>,
-    auto_restart: HashMap<String, AutoRestart>,
-    automix: HashMap<String, AutomixPicks>,
-    brightness: HashMap<String, Brightness>,
+    caps: HashMap<SceneId, FrameRateCap>,
+    scales: HashMap<SceneId, RenderScale>,
+    auto_restart: HashMap<SceneId, AutoRestart>,
+    automix: HashMap<SceneId, AutomixPicks>,
+    brightness: HashMap<MeName, Brightness>,
     /// per ME that keeps its colours: which
-    palettes: HashMap<String, Arc<Palette>>,
+    palettes: HashMap<MeName, Arc<Palette>>,
     /// the MEs that will keep the colours of the next scene that has some
-    waiting: HashSet<String>,
+    waiting: HashSet<MeName>,
     /// the scenes whose role is key
-    keys: HashSet<String>,
+    keys: HashSet<SceneId>,
     /// every scene restarts on take (--auto-restart), not only keys
     auto_restart_all: AutoRestart,
 }
@@ -40,39 +40,39 @@ impl ShowState {
             scales: by_scene(looks, |look| look.render_scale),
             auto_restart: by_scene(looks, |look| look.auto_restart),
             automix: by_scene(looks, |look| look.automix),
-            brightness: self.on_air.iter().map(|(me, on_air)| (me.0.clone(), on_air.brightness)).collect(),
-            palettes: self.on_air.iter().filter_map(|(me, on_air)| Some((me.0.clone(), Arc::new(on_air.palette.clone().filter(|palette| !palette.is_waiting())?)))).collect(),
-            waiting: self.on_air.iter().filter(|(_, on_air)| on_air.palette.as_ref().is_some_and(Palette::is_waiting)).map(|(me, _)| me.0.clone()).collect(),
-            keys: looks.iter().filter(|(_, look)| look.role == Role::Key).map(|(id, _)| id.0.clone()).collect(),
+            brightness: self.on_air.iter().map(|(me, on_air)| (me.clone(), on_air.brightness)).collect(),
+            palettes: self.on_air.iter().filter_map(|(me, on_air)| Some((me.clone(), Arc::new(on_air.palette.clone().filter(|palette| !palette.is_waiting())?)))).collect(),
+            waiting: self.on_air.iter().filter(|(_, on_air)| on_air.palette.as_ref().is_some_and(Palette::is_waiting)).map(|(me, _)| me.clone()).collect(),
+            keys: looks.iter().filter(|(_, look)| look.role == Role::Key).map(|(id, _)| id.clone()).collect(),
             auto_restart_all,
         }
     }
 }
 
 /// One setting of the looks that have it, by scene.
-fn by_scene<T>(looks: &BTreeMap<SceneId, SceneLook>, field: fn(&SceneLook) -> Option<T>) -> HashMap<String, T> {
-    looks.iter().filter_map(|(id, look)| Some((id.0.clone(), field(look)?))).collect()
+fn by_scene<T>(looks: &BTreeMap<SceneId, SceneLook>, field: fn(&SceneLook) -> Option<T>) -> HashMap<SceneId, T> {
+    looks.iter().filter_map(|(id, look)| Some((id.clone(), field(look)?))).collect()
 }
 
 impl PerFrame {
-    pub fn cap(&self, id: &str) -> FrameRateCap {
-        self.caps.get(id).copied().unwrap_or_default()
+    pub fn cap(&self, scene: &SceneId) -> FrameRateCap {
+        self.caps.get(scene).copied().unwrap_or_default()
     }
 
-    pub fn scale(&self, id: &str) -> RenderScale {
-        self.scales.get(id).copied().unwrap_or_default()
+    pub fn scale(&self, scene: &SceneId) -> RenderScale {
+        self.scales.get(scene).copied().unwrap_or_default()
     }
 
-    pub fn brightness(&self, me: &str) -> Brightness {
+    pub fn brightness(&self, me: &MeName) -> Brightness {
         self.brightness.get(me).copied().unwrap_or_default()
     }
 
     /// The colours the ME keeps (None: each scene in its own).
-    pub fn palette(&self, me: &str) -> Option<&Arc<Palette>> {
+    pub fn palette(&self, me: &MeName) -> Option<&Arc<Palette>> {
         self.palettes.get(me)
     }
 
-    pub fn keeps_colors(&self, me: &str) -> KeepsColors {
+    pub fn keeps_colors(&self, me: &MeName) -> KeepsColors {
         match (self.palettes.contains_key(me), self.waiting.contains(me)) {
             (true, _) => KeepsColors::On,
             (_, true) => KeepsColors::Waiting,
@@ -81,8 +81,8 @@ impl PerFrame {
     }
 
     /// The scene's role is key.
-    pub fn is_key(&self, id: &str) -> bool {
-        self.keys.contains(id)
+    pub fn is_key(&self, scene: &SceneId) -> bool {
+        self.keys.contains(scene)
     }
 
     /// The scene waits at its first frame until it goes on air: set per scene, else its group's, else for keys
@@ -98,7 +98,7 @@ impl PerFrame {
     }
 
     /// Automix may pick the scene.
-    pub fn automix(&self, id: &str) -> AutomixPicks {
-        self.automix.get(id).copied().unwrap_or_default()
+    pub fn automix(&self, scene: &SceneId) -> AutomixPicks {
+        self.automix.get(scene).copied().unwrap_or_default()
     }
 }

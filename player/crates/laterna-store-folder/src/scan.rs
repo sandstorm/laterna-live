@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 
 use laterna_core::show::catalog::Scene;
 use laterna_core::show::config::Group;
+use laterna_core::show::ids::SceneId;
 
 /// The scenes of the groups: each group's subfolders that `source_file` finds a file in (the caller decides what
 /// counts, e.g. patch.json, image.glsl, *.fs), sorted by name, the groups in order. An id is the folder relative to
@@ -31,10 +32,10 @@ fn folder_name(folder: &Path) -> String {
 }
 
 /// The folder relative to `root`, '/'-separated on every system.
-fn scene_id(root: &Path, folder: &Path) -> String {
+fn scene_id(root: &Path, folder: &Path) -> SceneId {
     let relative = folder.strip_prefix(root).unwrap_or(folder);
     let parts: Vec<String> = relative.components().map(|c| c.as_os_str().to_string_lossy().into_owned()).collect();
-    parts.join("/")
+    SceneId(parts.join("/"))
 }
 
 #[cfg(test)]

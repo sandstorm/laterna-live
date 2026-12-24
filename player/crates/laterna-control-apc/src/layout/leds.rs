@@ -5,6 +5,7 @@
 
 use std::time::Instant;
 
+use laterna_core::show::ids::SceneId;
 use laterna_core::show::ids::DskId;
 use laterna_core::api::me_view::{DskView, MeView};
 use laterna_core::api::snapshot::Snapshot;
@@ -59,13 +60,13 @@ impl ApcMemory {
             (ROW_PRESETS.., _) => self.preset_light(view, preset_slot(row, col)),
             (ROW_BANK, _) => bank_light(view, me, col),
             (_, None) => Light::Off,
-            (ROW_SEL, Some(scene)) => on_or_grey(sel.as_deref() == Some(scene.id.as_str()), Colour::Blue),
+            (ROW_SEL, Some(scene)) => on_or_grey(sel.as_ref() == Some(&scene.id), Colour::Blue),
             (row, Some(scene)) if (ROW_DSK..ROW_DSK + DSK_ROWS).contains(&row) => dsk_light(view, me, row - ROW_DSK, scene),
             (ROW_PGM, Some(scene)) if view.visible(Row::Pgm, scene) => {
-                on_or_grey(me.program.as_ref().is_some_and(|program| program.scene.0 == scene.id), Colour::Red)
+                on_or_grey(me.program.as_ref().is_some_and(|program| program.scene == scene.id), Colour::Red)
             }
             (ROW_PVW, Some(scene)) if view.visible(Row::Pvw, scene) => {
-                on_or_grey(me.preview.as_ref().is_some_and(|preview| preview.scene.0 == scene.id), Colour::Green)
+                on_or_grey(me.preview.as_ref().is_some_and(|preview| preview.scene == scene.id), Colour::Green)
             }
             _ => Light::Off,
         }
@@ -122,11 +123,11 @@ impl ApcMemory {
 /// A bank's pad: red when a scene of it is on program (or in a key on air), green on preview (or armed), white with scenes in it, off
 /// when empty; the bank shown at full brightness, the others dimmed. As the page's bank buttons.
 fn bank_light(view: &ApcView, me: &MeView, bank: usize) -> Light {
-    let ids: Vec<&str> = view.banks[bank].iter().flatten().map(|&i| view.show.scenes[i].id.as_str()).collect();
-    let has = |id: Option<&str>| id.is_some_and(|id| ids.contains(&id));
-    let mixing_in = me.transition_position.is_some() && has(me.preview.as_ref().map(|p| p.scene.as_str()));
-    let on_air = mixing_in || has(me.program.as_ref().map(|p| p.scene.as_str())) || me.dsks.iter().any(|k| k.shows() && has(k.source.as_ref().map(|s| s.as_str())));
-    let next = has(me.preview.as_ref().map(|p| p.scene.as_str())) || me.dsks.iter().any(|k| k.tie && has(k.source.as_ref().map(|s| s.as_str())));
+    let ids: Vec<&SceneId> = view.banks[bank].iter().flatten().map(|&i| &view.show.scenes[i].id).collect();
+    let has = |id: Option<&SceneId>| id.is_some_and(|id| ids.contains(&id));
+    let mixing_in = me.transition_position.is_some() && has(me.preview.as_ref().map(|p| &p.scene));
+    let on_air = mixing_in || has(me.program.as_ref().map(|p| &p.scene)) || me.dsks.iter().any(|k| k.shows() && has(k.source.as_ref()));
+    let next = has(me.preview.as_ref().map(|p| &p.scene)) || me.dsks.iter().any(|k| k.tie && has(k.source.as_ref()));
     let colour = if on_air {
         Colour::Red
     } else if next {
@@ -145,7 +146,7 @@ fn dsk_light(view: &ApcView, me: &MeView, k: usize, scene: &Scene) -> Light {
     let key: Option<&DskView> = me.dsks.get(k);
     match key {
         Some(key) if view.visible(Row::Dsk(DskId(k as u8)), scene) => {
-            let mine = key.source.as_ref().map(|s| s.as_str()) == Some(scene.id.as_str());
+            let mine = key.source.as_ref() == Some(&scene.id);
             let on_air = mine && key.shows();
             match (mine, on_air, key.tie) {
                 (true, true, true) => Light::Blink(Colour::Red),

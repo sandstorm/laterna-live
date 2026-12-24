@@ -16,7 +16,7 @@ use crate::show::settings::AutoRestart;
 use crate::show::brightness::Brightness;
 use crate::show::palette::Palette;
 use crate::show::config::MeName;
-use crate::show::ids::SceneId;
+use crate::show::ids::{BankId, SceneId};
 use crate::show::state::{Animations, Arrangement, Music, MusicSongId, OnAir, PRESETS, PerFrame, SceneLook, ShowState, Values};
 
 pub struct State {
@@ -29,14 +29,14 @@ pub struct State {
     /// a measuring run: what was on air last is neither used nor changed
     measuring: AtomicBool,
     /// the bank shown, per ME (not kept)
-    bank: Mutex<HashMap<String, usize>>,
+    bank: Mutex<HashMap<MeName, BankId>>,
 }
 
 impl State {
     /// The state `store` kept; a SEL scene that is gone is none.
     pub fn load(store: Box<dyn Store>, scenes: &[Scene], auto_restart_all: AutoRestart) -> Result<State, String> {
         let mut state = store.load()?;
-        if state.selected().is_some_and(|id| !scenes.iter().any(|scene| scene.id == id)) {
+        if state.selected().is_some_and(|selected| !scenes.iter().any(|scene| scene.id == *selected)) {
             state = state.with_selected(None);
         }
         Ok(State {
@@ -87,9 +87,9 @@ impl State {
         self.change(|s| s.clone().with_arrangement(arrangement));
     }
 
-    /// How the scene `id` is set up from now on.
-    pub fn set_look(&self, id: &str, look: SceneLook) {
-        self.change(|s| s.clone().with_look(id, look));
+    /// How `scene` is set up from now on.
+    pub fn set_look(&self, scene: &SceneId, look: SceneLook) {
+        self.change(|s| s.clone().with_look(scene, look));
     }
 
     /// The whole state, for the snapshot (the same `Arc` until it changes).
@@ -98,20 +98,20 @@ impl State {
     }
 
     /// The bank (`banks`) an ME shows on control surfaces.
-    pub fn bank(&self, me: &str) -> usize {
-        self.bank.lock().get(me).copied().unwrap_or(0)
+    pub fn bank(&self, me: &MeName) -> BankId {
+        self.bank.lock().get(me).copied().unwrap_or_default()
     }
-    pub fn set_bank(&self, me: &str, bank: usize) {
-        self.bank.lock().insert(me.to_string(), bank.min(crate::show::banks::BANKS - 1));
+    pub fn set_bank(&self, me: &MeName, bank: BankId) {
+        self.bank.lock().insert(me.clone(), BankId(bank.0.min(crate::show::banks::BANKS as u8 - 1)));
     }
 
     /// The SEL scene (whose controls are shown).
-    pub fn selected(&self) -> Option<String> {
-        self.read(|s| s.selected().map(String::from))
+    pub fn selected(&self) -> Option<SceneId> {
+        self.read(|s| s.selected().cloned())
     }
-    pub fn set_selected(&self, id: Option<SceneId>) {
-        if self.selected().as_deref() != id.as_ref().map(SceneId::as_str) {
-            self.change(|s| s.clone().with_selected(id));
+    pub fn set_selected(&self, scene: Option<SceneId>) {
+        if self.selected() != scene {
+            self.change(|s| s.clone().with_selected(scene));
         }
     }
 
@@ -125,7 +125,7 @@ impl State {
     }
 
     /// What an ME had on program and preview when the show last ran (None: nothing known).
-    pub fn on_air(&self, me: &str) -> Option<OnAir> {
+    pub fn on_air(&self, me: &MeName) -> Option<OnAir> {
         if self.measuring.load(Ordering::Relaxed) {
             return None;
         }
@@ -133,7 +133,7 @@ impl State {
     }
 
     /// Keeps what an ME has on program and preview, for the next start.
-    pub fn set_on_air(&self, me: &str, on_air: OnAir) {
+    pub fn set_on_air(&self, me: &MeName, on_air: OnAir) {
         let kept = self.read(|s| s.on_air(me));
         if self.measuring.load(Ordering::Relaxed) || (kept.program == on_air.program && kept.preview == on_air.preview) {
             return;
@@ -184,31 +184,31 @@ impl State {
     }
 
     /// An ME's brightness as last set (full if never).
-    pub fn brightness(&self, me: &str) -> Brightness {
+    pub fn brightness(&self, me: &MeName) -> Brightness {
         self.read(|s| s.on_air(me).brightness)
     }
-    pub fn set_brightness(&self, me: &str, brightness: Brightness) {
+    pub fn set_brightness(&self, me: &MeName, brightness: Brightness) {
         self.change(|s| s.clone().with_on_air(me, |kept| kept.with_brightness(brightness)));
     }
 
     /// The colours an ME keeps from now on (None: each scene in its own again).
-    pub fn set_palette(&self, me: &str, palette: Option<Palette>) {
+    pub fn set_palette(&self, me: &MeName, palette: Option<Palette>) {
         self.change(|s| s.clone().with_on_air(me, |kept| kept.with_palette(palette)));
     }
 
-    /// The values set for the scene `id` ({name: value}; the rest are at their defaults).
-    pub fn values(&self, id: &str) -> Values {
-        self.read(|s| s.controls(id).values().clone())
+    /// The values set for `scene` ({name: value}; the rest are at their defaults).
+    pub fn values(&self, scene: &SceneId) -> Values {
+        self.read(|s| s.controls(scene).values().clone())
     }
 
-    /// Which preset slots of `id` hold something.
-    pub fn presets(&self, id: &str) -> [bool; PRESETS] {
-        self.read(|s| s.controls(id).filled_slots())
+    /// Which preset slots of `scene` hold something.
+    pub fn presets(&self, scene: &SceneId) -> [bool; PRESETS] {
+        self.read(|s| s.controls(scene).filled_slots())
     }
 
-    /// What the values of `id` follow, by name (the others are fixed).
-    pub fn animations(&self, id: &str) -> Animations {
-        self.read(|s| s.controls(id).animations().clone())
+    /// What the values of `scene` follow, by name (the others are fixed).
+    pub fn animations(&self, scene: &SceneId) -> Animations {
+        self.read(|s| s.controls(scene).animations().clone())
     }
 }
 
@@ -229,19 +229,19 @@ pub mod tests {
         let before = st.per_frame();
         st.set_selected(Some("x".into()));
         assert!(Arc::ptr_eq(&before, &st.per_frame()), "nothing the MEs read: the same");
-        assert_eq!(store.saved().selected(), Some("x"));
-        st.set_look("g/a", SceneLook { frame_rate_cap: Some(crate::show::state::FrameRateCap { fps: 5.0, blend: true }), ..Default::default() });
-        assert_eq!(st.per_frame().cap("g/a").fps, 5.0);
+        assert_eq!(store.saved().selected(), Some(&"x".into()));
+        st.set_look(&"g/a".into(), SceneLook { frame_rate_cap: Some(crate::show::state::FrameRateCap { fps: 5.0, blend: true }), ..Default::default() });
+        assert_eq!(st.per_frame().cap(&"g/a".into()).fps, 5.0);
         let n = store.saves();
         let preview = OnAir { program: None, preview: Some("y".into()) };
-        st.set_on_air("A", preview.clone());
-        st.set_on_air("A", preview.clone());
+        st.set_on_air(&"A".into(), preview.clone());
+        st.set_on_air(&"A".into(), preview.clone());
         assert_eq!(store.saves(), n + 1, "the same again: not saved again");
         st.start_measuring();
-        st.set_on_air("A", OnAir { program: Some("x".into()), preview: None });
-        assert_eq!(st.on_air("A"), None, "measuring: neither used nor changed");
+        st.set_on_air(&"A".into(), OnAir { program: Some("x".into()), preview: None });
+        assert_eq!(st.on_air(&"A".into()), None, "measuring: neither used nor changed");
         st.stop_measuring();
-        assert_eq!(st.on_air("A"), Some(preview));
+        assert_eq!(st.on_air(&"A".into()), Some(preview));
     }
 
     #[test]

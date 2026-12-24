@@ -5,6 +5,7 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
+use laterna_core::show::ids::SceneId;
 use laterna_core::api::answer::Answers;
 use laterna_core::api::command::{Command, Inbound, OutputCommand, RouteAnswer, RoutingRevision, ShowCommand};
 use laterna_core::show::ids::MeId;
@@ -201,10 +202,10 @@ impl Desk {
         }
     }
 
-    /// A saved scene (its id) goes to every ME.
-    pub(super) fn route_saved(&self, id: &str) {
+    /// A saved scene goes to every ME.
+    pub(super) fn route_saved(&self, scene: &SceneId) {
         for me in self.running_mes() {
-            me.send(Cmd::Saved { scene: id.to_string(), reload: self.operator.editor_reload });
+            me.send(Cmd::Saved { scene: scene.clone(), reload: self.operator.editor_reload });
         }
     }
 

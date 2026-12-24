@@ -6,6 +6,7 @@ use std::time::Instant;
 
 use arc_swap::ArcSwap;
 use laterna_base_gl::{self as gl, GLuint, OffscreenGlContext, ShareGroup};
+use laterna_core::show::ids::SceneId;
 use laterna_core::api::me_view::MeView;
 use laterna_core::show::brightness::Brightness;
 use laterna_core::show::catalog::Scene;
@@ -158,7 +159,7 @@ impl Me {
         if let Some(on_air) = self.show.parts.state.on_air(&self.name) {
             // the program first: it lands first, so a scene on both is one running copy
             for (id, dest) in [(on_air.program, Dest::Pgm), (on_air.preview, Dest::Pvw { reloaded: false })] {
-                if let Some(index) = id.and_then(|id| self.index_of(id.as_str())) {
+                if let Some(index) = id.and_then(|id| self.index_of(&id)) {
                     self.load(index, dest, false);
                 }
             }
@@ -168,8 +169,8 @@ impl Me {
         }
     }
 
-    pub(super) fn index_of(&self, id: &str) -> Option<usize> {
-        self.show.scenes.iter().position(|scene| scene.id == id)
+    pub(super) fn index_of(&self, scene: &SceneId) -> Option<usize> {
+        self.show.scenes.iter().position(|known| known.id == *scene)
     }
 
     /// Every source this ME shows or has ready: program, preview, the keys'.
@@ -199,8 +200,8 @@ impl Me {
 }
 
 /// `src` is the scene `name`, and running: a crashed or stuck one is loaded again when it is asked for.
-pub(super) fn runs(src: &Option<Arc<SourceThread>>, name: &str) -> bool {
-    src.as_ref().is_some_and(|source| source.name == name && source.healthy())
+pub(super) fn runs(src: &Option<Arc<SourceThread>>, name: &SceneId) -> bool {
+    src.as_ref().is_some_and(|source| source.name == *name && source.healthy())
 }
 
 /// The sources' frames taken for this frame (released at its end).

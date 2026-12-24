@@ -83,7 +83,7 @@ impl Desk {
     /// ME `i` (stopped) starts as `spec`, with the routes in effect: its program and preview as they were, keys off.
     /// The multiview gets its new frames.
     pub(super) fn start_me(&mut self, i: usize, mut spec: MeSpec) -> Result<(), String> {
-        spec.routes = self.routing.routes.lock().iter().filter(|r| r.shows_me(spec.name.as_str())).cloned().collect();
+        spec.routes = self.routing.routes.lock().iter().filter(|r| r.shows_me(&spec.name)).cloned().collect();
         let settings = self.me_settings(i, &spec);
         let (fps, own_frame_rate, name) = (settings.frame_rate, spec.config.frame_rate.is_some(), spec.name.clone());
         let handle = me::start(spec.clone(), self.ports.gl, settings, self.ports.outputs.clone())?;
@@ -148,7 +148,7 @@ mod tests {
         let routing = routing_with("A", channel().0);
         let again = with_presenter(&routing, 0, routing.presenters[0].clone());
         assert!(Arc::ptr_eq(&routing.applying, &again.applying));
-        *again.routes.lock() = vec![Route::program(Sink::Syphon("x".into()), "A")];
+        *again.routes.lock() = vec![Route::program(Sink::Syphon("x".into()), &"A".into())];
         assert_eq!(routing.routes.lock().len(), 1);
     }
 }

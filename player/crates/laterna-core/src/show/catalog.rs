@@ -9,13 +9,14 @@ use arc_swap::ArcSwap;
 use parking_lot::Mutex;
 
 use crate::show::config::Group;
+use crate::show::ids::SceneId;
 
 /// A scene: one column of the grid, what the operator cues (a cables patch, an ISF shader or Shadertoy code; a
 /// source renders it).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Scene {
     /// its folder relative to the show root, '/'-separated
-    pub id: String,
+    pub id: SceneId,
     /// its folder's name
     pub name: String,
     /// its group's index
@@ -67,8 +68,8 @@ impl Catalog {
         self.scenes.load_full()
     }
 
-    pub fn find(&self, id: &str) -> Option<Scene> {
-        self.scenes.load().iter().find(|scene| scene.id == id).cloned()
+    pub fn find(&self, scene: &SceneId) -> Option<Scene> {
+        self.scenes.load().iter().find(|known| known.id == *scene).cloned()
     }
 
     /// Looks at the folders again (new or removed scenes); the number of scenes.
@@ -112,12 +113,12 @@ mod tests {
     fn rescan_counts() {
         let n = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(1));
         let k = n.clone();
-        let scan: Scan = Box::new(move |_, _| Ok((0..k.load(Ordering::Relaxed)).map(|i| Scene { id: format!("g/{}", i), name: i.to_string(), group: 0, file: PathBuf::new() }).collect()));
+        let scan: Scan = Box::new(move |_, _| Ok((0..k.load(Ordering::Relaxed)).map(|i| Scene { id: SceneId(format!("g/{}", i)), name: i.to_string(), group: 0, file: PathBuf::new() }).collect()));
         let c = Catalog::new("/show".into(), vec![], scan).unwrap();
         assert_eq!((c.scenes().len(), c.generation()), (1, 0));
         n.store(3, Ordering::Relaxed);
         assert_eq!(c.rescan(), Ok(3));
-        assert_eq!((c.scenes().len(), c.generation(), c.find("g/2").map(|e| e.name)), (3, 1, Some("2".into())));
+        assert_eq!((c.scenes().len(), c.generation(), c.find(&"g/2".into()).map(|e| e.name)), (3, 1, Some("2".into())));
     }
 
     /// Other groups while the show runs: their scenes, and none of it when one cannot be scanned or none is left.
@@ -129,11 +130,11 @@ mod tests {
                 return Err("gone: no such folder".into());
             }
             let full = groups.iter().enumerate().filter(|(_, g)| g.name != "empty");
-            Ok(full.map(|(i, g)| Scene { id: format!("{}/a", g.name), name: "a".into(), group: i, file: PathBuf::new() }).collect())
+            Ok(full.map(|(i, g)| Scene { id: SceneId(format!("{}/a", g.name)), name: "a".into(), group: i, file: PathBuf::new() }).collect())
         });
         let c = Catalog::new("/show".into(), vec![group("led")], scan).unwrap();
         assert_eq!(c.set_groups(vec![group("lt"), group("led")]), Ok(2));
-        assert_eq!((c.find("led/a").unwrap().group, c.groups()[1].name.as_str()), (1, "led"));
+        assert_eq!((c.find(&"led/a".into()).unwrap().group, c.groups()[1].name.as_str()), (1, "led"));
         assert!(c.set_groups(vec![group("gone")]).is_err() && c.set_groups(vec![group("empty")]).is_err());
         assert_eq!((c.groups().len(), c.scenes().len()), (2, 2));
     }

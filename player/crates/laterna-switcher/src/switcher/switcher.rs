@@ -194,7 +194,7 @@ impl Switcher {
         let measure = self.shared.measure.lock().take()?;
         let snapshot = self.handle.snapshot();
         let me = snapshot.mes.get(measure.me)?;
-        let window = match first_window(&snapshot.outputs.routes, me.name.as_str()).filter(|(route, _)| route.open) {
+        let window = match first_window(&snapshot.outputs.routes, &me.name).filter(|(route, _)| route.open) {
             Some((_, window)) => window.fills().map_or("output window".into(), |display| format!("output window full screen on display {}", display.0 + 1)),
             None => "no output window".to_string(),
         };
@@ -295,7 +295,7 @@ fn start_multiview(config: &Config, ports: &Ports, clock: &Arc<Clock>, mes: &[Me
 /// A measuring run on the ME with the largest picture, with an output window (added to `routes`): as demanding as it gets.
 fn start_measuring(asked: &measure::Settings, config: &Config, show: &Show, infos: &[MeInfo], routes: &mut Vec<Route>) -> Result<Measure, String> {
     let me = (0..infos.len()).max_by_key(|&i| infos[i].frames.width as i64 * infos[i].frames.height as i64).unwrap_or(0);
-    let name = infos[me].name.as_str();
+    let name = &infos[me].name;
     if config.window_mode == WindowMode::Windows && first_window(routes, name).is_none() {
         let window = OutputWindow::new(route::free_window(routes));
         routes.push(Route::program(Sink::Window(window), name));

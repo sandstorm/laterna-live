@@ -57,7 +57,7 @@ impl Arrangement {
 
     /// These MEs (old name, new name) keep their banks and buttons.
     pub fn with_mes_renamed(mut self, renamed: &[(MeName, MeName)]) -> Arrangement {
-        let moved: Vec<_> = renamed.iter().filter_map(|(old, new)| Some((new.clone(), self.banks.remove(old.as_str())?))).collect();
+        let moved: Vec<_> = renamed.iter().filter_map(|(old, new)| Some((new.clone(), self.banks.remove(old)?))).collect();
         self.banks.extend(moved);
         Arrangement { buttons: self.buttons.with_mes_renamed(renamed), ..self }
     }

@@ -150,7 +150,7 @@ mod tests {
             sized.push(surface);
         }
         let full_screen = OutputWindow { display: Some(DisplayId(0)), full_screen: FullScreen(true), ..OutputWindow::new(WindowId(1)) };
-        let routes = [Route::program(Sink::Window(OutputWindow::new(WindowId(2))), "A"), Route::program(Sink::Window(full_screen), "A")];
+        let routes = [Route::program(Sink::Window(OutputWindow::new(WindowId(2))), &"A".into()), Route::program(Sink::Window(full_screen), &"A".into())];
         let mut windows = Windows::new(surfaces, &routes);
         let pacing = |windows: &Windows| windows.pacing().map(Arc::as_ptr);
         assert_eq!(pacing(&windows), Some(Arc::as_ptr(&sized[0])), "the full screen one");

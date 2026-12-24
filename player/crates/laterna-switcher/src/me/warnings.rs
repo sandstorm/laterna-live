@@ -1,6 +1,7 @@
 //! What is wrong with an ME now, for its view (`MeView::warnings`): its outputs', its scenes' (crashed, hanging) and
 //! a crash of its own code.
 
+use laterna_core::show::ids::SceneId;
 use super::me::Me;
 
 impl Me {
@@ -17,7 +18,7 @@ impl Me {
     pub(super) fn warnings(&mut self) -> Vec<String> {
         let (crashed, stuck) = self.troubled_scenes();
         for (scene, error) in crashed.iter().filter(|(scene, _)| !self.health.noted.contains(scene)) {
-            self.show.parts.sources.set_note(scene, Some(error.clone()));
+            self.show.parts.sources.set_note(scene.as_str(), Some(error.clone()));
         }
         self.health.noted = crashed.iter().map(|(scene, _)| scene.clone()).collect();
         for scene in stuck.iter().filter(|scene| !self.health.stuck.contains(scene)) {
@@ -35,9 +36,9 @@ impl Me {
     }
 
     /// The scenes of this ME that crashed (with why) and those that hang, each once.
-    fn troubled_scenes(&self) -> (Vec<(String, String)>, Vec<String>) {
-        let mut crashed: Vec<(String, String)> = vec![];
-        let mut stuck: Vec<String> = vec![];
+    fn troubled_scenes(&self) -> (Vec<(SceneId, String)>, Vec<SceneId>) {
+        let mut crashed: Vec<(SceneId, String)> = vec![];
+        let mut stuck: Vec<SceneId> = vec![];
         for source in self.sources() {
             if let Some(error) = source.error().filter(|_| !crashed.iter().any(|(scene, _)| *scene == source.name)) {
                 crashed.push((source.name.clone(), error));

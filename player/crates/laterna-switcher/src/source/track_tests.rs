@@ -41,7 +41,7 @@ impl Seen {
         let show = timeline_show();
         let clock = Arc::new(Clock::default());
         show.timelines.set_clock(clock.clone());
-        let scene = show.catalog.find("video/02-timeline").unwrap();
+        let scene = show.catalog.find(&"video/02-timeline".into()).unwrap();
         let target = TrackTarget { me: "A".into(), dsk: dsk.map(DskId) };
         let request = SourceRequest { scene: &scene, size: (16, 16), scale: Default::default(), target, fresh: false, held: false, own: false };
         let source = show.sources.source(request, gl.share_group()).unwrap();
@@ -125,13 +125,13 @@ fn a_clip_is_a_copy_of_its_own() {
     };
     seen.set(&with_level(1.0), Transport::Stopped(1.0));
     seen.until("its preset", [255, 255]);
-    seen.show.controls.set_param("video/03-glow", "level", ParamValue::Float(0.25));
+    seen.show.controls.set_param(&"video/03-glow".into(), "level", ParamValue::Float(0.25));
     for _ in 0..10 {
         assert_eq!(seen.frame(), [255, 255], "set live: not here");
     }
     seen.set(&with_level(0.5), Transport::Stopped(1.0));
     seen.until("the preset stored anew", [128, 255]);
-    assert_eq!(seen.show.state.values("video/03-glow").get("level"), Some(&ParamValue::Float(0.25)));
+    assert_eq!(seen.show.state.values(&"video/03-glow".into()).get("level"), Some(&ParamValue::Float(0.25)));
 }
 
 /// A key's track shows its own clips; a scene that is gone or crashes shows nothing, and the log says so once.

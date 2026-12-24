@@ -171,7 +171,7 @@ pub struct Cost {
 pub fn state(snapshot: &Snapshot, extra: &Extra) -> UiState {
     UiState {
         show: show(snapshot, extra),
-        controls: ControlsPart(snapshot.scenes.iter().map(|scene| (SceneId(scene.id.clone()), snapshot.state.controls(&scene.id).clone())).collect()),
+        controls: ControlsPart(snapshot.scenes.iter().map(|scene| (scene.id.clone(), snapshot.state.controls(&scene.id).clone())).collect()),
         live: live(snapshot),
         timelines: TimelinesPart(snapshot.timelines.iter().map(TimelineState::of).collect()),
         sound: sound(snapshot),
@@ -187,7 +187,7 @@ fn show(snapshot: &Snapshot, extra: &Extra) -> ShowPart {
         groups: snapshot.groups.iter().map(|group| Group { name: group.name.clone(), auto_restart: group.auto_restart }).collect(),
         scenes: snapshot.scenes.iter().zip(&snapshot.info).map(|(scene, info)| self::scene(snapshot, scene, info, extra)).collect(),
         arrangement: snapshot.state.arrangement().clone(),
-        selected: snapshot.selected().map(SceneId::from),
+        selected: snapshot.selected().cloned(),
         active_me: snapshot.active_me,
         editor: extra.editor,
         setup_off_air: snapshot.outputs.setup.as_ref().is_some_and(|setup| setup.off_air),
@@ -198,7 +198,7 @@ fn show(snapshot: &Snapshot, extra: &Extra) -> ShowPart {
 }
 
 fn live(snapshot: &Snapshot) -> LivePart {
-    let scenes = snapshot.scenes.iter().zip(&snapshot.info).filter_map(|(scene, info)| Some((SceneId(scene.id.clone()), activity(info)?)));
+    let scenes = snapshot.scenes.iter().zip(&snapshot.info).filter_map(|(scene, info)| Some((scene.id.clone(), activity(info)?)));
     LivePart {
         mes: snapshot.mes.iter().map(|me| Me::of(me, snapshot)).collect(),
         beat: snapshot.beat.page.clone(),
@@ -212,10 +212,10 @@ fn live(snapshot: &Snapshot) -> LivePart {
 /// A scene with what the show knows about it and its links (editor, thumbnail).
 fn scene(snapshot: &Snapshot, scene: &laterna_core::show::catalog::Scene, info: &SceneInfo, extra: &Extra) -> Scene {
     let id = &scene.id;
-    let url = id.replace(' ', "%20");
+    let url = id.as_str().replace(' ', "%20");
     let has_images = info.params.iter().any(|param| param.kind == ParamKind::Image);
     Scene {
-        id: SceneId(id.clone()),
+        id: id.clone(),
         name: scene.name.clone(),
         group: scene.group,
         look: snapshot.state.look(id).clone(),
@@ -223,11 +223,11 @@ fn scene(snapshot: &Snapshot, scene: &laterna_core::show::catalog::Scene, info: 
         note: info.note.clone(),
         kind: info.kind,
         params: info.params.clone(),
-        images: has_images.then(|| extra.images.image_choices(&snapshot.scenes, id)),
+        images: has_images.then(|| extra.images.image_choices(&snapshot.scenes, id.as_str())),
         params_known: info.params_known,
         camera: info.camera,
         edit: (extra.editor && info.kind == SourceKind::Cables).then(|| format!("/edit/{}", url)),
-        thumbnail: extra.editor.then(|| extra.images.thumbnail(&snapshot.scenes, id)).flatten().map(|(ext, saved)| format!("/patch/{}/thumbnail.{}?t={}", url, ext, saved)),
+        thumbnail: extra.editor.then(|| extra.images.thumbnail(&snapshot.scenes, id.as_str())).flatten().map(|(ext, saved)| format!("/patch/{}/thumbnail.{}?t={}", url, ext, saved)),
     }
 }
 

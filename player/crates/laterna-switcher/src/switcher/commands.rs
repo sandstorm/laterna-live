@@ -47,14 +47,14 @@ impl Desk {
     fn program_colors(&self, me: &MeHandle) -> Option<Palette> {
         let view = me.view();
         let scene = &view.program.as_ref()?.scene;
-        let background = !self.show.state.per_frame().is_key(scene.as_str());
-        background.then(|| self.show.controls.palette_of(scene.as_str())).flatten()
+        let background = !self.show.state.per_frame().is_key(scene);
+        background.then(|| self.show.controls.palette_of(scene)).flatten()
     }
 
     /// The MEs that wait for colours to keep: from the scene on program, once that has some.
     pub(super) fn wait_for_colors(&self) {
         let per_frame = self.show.state.per_frame();
-        for me in self.running_mes().filter(|me| per_frame.keeps_colors(me.name.as_str()) == KeepsColors::Waiting) {
+        for me in self.running_mes().filter(|me| per_frame.keeps_colors(&me.name) == KeepsColors::Waiting) {
             if let Some(palette) = self.program_colors(me) {
                 log::info!("{}: keeps the colours of its program", me.name);
                 self.show.state.set_palette(&me.name, Some(palette));
@@ -62,34 +62,34 @@ impl Desk {
         }
     }
 
-    /// The colours the active ME keeps, and its name, when it shows the scene `id` in them (not a key).
-    pub(super) fn kept_colors(&self, id: &str) -> Option<(MeName, Arc<Palette>)> {
+    /// The colours the active ME keeps, and its name, when it shows `scene` in them (not a key).
+    pub(super) fn kept_colors(&self, scene: &SceneId) -> Option<(MeName, Arc<Palette>)> {
         let per_frame = self.show.state.per_frame();
         let me = self.me(self.operator.active_me.index())?;
-        let palette = per_frame.palette(me.name.as_str()).filter(|_| !per_frame.is_key(id))?;
+        let palette = per_frame.palette(&me.name).filter(|_| !per_frame.is_key(scene))?;
         Some((me.name.clone(), palette.clone()))
     }
 
     /// A scene's control values: kept in the state, sent to its running sources. Its colours, while the active ME keeps
     /// its own: those are changed instead.
-    pub(super) fn values(&mut self, id: SceneId, command: SceneCommand) {
-        let (controls, id) = (&self.show.controls, id.as_str());
-        if let Some((me, kept)) = self.kept_colors(id) {
-            if let Some(palette) = controls.palette_after(&kept, id, &command) {
-                return self.show.state.set_palette(me.as_str(), Some(palette));
+    pub(super) fn values(&mut self, scene: SceneId, command: SceneCommand) {
+        let (controls, scene) = (&self.show.controls, &scene);
+        if let Some((me, kept)) = self.kept_colors(scene) {
+            if let Some(palette) = controls.palette_after(&kept, scene, &command) {
+                return self.show.state.set_palette(&me, Some(palette));
             }
         }
         match command {
-            SceneCommand::SetValue { name, value } => controls.set_param(id, &name, value),
-            SceneCommand::Hue { name, pos } => controls.set_hue(id, &name, pos),
-            SceneCommand::SetAnimation { name, animation } => controls.set_animation(id, &name, animation),
-            SceneCommand::CycleAnimation { name } => controls.cycle_animation(id, &name),
-            SceneCommand::SetHarmony { harmony } => controls.set_harmony(id, harmony),
-            SceneCommand::StorePreset { slot } => controls.store_preset(id, slot.number()),
-            SceneCommand::RecallPreset { slot } => controls.recall_preset(id, slot.number()),
-            SceneCommand::Reset => controls.reset(id),
-            SceneCommand::Randomize => controls.randomize(id),
-            SceneCommand::Pin { name, pinned } => controls.pin(id, &name, pinned),
+            SceneCommand::SetValue { name, value } => controls.set_param(scene, &name, value),
+            SceneCommand::Hue { name, pos } => controls.set_hue(scene, &name, pos),
+            SceneCommand::SetAnimation { name, animation } => controls.set_animation(scene, &name, animation),
+            SceneCommand::CycleAnimation { name } => controls.cycle_animation(scene, &name),
+            SceneCommand::SetHarmony { harmony } => controls.set_harmony(scene, harmony),
+            SceneCommand::StorePreset { slot } => controls.store_preset(scene, slot.number()),
+            SceneCommand::RecallPreset { slot } => controls.recall_preset(scene, slot.number()),
+            SceneCommand::Reset => controls.reset(scene),
+            SceneCommand::Randomize => controls.randomize(scene),
+            SceneCommand::Pin { name, pinned } => controls.pin(scene, &name, pinned),
         }
     }
 
@@ -153,7 +153,7 @@ impl Desk {
         let scenes = self.show.catalog.scenes();
         let timelines = scenes.iter().filter(|scene| self.show.sources.is_timeline(scene));
         let left = self.show.state.shared();
-        self.timelines.set_scenes(timelines.map(|scene| (SceneId(scene.id.clone()), scene.file.clone())), left.timeline_positions());
+        self.timelines.set_scenes(timelines.map(|scene| (scene.id.clone(), scene.file.clone())), left.timeline_positions());
         self.find_songs();
     }
 
@@ -191,8 +191,8 @@ impl Desk {
             },
             ShowCommand::SetArrangement { arrangement } => show.state.set_arrangement(arrangement),
             ShowCommand::SetLook { scene, look } => {
-                show.state.set_look(scene.as_str(), look);
-                show.controls.look_changed(scene.as_str());
+                show.state.set_look(&scene, look);
+                show.controls.look_changed(&scene);
             }
             ShowCommand::Beat(beat) => show.controls.beat(beat),
             ShowCommand::SetSoundOutputs { outputs } => show.state.change(|state| state.clone().with_sound(outputs)),
@@ -203,7 +203,7 @@ impl Desk {
             ShowCommand::ActiveMe { me } => self.set_active_me(me),
             ShowCommand::Bank { me: MeId(i), bank } => {
                 if let Some(me) = self.me(i) {
-                    show.state.set_bank(&me.name, bank.index());
+                    show.state.set_bank(&me.name, bank);
                 }
             }
             ShowCommand::SetEditorReload { reload } => self.set_editor_reload(reload),
@@ -231,11 +231,11 @@ impl Desk {
                 Ok(folders) => self.set_song_folders(folders),
                 Err(e) => log::warn!("songs: {}", e),
             },
-            InternalCommand::SceneSaved(id) => self.route_saved(id.as_str()),
+            InternalCommand::SceneSaved(id) => self.route_saved(&id),
             InternalCommand::Live { scene, param, value } => {
                 // live in the scene's copies on every ME (on program only when saves reload it too)
                 for me in self.running_mes() {
-                    me.send(Cmd::Edit { scene: scene.0.clone(), param: param.clone(), value: value.clone(), reload: self.operator.editor_reload });
+                    me.send(Cmd::Edit { scene: scene.clone(), param: param.clone(), value: value.clone(), reload: self.operator.editor_reload });
                 }
             }
         }

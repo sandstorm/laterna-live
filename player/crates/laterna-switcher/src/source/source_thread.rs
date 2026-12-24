@@ -12,6 +12,7 @@ use laterna_core::ports::SourceLoader;
 use laterna_core::show::color_wheel::Harmony;
 use laterna_core::show::palette::Palette;
 use laterna_core::show::state::{AudioGain, FrameRateCap, RenderScale};
+use laterna_core::show::ids::SceneId;
 use laterna_source::{Param, ParamValue};
 use parking_lot::{Condvar, Mutex};
 
@@ -25,7 +26,7 @@ use super::thread;
 
 /// What a new source renders: the scene's id, its file and how to load it, at which size and scale.
 pub struct SourceSpec {
-    pub name: String,
+    pub name: SceneId,
     pub file: PathBuf,
     pub loader: Arc<dyn SourceLoader>,
     pub size: (i32, i32),
@@ -36,7 +37,7 @@ pub struct SourceSpec {
 
 /// The handle of a source thread (the MEs' side).
 pub struct SourceThread {
-    pub name: String,
+    pub name: SceneId,
     /// the size it renders at (set at the start: another one is another source)
     pub scale: RenderScale,
     pub(super) shared: Arc<ThreadLink>,

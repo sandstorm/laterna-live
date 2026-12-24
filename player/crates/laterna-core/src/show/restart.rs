@@ -81,11 +81,11 @@ mod tests {
 
     fn window(id: u32, display: usize, full_screen: bool) -> Route {
         let window = OutputWindow { display: Some(DisplayId(display)), full_screen: FullScreen(full_screen), ..OutputWindow::new(WindowId(id)) };
-        Route::program(Sink::Window(window), "LED")
+        Route::program(Sink::Window(window), &"LED".into())
     }
 
     fn card(spec: &str) -> Route {
-        Route::program(Sink::DeckLink(spec.into()), "LED")
+        Route::program(Sink::DeckLink(spec.into()), &"LED".into())
     }
 
     fn first(now: &[Route], then: &[Route]) -> Option<Drastic> {
@@ -101,7 +101,7 @@ mod tests {
         assert_eq!(first(&now, &now[1..]), Some(Drastic::DeckLink), "no longer used");
         assert_eq!(first(&now, &[now[0].clone().with_open(false), now[1].clone()]), Some(Drastic::DeckLink), "switched off");
         assert_eq!(first(&now, &[now[0].clone(), now[1].clone(), Route::multiview(Sink::DeckLink("1:1080p50:fill".into()))]), Some(Drastic::DeckLink), "one more");
-        assert_eq!(first(&now, &[Route::program(now[0].sink.clone(), "STAGE"), now[1].clone()]), Some(Drastic::DeckLink), "to another ME");
+        assert_eq!(first(&now, &[Route::program(now[0].sink.clone(), &"STAGE".into()), now[1].clone()]), Some(Drastic::DeckLink), "to another ME");
         assert_eq!(first(&now, &[Route::multiview(now[0].sink.clone()), now[1].clone()]), Some(Drastic::DeckLink), "to the multiview");
         assert_eq!(first(&now, &[now[0].clone(), window(1, 2, true)]), Some(Drastic::Display));
     }

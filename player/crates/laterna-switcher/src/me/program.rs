@@ -7,6 +7,7 @@ use std::collections::HashSet;
 use std::sync::Arc;
 use std::time::Instant;
 
+use laterna_core::show::ids::SceneId;
 use laterna_core::show::settings::TransitionRate;
 use laterna_core::show::state::RenderScale;
 
@@ -60,7 +61,7 @@ pub struct Program {
     /// see MeView::reloaded
     pub reloaded_at: Option<Instant>,
     /// render scales already asked for, per scene (a load that fails is not tried again every frame)
-    pub(super) rescaled: HashSet<(String, RenderScale)>,
+    pub(super) rescaled: HashSet<(SceneId, RenderScale)>,
 }
 
 impl Program {

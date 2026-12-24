@@ -9,7 +9,6 @@ use std::thread::JoinHandle;
 
 use laterna_core::ports::RenderJobs;
 use laterna_core::api::command::InternalCommand;
-use laterna_core::show::ids::SceneId;
 use laterna_core::api::handle::SwitcherHandle;
 use laterna_core::api::render_job::{AudioMeasurement, RenderJobKind, RenderJobView, RenderProgress};
 use laterna_core::api::snapshot::Snapshot;
@@ -127,7 +126,7 @@ impl RenderJobs for Renders {
             let mut measured = vec![];
             let mut stopped = false;
             for (scene, size) in &scenes {
-                let id = SceneId(scene.id.clone());
+                let id = scene.id.clone();
                 let found = report.each(scene, stop, || audio_gains::measure(&exe, &id, &scene.file, *size, &hearing, stop).map(|m| measured.push(m)));
                 if !found {
                     stopped = true;
@@ -192,7 +191,7 @@ impl Report<'_> {
         if stop.load(Ordering::Relaxed) {
             return stopped(self);
         }
-        self.change(|job| job.at(SceneId(scene.id.clone())));
+        self.change(|job| job.at(scene.id.clone()));
         let outcome = render();
         if stop.load(Ordering::Relaxed) {
             return stopped(self);

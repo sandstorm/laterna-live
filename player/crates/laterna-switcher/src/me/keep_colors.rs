@@ -10,7 +10,7 @@ impl Me {
     /// The palette to the ME's own backgrounds, once a frame. One that another ME shows too is made its own first: the
     /// scene on preview is loaded again; the one on program stays as it is until the other ME lets go of it.
     pub(super) fn keep_colors(&mut self) {
-        let palette = self.show.per_frame.palette(self.name.as_str()).cloned();
+        let palette = self.show.per_frame.palette(&self.name).cloned();
         let on_key = |source: &Arc<SourceThread>| self.dsks.iter().any(|key| key.src.as_ref().is_some_and(|shown| Arc::ptr_eq(shown, source)));
         let program = &self.program;
         let loading = program.loading.iter().filter(|(_, dest)| dest.colored()).map(|(source, _)| source);

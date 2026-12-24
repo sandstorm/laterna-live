@@ -99,11 +99,11 @@ impl From<Buttons> for ButtonsJson {
 impl Buttons {
     /// Whether `scene` (of `role`) has a button on `row` of ME `me`: the ME's setting, else "*", else by role (keys
     /// on the DSK rows, backgrounds on PVW / PGM); PGM follows PVW.
-    pub fn shown(&self, me: &str, row: Row, scene: &str, role: Role) -> bool {
+    pub fn shown(&self, me: &MeName, row: Row, scene: &SceneId, role: Role) -> bool {
         let row = if row == Row::Pgm { Row::Pvw } else { row };
         let set_for = |scope: &ButtonScope| self.0.get(scope).and_then(|rows| rows.get(&row)).and_then(|scenes| scenes.get(scene)).copied();
         let by_role = matches!(row, Row::Dsk(_)) == (role == Role::Key);
-        set_for(&ButtonScope::Me(MeName(me.to_string()))).or(set_for(&ButtonScope::All)).unwrap_or(by_role)
+        set_for(&ButtonScope::Me(me.clone())).or(set_for(&ButtonScope::All)).unwrap_or(by_role)
     }
 
     /// These MEs (old name, new name) keep their settings.
@@ -123,12 +123,12 @@ mod tests {
     fn set_for_the_me_else_for_all_else_by_role() {
         crate::testing::capture_log();
         let b: Buttons = serde_json::from_value(json!({"*": {"pvw": {"a": false}}, "LED": {"pvw": {"a": true}, "evil": {"a": true}}})).unwrap();
-        assert!(b.shown("LED", Row::Pgm, "a", Role::Background), "the ME's own; PGM follows PVW");
-        assert!(!b.shown("STAGE", Row::Pvw, "a", Role::Background), "\"*\"");
-        assert!(b.shown("STAGE", Row::Dsk(DskId(7)), "k", Role::Key) && !b.shown("STAGE", Row::Pvw, "k", Role::Key), "a key");
+        assert!(b.shown(&"LED".into(), Row::Pgm, &"a".into(), Role::Background), "the ME's own; PGM follows PVW");
+        assert!(!b.shown(&"STAGE".into(), Row::Pvw, &"a".into(), Role::Background), "\"*\"");
+        assert!(b.shown(&"STAGE".into(), Row::Dsk(DskId(7)), &"k".into(), Role::Key) && !b.shown(&"STAGE".into(), Row::Pvw, &"k".into(), Role::Key), "a key");
         assert_eq!(serde_json::to_value(&b).unwrap(), json!({"*": {"pvw": {"a": false}}, "LED": {"pvw": {"a": true}}}), "a row that is none left out");
         assert_eq!((Row::parse("dsk8"), Row::parse("dsk9")), (Some(Row::Dsk(DskId(7))), None));
         let renamed = b.with_mes_renamed(&[("LED".into(), "WALL".into())]);
-        assert!(renamed.shown("WALL", Row::Pvw, "a", Role::Background));
+        assert!(renamed.shown(&"WALL".into(), Row::Pvw, &"a".into(), Role::Background));
     }
 }

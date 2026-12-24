@@ -10,6 +10,7 @@ use std::time::{Instant, SystemTime};
 use laterna_core::ports::{SourceLoader, Store};
 use laterna_core::show::catalog::Catalog;
 use laterna_core::show::costs::Costs;
+use laterna_core::show::ids::SceneId;
 use laterna_core::show::settings::AutoRestart;
 use laterna_core::show::state::State;
 use parking_lot::Mutex;
@@ -74,7 +75,7 @@ impl Show {
 
     /// Scenes the loader watches (`SourceLoader::watched`) whose stamp changed since the last call (looked at every
     /// half second at most); the first call only takes note.
-    pub fn changed_shaders(&self) -> Vec<String> {
+    pub fn changed_shaders(&self) -> Vec<SceneId> {
         let mut watch = self.shaders.0.lock();
         if watch.1.is_some_and(|looked| looked.elapsed().as_secs_f32() < 0.5) {
             return vec![];
@@ -108,5 +109,5 @@ pub struct MeParts {
 
 /// Shader folders as last looked at, and when.
 #[derive(Default)]
-struct ShaderWatch(Mutex<(HashMap<String, Option<SystemTime>>, Option<Instant>)>);
+struct ShaderWatch(Mutex<(HashMap<SceneId, Option<SystemTime>>, Option<Instant>)>);
 

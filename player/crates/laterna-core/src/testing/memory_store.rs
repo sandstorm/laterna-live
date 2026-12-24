@@ -58,7 +58,7 @@ mod tests {
         let m = MemoryStore::default();
         let s = m.load().unwrap();
         assert_eq!(s, ShowState::default());
-        m.save(&s.with_on_air("LED", |me| me.with_brightness(Brightness::new(0.5))));
-        assert_eq!((m.load().unwrap().on_air("LED").brightness, m.saves()), (Brightness::new(0.5), 1));
+        m.save(&s.with_on_air(&"LED".into(), |me| me.with_brightness(Brightness::new(0.5))));
+        assert_eq!((m.load().unwrap().on_air(&"LED".into()).brightness, m.saves()), (Brightness::new(0.5), 1));
     }
 }

@@ -5,6 +5,7 @@
 mod start;
 mod window_events;
 
+use laterna_core::show::ids::SceneId;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
@@ -85,10 +86,10 @@ impl Live {
         Some(self.next_round)
     }
 
-    /// Opens scene `id` in the editor, in the browser on this machine.
-    fn edit(&self, id: &str) {
+    /// Opens `scene` in the editor, in the browser on this machine.
+    fn edit(&self, scene: &SceneId) {
         match &self.web_ui {
-            Some(address) => address.open(&format!("/edit/{}", id)),
+            Some(address) => address.open(&format!("/edit/{}", scene)),
             None => log::info!("editor: the web page is off"),
         }
     }

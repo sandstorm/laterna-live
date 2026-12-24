@@ -2,6 +2,7 @@
 //! a row stop it), frames dropped (their cause: `drop_cause`), the time of each stage of a frame (CPU, and GPU where
 //! the driver can measure it), summed up per second. What is wrong now, for the view: `warnings`.
 
+use laterna_core::show::ids::SceneId;
 use std::sync::Arc;
 use std::sync::atomic::AtomicU64;
 use std::time::{Duration, Instant};
@@ -25,9 +26,9 @@ pub struct Health {
     /// frames in a row that crashed
     crashes: u32,
     /// crashed scenes already noted (`SourceRegistry`)
-    pub(super) noted: Vec<String>,
+    pub(super) noted: Vec<SceneId>,
     /// the scenes whose frame is stuck (logged)
-    pub(super) stuck: Vec<String>,
+    pub(super) stuck: Vec<SceneId>,
     drops: Drops,
     /// since the last second: frames the ME itself missed, and those of scenes on air (with the last one's source)
     skipped: u32,

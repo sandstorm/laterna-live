@@ -72,15 +72,15 @@ mod tests {
         assert!(!show.state.per_frame().auto_restart(&e[0], &show.catalog.groups()).0);
         assert!(show.state.per_frame().auto_restart(&e[1], &show.catalog.groups()).0, "its group restarts");
         show.state.set_arrangement(laterna_core::show::state::Arrangement::parse(&serde_json::json!({"order": ["lt/03-lt-x"]})).unwrap());
-        show.state.set_look("bg/01-a", laterna_core::show::state::SceneLook { auto_restart: Some(AutoRestart(true)), ..Default::default() });
-        show.state.set_brightness("LED", Brightness::new(0.42));
+        show.state.set_look(&"bg/01-a".into(), laterna_core::show::state::SceneLook { auto_restart: Some(AutoRestart(true)), ..Default::default() });
+        show.state.set_brightness(&"LED".into(), Brightness::new(0.42));
         show.state.set_selected(Some("bg/01-a".into()));
         assert!(show.state.per_frame().auto_restart(&e[0], &show.catalog.groups()).0);
         show.state.flush();
         assert!(root.join("state.json").is_file() && !root.join("layout.json").exists());
         drop(show);
         let again = open(root.clone(), groups(), AutoRestart(false), RENDER).unwrap();
-        assert_eq!((again.state.brightness("LED"), again.state.selected().as_deref()), (Brightness::new(0.42), Some("bg/01-a")));
+        assert_eq!((again.state.brightness(&"LED".into()), again.state.selected()), (Brightness::new(0.42), Some("bg/01-a".into())));
         assert_eq!(again.state.read(|s| s.arrangement().order.clone()), [laterna_core::show::ids::SceneId::from("lt/03-lt-x")]);
         assert!(open(root.clone(), vec![Group { name: "x".into(), folder: root.join("lt/03-lt-x"), auto_restart: None }], AutoRestart(false), RENDER).is_err(), "no scenes");
         let _ = std::fs::remove_dir_all(&root);

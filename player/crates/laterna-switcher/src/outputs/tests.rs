@@ -56,7 +56,7 @@ impl Output for Failing {
 #[test]
 fn an_me_survives_failing_outputs() {
     let _gl = gl::TEST_LOCK.lock();
-    let route = |sink| Route::program(sink, "A");
+    let route = |sink| Route::program(sink, &"A".into());
     let gl = OffscreenGlContext::new(16, 16).unwrap();
     for name in ["fails", "panics"] {
         let dir = format!("failing-{}", name);
@@ -114,7 +114,7 @@ fn a_name_does_not_reopen_an_output() {
         }
         Ok(routes.iter().map(|_| Box::new(Card(false)) as Box<dyn Output>).collect())
     };
-    let route = |sink: &str| Route::program(Sink::Syphon(sink.into()), "A");
+    let route = |sink: &str| Route::program(Sink::Syphon(sink.into()), &"A".into());
     let config = MeConfig { width: Some(32), height: Some(18), ..Default::default() };
     let settings = MeSettings { transition_rate: Default::default(), automix: None, frame_rate: FrameRate::per_second(30), vsync: false, show: test_show().for_me(), clock: Default::default(), clock_role: crate::clock::ClockRole::Leader, reader: 0, surfaces: Default::default() };
     let a = start(MeSpec { name: "A".into(), config, routes: vec![route("named")] }, gl.share_group(), settings, Arc::new(make)).unwrap();
@@ -163,7 +163,7 @@ fn cards(routes: &[Route]) -> Result<Vec<Box<dyn Output>>, OutputError> {
 #[test]
 fn failed_cards_come_back_by_themselves() {
     let _gl = gl::TEST_LOCK.lock();
-    let route = |sink: &str, feed| Route { shows: Shown::Me { me: "A".into(), feed, ftb: true }, ..Route::program(Sink::DeckLink(sink.into()), "A") };
+    let route = |sink: &str, feed| Route { shows: Shown::Me { me: "A".into(), feed, ftb: true }, ..Route::program(Sink::DeckLink(sink.into()), &"A".into()) };
     let routes = vec![route("good:1080p50:fill", Feed::Dsks), route("bad:1080p50:key", Feed::Dsks)];
     let gl = OffscreenGlContext::new(16, 16).unwrap();
     let config = MeConfig { width: Some(32), height: Some(18), ..Default::default() };
@@ -218,7 +218,7 @@ fn reroute_moves_outputs_between_mes() {
     let _gl = gl::TEST_LOCK.lock();
     let show = test_show();
     let clock = Arc::new(Clock::default());
-    let route = |name: &str, me: &str, feed| Route { shows: Shown::Me { me: me.into(), feed, ftb: true }, ..Route::program(Sink::Syphon(format!("reroute-{}", name)), me) };
+    let route = |name: &str, me: &str, feed| Route { shows: Shown::Me { me: me.into(), feed, ftb: true }, ..Route::program(Sink::Syphon(format!("reroute-{}", name)), &me.into()) };
     let gl = OffscreenGlContext::new(16, 16).unwrap();
     capture_log();
     let config = MeConfig { width: Some(32), height: Some(18), ..Default::default() };
@@ -267,9 +267,9 @@ fn outputs_show_their_sections() {
     let gl = OffscreenGlContext::new(16, 16).unwrap();
     let config = MeConfig { width: Some(64), height: Some(36), ..Default::default() };
     let settings = MeSettings { transition_rate: Default::default(), automix: None, frame_rate: FrameRate::per_second(30), vsync: false, show: test_show().for_me(), clock: Default::default(), clock_role: crate::clock::ClockRole::Leader, reader: 0, surfaces: Default::default() };
-    let route = |name: &str, section: Option<Section>| Route { section, ..Route::program(Sink::Syphon(format!("section-{name}")), "A") };
+    let route = |name: &str, section: Option<Section>| Route { section, ..Route::program(Sink::Syphon(format!("section-{name}")), &"A".into()) };
     let section = |centre, size, angle: f64| Section::new(centre, size, Angle::degrees(angle));
-    let card = Route { section: section((32.0, 18.0), (64.0, 36.0), 180.0), ..Route::program(Sink::DeckLink("section-card".into()), "A") };
+    let card = Route { section: section((32.0, 18.0), (64.0, 36.0), 180.0), ..Route::program(Sink::DeckLink("section-card".into()), &"A".into()) };
     let routes = vec![route("whole", None), route("right", section((48.0, 18.0), (32.0, 36.0), 0.0)), route("turned", section((32.0, 18.0), (36.0, 64.0), 90.0)), card];
     capture_log();
     let a = start(MeSpec { name: "A".into(), config, routes: routes.clone() }, gl.share_group(), settings, Arc::new(recording_outputs)).unwrap();

@@ -66,11 +66,11 @@ fn key_plays_its_out_animation() {
 fn starts_as_it_was() {
     let _gl = gl::TEST_LOCK.lock();
     let show = test_show();
-    let ids: Vec<String> = show.catalog.scenes().iter().map(|e| e.id.clone()).collect();
+    let ids: Vec<SceneId> = show.catalog.scenes().iter().map(|e| e.id.clone()).collect();
     let gl = OffscreenGlContext::new(16, 16).unwrap();
     for (pgm, pvw) in [(0, 1), (1, 1)] {
-        let want = OnAir { program: Some(SceneId(ids[pgm].clone())), preview: Some(SceneId(ids[pvw].clone())) };
-        show.state.set_on_air("A", want.clone());
+        let want = OnAir { program: Some(ids[pgm].clone()), preview: Some(ids[pvw].clone()) };
+        show.state.set_on_air(&"A".into(), want.clone());
         let settings = MeSettings { transition_rate: Default::default(), automix: None, frame_rate: crate::clock::FrameRate::per_second(30), vsync: false, show: show.for_me(), clock: Default::default(), clock_role: crate::clock::ClockRole::Leader, reader: 0, surfaces: Default::default() };
         let spec = MeSpec { name: "A".into(), config: MeConfig { width: Some(32), height: Some(18), ..Default::default() }, routes: vec![] };
         let a = start(spec, gl.share_group(), settings, recording()).unwrap();
@@ -90,7 +90,7 @@ fn mes_share_a_source() {
     let show = test_show();
     let key = show.catalog.scenes().iter().position(|e| e.name.contains("-lt-")).unwrap();
     let id = show.catalog.scenes()[key].id.clone();
-    let scene = |i: usize| SceneId(show.catalog.scenes()[i].id.clone());
+    let scene = |i: usize| show.catalog.scenes()[i].id.clone();
     assert!(show.state.per_frame().auto_restart(&show.catalog.scenes()[key], &show.catalog.groups()).0);
     let clock = Arc::new(Clock::default());
     let gl = OffscreenGlContext::new(16, 16).unwrap();
@@ -145,7 +145,7 @@ fn mes_share_a_source() {
     let bg_id = show.catalog.scenes()[bg].id.clone();
     let rows = |h: &MeHandle| {
         let v = h.view();
-        (v.program.as_ref().map(|p| p.scene.0.clone()), v.preview.as_ref().map(|p| p.scene.0.clone()))
+        (v.program.as_ref().map(|p| p.scene.clone()), v.preview.as_ref().map(|p| p.scene.clone()))
     };
     a.send(Cmd::Me(MeCommand::Cue { scene: scene(bg) }));
     std::thread::sleep(Duration::from_millis(800));
@@ -157,7 +157,7 @@ fn mes_share_a_source() {
     assert_eq!(rows(&a), (Some(id.clone()), Some(bg_id.clone())), "preview untouched");
     // by id: what a rescan changes does not matter
     let third = show.catalog.scenes().iter().find(|e| e.id != id && e.id != bg_id).unwrap().id.clone();
-    a.send(Cmd::Me(MeCommand::Cue { scene: SceneId(third.clone()) }));
+    a.send(Cmd::Me(MeCommand::Cue { scene: third.clone() }));
     std::thread::sleep(Duration::from_millis(800));
     assert_eq!(rows(&a).1, Some(third.clone()));
     a.send(Cmd::Me(MeCommand::Cue { scene: "no/such".into() }));
@@ -178,7 +178,7 @@ fn the_transition_bar() {
     use laterna_core::show::transition_bar::BarPosition;
     let _gl = gl::TEST_LOCK.lock();
     let show = test_show();
-    let scenes: Vec<SceneId> = show.catalog.scenes().iter().filter(|e| !e.name.contains("-lt-")).take(2).map(|e| SceneId(e.id.clone())).collect();
+    let scenes: Vec<SceneId> = show.catalog.scenes().iter().filter(|e| !e.name.contains("-lt-")).take(2).map(|e| e.id.clone()).collect();
     let gl = OffscreenGlContext::new(16, 16).unwrap();
     let settings = MeSettings { transition_rate: Default::default(), automix: None, frame_rate: crate::clock::FrameRate::per_second(30), vsync: false, show: show.for_me(), clock: Default::default(), clock_role: crate::clock::ClockRole::Leader, reader: 0, surfaces: Default::default() };
     let spec = MeSpec { name: "A".into(), config: MeConfig { width: Some(32), height: Some(18), ..Default::default() }, routes: vec![] };

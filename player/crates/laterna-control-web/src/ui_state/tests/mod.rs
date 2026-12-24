@@ -2,6 +2,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use laterna_algo_frametime::{Cost, FrameRate, STAGES, TimeWindowStats, Times};
+use laterna_core::show::ids::SceneId;
 use laterna_core::api::command::{FaderView, SurfaceView};
 use laterna_core::show::ids::{BankId, MeId, PresetSlot};
 use laterna_core::api::me_view::{DisplayFit, DskView, FadeToBlack, Fit, MeView, OnPreview, OnProgram, RetryIn};
@@ -72,10 +73,10 @@ fn busy_show() -> Snapshot {
             .with_preset(PresetSlot(3), Values::from([("speed".to_string(), ParamValue::Float(1.0))]))
     };
     let state = ShowState::default()
-        .with_look("lt/x", SceneLook::default().with_role(Role::Key))
-        .with_controls("led/a b", controls)
+        .with_look(&"lt/x".into(), SceneLook::default().with_role(Role::Key))
+        .with_controls(&"led/a b".into(), controls)
         .with_selected(Some("led/a b".into()))
-        .with_on_air("LED", |me| me.with_brightness(Brightness::new(0.8)));
+        .with_on_air(&"LED".into(), |me| me.with_brightness(Brightness::new(0.8)));
     let params = vec![
         param("speed", ParamKind::Float { min: Some(0.0), max: Some(4.0) }, ParamValue::Float(1.0)),
         param("tint", ParamKind::Color, ParamValue::Color([1.0; 4])),
@@ -266,7 +267,7 @@ fn quiet_show() -> Snapshot {
 
 /// `quiet_show` with `speed` set in these scenes.
 fn with_speed(scenes: &[&str]) -> Snapshot {
-    let set = |state: ShowState, scene: &&str| state.with_controls(scene, |controls| controls.with_value("speed", ParamValue::Float(2.0)));
+    let set = |state: ShowState, scene: &&str| state.with_controls(&SceneId::from(*scene), |controls| controls.with_value("speed", ParamValue::Float(2.0)));
     let show = quiet_show();
     Snapshot { state: Arc::new(scenes.iter().fold((*show.state).clone(), set)), ..show }
 }

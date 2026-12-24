@@ -15,6 +15,24 @@ impl SceneId {
     }
 }
 
+impl std::fmt::Display for SceneId {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        f.pad(&self.0)
+    }
+}
+
+impl PartialEq<str> for SceneId {
+    fn eq(&self, other: &str) -> bool {
+        self.0 == other
+    }
+}
+
+impl PartialEq<&str> for SceneId {
+    fn eq(&self, other: &&str) -> bool {
+        self.0 == *other
+    }
+}
+
 /// Maps keyed by `SceneId` are looked up by `&str`.
 impl std::borrow::Borrow<str> for SceneId {
     fn borrow(&self) -> &str {

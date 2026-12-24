@@ -148,7 +148,7 @@ mod tests {
     /// context's own.
     #[test]
     fn feed_keys_by_trim() {
-        let r = |trim: f64| Route { trim, ..Route::program(laterna_core::show::route::Sink::Syphon("x".into()), "A") };
+        let r = |trim: f64| Route { trim, ..Route::program(laterna_core::show::route::Sink::Syphon("x".into()), &"A".into()) };
         assert_eq!(feed_key(&r(1.0)), PROGRAM);
         assert_eq!(feed_key(&r(0.5)), (Feed::Program, true, 500));
         assert_eq!(feed_key(&r(0.5004)), feed_key(&r(0.5)), "steps of 1/1000");

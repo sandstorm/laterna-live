@@ -120,7 +120,7 @@ fn presets_of_the_sel_scene() {
     // let go early: recalls, if it holds something
     a.press(ROW_PRESETS + 1, 0);
     assert!(a.release(ROW_PRESETS + 1, 0).is_empty(), "an empty slot");
-    let state = ShowState::default().with_selected(Some("sh/a".into())).with_controls("sh/a", |c| c.with_preset(PresetSlot(8), Default::default()));
+    let state = ShowState::default().with_selected(Some("sh/a".into())).with_controls(&"sh/a".into(), |c| c.with_preset(PresetSlot(8), Default::default()));
     a.s = show(state);
     assert!(a.press(ROW_PRESETS + 1, 0).is_empty(), "on letting go");
     assert_eq!(a.release(ROW_PRESETS + 1, 0), [values(SceneCommand::RecallPreset { slot: PresetSlot(8) })]);
@@ -262,7 +262,7 @@ fn leds_of_the_banks() {
 #[test]
 fn leds_of_the_keys_and_the_bank() {
     let pads = |on_air: bool, tie: bool| {
-        let mut s = show(ShowState::default().with_look("sh/a", SceneLook::default().with_role(Role::Key)));
+        let mut s = show(ShowState::default().with_look(&"sh/a".into(), SceneLook::default().with_role(Role::Key)));
         let key = DskView { source: Some("sh/a".into()), on_air, level: if on_air { 1.0 } else { 0.0 }, tie, ..Default::default() };
         s.mes[0].view = Arc::new(MeView { dsks: vec![key, DskView::default()], ..Default::default() });
         let leds = ApcMemory::default().leds(&s, Instant::now());

@@ -15,9 +15,9 @@ use super::view::ApcView;
 use crate::device::{Button, Input};
 use crate::pickup::Target;
 
-/// A command for the values of scene `id`.
-pub(super) fn values(id: &str, c: SceneCommand) -> Command {
-    Command::Scene(id.into(), c)
+/// A command for the values of `scene`.
+pub(super) fn values(scene: &SceneId, c: SceneCommand) -> Command {
+    Command::Scene(scene.clone(), c)
 }
 
 impl ApcMemory {
@@ -92,12 +92,12 @@ impl ApcMemory {
             return vec![Command::Show(ShowCommand::Bank { me: MeId(v.me), bank: BankId(col as u8) })];
         }
         let Some(e) = v.at(col) else { return vec![] };
-        let id = SceneId(e.id.clone());
+        let id = e.id.clone();
         // switching selects
         let select = Command::Show(ShowCommand::Select { scene: Some(id.clone()) });
         match row {
             // SEL: the shared one; again: none
-            ROW_SEL => vec![Command::Show(ShowCommand::Select { scene: (v.selected().as_deref() != Some(id.as_str())).then_some(id) })],
+            ROW_SEL => vec![Command::Show(ShowCommand::Select { scene: (v.selected().as_ref() != Some(&id)).then_some(id) })],
             r if (ROW_DSK..ROW_DSK + DSK_ROWS).contains(&r) => {
                 let k = r - ROW_DSK;
                 match v.dsk(k).filter(|_| v.visible(Row::Dsk(DskId(k as u8)), e)) {

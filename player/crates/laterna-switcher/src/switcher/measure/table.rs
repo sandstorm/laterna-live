@@ -4,6 +4,7 @@ use std::fmt::Write;
 use std::time::Duration;
 
 use laterna_algo_frametime::{Cost, Load};
+use laterna_core::show::ids::SceneId;
 
 /// A second of a patch on air.
 pub(super) struct Sample {
@@ -15,7 +16,7 @@ pub(super) struct Sample {
 
 /// A patch measured.
 pub(super) struct Row {
-    pub(super) id: String,
+    pub(super) id: SceneId,
     /// the seconds measured, or why not
     pub(super) result: Result<Vec<Sample>, String>,
     /// why frames were dropped, as the ME says
@@ -28,7 +29,7 @@ pub(super) struct Row {
 pub(super) fn report(rows: &[Row], about: &str, patches: usize, each: u64) -> String {
     let mut sorted: Vec<&Row> = rows.iter().collect();
     sorted.sort_by(|a, b| b.badness().total_cmp(&a.badness()));
-    let wide = sorted.iter().map(|r| r.id.chars().count()).max().unwrap_or(0).max(5);
+    let wide = sorted.iter().map(|r| r.id.as_str().chars().count()).max().unwrap_or(0).max(5);
     let mut table = format!("{}\n{} of {} patches measured, {} s each, the worst first\n", about, rows.len(), patches, each);
     table.push_str("smooth: no frame dropped (a dropped frame: the picture before it stays on for one more)\n\n");
     let _ = writeln!(table, "{:wide$}  smooth  dropped/s  frames/s  headroom  limit    ms/frame   max  computing  waiting   GPU  mixer GPU", "patch");

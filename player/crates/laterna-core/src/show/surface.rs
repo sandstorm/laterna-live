@@ -122,7 +122,7 @@ mod tests {
     }
 
     fn on(surface: Option<u32>, me: &str) -> Route {
-        Route { surface: surface.map(SurfaceId), section: Some(Section::whole((640, 360))), ..Route::program(Sink::Syphon(format!("{surface:?}")), me) }
+        Route { surface: surface.map(SurfaceId), section: Some(Section::whole((640, 360))), ..Route::program(Sink::Syphon(format!("{surface:?}")), &me.into()) }
     }
 
     #[test]
