@@ -162,7 +162,7 @@ Checked: what the timeline's code uses of the rest of `laterna-core` today.
 Nothing of it uses the timeline back. **So it works,** with one crate of value objects below it:
 
 ```
-player/crates/laterna-show-values/        what every concept names things by: no rules, no state
+player/crates/laterna-show-types/        what every concept names things by: no rules, no state
   src/lib.rs
   src/ids/          SceneId, MeId, MeName, DskId, BankId, PresetSlot
   src/colour/       Hue, Harmony (hue.rs, color_wheel.rs of today)
@@ -177,7 +177,7 @@ player/crates/laterna-show-timeline/      everything about timelines
   src/edit/         TimelineEdit and what refuses one                                  (core: show/timeline/edit.rs)
   src/running/      Timelines, Transport, the lock, the refusals                       (switcher: switcher/timelines.rs, playing/timelines.rs)
   src/api/          TimelineCommand, TimelineView, TimelineStore                       (core: api/command/timeline.rs, api/timeline_view.rs, ports/)
-  depends on: laterna-show-values, laterna-source, serde
+  depends on: laterna-show-types, laterna-source, serde
 
 laterna-core        Command { …, Timeline(SceneId, laterna_show_timeline::TimelineCommand) }: the sum of the concepts' commands
 laterna-switcher    self.timelines.command(&id, command, now)?;  playing.timelines.set(self.timelines.playing());
@@ -186,7 +186,7 @@ laterna-store-folder   implements laterna_show_timeline::TimelineStore
 
 - A reader, a contributor or an agent who works on timelines reads one crate with one README.
 - Cargo says what a timeline may know. It cannot reach the mixer or the routing by accident.
-- The price: two more crates now, and a group `show` with perhaps six in the end (`-values`, `-timeline`, `-music`,
+- The price: two more crates now, and a group `show` with perhaps six in the end (`-types`, `-timeline`, `-music`,
   `-mixing`, `-routing`, `-controls`). `laterna-core` becomes what composes them: `Command`, `Snapshot`, `SwitcherHandle`,
   the ports that belong to no single concept.
 - Not checked by building it: the table above is from the `use` lines. `Timelines` also looks for sound files through
@@ -387,7 +387,7 @@ goes to `main` on its own.
 | 1 | The report of section 9, and the dependency test below | |
 | 2 | Value objects everywhere in `State`, `Controls`, `Cmd` (7.1) | F4 |
 | 3 | The names of section 8 that the owner agreed to | F5 |
-| 4 | **The pilot:** `laterna-show-values` and `laterna-show-timeline` (section 6, way B), with README | F1 |
+| 4 | **The pilot:** `laterna-show-types` and `laterna-show-timeline` (section 6, way B), with README | F1 |
 | 5 | Commands as the one way in: `Controls::command`, `Music::command`; `State`'s setters go (7.2) | F3, F6 |
 | 6 | `Published` and readers; `Show` and the `…Parts` go (section 5, 7.3) | F2 |
 | 7 | The other concepts, one at a time, as a crate or a folder: music, mixing (with `transition`, `dsk_state`, automix), controls, routing | F1 |
@@ -407,7 +407,7 @@ An exception is a line in a list in the test, with what ends it. The lists only 
 
 ## 11. For the owner to decide
 
-- **D1. The pilot:** `laterna-show-values` and `laterna-show-timeline` as crates (way B, recommended), or the same as
+- **D1. The pilot:** `laterna-show-types` and `laterna-show-timeline` as crates (way B, recommended), or the same as
   folders in `laterna-core` (way A).
 - **D2. The names** of section 8, above all `PresentedWindow`, `ControllerView`, `PlayingTimelines`, `Playlist`,
   `…Reads`, `ShowSeconds`; and the group's name `show` for the concept crates.
