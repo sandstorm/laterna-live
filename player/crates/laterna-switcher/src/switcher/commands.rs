@@ -175,7 +175,7 @@ impl Desk {
         let edited = self.operator.edited_timeline(Instant::now());
         self.show.sound.edited(edited.clone());
         let near = on_me.cloned().chain(edited).filter(|scene| self.timelines.has(scene));
-        self.show.timelines.set_near(near.collect());
+        self.show.near.set_if_new(near.collect());
     }
 
     pub(super) fn show_command(&mut self, command: ShowCommand) {

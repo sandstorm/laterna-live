@@ -54,7 +54,7 @@ impl Desk {
     pub(super) fn linked_command(&self, me: MeId, command: &MeCommand) {
         let mes: Vec<Seen> = self.mes.iter().enumerate().filter_map(|(i, slot)| slot.me.as_ref().map(|me| (MeId(i), me.name.clone(), me.view()))).collect();
         let rate = mes.iter().find(|(i, ..)| *i == me).map(|(_, _, view)| view.transition_rate).unwrap_or_default();
-        let timeline = |scene: &SceneId| self.show.timelines.get(scene).map(|live| live.timeline);
+        let timeline = |scene: &SceneId| self.show.timelines.get().get(scene).map(|live| live.timeline.clone());
         for other in linked(me, command, &mes, timeline).into_iter().filter_map(|id| self.me(id)) {
             other.send(match command {
                 MeCommand::Auto => Cmd::Auto(rate),

@@ -57,7 +57,7 @@ impl Me {
     /// What automix does now, if it is on and it is time. It waits while a timeline is on program or preview: the
     /// operator takes that.
     pub(super) fn automix_step(&mut self) -> Option<MeCommand> {
-        let timelines = &self.show.parts.timelines;
+        let timelines = self.show.parts.timelines.get();
         if [&self.program.pgm, &self.program.pvw].into_iter().flatten().any(|source| timelines.get(&source.name).is_some()) {
             return None;
         }

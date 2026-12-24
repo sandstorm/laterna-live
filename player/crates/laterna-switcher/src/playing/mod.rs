@@ -1,5 +1,5 @@
 //! What plays in time while the show runs, and what a scene reads of it in every frame: the `beat` (the show's tempo and
-//! sound levels), the `timelines` and the `music` player as they play, the `songs` of both (their sound files, read by
+//! sound levels), the `music` player as it plays (the timelines: laterna-show-timeline's `PlayingTimelines`), the `songs` of both (their sound files, read by
 //! the loader), and `ShowTime` (the show clock between its ticks). `Playing` holds them together.
 //! Nothing here knows the scenes' sources or the MEs.
 
@@ -7,11 +7,15 @@ pub mod beat;
 pub mod music;
 mod show_time;
 pub mod songs;
-pub mod timelines;
 
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use laterna_core::show::published::Reader;
+use laterna_show_timeline::PlayingTimelines;
+use laterna_show_types::ids::SceneId;
+
+use crate::clock::Clock;
 
 pub(crate) use show_time::ShowTime;
 
@@ -19,8 +23,12 @@ pub(crate) use show_time::ShowTime;
 #[derive(Clone)]
 pub struct Playing {
     pub beat: Arc<beat::Beat>,
-    /// the timelines as they play (the command loop sets them)
-    pub timelines: Arc<timelines::LiveTimelines>,
+    pub clock: Arc<Clock>,
+    /// the timelines as they play
+    pub timelines: Reader<PlayingTimelines>,
+    /// those that may play soon (besides those that play): on an ME's program or preview, or open in an editor. Only their
+    /// songs are kept in memory
+    pub near: Reader<BTreeSet<SceneId>>,
     /// the music player as it plays
     pub music: Reader<music::PlayingMusic>,
     /// the sound files of both

@@ -11,9 +11,9 @@ use laterna_core::show::published::Reader;
 use laterna_core::show::state::MusicSongId;
 use parking_lot::Mutex;
 
+use crate::clock::Clock;
 use crate::playing::music::PlayingMusic;
 use crate::playing::songs::Songs;
-use crate::playing::timelines::LiveTimelines;
 use super::by_hand::ByHand;
 use super::music_sound::MusicSound;
 
@@ -72,7 +72,7 @@ pub struct Beat {
 /// Where the beat of the music player's song comes from.
 #[derive(Clone)]
 pub struct MusicBeat {
-    pub clock: Arc<LiveTimelines>,
+    pub clock: Arc<Clock>,
     pub music: Reader<PlayingMusic>,
     pub songs: Arc<Songs>,
 }

@@ -469,10 +469,11 @@ The group `show` is new in the dependency test: below `core`, above `source`; ad
 ### Step 6: `Published` and readers (section 5, 7.3)
 
 - **6a.** (done 2026-12-24; in laterna-core beside `State`, which publishes `PerFrame` itself, so that no change can be
-  forgotten; `LiveTimelines` keeps the clock and the timelines that are near until 6b to 6d hand them out by name)
+  forgotten)
   `Published<T>` and `Reader<T>`; `PlayingTimelines`, `PlayingMusic` and `PerFrame` go through
   them (three `ArcSwap`s by hand today).
-- **6b.** The sound first, as the smallest: `SoundReads` in place of `SoundParts`, no `Arc<State>` in it.
+- **6b.** (done 2026-12-24; `LiveTimelines` went with it: the clock, the timelines and those that are near are read by
+  name) The sound first, as the smallest: `SoundReads` in place of `SoundParts`, no `Arc<State>` in it.
 - **6c.** The tracks (`TrackReads`), then the MEs (`MeReads`).
 - **6d.** The command loop owns what changes (`Desk { controls, timelines, music, … }`); `Show` goes; the binary gets
   what it reads of it from the `Snapshot` or a reader.

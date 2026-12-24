@@ -13,7 +13,7 @@ use crate::show::catalog::Scene;
 use crate::show::settings::AutoRestart;
 use crate::show::brightness::Brightness;
 use crate::show::palette::Palette;
-use crate::show::published::Published;
+use crate::show::published::{Published, Reader};
 use laterna_show_types::ids::{BankId, MeName, SceneId};
 use laterna_show_types::controls::{Animations, PRESETS, Values};
 use crate::show::state::{Arrangement, BeatSettings, MusicSongId, OnAir, PerFrame, Playlist, SceneControls, SceneLook, ShowState, SongFolders, SoundOutputs};
@@ -22,6 +22,8 @@ pub struct State {
     /// the state as last changed, handed out whole (`shared`)
     state: Mutex<Arc<ShowState>>,
     per_frame: Published<PerFrame>,
+    sound_outputs: Published<SoundOutputs>,
+    playlist: Published<Playlist>,
     store: Box<dyn Store>,
     /// --auto-restart: every scene restarts on take, not only keys
     auto_restart_all: AutoRestart,
@@ -38,6 +40,8 @@ impl State {
         }
         Ok(State {
             per_frame: Published::new(state.per_frame(auto_restart_all)),
+            sound_outputs: Published::new(state.sound()),
+            playlist: Published::new(state.music().clone()),
             state: Mutex::new(Arc::new(state)),
             store,
             auto_restart_all,
@@ -50,17 +54,29 @@ impl State {
         self.per_frame.get()
     }
 
+    /// For the sound's thread: where songs are heard.
+    pub fn sound_outputs_reader(&self) -> Reader<SoundOutputs> {
+        self.sound_outputs.reader()
+    }
+
+    /// For the sound's thread: the music player's songs and settings.
+    pub fn playlist_reader(&self) -> Reader<Playlist> {
+        self.playlist.reader()
+    }
+
     /// Reads the state.
     pub fn read<R>(&self, f: impl FnOnce(&ShowState) -> R) -> R {
         f(&self.state.lock())
     }
 
-    /// Replaces the state by what `f` makes of it: then published to the MEs (if what they read changed) and handed
+    /// Replaces the state by what `f` makes of it: then published to the threads (what of it changed) and handed
     /// to the store.
     fn change(&self, f: impl FnOnce(&ShowState) -> ShowState) {
         let mut state = self.state.lock();
         let changed = f(&state);
         self.per_frame.set_if_new(changed.per_frame(self.auto_restart_all));
+        self.sound_outputs.set_if_new(changed.sound());
+        self.playlist.set_if_new(changed.music().clone());
         self.store.save(&changed);
         *state = Arc::new(changed);
     }

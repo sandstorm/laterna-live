@@ -69,8 +69,7 @@ impl Switcher {
         if config.startup == Startup::Fresh {
             show.state.forget_last();
         }
-        let clock = Arc::new(Clock::default());
-        show.timelines.set_clock(clock.clone());
+        let clock = show.clock.clone();
         let leader = leader_me(&config)?;
         let clock_thread = start_clock(&config, &clock, leader);
         let presented_windows = Arc::new(PresentedWindows::default());

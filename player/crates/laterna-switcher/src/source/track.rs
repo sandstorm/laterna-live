@@ -12,19 +12,18 @@ use std::time::SystemTime;
 use laterna_base_gl::{Gl, OffscreenGlContext, ShareGroup};
 use laterna_show_types::ids::SceneId;
 use laterna_core::ports::{SourceKind, SourceLoader};
+use laterna_core::show::published::Reader;
 use laterna_core::show::catalog::Catalog;
 use laterna_show_types::colour::Harmony;
 use laterna_show_types::controls::{Animations, Values, for_source};
 use laterna_core::show::state::{FrameRateCap, RenderScale, State};
-use laterna_show_timeline::{Clip, ClipId, ClipLook, Timeline, TrackTarget};
+use laterna_show_timeline::{Clip, ClipId, ClipLook, PlayingTimeline, PlayingTimelines, Timeline, TrackTarget};
 use laterna_source::{Param, ParamKind, ParamValue, Source};
 
-use crate::clock::Tick;
+use crate::clock::{Clock, Tick};
 use crate::render::mixer::Mixer;
 use crate::playing::beat::{Beat, Now};
 use crate::playing::songs::Songs;
-use crate::playing::timelines::LiveTimelines;
-use laterna_show_timeline::PlayingTimeline;
 use super::fresh_frames::FreshFrames;
 use super::link::{Status, AUDIO};
 use super::source_thread::{SourceSpec, SourceThread};
@@ -35,7 +34,8 @@ pub struct TrackParts {
     pub catalog: Arc<Catalog>,
     pub state: Arc<State>,
     pub beat: Arc<Beat>,
-    pub timelines: Arc<LiveTimelines>,
+    pub clock: Arc<Clock>,
+    pub timelines: Reader<PlayingTimelines>,
     pub songs: Arc<Songs>,
     /// loads the clips' scenes
     pub loader: Arc<dyn SourceLoader>,
@@ -100,8 +100,8 @@ const READER: usize = 0;
 impl Source for TrackSource {
     /// `time` is not used: where the timeline is, is the show clock's matter.
     fn frame(&mut self, _time: f64, fbo: u32) {
-        let tick = self.parts.timelines.tick();
-        let Some(live) = self.parts.timelines.get(&self.scene) else { return self.draw(fbo, &[]) };
+        let tick = self.parts.clock.tick();
+        let Some(live) = self.parts.timelines.get().get(&self.scene).cloned() else { return self.draw(fbo, &[]) };
         let position = live.transport.position(tick.seconds());
         let playing = live.transport.playing();
         let timeline = &*live.timeline;

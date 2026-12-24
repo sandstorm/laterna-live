@@ -40,8 +40,7 @@ impl Seen {
         gl.release_current();
         gl::SERIALIZE.store(true, Ordering::Relaxed);
         let show = timeline_show();
-        let clock = Arc::new(Clock::default());
-        show.timelines.set_clock(clock.clone());
+        let clock = show.clock.clone();
         let scene = show.catalog.find(&"video/02-timeline".into()).unwrap();
         let target = TrackTarget { me: "A".into(), dsk: dsk.map(DskId) };
         let request = SourceRequest { scene: &scene, size: (16, 16), scale: Default::default(), target, fresh: false, held: false, own: false };

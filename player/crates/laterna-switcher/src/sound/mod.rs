@@ -20,7 +20,8 @@ use std::sync::Arc;
 use std::thread::JoinHandle;
 
 use laterna_base_media::audio::Speakers;
-use laterna_core::show::state::State;
+use laterna_core::show::published::Reader;
+use laterna_core::show::state::{Playlist, SoundOutputs};
 
 use crate::playing::songs::loader::Loader;
 use crate::playing::Playing;
@@ -34,20 +35,21 @@ pub struct SoundThreads {
     threads: Vec<JoinHandle<()>>,
 }
 
-/// What the sound uses of the show: its state (the outputs, the gains), what plays, and where it says what is heard.
-/// Clones are the same.
+/// What the sound reads of the show, and where it says what is heard. Clones are the same.
 #[derive(Clone)]
-pub struct SoundParts {
-    pub state: Arc<State>,
+pub struct SoundReads {
+    pub outputs: Reader<SoundOutputs>,
+    /// the music player's songs, outputs and volume
+    pub playlist: Reader<Playlist>,
     pub playing: Playing,
-    pub sound: Arc<SoundStatus>,
+    pub status: Arc<SoundStatus>,
 }
 
-/// Starts reading the songs of `show` and playing them on `speakers`.
-pub fn start(show: SoundParts, speakers: Arc<dyn Speakers>) -> SoundThreads {
+/// Starts reading the songs of `reads` and playing them on `speakers`.
+pub fn start(reads: SoundReads, speakers: Arc<dyn Speakers>) -> SoundThreads {
     let stop = Arc::new(AtomicBool::new(false));
     let (reading, playing) = (stop.clone(), stop.clone());
-    let (for_loader, for_player, for_devices, opening) = (show.playing.clone(), show.clone(), show.sound.clone(), speakers.clone());
+    let (for_loader, for_player, for_devices, opening) = (reads.playing.clone(), reads.clone(), reads.status.clone(), speakers.clone());
     let spawn = |name: &str, run: Box<dyn FnOnce() + Send>| std::thread::Builder::new().name(name.into()).spawn(run).map_err(|e| log::warn!("{}", e)).ok();
     let threads = [
         spawn("songs", Box::new(move || Loader::new(for_loader).run(&reading))),

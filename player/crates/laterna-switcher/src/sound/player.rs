@@ -17,7 +17,7 @@ use laterna_show_timeline::Song;
 
 use crate::playing::music::MusicRun;
 use laterna_show_timeline::{PlayingTimeline, Transport};
-use super::SoundParts;
+use super::SoundReads;
 use super::playback::{Playback, SongRun, Wanted};
 use super::scrub::{Scrub, ScrubMark, FOLLOW};
 use crate::playing::ShowTime;
@@ -39,7 +39,7 @@ const EVERY: Duration = Duration::from_millis(5);
 const RETRY: Duration = Duration::from_secs(2);
 
 pub(super) struct Player {
-    show: SoundParts,
+    reads: SoundReads,
     speakers: Arc<dyn Speakers>,
     epoch: Instant,
     /// one device, or the show's and the monitor's
@@ -132,57 +132,53 @@ impl Monitor {
 }
 
 impl Player {
-    pub(super) fn new(show: SoundParts, speakers: Arc<dyn Speakers>) -> Player {
-        Player { show, speakers, epoch: Instant::now(), open: vec![], failed: vec![], test: None, clicks: Clicks::default(), monitor: Monitor::default() }
+    pub(super) fn new(reads: SoundReads, speakers: Arc<dyn Speakers>) -> Player {
+        Player { reads, speakers, epoch: Instant::now(), open: vec![], failed: vec![], test: None, clicks: Clicks::default(), monitor: Monitor::default() }
     }
 
     pub(super) fn run(mut self, stop: &AtomicBool) {
         let mut time = ShowTime::new(self.epoch);
         while !stop.load(Ordering::Relaxed) {
-            if let Some((tick, at)) = self.show.playing.timelines.last_tick() {
-                let now = Instant::now();
-                self.step(time.at(now, tick, at), now);
-            }
+            let ((tick, at), now) = (self.reads.playing.clock.last(), Instant::now());
+            self.step(time.at(now, tick, at), now);
             std::thread::sleep(EVERY);
         }
     }
 
     /// The show clock is at `show_now` seconds.
     fn step(&mut self, show_now: ShowSeconds, now: Instant) {
-        let state = self.show.state.shared();
-        let (outputs, music) = (state.sound(), state.music());
-        let timelines = self.show.playing.timelines.all();
-        if let Some(output) = self.show.sound.take_test() {
+        let (outputs, music, timelines) = (self.reads.outputs.get(), self.reads.playlist.get(), self.reads.playing.timelines.get());
+        if let Some(output) = self.reads.status.take_test() {
             self.test = Some(TestSound::new(output, show_now));
         }
         self.test.take_if(|test| test.is_over(show_now, outputs.delay / 1000.0));
-        self.clicks.add(self.show.sound.take_clicks());
+        self.clicks.add(self.reads.status.take_clicks());
         self.clicks.forget_heard(show_now, outputs.delay / 1000.0);
-        self.monitor.hear(self.show.sound.take_monitor(), self.epoch);
+        self.monitor.hear(self.reads.status.take_monitor(), self.epoch);
         let devices = Devices::of(&outputs);
         // (nothing to be heard, no device: another program may want it)
         let pa = self.test.is_some() || self.clicks.any() || !music.songs().is_empty() || timelines.values().any(|live| !live.timeline.songs.is_empty());
         let monitor = self.monitor.timeline(&timelines).is_some();
         self.keep_open(devices.needs(&outputs, pa, monitor), now);
         let sound_now = now.saturating_duration_since(self.epoch).as_secs_f64();
-        let Player { show, open, test, clicks, monitor: monitored, .. } = self;
+        let Player { reads, open, test, clicks, monitor: monitored, .. } = self;
         for open in open.iter_mut() {
             let (is_pa, is_monitor) = (devices.pa.as_ref() == Some(&open.need.device), devices.monitor.as_ref() == Some(&open.need.device));
             let queued = if is_pa { QUEUED } else { QUEUED_MONITOR };
             while open.speaker.queued() < queued {
                 let mut block = vec![0.0; BLOCK * open.speaker.channels()];
                 if is_pa {
-                    add(&mut block, &pa_block(show, &timelines, &outputs, music, (test, clicks), open, show_now));
+                    add(&mut block, &pa_block(reads, &timelines, &outputs, &music, (test, clicks), open, show_now));
                 }
                 if is_monitor {
-                    add(&mut block, &monitor_block(show, monitored, &timelines, &outputs, open, (show_now, sound_now), queued));
+                    add(&mut block, &monitor_block(reads, monitored, &timelines, &outputs, open, (show_now, sound_now), queued));
                 }
                 open.speaker.write(&block);
             }
         }
         let warnings = if pa || monitor { self.warnings(&outputs, &devices) } else { vec![] };
         let names: Vec<String> = self.open.iter().map(|open| open.speaker.what()).collect();
-        self.show.sound.set((!names.is_empty()).then(|| names.join(" · ")), warnings);
+        self.reads.status.set((!names.is_empty()).then(|| names.join(" · ")), warnings);
     }
 
     /// The devices `needs` are open, those that can be; the others are let go.
@@ -235,12 +231,12 @@ fn add(block: &mut [f32], sound: &[f32]) {
 }
 
 /// The show's next block on `open`: the playing timelines, the music player, the test sound, the delay test's clicks.
-fn pa_block(show: &SoundParts, timelines: &PlayingTimelines, outputs: &SoundOutputs, music: &Playlist, (test, clicks): (&mut Option<TestSound>, &Clicks), open: &mut Open, show_now: ShowSeconds) -> Vec<f32> {
+fn pa_block(reads: &SoundReads, timelines: &PlayingTimelines, outputs: &SoundOutputs, music: &Playlist, (test, clicks): (&mut Option<TestSound>, &Clicks), open: &mut Open, show_now: ShowSeconds) -> Vec<f32> {
     // (what is for the show clock's `heard_at` is heard `delay` after it: so a click and its flash, planned for the same frame, meet
     // on the wall once the delay is right)
     let heard_at = show_now + open.speaker.ahead() - outputs.delay / 1000.0;
-    let mut wanted = wanted(show, timelines.iter(), |song, channels| gains(song, channels, outputs, open), open, heard_at);
-    wanted.extend(wanted_music(show, music, outputs, open, heard_at));
+    let mut wanted = wanted(reads, timelines.iter(), |song, channels| gains(song, channels, outputs, open), open, heard_at);
+    wanted.extend(wanted_music(reads, music, outputs, open, heard_at));
     wanted.extend(test.as_mut().map(|test| test_block(test, outputs, open, heard_at)));
     let everywhere = output_gains(&outputs.of_role(SoundRole::Pa).collect::<Vec<_>>(), open);
     wanted.extend(clicks.wanted(heard_at, open.pa.block(), &everywhere));
@@ -249,14 +245,14 @@ fn pa_block(show: &SoundParts, timelines: &PlayingTimelines, outputs: &SoundOutp
 
 /// The monitor's next block on `open`: the timeline it follows while that plays, else its scrub. `now`: the show clock's seconds and
 /// the sound's.
-fn monitor_block(show: &SoundParts, monitor: &mut Monitor, timelines: &PlayingTimelines, outputs: &SoundOutputs, open: &mut Open, now: (ShowSeconds, f64), queued: f64) -> Vec<f32> {
+fn monitor_block(reads: &SoundReads, monitor: &mut Monitor, timelines: &PlayingTimelines, outputs: &SoundOutputs, open: &mut Open, now: (ShowSeconds, f64), queued: f64) -> Vec<f32> {
     let to: Vec<&SoundOutput> = outputs.of_role(SoundRole::Monitor).collect();
     let followed = monitor.timeline(timelines);
     let playing = followed.as_ref().is_some_and(|(_, live)| live.transport.playing());
     // (no delay: it goes with the editor's playhead, not with the wall)
     let heard_at = now.0 + open.speaker.ahead();
     let heard = followed.as_ref().filter(|_| playing).map(|(scene, live)| (scene, *live));
-    let wanted = wanted(show, heard.into_iter(), |_, channels| paired_gains(channels, &to, open), open, heard_at);
+    let wanted = wanted(reads, heard.into_iter(), |_, channels| paired_gains(channels, &to, open), open, heard_at);
     let mut block = open.monitor.render(wanted);
     // (while it plays the tape stands)
     if playing {
@@ -265,22 +261,22 @@ fn monitor_block(show: &SoundParts, monitor: &mut Monitor, timelines: &PlayingTi
     let Some((scene, live)) = followed.filter(|_| !playing && !monitor.scrub.is_silent()) else { return block };
     let near = now.1 + open.speaker.queued() - queued - FOLLOW;
     let stretches = monitor.scrub.advance(near, open.monitor.block());
-    let tape = Tape { songs: live.timeline.songs.iter().filter_map(|song| tape_song(show, &scene, song, &to, open)).collect() };
+    let tape = Tape { songs: live.timeline.songs.iter().filter_map(|song| tape_song(reads, &scene, song, &to, open)).collect() };
     let mut scrubbed = tape.read(&stretches, BLOCK, open.speaker.channels());
     open.dc.filter(&mut scrubbed);
     add(&mut block, &scrubbed);
     block
 }
 
-fn tape_song(show: &SoundParts, scene: &SceneId, song: &Song, to: &[&SoundOutput], open: &Open) -> Option<TapeSong> {
-    let sound = show.playing.songs.sound(scene, song)?;
+fn tape_song(reads: &SoundReads, scene: &SceneId, song: &Song, to: &[&SoundOutput], open: &Open) -> Option<TapeSong> {
+    let sound = reads.playing.songs.sound(scene, song)?;
     let gains = paired_gains(sound.channels(), to, open);
     Some(TapeSong { start: song.start, end: song.end(), from: song.from, sound, gains })
 }
 
 /// The songs of `timelines` heard in the next block, which begins when the show clock is at `heard_at`; `gains` says where a song with
 /// so many channels goes.
-fn wanted<'a>(show: &SoundParts, timelines: impl Iterator<Item = (&'a SceneId, &'a PlayingTimeline)>, gains: impl Fn(&Song, usize) -> Gains, open: &Open, heard_at: ShowSeconds) -> Vec<Wanted> {
+fn wanted<'a>(reads: &SoundReads, timelines: impl Iterator<Item = (&'a SceneId, &'a PlayingTimeline)>, gains: impl Fn(&Song, usize) -> Gains, open: &Open, heard_at: ShowSeconds) -> Vec<Wanted> {
     let block = open.pa.block();
     let song = |(scene, live): (&SceneId, &PlayingTimeline)| {
         let Transport::Playing { start, from, .. } = live.transport else { return None };
@@ -288,7 +284,7 @@ fn wanted<'a>(show: &SoundParts, timelines: impl Iterator<Item = (&'a SceneId, &
         // (one that begins within the block begins there: silence is before its first sample)
         let sounds = |song: &&Song| song.start.max(from) < position + block && position < song.end();
         let song = live.timeline.songs.iter().rfind(sounds)?;
-        let sound = show.playing.songs.sound(scene, song)?;
+        let sound = reads.playing.songs.sound(scene, song)?;
         let run = SongRun { owner: Some(SongOwner::Timeline(scene.clone())), song: song.id.0, file: song.file.clone(), origin: start + song.start - song.from };
         let level = live.transport.level(heard_at + block);
         let gains = gains(song, sound.channels()).into_iter().map(|gain| gain * level).collect();
@@ -298,11 +294,11 @@ fn wanted<'a>(show: &SoundParts, timelines: impl Iterator<Item = (&'a SceneId, &
 }
 
 /// The music player's songs heard in the next block: one, or two that cross.
-fn wanted_music(show: &SoundParts, music: &Playlist, outputs: &SoundOutputs, open: &Open, heard_at: ShowSeconds) -> Vec<Wanted> {
+fn wanted_music(reads: &SoundReads, music: &Playlist, outputs: &SoundOutputs, open: &Open, heard_at: ShowSeconds) -> Vec<Wanted> {
     let block = open.pa.block();
     let to: Vec<&SoundOutput> = music.outputs(outputs).into_iter().filter_map(|id| outputs.find(id)).collect();
     let wanted = |run: &MusicRun| {
-        let file = show.playing.songs.music(&run.file)?;
+        let file = reads.playing.songs.music(&run.file)?;
         let loudness = file.facts().filter(|_| music.match_loudness()).map_or(1.0, match_factor);
         let level = volume_factor(music.volume()) * loudness * run.level(heard_at + block);
         let sound = file.sound?;
@@ -311,7 +307,7 @@ fn wanted_music(show: &SoundParts, music: &Playlist, outputs: &SoundOutputs, ope
         Some(Wanted { run: song, at: heard_at - run.origin, sound, gains })
     };
     let sounds = |run: &&MusicRun| run.begins() < heard_at + block && heard_at < run.end();
-    show.playing.music.get().runs.iter().filter(sounds).filter_map(wanted).collect()
+    reads.playing.music.get().runs.iter().filter(sounds).filter_map(wanted).collect()
 }
 
 /// What the slider at `volume` (0..1) multiplies a sample with: even steps for the ear.

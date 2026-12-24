@@ -31,7 +31,7 @@ impl MusicSound {
     /// The samples since the last call: the song as it is in the file, whatever the volume, faded as it fades; silence while
     /// nothing plays.
     pub fn next(&mut self) -> Vec<f32> {
-        let Some((tick, at)) = self.music.clock.last_tick() else { return vec![] };
+        let (tick, at) = self.music.clock.last();
         let now = self.time.at(Instant::now(), tick, at);
         self.up_to(now)
     }

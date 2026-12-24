@@ -38,8 +38,9 @@ impl Me {
     /// The tracks of the timelines on program and preview, once a frame: new ones start, others end.
     pub(super) fn follow_timeline_keys(&mut self) {
         let mut wanted: Vec<(SceneId, usize)> = vec![];
+        let timelines = self.show.parts.timelines.get();
         for scene in [&self.program.pgm, &self.program.pvw].into_iter().flatten().map(|source| &source.name) {
-            let Some(live) = self.show.parts.timelines.get(scene) else { continue };
+            let Some(live) = timelines.get(scene) else { continue };
             for dsk in 0..self.dsks.len() {
                 let has_clips = live.timeline.track(&self.dsk_target(dsk)).is_some_and(|track| !track.clips.is_empty());
                 if has_clips && !wanted.iter().any(|(other, k)| other == scene && *k == dsk) {
