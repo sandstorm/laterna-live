@@ -1,4 +1,4 @@
-//! `Music`: the show's music player as it is kept: its playlist, the song it stands at, and how it plays. What plays at the
+//! `Playlist`: the show's music player as it is kept: its playlist, the song it stands at, and how it plays. What plays at the
 //! moment is not in it.
 
 use std::collections::BTreeSet;
@@ -42,7 +42,7 @@ pub enum AfterSong {
 /// "keepGoing", "matchLoudness": true, "outputs": [1, 2] | null}`.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
-pub struct Music {
+pub struct Playlist {
     songs: Vec<MusicSong>,
     /// the linked folder whose files the playlist is (None: put together by hand)
     folder: Option<String>,
@@ -58,13 +58,13 @@ pub struct Music {
     outputs: Option<Vec<SoundOutputId>>,
 }
 
-impl Default for Music {
-    fn default() -> Music {
-        Music { songs: vec![], folder: None, current: None, position: 0.0, volume: 0.8, after_song: AfterSong::KeepGoing, match_loudness: true, outputs: None }
+impl Default for Playlist {
+    fn default() -> Playlist {
+        Playlist { songs: vec![], folder: None, current: None, position: 0.0, volume: 0.8, after_song: AfterSong::KeepGoing, match_loudness: true, outputs: None }
     }
 }
 
-impl Music {
+impl Playlist {
     pub fn songs(&self) -> &[MusicSong] {
         &self.songs
     }
@@ -113,35 +113,35 @@ impl Music {
     }
 
     /// With `files` at the end of the playlist, which is put together by hand from now on. An empty one stands at the first of them.
-    pub fn with_files(self, files: impl IntoIterator<Item = String>) -> Music {
-        Music { folder: None, ..self }.with_more(files)
+    pub fn with_files(self, files: impl IntoIterator<Item = String>) -> Playlist {
+        Playlist { folder: None, ..self }.with_more(files)
     }
 
     /// The playlist is the linked folder `folder` with these `files`. Songs of it that were there stay in their order; of the
     /// others only `playing` stays.
-    pub fn with_folder(mut self, folder: String, files: Vec<String>, playing: Option<MusicSongId>) -> Music {
+    pub fn with_folder(mut self, folder: String, files: Vec<String>, playing: Option<MusicSongId>) -> Playlist {
         self.songs.retain(|song| Some(song.id) == playing || files.contains(&song.file));
         let there: BTreeSet<String> = self.songs.iter().map(|song| song.file.clone()).collect();
         let new: Vec<String> = files.into_iter().filter(|file| !there.contains(file)).collect();
-        Music { folder: Some(folder), ..self }.with_more(new)
+        Playlist { folder: Some(folder), ..self }.with_more(new)
     }
 
-    fn with_more(mut self, files: impl IntoIterator<Item = String>) -> Music {
+    fn with_more(mut self, files: impl IntoIterator<Item = String>) -> Playlist {
         let free = self.songs.iter().map(|song| song.id.0).max().map_or(1, |last| last.saturating_add(1));
         self.songs.extend(files.into_iter().zip(free..).map(|(file, id)| MusicSong { id: MusicSongId(id), file }));
         self.cleaned()
     }
 
     /// Without the song `id` (the playlist is put together by hand then); if it stands there, at the next one from now on.
-    pub fn without(self, id: MusicSongId) -> Music {
+    pub fn without(self, id: MusicSongId) -> Playlist {
         let next = self.after(Some(id)).map(|song| song.id).find(|next| *next != id);
         let moved = if self.current == Some(id) { self.at(next, 0.0) } else { self };
         let songs = moved.songs.into_iter().filter(|song| song.id != id).collect();
-        Music { songs, folder: None, ..moved }.cleaned()
+        Playlist { songs, folder: None, ..moved }.cleaned()
     }
 
     /// The song `id` moved before the song `before` (None: to the end).
-    pub fn with_moved(mut self, id: MusicSongId, before: Option<MusicSongId>) -> Music {
+    pub fn with_moved(mut self, id: MusicSongId, before: Option<MusicSongId>) -> Playlist {
         let Some(from) = self.songs.iter().position(|song| song.id == id).filter(|_| before != Some(id)) else { return self };
         let song = self.songs.remove(from);
         let to = self.songs.iter().position(|song| Some(song.id) == before).unwrap_or(self.songs.len());
@@ -150,34 +150,34 @@ impl Music {
     }
 
     /// At `position` seconds of the song `current`.
-    pub fn at(self, current: Option<MusicSongId>, position: f64) -> Music {
-        Music { current, position, ..self }.cleaned()
+    pub fn at(self, current: Option<MusicSongId>, position: f64) -> Playlist {
+        Playlist { current, position, ..self }.cleaned()
     }
 
-    pub fn with_volume(self, volume: f64) -> Music {
-        Music { volume, ..self }.cleaned()
+    pub fn with_volume(self, volume: f64) -> Playlist {
+        Playlist { volume, ..self }.cleaned()
     }
 
-    pub fn with_after_song(self, after_song: AfterSong) -> Music {
-        Music { after_song, ..self }
+    pub fn with_after_song(self, after_song: AfterSong) -> Playlist {
+        Playlist { after_song, ..self }
     }
 
-    pub fn with_match_loudness(self, match_loudness: bool) -> Music {
-        Music { match_loudness, ..self }
+    pub fn with_match_loudness(self, match_loudness: bool) -> Playlist {
+        Playlist { match_loudness, ..self }
     }
 
-    pub fn with_outputs(self, outputs: Vec<SoundOutputId>) -> Music {
-        Music { outputs: Some(outputs), ..self }
+    pub fn with_outputs(self, outputs: Vec<SoundOutputId>) -> Playlist {
+        Playlist { outputs: Some(outputs), ..self }
     }
 
     /// Only what makes sense: every number once, a current song that is there, values within their ranges.
-    pub(super) fn cleaned(mut self) -> Music {
+    pub(super) fn cleaned(mut self) -> Playlist {
         let mut ids = BTreeSet::new();
         self.songs.retain(|song| ids.insert(song.id));
         let current = self.current.filter(|id| ids.contains(id));
         let position = if current.is_some() && self.position.is_finite() { (self.position.max(0.0) * 1000.0).round() / 1000.0 } else { 0.0 };
-        let volume = if self.volume.is_finite() { self.volume.clamp(0.0, 1.0) } else { Music::default().volume };
-        Music { current: current.or(self.songs.first().map(|song| song.id)), position, volume, ..self }
+        let volume = if self.volume.is_finite() { self.volume.clamp(0.0, 1.0) } else { Playlist::default().volume };
+        Playlist { current: current.or(self.songs.first().map(|song| song.id)), position, volume, ..self }
     }
 }
 
@@ -185,11 +185,11 @@ impl Music {
 mod tests {
     use super::*;
 
-    fn three() -> Music {
-        Music::default().with_files(["a.mp3", "b.mp3", "c.mp3"].map(String::from))
+    fn three() -> Playlist {
+        Playlist::default().with_files(["a.mp3", "b.mp3", "c.mp3"].map(String::from))
     }
 
-    fn files(music: &Music) -> String {
+    fn files(music: &Playlist) -> String {
         music.songs().iter().map(|song| song.file.trim_end_matches(".mp3")).collect()
     }
 
@@ -239,7 +239,7 @@ mod tests {
 
     #[test]
     fn a_file_written_by_hand() {
-        let music: Music = serde_json::from_value(serde_json::json!({"songs": [{"id": 1, "file": "a"}, {"id": 1, "file": "b"}], "current": 7, "position": 50.0, "volume": 3.0})).unwrap();
+        let music: Playlist = serde_json::from_value(serde_json::json!({"songs": [{"id": 1, "file": "a"}, {"id": 1, "file": "b"}], "current": 7, "position": 50.0, "volume": 3.0})).unwrap();
         let music = music.cleaned();
         assert_eq!((files(&music), music.current, music.position, music.volume), ("a".into(), Some(A), 0.0, 1.0));
     }

@@ -28,7 +28,7 @@ use super::operator::OperatorSettings;
 use super::show_clock::ShowClock;
 use super::measure::{self, Measure};
 use super::routing::Routing;
-use super::music::MusicPlayer;
+use super::music::Music;
 use super::song_finder::{SongFinder, LOOK_AGAIN};
 use laterna_show_timeline::Timelines;
 use super::watchdog::Watchdog;
@@ -94,7 +94,7 @@ impl Switcher {
         let main_thread_frames = Arc::new(AtomicU64::new(0));
         let operator = OperatorSettings { active_me: MeId(0), mode: Default::default(), editor_reload: config.editor_reload, edited_timeline: None, controller: Default::default(), displays: vec![], render_job: None, speed_editor_input: Default::default(), speed_editor: Default::default() };
         let timelines = Timelines::new(ports.timelines.clone());
-        let music = MusicPlayer::new(show.state.clone(), show.songs.clone(), show.music.clone());
+        let music = Music::new(show.state.clone(), show.songs.clone(), show.music.clone());
         let song_finder = SongFinder::start(ports.timelines.clone(), show.songs.clone(), LOOK_AGAIN);
         let mut desk = Desk {
             song_finder,

@@ -14,6 +14,7 @@ impl Desk {
     /// The snapshot of everything as it is now.
     pub(super) fn publish(&mut self) {
         self.published = Instant::now();
+        self.music.set_held_by(self.timelines.songs_on_air().cloned());
         let show = &self.show;
         let (scenes, per_frame) = (show.catalog.scenes(), show.state.per_frame());
         self.inbox.publish(Snapshot {
@@ -27,7 +28,7 @@ impl Desk {
             edited_timeline: self.operator.edited_timeline(self.published),
             edited_view: self.operator.edited_view(self.published),
             songs: Arc::new(show.songs.view()),
-            music: self.music.view(self.clock.clock().seconds(), self.timelines.songs_on_air()),
+            music: self.music.view(self.clock.clock().seconds()),
             sound: show.sound.view(),
             log: (self.ports.log)(40),
             mode: self.operator.mode,

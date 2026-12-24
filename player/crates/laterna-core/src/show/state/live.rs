@@ -17,7 +17,7 @@ use crate::show::brightness::Brightness;
 use crate::show::palette::Palette;
 use laterna_show_types::ids::{BankId, MeName, SceneId};
 use laterna_show_types::controls::{Animations, PRESETS, Values};
-use crate::show::state::{Arrangement, Music, MusicSongId, OnAir, PerFrame, SceneLook, ShowState};
+use crate::show::state::{Arrangement, Playlist, MusicSongId, OnAir, PerFrame, SceneLook, ShowState};
 
 pub struct State {
     /// the state as last changed, handed out whole (`shared`)
@@ -153,7 +153,7 @@ impl State {
     }
 
     /// The music player as `change` makes it of what it is.
-    pub fn change_music(&self, change: impl FnOnce(Music) -> Music) {
+    pub fn change_music(&self, change: impl FnOnce(Playlist) -> Playlist) {
         let before = self.shared();
         let changed = change(before.music().clone());
         if changed != *before.music() {

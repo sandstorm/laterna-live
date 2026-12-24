@@ -1,5 +1,5 @@
-//! `MusicPlayer`: the show's one music player while it runs: what plays, what comes next, how one song follows another. Its
-//! playlist and settings are in the show's state (`Music`); the sound, the loader and the beat read `LiveMusic`.
+//! `Music`: the show's one music player while it runs: what plays, what comes next, how one song follows another. Its
+//! playlist and settings are in the show's state (`Playlist`); the sound, the loader and the beat read `LiveMusic`.
 
 use std::sync::Arc;
 
@@ -8,7 +8,7 @@ use laterna_core::api::command::MusicCommand;
 use laterna_show_types::ids::SceneId;
 use laterna_core::api::music_view::{MusicTransport, MusicView};
 use laterna_show_types::sound::linked_file;
-use laterna_core::show::state::{AfterSong, Music, MusicSong, MusicSongId, State};
+use laterna_core::show::state::{AfterSong, Playlist, MusicSong, MusicSongId, State};
 
 use crate::playing::music::{Leaves, LiveMusic, MusicNow, MusicRun, CROSSFADE};
 use crate::playing::songs::Songs;
@@ -20,7 +20,7 @@ const KNOWN_BEFORE: f64 = 1.0;
 /// Seconds after its end that a song may still be heard (the largest `SoundOutputs::delay`, and the device's queue).
 const HEARD_AFTER: f64 = 1.2;
 
-pub(super) struct MusicPlayer {
+pub(super) struct Music {
     state: Arc<State>,
     songs: Arc<Songs>,
     live: Arc<LiveMusic>,
@@ -34,6 +34,12 @@ pub(super) struct MusicPlayer {
     chosen: Option<MusicSongId>,
     /// begins as soon as it is read
     starts: Option<Start>,
+    /// the timeline on air that plays its songs: with one, no music starts
+    held_by: Option<SceneId>,
+    /// music plays since a command, or will once it is read
+    started: bool,
+    /// a command changed the files of the playlist
+    new_songs: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -42,38 +48,42 @@ struct Start {
     from: f64,
 }
 
-/// What a command did besides.
-#[derive(Clone, Copy, PartialEq, Debug)]
-pub(super) enum Did {
-    /// music plays from now on, or will once it is read: no timeline is heard with it
-    Start,
-    /// the playlist has other files
-    Files,
-    Nothing,
-}
-
-impl MusicPlayer {
-    pub(super) fn new(state: Arc<State>, songs: Arc<Songs>, live: Arc<LiveMusic>) -> MusicPlayer {
-        MusicPlayer { state, songs, live, playing: None, follows: None, past: vec![], chosen: None, starts: None }
+impl Music {
+    pub(super) fn new(state: Arc<State>, songs: Arc<Songs>, live: Arc<LiveMusic>) -> Music {
+        Music { state, songs, live, playing: None, follows: None, past: vec![], chosen: None, starts: None, held_by: None, started: false, new_songs: false }
     }
 
     /// The files of its playlist: in the show's folder of music, or linked (`SongSearch` finds them).
-    pub(super) fn playlist(&self) -> Vec<String> {
+    pub(super) fn files(&self) -> Vec<String> {
         self.state.shared().music().songs().iter().map(|song: &MusicSong| song.file.clone()).collect()
     }
 
-    /// Carries out `command` when the show clock is at `now`. `held_by`: the timeline on air that plays its songs; with one,
-    /// no music starts. Err: why it did not.
-    pub(super) fn command(&mut self, command: MusicCommand, now: ShowSeconds, held_by: Option<&SceneId>) -> Result<Did, String> {
+    /// The timeline on air that plays its songs now (None: none does): with one, no music starts.
+    pub(super) fn set_held_by(&mut self, timeline: Option<SceneId>) {
+        self.held_by = timeline;
+    }
+
+    /// Whether a command since the last call started music (it plays, or will once it is read): no timeline is heard with it.
+    pub(super) fn take_started(&mut self) -> bool {
+        std::mem::take(&mut self.started)
+    }
+
+    /// Whether a command since the last call changed the files of the playlist.
+    pub(super) fn take_new_songs(&mut self) -> bool {
+        std::mem::take(&mut self.new_songs)
+    }
+
+    /// Carries out `command` when the show clock is at `now`. Err: why it did not.
+    pub(super) fn command(&mut self, command: MusicCommand, now: ShowSeconds) -> Result<(), String> {
         let did = match command {
-            MusicCommand::PlayMusic | MusicCommand::NextSong if held_by.is_some() => Err(held(held_by)),
+            MusicCommand::PlayMusic | MusicCommand::NextSong if self.held_by.is_some() => Err(self.held()),
             MusicCommand::PlayMusic => self.play(),
             MusicCommand::NextSong => self.go_to_next(),
-            MusicCommand::ChooseSong { song } => self.choose(song, held_by),
+            MusicCommand::ChooseSong { song } => self.choose(song),
             MusicCommand::PauseMusic => self.pause(now),
             MusicCommand::FadeOutMusic => {
                 self.fade_out(now);
-                Ok(Did::Nothing)
+                Ok(())
             }
             MusicCommand::SeekMusic { at } => self.seek(at, now),
             MusicCommand::AddSongs { files } => self.add(files),
@@ -89,43 +99,47 @@ impl MusicPlayer {
         did
     }
 
-    fn set(&self, change: impl FnOnce(Music) -> Music) -> Result<Did, String> {
+    fn set(&self, change: impl FnOnce(Playlist) -> Playlist) -> Result<(), String> {
         self.state.change_music(change);
-        Ok(Did::Nothing)
+        Ok(())
     }
 
-    fn play(&mut self) -> Result<Did, String> {
+    fn play(&mut self) -> Result<(), String> {
         if let Some(run) = &mut self.playing {
             // (one that fades out comes back)
             run.leaves = None;
-            return Ok(Did::Start);
+            self.started = true;
+            return Ok(());
         }
         let music = self.music();
         let song = music.current().ok_or("the playlist is empty")?;
         let is_over = self.seconds(song).is_some_and(|seconds| music.position() >= seconds);
         self.starts = Some(Start { song: song.id, from: if is_over { 0.0 } else { music.position() } });
-        Ok(Did::Start)
+        self.started = true;
+        Ok(())
     }
 
-    fn go_to_next(&mut self) -> Result<Did, String> {
+    fn go_to_next(&mut self) -> Result<(), String> {
         let song = self.next().ok_or("no song can be played")?;
         self.start_from_its_beginning(song);
-        Ok(Did::Start)
+        self.started = true;
+        Ok(())
     }
 
-    fn choose(&mut self, song: MusicSongId, held_by: Option<&SceneId>) -> Result<Did, String> {
+    fn choose(&mut self, song: MusicSongId) -> Result<(), String> {
         self.music().find(song).ok_or("it is not in the playlist")?;
         if let Some(run) = &self.playing {
             self.chosen = Some(song).filter(|song| *song != run.song);
             self.starts = None;
-            return Ok(Did::Nothing);
+            return Ok(());
         }
-        if held_by.is_some() {
+        if self.held_by.is_some() {
             self.state.change_music(|music| music.at(Some(song), 0.0));
-            return Err(held(held_by));
+            return Err(self.held());
         }
         self.start_from_its_beginning(song);
-        Ok(Did::Start)
+        self.started = true;
+        Ok(())
     }
 
     fn start_from_its_beginning(&mut self, song: MusicSongId) {
@@ -135,11 +149,11 @@ impl MusicPlayer {
         }
     }
 
-    fn pause(&mut self, now: ShowSeconds) -> Result<Did, String> {
+    fn pause(&mut self, now: ShowSeconds) -> Result<(), String> {
         self.starts = None;
         self.past.clear();
         self.stand(now);
-        Ok(Did::Nothing)
+        Ok(())
     }
 
     /// Nothing starts any more; what plays gets quieter, then it stands.
@@ -150,7 +164,7 @@ impl MusicPlayer {
         }
     }
 
-    fn seek(&mut self, at: f64, now: ShowSeconds) -> Result<Did, String> {
+    fn seek(&mut self, at: f64, now: ShowSeconds) -> Result<(), String> {
         if !at.is_finite() {
             return Err("no such position".into());
         }
@@ -158,7 +172,7 @@ impl MusicPlayer {
         if let Some(run) = &mut self.playing {
             let at = at.min(run.seconds);
             *run = MusicRun { origin: now - at, from: at, fades_in: false, ..run.clone() };
-            return Ok(Did::Nothing);
+            return Ok(());
         }
         if let Some(start) = &mut self.starts {
             start.from = at;
@@ -169,16 +183,17 @@ impl MusicPlayer {
         })
     }
 
-    fn add(&mut self, files: Vec<String>) -> Result<Did, String> {
+    fn add(&mut self, files: Vec<String>) -> Result<(), String> {
         let is_plain = |file: &str| !file.is_empty() && !file.starts_with('.') && !file.contains(['/', '\\', '\0']);
         if let Some(wrong) = files.iter().find(|file| linked_file(file).is_none() && !is_plain(file)) {
             return Err(format!("{:?} is no file of a linked folder or of the show's music", wrong));
         }
         self.state.change_music(|music| music.with_files(files));
-        Ok(Did::Files)
+        self.new_songs = true;
+        Ok(())
     }
 
-    fn play_folder(&mut self, folder: String, files: Vec<String>) -> Result<Did, String> {
+    fn play_folder(&mut self, folder: String, files: Vec<String>) -> Result<(), String> {
         if files.is_empty() {
             return Err(format!("there is no song in {folder}"));
         }
@@ -189,19 +204,21 @@ impl MusicPlayer {
         self.state.change_music(|music| music.with_folder(folder, files, playing));
         let music = self.music();
         self.starts = self.starts.filter(|start| music.find(start.song).is_some());
-        Ok(Did::Files)
+        self.new_songs = true;
+        Ok(())
     }
 
-    fn drop_song(&mut self, song: MusicSongId) -> Result<Did, String> {
+    fn drop_song(&mut self, song: MusicSongId) -> Result<(), String> {
         if self.playing.as_ref().is_some_and(|run| run.song == song) {
             return Err("the song that plays stays in the playlist".into());
         }
         self.starts = self.starts.filter(|start| start.song != song);
         self.state.change_music(|music| music.without(song));
-        Ok(Did::Files)
+        self.new_songs = true;
+        Ok(())
     }
 
-    fn music(&self) -> Music {
+    fn music(&self) -> Playlist {
         self.state.shared().music().clone()
     }
 
@@ -318,7 +335,7 @@ impl MusicPlayer {
         self.live.set(MusicNow { runs, soon });
     }
 
-    pub(super) fn view(&self, now: ShowSeconds, held_by: Option<&SceneId>) -> MusicView {
+    pub(super) fn view(&self, now: ShowSeconds) -> MusicView {
         let transport = match &self.playing {
             Some(run) if run.fading_out() => MusicTransport::FadingOut { origin: run.origin },
             Some(run) => MusicTransport::Playing { origin: run.origin },
@@ -326,12 +343,13 @@ impl MusicPlayer {
             None => MusicTransport::Stopped,
         };
         let position = self.playing.as_ref().map_or_else(|| self.music().position(), |run| run.position(now));
-        MusicView { transport, position, next: self.next(), held_by: held_by.cloned() }
+        MusicView { transport, position, next: self.next(), held_by: self.held_by.clone() }
     }
-}
 
-fn held(by: Option<&SceneId>) -> String {
-    format!("the timeline {} is on air and plays its songs", by.map_or("", SceneId::as_str))
+    /// Why no music starts while a timeline holds it.
+    fn held(&self) -> String {
+        format!("the timeline {} is on air and plays its songs", self.held_by.as_ref().map_or("", SceneId::as_str))
+    }
 }
 
 #[cfg(test)]

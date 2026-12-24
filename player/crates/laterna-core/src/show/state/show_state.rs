@@ -9,7 +9,7 @@ use laterna_show_types::ids::{MeName, SceneId};
 use super::arrangement::Arrangement;
 use super::beat::BeatSettings;
 use super::lenient;
-use super::music::Music;
+use super::playlist::Playlist;
 use super::on_air::MeOnAir;
 use super::scene_controls::SceneControls;
 use super::scene_look::{Role, SceneLook};
@@ -51,7 +51,7 @@ pub struct ShowState {
     /// folders whose sound files the timelines and the music player may use
     pub(super) song_folders: SongFolders,
     /// the music player: its playlist, where it stands, how it plays
-    pub(super) music: Music,
+    pub(super) music: Playlist,
 }
 
 impl Default for ShowState {
@@ -67,7 +67,7 @@ impl Default for ShowState {
             sound: None,
             timeline_positions: BTreeMap::new(),
             song_folders: SongFolders::default(),
-            music: Music::default(),
+            music: Playlist::default(),
         }
     }
 }
@@ -204,11 +204,11 @@ impl ShowState {
     }
 
     /// The music player.
-    pub fn music(&self) -> &Music {
+    pub fn music(&self) -> &Playlist {
         &self.music
     }
 
-    pub fn with_music(self, music: Music) -> ShowState {
+    pub fn with_music(self, music: Playlist) -> ShowState {
         ShowState { music, ..self }
     }
 

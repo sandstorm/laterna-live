@@ -12,7 +12,7 @@ use laterna_show_types::time::ShowSeconds;
 use laterna_show_types::ids::SceneId;
 use laterna_show_timeline::PlayingTimelines;
 use laterna_core::api::song_view::{SongFacts, SongOwner};
-use laterna_core::show::state::{Music, SoundOutput, SoundOutputs, SoundRole};
+use laterna_core::show::state::{Playlist, SoundOutput, SoundOutputs, SoundRole};
 use laterna_show_timeline::Song;
 
 use crate::playing::music::MusicRun;
@@ -235,7 +235,7 @@ fn add(block: &mut [f32], sound: &[f32]) {
 }
 
 /// The show's next block on `open`: the playing timelines, the music player, the test sound, the delay test's clicks.
-fn pa_block(show: &SoundParts, timelines: &PlayingTimelines, outputs: &SoundOutputs, music: &Music, (test, clicks): (&mut Option<TestSound>, &Clicks), open: &mut Open, show_now: ShowSeconds) -> Vec<f32> {
+fn pa_block(show: &SoundParts, timelines: &PlayingTimelines, outputs: &SoundOutputs, music: &Playlist, (test, clicks): (&mut Option<TestSound>, &Clicks), open: &mut Open, show_now: ShowSeconds) -> Vec<f32> {
     // (what is for the show clock's `heard_at` is heard `delay` after it: so a click and its flash, planned for the same frame, meet
     // on the wall once the delay is right)
     let heard_at = show_now + open.speaker.ahead() - outputs.delay / 1000.0;
@@ -298,7 +298,7 @@ fn wanted<'a>(show: &SoundParts, timelines: impl Iterator<Item = (&'a SceneId, &
 }
 
 /// The music player's songs heard in the next block: one, or two that cross.
-fn wanted_music(show: &SoundParts, music: &Music, outputs: &SoundOutputs, open: &Open, heard_at: ShowSeconds) -> Vec<Wanted> {
+fn wanted_music(show: &SoundParts, music: &Playlist, outputs: &SoundOutputs, open: &Open, heard_at: ShowSeconds) -> Vec<Wanted> {
     let block = open.pa.block();
     let to: Vec<&SoundOutput> = music.outputs(outputs).into_iter().filter_map(|id| outputs.find(id)).collect();
     let wanted = |run: &MusicRun| {

@@ -459,7 +459,7 @@ The group `show` is new in the dependency test: below `core`, above `source`; ad
 
 - **5a.** (done 2026-12-24; what an ME that keeps its colours changes instead stays in the command loop: it depends on
   the active ME) `Controls::command(&SceneId, SceneCommand)`; its setters private; `Desk::values` goes.
-- **5b.** `Music::command` (today `MusicPlayer`), in the shape of `Timelines::command`.
+- **5b.** (done 2026-12-24; `LiveMusic` becomes `PlayingMusic` with 6a) `Music::command` (today `MusicPlayer`), in the shape of `Timelines::command`.
 - **5c.** `State`: what the command loop does through `change(` (14 calls) and the named setters becomes commands of
   the concept they belong to (arrangement, look, bank, selection, brightness, palette, sound outputs); `change` private.
 - **5d.** The measuring run gets a state that keeps nothing; `start_measuring` and `stop_measuring` go.

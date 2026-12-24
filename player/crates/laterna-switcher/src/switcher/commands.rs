@@ -13,7 +13,6 @@ use laterna_core::show::state::SongFolders;
 
 use crate::me::{Cmd, MeHandle};
 use super::desk::{record, Desk};
-use super::music::Did;
 use super::song_finder::SongSearch;
 
 impl Desk {
@@ -101,14 +100,16 @@ impl Desk {
         // (what a command before this one brought on air counts)
         self.lock_timelines();
         let now = self.clock.clock().seconds();
-        match self.music.command(command, now, self.timelines.songs_on_air()) {
-            Ok(Did::Start) => {
-                self.timelines.fade_out_songs(now);
-                self.publish_timelines();
-            }
-            Ok(Did::Files) => self.find_songs(),
-            Ok(Did::Nothing) => {}
-            Err(e) => log::warn!("music: {}", e),
+        self.music.set_held_by(self.timelines.songs_on_air().cloned());
+        if let Err(e) = self.music.command(command, now) {
+            log::warn!("music: {}", e);
+        }
+        if self.music.take_started() {
+            self.timelines.fade_out_songs(now);
+            self.publish_timelines();
+        }
+        if self.music.take_new_songs() {
+            self.find_songs();
         }
     }
 
@@ -157,7 +158,7 @@ impl Desk {
     fn find_songs(&self) {
         let folders = self.show.state.shared().song_folders().clone();
         let show = self.show.catalog.root().to_path_buf();
-        self.song_finder.find(SongSearch { show, folders, timelines: self.timelines.song_search(), music: self.music.playlist() });
+        self.song_finder.find(SongSearch { show, folders, timelines: self.timelines.song_search(), music: self.music.files() });
     }
 
     fn set_song_folders(&self, folders: SongFolders) {

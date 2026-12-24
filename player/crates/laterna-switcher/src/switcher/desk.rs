@@ -1,5 +1,5 @@
 //! The command loop's side (`Desk`): everything it carries out commands on, in parts (`MeSlot`, `ShowClock`,
-//! `Timelines`, `MusicPlayer`, `OperatorSettings`, `Watchdog`), and its rounds.
+//! `Timelines`, `Music`, `OperatorSettings`, `Watchdog`), and its rounds.
 
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
@@ -20,7 +20,7 @@ use crate::show::Show;
 use super::config::{Config, Ending, Ports};
 use super::me_slot::MeSlot;
 use super::measure::Next;
-use super::music::MusicPlayer;
+use super::music::Music;
 use super::song_finder::SongFinder;
 use super::operator::OperatorSettings;
 use super::routing::Routing;
@@ -55,7 +55,7 @@ pub(super) struct Desk {
     /// The show's timelines: what is in them, where they are, their locks.
     pub(super) timelines: Timelines,
     /// The show's one music player.
-    pub(super) music: MusicPlayer,
+    pub(super) music: Music,
     /// Looks for the timelines' and the music player's sound files.
     pub(super) song_finder: SongFinder,
     /// When it was last kept where they and the music are.
