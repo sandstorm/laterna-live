@@ -56,10 +56,10 @@ impl Me {
             let (source, dest) = self.program.loading.remove(k);
             if let Status::Failed(e) = status {
                 log::warn!("{}: {}: {}", self.name, source.name, e);
-                self.show.parts.sources.set_note(source.name.as_str(), Some(e));
+                self.show.parts.sources.set_note(&source.name, Some(e));
                 continue;
             }
-            self.show.parts.sources.set_note(source.name.as_str(), source.load_note());
+            self.show.parts.sources.set_note(&source.name, source.load_note());
             self.put(source, dest);
         }
     }

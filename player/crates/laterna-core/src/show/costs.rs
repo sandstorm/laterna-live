@@ -7,20 +7,22 @@ use std::time::{Duration, Instant};
 use laterna_algo_frametime::Cost;
 use parking_lot::Mutex;
 
+use crate::show::ids::SceneId;
+
 /// A scene measured this recently runs now.
 const RUNNING: Duration = Duration::from_millis(2500);
 
-/// The last cost of each scene, by id, and when it was measured.
+/// The last cost of each scene and when it was measured.
 #[derive(Default)]
-pub struct Costs(Mutex<HashMap<String, (Cost, Instant)>>);
+pub struct Costs(Mutex<HashMap<SceneId, (Cost, Instant)>>);
 
 impl Costs {
-    pub fn set(&self, id: &str, cost: Cost) {
-        self.0.lock().insert(id.to_string(), (cost, Instant::now()));
+    pub fn set(&self, scene: &SceneId, cost: Cost) {
+        self.0.lock().insert(scene.clone(), (cost, Instant::now()));
     }
 
     /// The scene's cost when it last ran, and whether it runs now.
-    pub fn get(&self, id: &str) -> Option<(Cost, bool)> {
-        self.0.lock().get(id).map(|(cost, measured)| (*cost, measured.elapsed() < RUNNING))
+    pub fn get(&self, scene: &SceneId) -> Option<(Cost, bool)> {
+        self.0.lock().get(scene).map(|(cost, measured)| (*cost, measured.elapsed() < RUNNING))
     }
 }

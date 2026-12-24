@@ -1,5 +1,6 @@
 //! The controls' tests: values reach running and new copies and are kept; presets, reset, randomize.
 
+use laterna_core::show::ids::PresetSlot;
 use laterna_core::show::timeline::TrackTarget;
 use laterna_core::api::command::BeatCommand;
 use laterna_core::show::state::{Animation, SoundSettings};
@@ -45,11 +46,11 @@ fn controls_values_presets() {
     assert_eq!(red(&b), 255, "a new copy starts with it");
     drop((a, b));
 
-    controls.store_preset(&"video/02-glow".into(), 3);
+    controls.store_preset(&"video/02-glow".into(), PresetSlot(3));
     assert_eq!(show.state.presets(&"video/02-glow".into()), std::array::from_fn(|k| k == 2));
     controls.reset(&"video/02-glow".into());
     assert!(show.state.values(&"video/02-glow".into()).is_empty());
-    controls.recall_preset(&"video/02-glow".into(), 3);
+    controls.recall_preset(&"video/02-glow".into(), PresetSlot(3));
     assert_eq!(show.state.values(&"video/02-glow".into())["level"], ParamValue::Float(1.0));
     assert_eq!(show.state.values(&"video/02-glow".into())["on"], ParamValue::Bool(true), "a preset holds every value");
 
@@ -63,10 +64,10 @@ fn controls_values_presets() {
     assert!((127..=128).contains(&red(&c)), "silence: where it starts");
     assert_eq!(controls.animation_values(&"video/02-glow".into(), None)["level"], ParamValue::Float(0.5));
     drop(c);
-    controls.store_preset(&"video/02-glow".into(), 4);
-    controls.recall_preset(&"video/02-glow".into(), 3);
+    controls.store_preset(&"video/02-glow".into(), PresetSlot(4));
+    controls.recall_preset(&"video/02-glow".into(), PresetSlot(3));
     assert!(show.state.animations(&"video/02-glow".into()).is_empty(), "stored before it was animated");
-    controls.recall_preset(&"video/02-glow".into(), 4);
+    controls.recall_preset(&"video/02-glow".into(), PresetSlot(4));
     assert_eq!(show.state.animations(&"video/02-glow".into())["level"], up);
     controls.beat(BeatCommand::Sound(SoundSettings { attack: Some(0.5), ..Default::default() }));
     show.state.set_arrangement(laterna_core::show::state::Arrangement::parse(&json!({"order": [], "buttons": {}})).unwrap());

@@ -31,8 +31,8 @@ pub struct SourceRegistry {
     shared: Mutex<HashMap<SourceKey, Weak<SourceThread>>>,
     /// every source made (shared or held), by scene: control values reach them all
     all: Mutex<Vec<(SceneId, Weak<SourceThread>)>>,
-    /// per id: the last load error or unsupported ops
-    notes: Mutex<HashMap<String, String>>,
+    /// per scene: the last load error or unsupported ops
+    notes: Mutex<HashMap<SceneId, String>>,
     prime: OnceLock<Prime>,
     /// what a timeline's tracks take of the show
     tracks: OnceLock<TrackParts>,
@@ -132,14 +132,14 @@ impl SourceRegistry {
         all.iter().filter(|(id, _)| id == scene).filter_map(|(_, source)| source.upgrade()).collect()
     }
 
-    pub fn note(&self, id: &str) -> Option<String> {
-        self.notes.lock().get(id).cloned()
+    pub fn note(&self, scene: &SceneId) -> Option<String> {
+        self.notes.lock().get(scene).cloned()
     }
-    pub fn set_note(&self, id: &str, note: Option<String>) {
+    pub fn set_note(&self, scene: &SceneId, note: Option<String>) {
         let mut notes = self.notes.lock();
         match note {
-            Some(note) => notes.insert(id.to_string(), note),
-            None => notes.remove(id),
+            Some(note) => notes.insert(scene.clone(), note),
+            None => notes.remove(scene),
         };
     }
 

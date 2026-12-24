@@ -83,19 +83,19 @@ impl Controls {
     }
 
     /// Stores the current values, and what they follow, in slot `slot` (1..=14).
-    pub fn store_preset(&self, scene: &SceneId, slot: usize) {
-        if !(1..=PRESETS).contains(&slot) {
+    pub fn store_preset(&self, scene: &SceneId, slot: PresetSlot) {
+        if !(1..=PRESETS).contains(&slot.number()) {
             return;
         }
         let values = self.state.values(scene);
         let value_of = |param: &Param| values.get(&param.name).cloned().unwrap_or_else(|| param.default.clone());
         let stored: Values = self.param_defs(scene).iter().filter(|p| p.kind != ParamKind::Event).map(|p| (p.name.clone(), value_of(p))).collect();
-        self.state.change(|state| state.clone().with_controls(scene, |controls| controls.with_preset(PresetSlot(slot as u8), stored)));
+        self.state.change(|state| state.clone().with_controls(scene, |controls| controls.with_preset(slot, stored)));
     }
 
     /// Recalls slot `slot` (an empty slot does nothing).
-    pub fn recall_preset(&self, scene: &SceneId, slot: usize) {
-        if let Some(preset) = self.state.read(|state| state.controls(scene).preset(PresetSlot(slot as u8)).cloned()) {
+    pub fn recall_preset(&self, scene: &SceneId, slot: PresetSlot) {
+        if let Some(preset) = self.state.read(|state| state.controls(scene).preset(slot).cloned()) {
             self.set_harmony(scene, preset.harmony);
             self.set_animations(scene, preset.animations);
             self.set_all(scene, preset.values);

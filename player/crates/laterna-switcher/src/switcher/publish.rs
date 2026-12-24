@@ -67,8 +67,8 @@ impl Desk {
                 animation_values: show.controls.animation_values(&scene.id, palette(scene).as_deref()),
                 hues: show.controls.hues(&scene.id, palette(scene).as_deref()),
                 auto_restart: per_frame.auto_restart(scene, &groups),
-                note: show.sources.note(scene.id.as_str()),
-                cost: show.costs.get(scene.id.as_str()),
+                note: show.sources.note(&scene.id),
+                cost: show.costs.get(&scene.id),
             }
         };
         scenes.iter().map(info).collect()

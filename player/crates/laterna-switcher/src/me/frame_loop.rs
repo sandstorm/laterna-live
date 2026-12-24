@@ -209,7 +209,7 @@ impl Me {
         self.pacing.new_second();
         for source in self.sources() {
             if let Some(cost) = source.cost() {
-                self.show.parts.costs.set(source.name.as_str(), cost);
+                self.show.parts.costs.set(&source.name, cost);
             }
         }
     }

@@ -18,7 +18,7 @@ impl Me {
     pub(super) fn warnings(&mut self) -> Vec<String> {
         let (crashed, stuck) = self.troubled_scenes();
         for (scene, error) in crashed.iter().filter(|(scene, _)| !self.health.noted.contains(scene)) {
-            self.show.parts.sources.set_note(scene.as_str(), Some(error.clone()));
+            self.show.parts.sources.set_note(scene, Some(error.clone()));
         }
         self.health.noted = crashed.iter().map(|(scene, _)| scene.clone()).collect();
         for scene in stuck.iter().filter(|scene| !self.health.stuck.contains(scene)) {
