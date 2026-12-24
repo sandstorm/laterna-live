@@ -13,7 +13,7 @@
 //! all the time), tap tempo, CUT, AUTO (then Shift). Bottom, over the faders: that fader's value is fixed (dark), follows the beat (red) or the
 //! sound (blinks; the bass, unless set otherwise), one after the other. No FTB here: a stray press must not black out the show.
 //! Faders 1..8: the SEL patch's first eight sliders (numbers with a range, and colours: their hue), while Shift is
-//! held its sliders 9 to 16; the ninth: the transition bar (T-bar), with Shift the ME's brightness. A fader takes over only once it reaches the current value (pickup); `SurfaceView` carries
+//! held its sliders 9 to 16; the ninth: the transition bar (T-bar), with Shift the ME's brightness. A fader takes over only once it reaches the current value (pickup); `ControllerView` carries
 //! both. Everything lit at full brightness; a pad with nothing on shows grey, the states colour.
 
 use std::time::Duration;

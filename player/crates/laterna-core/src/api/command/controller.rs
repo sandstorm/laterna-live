@@ -1,12 +1,12 @@
-//! What a hardware control surface shows of itself, for the pages.
+//! What a hardware controller shows of itself, for the pages.
 
 use crate::show::config::MeName;
 use crate::show::ids::{BankId, SceneId};
 
-/// What a hardware control surface (the APC) shows: its device, the ME and bank it is on, the SEL scene, its faders.
+/// What a hardware controller (the APC) shows: its device, the ME and bank it is on, the SEL scene, its faders.
 #[derive(Clone, PartialEq, Debug, Default, serde::Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
-pub struct SurfaceView {
+pub struct ControllerView {
     /// the connected device's port (None: none is connected)
     pub device: Option<String>,
     pub me: MeName,

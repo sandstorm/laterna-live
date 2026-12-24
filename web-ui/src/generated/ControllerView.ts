@@ -5,9 +5,9 @@ import type { MeName } from "./MeName.ts";
 import type { SceneId } from "./SceneId.ts";
 
 /**
- * What a hardware control surface (the APC) shows: its device, the ME and bank it is on, the SEL scene, its faders.
+ * What a hardware controller (the APC) shows: its device, the ME and bank it is on, the SEL scene, its faders.
  */
-export type SurfaceView = { 
+export type ControllerView = { 
 /**
  * the connected device's port (None: none is connected)
  */

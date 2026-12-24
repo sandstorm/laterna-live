@@ -3,7 +3,7 @@
 
 use std::time::Instant;
 
-use laterna_core::api::command::{Command, SurfaceView, SceneCommand};
+use laterna_core::api::command::{Command, ControllerView, SceneCommand};
 use laterna_core::show::ids::{BankId, PresetSlot, SceneId};
 use laterna_core::api::snapshot::Snapshot;
 
@@ -36,10 +36,10 @@ impl ApcMemory {
     }
 
     /// Where the controller is (the active ME, its bank, the SEL scene, the faders); `None` without an ME.
-    pub fn surface(&self, s: &Snapshot, device: &str) -> Option<SurfaceView> {
+    pub fn controller(&self, s: &Snapshot, device: &str) -> Option<ControllerView> {
         let v = ApcView::of(s, self.half)?;
         let faders = self.faders.view(self.half, &v.targets());
-        Some(SurfaceView { device: Some(device.to_string()), me: v.me_name().clone(), bank: BankId(v.bank as u8), first_column: self.half.first_column() as u8, selected: v.selected(), faders })
+        Some(ControllerView { device: Some(device.to_string()), me: v.me_name().clone(), bank: BankId(v.bank as u8), first_column: self.half.first_column() as u8, selected: v.selected(), faders })
     }
 }
 

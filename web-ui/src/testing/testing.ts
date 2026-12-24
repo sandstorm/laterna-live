@@ -9,7 +9,7 @@ export function testState(): UiState {
       editor: false, setupOffAir: false, mode: "setup", editorReload: "preview", windowMode: "windows",
     },
     controls: {},
-    live: { mes: [testMe("STAGE")], beat: {}, surface: { device: null, me: "STAGE", bank: 0, firstColumn: 0, selected: null, faders: [] }, renderJob: null, scenes: {} },
+    live: { mes: [testMe("STAGE")], beat: {}, controller: { device: null, me: "STAGE", bank: 0, firstColumn: 0, selected: null, faders: [] }, renderJob: null, scenes: {} },
     timelines: [],
     sound: {
       settings: { outputs: [{ id: 1, name: "Left", device: "", channel: 1, level: 0, role: "pa" }, { id: 2, name: "Right", device: "", channel: 2, level: 0, role: "pa" }], delay: 0 },

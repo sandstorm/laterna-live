@@ -8,7 +8,7 @@ export const apc: Extension = {
   activate({ show, window, subscriptions }) {
     const line = html`<div class="apc" hidden></div>`;
     const draw = () => {
-      const { device, me, bank, firstColumn } = show.state.live.surface;
+      const { device, me, bank, firstColumn } = show.state.live.controller;
       line.hidden = !device;
       line.textContent = `APC · ${me} · bank ${bank + 1}${firstColumn ? ` · ${firstColumn + 1} to ${firstColumn + 8}` : ""}`;
     };

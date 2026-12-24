@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 
 use laterna_core::show::ids::ControlName;
-use laterna_core::api::command::SurfaceView;
+use laterna_core::api::command::ControllerView;
 use laterna_core::show::ids::{MeId, SceneId};
 use laterna_core::api::speed_editor::SpeedEditorView;
 use laterna_core::api::render_job::RenderJobView;
@@ -85,7 +85,7 @@ pub struct ControlsPart(pub BTreeMap<SceneId, SceneControls>);
 pub struct LivePart {
     pub mes: Vec<Me>,
     pub beat: BeatPage,
-    pub surface: SurfaceView,
+    pub controller: ControllerView,
     /// the Speed Editor: what it reports, the page that edits with it, its lights
     pub speed_editor: SpeedEditorView,
     /// the render started from Setup ("Show"), as it last said (null: there was none)
@@ -203,7 +203,7 @@ fn live(snapshot: &Snapshot) -> LivePart {
     LivePart {
         mes: snapshot.mes.iter().map(|me| Me::of(me, snapshot)).collect(),
         beat: snapshot.beat.page.clone(),
-        surface: snapshot.surface.clone(),
+        controller: snapshot.controller.clone(),
         speed_editor: snapshot.speed_editor.clone(),
         render_job: snapshot.render_job.as_deref().cloned(),
         scenes: scenes.collect(),

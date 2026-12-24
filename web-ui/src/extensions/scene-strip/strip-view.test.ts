@@ -43,7 +43,7 @@ test("the APC's faders are marked only while it plays this scene", () => {
   const { view, show } = testStrip({ params: [speed] });
   const faders = [{ label: "speed", value: 0.5, hardware: 0.2, pickedUp: false }];
   const numberWith = (selected: string, firstColumn = 0) => {
-    show.receive({ live: { ...show.state.live, surface: { device: "APC", me: "STAGE", bank: 0, firstColumn, selected, faders } } });
+    show.receive({ live: { ...show.state.live, controller: { device: "APC", me: "STAGE", bank: 0, firstColumn, selected, faders } } });
     view.draw();
     return view.element.querySelector(".fader-number")!.textContent;
   };

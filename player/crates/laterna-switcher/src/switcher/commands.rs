@@ -218,12 +218,12 @@ impl Desk {
         }
     }
 
-    /// What the show's own parts send: the windows' reports, a hardware surface, the editor.
+    /// What the show's own parts send: the windows' reports, a hardware controller, the editor.
     pub(super) fn internal_command(&mut self, command: InternalCommand) {
         match command {
             InternalCommand::WindowClosed(window) => self.window_closed(window),
             InternalCommand::Displays(displays) => self.operator.displays = displays,
-            InternalCommand::Surface(surface) => self.operator.surface = surface,
+            InternalCommand::Controller(controller) => self.operator.controller = controller,
             InternalCommand::SpeedEditor(input) => self.operator.speed_editor_input = input,
             InternalCommand::RenderJob(job) => self.operator.render_job = job.map(std::sync::Arc::new),
             InternalCommand::SongAdded => self.find_songs(),

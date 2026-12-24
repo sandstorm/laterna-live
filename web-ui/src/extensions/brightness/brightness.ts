@@ -61,8 +61,8 @@ export const brightness: Extension = {
     }
     function draw(): void {
       const me = show.activeMe;
-      const { surface } = show.state.live;
-      const apc = surface.device ? (surface.faders[APC_FADER - 1] ?? null) : null;
+      const { controller } = show.state.live;
+      const apc = controller.device ? (controller.faders[APC_FADER - 1] ?? null) : null;
       followApc(apc);
       for (const button of jobs.children) button.classList.toggle("master-fader__job--on", button.classList.contains(`master-fader__job--${job}`));
       element.title = job === "bar" ? "" : "dims everything this ME sends out (not the multiview)";

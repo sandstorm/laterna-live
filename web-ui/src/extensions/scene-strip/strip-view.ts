@@ -1,4 +1,4 @@
-import type { Param, Scene, SurfaceView } from "../../generated/index.ts";
+import type { ControllerView, Param, Scene } from "../../generated/index.ts";
 import { sortedJson } from "../../core/json/json.ts";
 import { hasFader, INTENSITY } from "../../core/params/params.ts";
 import { selectedScene } from "../../core/scenes/scenes.ts";
@@ -52,7 +52,7 @@ export class StripView {
       this.#build(scene);
     }
     for (const shown of [...this.#shown, ...this.#additions]) shown.sync();
-    this.#markFaders(scene, this.#show.state.live.surface);
+    this.#markFaders(scene, this.#show.state.live.controller);
     return isNew;
   }
 
@@ -105,13 +105,13 @@ export class StripView {
 
   /** Eight of the scene's faders are the APC's, while that plays this scene: the first, or the next while its Shift is
    *  held. */
-  #markFaders(scene: Scene, surface: SurfaceView): void {
-    const plays = !!surface.device && surface.selected === scene.id;
+  #markFaders(scene: Scene, controller: ControllerView): void {
+    const plays = !!controller.device && controller.selected === scene.id;
     const faders = this.#shown.flatMap(({ fader }) => fader ?? []);
     faders.forEach((fader, k) => {
-      const onApc = k - surface.firstColumn;
+      const onApc = k - controller.firstColumn;
       const isOnApc = plays && onApc >= 0 && onApc < APC_FADERS;
-      fader.mark((isOnApc && surface.faders[onApc]) || null, onApc + 1);
+      fader.mark((isOnApc && controller.faders[onApc]) || null, onApc + 1);
     });
   }
 }

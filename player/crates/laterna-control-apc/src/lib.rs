@@ -13,7 +13,7 @@ use std::sync::Arc;
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use laterna_core::api::command::{InternalCommand, SurfaceView};
+use laterna_core::api::command::{InternalCommand, ControllerView};
 use laterna_core::api::handle::SwitcherHandle;
 
 use device::{Device, Finder};
@@ -89,7 +89,7 @@ fn scan(is_present: bool, apc: &mut Apc, show: &SwitcherHandle, shown: &mut Show
         (Some((device, _)), false) => {
             log::info!("controller gone: {}", device.name());
             *apc = None;
-            shown.publish(show, SurfaceView::default());
+            shown.publish(show, ControllerView::default());
         }
         _ => {}
     }
@@ -106,7 +106,7 @@ fn step(device: &mut Device, memory: &mut ApcMemory, show: &SwitcherHandle, show
     for command in memory.tick(&snapshot, now) {
         show.send(command);
     }
-    if let Some(view) = memory.surface(&snapshot, device.name()) {
+    if let Some(view) = memory.controller(&snapshot, device.name()) {
         shown.publish(show, view);
     }
     device.show(&memory.leds(&snapshot, now));
@@ -114,14 +114,14 @@ fn step(device: &mut Device, memory: &mut ApcMemory, show: &SwitcherHandle, show
 
 /// The controller's view as last sent to the show.
 #[derive(Default)]
-struct Shown(SurfaceView);
+struct Shown(ControllerView);
 
 impl Shown {
-    /// Sends `c` (`InternalCommand::Surface`) when it differs from what was sent.
-    fn publish(&mut self, show: &SwitcherHandle, c: SurfaceView) {
+    /// Sends `c` (`InternalCommand::Controller`) when it differs from what was sent.
+    fn publish(&mut self, show: &SwitcherHandle, c: ControllerView) {
         if c != self.0 {
             self.0 = c.clone();
-            show.send(InternalCommand::Surface(c));
+            show.send(InternalCommand::Controller(c));
         }
     }
 }
@@ -136,11 +136,11 @@ mod tests {
     fn the_page_sees_the_controller_once() {
         let (show, inbox) = pair();
         let mut shown = Shown::default();
-        let c = SurfaceView { device: Some("APC mini mk2 Control".into()), me: "LED".into(), ..Default::default() };
+        let c = ControllerView { device: Some("APC mini mk2 Control".into()), me: "LED".into(), ..Default::default() };
         shown.publish(&show, c.clone());
         shown.publish(&show, c.clone());
-        assert_eq!(inbox.commands().collect::<Vec<_>>(), [InternalCommand::Surface(c).into()]);
-        shown.publish(&show, SurfaceView::default());
-        assert_eq!(inbox.commands().collect::<Vec<_>>(), [InternalCommand::Surface(SurfaceView::default()).into()]);
+        assert_eq!(inbox.commands().collect::<Vec<_>>(), [InternalCommand::Controller(c).into()]);
+        shown.publish(&show, ControllerView::default());
+        assert_eq!(inbox.commands().collect::<Vec<_>>(), [InternalCommand::Controller(ControllerView::default()).into()]);
     }
 }

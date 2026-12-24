@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 use laterna_algo_frametime::{Cost, FrameRate, STAGES, TimeWindowStats, Times};
 use laterna_core::show::show_seconds::ShowSeconds;
 use laterna_core::show::ids::SceneId;
-use laterna_core::api::command::{FaderView, SurfaceView};
+use laterna_core::api::command::{FaderView, ControllerView};
 use laterna_core::show::ids::{BankId, MeId, PresetSlot};
 use laterna_core::api::me_view::{DisplayFit, DskView, FadeToBlack, Fit, MeView, OnPreview, OnProgram, RetryIn};
 use laterna_core::api::snapshot::{BeatPage, MeSnapshot, MultiviewView, OutputsView, Param, ParamKind, ParamValue, SceneInfo, Snapshot, SoundInput};
@@ -129,7 +129,7 @@ fn busy_show() -> Snapshot {
             show_mes: Some(serde_json::from_value(json!({"frameRate": 50, "mes": [{"name": "LED", "dsks": 2, "frameRate": null}, {"name": "STAGE", "dsks": null, "frameRate": "60000/1001"}]})).unwrap()),
             setup: Some(setup),
         },
-        surface: SurfaceView { device: Some("APC".into()), me: "LED".into(), bank: BankId(1), first_column: 0, selected: Some("led/a b".into()), faders: vec![FaderView { label: "speed".into(), value: 0.5, hardware: Some(0.25), picked_up: false }] },
+        controller: ControllerView { device: Some("APC".into()), me: "LED".into(), bank: BankId(1), first_column: 0, selected: Some("led/a b".into()), faders: vec![FaderView { label: "speed".into(), value: 0.5, hardware: Some(0.25), picked_up: false }] },
         ..Default::default()
     }
 }
@@ -148,7 +148,7 @@ fn state_lists_mes_and_tally() {
     assert_eq!(v["show"]["scenes"][1]["autoRestart"], true);
     assert_eq!(v["controls"]["led/a b"]["presets"]["3"]["values"]["speed"], 1.0);
     assert_eq!(v["live"]["mes"][0]["size"], json!([768, 256]));
-    assert_eq!(v["live"]["surface"]["bank"], 1, "counted from 0, as every bank");
+    assert_eq!(v["live"]["controller"]["bank"], 1, "counted from 0, as every bank");
     assert_eq!(serde_json::to_value(state(&Snapshot::default(), &x)).unwrap()["show"]["scenes"], json!([]));
     let t = timing(&TimeWindowStats { fps: 50.0, mean: Times([ms(1); STAGES]), ..Default::default() }, FrameRate::per_second(50));
     assert_eq!((t.period_ms, t.work, t.stages[0].name.as_str()), (20.0, 6.0, "clock"), "waiting (clock, display, pace) left out");

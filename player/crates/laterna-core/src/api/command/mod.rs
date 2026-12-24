@@ -3,16 +3,16 @@
 //! `InternalCommand`. A scene is always named by its id (`SceneId`), never by its place in the catalog, which a
 //! rescan changes. What only a window shell does (quit, capture the multiview, a keyboard cursor) is not a command.
 //!
-//! One file per target: `me` (an ME and its DSKs), `scene`, `output`, `timeline`, `music`, `show`, `beat`; `surface`: what a
-//! hardware surface shows of itself. All of them are named from here: `command::MeCommand`.
+//! One file per target: `me` (an ME and its DSKs), `scene`, `output`, `timeline`, `music`, `show`, `beat`; `controller`: what a
+//! hardware one shows of itself. All of them are named from here: `command::MeCommand`.
 
 mod beat;
+mod controller;
 mod me;
 mod music;
 mod output;
 mod scene;
 mod show;
-mod surface;
 mod timeline;
 
 use std::path::PathBuf;
@@ -24,12 +24,12 @@ use crate::show::ids::{MeId, SceneId};
 use crate::show::output_window::WindowId;
 
 pub use beat::{BeatCommand, TempoScale};
+pub use controller::{ControllerView, FaderView};
 pub use me::{DskCommand, MeCommand};
 pub use music::MusicCommand;
 pub use output::{CHANGED_ELSEWHERE, DELAY_TEST_FLASHES, IdentifyRequest, OutputCommand, RouteAnswer, RouteRequest, RoutingRevision, WizardRequest};
 pub use scene::SceneCommand;
 pub use show::ShowCommand;
-pub use surface::{FaderView, SurfaceView};
 pub use timeline::{EDITED_FOR, EditedView, TimelineCommand};
 
 /// What a control surface asks of the show. Its JSON names the target first, then what to do (`"do"`) and its
@@ -47,7 +47,7 @@ pub enum Command {
     Show(ShowCommand),
 }
 
-/// What only the show's own parts send: the windows' reports, what a hardware surface shows, a scene saved or
+/// What only the show's own parts send: the windows' reports, what a hardware controller shows, a scene saved or
 /// edited in the editor. There is no JSON for it: a page cannot send one.
 #[derive(PartialEq, Debug)]
 pub enum InternalCommand {
@@ -55,8 +55,8 @@ pub enum InternalCommand {
     WindowClosed(WindowId),
     /// the displays connected now, in the order `DisplayId` counts them
     Displays(Vec<String>),
-    /// what a hardware control surface shows (the multiview shows it too)
-    Surface(SurfaceView),
+    /// what a hardware controller shows (the multiview shows it too)
+    Controller(ControllerView),
     /// a sound file came into a timeline's folder or the music player's
     SongAdded,
     /// the timelines and the music player may use the sound files in this folder (a whole path that was looked at)

@@ -95,7 +95,7 @@ impl Multiview {
             finish(ctx, full.target.fbo);
             return;
         }
-        let faders = Some(&snapshot.surface).filter(|c| c.device.is_some()).map_or(vec![], |c| c.faders.clone());
+        let faders = Some(&snapshot.controller).filter(|c| c.device.is_some()).map_or(vec![], |c| c.faders.clone());
         let (width, height) = self.size;
         let fbo = self.target.fbo;
         let s = self.scale;

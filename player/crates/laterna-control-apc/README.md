@@ -34,7 +34,7 @@ assert_eq!(device::encode(&Led::Pad { row: 7, col: 0, light: Light::On(Colour::R
                 (parse)                (+ pickup.rs: the faders)            (CUT, cue, a value, …)
   every 15 ms:
   SwitcherHandle::snapshot() ──► ApcMemory::tick        ──► Command (a preset pad held 0.6 s: store)
-                     ├─► ApcMemory::surface     ──► SurfaceView ──► Command::Show (when it changed)
+                     ├─► ApcMemory::controller  ──► ControllerView ──► Command::Show (when it changed)
                      └─► ApcMemory::leds        ──► Led ──► device.rs: Device::show (encode, changes only) ──► MIDI out
 ```
 
@@ -46,7 +46,7 @@ Columns are the scenes of the bank the active ME shows: 1 to 8, and 9 to 16 whil
 sliders. `src/layout/grid.rs` documents every pad and button.
 
 A fader takes over only once it reaches the value it moves (pickup), so a fader left somewhere else never makes a
-value jump. Until then `SurfaceView` says where it is.
+value jump. Until then `ControllerView` says where it is.
 
 ## Input
 
@@ -69,13 +69,13 @@ for c in inbox.commands() {
         Inbound::Command(Command::Me(me, c)) => {}     // the active ME: Cut, Auto, Cue, Program, Dsk { k, Arm | Auto }, Brightness (0..1)
         Inbound::Command(Command::Scene(id, c)) => {} // the SEL scene: SetValue, Hue, CycleAnimation, StorePreset (1..), RecallPreset, Randomize, Reset
         Inbound::Command(Command::Show(c)) => {}       // Select, ActiveMe, Bank, Beat(Tap)
-        Inbound::Internal(InternalCommand::Surface(v)) => {} // when it changed: v.faders[k] label, value 0..1, hardware (where the fader is), picked_up
+        Inbound::Internal(InternalCommand::Controller(v)) => {} // when it changed: v.faders[k] label, value 0..1, hardware (where the fader is), picked_up
         _ => {}
     }
 }
 ```
 
-Once the device is gone, `SurfaceView::default()`.
+Once the device is gone, `ControllerView::default()`.
 
 On the device's LEDs: tally (PGM red, PVW green; a key red on air, green when it comes with the next take, blinking red when
 it goes with it), SEL blue, presets that hold something blue, the bank shown white, TAP on the beat.

@@ -2351,7 +2351,7 @@ var apc = {
   activate({ show: show2, window: window3, subscriptions }) {
     const line = html2`<div class="apc" hidden></div>`;
     const draw = () => {
-      const { device, me, bank, firstColumn } = show2.state.live.surface;
+      const { device, me, bank, firstColumn } = show2.state.live.controller;
       line.hidden = !device;
       line.textContent = `APC · ${me} · bank ${bank + 1}${firstColumn ? ` · ${firstColumn + 1} to ${firstColumn + 8}` : ""}`;
     };
@@ -3695,8 +3695,8 @@ var brightness = {
     }
     function draw() {
       const me = show2.activeMe;
-      const { surface } = show2.state.live;
-      const apc2 = surface.device ? surface.faders[APC_FADER - 1] ?? null : null;
+      const { controller } = show2.state.live;
+      const apc2 = controller.device ? controller.faders[APC_FADER - 1] ?? null : null;
       followApc(apc2);
       for (const button3 of jobs.children) button3.classList.toggle("master-fader__job--on", button3.classList.contains(`master-fader__job--${job}`));
       element.title = job === "bar" ? "" : "dims everything this ME sends out (not the multiview)";
@@ -9281,7 +9281,7 @@ var StripView = class {
       this.#build(scene);
     }
     for (const shown3 of [...this.#shown, ...this.#additions]) shown3.sync();
-    this.#markFaders(scene, this.#show.state.live.surface);
+    this.#markFaders(scene, this.#show.state.live.controller);
     return isNew;
   }
   /** Makes the controls again with the next `draw`: there are more kinds of them, or extras. */
@@ -9327,13 +9327,13 @@ var StripView = class {
   }
   /** Eight of the scene's faders are the APC's, while that plays this scene: the first, or the next while its Shift is
    *  held. */
-  #markFaders(scene, surface) {
-    const plays = !!surface.device && surface.selected === scene.id;
+  #markFaders(scene, controller) {
+    const plays = !!controller.device && controller.selected === scene.id;
     const faders = this.#shown.flatMap(({ fader: fader2 }) => fader2 ?? []);
     faders.forEach((fader2, k) => {
-      const onApc = k - surface.firstColumn;
+      const onApc = k - controller.firstColumn;
       const isOnApc = plays && onApc >= 0 && onApc < APC_FADERS;
-      fader2.mark(isOnApc && surface.faders[onApc] || null, onApc + 1);
+      fader2.mark(isOnApc && controller.faders[onApc] || null, onApc + 1);
     });
   }
 };

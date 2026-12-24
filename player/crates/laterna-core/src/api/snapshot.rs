@@ -13,7 +13,7 @@ pub use laterna_source::{Param, ParamKind, ParamValue};
 
 use crate::show::ids::ControlName;
 use crate::api::answer::Answers;
-use crate::api::command::{RoutingRevision, SurfaceView};
+use crate::api::command::{RoutingRevision, ControllerView};
 use crate::show::ids::{BankId, MeId, SceneId};
 use crate::api::me_view::{MeView, RetryIn};
 use crate::api::music_view::MusicView;
@@ -64,7 +64,7 @@ pub struct Snapshot {
     /// there are windows, or not (--headless)
     pub window_mode: WindowMode,
     pub outputs: OutputsView,
-    pub surface: SurfaceView,
+    pub controller: ControllerView,
     /// the Speed Editor: what it reports, the page that edits with it, its lights
     pub speed_editor: crate::api::speed_editor::SpeedEditorView,
     /// the render started from Setup, as it last said (None: there was none)
