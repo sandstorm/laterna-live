@@ -6,11 +6,7 @@ use std::collections::BTreeSet;
 
 use serde::{Deserialize, Serialize};
 
-/// An output's number, its own within the show: songs name it, so that it can be renamed.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Debug, Serialize, Deserialize)]
-#[serde(transparent)]
-#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
-pub struct SoundOutputId(pub u32);
+use laterna_show_types::sound::{ChannelOutputs, SoundOutputId};
 
 /// What an output is for.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
@@ -54,9 +50,6 @@ pub struct SoundOutputs {
     #[serde(default)]
     pub delay: f64,
 }
-
-/// Per channel of a file, the outputs it is heard on.
-pub type ChannelOutputs = Vec<Vec<SoundOutputId>>;
 
 /// dB
 const LEVEL: std::ops::RangeInclusive<f64> = -60.0..=12.0;

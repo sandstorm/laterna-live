@@ -1,7 +1,7 @@
 //! The scenes' control values (`ParamValue`) and what moves them (`Animation`), by control name. Whether a value fits
 //! its control is checked where the controls are known (`ParamValue::fits`).
 
-use crate::show::ids::ControlName;
+use crate::ids::ControlName;
 use std::collections::BTreeMap;
 
 use laterna_source::ParamValue;

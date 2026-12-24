@@ -5,7 +5,9 @@ use std::collections::BTreeSet;
 
 use serde::{Deserialize, Serialize};
 
-use super::sound_outputs::{SoundOutputId, SoundOutputs, SoundRole};
+use laterna_show_types::sound::SoundOutputId;
+
+use super::sound_outputs::{SoundOutputs, SoundRole};
 
 /// The show's folder with the sound files that were brought in for the music player.
 pub const MUSIC_FOLDER: &str = "music";

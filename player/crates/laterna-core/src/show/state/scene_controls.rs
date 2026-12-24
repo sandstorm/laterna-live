@@ -9,8 +9,7 @@ use laterna_source::ParamValue;
 
 use crate::show::ids::{ControlName, PresetSlot};
 use crate::show::color_wheel::Harmony;
-use super::animation::Animation;
-use super::values::{Animations, Values, PRESETS};
+use laterna_show_types::controls::{Animation, Animations, Preset, Values, PRESETS};
 
 /// One scene's controls as set. Its JSON: `{"values": {name: value}, "harmony": "triad", "animations": {name: animation},
 /// "lastAnimations": {name: {mode: animation}}, "presets": {"1".."14": {"values": {…}, "animations": {…}}}}`, empty
@@ -43,21 +42,6 @@ pub struct SceneControls {
     #[serde(skip_serializing_if = "BTreeSet::is_empty")]
     #[cfg_attr(feature = "ts", ts(as = "Option<Vec<ControlName>>", optional))]
     pub(super) pinned: BTreeSet<ControlName>,
-}
-
-/// A preset: every value, and what moved them, when it was stored.
-#[derive(Clone, Default, PartialEq, Debug, Serialize, Deserialize)]
-#[serde(default)]
-#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
-pub struct Preset {
-    pub values: Values,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(feature = "ts", ts(optional))]
-    pub harmony: Option<Harmony>,
-    /// empty: nothing moved
-    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
-    #[cfg_attr(feature = "ts", ts(as = "Option<Animations>", optional))]
-    pub animations: Animations,
 }
 
 impl SceneControls {

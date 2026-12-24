@@ -4,7 +4,6 @@
 //! where each timeline was, the linked `SongFolders`, the `Music` player. A `Store` keeps it;
 //! while the show runs a `State` owns it and hands the MEs what they read in every frame as a `PerFrame`.
 
-mod animation;
 mod arrangement;
 mod beat;
 mod buttons;
@@ -18,9 +17,9 @@ mod scene_look;
 mod show_state;
 mod song_folders;
 mod sound_outputs;
-mod values;
 
-pub use animation::{Animation, AnimationJson, Band, Curve, Each, EachJson, End, Ends, Signal, PICKED_CURVES};
+pub use laterna_show_types::controls::*;
+pub use laterna_show_types::sound::*;
 pub use arrangement::{Arrangement, MeBanks};
 pub use beat::{BeatSettings, SoundSettings};
 pub use buttons::{ButtonScope, Buttons, Row};
@@ -28,9 +27,8 @@ pub use live::State;
 pub use music::{AfterSong, Music, MusicSong, MusicSongId, MUSIC_FOLDER};
 pub use on_air::{MeOnAir, OnAir};
 pub use per_frame::PerFrame;
-pub use scene_controls::{Preset, SceneControls};
+pub use scene_controls::SceneControls;
 pub use scene_look::{AudioGain, FrameRateCap, RenderScale, Role, SceneLook};
 pub use show_state::{ShowState, VERSION};
-pub use song_folders::{linked_file, SongFolders};
-pub use sound_outputs::{ChannelOutputs, SoundOutput, SoundOutputId, SoundOutputs, SoundRole};
-pub use values::{for_source, Animations, Values, PRESETS, SHOW_FILE};
+pub use song_folders::SongFolders;
+pub use sound_outputs::{SoundOutput, SoundOutputs, SoundRole};

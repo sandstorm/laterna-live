@@ -2,6 +2,8 @@
 #   algo     pure algorithms, values in and out, nothing of ours: audio-beat, audio-levels, audio-spectrum, frametime, keyframes
 #   base     what any audio / video program needs: gl (EGL + GLES3, contexts, packing), media (images, audio, video)
 #   source   the Source port (laterna-source) and one crate per kind: cables, isf, shadertoy
+#   show     a concept of the show each, whole: its data, commands and rules (docs/ARCHITECTURE.md): types (what all of them name
+#            things by)
 #   core     the centre: the show as data (config, scenes, state, routes), Command / Snapshot / Handle, and the ports
 #            for sources, outputs, storage, windows (laterna-core); the engine that plays it (laterna-switcher)
 #   store    where a show is kept, implementing core's Store: folder (show.json, state.json)
@@ -16,6 +18,7 @@ members = [
     "crates/laterna-algo-audio-beat", "crates/laterna-algo-audio-levels", "crates/laterna-algo-audio-spectrum", "crates/laterna-algo-camera", "crates/laterna-algo-frametime", "crates/laterna-algo-keyframes",
     "crates/laterna-base-gl", "crates/laterna-base-media",
     "crates/laterna-source", "crates/laterna-source-cables", "crates/laterna-source-isf", "crates/laterna-source-shadertoy",
+    "crates/laterna-show-types",
     "crates/laterna-core", "crates/laterna-switcher",
     "crates/laterna-store-folder",
     "crates/laterna-io-decklink", "crates/laterna-io-syphon",
@@ -28,6 +31,7 @@ default-members = [
     "crates/laterna-algo-audio-beat", "crates/laterna-algo-audio-levels", "crates/laterna-algo-audio-spectrum", "crates/laterna-algo-camera", "crates/laterna-algo-frametime", "crates/laterna-algo-keyframes",
     "crates/laterna-base-gl", "crates/laterna-base-media",
     "crates/laterna-source", "crates/laterna-source-cables", "crates/laterna-source-isf", "crates/laterna-source-shadertoy",
+    "crates/laterna-show-types",
     "crates/laterna-core", "crates/laterna-switcher",
     "crates/laterna-store-folder",
     "crates/laterna-io-decklink", "crates/laterna-io-syphon",

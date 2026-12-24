@@ -4,7 +4,7 @@
 //! accent, `colBg` the background. Connected, each keeps its own strength and brightness and takes its hue from the
 //! main colour: a dark background stays dark, white stays white.
 
-use crate::show::ids::ControlName;
+use crate::ids::ControlName;
 use serde::{Deserialize, Serialize};
 
 use laterna_source::{Param, ParamKind, ParamValue};
@@ -12,7 +12,7 @@ use laterna_source::{Param, ParamKind, ParamValue};
 use super::hue::{hsv, rgb};
 
 /// red, green, blue, opacity: 0..1 each
-pub(super) type Color = [f64; 4];
+pub type Color = [f64; 4];
 
 /// What a colour of a scene is for.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug, Serialize, Deserialize)]
@@ -58,7 +58,7 @@ pub enum Harmony {
 
 impl Harmony {
     /// How far the hue of `role` is from the main colour's, in turns of the wheel.
-    pub(super) fn turn(self, role: ColorRole) -> f64 {
+    pub fn turn(self, role: ColorRole) -> f64 {
         let (second, accent) = match self {
             Harmony::Similar => (30.0, -30.0),
             Harmony::Monochrome => (0.0, 0.0),
@@ -75,7 +75,7 @@ impl Harmony {
 }
 
 /// `color` as strong, bright and opaque as it is, in the hue `hue` (0..1, once around).
-pub(super) fn in_hue(color: Color, hue: f64) -> Color {
+pub fn in_hue(color: Color, hue: f64) -> Color {
     let (_, strong, bright) = hsv(color);
     let [r, g, b] = rgb(hue.rem_euclid(1.0), strong, bright);
     [r, g, b, color[3]]
@@ -108,12 +108,12 @@ impl ColorWheel {
     }
 
     /// Its colours as they are set: control, role, colour.
-    pub(super) fn colors(&self) -> impl Iterator<Item = (&ControlName, ColorRole, Color)> {
+    pub fn colors(&self) -> impl Iterator<Item = (&ControlName, ColorRole, Color)> {
         self.colors.iter().map(|(name, role, color)| (name, *role, *color))
     }
 
     /// What the colour `name` is for and how it is set (None: not one of its colours).
-    pub(super) fn color(&self, name: &ControlName) -> Option<(ColorRole, Color)> {
+    pub fn color(&self, name: &ControlName) -> Option<(ColorRole, Color)> {
         self.colors().find(|(own, ..)| *own == name).map(|(_, role, color)| (role, color))
     }
 

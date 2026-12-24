@@ -149,3 +149,54 @@ impl From<&str> for ControlName {
         ControlName(s.to_string())
     }
 }
+
+/// An ME by its name, as files and the command line name it.
+#[derive(Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Default, Debug, Serialize, Deserialize)]
+#[serde(transparent)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct MeName(pub String);
+
+impl MeName {
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+/// Maps keyed by `MeName` are looked up by `&str`.
+impl std::borrow::Borrow<str> for MeName {
+    fn borrow(&self) -> &str {
+        &self.0
+    }
+}
+
+impl std::fmt::Display for MeName {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+/// Reads as the name (the show's state keys its MEs by name).
+impl std::ops::Deref for MeName {
+    type Target = str;
+    fn deref(&self) -> &str {
+        &self.0
+    }
+}
+
+impl From<&str> for MeName {
+    fn from(name: &str) -> MeName {
+        MeName(name.to_string())
+    }
+}
+
+impl PartialEq<str> for MeName {
+    fn eq(&self, other: &str) -> bool {
+        self.0 == other
+    }
+}
+
+impl PartialEq<&str> for MeName {
+    fn eq(&self, other: &&str) -> bool {
+        self.0 == *other
+    }
+}

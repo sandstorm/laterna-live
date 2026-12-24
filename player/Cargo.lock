@@ -1366,6 +1366,7 @@ dependencies = [
  "arc-swap",
  "laterna-algo-frametime",
  "laterna-base-gl",
+ "laterna-show-types",
  "laterna-source",
  "log",
  "parking_lot",
@@ -1410,6 +1411,16 @@ dependencies = [
  "laterna-source-isf",
  "laterna-source-shadertoy",
  "serde_json",
+]
+
+[[package]]
+name = "laterna-show-types"
+version = "0.1.0"
+dependencies = [
+ "laterna-source",
+ "serde",
+ "serde_json",
+ "ts-rs",
 ]
 
 [[package]]

@@ -5,7 +5,7 @@ use serde_json::Value as Json;
 
 use laterna_source::ParamValue;
 
-use super::animation::Animation;
+use laterna_show_types::controls::Animation;
 
 type Check = fn(&Json) -> Result<(), String>;
 

@@ -1,0 +1,17 @@
+[package]
+name = "laterna-show-types"
+version = "0.1.0"
+edition = "2021"
+description = "What every part of a show names things by and measures them in: the ids, the show clock's seconds, a control's values and animations, colours, the outputs and files a song names; values, no rules, no state"
+
+[dependencies]
+laterna-source = { path = "../laterna-source" } # a control's value (ParamValue)
+serde = { version = "1", features = ["derive"] }
+ts-rs = { version = "12", optional = true, features = ["no-serde-warnings"] } # TypeScript types of the JSON (feature `ts`)
+
+[dev-dependencies]
+serde_json = "1"
+
+[features]
+# `ts_rs::TS` on the types the pages see as JSON, for TypeScript bindings
+ts = ["dep:ts-rs", "laterna-source/ts"]

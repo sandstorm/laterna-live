@@ -2,6 +2,7 @@
 //! groups of scenes, the frame rate and the reference (what drives the show clock). It does not change while the show runs; what changes the MEs
 //! starts the show again.
 
+pub use laterna_show_types::ids::MeName;
 use std::collections::HashMap;
 use std::path::PathBuf;
 
@@ -71,57 +72,6 @@ impl ShowConfig {
             me.routes = routes.iter().filter(|route| route.shows_me(&me.name)).cloned().collect();
         }
         self.multiview = routes.iter().filter(|route| route.shows == Shown::Multiview).cloned().collect();
-    }
-}
-
-/// An ME by its name, as files and the command line name it.
-#[derive(Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Default, Debug, serde::Serialize, serde::Deserialize)]
-#[serde(transparent)]
-#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
-pub struct MeName(pub String);
-
-impl MeName {
-    pub fn as_str(&self) -> &str {
-        &self.0
-    }
-}
-
-/// Maps keyed by `MeName` are looked up by `&str`.
-impl std::borrow::Borrow<str> for MeName {
-    fn borrow(&self) -> &str {
-        &self.0
-    }
-}
-
-impl std::fmt::Display for MeName {
-    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
-        f.write_str(&self.0)
-    }
-}
-
-/// Reads as the name (the show's state keys its MEs by name).
-impl std::ops::Deref for MeName {
-    type Target = str;
-    fn deref(&self) -> &str {
-        &self.0
-    }
-}
-
-impl From<&str> for MeName {
-    fn from(name: &str) -> MeName {
-        MeName(name.to_string())
-    }
-}
-
-impl PartialEq<str> for MeName {
-    fn eq(&self, other: &str) -> bool {
-        self.0 == other
-    }
-}
-
-impl PartialEq<&str> for MeName {
-    fn eq(&self, other: &&str) -> bool {
-        self.0 == *other
     }
 }
 

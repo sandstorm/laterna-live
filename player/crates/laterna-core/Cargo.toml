@@ -7,6 +7,7 @@ description = "A live show of scenes as data (configuration, scenes, state, rout
 [dependencies]
 laterna-algo-frametime = { path = "../laterna-algo-frametime", features = ["serde"] }
 laterna-source = { path = "../laterna-source" }
+laterna-show-types = { path = "../laterna-show-types" }
 # only the types of the ports' signatures (a GL context, a framebuffer); no GL calls
 laterna-base-gl = { path = "../laterna-base-gl" }
 arc-swap = "1"
@@ -19,4 +20,4 @@ ts-rs = { version = "12", optional = true, features = ["no-serde-warnings"] } # 
 
 [features]
 # `ts_rs::TS` on the types surfaces see as JSON (state, routes, the DeckLink setup), for TypeScript bindings
-ts = ["dep:ts-rs", "laterna-source/ts"]
+ts = ["dep:ts-rs", "laterna-source/ts", "laterna-show-types/ts"]

@@ -61,7 +61,7 @@ impl Set {
 }
 
 /// hue, saturation, value: 0..1 each
-pub(super) fn hsv(c: [f64; 4]) -> (f64, f64, f64) {
+pub fn hsv(c: [f64; 4]) -> (f64, f64, f64) {
     let [r, g, b] = [c[0], c[1], c[2]].map(|x| x.clamp(0.0, 1.0));
     let (max, min) = (r.max(g).max(b), r.min(g).min(b));
     let d = max - min;
@@ -72,7 +72,8 @@ pub(super) fn hsv(c: [f64; 4]) -> (f64, f64, f64) {
     (h / 6.0, d / max, max)
 }
 
-pub(super) fn rgb(h: f64, s: f64, v: f64) -> [f64; 3] {
+/// The colour of a hue, saturation and value (0..1 each), as red, green, blue.
+pub fn rgb(h: f64, s: f64, v: f64) -> [f64; 3] {
     [5.0, 3.0, 1.0].map(|n| {
         let k = (n + h * 6.0) % 6.0;
         v - v * s * k.min(4.0 - k).clamp(0.0, 1.0)

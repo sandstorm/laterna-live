@@ -43,9 +43,10 @@ fn allowed(group: &str) -> Option<(&'static [&'static str], bool)> {
         "algo" => (&[], false),
         "base" => (&["algo"], true),
         "source" => (&["algo", "base"], true),
-        "core" => (&["algo", "base", "source"], false),
-        "switcher" => (&["algo", "base", "source", "core"], false),
-        "store" | "io" | "control" => (&["algo", "base", "core"], false),
+        "show" => (&["algo", "source"], true),
+        "core" => (&["algo", "base", "source", "show"], false),
+        "switcher" => (&["algo", "base", "source", "show", "core"], false),
+        "store" | "io" | "control" => (&["algo", "base", "show", "core"], false),
         _ => return None,
     })
 }

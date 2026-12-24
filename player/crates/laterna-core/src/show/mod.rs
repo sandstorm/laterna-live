@@ -6,18 +6,20 @@ pub mod automix;
 pub mod banks;
 pub mod brightness;
 pub mod catalog;
-pub mod color_wheel;
+pub mod color_wheel {
+    pub use laterna_show_types::colour::*;
+}
 pub mod config;
 pub mod costs;
-pub mod hue;
-pub mod ids;
+pub use laterna_show_types::colour::hue;
+pub use laterna_show_types::ids;
 pub mod output_window;
 pub mod palette;
 pub mod restart;
 pub mod route;
 pub mod section;
 pub mod settings;
-pub mod show_seconds;
+pub use laterna_show_types::time as show_seconds;
 pub mod surface;
 pub mod state;
 pub mod timeline;

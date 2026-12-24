@@ -431,7 +431,8 @@ and `…Reads` are done in the steps that move those types (4, 6, 7).
 
 The group `show` is new in the dependency test: below `core`, above `source`; adapters may depend on it.
 
-- **4a. `laterna-show-types`.** From `laterna-core`: `show/ids.rs`, `MeName` (out of `show/config.rs`), `show/hue.rs`,
+- **4a. `laterna-show-types`.** (done 2026-12-24; with them `SoundOutputId`, which `ChannelOutputs` is made of, and
+  `ShowSeconds` of step 2d) From `laterna-core`: `show/ids.rs`, `MeName` (out of `show/config.rs`), `show/hue.rs`,
   `show/color_wheel.rs`, `show/state/values.rs`, `animation.rs`, `Preset` (out of `scene_controls.rs`), `ChannelOutputs`
   (out of `sound_outputs.rs`), `linked_file`. Feature `ts` as core has it. `laterna-core` exports them under their old
   paths for this commit only.

@@ -16,14 +16,6 @@ fn name_of(folder: &Path) -> Option<&str> {
     folder.file_name()?.to_str()
 }
 
-/// A linked file as a song names it: the folder's name and the path in there. None: a file beside the timeline, or one that
-/// would lie outside the folder.
-pub fn linked_file(file: &str) -> Option<(&str, &str)> {
-    let (folder, below) = file.split_once('/')?;
-    let plain = |part: &str| !part.is_empty() && part != "." && part != ".." && !part.contains(['\\', '\0']);
-    (plain(folder) && below.split('/').all(plain)).then_some((folder, below))
-}
-
 impl SongFolders {
     /// With `folder` (a whole path) too. Err: it cannot be, and why.
     pub fn with(&self, folder: PathBuf) -> Result<SongFolders, String> {
@@ -71,14 +63,5 @@ mod tests {
         assert_eq!((two.find("late"), two.without("set").find("set")), (Some(Path::new("/music/late")), None));
         let by_hand = SongFolders(vec!["/a/x".into(), "y".into(), "/b/x".into()]).cleaned();
         assert_eq!(by_hand, SongFolders(vec!["/a/x".into()]));
-    }
-
-    #[test]
-    fn names_of_linked_files() {
-        assert_eq!(linked_file("set/a.mp3"), Some(("set", "a.mp3")));
-        assert_eq!(linked_file("set/late/a b.mp3"), Some(("set", "late/a b.mp3")));
-        for outside in ["a.mp3", "set/", "/etc/a.mp3", "set/../a.mp3", "../a.mp3", "set//a.mp3", "set/..\\a.mp3", "./a.mp3"] {
-            assert_eq!(linked_file(outside), None, "{outside}");
-        }
     }
 }

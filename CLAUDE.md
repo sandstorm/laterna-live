@@ -139,6 +139,8 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
     `hw/` (macos, linux), `gl/` (upload, bind, convert), `picture/`);
   - `source`: `laterna-source` (the `Source` trait, `Param` and its values `ParamValue`, `Env`: live or a render and the seed, handed to a source when it loads), `-source-cables` (cables.gl in Rust: engine, ops,
     shaders), `-source-isf`, `-source-shadertoy` (on -source-isf);
+  - `show` (a concept of the show each, docs/ARCHITECTURE.md step 4; may use each other, `algo` and `source`): `-show-types` (what every part names things by: `ids` with `MeName`,
+    `time::ShowSeconds`, `controls` (`Values`, `Animation`, `Preset`), `colour` (`hue`, `ColorWheel`), `sound` (`ChannelOutputs`, `linked_file`));
   - `core`: `laterna-core`, the centre, the show as data and its ports (no threads of its own, no GL calls, no
     files, sockets, devices or windows): `show/` (names nothing of `api/`; `config::ShowConfig`, `ids`: `SceneId`, `MeId`, `DskId`, `BankId`, `PresetSlot`, `ControlName`; `show_seconds::ShowSeconds`: a moment on the show clock; `catalog::Catalog` of `Scene`s,
     `state::ShowState` of parts (`Arrangement`, `SceneLook`, `SceneControls`, `MeOnAir`) with its JSON, state.json v4 (control values typed: `ParamValue`, `Animation`) and `state::State` that owns it while the show runs, `banks`, `route` (a `Route`: a `Sink` and what it shows, `Shown`: an ME's feed or the multiview), `surface` (`Surface`: one feed of an ME to several outputs, each a `Section` of it; `normalized`: a route on one shows its feed), `output_window` (`OutputWindow`: a window is an output with an id), `restart` (`Drastic`), `hue`,
