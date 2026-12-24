@@ -7,8 +7,8 @@ use laterna_control_web::{FoundShow, ShowFiles, ShowFolder};
 use laterna_core::show::config::{Group, MeName};
 use laterna_store_folder::{config_file, folders_with_scenes, scan, shows_beside, sound_files, state_file, ShowJson};
 
-use crate::restart;
-use crate::source_kinds::source_file;
+use crate::process::restart;
+use crate::wiring::source_kinds::source_file;
 
 pub struct SetupFolder {
     root: PathBuf,

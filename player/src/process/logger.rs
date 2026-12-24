@@ -30,7 +30,7 @@ pub fn install(file: bool) -> Option<PathBuf> {
     let mut dispatch = fern::Dispatch::new()
         .level(LevelFilter::Info)
         .filter(|m| m.target().starts_with("laterna"))
-        .chain(fern::Dispatch::new().format(|out, text, r| out.finish(format_args!("{}", crate::terminal::line(r.level(), &text.to_string())))).chain(std::io::stderr()))
+        .chain(fern::Dispatch::new().format(|out, text, r| out.finish(format_args!("{}", crate::process::terminal::line(r.level(), &text.to_string())))).chain(std::io::stderr()))
         .chain(fern::Output::call(|r| {
             let mut lines = LAST.lock();
             lines.push_back(readable(r.level(), r.args()));
@@ -72,6 +72,6 @@ fn open() -> Option<(File, PathBuf)> {
         let _ = std::fs::rename(name(k), name(k + 1));
     }
     let file = File::create(name(0)).ok()?;
-    crate::crash_report::also_to_log(std::os::fd::AsRawFd::as_raw_fd(&file));
+    crate::process::crash_report::also_to_log(std::os::fd::AsRawFd::as_raw_fd(&file));
     Some((file, name(0)))
 }

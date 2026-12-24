@@ -11,11 +11,11 @@ use laterna_core::show::settings::AutoRestart;
 use laterna_source::Env;
 use laterna_store_folder::FolderStore;
 
-use crate::source_loader::SourceKinds;
+use crate::wiring::source_loader::SourceKinds;
 
 /// The show in `root` with these groups, its sources loaded in `env`.
 pub fn open(root: PathBuf, groups: Vec<Group>, auto_restart_all: AutoRestart, env: Env) -> Result<Show, String> {
-    let catalog = Catalog::new(root.clone(), groups, Box::new(|root: &Path, groups: &[Group]| laterna_store_folder::scan(root, groups, crate::source_kinds::source_file)))?;
+    let catalog = Catalog::new(root.clone(), groups, Box::new(|root: &Path, groups: &[Group]| laterna_store_folder::scan(root, groups, crate::wiring::source_kinds::source_file)))?;
     if catalog.scenes().is_empty() {
         let folders: Vec<String> = catalog.groups().iter().map(|g| g.folder.display().to_string()).collect();
         return Err(format!("{}: no subfolders with a patch.json, image.glsl, timeline.json or *.fs", folders.join(", ")));
@@ -30,7 +30,7 @@ mod tests {
     const RENDER: Env = Env::render(Env::PROTOCOL_SEED);
     use laterna_core::show::brightness::Brightness;
     use std::time::SystemTime;
-    use crate::source_kinds::source_file;
+    use crate::wiring::source_kinds::source_file;
 
     /// A shader folder whose files change (the .fs, a picture) is reported once; cables patches are not watched.
     #[test]

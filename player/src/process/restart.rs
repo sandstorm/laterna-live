@@ -50,7 +50,7 @@ pub fn again() {
 pub fn started() {
     STARTED.store(true, Ordering::Relaxed);
     if let Some(dir) = RUNNING.lock().as_deref() {
-        crate::supervisor::show_runs(dir);
+        crate::process::supervisor::show_runs(dir);
     }
 }
 

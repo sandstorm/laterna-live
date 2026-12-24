@@ -17,7 +17,9 @@ use laterna_source::Env;
 use laterna_switcher::switcher::measure;
 
 use crate::cli::{decklink_specs, SwitcherArgs};
-use crate::{decklink, logger, outputs, restart, shell, show_folder, surfaces};
+use crate::process::{logger, restart};
+use crate::shell;
+use crate::wiring::{decklink, outputs, show_folder, surfaces};
 
 /// A measuring run (`laterna measure`): its settings, and the file its table goes to.
 pub type Measure = (measure::Settings, Option<PathBuf>);
@@ -54,7 +56,7 @@ fn run_show(root: PathBuf, config: Option<Arc<dyn ConfigStore>>, f: &SwitcherArg
     };
     surfaces::check(&surfaces)?;
     if measure.is_none() {
-        crate::terminal::banner(&root);
+        crate::process::terminal::banner(&root);
     }
     surfaces.log = logger::install(!cfg!(test));
     if let Some(file) = &surfaces.log {

@@ -48,12 +48,14 @@ impl Drop for Thumbnails {
     }
 }
 
-/// `mes`: the MEs' names and sizes; `show`: what they are doing.
-pub fn start(root: PathBuf, mes: Vec<(MeName, (i32, i32))>, show: SwitcherHandle) -> Thumbnails {
-    let stop = Arc::new(AtomicBool::new(false));
-    let st = stop.clone();
-    let thread = std::thread::Builder::new().name("thumbnails".into()).spawn(move || run(&root, &mes, &show, &st)).ok();
-    Thumbnails { stop, thread }
+impl Thumbnails {
+    /// `mes`: the MEs' names and sizes; `show`: what they are doing.
+    pub fn start(root: PathBuf, mes: Vec<(MeName, (i32, i32))>, show: SwitcherHandle) -> Thumbnails {
+        let stop = Arc::new(AtomicBool::new(false));
+        let st = stop.clone();
+        let thread = std::thread::Builder::new().name("thumbnails".into()).spawn(move || run(&root, &mes, &show, &st)).ok();
+        Thumbnails { stop, thread }
+    }
 }
 
 /// false: stopped meanwhile

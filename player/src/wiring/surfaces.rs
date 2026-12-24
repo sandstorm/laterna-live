@@ -12,8 +12,8 @@ use laterna_control_web as web;
 use laterna_switcher::show::Show;
 use laterna_switcher::switcher::Switcher;
 
-use crate::renders::Renders;
-use crate::setup_folder::SetupFolder;
+use laterna_control_renders::{Renders, Thumbnails};
+use crate::wiring::setup_folder::SetupFolder;
 
 /// Guards of what runs, dropped in reverse order.
 #[derive(Default)]
@@ -87,14 +87,14 @@ pub fn check(s: &Settings) -> Result<(), String> {
 /// Starts them for `switcher` (of `show`).
 pub fn start(s: Settings, show: &Show, switcher: &Switcher) -> Surfaces {
     let mut workers = Workers::default();
-    workers.start(crate::beat_listener::listen(show.beat.clone()));
+    workers.start(crate::wiring::beat_listener::listen(show.beat.clone()));
     workers.start(laterna_switcher::sound::start(show, Arc::new(SystemSpeakers)));
     workers.start(apc::start(switcher.handle()));
     workers.start(speed_editor::start(switcher.handle()));
     let Some(addr) = s.web else { return Surfaces { workers, web_ui: None } };
     let editor: Option<web::Fallback> = if s.edit {
         let native = laterna_source_cables::ops::registry().keys().map(|k| k.to_string()).collect();
-        match laterna_control_editor::Backend::new(&s.root, native, crate::paths::config_file("editor-settings.json"), switcher.handle()) {
+        match laterna_control_editor::Backend::new(&s.root, native, crate::process::paths::config_file("editor-settings.json"), switcher.handle()) {
             Ok(b) => Some(Box::new(move |req| b.handle(req))),
             Err(e) => {
                 log::warn!("editor off: {}", e);
@@ -106,15 +106,15 @@ pub fn start(s: Settings, show: &Show, switcher: &Switcher) -> Surfaces {
     };
     let sizes: Vec<_> = switcher.mes().iter().map(|m| (m.name.clone(), (m.frames.width, m.frames.height))).collect();
     if s.edit && s.thumbnails {
-        workers.start(crate::thumbnails::start(s.root.clone(), sizes.clone(), switcher.handle()));
+        workers.start(Thumbnails::start(s.root.clone(), sizes.clone(), switcher.handle()));
     }
     // (none in a measuring run, as the thumbnails)
-    let renders: Option<Box<dyn web::RenderJobs>> = s.thumbnails.then(|| {
+    let renders: Option<Box<dyn laterna_core::ports::RenderJobs>> = s.thumbnails.then(|| {
         let (renders, stop) = Renders::new(s.root.clone(), sizes, switcher.handle());
         workers.start(stop);
-        Box::new(renders) as Box<dyn web::RenderJobs>
+        Box::new(renders) as Box<dyn laterna_core::ports::RenderJobs>
     });
-    let pin = web::persistent_pin(s.pin, crate::paths::config_file("switcher-pin"));
+    let pin = web::persistent_pin(s.pin, crate::process::paths::config_file("switcher-pin"));
     let folder = Box::new(SetupFolder::new(&s.root, s.log));
     let config = web::Config { addr, pin: pin.clone(), root: s.root, folder, renders, editor, devices: s.devices, syphon: cfg!(all(target_os = "macos", feature = "syphon")), saves: s.saves };
     let web_ui = match web::start(config, switcher.handle()) {

@@ -7,7 +7,8 @@
 #   store    where a show is kept, implementing core's Store: folder (show.json, state.json)
 #   io       outputs through devices, implementing core's Output: decklink, syphon
 #   control  what operates the switcher, sending core's Commands and reading its Snapshot: web (the pages), apc (the
-#            controller), speed-editor (the Timelines editor's keyboard), editor (the cables editor's backend)
+#            controller), speed-editor (the Timelines editor's keyboard), editor (the cables editor's backend), renders (thumbnails and
+#            the audio gains, by laterna-render in a process)
 # This package is the laterna binary (switcher, outputs, wiring); dev/laterna-render renders for
 # conformance, thumbnails and stills (source crates only). The binary and target/ stay here.
 [workspace]
@@ -18,7 +19,7 @@ members = [
     "crates/laterna-core", "crates/laterna-switcher",
     "crates/laterna-store-folder",
     "crates/laterna-io-decklink", "crates/laterna-io-syphon",
-    "crates/laterna-control-web", "crates/laterna-control-apc", "crates/laterna-control-speed-editor", "crates/laterna-control-editor",
+    "crates/laterna-control-web", "crates/laterna-control-apc", "crates/laterna-control-speed-editor", "crates/laterna-control-editor", "crates/laterna-control-renders",
     "dev/laterna-render",
 ]
 # cargo build / test in player/ cover them all
@@ -30,7 +31,7 @@ default-members = [
     "crates/laterna-core", "crates/laterna-switcher",
     "crates/laterna-store-folder",
     "crates/laterna-io-decklink", "crates/laterna-io-syphon",
-    "crates/laterna-control-web", "crates/laterna-control-apc", "crates/laterna-control-speed-editor", "crates/laterna-control-editor",
+    "crates/laterna-control-web", "crates/laterna-control-apc", "crates/laterna-control-speed-editor", "crates/laterna-control-editor", "crates/laterna-control-renders",
     "dev/laterna-render",
 ]
 
@@ -65,6 +66,7 @@ laterna-control-web = { path = "crates/laterna-control-web" }
 laterna-control-apc = { path = "crates/laterna-control-apc" }
 laterna-control-speed-editor = { path = "crates/laterna-control-speed-editor" }
 laterna-control-editor = { path = "crates/laterna-control-editor" }
+laterna-control-renders = { path = "crates/laterna-control-renders" }
 parking_lot = "0.12"
 laterna-io-decklink = { path = "crates/laterna-io-decklink", optional = true }
 laterna-io-syphon = { path = "crates/laterna-io-syphon", optional = true }

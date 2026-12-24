@@ -7,7 +7,7 @@ use laterna_base_gl::OffscreenGlContext;
 use laterna_source::{Env, Param, Source};
 use laterna_core::ports::{SourceKind, SourceLoader};
 
-use crate::source_kinds::{source_file, open, stamp, Kind};
+use crate::wiring::source_kinds::{source_file, open, stamp, Kind};
 
 /// Cables patches, ISF and Shadertoy shaders, loaded to run in `env`.
 pub struct SourceKinds {

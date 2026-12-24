@@ -11,7 +11,6 @@ mod images;
 pub mod messages;
 mod pairing;
 mod pin;
-mod render_jobs;
 mod routes;
 mod server;
 mod show_folder;
@@ -24,12 +23,13 @@ mod web;
 
 use std::path::PathBuf;
 
+use laterna_core::ports::RenderJobs;
+
 use tiny_http::Request;
 
 pub use address::port_free;
 pub use app::SIGN;
 pub use pin::{persistent_pin, random_pin};
-pub use render_jobs::RenderJobs;
 pub use server::start;
 pub use show_folder::{FoundShow, ShowFiles, ShowFolder};
 

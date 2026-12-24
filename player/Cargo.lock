@@ -1208,6 +1208,7 @@ dependencies = [
  "laterna-base-media",
  "laterna-control-apc",
  "laterna-control-editor",
+ "laterna-control-renders",
  "laterna-control-speed-editor",
  "laterna-control-web",
  "laterna-core",
@@ -1318,6 +1319,15 @@ dependencies = [
  "serde_json",
  "tiny_http",
  "zune-inflate",
+]
+
+[[package]]
+name = "laterna-control-renders"
+version = "0.1.0"
+dependencies = [
+ "laterna-base-media",
+ "laterna-core",
+ "log",
 ]
 
 [[package]]

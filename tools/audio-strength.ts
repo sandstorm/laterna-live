@@ -8,7 +8,7 @@
 //
 // Without scene folders: every scene of the show that hears sound (a patch with Ops.WebAudio ops, an ISF shader with
 // an audio input). Without --sound: a made-up beat (kick, hi-hat, bass); a typical club track is the better reference.
-// Needs laterna-render (mise r laterna:build). The show measures the same way itself: Setup → Show, "Audio gains" (player/src/audio_gains/). --write changes state.json: quit the show first (it writes its state back).
+// Needs laterna-render (mise r laterna:build). The show measures the same way itself: Setup → Show, "Audio gains" (player/crates/laterna-control-renders/src/audio_gains/). --write changes state.json: quit the show first (it writes its state back).
 //
 // The method. Each scene renders the same frames several times with laterna-render (small: 192 x 108, LED groups at
 // the wall's 3:1), hearing the same stretch of the sound at different levels (its "audio" fader: 0, then --levels),
@@ -60,7 +60,7 @@ type Scene = { id: string; dir: string; file: string; size: [number, number] };
 
 // ---- the scenes -------------------------------------------------------------------------------------------------
 
-/** The file a folder shows (player/src/source_kinds.rs: patch.json, else image.glsl, else its first .fs). */
+/** The file a folder shows (player/src/wiring/source_kinds.rs: patch.json, else image.glsl, else its first .fs). */
 function sourceFile(dir: string): string | undefined {
   for (const name of ["patch.json", "image.glsl"]) if (existsSync(join(dir, name))) return join(dir, name);
   const fs = readdirSync(dir).filter((n) => n.endsWith(".fs")).sort();

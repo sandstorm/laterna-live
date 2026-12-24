@@ -9,7 +9,7 @@ use laterna_switcher::clock::FrameRate;
 use laterna_switcher::show::Show;
 use laterna_switcher::switcher::{self, Switcher, Wizard};
 
-use crate::surfaces::Surfaces;
+use crate::wiring::surfaces::Surfaces;
 
 /// What the switcher is started with, once the GL context is there.
 pub struct Start {

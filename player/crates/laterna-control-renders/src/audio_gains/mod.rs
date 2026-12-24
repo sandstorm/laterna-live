@@ -6,7 +6,7 @@
 //! show's attack and release. laterna-render knows no gain of the show's, so the gains are measured without one and
 //! replace the ones set. The maths: measure.rs.
 
-pub mod measure;
+pub(crate) mod measure;
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};

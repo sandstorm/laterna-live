@@ -39,7 +39,7 @@ pub fn ending(status: ExitStatus, stop_asked: bool) -> Ending {
 }
 
 fn signal_name(signal: i32) -> String {
-    crate::crash_report::signal_name(signal).map_or_else(|| format!("signal {}", signal), str::to_string)
+    crate::process::crash_report::signal_name(signal).map_or_else(|| format!("signal {}", signal), str::to_string)
 }
 
 /// The crashes of the last minute.

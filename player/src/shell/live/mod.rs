@@ -16,7 +16,7 @@ use super::keyboard::Keyboard;
 use super::output_windows::OutputWindows;
 use super::quit::Quit;
 use super::screenshots::Screenshots;
-use crate::surfaces::{WebUiAddress, Workers};
+use crate::wiring::surfaces::{WebUiAddress, Workers};
 
 /// How long quitting may take before the process ends anyway (longer than the sources' own wait).
 const QUIT_WAIT: Duration = Duration::from_secs(20);
@@ -115,7 +115,7 @@ impl Live {
         let _ = std::thread::Builder::new().name("quit".into()).spawn(|| {
             std::thread::sleep(QUIT_WAIT);
             eprintln!("quit: something hangs, ending anyway");
-            crate::restart::start_again_if_asked();
+            crate::process::restart::start_again_if_asked();
             std::process::exit(1);
         });
     }

@@ -146,7 +146,7 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
     `Snapshot::answers`, the latest per kind; `wizard`: the DeckLink setup's question in the snapshot, `WizardView`;
     `handle::SwitcherHandle`: send never blocks, the snapshot is swapped whole; no reply channels), `ports/`
     (`SourceLoader`: scenes to `Source`; `OutputFactory` + `Output`, `OutputError`: retry, reopen, give up;
-    `retire_on_thread`; `DisplayRefreshes`; `Store`: the state; `TimelineStore`: the timelines; `ConfigStore`: show.json; `Windows`: output windows,
+    `retire_on_thread`; `RenderJobs`: the renders Setup starts; `DisplayRefreshes`; `Store`: the state; `TimelineStore`: the timelines; `ConfigStore`: show.json; `Windows`: output windows,
     answered by `InternalCommand::WindowShown` / `Displays`), `testing/` (`MemoryStore`, `MemoryTimelines`, `MemoryConfig`,
     `capture_log`). `laterna_core::FrameRate` is laterna-algo-frametime's. It uses laterna-base-gl only for the types in
     the ports' signatures;
@@ -175,17 +175,22 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
     (`typescript.rs`); `server` (the HTTP threads), `routes`, `web` (`Web`: what every request works with), `ask`
     (requests that wait for their answer), `socket` (the page's WebSocket), `pin`, `address`, `http`, `ui_files` (the
     compiled-in page and its bundle), `app` (manifest, icon), `images` (image choices and uploads), `songs` (sound files into a timeline's folder or the show's `music/`), `show_folder` (`ShowFolder`: what the server asks the binary about the disk), `pairing` (the QR code)), `-control-apc` (the APC Mini MK2: `device`, `layout/`, `pickup`),
-    `-control-editor` (the cables editor's file backend; the binary hands it the native op list).
+    `-control-speed-editor` (the Resolve Speed Editor: keys and wheel to the snapshot, `spin`: the wheel's speed to degrees),
+    `-control-editor` (the cables editor's file backend; the binary hands it the native op list),
+    `-control-renders` (what the show renders of its own scenes, by laterna-render in a process of its own (`laterna_render`): `Thumbnails` (the worker; `shot`: a picture; `picture`), `Renders` (core's `RenderJobs`, what Setup → Show starts: thumbnails anew, `audio_gains/` (`measure`: tools/audio-strength.ts in Rust))).
   In `player/src` (wiring and the main thread, nothing that decides what the show does): `main.rs` (the modules and
-  `main`), `cli.rs` (clap: the show's flags, `measure`, `devices`), `run_switcher.rs` (the show config from show.json
-  or a folder, the switcher's `Config`, the shell started), `outputs.rs` (the `OutputFactory`: DeckLink and
-  Syphon), `decklink.rs` (device lists, the wizard for Setup), `devices.rs` (`laterna devices`), `source_loader.rs`
-  (`SourceKinds`: the three source crates as `SourceLoader`), `show_folder.rs` (a show folder as `Show`),
-  `surfaces.rs` (the Web UI, editor, APC, sound input and thumbnails started beside the switcher, `Workers` dropped in
-  reverse order), `logger.rs` (`fern`: stderr, the log file, the last lines for the Web UI), `restart.rs` (another
-  number of MEs, a drastic routing or another show: start the process again, and back if it does not start), `supervisor/` (the process the operator starts runs the show as a child and starts it again after a crash, at most 3 times a minute: `rules`, `handover` (the show's folder and the crash report, in a temp folder), `signals`; LATERNA_NO_SUPERVISOR=1 for a debugger), `crash_report/` (a crash's signal, thread and stack to stderr, the log and the supervisor, from the signal handler; panics), `setup_folder.rs` (`SetupFolder`: the web crate's `ShowFolder`), `menu.rs` (macOS: "Open UI"), `thumbnails/` (the worker; `shot`: a picture; `picture`), `laterna_render.rs` (laterna-render in a process), `renders.rs` (what Setup → Show renders: thumbnails anew, `audio_gains/` (`measure`: tools/audio-strength.ts in Rust)),
-  `beat_listener.rs` (the sound input for `Beat`), `display/` (`mode`: modes and advice; macOS: `mac_modes` switching,
-  `link`: the display link as `DisplayRefreshes`, `awake`), `window.rs`. In `player/src/shell` (parts, each with
+  `main`), `cli.rs` (clap: the show's flags, `measure`, `devices`), `menu.rs` (macOS: "Open UI"), `window.rs`,
+  `display/` (`mode`: modes and advice; macOS: `mac_modes` switching, `link`: the display link as `DisplayRefreshes`, `awake`), and three folders:
+  - `wiring/` (the show put together from its parts): `run_switcher` (the show config from show.json
+    or a folder, the switcher's `Config`, the shell started), `outputs` (the `OutputFactory`: DeckLink and
+    Syphon), `decklink` (device lists, the wizard for Setup), `devices` (`laterna devices`), `source_loader`
+    (the three source crates as `SourceLoader`) with `source_kinds` (`SourceKinds`: what a folder holds; dev/laterna-render includes the same file), `show_folder` (a show folder as `Show`),
+    `surfaces` (the Web UI, editor, APC, Speed Editor, sound input, thumbnails and renders started beside the switcher, `Workers` dropped in
+    reverse order), `setup_folder` (`SetupFolder`: the web crate's `ShowFolder`), `beat_listener` (the sound input for `Beat`);
+  - `process/` (the process the show runs in): `supervisor/` (the process the operator starts runs the show as a child and starts it again after a crash, at most 3 times a minute: `rules`, `handover` (the show's folder and the crash report, in a temp folder), `signals`; LATERNA_NO_SUPERVISOR=1 for a debugger), `crash_report/` (a crash's signal, thread and stack to stderr, the log and the supervisor, from the signal handler; panics), `restart` (another
+    number of MEs, a drastic routing or another show: start the process again, and back if it does not start), `stop` (Ctrl+C and `kill` end the show in order), `logger` (`fern`: stderr, the log file, the last lines for the Web UI), `terminal` (the banner), `paths` (~/.config/laterna);
+  - `shell/`, below.
+  In `player/src/shell` (parts, each with
   its own state): `state.rs` (`Shell`: `Phase::Waiting(Start)` → `Running(Live)` → `Closed`), `run.rs` (winit's event
   loop or the headless loop), `events.rs`, `live/` (`Live`: the running show, its `frame`; `start`, `window_events`),
   `keyboard.rs` + `keys.rs` (`Keyboard`: Ctrl, the keys' scene per ME, Q twice; `KeyAction`s → `Command`s),

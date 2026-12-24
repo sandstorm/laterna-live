@@ -12,7 +12,7 @@ mod sound;
 
 /// What a folder holds and how it becomes a source: shared with the switcher.
 #[allow(dead_code)] // the switcher's part of it
-#[path = "../../../src/source_kinds.rs"]
+#[path = "../../../src/wiring/source_kinds.rs"]
 mod source_kinds;
 
 use clap::Parser;

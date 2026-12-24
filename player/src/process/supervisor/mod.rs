@@ -50,7 +50,7 @@ pub fn run() -> Option<i32> {
         let (name, folder) = handover.env();
         command.env(name, folder);
         if let Some(crash) = crash {
-            for (name, value) in crate::restart::after_crash(handover.show(), crash.note(), Some(crash.report.clone())) {
+            for (name, value) in crate::process::restart::after_crash(handover.show(), crash.note(), Some(crash.report.clone())) {
                 match value {
                     Some(value) => command.env(name, value),
                     None => command.env_remove(name),

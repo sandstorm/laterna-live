@@ -13,7 +13,7 @@ use super::options::{Options, Start};
 use super::Shell;
 
 pub fn run(opts: Options, start: Start) -> Result<(), String> {
-    crate::stop::install();
+    crate::process::stop::install();
     let headless = opts.window_mode == WindowMode::Headless;
     let mut shell = Shell::new(opts, start);
     let result = if headless {

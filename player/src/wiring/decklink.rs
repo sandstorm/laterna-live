@@ -33,7 +33,7 @@ pub fn list() -> Result<(), String> {
 /// ~/.config/laterna/decklink-connectors.json.
 #[cfg(all(any(target_os = "macos", target_os = "linux"), feature = "decklink"))]
 pub fn wizard(simulate: bool, ask: &mut dyn FnMut(serde_json::Value) -> Result<serde_json::Value, String>) -> Result<serde_json::Value, String> {
-    laterna_io_decklink::wizard::page(simulate, crate::paths::config_file("decklink-connectors.json").as_deref(), ask)
+    laterna_io_decklink::wizard::page(simulate, crate::process::paths::config_file("decklink-connectors.json").as_deref(), ask)
 }
 
 /// The DeckLink devices (index, name, output modes) for Setup; none without the driver.

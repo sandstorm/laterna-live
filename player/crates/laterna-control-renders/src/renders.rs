@@ -1,4 +1,4 @@
-//! `Renders`: the renders Setup ("Show") starts (laterna-control-web's `RenderJobs`): every scene's thumbnail anew, or the
+//! `Renders`: the renders Setup ("Show") starts (laterna-core's `RenderJobs`): every scene's thumbnail anew, or the
 //! audio gains measured (audio_gains/). One at a time, on a thread of its own, as fast as laterna-render goes: the page
 //! asked before that the live picture may drop frames. How far it is goes to the show (`InternalCommand::RenderJob`).
 
@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 
-use laterna_control_web::RenderJobs;
+use laterna_core::ports::RenderJobs;
 use laterna_core::api::command::{InternalCommand, SceneId};
 use laterna_core::api::handle::SwitcherHandle;
 use laterna_core::api::render_job::{AudioMeasurement, RenderJobKind, RenderJobView, RenderProgress};

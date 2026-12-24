@@ -2,41 +2,24 @@
 //! browser or JavaScript engine. `laterna --help` lists the commands; renders for conformance, thumbnails and stills
 //! are made by the laterna-render binary (player/dev/laterna-render), diagnostics are cargo examples (examples/).
 //!
-//! This file parses the command line (cli.rs) and hands it to the switcher (run_switcher.rs) or `laterna devices`; a show
-//! runs in a process of its own, started again when it crashes (supervisor/, crash_report/).
+//! This file parses the command line (cli.rs) and hands it to the switcher (wiring/run_switcher.rs) or `laterna devices`; a show
+//! runs in a process of its own, started again when it crashes (process/supervisor/, process/crash_report/).
 
-mod audio_gains;
-mod beat_listener;
 mod cli;
-mod crash_report;
-mod decklink;
-mod devices;
 mod display;
-mod laterna_render;
-mod logger;
 #[cfg(target_os = "macos")]
 mod menu;
-mod outputs;
-mod paths;
-mod renders;
-mod restart;
-mod run_switcher;
-mod setup_folder;
+mod process;
 mod shell;
-mod show_folder;
-mod source_kinds;
-mod source_loader;
-mod stop;
-mod supervisor;
-mod surfaces;
-mod terminal;
-mod thumbnails;
 mod window;
+mod wiring;
 
 use clap::{CommandFactory, Parser};
 
 use cli::{Cli, Command};
-use run_switcher::measure_settings;
+use process::{crash_report, supervisor};
+use wiring::run_switcher::{self, measure_settings};
+use wiring::devices;
 
 fn main() {
     let cli = Cli::parse();

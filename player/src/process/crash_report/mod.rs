@@ -35,7 +35,7 @@ extern "C" {
 
 /// From now on a crash says where it happened.
 pub fn install() {
-    if let Some(fd) = crate::supervisor::crash_file() {
+    if let Some(fd) = crate::process::supervisor::crash_file() {
         out::also_to_supervisor(fd);
     }
     // (glibc loads its unwinder at the first call: now, not in a crash)
@@ -179,7 +179,7 @@ mod tests {
     #[test]
     fn a_crash_says_where() {
         let me = std::env::current_exe().unwrap();
-        let run = Command::new(me).args(["--exact", "crash_report::tests::crashes_on_purpose", "--nocapture", "--test-threads", "1"]).env(CRASH_HERE, "1").output().unwrap();
+        let run = Command::new(me).args(["--exact", "process::crash_report::tests::crashes_on_purpose", "--nocapture", "--test-threads", "1"]).env(CRASH_HERE, "1").output().unwrap();
         let stderr = String::from_utf8_lossy(&run.stderr);
         use std::os::unix::process::ExitStatusExt;
         assert!(matches!(run.status.signal(), Some(libc::SIGSEGV) | Some(libc::SIGBUS)), "{:?}\n{}", run.status, stderr);

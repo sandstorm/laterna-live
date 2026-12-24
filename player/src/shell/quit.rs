@@ -57,12 +57,12 @@ impl Quit {
     /// Whether to stop now, before this frame's work: quitting was requested, a relaunch is due, `--seconds` since
     /// `started_at` are over, or Ctrl+C was pressed.
     pub(super) fn due(&mut self, started_at: Instant) -> bool {
-        if self.relaunch || crate::restart::wants_another_show() {
-            crate::restart::again();
+        if self.relaunch || crate::process::restart::wants_another_show() {
+            crate::process::restart::again();
             self.requested = true;
         }
         let over = self.seconds.is_some_and(|s| started_at.elapsed().as_secs_f64() >= s);
-        if over || crate::stop::asked() {
+        if over || crate::process::stop::asked() {
             self.requested = true;
         }
         self.requested

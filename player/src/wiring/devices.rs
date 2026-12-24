@@ -3,7 +3,7 @@
 use laterna_base_media::audio;
 
 use crate::cli::{DeviceKind, DevicesArgs};
-use crate::decklink;
+use crate::wiring::decklink;
 
 /// A heading per kind when all are shown; `--specs`: one "<device>:<mode>" per line for shell completion.
 pub fn devices(args: &DevicesArgs) -> Result<(), String> {

@@ -1,0 +1,10 @@
+[package]
+name = "laterna-control-renders"
+version = "0.1.0"
+edition = "2021"
+description = "The renders a show makes beside playing: each scene's thumbnail, and the audio gains measured, with laterna-render in a process of its own"
+
+[dependencies]
+log = "0.4"
+laterna-core = { path = "../laterna-core" }
+laterna-base-media = { path = "../laterna-base-media", default-features = false } # PNGs read and written

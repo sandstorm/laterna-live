@@ -1,4 +1,4 @@
-//! `RenderJobs`: the renders Setup ("Show") starts: new thumbnails, the audio gains measured. The binary runs them (it
+//! `RenderJobs`: the renders Setup ("Show") starts: new thumbnails, the audio gains measured. laterna-control-renders runs them (it
 //! knows laterna-render and the disk); how far one is, the page reads in the snapshot (`Snapshot::render_job`).
 
 pub trait RenderJobs: Send + Sync {
