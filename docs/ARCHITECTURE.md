@@ -375,7 +375,7 @@ no packages) prints one line per crate and per folder that is a module:
 | **files side by side** per folder | R9 | few |
 
 The numbers have no limits. The report is run before and after a step and both go into the commit message, so a step
-shows what it made better. The tool does not exist yet (step 1).
+shows what it made better. The numbers before the work: `docs/agent-notes/arch-report-2026-12-24.md`.
 
 ## 10. The plan
 
@@ -402,8 +402,8 @@ A step that turns out to change behaviour, or that needs a rule of this document
 
 - **1a (done 2026-12-24).** `player/tests/architecture.rs`: a crate depends only on groups above it; a module of the
   switcher uses only those before it; every module of the switcher has its place in the order.
-- **1b.** `tools/arch-report.ts` and the mise task `arch:report` (section 9): one line per crate and per folder with a
-  `mod.rs`. Its first output goes into `docs/agent-notes/` as the numbers before the work.
+- **1b (done 2026-12-24).** `tools/arch-report.ts` and the mise task `arch:report` (section 9): one line per crate and per folder with a
+  `mod.rs`. Its first output, the numbers before the work, is `docs/agent-notes/arch-report-2026-12-24.md`.
 
 ### Step 2: value objects (7.1)
 

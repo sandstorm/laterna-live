@@ -59,6 +59,7 @@ node conformance/native.ts    --suite ops --only <case-id>   # one case, native 
 node conformance/report.ts    # → out/report/index.html + results.json
 node tools/vendor-shaders.ts  # copy op shader attachments from .deps/cables into player/crates/laterna-source-cables/shaders (add op names in the list)
 cd player && cargo test --release
+mise r arch:report            # how deep and cohesive the modules are (docs/ARCHITECTURE.md section 9); -- <parts of names>, --concept <word>
 mise r ui:check               # the Web UI's types, lint and tests; mise r ui:build: web-ui/dist/ (committed; laterna:build runs it)
 mise r ui:types               # the Web UI's TypeScript types (web-ui/src/generated/) from the Rust types of its JSON (ts-rs; committed, cargo test checks)
 CONF_DEBUG_EVAL='<js expr>' node conformance/reference.ts --only <id>   # print a JS value from the reference page after the last frame
