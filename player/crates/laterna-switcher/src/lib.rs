@@ -24,4 +24,4 @@ pub mod testing;
 mod timing;
 
 pub use multiview::Captured;
-pub use outputs::OutSurface;
+pub use outputs::PresentedWindow;

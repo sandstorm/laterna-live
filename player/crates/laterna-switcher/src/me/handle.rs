@@ -15,7 +15,7 @@ use laterna_core::show::config::{MeName, MeSpec};
 use laterna_core::show::settings::{EditorReload, TransitionRate};
 
 use crate::clock::{ClockRole, FrameRate};
-use crate::outputs::{OutputPorts, Outputs, OutputsCmd, Presenter, Surfaces};
+use crate::outputs::{OutputPorts, Outputs, OutputsCmd, Presenter, PresentedWindows};
 use crate::show::MeParts;
 use crate::frames::Frames;
 use super::me::Me;
@@ -35,7 +35,7 @@ pub struct MeSettings {
     /// this ME's number: its reader number for shared sources
     pub reader: usize,
     /// the show's windows that are open
-    pub surfaces: Arc<Surfaces>,
+    pub presented_windows: Arc<PresentedWindows>,
 }
 
 /// What the switcher tells an ME.
@@ -100,7 +100,7 @@ pub fn start(spec: MeSpec, group: ShareGroup, settings: MeSettings, make_outputs
         .name(format!("ME {}", spec.name))
         .spawn(move || {
             // the outputs first: a DeckLink mode decides the frame size
-            let ports = OutputPorts { make: make_outputs, surfaces: settings.surfaces.clone() };
+            let ports = OutputPorts { make: make_outputs, presented_windows: settings.presented_windows.clone() };
             let outputs = Outputs::open(Some(spec.name.clone()), &spec.routes, ports, outputs_asked);
             let mut me = match make_me(spec, group, settings, outputs, thread_views) {
                 Ok(me) => me,

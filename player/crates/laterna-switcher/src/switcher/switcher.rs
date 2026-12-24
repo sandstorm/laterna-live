@@ -19,7 +19,7 @@ use parking_lot::Mutex;
 use crate::clock::{Clock, ClockRole, ClockThread};
 use crate::me::{self, Cmd, MeSettings};
 use crate::multiview::{self, Captured, MultiviewHandle, MultiviewSettings};
-use crate::outputs::{self, OutputPorts, OutputsCmd, OutSurface, Presenter, Surfaces};
+use crate::outputs::{self, OutputPorts, OutputsCmd, PresentedWindow, Presenter, PresentedWindows};
 use crate::show::Show;
 use super::config::{Config, Ending, MeInfo, Ports};
 use super::desk::Desk;
@@ -55,7 +55,7 @@ pub(super) struct Shared {
     pub(super) mes: Mutex<Vec<MeInfo>>,
     /// the threads that present to the windows, and the windows they find
     pub(super) presenters: Mutex<Vec<Presenter>>,
-    pub(super) surfaces: Arc<Surfaces>,
+    pub(super) presented_windows: Arc<PresentedWindows>,
     /// the multiview's thread, for captures (None: it did not start)
     pub(super) multiview: Mutex<Option<Sender<multiview::Cmd>>>,
 }
@@ -71,16 +71,16 @@ impl Switcher {
         show.timelines.set_clock(clock.clone());
         let leader = leader_me(&config)?;
         let clock_thread = start_clock(&config, &clock, leader);
-        let surfaces = Arc::new(Surfaces::default());
-        let started = start_mes(&config, &show, &ports, &clock, leader, &surfaces)?;
+        let presented_windows = Arc::new(PresentedWindows::default());
+        let started = start_mes(&config, &show, &ports, &clock, leader, &presented_windows)?;
         let (handle, inbox) = handle::pair();
-        let multiview = start_multiview(&config, &ports, &clock, &started.infos, &surfaces, handle.clone());
+        let multiview = start_multiview(&config, &ports, &clock, &started.infos, &presented_windows, handle.clone());
         let mut presenters: Vec<Presenter> = started.slots.iter().flat_map(|slot| &slot.me).map(|me| me.presenter()).collect();
         presenters.extend(multiview.iter().map(MultiviewHandle::presenter));
         let shared = Arc::new(Shared {
             mes: Mutex::new(started.infos.clone()),
             presenters: Mutex::new(presenters.clone()),
-            surfaces,
+            presented_windows,
             multiview: Mutex::new(multiview.as_ref().ok().map(MultiviewHandle::sender)),
             ..Default::default()
         });
@@ -142,8 +142,8 @@ impl Switcher {
     }
 
     /// Window `window` is there: whichever thread its route names presents to it from now on.
-    pub fn present_window(&self, window: WindowId, surface: Arc<OutSurface>) {
-        self.shared.surfaces.put(window, surface);
+    pub fn present_window(&self, id: WindowId, window: Arc<PresentedWindow>) {
+        self.shared.presented_windows.put(id, window);
         for presenter in self.shared.presenters.lock().iter() {
             let _ = presenter.commands.send(OutputsCmd::Windows(None));
         }
@@ -154,7 +154,7 @@ impl Switcher {
     /// display's mode changes: a thread that presents meanwhile can block, and with it every thread that uses GL and the
     /// window system.
     pub fn release_windows(&self, windows: &[WindowId]) -> bool {
-        self.shared.surfaces.remove(windows);
+        self.shared.presented_windows.remove(windows);
         let release = |presenter: &Presenter| {
             let (released, answer) = std::sync::mpsc::channel();
             // (a thread that has ended holds no window)
@@ -255,7 +255,7 @@ struct StartedMes {
     infos: Vec<MeInfo>,
 }
 
-fn start_mes(config: &Config, show: &Show, ports: &Ports, clock: &Arc<Clock>, leader: Option<usize>, surfaces: &Arc<Surfaces>) -> Result<StartedMes, String> {
+fn start_mes(config: &Config, show: &Show, ports: &Ports, clock: &Arc<Clock>, leader: Option<usize>, presented_windows: &Arc<PresentedWindows>) -> Result<StartedMes, String> {
     let mut started = StartedMes { slots: vec![], infos: vec![] };
     for (reader, spec) in config.mes.iter().cloned().enumerate() {
         let settings = MeSettings {
@@ -267,7 +267,7 @@ fn start_mes(config: &Config, show: &Show, ports: &Ports, clock: &Arc<Clock>, le
             clock: clock.clone(),
             clock_role: if leader == Some(reader) { ClockRole::Leader } else { ClockRole::Follower },
             reader,
-            surfaces: surfaces.clone(),
+            presented_windows: presented_windows.clone(),
         };
         let fps = settings.frame_rate;
         let own_frame_rate = spec.config.frame_rate.is_some();
@@ -281,11 +281,11 @@ fn start_mes(config: &Config, show: &Show, ports: &Ports, clock: &Arc<Clock>, le
 }
 
 /// The multiview's thread. Without it (the error) the show runs all the same.
-fn start_multiview(config: &Config, ports: &Ports, clock: &Arc<Clock>, mes: &[MeInfo], surfaces: &Arc<Surfaces>, show: SwitcherHandle) -> Result<MultiviewHandle, String> {
+fn start_multiview(config: &Config, ports: &Ports, clock: &Arc<Clock>, mes: &[MeInfo], presented_windows: &Arc<PresentedWindows>, show: SwitcherHandle) -> Result<MultiviewHandle, String> {
     let settings = MultiviewSettings {
         frames: mes.iter().map(|me| me.frames.clone()).collect(),
         routes: config.multiview.clone(),
-        ports: OutputPorts { make: ports.outputs.clone(), surfaces: surfaces.clone() },
+        ports: OutputPorts { make: ports.outputs.clone(), presented_windows: presented_windows.clone() },
         clock: clock.clone(),
         frame_rate: config.frame_rate,
         show,

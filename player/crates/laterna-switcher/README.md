@@ -39,7 +39,7 @@ is a frame number at a `FrameRate`; a scene's time in seconds is computed from i
  watchdog thread: says when an ME, the switcher thread or the window side stops getting through frames
 
  outputs::Outputs, in every presenting thread (the MEs', the multiview's): DeckLink, Syphon and any number of windows.
-     A window is made by the window system's thread (Windows port) and handed over as an OutSurface. One window may pace an ME
+     A window is made by the window system's thread (Windows port) and handed over as a PresentedWindow. One window may pace an ME
      (vsync), the others never make it wait. Before a display's mode changes, every presenting thread lets go of its windows.
 ```
 

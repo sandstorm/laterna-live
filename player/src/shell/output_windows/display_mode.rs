@@ -19,7 +19,7 @@ impl OpenWindow {
         }
         let id = self.window.fullscreen().and(self.window.current_monitor()).map(|m| m.native_id());
         let advice = id.and_then(|id| crate::display::check(id, crate::display::wanted_size(self.shown.size), self.shown.frame_rate));
-        if self.surface.set_advice(advice.clone()) {
+        if self.presented.set_advice(advice.clone()) {
             log::info!("{}: display: {}", self.shown.title, advice.unwrap_or("fits the show".into()));
         }
     }

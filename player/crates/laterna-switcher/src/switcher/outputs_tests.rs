@@ -21,7 +21,7 @@ use laterna_core::show::surface::{Surface, SurfaceId};
 use parking_lot::Mutex;
 
 use crate::clock::FrameRate;
-use crate::outputs::OutSurface;
+use crate::outputs::PresentedWindow;
 use crate::testing::{recorded, test_show, CARD_SIZE};
 use super::tests::{answer, id, me, start_with_windows, until};
 use super::{Ending, Switcher};
@@ -97,26 +97,26 @@ fn apply(routes: Vec<Route>, mes: Vec<MeEdit>) -> RouteRequest {
     RouteRequest { mes: Some(mes), restart: true, ..live(routes) }
 }
 
-/// A surface in place of window `id`, presented to from now on.
-fn open_window(sw: &Switcher, gl: &OffscreenGlContext, id: u32) -> Arc<OutSurface> {
-    let surface = Arc::new(OutSurface::new(gl.create_offscreen_surface((32, 18)).unwrap(), None));
-    surface.set_size(32, 18);
-    sw.present_window(WindowId(id), surface.clone());
-    surface
+/// A window of its own making in place of `id`, presented to from now on.
+fn open_window(sw: &Switcher, gl: &OffscreenGlContext, id: u32) -> Arc<PresentedWindow> {
+    let window = Arc::new(PresentedWindow::new(gl.create_offscreen_surface((32, 18)).unwrap(), None));
+    window.set_size(32, 18);
+    sw.present_window(WindowId(id), window.clone());
+    window
 }
 
 /// The windows' pixels in the middle, once `wanted`: they are let go for each look, and given back.
-fn until_pixels(sw: &Switcher, gl: &OffscreenGlContext, windows: &[(u32, &Arc<OutSurface>)], what: &str, wanted: &[[u8; 3]]) {
+fn until_pixels(sw: &Switcher, gl: &OffscreenGlContext, windows: &[(u32, &Arc<PresentedWindow>)], what: &str, wanted: &[[u8; 3]]) {
     let ids: Vec<WindowId> = windows.iter().map(|(id, _)| WindowId(*id)).collect();
     let end = Instant::now() + Duration::from_secs(20);
     loop {
         assert!(sw.release_windows(&ids), "let go");
-        let seen: Vec<[u8; 3]> = windows.iter().map(|(_, surface)| gl.read_offscreen_surface(&surface.surface, (16, 9))).map(|[r, g, b, _]| [r, g, b]).collect();
+        let seen: Vec<[u8; 3]> = windows.iter().map(|(_, window)| gl.read_offscreen_surface(&window.surface, (16, 9))).map(|[r, g, b, _]| [r, g, b]).collect();
         if seen == wanted {
             return;
         }
         assert!(Instant::now() < end, "{}: {:?}, not {:?}", what, seen, wanted);
-        windows.iter().for_each(|(id, surface)| sw.present_window(WindowId(*id), (*surface).clone()));
+        windows.iter().for_each(|(id, window)| sw.present_window(WindowId(*id), (*window).clone()));
         std::thread::sleep(Duration::from_millis(50));
     }
 }

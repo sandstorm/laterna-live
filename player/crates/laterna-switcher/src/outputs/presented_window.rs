@@ -1,5 +1,5 @@
-//! `OutSurface`: a window of the show, made on the window system's thread and presented to by the thread whose picture it
-//! shows. `Surfaces`: those that are open now.
+//! `PresentedWindow`: a window of the show, made on the window system's thread and presented to by the thread whose picture it
+//! shows. `PresentedWindows`: those that are open now.
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -12,18 +12,18 @@ use parking_lot::Mutex;
 
 use crate::clock::FrameRate;
 
-/// The surfaces of the show's open windows. The window system's thread puts them here and takes them away, then tells the
+/// The show's open windows. The window system's thread puts them here and takes them away, then tells the
 /// presenting threads to look (`OutputsCmd::Windows`).
 #[derive(Default)]
-pub struct Surfaces(Mutex<HashMap<WindowId, Arc<OutSurface>>>);
+pub struct PresentedWindows(Mutex<HashMap<WindowId, Arc<PresentedWindow>>>);
 
-impl Surfaces {
-    pub(super) fn get(&self, window: WindowId) -> Option<Arc<OutSurface>> {
-        self.0.lock().get(&window).cloned()
+impl PresentedWindows {
+    pub(super) fn get(&self, id: WindowId) -> Option<Arc<PresentedWindow>> {
+        self.0.lock().get(&id).cloned()
     }
 
-    pub(crate) fn put(&self, window: WindowId, surface: Arc<OutSurface>) {
-        self.0.lock().insert(window, surface);
+    pub(crate) fn put(&self, id: WindowId, window: Arc<PresentedWindow>) {
+        self.0.lock().insert(id, window);
     }
 
     pub(crate) fn remove(&self, windows: &[WindowId]) {
@@ -33,7 +33,7 @@ impl Surfaces {
 
 /// A window of the show: made on the thread that owns the windows, presented to by an ME's thread or the multiview's, so
 /// the picture reaches the display at that one's pace whatever the windows' thread does.
-pub struct OutSurface {
+pub struct PresentedWindow {
     pub surface: WindowSurface,
     /// the window's size in pixels (w << 32 | h), kept current by the windows' thread
     pub(super) size: AtomicU64,
@@ -47,9 +47,9 @@ pub struct OutSurface {
     pub(super) advice: Mutex<Option<String>>,
 }
 
-impl OutSurface {
-    pub fn new(surface: WindowSurface, open_refreshes: Option<OpenRefreshes>) -> OutSurface {
-        OutSurface {
+impl PresentedWindow {
+    pub fn new(surface: WindowSurface, open_refreshes: Option<OpenRefreshes>) -> PresentedWindow {
+        PresentedWindow {
             surface,
             size: AtomicU64::new(0),
             refresh_mhz: AtomicU64::new(0),

@@ -13,7 +13,7 @@ use laterna_core::api::me_view::{DisplayFit, Fit};
 use laterna_core::ports::DisplayRefreshes;
 
 use crate::clock::{Clock, ClockRole, FrameTime, FrameRate, Tick};
-use crate::outputs::OutSurface;
+use crate::outputs::PresentedWindow;
 
 /// When the ME's next frame is due, and what paced the last one.
 pub struct Pacing {
@@ -127,12 +127,12 @@ impl Pacing {
 
     /// The time since the last frame, and the frames missed since: the display's refreshes without a new picture where
     /// they are known and count, else a frame later than 1.5 periods.
-    pub fn since_last(&mut self, window: Option<&OutSurface>) -> (Duration, u32) {
+    pub fn since_last(&mut self, window: Option<&PresentedWindow>) -> (Duration, u32) {
         let dt = self.last.elapsed();
         self.last = Instant::now();
         let pace = self.pace(window);
         let refreshes_missed = std::mem::take(&mut self.refreshes_missed);
-        let missed = if self.waited_for_refresh && self.refreshes_count(window.map_or(0.0, OutSurface::hz)) {
+        let missed = if self.waited_for_refresh && self.refreshes_count(window.map_or(0.0, PresentedWindow::hz)) {
             refreshes_missed
         } else if dt > pace.mul_f64(1.5) {
             ((dt.as_secs_f64() / pace.as_secs_f64()).round() as u32).saturating_sub(1).max(1)
@@ -149,12 +149,12 @@ impl Pacing {
     }
 
     /// The output window's display sets this ME's pace (its swap waits for the refresh).
-    pub fn vsynced(&self, window: Option<&OutSurface>) -> bool {
+    pub fn vsynced(&self, window: Option<&PresentedWindow>) -> bool {
         self.clock_role == ClockRole::Leader && window.is_some() && self.vsync && !self.clocked && (self.waited_for_refresh || self.swap_took > Duration::from_millis(2))
     }
 
     /// From one frame to the next: the display's refreshes if its window sets the pace, else the frame rate.
-    pub fn pace(&self, window: Option<&OutSurface>) -> Duration {
+    pub fn pace(&self, window: Option<&PresentedWindow>) -> Duration {
         match window {
             Some(window_surface) if window_surface.hz() > 0.0 && self.vsynced(window) => Duration::from_secs_f64(window_surface.interval(self.target_rate) as f64 / window_surface.hz()),
             _ => self.period(),
@@ -163,14 +163,14 @@ impl Pacing {
 
     /// The output window's display, if it does not refresh a whole number of times per frame: the window sets the
     /// pace (frames come evenly, at the wrong rate) or not (some frames show longer than others).
-    pub fn display_fit(&self, window: Option<&OutSurface>) -> Option<DisplayFit> {
-        let hz = window.map(OutSurface::hz).filter(|hz| *hz > 0.0 && self.target_rate.refreshes(*hz).is_none())?;
+    pub fn display_fit(&self, window: Option<&PresentedWindow>) -> Option<DisplayFit> {
+        let hz = window.map(PresentedWindow::hz).filter(|hz| *hz > 0.0 && self.target_rate.refreshes(*hz).is_none())?;
         Some(DisplayFit { hz, fit: if self.vsynced(window) { Fit::Wrong } else { Fit::Uneven } })
     }
 
     /// After the frame: the leader waits until its next one is due, unless an output or the display paced it
     /// already; a follower waits for the clock's next tick instead (at the start of its next frame).
-    pub fn wait(&mut self, window: Option<&OutSurface>) {
+    pub fn wait(&mut self, window: Option<&PresentedWindow>) {
         if self.clock_role == ClockRole::Follower || self.clocked || self.vsynced(window) {
             self.system_pace = (Instant::now(), FrameTime::new(0, self.target_rate));
             return;
@@ -214,7 +214,7 @@ impl Pacing {
     /// Presents `picture` in the output window. The display's refresh is waited for first where
     /// that is possible; the swap (which would hold ANGLE's lock while it waits, and so every scene) then finds a free
     /// buffer.
-    pub fn swap(&mut self, gl: &OffscreenGlContext, window: &OutSurface, picture: &Picture) -> Result<(), String> {
+    pub fn swap(&mut self, gl: &OffscreenGlContext, window: &PresentedWindow, picture: &Picture) -> Result<(), String> {
         let started = Instant::now();
         self.waited_for_refresh = self.vsync && !self.clocked && self.wait_refresh(window);
         if self.waited_for_refresh && !self.swap_delay.delay().is_zero() {
@@ -239,7 +239,7 @@ impl Pacing {
     }
 
     /// Waits for the refresh the next frame is for; false: not possible here (the swap has to wait).
-    fn wait_refresh(&mut self, window: &OutSurface) -> bool {
+    fn wait_refresh(&mut self, window: &PresentedWindow) -> bool {
         let Some((display, open)) = window.refreshes() else { return false };
         if self.display_link_retry_at.is_some_and(|again| Instant::now() < again) {
             return false;

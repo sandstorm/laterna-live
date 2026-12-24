@@ -18,7 +18,7 @@ use super::reopen::Reopen;
 use super::routing::RoutePhase;
 use super::flash::Flash;
 use super::sections::Sections;
-use super::surface::Surfaces;
+use super::presented_window::PresentedWindows;
 use super::windows::Windows;
 
 /// A DeckLink output: a thread's cards open and start together.
@@ -38,7 +38,7 @@ pub(super) fn open_groups(routes: Vec<Route>) -> impl Iterator<Item = Vec<Route>
 pub struct OutputPorts {
     pub make: Arc<dyn OutputFactory>,
     /// the show's windows that are open now
-    pub surfaces: Arc<Surfaces>,
+    pub presented_windows: Arc<PresentedWindows>,
 }
 
 /// The outputs of a thread, on that thread.
@@ -65,7 +65,7 @@ pub struct Outputs {
 impl Outputs {
     /// Opens the outputs of `routes`: the DeckLink ones together, each other one alone. One that does
     /// not open (a card another program uses, not plugged in) is down, as if it had failed on air: the show starts
-    /// without it, `retry_step` tries it again. The windows come once they are in `OutputPorts::surfaces`.
+    /// without it, `retry_step` tries it again. The windows come once they are in `OutputPorts::presented_windows`.
     pub fn open(me: Option<MeName>, routes: &[Route], ports: OutputPorts, commands: Receiver<OutputsCmd>) -> Outputs {
         let sinks: Vec<Route> = routes.iter().filter(|r| r.sink.window().is_none() && r.open).cloned().collect();
         let (mut list, mut down): (Vec<(Route, Box<dyn Output>)>, Vec<(Route, OutputError)>) = (vec![], vec![]);
@@ -79,7 +79,7 @@ impl Outputs {
             let retry = if e.retried() { "; tried again every few seconds" } else { "" };
             log::warn!("{}: OUTPUT DOWN: {}: {} (the show starts without it{})", presenter::name(me.as_ref()), describe(route), e, retry);
         }
-        let windows = Windows::new(ports.surfaces, routes);
+        let windows = Windows::new(ports.presented_windows, routes);
         Outputs { me, commands, list, windows, make: ports.make, down, reopen: Reopen::default(), identify: Default::default(), sections: Default::default(), flash: Flash::default() }
     }
 
@@ -135,7 +135,7 @@ impl Outputs {
 
     /// The open outputs and windows, each with its size (Syphon has none: it takes what it gets).
     pub(super) fn destinations(&self) -> impl Iterator<Item = (&Route, Option<(i32, i32)>)> {
-        let windows = self.windows.shown().map(|(route, surface)| (route, Some(surface.size())));
+        let windows = self.windows.shown().map(|(route, window)| (route, Some(window.size())));
         self.list.iter().map(|(route, output)| (route, output.size())).chain(windows)
     }
 
@@ -177,7 +177,7 @@ impl Outputs {
     pub fn warnings(&self) -> Vec<String> {
         let mut warnings: Vec<String> = self.down.iter().map(|(route, e)| format!("OUTPUT DOWN: {}: {}", describe(route), e)).collect();
         warnings.extend(self.windows.down().map(|(route, e)| format!("OUTPUT DOWN: {}: {} (tried again every second)", describe(&route), e)));
-        warnings.extend(self.windows.shown().filter_map(|(route, surface)| Some(format!("{}: {}", describe(route), surface.advice()?))));
+        warnings.extend(self.windows.shown().filter_map(|(route, window)| Some(format!("{}: {}", describe(route), window.advice()?))));
         warnings
     }
 

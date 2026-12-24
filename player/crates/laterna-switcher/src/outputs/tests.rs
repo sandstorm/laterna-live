@@ -62,7 +62,7 @@ fn an_me_survives_failing_outputs() {
         let dir = format!("failing-{}", name);
         let routes = vec![route(Sink::Syphon(name.into())), route(Sink::Syphon(dir.clone()))];
         let config = MeConfig { width: Some(32), height: Some(18), ..Default::default() };
-        let settings = MeSettings { transition_rate: Default::default(), automix: None, frame_rate: crate::clock::FrameRate::per_second(10), vsync: false, show: test_show().for_me(), clock: Default::default(), clock_role: crate::clock::ClockRole::Leader, reader: 0, surfaces: Default::default() };
+        let settings = MeSettings { transition_rate: Default::default(), automix: None, frame_rate: crate::clock::FrameRate::per_second(10), vsync: false, show: test_show().for_me(), clock: Default::default(), clock_role: crate::clock::ClockRole::Leader, reader: 0, presented_windows: Default::default() };
         let spec = MeSpec { name: "A".into(), config, routes: routes.clone() };
         let a = start(spec, gl.share_group(), settings, Arc::new(outputs)).unwrap();
         std::thread::sleep(Duration::from_millis(1000));
@@ -116,7 +116,7 @@ fn a_name_does_not_reopen_an_output() {
     };
     let route = |sink: &str| Route::program(Sink::Syphon(sink.into()), &"A".into());
     let config = MeConfig { width: Some(32), height: Some(18), ..Default::default() };
-    let settings = MeSettings { transition_rate: Default::default(), automix: None, frame_rate: FrameRate::per_second(30), vsync: false, show: test_show().for_me(), clock: Default::default(), clock_role: crate::clock::ClockRole::Leader, reader: 0, surfaces: Default::default() };
+    let settings = MeSettings { transition_rate: Default::default(), automix: None, frame_rate: FrameRate::per_second(30), vsync: false, show: test_show().for_me(), clock: Default::default(), clock_role: crate::clock::ClockRole::Leader, reader: 0, presented_windows: Default::default() };
     let a = start(MeSpec { name: "A".into(), config, routes: vec![route("named")] }, gl.share_group(), settings, Arc::new(make)).unwrap();
     let named = |sink: &str, name: &str| route(sink).with_name(OutputName::new(name));
     let mes = vec![a.presenter()];
@@ -168,7 +168,7 @@ fn failed_cards_come_back_by_themselves() {
     let gl = OffscreenGlContext::new(16, 16).unwrap();
     let config = MeConfig { width: Some(32), height: Some(18), ..Default::default() };
     capture_log();
-    let settings = MeSettings { transition_rate: Default::default(), automix: None, frame_rate: crate::clock::FrameRate::per_second(10), vsync: false, show: test_show().for_me(), clock: Default::default(), clock_role: crate::clock::ClockRole::Leader, reader: 0, surfaces: Default::default() };
+    let settings = MeSettings { transition_rate: Default::default(), automix: None, frame_rate: crate::clock::FrameRate::per_second(10), vsync: false, show: test_show().for_me(), clock: Default::default(), clock_role: crate::clock::ClockRole::Leader, reader: 0, presented_windows: Default::default() };
     let spec = MeSpec { name: "A".into(), config, routes: routes.clone() };
     let a = start(spec, gl.share_group(), settings, Arc::new(cards)).unwrap();
     let mes = vec![a.presenter()];
@@ -222,7 +222,7 @@ fn reroute_moves_outputs_between_mes() {
     let gl = OffscreenGlContext::new(16, 16).unwrap();
     capture_log();
     let config = MeConfig { width: Some(32), height: Some(18), ..Default::default() };
-    let settings = |reader: usize| MeSettings { transition_rate: Default::default(), automix: None, frame_rate: crate::clock::FrameRate::per_second(30), vsync: false, show: show.for_me(), clock: clock.clone(), clock_role: if reader == 0 { crate::clock::ClockRole::Leader } else { crate::clock::ClockRole::Follower }, reader, surfaces: Default::default() };
+    let settings = |reader: usize| MeSettings { transition_rate: Default::default(), automix: None, frame_rate: crate::clock::FrameRate::per_second(30), vsync: false, show: show.for_me(), clock: clock.clone(), clock_role: if reader == 0 { crate::clock::ClockRole::Leader } else { crate::clock::ClockRole::Follower }, reader, presented_windows: Default::default() };
     let spec = |name: &str, routes| MeSpec { name: name.into(), config: config.clone(), routes };
     let a = start(spec("A", vec![route("one", "A", Feed::Program)]), gl.share_group(), settings(0), Arc::new(recording_outputs)).unwrap();
     let b = start(spec("B", vec![]), gl.share_group(), settings(1), Arc::new(recording_outputs)).unwrap();
@@ -266,7 +266,7 @@ fn outputs_show_their_sections() {
     let _gl = gl::TEST_LOCK.lock();
     let gl = OffscreenGlContext::new(16, 16).unwrap();
     let config = MeConfig { width: Some(64), height: Some(36), ..Default::default() };
-    let settings = MeSettings { transition_rate: Default::default(), automix: None, frame_rate: FrameRate::per_second(30), vsync: false, show: test_show().for_me(), clock: Default::default(), clock_role: crate::clock::ClockRole::Leader, reader: 0, surfaces: Default::default() };
+    let settings = MeSettings { transition_rate: Default::default(), automix: None, frame_rate: FrameRate::per_second(30), vsync: false, show: test_show().for_me(), clock: Default::default(), clock_role: crate::clock::ClockRole::Leader, reader: 0, presented_windows: Default::default() };
     let route = |name: &str, section: Option<Section>| Route { section, ..Route::program(Sink::Syphon(format!("section-{name}")), &"A".into()) };
     let section = |centre, size, angle: f64| Section::new(centre, size, Angle::degrees(angle));
     let card = Route { section: section((32.0, 18.0), (64.0, 36.0), 180.0), ..Route::program(Sink::DeckLink("section-card".into()), &"A".into()) };

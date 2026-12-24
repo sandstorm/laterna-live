@@ -112,7 +112,7 @@ impl OutputWindows {
         }
         if !was_visible {
             log::info!("{}: open", shown.title);
-            switcher.present_window(window.id(), window.surface.clone());
+            switcher.present_window(window.id(), window.presented.clone());
         }
         self.present_again(switcher, &released);
     }
@@ -167,7 +167,7 @@ impl OutputWindows {
     /// Those of `windows` that are still open are presented to again.
     fn present_again(&self, switcher: &Switcher, windows: &[WindowId]) {
         for window in self.windows.iter().filter(|window| window.visible && windows.contains(&window.id())) {
-            switcher.present_window(window.id(), window.surface.clone());
+            switcher.present_window(window.id(), window.presented.clone());
         }
     }
 

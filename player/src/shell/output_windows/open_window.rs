@@ -7,7 +7,7 @@ use laterna_base_gl::OffscreenGlContext;
 use laterna_core::ports::{ShownWindow, WindowUse};
 use laterna_core::show::config::DisplayId;
 use laterna_core::show::output_window::WindowId;
-use laterna_switcher::OutSurface;
+use laterna_switcher::PresentedWindow;
 use winit::dpi::{LogicalSize, PhysicalPosition};
 use winit::event_loop::ActiveEventLoop;
 use winit::monitor::MonitorHandle;
@@ -23,13 +23,14 @@ pub(in crate::shell) struct WindowSettings {
     pub(in crate::shell) keep_display_mode: bool,
 }
 
-/// A window and the surface that is presented into.
+/// A window of the show that is there.
 pub(super) struct OpenWindow {
     /// As the show wants it.
     pub(super) shown: ShownWindow,
-    pub(super) surface: Arc<OutSurface>,
+    /// As the thread that presents to it has it.
+    pub(super) presented: Arc<PresentedWindow>,
     pub(super) window: Window,
-    /// It is on the screen (and the presenting threads have its surface).
+    /// It is on the screen (and the presenting threads have it).
     pub(super) visible: bool,
     /// The display it fills. `None`: a window on a display.
     pub(super) filled: Option<MonitorHandle>,
@@ -65,7 +66,7 @@ impl OpenWindow {
         };
         Ok(OpenWindow {
             shown,
-            surface: Arc::new(OutSurface::new(surface, crate::display::refresh_waiter())),
+            presented: Arc::new(PresentedWindow::new(surface, crate::display::refresh_waiter())),
             window,
             visible: false,
             filled: None,
@@ -131,7 +132,7 @@ impl OpenWindow {
         self.window.set_fullscreen(None);
         self.window.set_visible(false);
         (self.visible, self.filled) = (false, None);
-        self.surface.set_advice(None);
+        self.presented.set_advice(None);
         #[cfg(target_os = "macos")]
         if give_back {
             drop(self.switched.take());
@@ -143,14 +144,14 @@ impl OpenWindow {
     /// Every round: the window's size and display for the thread that presents to it; the display's refresh rate in Hz.
     pub(super) fn track(&self) -> f64 {
         let size = self.window.inner_size();
-        self.surface.set_size(size.width, size.height);
+        self.presented.set_size(size.width, size.height);
         #[cfg(target_os = "macos")]
         if let Some(m) = self.window.current_monitor() {
             use winit::platform::macos::MonitorHandleExtMacOS;
-            self.surface.set_display(m.native_id());
+            self.presented.set_display(m.native_id());
         }
-        self.surface.set_refresh(self.window.current_monitor().and_then(|m| m.refresh_rate_millihertz()).unwrap_or(0));
-        self.surface.hz()
+        self.presented.set_refresh(self.window.current_monitor().and_then(|m| m.refresh_rate_millihertz()).unwrap_or(0));
+        self.presented.hz()
     }
 }
 

@@ -114,7 +114,7 @@ impl Desk {
             clock: self.clock.clock().clone(),
             clock_role: self.clock.role(i),
             reader: i,
-            surfaces: self.shared.surfaces.clone(),
+            presented_windows: self.shared.presented_windows.clone(),
         }
     }
 }

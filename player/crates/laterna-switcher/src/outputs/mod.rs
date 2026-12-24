@@ -7,13 +7,13 @@
 mod flash;
 mod outputs;
 mod present;
+mod presented_window;
 mod presenter;
 mod reopen;
 mod reroute;
 mod retry;
 mod routing;
 mod sections;
-mod surface;
 #[cfg(test)]
 mod tests;
 mod windows;
@@ -23,4 +23,4 @@ pub use presenter::{OutputsCmd, Presenter};
 pub use routing::{apply_routes, retry_outputs};
 #[cfg(test)]
 pub(crate) use routing::RoutePhase;
-pub use surface::{OutSurface, Surfaces};
+pub use presented_window::{PresentedWindow, PresentedWindows};

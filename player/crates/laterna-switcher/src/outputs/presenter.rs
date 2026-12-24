@@ -33,7 +33,7 @@ pub(super) fn name(me: Option<&MeName>) -> &str {
 pub enum OutputsCmd {
     /// a new routing (all routes; the thread takes its own), one step of `apply_routes`; answers when done
     Route(Vec<Route>, RoutePhase, Sender<Result<(), String>>),
-    /// `Surfaces` changed: its windows are looked up there again; answers once it no longer touches one that is gone,
+    /// `PresentedWindows` changed: its windows are looked up there again; answers once it no longer touches one that is gone,
     /// nor its display
     Windows(Option<Sender<()>>),
     /// these outputs (the thread takes its own) show the test image instead of their pictures; asked again all the time
