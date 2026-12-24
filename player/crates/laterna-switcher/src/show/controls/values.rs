@@ -23,7 +23,7 @@ impl Controls {
             self.set_param(scene, &main, turned);
         }
         if kind != Some(ParamKind::Event) {
-            self.state.change(|state| state.clone().with_controls(scene, |controls| controls.with_value(name, value.clone())));
+            self.keep(scene, |controls| controls.with_value(name, value.clone()));
         }
         for source in self.sources.running(scene) {
             source.set_param(name, self.for_source(value.clone()));
@@ -74,7 +74,7 @@ impl Controls {
                 source.set_param(&ControlName::of(param), self.for_source(value.clone()));
             }
         }
-        self.state.change(|state| state.clone().with_controls(scene, |controls| controls.with_values(values)));
+        self.keep(scene, |controls| controls.with_values(values));
     }
 
     /// Back to the defaults, nothing animated, each colour on its own.
@@ -92,7 +92,7 @@ impl Controls {
         let values = self.state.values(scene);
         let value_of = |param: &Param| values.get(param.name.as_str()).cloned().unwrap_or_else(|| param.default.clone());
         let stored: Values = self.param_defs(scene).iter().filter(|p| p.kind != ParamKind::Event).map(|p| (ControlName::of(p), value_of(p))).collect();
-        self.state.change(|state| state.clone().with_controls(scene, |controls| controls.with_preset(slot, stored)));
+        self.keep(scene, |controls| controls.with_preset(slot, stored));
     }
 
     /// Recalls slot `slot` (an empty slot does nothing).
@@ -106,7 +106,7 @@ impl Controls {
 
     /// Randomizing leaves `name` as it is (`pinned`), or not.
     pub(super) fn pin(&self, scene: &SceneId, name: &ControlName, pinned: bool) {
-        self.state.change(|state| state.clone().with_controls(scene, |controls| controls.with_pinned(name, pinned)));
+        self.keep(scene, |controls| controls.with_pinned(name, pinned));
     }
 
     /// New values for the floats (with a range), colours (alpha kept) and points (with a range); not for those pinned.

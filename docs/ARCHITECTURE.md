@@ -460,8 +460,10 @@ The group `show` is new in the dependency test: below `core`, above `source`; ad
 - **5a.** (done 2026-12-24; what an ME that keeps its colours changes instead stays in the command loop: it depends on
   the active ME) `Controls::command(&SceneId, SceneCommand)`; its setters private; `Desk::values` goes.
 - **5b.** (done 2026-12-24; `LiveMusic` becomes `PlayingMusic` with 6a) `Music::command` (today `MusicPlayer`), in the shape of `Timelines::command`.
-- **5c.** `State`: what the command loop does through `change(` (14 calls) and the named setters becomes commands of
-  the concept they belong to (arrangement, look, bank, selection, brightness, palette, sound outputs); `change` private.
+- **5c.** (done 2026-12-24) `State::change` is private: each concept hands over its finished value (`set_controls`,
+  `set_beat`, `set_sound_outputs`, `set_song_folders`, beside the setters there were). Commands of their own the
+  concepts get in step 7, with their crates (owner 2026-12-24: "as long as the commands are tidy in the end"); one
+  command type for all of `State` now would only pass on (R8).
 - **5d.** The measuring run gets a state that keeps nothing; `start_measuring` and `stop_measuring` go.
 
 ### Step 6: `Published` and readers (section 5, 7.3)
@@ -475,6 +477,9 @@ The group `show` is new in the dependency test: below `core`, above `source`; ad
 - **Rule 3 of the test** then holds for `State` too: no `Mutex` in it.
 
 ### Step 7: the other concepts, one at a time
+
+**Done, for each,** when it changes only by its own commands: its setters on `State` (step 5c) are gone, and in the end
+`State` has none.
 
 For each: what it uses and who uses it (the report), then a crate if that goes one way, else a folder in
 `laterna-core`. In this order, the simplest first:

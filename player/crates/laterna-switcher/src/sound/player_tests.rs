@@ -110,7 +110,7 @@ impl Stage {
         let show = timeline_show();
         let output = |(i, channel): (usize, &u16)| json!({"id": i + 1, "name": format!("out {}", i + 1), "device": "Fireface", "channel": channel});
         let outputs = json!({"outputs": outputs.iter().enumerate().map(output).collect::<Vec<_>>()});
-        show.state.change(|state| state.clone().with_sound(serde_json::from_value(outputs).unwrap()));
+        show.state.set_sound_outputs(serde_json::from_value(outputs).unwrap());
         let (state, phones) = (Arc::new(Mutex::new(State::default())), Arc::new(Mutex::new(State::default())));
         let player = Player::new(show.for_sound(), Arc::new(Fake { channels, state: state.clone(), phones: phones.clone() }));
         let epoch = player.epoch;
@@ -119,13 +119,11 @@ impl Stage {
 
     /// The outputs `monitors` (numbers from 1) are monitors, on `device`.
     fn monitors(&self, monitors: &[usize], device: &str) {
-        self.show.state.change(|state| {
-            let mut sound = state.sound();
-            for k in monitors {
-                (sound.outputs[k - 1].role, sound.outputs[k - 1].device) = (SoundRole::Monitor, device.into());
-            }
-            state.clone().with_sound(sound)
-        });
+        let mut sound = self.show.state.read(|state| state.sound());
+        for k in monitors {
+            (sound.outputs[k - 1].role, sound.outputs[k - 1].device) = (SoundRole::Monitor, device.into());
+        }
+        self.show.state.set_sound_outputs(sound);
     }
 
     /// The page moves the playhead from `from` at `speed` for `seconds`, saying so every 20 ms, 4 ms late.
@@ -381,11 +379,9 @@ fn a_test_sound() {
 #[test]
 fn one_device_for_all() {
     let mut stage = Stage::new(3, 0.0, &[1, 2]);
-    stage.show.state.change(|state| {
-        let mut sound = state.sound();
-        sound.outputs[1].device = "USB".into();
-        state.clone().with_sound(sound)
-    });
+    let mut sound = stage.show.state.read(|state| state.sound());
+    sound.outputs[1].device = "USB".into();
+    stage.show.state.set_sound_outputs(sound);
     stage.song(clicks(5, 2), Transport::play(10.0, ShowSeconds(0.0), 0.0));
     stage.go_on(0.5);
     assert!(stage.show.sound.view().warnings[0].starts_with("\"out 2\" is silent: all sound goes to one device"));
@@ -475,11 +471,9 @@ fn delay_test_clicks_heard_delay_after_their_frame() {
     for delay in [0.0, 0.08, -0.02] {
         let mut stage = Stage::new(3, 0.0, &[1, 2, 3]);
         stage.monitors(&[3], "Fireface");
-        stage.show.state.change(|state| {
-            let mut sound = state.sound();
-            sound.delay = delay * 1000.0;
-            state.clone().with_sound(sound)
-        });
+        let mut sound = stage.show.state.read(|state| state.sound());
+        sound.delay = delay * 1000.0;
+        stage.show.state.set_sound_outputs(sound);
         stage.go_on(0.2);
         stage.show.sound.clicks(&[ShowSeconds(1.0), ShowSeconds(2.0)]);
         stage.go_on(1.0);

@@ -162,7 +162,7 @@ impl Desk {
     }
 
     fn set_song_folders(&self, folders: SongFolders) {
-        self.show.state.change(|state| state.clone().with_song_folders(folders));
+        self.show.state.set_song_folders(folders);
         self.find_songs();
     }
 
@@ -192,7 +192,7 @@ impl Desk {
                 show.controls.look_changed(&scene);
             }
             ShowCommand::Beat(beat) => show.controls.beat(beat),
-            ShowCommand::SetSoundOutputs { outputs } => show.state.change(|state| state.clone().with_sound(outputs)),
+            ShowCommand::SetSoundOutputs { outputs } => show.state.set_sound_outputs(outputs),
             ShowCommand::UnlinkSongFolder { name } => self.set_song_folders(show.state.shared().song_folders().without(&name)),
             ShowCommand::TestSound { output } => show.sound.test(output),
             ShowCommand::FindSoundDevices => show.sound.find_devices(),

@@ -41,7 +41,7 @@ impl Controls {
     }
 
     pub(super) fn set_animations(&self, scene: &SceneId, animations: Animations) {
-        self.state.change(|state| state.clone().with_controls(scene, |controls| controls.with_animations(animations)));
+        self.keep(scene, |controls| controls.with_animations(animations));
         let fitting = self.animations_of(scene);
         for source in self.sources.running(scene) {
             source.set_animations(&self.beat, fitting.clone());
@@ -57,7 +57,7 @@ impl Controls {
         let mut all = self.state.animations(scene);
         // what it followed is kept, one per mode, for `cycle_animation`
         if let Some(old) = all.remove(name).filter(|old| Some(old.mode()) != to.map(|animation| animation.mode())) {
-            self.state.change(|state| state.clone().with_controls(scene, |controls| controls.with_last_animation(name, old)));
+            self.keep(scene, |controls| controls.with_last_animation(name, old));
         }
         if let Some(animation) = to {
             all.insert(name.clone(), animation);
@@ -109,7 +109,7 @@ impl Controls {
     /// A command to the beat; its settings are kept.
     pub fn beat(&self, command: BeatCommand) {
         if let Some(settings) = self.beat.command(command) {
-            self.state.change(|state| state.clone().with_beat(settings));
+            self.state.set_beat(settings);
         }
     }
 }

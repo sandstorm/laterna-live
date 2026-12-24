@@ -17,7 +17,7 @@ use crate::show::brightness::Brightness;
 use crate::show::palette::Palette;
 use laterna_show_types::ids::{BankId, MeName, SceneId};
 use laterna_show_types::controls::{Animations, PRESETS, Values};
-use crate::show::state::{Arrangement, Playlist, MusicSongId, OnAir, PerFrame, SceneLook, ShowState};
+use crate::show::state::{Arrangement, BeatSettings, MusicSongId, OnAir, PerFrame, Playlist, SceneControls, SceneLook, ShowState, SongFolders, SoundOutputs};
 
 pub struct State {
     /// the state as last changed, handed out whole (`shared`)
@@ -61,7 +61,7 @@ impl State {
 
     /// Replaces the state by what `f` makes of it: then published to the MEs (if what they read changed) and handed
     /// to the store.
-    pub fn change(&self, f: impl FnOnce(&ShowState) -> ShowState) {
+    fn change(&self, f: impl FnOnce(&ShowState) -> ShowState) {
         let mut state = self.state.lock();
         let changed = f(&state);
         let per_frame = changed.per_frame(self.auto_restart_all);
@@ -150,6 +150,29 @@ impl State {
         if changed.timeline_positions() != self.shared().timeline_positions() {
             self.change(|s| s.clone().with_timeline_positions(positions));
         }
+    }
+
+    /// The controls of `scene` as they are kept.
+    pub fn controls(&self, scene: &SceneId) -> SceneControls {
+        self.read(|s| s.controls(scene).clone())
+    }
+    pub fn set_controls(&self, scene: &SceneId, controls: SceneControls) {
+        self.change(|s| s.clone().with_controls(scene, |_| controls));
+    }
+
+    /// What the beat listens to from now on, and its tempo.
+    pub fn set_beat(&self, beat: BeatSettings) {
+        self.change(|s| s.clone().with_beat(beat));
+    }
+
+    /// Where songs are heard from now on.
+    pub fn set_sound_outputs(&self, outputs: SoundOutputs) {
+        self.change(|s| s.clone().with_sound(outputs));
+    }
+
+    /// The folders whose sound files the timelines and the music player may use from now on.
+    pub fn set_song_folders(&self, folders: SongFolders) {
+        self.change(|s| s.clone().with_song_folders(folders));
     }
 
     /// The music player as `change` makes it of what it is.

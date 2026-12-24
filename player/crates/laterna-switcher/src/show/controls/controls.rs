@@ -8,7 +8,7 @@ use laterna_show_types::ids::{ControlName, SceneId};
 use laterna_core::api::command::SceneCommand;
 use laterna_core::show::catalog::Catalog;
 use laterna_show_types::controls::for_source;
-use laterna_core::show::state::{AudioGain, State};
+use laterna_core::show::state::{AudioGain, SceneControls, State};
 use laterna_source::{Param, ParamKind, ParamValue};
 use parking_lot::Mutex;
 
@@ -60,6 +60,11 @@ impl Controls {
             SceneCommand::Randomize => self.randomize(scene),
             SceneCommand::Pin { name, pinned } => self.pin(scene, &name, pinned),
         }
+    }
+
+    /// The controls of `scene` are kept as `change` makes them of what they are.
+    pub(super) fn keep(&self, scene: &SceneId, change: impl FnOnce(SceneControls) -> SceneControls) {
+        self.state.set_controls(scene, change(self.state.controls(scene)));
     }
 
     /// The values set and what they follow, for a new source of `scene`.
