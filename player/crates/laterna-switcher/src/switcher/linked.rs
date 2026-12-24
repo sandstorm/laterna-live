@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use laterna_core::api::command::MeCommand;
-use laterna_core::show::ids::SceneId;
+use laterna_core::show::ids::{MeId, SceneId};
 use laterna_core::api::me_view::MeView;
 use laterna_core::show::config::MeName;
 use laterna_core::show::timeline::Timeline;
@@ -12,8 +12,8 @@ use laterna_core::show::timeline::Timeline;
 use crate::me::Cmd;
 use super::desk::Desk;
 
-/// An ME as the link looks at it: its number, its name, what it does.
-type Seen = (usize, MeName, Arc<MeView>);
+/// An ME as the link looks at it: its place, its name, what it does.
+type Seen = (MeId, MeName, Arc<MeView>);
 
 /// Whether `timeline` has clips for the ME `name` (its background or a DSK).
 fn plays_on(timeline: &Timeline, name: &MeName) -> bool {
@@ -21,7 +21,7 @@ fn plays_on(timeline: &Timeline, name: &MeName) -> bool {
 }
 
 /// The other MEs that do `command` too when ME `me` does. `timeline`: the timeline a scene is (None: it is none).
-fn linked(me: usize, command: &MeCommand, mes: &[Seen], timeline: impl Fn(&SceneId) -> Option<Arc<Timeline>>) -> Vec<usize> {
+fn linked(me: MeId, command: &MeCommand, mes: &[Seen], timeline: impl Fn(&SceneId) -> Option<Arc<Timeline>>) -> Vec<MeId> {
     let Some((_, name, view)) = mes.iter().find(|(i, ..)| *i == me) else { return vec![] };
     // the timeline `scene`, if this ME is one of those it plays on
     let shared = |scene: &SceneId| timeline(scene).filter(|timeline| plays_on(timeline, name));
@@ -52,11 +52,11 @@ fn preview(view: &MeView) -> Option<&SceneId> {
 
 impl Desk {
     /// Tells the MEs linked with ME `me` to do `command` too, an AUTO at the rate of `me`.
-    pub(super) fn linked_command(&self, me: usize, command: &MeCommand) {
-        let mes: Vec<Seen> = self.mes.iter().enumerate().filter_map(|(i, slot)| slot.me.as_ref().map(|me| (i, me.name.clone(), me.view()))).collect();
+    pub(super) fn linked_command(&self, me: MeId, command: &MeCommand) {
+        let mes: Vec<Seen> = self.mes.iter().enumerate().filter_map(|(i, slot)| slot.me.as_ref().map(|me| (MeId(i), me.name.clone(), me.view()))).collect();
         let rate = mes.iter().find(|(i, ..)| *i == me).map(|(_, _, view)| view.transition_rate).unwrap_or_default();
         let timeline = |scene: &SceneId| self.show.timelines.get(scene).map(|live| live.timeline);
-        for other in linked(me, command, &mes, timeline).into_iter().filter_map(|i| self.me(i)) {
+        for other in linked(me, command, &mes, timeline).into_iter().filter_map(|id| self.me(id)) {
             other.send(match command {
                 MeCommand::Auto => Cmd::Auto(rate),
                 command => Cmd::Me(command.clone()),
@@ -86,16 +86,16 @@ mod tests {
             let preview = Some(OnPreview { scene: preview.into(), render_time: Duration::ZERO, held: false });
             Arc::new(MeView { program, preview, ..Default::default() })
         };
-        rows.into_iter().zip(["A", "B", "C"]).enumerate().map(|(i, (row, name))| (i, name.into(), view(row))).collect()
+        rows.into_iter().zip(["A", "B", "C"]).enumerate().map(|(i, (row, name))| (MeId(i), name.into(), view(row))).collect()
     }
 
     /// "two" plays on A and B, "one" on A alone.
     fn others(me: usize, command: MeCommand, rows: [(&str, &str); 3]) -> Vec<usize> {
-        linked(me, &command, &seen(rows), |scene| match scene.as_str() {
+        linked(MeId(me), &command, &seen(rows), |scene| match scene.as_str() {
             "two" => Some(timeline_of(&["A", "B"])),
             "one" => Some(timeline_of(&["A"])),
             _ => None,
-        })
+        }).into_iter().map(MeId::index).collect()
     }
 
     #[test]

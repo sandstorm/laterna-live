@@ -85,8 +85,8 @@ pub(super) struct Desk {
 
 impl Desk {
     /// The running ME `i`.
-    pub(super) fn me(&self, i: usize) -> Option<&MeHandle> {
-        self.mes.get(i).and_then(|slot| slot.me.as_ref())
+    pub(super) fn me(&self, id: MeId) -> Option<&MeHandle> {
+        self.mes.get(id.index()).and_then(|slot| slot.me.as_ref())
     }
 
     /// The running MEs.
@@ -181,7 +181,7 @@ impl Desk {
             return self.refuse(command);
         }
         match command {
-            Command::Me(MeId(me), command) => self.me_command(me, command),
+            Command::Me(me, command) => self.me_command(me, command),
             Command::Scene(id, command) => self.values(id, command),
             Command::Timeline(id, command) => self.timeline_command(id, command),
             Command::Music(command) => self.music_command(command),
@@ -213,7 +213,7 @@ impl Desk {
     pub(super) fn measure_step(&mut self) {
         let snapshot = self.inbox.handle().snapshot();
         let next = match self.shared.measure.lock().as_mut() {
-            Some(measure) => (measure.me, measure.step(&snapshot)),
+            Some(measure) => (MeId(measure.me), measure.step(&snapshot)),
             None => return,
         };
         match next {

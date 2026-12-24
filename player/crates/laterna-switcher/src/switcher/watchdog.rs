@@ -9,6 +9,7 @@ use arc_swap::ArcSwap;
 use laterna_algo_frametime::Stage;
 use laterna_core::api::me_view::MeView;
 use laterna_core::show::config::MeName;
+use laterna_core::show::ids::SceneId;
 
 use crate::me::MeHandle;
 
@@ -31,7 +32,7 @@ struct Seen {
     at: Instant,
     hangs: bool,
     /// the patches it loads, since when, and said so
-    loading: (Vec<String>, Instant, bool),
+    loading: (Vec<SceneId>, Instant, bool),
 }
 
 impl Seen {
@@ -40,7 +41,7 @@ impl Seen {
     }
 
     /// What there is to say now.
-    fn look(&mut self, watched: &Watched, mark: u64, loading: Option<Vec<String>>, now: Instant) -> Vec<String> {
+    fn look(&mut self, watched: &Watched, mark: u64, loading: Option<Vec<SceneId>>, now: Instant) -> Vec<String> {
         let mut said = vec![];
         if mark != self.mark {
             if self.hangs {
@@ -57,7 +58,7 @@ impl Seen {
         }
         if !self.loading.0.is_empty() && !self.loading.2 && now - self.loading.1 >= LOADS_LONG {
             self.loading.2 = true;
-            said.push(format!("{}: {} loading for {} s now", watched.name, self.loading.0.join(", "), LOADS_LONG.as_secs()));
+            said.push(format!("{}: {} loading for {} s now", watched.name, self.loading.0.iter().map(SceneId::as_str).collect::<Vec<_>>().join(", "), LOADS_LONG.as_secs()));
         }
         said
     }

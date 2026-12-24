@@ -39,7 +39,7 @@ pub struct MeView {
     /// when a save in the editor last reloaded the scene on preview (the multiview shows RELOADED for a while)
     pub reloaded: Option<Instant>,
     /// scenes loading (in the background)
-    pub loading: Vec<String>,
+    pub loading: Vec<SceneId>,
     /// pictures that did not come, over the last minute
     pub drops: Drops,
     /// the time between two frames: the show's, or the display's if the output window sets the pace

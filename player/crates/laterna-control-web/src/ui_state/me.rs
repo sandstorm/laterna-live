@@ -52,7 +52,7 @@ pub struct Me {
     /// what is wrong while it goes on
     pub warnings: Vec<String>,
     /// scenes loading
-    pub loading: Vec<String>,
+    pub loading: Vec<SceneId>,
     pub down: Vec<DownOutput>,
     /// when the failed outputs are tried again
     pub retry_in: RetryIn,

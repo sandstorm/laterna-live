@@ -17,8 +17,8 @@ use super::music::Did;
 use super::song_finder::SongSearch;
 
 impl Desk {
-    pub(super) fn me_command(&mut self, me: usize, command: MeCommand) {
-        let Some(handle) = self.me(me) else { return log::warn!("no ME {}", me) };
+    pub(super) fn me_command(&mut self, me: MeId, command: MeCommand) {
+        let Some(handle) = self.me(me) else { return log::warn!("no ME {}", me.index()) };
         if let MeCommand::Brightness { brightness } = &command {
             self.show.state.set_brightness(&handle.name, *brightness);
         }
@@ -31,7 +31,7 @@ impl Desk {
 
     /// ME `me` keeps the colours of the scene on program from now on (if that has none, of the next one that has:
     /// `wait_for_colors`), or shows each scene in its own again.
-    fn keep_colors(&self, me: usize, on: bool) {
+    fn keep_colors(&self, me: MeId, on: bool) {
         let Some(handle) = self.me(me) else { return };
         let palette = on.then(|| self.program_colors(handle).unwrap_or_else(Palette::waiting));
         let says = match &palette {
@@ -65,7 +65,7 @@ impl Desk {
     /// The colours the active ME keeps, and its name, when it shows `scene` in them (not a key).
     pub(super) fn kept_colors(&self, scene: &SceneId) -> Option<(MeName, Arc<Palette>)> {
         let per_frame = self.show.state.per_frame();
-        let me = self.me(self.operator.active_me.index())?;
+        let me = self.me(self.operator.active_me)?;
         let palette = per_frame.palette(&me.name).filter(|_| !per_frame.is_key(scene))?;
         Some((me.name.clone(), palette.clone()))
     }
@@ -201,8 +201,8 @@ impl Desk {
             ShowCommand::FindSoundDevices => show.sound.find_devices(),
             ShowCommand::Select { scene } => show.state.set_selected(scene),
             ShowCommand::ActiveMe { me } => self.set_active_me(me),
-            ShowCommand::Bank { me: MeId(i), bank } => {
-                if let Some(me) = self.me(i) {
+            ShowCommand::Bank { me, bank } => {
+                if let Some(me) = self.me(me) {
                     show.state.set_bank(&me.name, bank);
                 }
             }
@@ -243,7 +243,7 @@ impl Desk {
 
     /// The ME control surfaces act on, if there is one `id`.
     fn set_active_me(&mut self, id: MeId) {
-        if let Some(name) = self.me(id.index()).map(|me| me.name.clone()) {
+        if let Some(name) = self.me(id).map(|me| me.name.clone()) {
             self.operator.active_me = id;
             log::info!("active ME: {}", name);
         }

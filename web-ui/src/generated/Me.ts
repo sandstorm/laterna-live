@@ -15,6 +15,7 @@ import type { MeName } from "./MeName.ts";
 import type { OnPreview } from "./OnPreview.ts";
 import type { OnProgram } from "./OnProgram.ts";
 import type { RetryIn } from "./RetryIn.ts";
+import type { SceneId } from "./SceneId.ts";
 import type { Timing } from "./Timing.ts";
 import type { TransitionRate } from "./TransitionRate.ts";
 
@@ -70,7 +71,7 @@ warnings: Array<string>,
 /**
  * scenes loading
  */
-loading: Array<string>, down: Array<DownOutput>, 
+loading: Array<SceneId>, down: Array<DownOutput>, 
 /**
  * when the failed outputs are tried again
  */

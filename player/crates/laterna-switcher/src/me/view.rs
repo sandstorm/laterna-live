@@ -18,7 +18,7 @@ impl Me {
         self.views.store(Arc::new(MeView {
             program: self.program.pgm.as_ref().map(|s| OnProgram { scene: s.name.clone(), render_time: s.took() }),
             preview: self.program.pvw.as_ref().map(|s| OnPreview { scene: s.name.clone(), render_time: s.took(), held: s.held() }),
-            loading: self.program.loading.iter().map(|(s, _)| s.name.to_string()).collect(),
+            loading: self.program.loading.iter().map(|(s, _)| s.name.clone()).collect(),
             transition_position: t.mix(now),
             bar_rest: t.bar_rest(),
             transition_rate: t.rate(),

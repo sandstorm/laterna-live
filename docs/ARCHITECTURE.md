@@ -413,7 +413,7 @@ One commit per line; each changes signatures and their callers only.
   `bank: usize` → `BankId`, `selected() -> Option<SceneId>`. With them, because they
   hold the same ids: `Scene::id`, `PerFrame`, a source's name, the parameters of `Controls` and what an ME compares scenes by.
 - **2b (done 2026-12-24).** `laterna-switcher` `Controls` (ten setters and the readers beside them), `SourceRegistry`, `Costs`.
-- **2c.** `me::Cmd` and `MeHandle`, `linked`, the snapshot's builders (`publish`).
+- **2c (done 2026-12-24).** `me::Cmd` and `MeHandle`, `linked`, the snapshot's builders (`publish`).
 - **2d.** New value objects: `ShowSeconds` (the show clock's seconds; today `now: f64`), `ControlName`. They are made
   where the text or number enters (`command_json`, the clock) and unwrapped where it leaves.
 - **Done when** the count of `id|scene|me: &str` in core and switcher (91 today) is only what stands at an edge, each

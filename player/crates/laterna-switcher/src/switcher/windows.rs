@@ -42,7 +42,7 @@ impl Desk {
 
     /// The first window of ME `me`.
     pub(super) fn window_of(&self, me: MeId) -> Option<OutputWindow> {
-        let name = self.me(me.index())?.name.clone();
+        let name = self.me(me)?.name.clone();
         first_window(&self.routing.routes.lock(), &name).map(|(_, window)| *window)
     }
 
@@ -66,7 +66,7 @@ impl Desk {
 
     /// The first window of ME `me` changed; `open`: from now on. An ME without one gets one, unless it is to be closed.
     fn change_window(&mut self, me: MeId, open: bool, change: impl Fn(OutputWindow) -> OutputWindow) {
-        let Some(name) = self.me(me.index()).map(|me| me.name.clone()) else { return };
+        let Some(name) = self.me(me).map(|me| me.name.clone()) else { return };
         self.change_routes(|routes| {
             let first = first_window(routes, &name).map(|(_, window)| window.id);
             match first {
