@@ -154,7 +154,7 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
     `laterna-switcher` (core + base + algo), the engine that plays a show: `switcher/` (`Switcher::start(Config,
     Show, Ports)`; `desk`: the one thread that carries out every `Command` and publishes the `Snapshot`, its parts `me_slot` (`MeSlot`:
     an ME, its frame rate), `show_clock` (`ShowClock`), `timelines` (`Timelines`: the valid version of each, its position on the show clock, locked while on program), `music` (`MusicPlayer`: the show's one playlist, `state::Music`; one music at a time with the timelines), `linked` (a timeline of several MEs is cued and taken on all of them), `operator` (`OperatorSettings`); `commands`,
-    `outputs`, `windows`, `mes`, `publish`; `routing`, `setup/` (the DeckLink wizard's run), `measure/` (`run`, `table`), `watchdog` (`Watchdog`: the
+    `output_commands`, `windows`, `mes`, `publish`; `routing`, `setup/` (the DeckLink wizard's run), `measure/` (`run`, `table`), `watchdog` (`Watchdog`: the
     loop's rounds, the main thread's frames, `WatchdogThread`)), `show/`
     (`Show`: catalog, state, sources, costs, `controls/`; `MeParts`, `for_sound`: what an ME and the sound get of it), `playing/` (what plays in time, below the sources: `Playing` of `beat/`, `timelines`: `LiveTimelines`, what the tracks read in every frame; `music`: `LiveMusic`; `songs/`: the sound files read on a thread, their waveforms, beat and levels by position; `ShowTime`: the show clock between its ticks), `sound/` (songs to the sound devices on a thread of its own: `player`, `playback`, `voice`, `drift`: follows the show clock; the monitor outputs: `scrub` (the editor's playhead like tape), `tape`; devices behind `Speakers`, a fake one in the tests; it gets `SoundParts`, not the `Show`), `clock` (the show clock), `frames/` (`frame_ring`: frames from one thread's GL context to others'; `me_frames`: an ME's frames for the multiview, the tiles' size), `source/` (a scene on
     its own thread: `SourceThread`, `renderer`, `registry`; `track`: a timeline's track as a `Source`, each clip a `SourceThread` of its own that live values do not reach), `me/` (one thread per ME: `frame_loop`,
@@ -183,7 +183,7 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
   `main`), `cli.rs` (clap: the show's flags, `measure`, `devices`), `menu.rs` (macOS: "Open UI"), `window.rs`,
   `display/` (`mode`: modes and advice; macOS: `mac_modes` switching, `link`: the display link as `DisplayRefreshes`, `awake`), and three folders:
   - `wiring/` (the show put together from its parts): `run_switcher` (the show config from show.json
-    or a folder, the switcher's `Config`, the shell started), `outputs` (the `OutputFactory`: DeckLink and
+    or a folder, the switcher's `Config`, the shell started), `output_factory` (the `OutputFactory`: DeckLink and
     Syphon), `decklink` (device lists, the wizard for Setup), `devices` (`laterna devices`), `source_loader`
     (the three source crates as `SourceLoader`) with `source_kinds` (`SourceKinds`: what a folder holds; dev/laterna-render includes the same file), `show_folder` (a show folder as `Show`),
     `controllers` (the Web UI, editor, APC, Speed Editor, sound input, thumbnails and renders started beside the switcher, `Workers` dropped in

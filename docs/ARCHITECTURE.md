@@ -419,7 +419,7 @@ One commit per line; each changes signatures and their callers only.
 - **Done when** the count of `id|scene|me: &str` in core and switcher (91 today) is only what stands at an edge, each
   with a reason. (2026-12-24: 15 left, all of them helpers of tests that take text for short.)
 
-### Step 3: names (section 8)
+### Step 3: names (section 8) (done 2026-12-24)
 
 One commit per row of the table, by search and replace: `OutSurface` → `PresentedWindow`; `SurfaceView` →
 `ControllerView` (the page's generated types change with it: `ui:types`, `ui:check`, `ui:build`); "control surface" →

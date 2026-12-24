@@ -11,7 +11,7 @@ use laterna_core::show::settings::FullScreen;
 
 use crate::render::multiview::rows_size;
 use super::desk::Desk;
-use super::outputs::SETUP_RUNS;
+use super::output_commands::SETUP_RUNS;
 
 impl Desk {
     /// The window side is told of the open windows whenever one of them changes.

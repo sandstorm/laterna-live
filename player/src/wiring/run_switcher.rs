@@ -19,7 +19,7 @@ use laterna_switcher::switcher::measure;
 use crate::cli::{decklink_specs, SwitcherArgs};
 use crate::process::{logger, restart};
 use crate::shell;
-use crate::wiring::{controllers, decklink, outputs, show_folder};
+use crate::wiring::{controllers, decklink, output_factory, show_folder};
 
 /// A measuring run (`laterna measure`): its settings, and the file its table goes to.
 pub type Measure = (measure::Settings, Option<PathBuf>);
@@ -87,12 +87,12 @@ fn run_show(root: PathBuf, config: Option<Arc<dyn ConfigStore>>, f: &SwitcherArg
         show: show.clone(),
         controllers: Box::new(move |switcher| controllers::start(controllers, &show, switcher)),
     };
-    let output_settings = outputs::OutputSettings {
+    let output_settings = output_factory::OutputSettings {
         #[cfg(all(any(target_os = "macos", target_os = "linux"), feature = "decklink"))]
         card_frames: f.decklink_frames,
     };
     let options = shell::Options {
-        outputs: std::sync::Arc::new(move |routes: &[laterna_core::show::route::Route]| outputs::open(routes, output_settings)),
+        outputs: std::sync::Arc::new(move |routes: &[laterna_core::show::route::Route]| output_factory::open(routes, output_settings)),
         config: config.clone(),
         #[cfg(all(any(target_os = "macos", target_os = "linux"), feature = "decklink"))]
         wizard: Some(decklink::wizard),

@@ -13,7 +13,7 @@ mod me_slot;
 mod mes;
 mod music;
 mod operator;
-mod outputs;
+mod output_commands;
 mod publish;
 mod routing;
 pub mod setup;
