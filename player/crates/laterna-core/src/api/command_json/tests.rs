@@ -12,7 +12,7 @@ use laterna_show_types::colour::Harmony;
 use crate::show::settings::{EditorReload, FullScreen, ShowMode};
 use laterna_show_types::sound::SoundOutputId;
 use crate::show::state::{AfterSong, Arrangement, MusicSongId, SceneLook, SoundSettings};
-use crate::show::timeline::{ClipId, TimelineEdit};
+use laterna_show_timeline::{ClipId, TimelineCommand, TimelineEdit};
 use laterna_source::ParamValue;
 
 /// `text` reads as `command`, and `command` writes the same JSON.

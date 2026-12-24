@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use laterna_core::show::timeline::is_song;
+use laterna_show_timeline::is_song;
 
 /// The most files that are named.
 const MOST_FILES: usize = 5000;

@@ -74,7 +74,7 @@ impl Track {
     }
 
     /// The clips by time.
-    pub(super) fn sorted(mut self) -> Track {
+    pub(crate) fn sorted(mut self) -> Track {
         self.clips.sort_by(|a, b| a.start.total_cmp(&b.start));
         self
     }
@@ -82,7 +82,7 @@ impl Track {
     /// Whether the clips, by time, are right: each one in itself, none reaching into the next, every dissolve on an edit,
     /// within both clips. An error: what is wrong. (It names clips and no moments: while a clip is dragged, the same mistake
     /// stays the same text.)
-    pub(super) fn check(&self) -> Result<(), String> {
+    pub(crate) fn check(&self) -> Result<(), String> {
         self.clips.iter().try_for_each(Clip::check)?;
         let overlap = self.clips.windows(2).find(|pair| pair[0].end() - pair[1].start > ROUNDING);
         if let Some(pair) = overlap {
@@ -97,7 +97,7 @@ impl Track {
 
     /// Only what makes sense: the clips by time, one that reaches into the next ends there, a dissolve only on an edit and
     /// within both clips.
-    pub(super) fn cleaned(self) -> Track {
+    pub(crate) fn cleaned(self) -> Track {
         let mut clips: Vec<Clip> = self.clips.into_iter().filter_map(Clip::cleaned).collect();
         clips.sort_by(|a, b| a.start.total_cmp(&b.start));
         let starts: Vec<f64> = clips.iter().skip(1).map(|clip| clip.start).collect();

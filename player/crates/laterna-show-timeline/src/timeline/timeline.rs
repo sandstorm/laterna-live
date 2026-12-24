@@ -102,7 +102,7 @@ impl Timeline {
 }
 
 /// The songs by time: one that reaches into the next ends there, every number once.
-pub(super) fn cleaned_songs(songs: Vec<Song>) -> Vec<Song> {
+pub(crate) fn cleaned_songs(songs: Vec<Song>) -> Vec<Song> {
     let mut songs: Vec<Song> = songs.into_iter().filter_map(Song::cleaned).collect();
     songs.sort_by(|a, b| a.start.total_cmp(&b.start));
     let starts: Vec<f64> = songs.iter().skip(1).map(|song| song.start).collect();
@@ -114,7 +114,7 @@ pub(super) fn cleaned_songs(songs: Vec<Song>) -> Vec<Song> {
 }
 
 /// The presets in slots there are; no scene without one.
-pub(super) fn cleaned_presets(presets: Presets) -> Presets {
+pub(crate) fn cleaned_presets(presets: Presets) -> Presets {
     let slots = |slots: BTreeMap<PresetSlot, Preset>| slots.into_iter().filter(|(slot, _)| (1..=PRESETS).contains(&slot.number())).collect::<BTreeMap<_, _>>();
     presets.into_iter().map(|(scene, of_scene)| (scene, slots(of_scene))).filter(|(_, of_scene)| !of_scene.is_empty()).collect()
 }

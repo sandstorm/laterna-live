@@ -18,7 +18,7 @@ use crate::api::me_view::{MeView, RetryIn};
 use crate::api::music_view::MusicView;
 use crate::api::render_job::RenderJobView;
 use crate::api::song_view::{SongFileView, SoundView};
-use crate::api::timeline_view::TimelineView;
+use laterna_show_timeline::TimelineView;
 use crate::api::wizard::WizardView;
 use crate::ports::SourceKind;
 use crate::show::catalog::Scene;

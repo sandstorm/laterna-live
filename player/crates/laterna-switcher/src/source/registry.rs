@@ -14,7 +14,7 @@ use laterna_show_types::ids::SceneId;
 use laterna_core::ports::{SourceKind, SourceLoader};
 use laterna_core::show::catalog::Scene;
 use laterna_core::show::state::RenderScale;
-use laterna_core::show::timeline::TrackTarget;
+use laterna_show_timeline::TrackTarget;
 use parking_lot::Mutex;
 
 use crate::source::{SourceSpec, SourceThread, TrackLoader, TrackParts};

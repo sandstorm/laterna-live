@@ -6,7 +6,8 @@ use std::path::{Path, PathBuf};
 
 use ts_rs::{Config, TS};
 
-use laterna_core::api::command::{DskCommand, MeCommand, MusicCommand, SceneCommand, TimelineCommand, WizardRequest};
+use laterna_show_timeline::TimelineCommand;
+use laterna_core::api::command::{DskCommand, MeCommand, MusicCommand, SceneCommand, WizardRequest};
 use laterna_core::api::command_json::CommandJson;
 use laterna_core::show::config::NewGroup;
 

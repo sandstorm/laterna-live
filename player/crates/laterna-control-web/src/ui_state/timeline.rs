@@ -3,8 +3,7 @@
 
 use laterna_show_types::ids::SceneId;
 use laterna_core::api::snapshot::Snapshot;
-use laterna_core::api::timeline_view::TimelineView;
-use laterna_core::show::timeline::Timeline;
+use laterna_show_timeline::{Timeline, TimelineView};
 use serde::Serialize;
 use ts_rs::TS;
 

@@ -1,12 +1,12 @@
-//! A `TimelineStore` that keeps the timelines in memory.
+//! For tests of what uses timelines: `MemoryTimelines`, a `TimelineStore` that keeps the timelines in memory.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use parking_lot::Mutex;
 
-use crate::ports::TimelineStore;
-use crate::show::timeline::Timeline;
+use crate::api::TimelineStore;
+use crate::timeline::Timeline;
 
 /// A file nobody saved is an empty timeline.
 #[derive(Default)]

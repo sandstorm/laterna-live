@@ -3,7 +3,8 @@
 use std::sync::Arc;
 
 use laterna_base_gl::ShareGroup;
-use laterna_core::ports::{ConfigStore, OutputFactory, TimelineStore, Windows};
+use laterna_show_timeline::TimelineStore;
+use laterna_core::ports::{ConfigStore, OutputFactory, Windows};
 use laterna_core::show::automix::Automix;
 use laterna_show_types::ids::MeName;
 use laterna_core::show::config::{MeSpec, Reference};

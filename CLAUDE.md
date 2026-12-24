@@ -140,17 +140,18 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
   - `source`: `laterna-source` (the `Source` trait, `Param` and its values `ParamValue`, `Env`: live or a render and the seed, handed to a source when it loads), `-source-cables` (cables.gl in Rust: engine, ops,
     shaders), `-source-isf`, `-source-shadertoy` (on -source-isf);
   - `show` (a concept of the show each, docs/ARCHITECTURE.md step 4; may use each other, `algo` and `source`): `-show-types` (what every part names things by: `ids`: `SceneId`, `MeId`, `MeName`, `DskId`, `BankId`, `PresetSlot`, `ControlName`;
-    `time::ShowSeconds`, `controls` (`Values`, `Animation`, `Preset`), `colour` (`hue`, `ColorWheel`), `sound` (`ChannelOutputs`, `linked_file`));
+    `time::ShowSeconds`, `controls` (`Values`, `Animation`, `Preset`), `colour` (`hue`, `ColorWheel`), `sound` (`ChannelOutputs`, `linked_file`)),
+    `-show-timeline` (`Timeline`: songs and tracks of clips, what they show at a moment; `TimelineEdit`, `TimelineCommand`, `TimelineView`; `TimelineStore`: the port they are kept through, `testing::MemoryTimelines`);
   - `core`: `laterna-core`, the centre, the show as data and its ports (no threads of its own, no GL calls, no
     files, sockets, devices or windows): `show/` (names nothing of `api/`; `config::ShowConfig`; `catalog::Catalog` of `Scene`s,
     `state::ShowState` of parts (`Arrangement`, `SceneLook`, `SceneControls`, `MeOnAir`) with its JSON, state.json v4 (control values typed: `ParamValue`, `Animation`) and `state::State` that owns it while the show runs, `banks`, `route` (a `Route`: a `Sink` and what it shows, `Shown`: an ME's feed or the multiview), `surface` (`Surface`: one feed of an ME to several outputs, each a `Section` of it; `normalized`: a route on one shows its feed), `output_window` (`OutputWindow`: a window is an output with an id), `restart` (`Drastic`),
-    `costs`, `timeline::Timeline`: songs and tracks of clips, what they show at a moment), `api/` (`command::Command` in (`command/`: a file per target, all named `command::…`), scenes by `SceneId`, its JSON in `command_json` (`{"me": 0, "do": "cue", "scene": …}`); `InternalCommand`: what only the show's own parts send; `snapshot::Snapshot` out with its plain views
+    `costs`), `api/` (`command::Command` in (`command/`: a file per target, all named `command::…`), scenes by `SceneId`, its JSON in `command_json` (`{"me": 0, "do": "cue", "scene": …}`); `InternalCommand`: what only the show's own parts send; `snapshot::Snapshot` out with its plain views
     (`me_view::MeView`, `BeatView`, …); `answer`: a command that has an answer carries a `RequestId`, its answer comes out in
     `Snapshot::answers`, the latest per kind; `wizard`: the DeckLink setup's question in the snapshot, `WizardView`;
     `handle::SwitcherHandle`: send never blocks, the snapshot is swapped whole; no reply channels), `ports/`
     (`SourceLoader`: scenes to `Source`; `OutputFactory` + `Output`, `OutputError`: retry, reopen, give up;
-    `retire_on_thread`; `RenderJobs`: the renders Setup starts; `DisplayRefreshes`; `Store`: the state; `TimelineStore`: the timelines; `ConfigStore`: show.json; `Windows`: output windows,
-    answered by `InternalCommand::WindowShown` / `Displays`), `testing/` (`MemoryStore`, `MemoryTimelines`, `MemoryConfig`,
+    `retire_on_thread`; `RenderJobs`: the renders Setup starts; `DisplayRefreshes`; `Store`: the state; `ConfigStore`: show.json; `Windows`: output windows,
+    answered by `InternalCommand::WindowShown` / `Displays`), `testing/` (`MemoryStore`, `MemoryConfig`,
     `capture_log`). `laterna_core::FrameRate` is laterna-algo-frametime's. It uses laterna-base-gl only for the types in
     the ports' signatures;
     `laterna-switcher` (core + base + algo), the engine that plays a show: `switcher/` (`Switcher::start(Config,
@@ -167,7 +168,7 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
     failed outputs again, `routing`), `render/` (`mixer/`, `multiview`: the
     multiview picture from the frame rings and the snapshot, gpu_timer, `identify/` (`picture`)), `timing`, `testing/`
     (`sources`: a `TestLoader`: red, a control, a crash, a hang; `show`: a show of it; `outputs`: recording outputs). Its modules have an order without circles, in `lib.rs`: a module uses only those before it; `frames`, `me`, `multiview`, `outputs`, `render`, `timing` are private to the crate;
-  - `store` (adapter, implements `Store`, `TimelineStore` and `ConfigStore`, depends only on laterna-core): `-store-folder` (`show_json/`:
+  - `store` (adapter, implements `Store`, `ConfigStore` and laterna-show-timeline's `TimelineStore`, depends only on laterna-core and `show`): `-store-folder` (`show_json/`:
     `ShowJson`, `parse`, `write`, `edit_mes`, `add_group`, `older`: files from before windows were outputs; `scan`: the scenes; `show_files`: the files' places, the shows beside, folders with scenes; `folder_store` + `state_file`:
     `<show>/state.json`; `folder_timelines`: `<group>/<name>/timeline.json`; both written on a thread of their own (`delayed_writer`) by `write_json`, in one step);
   - `io` (adapters, implement `Output`, depend only on laterna-core + base): `-io-decklink` (shim, vendored SDK headers, the

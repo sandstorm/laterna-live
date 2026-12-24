@@ -439,7 +439,8 @@ The group `show` is new in the dependency test: below `core`, above `source`; ad
 - **4b.** (done 2026-12-24) The imports in every crate name `laterna_show_types`; core's old paths go. (Owner 2026-12-24: the control
   data `Values`, `Animation`, `Preset` lie here for now; whether "controls" becomes a concept of its own is decided in
   step 7.)
-- **4c. `laterna-show-timeline`, the data.** `laterna-core/src/show/timeline/` as `timeline/` and `edit/`; then
+- **4c. `laterna-show-timeline`, the data.** (done 2026-12-24; `MemoryTimelines` went with its port, as `testing/`;
+  `EditedView` stays in core with `ShowCommand::EditTimeline`) `laterna-core/src/show/timeline/` as `timeline/` and `edit/`; then
   `TimelineCommand` (`api/command/timeline.rs`), `TimelineView` (`api/timeline_view.rs`) and the port `TimelineStore`
   as `api/`. `laterna-core`'s `Command` and `Snapshot` name them; `laterna-store-folder` implements the port from there.
 - **4d. The rules.** `Transport` out of `laterna-switcher/src/playing/timelines.rs`; then `Timelines`

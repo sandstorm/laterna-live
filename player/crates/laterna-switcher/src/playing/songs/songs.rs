@@ -10,7 +10,7 @@ use arc_swap::ArcSwap;
 use laterna_base_media::audio::SoundFile;
 use laterna_show_types::ids::SceneId;
 use laterna_core::api::song_view::{SongFacts, SongFileState, SongFileView, SongOwner, SongTempo};
-use laterna_core::show::timeline::{BeatGrid, Song};
+use laterna_show_timeline::{BeatGrid, Song};
 use parking_lot::Mutex;
 
 use crate::playing::beat::Now;
@@ -157,7 +157,7 @@ impl Songs {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use laterna_core::show::timeline::Timeline;
+    use laterna_show_timeline::Timeline;
     use serde_json::json;
 
     use crate::playing::timelines::Transport;

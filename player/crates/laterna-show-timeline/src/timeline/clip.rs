@@ -90,25 +90,25 @@ impl Clip {
     }
 
     /// How much of its start it takes to come in: its fade, or the half of its dissolve after its start.
-    pub(super) fn coming_in(&self) -> f64 {
+    pub(crate) fn coming_in(&self) -> f64 {
         self.fade + self.dissolve / 2.0
     }
 
     /// How far it has come in at `time`, 0..1 (1: it alone): by its dissolve, or by its fade.
-    pub(super) fn come_in(&self, time: f64) -> f64 {
+    pub(crate) fn come_in(&self, time: f64) -> f64 {
         let (from, length) = if self.dissolve > 0.0 { (self.seen_from(), self.dissolve) } else { (self.start, self.fade) };
         if length > 0.0 { ((time - from) / length).clamp(0.0, 1.0) } else { 1.0 }
     }
 
     /// How much of it is left at `time`, 1..0 while it goes out.
-    pub(super) fn left(&self, time: f64) -> f64 {
+    pub(crate) fn left(&self, time: f64) -> f64 {
         if self.fade_out > 0.0 { ((self.end() - time) / self.fade_out).clamp(0.0, 1.0) } else { 1.0 }
     }
 
     /// How the scene with the controls `params` is set at `time`: the defaults, over them the preset (`stored`: what is
     /// in the clip's slot), over that the clip's values, over that its keyframes. The beat and the sound move what the
     /// clip does not set itself. A value that does not fit its control is left out.
-    pub(super) fn look(&self, params: &[Param], stored: Option<&Preset>, time: f64) -> ClipLook {
+    pub(crate) fn look(&self, params: &[Param], stored: Option<&Preset>, time: f64) -> ClipLook {
         let at = time - self.start;
         let value = |param: &Param| {
             let steps = matches!(param.kind, ParamKind::Choice { .. });
@@ -125,7 +125,7 @@ impl Clip {
 
     /// As `look` at its start, before the scene's controls are known (its source loads): everything set, whether it fits
     /// or not.
-    pub(super) fn first_look(&self, stored: Option<&Preset>) -> ClipLook {
+    pub(crate) fn first_look(&self, stored: Option<&Preset>) -> ClipLook {
         let mut values = stored.map(|preset| preset.values.clone()).unwrap_or_default();
         values.extend(self.values.clone());
         values.extend(self.keyframes.iter().filter_map(|(name, keyframes)| Some((name.clone(), keyframes.value(0.0, false)?))));
@@ -138,7 +138,7 @@ impl Clip {
     }
 
     /// Whether it can be a clip. An error: what is wrong with it.
-    pub(super) fn check(&self) -> Result<(), String> {
+    pub(crate) fn check(&self) -> Result<(), String> {
         let wrong = |what: &str| Err(format!("clip {}: {}", self.id.0, what));
         if !is_moment(self.start) {
             return wrong("it starts before the timeline");
@@ -166,13 +166,13 @@ impl Clip {
     }
 
     /// Without the names that have no keyframes left.
-    pub(super) fn without_empty_keyframes(mut self) -> Clip {
+    pub(crate) fn without_empty_keyframes(mut self) -> Clip {
         self.keyframes.retain(|_, keyframes| !keyframes.is_empty());
         self
     }
 
     /// Only what makes sense (None: no clip at all).
-    pub(super) fn cleaned(mut self) -> Option<Clip> {
+    pub(crate) fn cleaned(mut self) -> Option<Clip> {
         if !is_moment(self.start) || !is_length(self.length) {
             return None;
         }

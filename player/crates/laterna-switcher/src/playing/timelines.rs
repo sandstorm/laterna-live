@@ -8,7 +8,7 @@ use std::time::Instant;
 use arc_swap::{ArcSwap, ArcSwapOption};
 use laterna_show_types::time::ShowSeconds;
 use laterna_show_types::ids::SceneId;
-use laterna_core::show::timeline::Timeline;
+use laterna_show_timeline::Timeline;
 
 use crate::clock::{Clock, Tick};
 

@@ -42,8 +42,8 @@ impl ShowFolder for Disk {
 #[test]
 fn linked_folders_of_songs() {
     let song = serde_json::json!({"version": 1, "songs": [{"id": 1, "file": "set/late/a.mp3", "start": 0.0, "length": 9.0, "grid": {"bpm": 120.0, "first": 0.0}}]});
-    let timeline = Arc::new(laterna_core::show::timeline::Timeline::from_json(&song).unwrap());
-    let view = laterna_core::api::timeline_view::TimelineView { scene: "led/show".into(), timeline, revision: 0, refused: 0, playing: false, fading_out: false, position: 0.0, on_air: false, locked: false, error: None };
+    let timeline = Arc::new(laterna_show_timeline::Timeline::from_json(&song).unwrap());
+    let view = laterna_show_timeline::TimelineView { scene: "led/show".into(), timeline, revision: 0, refused: 0, playing: false, fading_out: false, position: 0.0, on_air: false, locked: false, error: None };
     let folders = SongFolders::default().with("/music/set".into()).unwrap().with("/usb/gone".into()).unwrap();
     let scenes = Arc::new(vec![Scene { id: "led/show".into(), name: "Evening".into(), group: 0, file: PathBuf::new() }]);
     let snapshot = Snapshot { scenes, timelines: vec![view], state: Arc::new(ShowState::default().with_song_folders(folders)), ..Default::default() };

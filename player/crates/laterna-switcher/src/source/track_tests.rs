@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 use laterna_base_gl::{self as gl, OffscreenGlContext};
 use laterna_show_types::ids::{DskId, SceneId};
 use laterna_core::show::state::FrameRateCap;
-use laterna_core::show::timeline::{Timeline, TimelineEdit, TrackTarget};
+use laterna_show_timeline::{Timeline, TimelineEdit, TrackTarget};
 use laterna_core::testing::{capture_log, log_lines};
 use laterna_core::FrameRate;
 use laterna_source::ParamValue;

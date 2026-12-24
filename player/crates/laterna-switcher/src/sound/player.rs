@@ -13,7 +13,7 @@ use laterna_show_types::time::ShowSeconds;
 use laterna_show_types::ids::SceneId;
 use laterna_core::api::song_view::{SongFacts, SongOwner};
 use laterna_core::show::state::{Music, SoundOutput, SoundOutputs, SoundRole};
-use laterna_core::show::timeline::Song;
+use laterna_show_timeline::Song;
 
 use crate::playing::music::MusicRun;
 use crate::playing::timelines::{LiveTimeline, Transport};

@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use laterna_show_types::ids::SceneId;
-use crate::show::timeline::Timeline;
+use crate::timeline::Timeline;
 
 #[derive(Clone, PartialEq, Debug)]
 pub struct TimelineView {

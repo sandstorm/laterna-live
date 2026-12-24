@@ -7,6 +7,7 @@ description = "The engine that plays a laterna-core show: the show clock, a thre
 [dependencies]
 laterna-core = { path = "../laterna-core" }
 laterna-show-types = { path = "../laterna-show-types" } # the ids, a control's values, the show clock's seconds
+laterna-show-timeline = { path = "../laterna-show-timeline" }
 laterna-algo-audio-beat = { path = "../laterna-algo-audio-beat" }
 laterna-algo-audio-levels = { path = "../laterna-algo-audio-levels" }
 laterna-algo-camera = { path = "../laterna-algo-camera" }

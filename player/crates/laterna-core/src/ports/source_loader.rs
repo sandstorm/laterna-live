@@ -21,7 +21,7 @@ pub enum SourceKind {
     Isf,
     /// Shadertoy code
     Shadertoy,
-    /// a timeline of other scenes (`show::timeline`): the switcher plays it, no loader loads it
+    /// a timeline of other scenes (laterna-show-timeline): the switcher plays it, no loader loads it
     Timeline,
 }
 

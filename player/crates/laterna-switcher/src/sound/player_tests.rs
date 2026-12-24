@@ -6,7 +6,7 @@ use laterna_base_media::audio::SoundFile;
 use laterna_core::api::song_view::{SongFileState, SongLoudness, SongTempo};
 use laterna_show_types::sound::SoundOutputId;
 use laterna_core::show::state::{MusicSongId, SoundRole};
-use laterna_core::show::timeline::Timeline;
+use laterna_show_timeline::Timeline;
 use laterna_core::testing::capture_log;
 use parking_lot::Mutex;
 use serde_json::json;

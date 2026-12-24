@@ -205,7 +205,7 @@ mod tests {
     use std::path::{Path, PathBuf};
 
     use laterna_show_types::ids::SceneId;
-    use laterna_core::show::timeline::Timeline;
+    use laterna_show_timeline::Timeline;
     use serde_json::json;
 
     use crate::playing::songs::SongPlace;

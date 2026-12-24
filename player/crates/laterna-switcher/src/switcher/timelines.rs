@@ -6,12 +6,9 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use laterna_show_types::time::ShowSeconds;
-use laterna_core::api::command::TimelineCommand;
+use laterna_show_timeline::{Timeline, TimelineCommand, TimelineEdit, TimelineStore, TimelineView};
 use laterna_show_types::ids::SceneId;
-use laterna_core::api::timeline_view::TimelineView;
-use laterna_core::ports::TimelineStore;
 use laterna_show_types::sound::linked_file;
-use laterna_core::show::timeline::{Timeline, TimelineEdit};
 
 use crate::playing::timelines::{LiveTimeline, LiveTimelines, Transport};
 use super::song_finder::TimelineSearch;
@@ -316,7 +313,7 @@ impl Timelines {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use laterna_core::testing::MemoryTimelines;
+    use laterna_show_timeline::testing::MemoryTimelines;
     use serde_json::json;
     use super::super::song_finder::SongSearch;
     use laterna_core::api::song_view::SongOwner;

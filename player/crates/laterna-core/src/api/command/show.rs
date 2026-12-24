@@ -1,8 +1,9 @@
 //! The show as a whole.
 
+use std::time::Duration;
+
 use serde::{Deserialize, Serialize};
 use super::beat::BeatCommand;
-use super::timeline::EditedView;
 
 use crate::api::answer::RequestId;
 use crate::show::config::NewGroup;
@@ -67,3 +68,20 @@ pub enum ShowCommand {
     #[serde(skip)]
     AddGroup { id: RequestId, group: NewGroup },
 }
+
+/// What the multiview shows while a timeline is edited (the Speed Editor's FULL VIEW).
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub enum EditedView {
+    /// the previews of the MEs the timeline is on fill it
+    #[default]
+    Timeline,
+    /// the active ME's preview fills it, whatever is on it (the source of the Speed Editor's Source mode)
+    Preview,
+    /// its rows, as without an editor
+    Tiles,
+}
+
+/// How long a timeline counts as edited after an editor said so (`ShowCommand::EditTimeline`): one that is gone says nothing more.
+pub const EDITED_FOR: Duration = Duration::from_secs(3);

@@ -6,7 +6,7 @@ use std::sync::Arc;
 use laterna_core::api::command::MeCommand;
 use laterna_show_types::ids::{MeId, MeName, SceneId};
 use laterna_core::api::me_view::MeView;
-use laterna_core::show::timeline::Timeline;
+use laterna_show_timeline::Timeline;
 
 use crate::me::Cmd;
 use super::desk::Desk;
@@ -68,7 +68,7 @@ impl Desk {
 mod tests {
     use super::*;
     use laterna_core::api::me_view::{OnPreview, OnProgram};
-    use laterna_core::show::timeline::TimelineEdit;
+    use laterna_show_timeline::TimelineEdit;
     use serde_json::json;
     use std::time::Duration;
 

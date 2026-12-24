@@ -3,7 +3,7 @@
 use laterna_base_media::audio::SoundFile;
 use laterna_show_types::time::ShowSeconds;
 use laterna_core::api::song_view::{SongFacts, SongFileState, SongOwner, SongTempo};
-use laterna_core::testing::MemoryTimelines;
+use laterna_show_timeline::testing::MemoryTimelines;
 
 use super::*;
 use crate::show::Show;

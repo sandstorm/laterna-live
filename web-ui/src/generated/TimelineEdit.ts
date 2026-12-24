@@ -9,7 +9,7 @@ import type { SongId } from "./SongId.ts";
 import type { TrackTarget } from "./TrackTarget.ts";
 
 /**
- * A change to one thing, named by its number: two surfaces that change different things do not disturb each other; of
+ * A change to one thing, named by its number: two controllers that change different things do not disturb each other; of
  * two changes to the same thing the later one counts. A controller makes up the numbers of new clips and songs at random,
  * so that two never choose the same one. As JSON: `{"do": "putClip", "target": {"me": "STAGE"}, "clip": {…}}`.
  */

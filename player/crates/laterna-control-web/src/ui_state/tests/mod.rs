@@ -169,8 +169,8 @@ fn setup_lists_the_multiview() {
 #[test]
 fn a_timeline_and_what_is_in_it() {
     let edits = json!([{"do": "putClip", "target": {"me": "LED"}, "clip": {"id": 1, "start": 0, "length": 8, "scene": "led/c"}}]);
-    let timeline = laterna_core::show::timeline::Timeline::default().edited(serde_json::from_value(edits).unwrap()).unwrap();
-    let view = laterna_core::api::timeline_view::TimelineView { scene: "led/show".into(), timeline: Arc::new(timeline), revision: 4, refused: 2, playing: true, fading_out: true, position: 12.5, on_air: true, locked: true, error: None };
+    let timeline = laterna_show_timeline::Timeline::default().edited(serde_json::from_value(edits).unwrap()).unwrap();
+    let view = laterna_show_timeline::TimelineView { scene: "led/show".into(), timeline: Arc::new(timeline), revision: 4, refused: 2, playing: true, fading_out: true, position: 12.5, on_air: true, locked: true, error: None };
     let show = Snapshot { timelines: vec![view], ..busy_show() };
     let images = ImageLibrary::new(std::env::temp_dir().join("cn-no-such-show"));
     let v = serde_json::to_value(state(&show, &Extra { editor: true, images: &images, build: "b", start_note: None })).unwrap();

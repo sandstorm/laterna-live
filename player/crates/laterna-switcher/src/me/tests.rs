@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use laterna_base_gl::{self as gl, OffscreenGlContext};
-use laterna_core::show::timeline::TrackTarget;
+use laterna_show_timeline::TrackTarget;
 use laterna_core::api::command::{DskCommand, MeCommand};
 use laterna_show_types::ids::{DskId, SceneId};
 use laterna_core::ports::OutputFactory;

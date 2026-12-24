@@ -13,12 +13,12 @@ mod music;
 mod output;
 mod scene;
 mod show;
-mod timeline;
 
 use std::path::PathBuf;
 
 use laterna_source::ParamValue;
 
+use laterna_show_timeline::TimelineCommand;
 use laterna_show_types::ids::{ControlName, MeId, SceneId};
 use crate::show::output_window::WindowId;
 
@@ -28,8 +28,7 @@ pub use me::{DskCommand, MeCommand};
 pub use music::MusicCommand;
 pub use output::{CHANGED_ELSEWHERE, DELAY_TEST_FLASHES, IdentifyRequest, OutputCommand, RouteAnswer, RouteRequest, RoutingRevision, WizardRequest};
 pub use scene::SceneCommand;
-pub use show::ShowCommand;
-pub use timeline::{EDITED_FOR, EditedView, TimelineCommand};
+pub use show::{EDITED_FOR, EditedView, ShowCommand};
 
 /// What a controller asks of the show. Its JSON names the target first, then what to do (`"do"`) and its
 /// values: `{"me": 0, "do": "cue", "scene": "led/x"}`, `{"me": 0, "dsk": 1, "do": "arm", "scene": "lt/a", "armed":

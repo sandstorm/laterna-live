@@ -6,7 +6,7 @@ use std::time::Instant;
 
 use laterna_show_types::ids::{DskId, SceneId};
 use laterna_core::show::state::RenderScale;
-use laterna_core::show::timeline::TrackTarget;
+use laterna_show_timeline::TrackTarget;
 
 use crate::source::registry::SourceRequest;
 use crate::source::{SourceThread, Status};

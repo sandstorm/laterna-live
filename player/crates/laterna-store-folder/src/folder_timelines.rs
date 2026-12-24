@@ -1,9 +1,8 @@
-//! `FolderTimelines`: laterna-core's `TimelineStore` with a `timeline.json` in each timeline's folder.
+//! `FolderTimelines`: laterna-show-timeline's `TimelineStore` with a `timeline.json` in each timeline's folder.
 
 use std::path::{Path, PathBuf};
 
-use laterna_core::ports::TimelineStore;
-use laterna_core::show::timeline::{is_song, Timeline};
+use laterna_show_timeline::{Timeline, TimelineStore, is_song};
 use serde_json::Value;
 
 use crate::delayed_writer::DelayedWriter;
@@ -67,7 +66,7 @@ impl TimelineStore for FolderTimelines {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use laterna_core::show::timeline::TimelineEdit;
+    use laterna_show_timeline::TimelineEdit;
     use serde_json::json;
 
     fn with_clip(start: f64) -> Timeline {

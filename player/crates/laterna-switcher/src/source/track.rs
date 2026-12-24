@@ -16,7 +16,7 @@ use laterna_core::show::catalog::Catalog;
 use laterna_show_types::colour::Harmony;
 use laterna_show_types::controls::{Animations, Values, for_source};
 use laterna_core::show::state::{FrameRateCap, RenderScale, State};
-use laterna_core::show::timeline::{Clip, ClipId, ClipLook, Timeline, TrackTarget};
+use laterna_show_timeline::{Clip, ClipId, ClipLook, Timeline, TrackTarget};
 use laterna_source::{Param, ParamKind, ParamValue, Source};
 
 use crate::clock::Tick;

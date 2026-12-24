@@ -4,7 +4,8 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use laterna_base_gl::{self as gl, OffscreenGlContext};
-use laterna_core::api::command::{Command, DskCommand, MeCommand, MusicCommand, OutputCommand, RouteAnswer, RouteRequest, WizardRequest, ShowCommand, SceneCommand, TimelineCommand};
+use laterna_show_timeline::TimelineCommand;
+use laterna_core::api::command::{Command, DskCommand, MeCommand, MusicCommand, OutputCommand, RouteAnswer, RouteRequest, WizardRequest, ShowCommand, SceneCommand};
 use laterna_core::show::config::MeEdit;
 use laterna_show_types::ids::{BankId, DskId, MeId, MeName, PresetSlot, SceneId};
 use laterna_core::api::answer::{Answered, RequestId};
@@ -19,7 +20,8 @@ use laterna_core::show::palette::KeepsColors;
 use laterna_core::show::output_window::WindowId;
 use laterna_core::show::route::{Feed, Route, Shown, Sink};
 use laterna_core::show::settings::{EditorReload, ShowMode, Startup, TransitionRate, WindowMode};
-use laterna_core::testing::{MemoryConfig, MemoryTimelines};
+use laterna_show_timeline::testing::MemoryTimelines;
+use laterna_core::testing::MemoryConfig;
 use laterna_source::ParamValue;
 use serde_json::json;
 

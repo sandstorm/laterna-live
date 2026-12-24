@@ -1,10 +1,8 @@
-//! What a timeline does, and what the multiview shows while one is edited.
-
-use std::time::Duration;
+//! What a timeline does.
 
 use serde::{Deserialize, Serialize};
 
-use crate::show::timeline::TimelineEdit;
+use crate::edit::TimelineEdit;
 
 /// What a timeline does: it plays with the show clock from `Play` to `Stop`, on air or not; a cut neither starts nor
 /// stops it. On program it is locked: edits are refused, from every controller, until it is unlocked.
@@ -31,20 +29,3 @@ pub enum TimelineCommand {
     /// changes made together: all of them, or none if one is refused
     Edit { edits: Vec<TimelineEdit> },
 }
-
-/// What the multiview shows while a timeline is edited (the Speed Editor's FULL VIEW).
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
-pub enum EditedView {
-    /// the previews of the MEs the timeline is on fill it
-    #[default]
-    Timeline,
-    /// the active ME's preview fills it, whatever is on it (the source of the Speed Editor's Source mode)
-    Preview,
-    /// its rows, as without an editor
-    Tiles,
-}
-
-/// How long a timeline counts as edited after an editor said so (`ShowCommand::EditTimeline`): one that is gone says nothing more.
-pub const EDITED_FOR: Duration = Duration::from_secs(3);

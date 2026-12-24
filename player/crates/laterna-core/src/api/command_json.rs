@@ -96,7 +96,8 @@ fn family<T: DeserializeOwned>(v: &Value) -> Option<Result<T, serde_json::Error>
 }
 
 #[cfg(feature = "ts")]
-use crate::api::command::{DskCommand, SceneCommand, TimelineCommand};
+use laterna_show_timeline::TimelineCommand;
+use crate::api::command::{DskCommand, SceneCommand};
 #[cfg(feature = "ts")]
 use laterna_show_types::ids::{DskId, MeId, SceneId};
 

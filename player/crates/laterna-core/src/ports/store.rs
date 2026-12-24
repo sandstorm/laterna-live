@@ -1,7 +1,5 @@
 //! The ports where a show is kept: `Store` for its state between runs (`testing::MemoryStore` keeps it in memory),
-//! `TimelineStore` for its timelines (`testing::MemoryTimelines`), `ConfigStore` for its configuration (MEs, groups, routing, frame rate).
-
-use std::path::{Path, PathBuf};
+//! `ConfigStore` for its configuration (MEs, groups, routing, frame rate).
 
 use laterna_algo_frametime::FrameRate;
 
@@ -11,28 +9,12 @@ use crate::show::config::{NewGroup, ShowConfig, ShowMes};
 use crate::show::route::Route;
 use crate::show::surface::Surface;
 use crate::show::state::ShowState;
-use crate::show::timeline::Timeline;
 
 pub trait Store: Send + Sync {
     /// The state as last kept (nothing kept yet: the default).
     fn load(&self) -> Result<ShowState, String>;
     /// Keeps `state`. Returns at once: the writing happens elsewhere, later, never in the caller's frame.
     fn save(&self, state: &ShowState);
-    /// Returns once everything given to `save` is kept (quitting).
-    fn flush(&self) {}
-}
-
-/// The show's timelines, each in the file its scene shows (`Scene::file`).
-pub trait TimelineStore: Send + Sync {
-    fn load(&self, file: &Path) -> Result<Timeline, String>;
-    /// An empty timeline as `file`, written when this returns, in a folder of its own that is not there yet.
-    fn create(&self, file: &Path) -> Result<(), String>;
-    /// Keeps `timeline` as `file`. Returns at once, as `Store::save` does.
-    fn save(&self, file: &Path, timeline: &Timeline);
-    /// The sound files beside `file`, by name: its songs name one of them.
-    fn songs(&self, file: &Path) -> Vec<PathBuf>;
-    /// The sound file at `below` in `folder`, a linked one or the show's folder of music (None: it is not there, or not in the folder).
-    fn linked_song(&self, folder: &Path, below: &str) -> Option<PathBuf>;
     /// Returns once everything given to `save` is kept (quitting).
     fn flush(&self) {}
 }

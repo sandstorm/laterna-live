@@ -1,7 +1,7 @@
 //! The controls' tests: values reach running and new copies and are kept; presets, reset, randomize.
 
 use laterna_show_types::ids::PresetSlot;
-use laterna_core::show::timeline::TrackTarget;
+use laterna_show_timeline::TrackTarget;
 use laterna_core::api::command::BeatCommand;
 use laterna_show_types::controls::Animation;
 use laterna_core::show::state::SoundSettings;

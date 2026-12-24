@@ -11,7 +11,7 @@ use std::time::Duration;
 
 use laterna_show_types::ids::SceneId;
 use laterna_core::api::song_view::SongOwner;
-use laterna_core::ports::TimelineStore;
+use laterna_show_timeline::TimelineStore;
 use laterna_show_types::sound::linked_file;
 use laterna_core::show::state::{SongFolders, MUSIC_FOLDER};
 
@@ -122,7 +122,7 @@ mod tests {
     use laterna_core::api::song_view::SongFileState;
     use std::time::{Duration, Instant};
 
-    use laterna_core::show::timeline::Timeline;
+    use laterna_show_timeline::Timeline;
     use parking_lot::Mutex;
 
     use super::*;
