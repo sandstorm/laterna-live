@@ -10,7 +10,8 @@ use crate::show::config::NewGroup;
 use laterna_show_types::ids::{BankId, MeId, SceneId};
 use crate::show::settings::{EditorReload, ShowMode};
 use laterna_show_types::sound::SoundOutputId;
-use crate::show::state::{Arrangement, SceneLook, SoundOutputs};
+use crate::show::state::{Arrangement, SceneLook};
+use laterna_show_music::SoundOutputs;
 
 /// The show as a whole.
 #[derive(PartialEq, Debug, Serialize, Deserialize)]

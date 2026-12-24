@@ -12,10 +12,9 @@ use laterna_show_types::time::ShowSeconds;
 use laterna_show_types::ids::SceneId;
 use laterna_show_timeline::PlayingTimelines;
 use laterna_core::api::song_view::{SongFacts, SongOwner};
-use laterna_core::show::state::{Playlist, SoundOutput, SoundOutputs, SoundRole};
+use laterna_show_music::{MusicRun, Playlist, SoundOutput, SoundOutputs, SoundRole};
 use laterna_show_timeline::Song;
 
-use crate::playing::music::MusicRun;
 use laterna_show_timeline::{PlayingTimeline, Transport};
 use super::SoundReads;
 use super::playback::{Playback, SongRun, Wanted};

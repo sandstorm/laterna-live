@@ -209,9 +209,8 @@ fn songs_and_sound_outputs() {
 /// The playlist with what is known of its files; that a song plays on is not sent, that it was moved is.
 #[test]
 fn the_music_player() {
-    use laterna_core::api::music_view::{MusicTransport, MusicView};
+    use laterna_show_music::{MusicSongId, MusicTransport, MusicView};
     use laterna_core::api::song_view::{SongFacts, SongFileState, SongFileView, SongLoudness, SongOwner, SongTempo};
-    use laterna_core::show::state::MusicSongId;
     let facts = SongFacts { seconds: 200.5, channels: 2, tempo: SongTempo::None, loudness: Some(SongLoudness { integrated: -9.96, peak: 0.0 }), peaks: Arc::new(vec![7]) };
     let song = |file: &str, state| SongFileView { owner: SongOwner::Music, file: file.into(), state };
     let songs = Arc::new(vec![song("a.mp3", SongFileState::Ready(facts)), song("set/b.mp3", SongFileState::Failed("not found".into()))]);

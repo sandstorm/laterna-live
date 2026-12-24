@@ -7,7 +7,7 @@ use std::time::Instant;
 use laterna_base_media::audio::SoundFile;
 
 use super::MusicBeat;
-use crate::playing::music::MusicRun;
+use laterna_show_music::MusicRun;
 use crate::playing::ShowTime;
 
 /// More than this (seconds) is not caught up with: the thread stood still, or the show clock jumped.
@@ -79,12 +79,12 @@ fn mono_at(sound: &SoundFile, at: f64) -> f32 {
 mod tests {
     use super::*;
     use crate::playing::beat::{Beat, Settings};
-    use crate::playing::music::PlayingMusic;
+    use laterna_show_music::{MusicSongId, PlayingMusic};
     use crate::playing::songs::{SongLevels, SongPlace, Songs};
     use laterna_core::api::command::{BeatCommand, TempoScale};
     use laterna_core::api::song_view::{SongFacts, SongFileState, SongOwner, SongTempo};
     use laterna_core::show::published::Published;
-    use laterna_core::show::state::{MusicSongId, SoundSettings};
+    use laterna_core::show::state::SoundSettings;
 
     /// A song of ten seconds at 120 bpm plays from the show clock's second 0 on.
     fn playing() -> (MusicBeat, Published<PlayingMusic>) {

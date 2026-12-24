@@ -5,12 +5,12 @@ use std::time::{Duration, Instant};
 
 use laterna_base_gl::{self as gl, OffscreenGlContext};
 use laterna_show_timeline::TimelineCommand;
-use laterna_core::api::command::{Command, DskCommand, MeCommand, MusicCommand, OutputCommand, RouteAnswer, RouteRequest, WizardRequest, ShowCommand, SceneCommand};
+use laterna_core::api::command::{Command, DskCommand, MeCommand, OutputCommand, RouteAnswer, RouteRequest, WizardRequest, ShowCommand, SceneCommand};
+use laterna_show_music::{MusicCommand, MusicTransport};
 use laterna_core::show::config::MeEdit;
 use laterna_show_types::ids::{BankId, DskId, MeId, MeName, PresetSlot, SceneId};
 use laterna_core::api::answer::{Answered, RequestId};
 use laterna_core::api::handle::SwitcherHandle;
-use laterna_core::api::music_view::MusicTransport;
 use laterna_core::api::snapshot::Snapshot;
 use laterna_core::api::song_view::{SongFacts, SongFileState, SongOwner, SongTempo};
 use laterna_core::ports::{ConfigStore, NoWindows, Windows as WindowsPort};

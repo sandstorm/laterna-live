@@ -15,7 +15,7 @@ use laterna_show_types::ids::{BankId, ControlName, MeId, MeName, SceneId};
 use crate::api::answer::Answers;
 use crate::api::command::{RoutingRevision, ControllerView};
 use crate::api::me_view::{MeView, RetryIn};
-use crate::api::music_view::MusicView;
+use laterna_show_music::MusicView;
 use crate::api::render_job::RenderJobView;
 use crate::api::song_view::{SongFileView, SoundView};
 use laterna_show_timeline::TimelineView;

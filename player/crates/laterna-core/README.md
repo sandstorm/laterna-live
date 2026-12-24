@@ -51,8 +51,7 @@ assert!(serde_json::from_value::<Animation>(json!({"mode": "beat", "curve": "wob
  show/   ShowConfig (show.json, checked)   Catalog ── Scene, Group     route::Route (sink, what it shows)
          ShowState (state.json) ── State (owns it while the show runs: change(), PerFrame for the MEs)
          banks, Costs; restart::Drastic (which new routing starts the show again)
-         state::SoundOutputs (where songs are heard)
-         state::Playlist (the music player: playlist, where it stands, volume, options)
+         (in ShowState too: laterna-show-music's SoundOutputs and Playlist)
                                   │
  api/    SwitcherHandle::send(Command) ───┼──► CommandInbox::commands()      (whatever plays the show)
          SwitcherHandle::snapshot()  ◄────┴─── CommandInbox::publish(Snapshot { mes: [MeSnapshot { view: MeView }], state, answers, .. })

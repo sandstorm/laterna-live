@@ -11,7 +11,8 @@ use std::time::Duration;
 use laterna_core::api::song_view::SongOwner;
 use laterna_show_timeline::TimelineStore;
 use laterna_show_types::sound::linked_file;
-use laterna_core::show::state::{SongFolders, MUSIC_FOLDER};
+use laterna_core::show::state::SongFolders;
+use laterna_show_music::MUSIC_FOLDER;
 
 use crate::playing::songs::{SongPlace, Songs};
 use laterna_show_timeline::TimelineSearch;

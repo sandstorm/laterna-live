@@ -14,7 +14,7 @@ use laterna_show_timeline::{BeatGrid, Song};
 use parking_lot::Mutex;
 
 use crate::playing::beat::Now;
-use crate::playing::music::{MusicFile, MusicFiles, MusicRun};
+use laterna_show_music::{MusicFile, MusicFiles, MusicRun};
 use laterna_show_timeline::PlayingTimeline;
 use super::levels::SongLevels;
 

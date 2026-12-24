@@ -177,7 +177,7 @@ impl Playlist {
     }
 
     /// Only what makes sense: every number once, a current song that is there, values within their ranges.
-    pub(super) fn cleaned(mut self) -> Playlist {
+    pub fn cleaned(mut self) -> Playlist {
         let mut ids = BTreeSet::new();
         self.songs.retain(|song| ids.insert(song.id));
         let current = self.current.filter(|id| ids.contains(id));

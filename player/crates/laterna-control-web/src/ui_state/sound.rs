@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use laterna_show_types::ids::SceneId;
 use laterna_core::api::snapshot::Snapshot;
 use laterna_core::api::song_view::{SongFacts, SongFileState, SongFileView, SongOwner, SongTempo, SoundView};
-use laterna_core::show::state::SoundOutputs;
+use laterna_show_music::SoundOutputs;
 use serde::Serialize;
 use ts_rs::TS;
 

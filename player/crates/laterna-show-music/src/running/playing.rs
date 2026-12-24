@@ -1,12 +1,12 @@
 //! `PlayingMusic`: the music player as the sound, the loader and the beat read it: which songs are heard from when to when on
-//! the show clock. The command loop alone publishes it (switcher/music.rs).
+//! the show clock. The command loop alone publishes it, from `Music::playing`.
 
 use std::f64::consts::FRAC_PI_2;
 
 use laterna_show_types::time::ShowSeconds;
-use laterna_core::show::state::MusicSongId;
-
 use laterna_show_timeline::FADE_OUT;
+
+use crate::playlist::MusicSongId;
 
 /// Seconds two songs are heard together when "next" is pressed.
 pub const CROSSFADE: f64 = 2.0;
@@ -86,18 +86,4 @@ impl PlayingMusic {
     pub fn heard(&self, now: ShowSeconds) -> Option<MusicRun> {
         self.runs.iter().rfind(|run| run.begins() <= now && now < run.end()).cloned()
     }
-}
-
-/// What the player asks about the sound files of its playlist, which somebody else looks for and reads.
-pub trait MusicFiles: Send + Sync {
-    /// What is known of `file` (`MusicSong::file`). None: it cannot be played, or nobody looked for it yet.
-    fn file(&self, file: &str) -> Option<MusicFile>;
-}
-
-#[derive(Clone, Copy, PartialEq, Debug)]
-pub struct MusicFile {
-    /// how long it is (None: not known yet)
-    pub seconds: Option<f64>,
-    /// its sound is in memory: it can start
-    pub is_read: bool,
 }

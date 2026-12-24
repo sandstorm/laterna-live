@@ -8,4 +8,5 @@ description = "The renders a show makes beside playing: each scene's thumbnail, 
 log = "0.4"
 laterna-core = { path = "../laterna-core" }
 laterna-show-types = { path = "../laterna-show-types" } # the ids, a control's values, the show clock's seconds
+laterna-show-music = { path = "../laterna-show-music" } # where its sound files are
 laterna-base-media = { path = "../laterna-base-media", default-features = false } # PNGs read and written

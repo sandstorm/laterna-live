@@ -69,8 +69,8 @@ the one scrubbed last), while it plays and while its playhead is moved by hand (
 page): `sound::scrub` follows the playhead like tape (slow is pitched down, a step plays a 60 ms snippet, standing it fades out),
 `sound::tape` reads the songs there. They may be on a device of their own: then two are open.
 
-**The music player** (`switcher::music`, one per show; its `Playlist` is in the show's state) uses the same loader and the same
-`sound::player`: `playing::music` says which songs are heard when and how loud (a crossfade: two of them), the current and the next song are
+**The music player** (laterna-show-music's `Music`, one per show; its `Playlist` is kept with the show's state) uses the same loader and the same
+`sound::player`: its `PlayingMusic` says which songs are heard when and how loud (a crossfade: two of them), the current and the next song are
 kept decoded. While it plays, `Beat` takes tempo and levels from the song. The desk keeps it to one music at a time.
 
 ## Input

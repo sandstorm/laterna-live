@@ -1,10 +1,9 @@
 //! What plays in time while the show runs, and what a scene reads of it in every frame: the `beat` (the show's tempo and
-//! sound levels), the `music` player as it plays (the timelines: laterna-show-timeline's `PlayingTimelines`), the `songs` of both (their sound files, read by
+//! sound levels), the timelines and the music player as they play (laterna-show-timeline's `PlayingTimelines`, laterna-show-music's `PlayingMusic`), the `songs` of both (their sound files, read by
 //! the loader), and `ShowTime` (the show clock between its ticks). `Playing` holds them together.
 //! Nothing here knows the scenes' sources or the MEs.
 
 pub mod beat;
-pub mod music;
 mod show_time;
 pub mod songs;
 
@@ -30,7 +29,7 @@ pub struct Playing {
     /// songs are kept in memory
     pub near: Reader<BTreeSet<SceneId>>,
     /// the music player as it plays
-    pub music: Reader<music::PlayingMusic>,
+    pub music: Reader<laterna_show_music::PlayingMusic>,
     /// the sound files of both
     pub songs: Arc<songs::Songs>,
 }

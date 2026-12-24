@@ -9,12 +9,11 @@ use laterna_show_types::ids::{MeName, SceneId};
 use super::arrangement::Arrangement;
 use super::beat::BeatSettings;
 use super::lenient;
-use super::playlist::Playlist;
+use laterna_show_music::{Playlist, SoundOutputs};
 use super::on_air::{MeOnAir, OnAir};
 use super::scene_controls::SceneControls;
 use super::scene_look::{Role, SceneLook};
 use super::song_folders::SongFolders;
-use super::sound_outputs::SoundOutputs;
 
 /// The format's version, written into every file; a file of another version is not read.
 pub const VERSION: u32 = 4;

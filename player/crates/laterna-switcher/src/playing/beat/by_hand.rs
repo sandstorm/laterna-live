@@ -2,7 +2,7 @@
 
 use laterna_algo_audio_beat::{Grid, Tempo};
 use laterna_core::api::command::BeatCommand;
-use laterna_core::show::state::MusicSongId;
+use laterna_show_music::MusicSongId;
 
 /// The tempo set by hand while `song` plays. The next song has its own again.
 pub(super) struct ByHand {

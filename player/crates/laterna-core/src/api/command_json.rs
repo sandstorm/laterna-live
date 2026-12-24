@@ -19,7 +19,8 @@ use serde::ser::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::{json, Map, Value};
 
-use crate::api::command::{BeatCommand, Command, MeCommand, MusicCommand, OutputCommand, ShowCommand};
+use crate::api::command::{BeatCommand, Command, MeCommand, OutputCommand, ShowCommand};
+use laterna_show_music::MusicCommand;
 
 impl Serialize for Command {
     fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {

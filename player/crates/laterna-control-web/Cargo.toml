@@ -10,6 +10,7 @@ parking_lot = "0.12"
 laterna-core = { path = "../laterna-core", features = ["ts"] } # (`ts`: the TypeScript types of the JSON it sends)
 laterna-show-types = { path = "../laterna-show-types" } # the ids, a control's values, the show clock's seconds
 laterna-show-timeline = { path = "../laterna-show-timeline" }
+laterna-show-music = { path = "../laterna-show-music" }
 laterna-algo-frametime = { path = "../laterna-algo-frametime" } # the frame timing the page shows
 laterna-base-media = { path = "../laterna-base-media", default-features = false } # the app icon (PNG)
 serde = { version = "1", features = ["derive"] }

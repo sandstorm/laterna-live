@@ -2,11 +2,10 @@
 
 use laterna_show_types::time::ShowSeconds;
 use laterna_show_types::ids::SceneId;
-use laterna_core::api::music_view::MusicTransport;
+use laterna_show_music::{AfterSong, MusicSong as Song, MusicSongId, MusicTransport};
 use laterna_core::api::snapshot::Snapshot;
 use laterna_core::api::song_view::{SongFileState, SongOwner};
 use laterna_show_types::sound::SoundOutputId;
-use laterna_core::show::state::{AfterSong, MusicSong as Song, MusicSongId};
 use serde::Serialize;
 use ts_rs::TS;
 

@@ -5,14 +5,13 @@ use std::path::PathBuf;
 use laterna_base_media::audio::SoundFile;
 use laterna_core::api::song_view::{SongFileState, SongLoudness, SongTempo};
 use laterna_show_types::sound::SoundOutputId;
-use laterna_core::show::state::{MusicSongId, SoundRole};
+use laterna_show_music::{CROSSFADE, Leaves, MusicSongId, PlayingMusic, SoundRole};
 use laterna_show_timeline::Timeline;
 use laterna_core::testing::capture_log;
 use parking_lot::Mutex;
 use serde_json::json;
 
 use super::*;
-use crate::playing::music::{Leaves, PlayingMusic, CROSSFADE};
 use crate::playing::songs::{SongPlace, Songs};
 use laterna_show_timeline::FADE_OUT;
 use crate::testing::TestShow;

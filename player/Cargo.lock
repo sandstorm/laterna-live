@@ -1330,6 +1330,7 @@ version = "0.1.0"
 dependencies = [
  "laterna-base-media",
  "laterna-core",
+ "laterna-show-music",
  "laterna-show-types",
  "log",
 ]
@@ -1350,6 +1351,7 @@ dependencies = [
  "laterna-algo-frametime",
  "laterna-base-media",
  "laterna-core",
+ "laterna-show-music",
  "laterna-show-timeline",
  "laterna-show-types",
  "libc",
@@ -1372,6 +1374,7 @@ dependencies = [
  "arc-swap",
  "laterna-algo-frametime",
  "laterna-base-gl",
+ "laterna-show-music",
  "laterna-show-timeline",
  "laterna-show-types",
  "laterna-source",
@@ -1418,6 +1421,19 @@ dependencies = [
  "laterna-source-isf",
  "laterna-source-shadertoy",
  "serde_json",
+]
+
+[[package]]
+name = "laterna-show-music"
+version = "0.1.0"
+dependencies = [
+ "laterna-show-timeline",
+ "laterna-show-types",
+ "log",
+ "parking_lot",
+ "serde",
+ "serde_json",
+ "ts-rs",
 ]
 
 [[package]]
@@ -1517,6 +1533,7 @@ dependencies = [
  "laterna-base-gl",
  "laterna-base-media",
  "laterna-core",
+ "laterna-show-music",
  "laterna-show-timeline",
  "laterna-show-types",
  "laterna-source",

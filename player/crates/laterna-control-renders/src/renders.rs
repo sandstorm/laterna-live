@@ -16,7 +16,7 @@ use laterna_core::api::song_view::{SongFileState, SongOwner};
 use laterna_core::show::catalog::Scene;
 use laterna_show_types::ids::MeName;
 use laterna_show_types::sound::linked_file;
-use laterna_core::show::state::MUSIC_FOLDER;
+use laterna_show_music::MUSIC_FOLDER;
 
 use crate::audio_gains::{self, measure, Hearing};
 use crate::thumbnails;

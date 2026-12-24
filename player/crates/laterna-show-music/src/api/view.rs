@@ -3,7 +3,8 @@
 
 use laterna_show_types::ids::SceneId;
 use laterna_show_types::time::ShowSeconds;
-use crate::show::state::MusicSongId;
+
+use crate::playlist::MusicSongId;
 
 #[derive(Clone, PartialEq, Debug, Default)]
 pub struct MusicView {

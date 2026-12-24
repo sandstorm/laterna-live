@@ -15,7 +15,8 @@ use crate::show::palette::Palette;
 use crate::show::published::{Published, Reader};
 use laterna_show_types::ids::{BankId, MeName, SceneId};
 use laterna_show_types::controls::{Animations, PRESETS, Values};
-use crate::show::state::{Arrangement, BeatSettings, OnAir, PerFrame, Playlist, SceneControls, SceneLook, ShowState, SongFolders, SoundOutputs};
+use crate::show::state::{Arrangement, BeatSettings, OnAir, PerFrame, SceneControls, SceneLook, ShowState, SongFolders};
+use laterna_show_music::{Playlist, SoundOutputs};
 
 /// Only the command loop changes it; any thread may read what it published.
 pub struct State {

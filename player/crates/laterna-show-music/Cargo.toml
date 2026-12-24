@@ -1,0 +1,20 @@
+[package]
+name = "laterna-show-music"
+version = "0.1.0"
+edition = "2021"
+description = "Everything about a show's music player: its playlist, its commands and rules, what is heard when and how loud, its view, and the sound outputs songs are heard on; no threads, files or devices"
+
+[dependencies]
+laterna-show-types = { path = "../laterna-show-types" }
+laterna-show-timeline = { path = "../laterna-show-timeline" } # how long songs fade out, how early they are known
+log = "0.4"
+serde = { version = "1", features = ["derive"] }
+ts-rs = { version = "12", optional = true, features = ["no-serde-warnings"] } # TypeScript types of the JSON (feature `ts`)
+
+[dev-dependencies]
+parking_lot = "0.12"
+serde_json = "1"
+
+[features]
+# `ts_rs::TS` on the types the pages see as JSON, for TypeScript bindings
+ts = ["dep:ts-rs", "laterna-show-types/ts"]

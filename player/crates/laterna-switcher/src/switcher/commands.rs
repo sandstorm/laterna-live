@@ -5,7 +5,8 @@ use std::time::Instant;
 use std::sync::Arc;
 
 use laterna_show_timeline::TimelineCommand;
-use laterna_core::api::command::{InternalCommand, MeCommand, MusicCommand, ShowCommand, SceneCommand};
+use laterna_core::api::command::{InternalCommand, MeCommand, ShowCommand, SceneCommand};
+use laterna_show_music::MusicCommand;
 use laterna_show_types::ids::{MeId, MeName, SceneId};
 use laterna_core::show::palette::{KeepsColors, Palette};
 use laterna_core::show::settings::{EditorReload, ShowMode};

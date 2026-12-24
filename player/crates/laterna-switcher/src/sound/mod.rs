@@ -21,7 +21,7 @@ use std::thread::JoinHandle;
 
 use laterna_base_media::audio::Speakers;
 use laterna_core::show::published::Reader;
-use laterna_core::show::state::{Playlist, SoundOutputs};
+use laterna_show_music::{Playlist, SoundOutputs};
 
 use crate::playing::songs::loader::Loader;
 use crate::playing::Playing;

@@ -9,11 +9,11 @@
 mod beat;
 mod controller;
 mod me;
-mod music;
 mod output;
 mod scene;
 mod show;
 
+use laterna_show_music::MusicCommand;
 use std::path::PathBuf;
 
 use laterna_source::ParamValue;
@@ -25,7 +25,6 @@ use crate::show::output_window::WindowId;
 pub use beat::{BeatCommand, TempoScale};
 pub use controller::{ControllerView, FaderView};
 pub use me::{DskCommand, MeCommand};
-pub use music::MusicCommand;
 pub use output::{CHANGED_ELSEWHERE, DELAY_TEST_FLASHES, IdentifyRequest, OutputCommand, RouteAnswer, RouteRequest, RoutingRevision, WizardRequest};
 pub use scene::SceneCommand;
 pub use show::{EDITED_FOR, EditedView, ShowCommand};

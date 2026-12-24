@@ -7,7 +7,7 @@ use parking_lot::Mutex;
 use laterna_show_types::time::ShowSeconds;
 
 use super::*;
-use crate::playing::music::MusicFile;
+use crate::api::MusicFile;
 
 const A: MusicSongId = MusicSongId(1);
 const B: MusicSongId = MusicSongId(2);

@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 use laterna_core::api::snapshot::Snapshot;
 use laterna_core::api::song_view::SongOwner;
-use laterna_core::show::state::MUSIC_FOLDER;
+use laterna_show_music::MUSIC_FOLDER;
 use laterna_show_timeline::is_song;
 
 /// The largest sound file the page may send: an hour of WAV.

@@ -20,7 +20,7 @@ use crate::clock::Clock;
 use crate::controls::Controls;
 use crate::me::MeReads;
 use crate::playing::beat::{Beat, MusicBeat};
-use crate::playing::music::PlayingMusic;
+use laterna_show_music::PlayingMusic;
 use crate::playing::songs::Songs;
 use crate::playing::Playing;
 use crate::sound::{SoundReads, SoundStatus};

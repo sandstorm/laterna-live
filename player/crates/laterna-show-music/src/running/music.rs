@@ -4,15 +4,14 @@
 
 use std::sync::Arc;
 
-use laterna_show_types::time::ShowSeconds;
-use laterna_core::api::command::MusicCommand;
-use laterna_show_types::ids::SceneId;
-use laterna_core::api::music_view::{MusicTransport, MusicView};
-use laterna_show_types::sound::linked_file;
-use laterna_core::show::state::{AfterSong, Playlist, MusicSong, MusicSongId};
-
-use crate::playing::music::{Leaves, MusicFiles, MusicRun, PlayingMusic, CROSSFADE};
 use laterna_show_timeline::{FADE_OUT, SOUND_LEAD};
+use laterna_show_types::ids::SceneId;
+use laterna_show_types::sound::linked_file;
+use laterna_show_types::time::ShowSeconds;
+
+use super::playing::{Leaves, MusicRun, PlayingMusic, CROSSFADE};
+use crate::api::{MusicCommand, MusicFiles, MusicTransport, MusicView};
+use crate::playlist::{AfterSong, MusicSong, MusicSongId, Playlist};
 
 /// A song that follows without a gap is known this many seconds before: the device's queue and an earlier sound
 /// (`SoundOutputs::delay`) ask for it.
@@ -20,7 +19,7 @@ const KNOWN_BEFORE: f64 = 1.0;
 /// Seconds after its end that a song may still be heard (the largest `SoundOutputs::delay`, and the device's queue).
 const HEARD_AFTER: f64 = 1.2;
 
-pub(super) struct Music {
+pub struct Music {
     /// as it is kept: the position is that of the last `keep_position`
     playlist: Playlist,
     files: Arc<dyn MusicFiles>,
@@ -50,37 +49,37 @@ struct Start {
 
 impl Music {
     /// It stands where `playlist` was left.
-    pub(super) fn new(playlist: Playlist, files: Arc<dyn MusicFiles>) -> Music {
+    pub fn new(playlist: Playlist, files: Arc<dyn MusicFiles>) -> Music {
         Music { playlist, files, playing: None, follows: None, past: vec![], chosen: None, starts: None, held_by: None, started: false, new_songs: false }
     }
 
     /// The files of its playlist: in the show's folder of music, or linked (`SongSearch` finds them).
-    pub(super) fn files(&self) -> Vec<String> {
+    pub fn files(&self) -> Vec<String> {
         self.playlist.songs().iter().map(|song| song.file.clone()).collect()
     }
 
     /// Its playlist and settings, to be kept.
-    pub(super) fn playlist(&self) -> &Playlist {
+    pub fn playlist(&self) -> &Playlist {
         &self.playlist
     }
 
     /// The timeline on air that plays its songs now (None: none does): with one, no music starts.
-    pub(super) fn set_held_by(&mut self, timeline: Option<SceneId>) {
+    pub fn set_held_by(&mut self, timeline: Option<SceneId>) {
         self.held_by = timeline;
     }
 
     /// Whether a command since the last call started music (it plays, or will once it is read): no timeline is heard with it.
-    pub(super) fn take_started(&mut self) -> bool {
+    pub fn take_started(&mut self) -> bool {
         std::mem::take(&mut self.started)
     }
 
     /// Whether a command since the last call changed the files of the playlist.
-    pub(super) fn take_new_songs(&mut self) -> bool {
+    pub fn take_new_songs(&mut self) -> bool {
         std::mem::take(&mut self.new_songs)
     }
 
     /// Carries out `command` when the show clock is at `now`. Err: why it did not.
-    pub(super) fn command(&mut self, command: MusicCommand, now: ShowSeconds) -> Result<(), String> {
+    pub fn command(&mut self, command: MusicCommand, now: ShowSeconds) -> Result<(), String> {
         let did = match command {
             MusicCommand::PlayMusic | MusicCommand::NextSong if self.held_by.is_some() => Err(self.held()),
             MusicCommand::PlayMusic => self.play(),
@@ -167,7 +166,7 @@ impl Music {
     }
 
     /// Nothing starts any more; what plays gets quieter, then it stands.
-    pub(super) fn fade_out(&mut self, now: ShowSeconds) {
+    pub fn fade_out(&mut self, now: ShowSeconds) {
         self.starts = None;
         if let Some(run) = self.playing.as_mut().filter(|run| !run.fading_out()) {
             run.leaves = Some(Leaves::FadeOut(now + FADE_OUT));
@@ -256,7 +255,7 @@ impl Music {
     }
 
     /// What the time brings: called in every round of the command loop, and after every command.
-    pub(super) fn settle(&mut self, now: ShowSeconds) {
+    pub fn settle(&mut self, now: ShowSeconds) {
         self.past.retain(|run| now < run.end() + HEARD_AFTER);
         if self.playing.as_ref().is_some_and(|run| now >= run.end()) {
             self.song_is_over(now);
@@ -314,7 +313,7 @@ impl Music {
     }
 
     /// Where it is is kept: it stands there when the show starts again.
-    pub(super) fn keep_position(&mut self, now: ShowSeconds) {
+    pub fn keep_position(&mut self, now: ShowSeconds) {
         if let Some((song, position)) = self.playing.as_ref().map(|run| (run.song, run.position(now))) {
             self.change(|music| music.at(Some(song), position));
         }
@@ -328,7 +327,7 @@ impl Music {
     }
 
     /// What the sound, the loader and the beat read, as of the last `settle`.
-    pub(super) fn playing(&self) -> PlayingMusic {
+    pub fn playing(&self) -> PlayingMusic {
         let music = &self.playlist;
         let file = |id: MusicSongId| music.find(id).map(|song| song.file.clone());
         let runs: Vec<MusicRun> = self.past.iter().chain(&self.playing).chain(&self.follows).cloned().collect();
@@ -339,7 +338,7 @@ impl Music {
         PlayingMusic { runs, soon }
     }
 
-    pub(super) fn view(&self, now: ShowSeconds) -> MusicView {
+    pub fn view(&self, now: ShowSeconds) -> MusicView {
         let transport = match &self.playing {
             Some(run) if run.fading_out() => MusicTransport::FadingOut { origin: run.origin },
             Some(run) => MusicTransport::Playing { origin: run.origin },

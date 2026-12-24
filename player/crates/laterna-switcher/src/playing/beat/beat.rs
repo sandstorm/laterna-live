@@ -8,11 +8,10 @@ use laterna_show_types::time::ShowSeconds;
 use laterna_core::api::command::BeatCommand;
 use laterna_core::api::snapshot::{BeatPage, BeatView, Loudness, SoundInput};
 use laterna_core::show::published::Reader;
-use laterna_core::show::state::MusicSongId;
+use laterna_show_music::{MusicSongId, PlayingMusic};
 use parking_lot::Mutex;
 
 use crate::clock::Clock;
-use crate::playing::music::PlayingMusic;
 use crate::playing::songs::Songs;
 use super::by_hand::ByHand;
 use super::music_sound::MusicSound;

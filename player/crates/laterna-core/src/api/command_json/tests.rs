@@ -11,7 +11,8 @@ use crate::show::brightness::Brightness;
 use laterna_show_types::colour::Harmony;
 use crate::show::settings::{EditorReload, FullScreen, ShowMode};
 use laterna_show_types::sound::SoundOutputId;
-use crate::show::state::{AfterSong, Arrangement, MusicSongId, SceneLook, SoundSettings};
+use crate::show::state::{Arrangement, SceneLook, SoundSettings};
+use laterna_show_music::{AfterSong, MusicCommand, MusicSongId};
 use laterna_show_timeline::{ClipId, TimelineCommand, TimelineEdit};
 use laterna_source::ParamValue;
 
