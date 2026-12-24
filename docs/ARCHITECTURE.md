@@ -1,8 +1,8 @@
 # Architecture: towards deep modules
 
-**Status: proposal, second version of 2026-12-24. The owner's comments on the first version are worked in (marked
-"owner:"). Sections 2 and 3 describe what is true today. The rest is the target and the way there; it becomes binding when
-the owner has decided the open points in section 11.**
+**Status: agreed by the owner on 2026-12-24 ("Konzept OK"), after two rounds of comments (marked "owner:"). Sections 2 and 3
+describe what was true on that day; the rest is the target and the plan. Section 11 says what is decided and what is
+open. Whoever does a step of section 10 marks it done there, with the date.**
 
 This document says how the Rust code in `player/` is cut into modules, why, and what changes next. It follows John
 Ousterhout's *A Philosophy of Software Design* (APoSD): a module is **deep** when its interface is small compared to what
@@ -377,44 +377,139 @@ no packages) prints one line per crate and per folder that is a module:
 The numbers have no limits. The report is run before and after a step and both go into the commit message, so a step
 shows what it made better. The tool does not exist yet (step 1).
 
-## 10. The way there
+## 10. The plan
 
-Every step moves or renames and changes no behaviour, `cargo test --release` passes after it with no warnings, and it
-goes to `main` on its own.
+Every step moves or renames and changes no behaviour. It is one commit (or a few), `cargo test --release` passes after it
+with no warnings, and it goes to `main` on its own, so the owner can use the show from `main` at any time. Where a step
+touches a type the page sees, `mise r ui:types` and `mise r ui:check` run too. The column "to try" says what the owner
+checks on the hardware after it; nothing before step 4 can change what the show does.
 
-| Step | What | Finding |
-| --- | --- | --- |
-| 1 | The report of section 9, and the dependency test below | |
-| 2 | Value objects everywhere in `State`, `Controls`, `Cmd` (7.1) | F4 |
-| 3 | The names of section 8 that the owner agreed to | F5 |
-| 4 | **The pilot:** `laterna-show-types` and `laterna-show-timeline` (section 6, way B), with README | F1 |
-| 5 | Commands as the one way in: `Controls::command`, `Music::command`; `State`'s setters go (7.2) | F3, F6 |
-| 6 | `Published` and readers; `Show` and the `…Parts` go (section 5, 7.3) | F2 |
-| 7 | The other concepts, one at a time, as a crate or a folder: music, mixing (with `transition`, `dsk_state`, automix), controls, routing | F1 |
-| 8 | Folders with the entry point at the top in every crate (7.5); the five READMEs get their example | F7, F8 |
-| 9 | The engine's parts as crates where it carries (7.4) | |
+A step that turns out to change behaviour, or that needs a rule of this document bent, stops and is asked about.
 
-**The dependency test** (owner 2026-12-24: yes; no sizes): one test in `player/` (`tests/architecture.rs`) reads the
-`Cargo.toml` files and the `use` lines and checks:
+| Step | What | Finding | To try after it |
+| --- | --- | --- | --- |
+| 1 | The dependency test and the report | | |
+| 2 | Value objects | F4 | |
+| 3 | Names | F5 | the page loads, an output shows |
+| 4 | The pilot: `laterna-show-types`, `laterna-show-timeline` | F1 | timelines: play, edit, lock on program, songs |
+| 5 | Commands as the one way in | F3, F6 | controls, presets, colours, music |
+| 6 | `Published` and readers | F2 | a whole show: MEs, sound, tracks |
+| 7 | The other concepts | F1 | what the concept does |
+| 8 | Folders and READMEs | F7, F8 | |
+| 9 | The engine's parts as crates | | sound |
 
-1. **Groups:** a crate depends only on groups above it (section 2); `control`, `io` and `store` crates never on
-   `laterna-switcher` or on another crate of their group.
-2. **The switcher's order:** a module uses only modules before it (test code aside).
-3. **Rules are pure:** the crates and folders that hold rules name no `std::thread`, no `Mutex`, no `laterna_base_gl`.
-4. **Nobody imports past a `mod.rs`** of another crate's folder that exports what is public (R9).
+### Step 1: the dependency test and the report
 
-An exception is a line in a list in the test, with what ends it. The lists only shrink.
+- **1a (done 2026-12-24).** `player/tests/architecture.rs`: a crate depends only on groups above it; a module of the
+  switcher uses only those before it; every module of the switcher has its place in the order.
+- **1b.** `tools/arch-report.ts` and the mise task `arch:report` (section 9): one line per crate and per folder with a
+  `mod.rs`. Its first output goes into `docs/agent-notes/` as the numbers before the work.
 
-## 11. For the owner to decide
+### Step 2: value objects (7.1)
 
-- **D1. The pilot:** `laterna-show-types` and `laterna-show-timeline` as crates (way B, recommended), or the same as
-  folders in `laterna-core` (way A).
-- **D2. The names** of section 8, above all `PresentedWindow`, `ControllerView`, `PlayingTimelines`, `Playlist`,
-  `…Reads`, `ShowSeconds`; and the group's name `show` for the concept crates.
-- **D3. Commands as the one way in** (7.2), without an event log: is that what "CQRS" was meant to be?
-- **D4. One writer** (section 5) as a rule: no thread but the command loop ever changes the show.
-- **D5. Where to go for a contribution.** Not decided. Until it is, the three places meant for it get a short guide each
-  in their README: a controller (`laterna-control-speed-editor` is the smallest), an output (`laterna-io-syphon`), a
-  source (`laterna-source-shadertoy`).
-- **D6. `CLAUDE.md`:** its long paragraph on every crate goes when this document is agreed; it then points here, and each
-  crate's README and `lib.rs` say what is inside.
+One commit per line; each changes signatures and their callers only.
+
+- **2a.** `laterna-core` `State` and `ShowState`: `id: &str` → `scene: &SceneId`, `me: &str` → `me: &MeName`,
+  `bank: usize` → `BankId`, `selected() -> Option<SceneId>`.
+- **2b.** `laterna-switcher` `Controls` (ten setters and the readers beside them), `SourceRegistry`, `Costs`.
+- **2c.** `me::Cmd` and `MeHandle`, `linked`, the snapshot's builders (`publish`).
+- **2d.** New value objects: `ShowSeconds` (the show clock's seconds; today `now: f64`), `ControlName`. They are made
+  where the text or number enters (`command_json`, the clock) and unwrapped where it leaves.
+- **Done when** the count of `id|scene|me: &str` in core and switcher (91 today) is only what stands at an edge, each
+  with a reason.
+
+### Step 3: names (section 8)
+
+One commit per row of the table, by search and replace: `OutSurface` → `PresentedWindow`; `SurfaceView` →
+`ControllerView` (the page's generated types change with it: `ui:types`, `ui:check`, `ui:build`); "control surface" →
+"controller" and `wiring/surfaces.rs` → `wiring/controllers.rs`; `laterna_switcher::Switcher` at the root;
+`switcher/outputs.rs` → `output_commands.rs`, `wiring/outputs.rs` → `output_factory.rs`. The rows on timelines, music
+and `…Reads` are done in the steps that move those types (4, 6, 7).
+
+### Step 4: the pilot (section 6, way B)
+
+The group `show` is new in the dependency test: below `core`, above `source`; adapters may depend on it.
+
+- **4a. `laterna-show-types`.** From `laterna-core`: `show/ids.rs`, `MeName` (out of `show/config.rs`), `show/hue.rs`,
+  `show/color_wheel.rs`, `show/state/values.rs`, `animation.rs`, `Preset` (out of `scene_controls.rs`), `ChannelOutputs`
+  (out of `sound_outputs.rs`), `linked_file`. Feature `ts` as core has it. `laterna-core` exports them under their old
+  paths for this commit only.
+- **4b.** The imports in every crate name `laterna_show_types`; core's old paths go. (Owner 2026-12-24: the control
+  data `Values`, `Animation`, `Preset` lie here for now; whether "controls" becomes a concept of its own is decided in
+  step 7.)
+- **4c. `laterna-show-timeline`, the data.** `laterna-core/src/show/timeline/` as `timeline/` and `edit/`; then
+  `TimelineCommand` (`api/command/timeline.rs`), `TimelineView` (`api/timeline_view.rs`) and the port `TimelineStore`
+  as `api/`. `laterna-core`'s `Command` and `Snapshot` name them; `laterna-store-folder` implements the port from there.
+- **4d. The rules.** `Transport` out of `laterna-switcher/src/playing/timelines.rs`; then `Timelines`
+  (`switcher/timelines.rs`) with its tests as `running/`. Two things are cut first, each a commit of its own inside the
+  switcher: `Timelines` returns what the readers get (`playing()`) and the command loop publishes it; the search for
+  sound files (`song_finder`, a thread) is handed what to look for (`song_search()`, as today) and stays in the
+  switcher. `LiveTimelines` becomes `PlayingTimelines`.
+- **4e.** The crate's README in the algo crates' shape, with an example that runs as a doc test: a timeline, a `Play`,
+  a refused edit on program.
+- **Done when** "timeline" has scatter 1 in the report apart from the engine's readers, and the crate names no
+  `std::thread`, no `Mutex`, no `laterna_base_gl` (rule 3 of the test, switched on for it).
+- **After it the owner decides** whether the other concepts follow as crates (step 7) or as folders.
+
+### Step 5: commands as the one way in (7.2)
+
+- **5a.** `Controls::command(&SceneId, SceneCommand)`; its setters private; `Desk::values` goes.
+- **5b.** `Music::command` (today `MusicPlayer`), in the shape of `Timelines::command`.
+- **5c.** `State`: what the command loop does through `change(` (14 calls) and the named setters becomes commands of
+  the concept they belong to (arrangement, look, bank, selection, brightness, palette, sound outputs); `change` private.
+- **5d.** The measuring run gets a state that keeps nothing; `start_measuring` and `stop_measuring` go.
+
+### Step 6: `Published` and readers (section 5, 7.3)
+
+- **6a.** `Published<T>` and `Reader<T>` in the switcher; `PlayingTimelines`, `PlayingMusic` and `PerFrame` go through
+  them (three `ArcSwap`s by hand today).
+- **6b.** The sound first, as the smallest: `SoundReads` in place of `SoundParts`, no `Arc<State>` in it.
+- **6c.** The tracks (`TrackReads`), then the MEs (`MeReads`).
+- **6d.** The command loop owns what changes (`Desk { controls, timelines, music, … }`); `Show` goes; the binary gets
+  what it reads of it from the `Snapshot` or a reader.
+- **Rule 3 of the test** then holds for `State` too: no `Mutex` in it.
+
+### Step 7: the other concepts, one at a time
+
+For each: what it uses and who uses it (the report), then a crate if that goes one way, else a folder in
+`laterna-core`. In this order, the simplest first:
+
+1. **music:** `Playlist`, `Music`, `PlayingMusic` (core `show/state/music.rs`, switcher `switcher/music.rs`, `playing/music.rs`).
+2. **mixing:** `MeOnAir`, automix, and from the switcher `me/transition.rs`, `me/dsk_state.rs`, `me/automix.rs`.
+3. **controls:** `SceneControls`, `SceneLook`, buttons, palette, and the switcher's `show/controls/`.
+4. **routing:** `route`, `surface`, `output_window`, `restart`, with `config` and `settings` (they use each other: one
+   crate or a folder).
+
+### Step 8: folders and READMEs (7.5)
+
+Per crate one commit: the entry point at the top, the rest in folders; first `laterna-switcher/src/me/` (25 files) and
+`switcher/` (22), then `laterna-control-web`, `laterna-control-editor`, `laterna-base-gl`, `laterna-source-isf`. Rule 4
+of the test (nobody imports past a `mod.rs`) is switched on per crate. The five READMEs without one get an example.
+
+### Step 9: the engine's parts as crates (7.4)
+
+After step 6 the sound has readers only. Then `playing` and `sound` as crates of a group `engine`, if the report shows
+their uses go one way; `source` and `outputs` after that. Decided per part.
+
+**The dependency test's rules still to switch on:** 3 (rules are pure: no `std::thread`, no `Mutex`, no
+`laterna_base_gl` in the concept crates) with step 4; 4 (nobody imports past a `mod.rs`) with step 8.
+
+## 11. Decided, and still open
+
+Decided by the owner on 2026-12-24:
+
+- The concept of this document.
+- Way B with the timeline as the pilot; the value objects' crate is `laterna-show-types`, with the control data
+  (`Values`, `Animation`, `Preset`) in it for now.
+- `laterna-core` keeps its name and what it is: `Command`, `Snapshot`, `SwitcherHandle`, the ports, and what of the show
+  is not a crate of its own yet. No start and end of the show in it.
+- A dependency test, no sizes. Names may change, by the table of section 8.
+
+Open:
+
+- **After the pilot:** the other concepts as crates or as folders (step 7), and whether "controls" is one of them.
+- **Where to go for a contribution.** Until decided, the three places meant for it get a short guide each in their
+  README: a controller (`laterna-control-speed-editor` is the smallest), an output (`laterna-io-syphon`), a source
+  (`laterna-source-shadertoy`).
+- **`CLAUDE.md`:** its long paragraph on every crate goes when step 8 is done; it then points here, and each crate's
+  README and `lib.rs` say what is inside.

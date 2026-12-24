@@ -1,0 +1,146 @@
+//! The rules of docs/ARCHITECTURE.md that Cargo does not enforce by itself, read from the `Cargo.toml` files and the
+//! `use` lines. No sizes. An exception is a line in a list here, with what ends it; the lists only shrink.
+
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::{Path, PathBuf};
+
+fn crates_folder() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("crates")
+}
+
+/// The crates of ours a crate depends on, by its Cargo.toml (dev-dependencies too).
+fn dependencies() -> BTreeMap<String, Vec<String>> {
+    let mut all = BTreeMap::new();
+    for entry in fs::read_dir(crates_folder()).unwrap() {
+        let folder = entry.unwrap().path();
+        let Ok(toml) = fs::read_to_string(folder.join("Cargo.toml")) else { continue };
+        let name = folder.file_name().unwrap().to_string_lossy().to_string();
+        let ours = toml
+            .lines()
+            .filter_map(|line| line.split(['=', ' ', '.']).next())
+            .filter(|dependency| dependency.starts_with("laterna") && *dependency != name)
+            .map(String::from)
+            .collect();
+        all.insert(name, ours);
+    }
+    all
+}
+
+/// A crate's group: `laterna-<group>-<what>`; the three without a `<what>` by name.
+fn group(name: &str) -> &str {
+    match name {
+        "laterna-source" => "source",
+        "laterna-core" => "core",
+        "laterna-switcher" => "switcher",
+        _ => name.split('-').nth(1).unwrap_or(""),
+    }
+}
+
+/// The groups a group may depend on, and whether on other crates of its own group.
+fn allowed(group: &str) -> Option<(&'static [&'static str], bool)> {
+    Some(match group {
+        "algo" => (&[], false),
+        "base" => (&["algo"], true),
+        "source" => (&["algo", "base"], true),
+        "core" => (&["algo", "base", "source"], false),
+        "switcher" => (&["algo", "base", "source", "core"], false),
+        "store" | "io" | "control" => (&["algo", "base", "core"], false),
+        _ => return None,
+    })
+}
+
+#[test]
+fn a_crate_depends_only_on_groups_above_it() {
+    let dependencies = dependencies();
+    assert!(dependencies.len() >= 22, "the crates were not found: {:?}", dependencies.keys());
+    let mut broken = Vec::new();
+    for (name, ours) in &dependencies {
+        let Some((above, own)) = allowed(group(name)) else {
+            broken.push(format!("{name}: its group `{}` is not in docs/ARCHITECTURE.md", group(name)));
+            continue;
+        };
+        for dependency in ours {
+            let of = group(dependency);
+            if !(above.contains(&of) || own && of == group(name)) {
+                broken.push(format!("{name} depends on {dependency}"));
+            }
+        }
+    }
+    assert!(broken.is_empty(), "{}", broken.join("\n"));
+}
+
+/// laterna-switcher's modules in their order (its lib.rs): a module uses only those before it. `testing` is last: it
+/// may use all of them.
+const SWITCHER_ORDER: [&str; 13] =
+    ["clock", "timing", "frames", "playing", "render", "source", "sound", "show", "outputs", "me", "multiview", "switcher", "testing"];
+
+/// The `.rs` files below `folder`.
+fn rust_files(folder: &Path, found: &mut Vec<PathBuf>) {
+    for entry in fs::read_dir(folder).unwrap() {
+        let path = entry.unwrap().path();
+        if path.is_dir() {
+            rust_files(&path, found);
+        } else if path.extension().is_some_and(|extension| extension == "rs") {
+            found.push(path);
+        }
+    }
+}
+
+/// A file's code without its tests: files of tests are empty, a `mod tests` ends the file.
+fn without_tests(path: &Path) -> String {
+    let name = path.file_name().unwrap().to_string_lossy();
+    if name == "tests.rs" || name.ends_with("_tests.rs") {
+        return String::new();
+    }
+    let text = fs::read_to_string(path).unwrap();
+    let end = text.find("#[cfg(test)]\nmod tests").unwrap_or(text.len());
+    text[..end].to_string()
+}
+
+/// The modules of the crate that `code` names as `crate::<module>`.
+fn modules_used(code: &str) -> Vec<&str> {
+    code.match_indices("crate::")
+        .map(|(at, found)| &code[at + found.len()..])
+        .map(|rest| &rest[..rest.find(|c: char| !(c.is_ascii_lowercase() || c == '_')).unwrap_or(rest.len())])
+        .collect()
+}
+
+#[test]
+fn a_switcher_module_uses_only_those_before_it() {
+    let src = crates_folder().join("laterna-switcher/src");
+    let place = |module: &str| SWITCHER_ORDER.iter().position(|known| *known == module);
+    let mut broken = Vec::new();
+    let mut seen = 0;
+    for (at, module) in SWITCHER_ORDER.iter().enumerate() {
+        let mut files = Vec::new();
+        let (folder, file) = (src.join(module), src.join(format!("{module}.rs")));
+        if folder.is_dir() {
+            rust_files(&folder, &mut files);
+        } else {
+            files.push(file);
+        }
+        for path in files {
+            seen += 1;
+            for used in modules_used(&without_tests(&path)) {
+                if place(used).is_some_and(|its| its > at) {
+                    broken.push(format!("{}: `{module}` uses `{used}`", path.strip_prefix(&src).unwrap().display()));
+                }
+            }
+        }
+    }
+    assert!(seen > 100, "the switcher's files were not found");
+    broken.sort();
+    broken.dedup();
+    assert!(broken.is_empty(), "{}", broken.join("\n"));
+}
+
+#[test]
+fn every_switcher_module_has_its_place_in_the_order() {
+    let src = crates_folder().join("laterna-switcher/src");
+    for entry in fs::read_dir(src).unwrap() {
+        let path = entry.unwrap().path();
+        let name = path.file_stem().unwrap().to_string_lossy().to_string();
+        assert!(name == "lib" || SWITCHER_ORDER.contains(&name.as_str()), "`{name}` is not in SWITCHER_ORDER");
+    }
+}
