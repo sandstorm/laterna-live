@@ -7,10 +7,11 @@ use laterna_algo_audio_beat::{Estimate, Grid, Tempo};
 use laterna_show_types::time::ShowSeconds;
 use laterna_core::api::command::BeatCommand;
 use laterna_core::api::snapshot::{BeatPage, BeatView, Loudness, SoundInput};
+use laterna_core::show::published::Reader;
 use laterna_core::show::state::MusicSongId;
 use parking_lot::Mutex;
 
-use crate::playing::music::LiveMusic;
+use crate::playing::music::PlayingMusic;
 use crate::playing::songs::Songs;
 use crate::playing::timelines::LiveTimelines;
 use super::by_hand::ByHand;
@@ -72,14 +73,14 @@ pub struct Beat {
 #[derive(Clone)]
 pub struct MusicBeat {
     pub clock: Arc<LiveTimelines>,
-    pub music: Arc<LiveMusic>,
+    pub music: Reader<PlayingMusic>,
     pub songs: Arc<Songs>,
 }
 
 impl MusicBeat {
     /// The song that is heard when the show clock is at `show_time`, its beat and its sound (None: no music plays).
     fn now(&self, show_time: ShowSeconds, settings: &Settings) -> Option<(MusicSongId, Now)> {
-        let run = self.music.heard(show_time)?;
+        let run = self.music.get().heard(show_time)?;
         let now = self.songs.music_now(&run, run.position(show_time), settings.attack, settings.release)?;
         Some((run.song, now))
     }

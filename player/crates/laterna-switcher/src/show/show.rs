@@ -11,13 +11,14 @@ use laterna_core::ports::{SourceLoader, Store};
 use laterna_core::show::catalog::Catalog;
 use laterna_core::show::costs::Costs;
 use laterna_show_types::ids::SceneId;
+use laterna_core::show::published::Published;
 use laterna_core::show::settings::AutoRestart;
 use laterna_core::show::state::State;
 use parking_lot::Mutex;
 
 use crate::playing::beat::{Beat, MusicBeat};
 use crate::show::controls::Controls;
-use crate::playing::music::LiveMusic;
+use crate::playing::music::PlayingMusic;
 use crate::playing::songs::Songs;
 use crate::playing::timelines::LiveTimelines;
 use crate::playing::Playing;
@@ -36,7 +37,7 @@ pub struct Show {
     /// the timelines as they play (the command loop sets them)
     pub timelines: Arc<LiveTimelines>,
     /// the music player as it plays (the command loop sets it)
-    pub music: Arc<LiveMusic>,
+    pub music: Arc<Published<PlayingMusic>>,
     /// the sound files of both
     pub songs: Arc<Songs>,
     /// where the songs are heard
@@ -49,9 +50,9 @@ impl Show {
     pub fn with(catalog: Catalog, store: Box<dyn Store>, loader: Arc<dyn SourceLoader>, auto_restart_all: AutoRestart) -> Result<Show, String> {
         let catalog = Arc::new(catalog);
         let state = Arc::new(State::load(store, &catalog.scenes(), auto_restart_all)?);
-        let (timelines, music, songs) = (Arc::new(LiveTimelines::default()), Arc::new(LiveMusic::default()), Arc::new(Songs::default()));
+        let (timelines, music, songs) = (Arc::new(LiveTimelines::default()), Arc::new(Published::<PlayingMusic>::default()), Arc::new(Songs::default()));
         let settings = state.read(|state| state.beat().cloned()).unwrap_or_default();
-        let beat = Arc::new(Beat::with_music(settings, MusicBeat { clock: timelines.clone(), music: music.clone(), songs: songs.clone() }));
+        let beat = Arc::new(Beat::with_music(settings, MusicBeat { clock: timelines.clone(), music: music.reader(), songs: songs.clone() }));
         let sources = Arc::new(SourceRegistry::new(loader));
         let controls = Controls::new(catalog.clone(), state.clone(), sources.clone(), beat.clone());
         sources.play_timelines(TrackParts { catalog: catalog.clone(), state: state.clone(), beat: beat.clone(), timelines: timelines.clone(), songs: songs.clone(), loader: sources.loader().clone() });
@@ -65,7 +66,7 @@ impl Show {
 
     /// What plays in time.
     pub fn playing(&self) -> Playing {
-        Playing { beat: self.beat.clone(), timelines: self.timelines.clone(), music: self.music.clone(), songs: self.songs.clone() }
+        Playing { beat: self.beat.clone(), timelines: self.timelines.clone(), music: self.music.reader(), songs: self.songs.clone() }
     }
 
     /// What the sound gets of the show.

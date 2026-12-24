@@ -1,5 +1,5 @@
 //! `Music`: the show's one music player while it runs: what plays, what comes next, how one song follows another. Its
-//! playlist and settings are in the show's state (`Playlist`); the sound, the loader and the beat read `LiveMusic`.
+//! playlist and settings are in the show's state (`Playlist`); the sound, the loader and the beat read `PlayingMusic`.
 
 use std::sync::Arc;
 
@@ -8,9 +8,10 @@ use laterna_core::api::command::MusicCommand;
 use laterna_show_types::ids::SceneId;
 use laterna_core::api::music_view::{MusicTransport, MusicView};
 use laterna_show_types::sound::linked_file;
+use laterna_core::show::published::Published;
 use laterna_core::show::state::{AfterSong, Playlist, MusicSong, MusicSongId, State};
 
-use crate::playing::music::{Leaves, LiveMusic, MusicNow, MusicRun, CROSSFADE};
+use crate::playing::music::{Leaves, MusicRun, PlayingMusic, CROSSFADE};
 use crate::playing::songs::Songs;
 use laterna_show_timeline::{FADE_OUT, SOUND_LEAD};
 
@@ -23,7 +24,7 @@ const HEARD_AFTER: f64 = 1.2;
 pub(super) struct Music {
     state: Arc<State>,
     songs: Arc<Songs>,
-    live: Arc<LiveMusic>,
+    live: Arc<Published<PlayingMusic>>,
     /// the current song (None: it stands)
     playing: Option<MusicRun>,
     /// begins when `playing` is over
@@ -49,7 +50,7 @@ struct Start {
 }
 
 impl Music {
-    pub(super) fn new(state: Arc<State>, songs: Arc<Songs>, live: Arc<LiveMusic>) -> Music {
+    pub(super) fn new(state: Arc<State>, songs: Arc<Songs>, live: Arc<Published<PlayingMusic>>) -> Music {
         Music { state, songs, live, playing: None, follows: None, past: vec![], chosen: None, starts: None, held_by: None, started: false, new_songs: false }
     }
 
@@ -332,7 +333,7 @@ impl Music {
         let mut soon: Vec<String> = first.and_then(file).into_iter().chain(runs.iter().map(|run| run.file.clone())).chain(self.next().and_then(file)).collect();
         let mut seen = std::collections::BTreeSet::new();
         soon.retain(|file| seen.insert(file.clone()));
-        self.live.set(MusicNow { runs, soon });
+        self.live.set_if_new(PlayingMusic { runs, soon });
     }
 
     pub(super) fn view(&self, now: ShowSeconds) -> MusicView {

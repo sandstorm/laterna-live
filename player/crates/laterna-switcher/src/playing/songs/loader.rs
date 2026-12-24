@@ -172,7 +172,7 @@ impl Loader {
                 live.timeline.songs.iter().filter(move |song| song.end() > position).take(2).map(|song| (SongOwner::Timeline(scene.clone()), song.file.clone()))
             })
         };
-        let music = self.show.music.now().soon.iter().map(|file| (SongOwner::Music, file.clone())).collect::<Vec<_>>();
+        let music = self.show.music.get().soon.iter().map(|file| (SongOwner::Music, file.clone())).collect::<Vec<_>>();
         soon(true).chain(music).chain(soon(false)).collect()
     }
 
@@ -222,7 +222,7 @@ mod tests {
         show.songs.set_files([(SongOwner::Timeline(scene.clone()), files.into_iter().filter_map(SongPlace::beside).collect())]);
         let song = |id: u32, file: &str| json!({"id": id, "file": file, "start": 10 * id, "length": 0.5, "grid": {"bpm": 120.0, "first": 0.0}});
         let timeline = Arc::new(Timeline::from_json(&json!({"version": 1, "songs": [song(1, "tone.mp3"), song(2, "tone.m4a"), song(3, "tone.flac")]})).unwrap());
-        let at = |position: f64| show.timelines.set([(scene.clone(), PlayingTimeline { timeline: timeline.clone(), transport: Transport::Stopped(position) })].into());
+        let at = |position: f64| show.timelines.set(Arc::new([(scene.clone(), PlayingTimeline { timeline: timeline.clone(), transport: Transport::Stopped(position) })].into()));
         show.timelines.set_near([scene.clone()].into());
         let mut loader = Loader::new(show.playing());
         let mut in_memory = |position: f64| {
@@ -236,7 +236,7 @@ mod tests {
         show.timelines.set_near([].into());
         assert!(in_memory(10.6).is_empty(), "off program, preview and the editor: none");
         let playing = Transport::play(10.6, show.timelines.tick().seconds(), 0.0);
-        show.timelines.set([(scene.clone(), PlayingTimeline { timeline: timeline.clone(), transport: playing })].into());
+        show.timelines.set(Arc::new([(scene.clone(), PlayingTimeline { timeline: timeline.clone(), transport: playing })].into()));
         while loader.step() {}
         assert_eq!(show.songs.files().values().filter(|file| file.sound.is_some()).count(), 2, "it plays");
         for view in show.songs.view() {
@@ -261,7 +261,7 @@ mod tests {
         let files = ["tone.flac", "tone.mp3"].iter().filter_map(|name| SongPlace::beside(testdata.join(name))).collect();
         show.songs.set_files([(SongOwner::Timeline(scene.clone()), files)]);
         let timeline = Arc::new(Timeline::from_json(&json!({"version": 1, "songs": [{"id": 1, "file": "tone.mp3", "start": 0, "length": 0.5, "grid": {"bpm": 120.0, "first": 0.0}}]})).unwrap());
-        let at = |position: f64| show.timelines.set([(scene.clone(), PlayingTimeline { timeline: timeline.clone(), transport: Transport::Stopped(position) })].into());
+        let at = |position: f64| show.timelines.set(Arc::new([(scene.clone(), PlayingTimeline { timeline: timeline.clone(), transport: Transport::Stopped(position) })].into()));
         let state = |name: &str| show.songs.files()[&(SongOwner::Timeline(scene.clone()), name.to_string())].clone();
         show.timelines.set_near([scene.clone()].into());
         let mut loader = Loader::new(show.playing());
@@ -286,7 +286,7 @@ mod tests {
         let scene = SceneId::from("video/02-timeline");
         show.songs.set_files([(SongOwner::Timeline(scene.clone()), SongPlace::beside(folder.join("tone.flac")).into_iter().collect())]);
         let timeline = Arc::new(Timeline::from_json(&json!({"version": 1, "songs": [{"id": 1, "file": "tone.flac", "start": 0, "length": 0.5, "grid": {"bpm": 120.0, "first": 0.0}}]})).unwrap());
-        show.timelines.set([(scene.clone(), PlayingTimeline { timeline, transport: Transport::Stopped(0.0) })].into());
+        show.timelines.set(Arc::new([(scene.clone(), PlayingTimeline { timeline, transport: Transport::Stopped(0.0) })].into()));
         show.timelines.set_near([scene.clone()].into());
         let state = || show.songs.files()[&(SongOwner::Timeline(scene.clone()), "tone.flac".to_string())].state.clone();
         let mut loader = Loader::new(show.playing());

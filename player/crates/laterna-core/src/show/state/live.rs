@@ -5,7 +5,6 @@
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
-use arc_swap::ArcSwap;
 use parking_lot::Mutex;
 use serde_json::Value;
 
@@ -14,6 +13,7 @@ use crate::show::catalog::Scene;
 use crate::show::settings::AutoRestart;
 use crate::show::brightness::Brightness;
 use crate::show::palette::Palette;
+use crate::show::published::Published;
 use laterna_show_types::ids::{BankId, MeName, SceneId};
 use laterna_show_types::controls::{Animations, PRESETS, Values};
 use crate::show::state::{Arrangement, BeatSettings, MusicSongId, OnAir, PerFrame, Playlist, SceneControls, SceneLook, ShowState, SongFolders, SoundOutputs};
@@ -21,7 +21,7 @@ use crate::show::state::{Arrangement, BeatSettings, MusicSongId, OnAir, PerFrame
 pub struct State {
     /// the state as last changed, handed out whole (`shared`)
     state: Mutex<Arc<ShowState>>,
-    per_frame: ArcSwap<PerFrame>,
+    per_frame: Published<PerFrame>,
     store: Box<dyn Store>,
     /// --auto-restart: every scene restarts on take, not only keys
     auto_restart_all: AutoRestart,
@@ -37,7 +37,7 @@ impl State {
             state = state.with_selected(None);
         }
         Ok(State {
-            per_frame: ArcSwap::from_pointee(state.per_frame(auto_restart_all)),
+            per_frame: Published::new(state.per_frame(auto_restart_all)),
             state: Mutex::new(Arc::new(state)),
             store,
             auto_restart_all,
@@ -47,7 +47,7 @@ impl State {
 
     /// What the frame loop reads (no lock).
     pub fn per_frame(&self) -> Arc<PerFrame> {
-        self.per_frame.load_full()
+        self.per_frame.get()
     }
 
     /// Reads the state.
@@ -60,10 +60,7 @@ impl State {
     fn change(&self, f: impl FnOnce(&ShowState) -> ShowState) {
         let mut state = self.state.lock();
         let changed = f(&state);
-        let per_frame = changed.per_frame(self.auto_restart_all);
-        if *self.per_frame.load().as_ref() != per_frame {
-            self.per_frame.store(Arc::new(per_frame));
-        }
+        self.per_frame.set_if_new(changed.per_frame(self.auto_restart_all));
         self.store.save(&changed);
         *state = Arc::new(changed);
     }

@@ -311,7 +311,7 @@ fn wanted_music(show: &SoundParts, music: &Playlist, outputs: &SoundOutputs, ope
         Some(Wanted { run: song, at: heard_at - run.origin, sound, gains })
     };
     let sounds = |run: &&MusicRun| run.begins() < heard_at + block && heard_at < run.end();
-    show.playing.music.now().runs.iter().filter(sounds).filter_map(wanted).collect()
+    show.playing.music.get().runs.iter().filter(sounds).filter_map(wanted).collect()
 }
 
 /// What the slider at `volume` (0..1) multiplies a sample with: even steps for the ear.

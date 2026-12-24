@@ -12,7 +12,7 @@ use parking_lot::Mutex;
 use serde_json::json;
 
 use super::*;
-use crate::playing::music::{Leaves, MusicNow, CROSSFADE};
+use crate::playing::music::{Leaves, PlayingMusic, CROSSFADE};
 use crate::playing::songs::{SongPlace, Songs};
 use laterna_show_timeline::FADE_OUT;
 use crate::show::Show;
@@ -146,7 +146,7 @@ impl Stage {
     fn transport(&self, transport: Transport) {
         let songs = json!({"version": 1, "songs": [{"id": 1, "file": "a.wav", "start": 10.0, "from": 0.0, "length": 1000.0, "grid": {"bpm": 120.0, "first": 0.0}}]});
         let live = PlayingTimeline { timeline: Arc::new(Timeline::from_json(&songs).unwrap()), transport };
-        self.show.timelines.set([(SceneId::from(SCENE), live)].into());
+        self.show.timelines.set(Arc::new([(SceneId::from(SCENE), live)].into()));
     }
 
     /// The show goes on for `seconds`.
@@ -297,7 +297,7 @@ fn songs_fade_out() {
 }
 
 /// Two songs of the player, constant and equally loud; the second comes in over the first at 1 s.
-fn crossing(stage: &Stage) -> MusicNow {
+fn crossing(stage: &Stage) -> PlayingMusic {
     let loudness = Some(SongLoudness { integrated: -8.0, peak: -6.0 });
     let files = ["a.wav", "b.wav"];
     stage.show.songs.set_files([(SongOwner::Music, files.iter().filter_map(|file| SongPlace::beside(PathBuf::from("/none").join(file))).collect())]);
@@ -310,13 +310,13 @@ fn crossing(stage: &Stage) -> MusicNow {
     stage.show.state.change_music(|music| music.with_files(files.map(String::from)).with_volume(1.0).with_match_loudness(false));
     let run = |song: u32, origin: ShowSeconds| MusicRun { song: MusicSongId(song), file: files[song as usize - 1].into(), origin, from: 0.0, seconds: 60.0, fades_in: false, leaves: None };
     let first = MusicRun { leaves: Some(Leaves::Crossfade(ShowSeconds(1.0 + CROSSFADE))), ..run(1, ShowSeconds(0.0)) };
-    MusicNow { runs: vec![first, MusicRun { fades_in: true, ..run(2, ShowSeconds(1.0)) }], soon: vec![] }
+    PlayingMusic { runs: vec![first, MusicRun { fades_in: true, ..run(2, ShowSeconds(1.0)) }], soon: vec![] }
 }
 
 #[test]
 fn music_crosses_over() {
     let mut stage = Stage::new(2, 0.0, &[1, 2]);
-    stage.show.music.set(crossing(&stage));
+    stage.show.music.set(Arc::new(crossing(&stage)));
     stage.go_on(4.0);
     let heard = stage.channel(1);
     let at = |seconds: f64| heard[(seconds * RATE) as usize];
@@ -341,7 +341,7 @@ fn quiet_songs_do_not_clip() {
 #[test]
 fn music_on_the_chosen_outputs() {
     let mut stage = Stage::new(4, 0.0, &[1, 2, 3, 4]);
-    stage.show.music.set(crossing(&stage));
+    stage.show.music.set(Arc::new(crossing(&stage)));
     stage.go_on(0.1);
     let outputs = stage.show.state.shared().sound();
     let on = |channels: usize, ids: &[u32]| {
@@ -430,7 +430,7 @@ fn the_show_never_on_the_monitors() {
     stage.go_on(0.5);
     assert!(stage.loudest(2, from + 4800, false) > 0.3 && stage.loudest(3, from + 4800, false) > 0.3, "open in an editor: on the monitors too");
     stage.transport(Transport::Stopped(12.0));
-    stage.show.music.set(crossing(&stage));
+    stage.show.music.set(Arc::new(crossing(&stage)));
     stage.show.sound.test(SoundOutputId(3));
     let from = stage.frames();
     stage.go_on(1.0);

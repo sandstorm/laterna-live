@@ -1,13 +1,13 @@
 //! `LiveTimelines`: the timelines (`PlayingTimelines`) as the command loop hands them to the threads that show and play them, and
 //! the show clock they go by. The command loop alone sets them.
 
-use laterna_show_timeline::PlayingTimeline;
-use laterna_show_timeline::PlayingTimelines;
 use std::collections::BTreeSet;
 use std::sync::Arc;
 use std::time::Instant;
 
-use arc_swap::{ArcSwap, ArcSwapOption};
+use arc_swap::ArcSwapOption;
+use laterna_core::show::published::Published;
+use laterna_show_timeline::{PlayingTimeline, PlayingTimelines};
 use laterna_show_types::time::ShowSeconds;
 use laterna_show_types::ids::SceneId;
 
@@ -17,9 +17,9 @@ use crate::clock::{Clock, Tick};
 pub struct LiveTimelines {
     /// the show clock (none before the switcher started: its time is 0)
     clock: ArcSwapOption<Clock>,
-    timelines: ArcSwap<PlayingTimelines>,
+    timelines: Published<PlayingTimelines>,
     /// those that may play soon: on an ME's program or preview, or open in an editor
-    near: ArcSwap<BTreeSet<SceneId>>,
+    near: Published<BTreeSet<SceneId>>,
 }
 
 impl LiveTimelines {
@@ -44,27 +44,25 @@ impl LiveTimelines {
 
     /// All of them as they are now.
     pub fn all(&self) -> Arc<PlayingTimelines> {
-        self.timelines.load_full()
+        self.timelines.get()
     }
 
-    pub fn set(&self, timelines: PlayingTimelines) {
-        self.timelines.store(Arc::new(timelines));
+    pub fn set(&self, timelines: Arc<PlayingTimelines>) {
+        self.timelines.set(timelines);
     }
 
     /// The timelines that may play soon (besides those that play): on an ME's program or preview, or open in an editor. Only
     /// their songs are kept in memory.
     pub fn near(&self) -> Arc<BTreeSet<SceneId>> {
-        self.near.load_full()
+        self.near.get()
     }
 
     pub fn set_near(&self, near: BTreeSet<SceneId>) {
-        if **self.near.load() != near {
-            self.near.store(Arc::new(near));
-        }
+        self.near.set_if_new(near);
     }
 
     /// The timeline `scene` as it is now (None: gone from the show).
     pub fn get(&self, scene: &SceneId) -> Option<PlayingTimeline> {
-        self.timelines.load().get(scene).cloned()
+        self.timelines.get().get(scene).cloned()
     }
 }

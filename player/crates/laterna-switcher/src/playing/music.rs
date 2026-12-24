@@ -1,10 +1,8 @@
-//! `LiveMusic`: the music player as the sound, the loader and the beat read it: which songs are heard from when to when on
-//! the show clock. The command loop alone changes it (switcher/music.rs).
+//! `PlayingMusic`: the music player as the sound, the loader and the beat read it: which songs are heard from when to when on
+//! the show clock. The command loop alone publishes it (switcher/music.rs).
 
 use std::f64::consts::FRAC_PI_2;
-use std::sync::Arc;
 
-use arc_swap::ArcSwap;
 use laterna_show_types::time::ShowSeconds;
 use laterna_core::show::state::MusicSongId;
 
@@ -76,29 +74,16 @@ impl MusicRun {
 
 /// What the player plays, and what it may play soon.
 #[derive(Clone, PartialEq, Debug, Default)]
-pub struct MusicNow {
+pub struct PlayingMusic {
     /// what is heard, was heard a moment ago, or follows without a gap; in the order they begin
     pub runs: Vec<MusicRun>,
     /// the files to be kept in memory, the most urgent first
     pub soon: Vec<String>,
 }
 
-#[derive(Default)]
-pub struct LiveMusic(ArcSwap<MusicNow>);
-
-impl LiveMusic {
-    pub fn now(&self) -> Arc<MusicNow> {
-        self.0.load_full()
-    }
-
-    pub fn set(&self, now: MusicNow) {
-        if **self.0.load() != now {
-            self.0.store(Arc::new(now));
-        }
-    }
-
+impl PlayingMusic {
     /// The song that counts when the show clock is at `now`: of two that cross the new one.
     pub fn heard(&self, now: ShowSeconds) -> Option<MusicRun> {
-        self.0.load().runs.iter().rfind(|run| run.begins() <= now && now < run.end()).cloned()
+        self.runs.iter().rfind(|run| run.begins() <= now && now < run.end()).cloned()
     }
 }

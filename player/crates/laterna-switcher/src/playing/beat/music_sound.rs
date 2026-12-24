@@ -41,7 +41,7 @@ impl MusicSound {
         let count = ((now - from) * self.rate).max(0.0) as usize;
         self.read = Some(from + count as f64 / self.rate);
         let mut samples = vec![0.0; count];
-        for run in &self.music.music.now().runs {
+        for run in &self.music.music.get().runs {
             if let Some(sound) = self.music.songs.music(&run.file).and_then(|file| file.sound) {
                 self.add(&mut samples, from, run, &sound);
             }
@@ -79,15 +79,16 @@ fn mono_at(sound: &SoundFile, at: f64) -> f32 {
 mod tests {
     use super::*;
     use crate::playing::beat::{Beat, Settings};
-    use crate::playing::music::{LiveMusic, MusicNow};
+    use crate::playing::music::PlayingMusic;
     use crate::playing::songs::{SongLevels, SongPlace, Songs};
     use laterna_core::api::command::{BeatCommand, TempoScale};
     use laterna_core::api::song_view::{SongFacts, SongFileState, SongOwner, SongTempo};
+    use laterna_core::show::published::Published;
     use laterna_core::show::state::{MusicSongId, SoundSettings};
 
     /// A song of ten seconds at 120 bpm plays from the show clock's second 0 on.
-    fn playing() -> MusicBeat {
-        let (songs, live) = (Arc::new(Songs::default()), Arc::new(LiveMusic::default()));
+    fn playing() -> (MusicBeat, Published<PlayingMusic>) {
+        let songs = Arc::new(Songs::default());
         songs.set_files([(SongOwner::Music, SongPlace::beside("/music/a.wav".into()).into_iter().collect())]);
         let key = (SongOwner::Music, "a.wav".to_string());
         // (left 0.5, right 0, and a click)
@@ -98,8 +99,8 @@ mod tests {
             file.state = SongFileState::Ready(SongFacts { seconds: 10.0, channels: 3, tempo: SongTempo::Found { bpm: 120.0, first: 0.0 }, loudness: None, peaks: Arc::default() });
             file.sound = Some(sound.clone());
         });
-        live.set(MusicNow { runs: vec![run(1, ShowSeconds(0.0))], soon: vec![] });
-        MusicBeat { clock: Default::default(), music: live, songs }
+        let live = Published::new(PlayingMusic { runs: vec![run(1, ShowSeconds(0.0))], soon: vec![] });
+        (MusicBeat { clock: Default::default(), music: live.reader(), songs }, live)
     }
 
     fn run(song: u32, origin: ShowSeconds) -> MusicRun {
@@ -108,7 +109,7 @@ mod tests {
 
     #[test]
     fn the_song_as_samples() {
-        let mut sound = MusicSound::new(playing(), 48000.0);
+        let mut sound = MusicSound::new(playing().0, 48000.0);
         assert!(sound.up_to(ShowSeconds(1.0)).is_empty(), "from here on");
         let block = sound.up_to(ShowSeconds(1.005));
         assert!(block.len().abs_diff(240) <= 1 && block.iter().all(|sample| (sample - 0.25).abs() < 1e-6), "both sides, no click");
@@ -123,7 +124,7 @@ mod tests {
     /// The song's tempo until it is set by hand; its levels go on. The next song has its own again.
     #[test]
     fn the_tempo_by_hand_over_a_song() {
-        let music = playing();
+        let (music, live) = playing();
         let beat = Beat::with_music(Settings::default(), music.clone());
         let page = || (beat.page().bpm.unwrap().round(), beat.page().from_song, beat.page().auto);
         assert_eq!(page(), (120.0, true, true));
@@ -137,7 +138,7 @@ mod tests {
         beat.command(BeatCommand::AutoTempo { on: true });
         assert_eq!(page(), (120.0, true, true));
         beat.command(BeatCommand::Bpm { bpm: 97.0 });
-        music.music.set(MusicNow { runs: vec![run(2, ShowSeconds(0.0))], soon: vec![] });
+        live.set(Arc::new(PlayingMusic { runs: vec![run(2, ShowSeconds(0.0))], soon: vec![] }));
         assert_eq!(page(), (120.0, true, true), "another song");
     }
 
@@ -145,7 +146,7 @@ mod tests {
     #[test]
     fn a_device_instead_of_the_song() {
         let input = |name: &str| Settings::default().with(&SoundSettings { input: Some(name.into()), ..Default::default() });
-        assert_eq!(Beat::with_music(input("Mic"), playing()).now().beat, None);
-        assert_eq!(Beat::with_music(input(Settings::MUSIC_PLAYER), playing()).now().bpm, 120.0);
+        assert_eq!(Beat::with_music(input("Mic"), playing().0).now().beat, None);
+        assert_eq!(Beat::with_music(input(Settings::MUSIC_PLAYER), playing().0).now().bpm, 120.0);
     }
 }

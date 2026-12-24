@@ -11,6 +11,8 @@ pub mod timelines;
 
 use std::sync::Arc;
 
+use laterna_core::show::published::Reader;
+
 pub(crate) use show_time::ShowTime;
 
 /// The parts that play in time. Clones are the same.
@@ -19,8 +21,8 @@ pub struct Playing {
     pub beat: Arc<beat::Beat>,
     /// the timelines as they play (the command loop sets them)
     pub timelines: Arc<timelines::LiveTimelines>,
-    /// the music player as it plays (the command loop sets it)
-    pub music: Arc<music::LiveMusic>,
+    /// the music player as it plays
+    pub music: Reader<music::PlayingMusic>,
     /// the sound files of both
     pub songs: Arc<songs::Songs>,
 }

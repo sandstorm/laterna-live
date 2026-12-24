@@ -52,7 +52,7 @@ impl Seen {
 
     fn set(&self, timeline: &Timeline, transport: Transport) {
         let live = PlayingTimeline { timeline: Arc::new(timeline.clone()), transport };
-        self.show.timelines.set([(SceneId::from("video/02-timeline"), live)].into());
+        self.show.timelines.set(Arc::new([(SceneId::from("video/02-timeline"), live)].into()));
     }
 
     /// The next frame's red and alpha.

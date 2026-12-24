@@ -164,9 +164,9 @@ impl Timelines {
     }
 
     /// What the sources that show them and the sound read: what is in each one, and where it is.
-    pub fn playing(&self) -> PlayingTimelines {
+    pub fn playing(&self) -> Arc<PlayingTimelines> {
         let playing = |running: &Running| PlayingTimeline { timeline: running.timeline.clone(), transport: running.transport };
-        self.timelines.iter().map(|(scene, running)| (scene.clone(), playing(running))).collect()
+        Arc::new(self.timelines.iter().map(|(scene, running)| (scene.clone(), playing(running))).collect())
     }
 
     /// Which ones are on air now, as `on_air` says: one that comes on air is locked.
