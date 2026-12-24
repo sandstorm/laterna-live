@@ -14,7 +14,7 @@ use laterna_show_timeline::{BeatGrid, Song};
 use parking_lot::Mutex;
 
 use crate::playing::beat::Now;
-use crate::playing::music::MusicRun;
+use crate::playing::music::{MusicFile, MusicFiles, MusicRun};
 use laterna_show_timeline::PlayingTimeline;
 use super::levels::SongLevels;
 
@@ -154,6 +154,14 @@ impl Songs {
     }
 }
 
+/// What the music player asks: a file that failed cannot be played.
+impl MusicFiles for Songs {
+    fn file(&self, file: &str) -> Option<MusicFile> {
+        let known = self.music(file).filter(|known| !known.failed())?;
+        Some(MusicFile { seconds: known.facts().map(|facts| facts.seconds), is_read: known.sound.is_some() })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -183,6 +191,23 @@ mod tests {
         assert_eq!(now(&songs, 11.0).unwrap().levels[3], 0.0, "3 s into the file: silent");
         assert!(now(&songs, 13.0).unwrap().levels[3] > 0.9);
         assert_eq!(now(&songs, 13.0).unwrap().hits, now(&songs, 13.0).unwrap().hits, "the same every time");
+    }
+
+    #[test]
+    fn what_the_music_player_asks() {
+        let songs = Songs::default();
+        assert_eq!(songs.file("a.wav"), None, "nobody looked for it");
+        songs.set_files([(SongOwner::Music, vec![SongPlace { name: "a.wav".into(), path: Some("/music/a.wav".into()) }, SongPlace { name: "gone.wav".into(), path: None }])]);
+        assert_eq!((songs.file("a.wav"), songs.file("gone.wav")), (Some(MusicFile { seconds: None, is_read: false }), None));
+        let key = (SongOwner::Music, "a.wav".to_string());
+        let change = |change: &dyn Fn(&mut SongFile)| songs.change(&key, &songs.files()[&key].clone(), change);
+        let facts = SongFacts { seconds: 100.0, channels: 1, tempo: SongTempo::None, loudness: None, peaks: Default::default() };
+        change(&|file| file.state = SongFileState::Ready(facts.clone()));
+        assert_eq!(songs.file("a.wav"), Some(MusicFile { seconds: Some(100.0), is_read: false }));
+        change(&|file| file.sound = Some(Arc::new(SoundFile::new(10.0, 1, vec![0.0; 1000]))));
+        assert_eq!(songs.file("a.wav"), Some(MusicFile { seconds: Some(100.0), is_read: true }));
+        change(&|file| file.state = SongFileState::Failed("no sound".into()));
+        assert_eq!(songs.file("a.wav"), None);
     }
 
     #[test]

@@ -307,7 +307,7 @@ fn crossing(stage: &Stage) -> PlayingMusic {
         let facts = SongFacts { seconds: 60.0, channels: 1, tempo: SongTempo::None, loudness, peaks: Default::default() };
         stage.show.songs.change(&key, &was, |song| (song.state, song.sound) = (SongFileState::Ready(facts), Some(Arc::new(SoundFile::new(RATE, 1, vec![0.5; 48000 * 60])))));
     }
-    stage.show.state.change_music(|music| music.with_files(files.map(String::from)).with_volume(1.0).with_match_loudness(false));
+    stage.show.state.keep_music(&stage.show.state.shared().music().clone().with_files(files.map(String::from)).with_volume(1.0).with_match_loudness(false));
     let run = |song: u32, origin: ShowSeconds| MusicRun { song: MusicSongId(song), file: files[song as usize - 1].into(), origin, from: 0.0, seconds: 60.0, fades_in: false, leaves: None };
     let first = MusicRun { leaves: Some(Leaves::Crossfade(ShowSeconds(1.0 + CROSSFADE))), ..run(1, ShowSeconds(0.0)) };
     PlayingMusic { runs: vec![first, MusicRun { fades_in: true, ..run(2, ShowSeconds(1.0)) }], soon: vec![] }
@@ -324,7 +324,7 @@ fn music_crosses_over() {
     assert!((at(2.0) - 0.5 * std::f32::consts::SQRT_2).abs() < 0.02, "both: {}", at(2.0));
     assert!(heard[4800..].windows(2).all(|pair| (pair[1] - pair[0]).abs() < 1e-3), "no step");
     // quieter by its loudness and the volume
-    stage.show.state.change_music(|music| music.with_match_loudness(true).with_volume(0.5));
+    stage.show.state.keep_music(&stage.show.state.shared().music().clone().with_match_loudness(true).with_volume(0.5));
     stage.go_on(0.5);
     let expected = 0.5 * 10f32.powf(-6.0 / 20.0) * 0.25;
     assert!((stage.channel(0).last().unwrap() - expected).abs() < 0.002, "-8 LUFS: 6 dB down");

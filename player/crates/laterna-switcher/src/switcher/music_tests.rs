@@ -1,70 +1,66 @@
 //! The music player on a show clock set by hand, its songs read already.
 
-use laterna_base_media::audio::SoundFile;
+use std::collections::BTreeMap;
+
+use parking_lot::Mutex;
+
 use laterna_show_types::time::ShowSeconds;
-use laterna_core::api::song_view::{SongFacts, SongFileState, SongOwner, SongTempo};
-use laterna_show_timeline::testing::MemoryTimelines;
 
 use super::*;
-use crate::testing::TestShow;
-use super::super::song_finder::SongSearch;
-use laterna_core::show::state::SongFolders;
-use crate::playing::music::PlayingMusic;
-use crate::testing::timeline_show;
-use laterna_core::show::published::{Published, Reader};
+use crate::playing::music::MusicFile;
 
 const A: MusicSongId = MusicSongId(1);
 const B: MusicSongId = MusicSongId(2);
 const C: MusicSongId = MusicSongId(3);
 
+/// The files that were looked for (None: it cannot be played).
+#[derive(Default)]
+struct TestFiles(Mutex<BTreeMap<String, Option<MusicFile>>>);
+
+impl TestFiles {
+    /// `files` are looked for; what is known of one stays.
+    fn find(&self, files: Vec<String>) {
+        let mut known = self.0.lock();
+        *known = files.into_iter().map(|file| (file.clone(), known.get(&file).copied().unwrap_or(Some(MusicFile { seconds: None, is_read: false })))).collect();
+    }
+
+    /// `file` is read: 100 s.
+    fn read(&self, file: &str) {
+        self.0.lock().insert(file.into(), Some(MusicFile { seconds: Some(100.0), is_read: true }));
+    }
+}
+
+impl MusicFiles for TestFiles {
+    fn file(&self, file: &str) -> Option<MusicFile> {
+        self.0.lock().get(file).copied().flatten()
+    }
+}
+
 struct Stage {
-    show: TestShow,
     player: Music,
-    /// what the sound reads
-    heard: Reader<PlayingMusic>,
+    files: Arc<TestFiles>,
 }
 
 impl Stage {
     /// Three songs of 100 s in a linked folder.
     fn new() -> Stage {
-        let show = timeline_show();
-        let live = Published::default();
-        let heard = live.reader();
-        let player = Music::new(show.state.clone(), show.songs.clone(), live);
-        let mut stage = Stage { show, player, heard };
-        stage.at(0.0, MusicCommand::AddSongs { files: ["set/a.mp3", "set/b.mp3", "set/c.mp3"].map(String::from).to_vec() });
-        for file in ["set/a.mp3", "set/b.mp3", "set/c.mp3"] {
-            stage.read(file);
+        let files = Arc::new(TestFiles::default());
+        let mut stage = Stage { player: Music::new(Playlist::default(), files.clone()), files };
+        let songs = ["set/a.mp3", "set/b.mp3", "set/c.mp3"];
+        stage.at(0.0, MusicCommand::AddSongs { files: songs.map(String::from).to_vec() });
+        for file in songs {
+            stage.files.read(file);
         }
         stage
-    }
-
-    /// The files as they are looked for, none of them read.
-    fn find(&self) {
-        let folders = SongFolders::default().with("/music/set".into()).unwrap();
-        let search = SongSearch { show: "/show".into(), folders, timelines: vec![], music: self.player.files() };
-        self.show.songs.set_files(search.places(&MemoryTimelines::default()));
-    }
-
-    fn change(&self, file: &str, change: impl FnOnce(&mut crate::playing::songs::SongFile)) {
-        let key = (SongOwner::Music, file.to_string());
-        let was = self.show.songs.files()[&key].clone();
-        self.show.songs.change(&key, &was, change);
-    }
-
-    fn read(&self, file: &str) {
-        let facts = SongFacts { seconds: 100.0, channels: 1, tempo: SongTempo::None, loudness: None, peaks: Default::default() };
-        self.change(file, |file| (file.state, file.sound) = (SongFileState::Ready(facts), Some(Arc::new(SoundFile::new(10.0, 1, vec![0.0; 1000])))));
     }
 
     /// Whether it started music.
     fn at(&mut self, now: f64, command: MusicCommand) -> bool {
         self.player.command(command, ShowSeconds(now)).unwrap();
-        let (started, new_songs) = (self.player.take_started(), self.player.take_new_songs());
-        if new_songs {
-            self.find();
+        if self.player.take_new_songs() {
+            self.files.find(self.player.files());
         }
-        started
+        self.player.take_started()
     }
 
     /// The command loop's rounds until `now`.
@@ -78,7 +74,7 @@ impl Stage {
     fn now(&self, now: f64) -> (u32, i64, bool, u32) {
         let view = self.player.view(ShowSeconds(now));
         let plays = matches!(view.transport, MusicTransport::Playing { .. } | MusicTransport::FadingOut { .. });
-        let current = self.show.state.shared().music().current().unwrap().id.0;
+        let current = self.player.playlist().current().unwrap().id.0;
         (current, (view.position * 10.0).round() as i64, plays, view.next.map_or(0, |id| id.0))
     }
 }
@@ -105,7 +101,7 @@ fn keeps_going() {
     let mut stage = Stage::new();
     stage.at(-0.1, MusicCommand::PlayMusic);
     stage.until(0.0, 99.5);
-    let runs = stage.heard.get().runs.clone();
+    let runs = stage.player.playing().runs.clone();
     assert_eq!(runs.iter().map(|run| (run.song, run.begins(), run.fades_in)).collect::<Vec<_>>(), [(A, ShowSeconds(0.0), false), (B, ShowSeconds(100.0), false)], "known before it begins");
     stage.until(99.5, 110.0);
     assert_eq!(stage.now(110.0), (2, 100, true, 3));
@@ -119,7 +115,7 @@ fn stops_after_the_song() {
     stage.at(-0.1, MusicCommand::PlayMusic);
     stage.until(0.0, 99.5);
     stage.at(99.5, MusicCommand::SetAfterSong { after: AfterSong::Stop });
-    assert_eq!(stage.heard.get().runs.len(), 1, "the one that would have followed does not");
+    assert_eq!(stage.player.playing().runs.len(), 1, "the one that would have followed does not");
     stage.until(99.5, 101.0);
     assert_eq!(stage.now(101.0), (2, 0, false, 3), "ready at the next one");
 }
@@ -131,10 +127,10 @@ fn a_folder_is_the_playlist() {
     stage.at(0.0, MusicCommand::PlayMusic);
     let files = |names: [&str; 2]| names.map(|name| format!("set/{name}.mp3")).to_vec();
     stage.at(1.0, MusicCommand::PlayFolder { folder: "set".into(), files: files(["a", "d"]) });
-    let state = stage.show.state.shared();
-    let songs: Vec<&str> = state.music().songs().iter().map(|song| song.file.as_str()).collect();
-    assert_eq!((songs, state.music().folder()), (vec!["set/a.mp3", "set/d.mp3"], Some("set")));
-    assert_eq!(stage.heard.get().runs.len(), 1, "it plays on");
+    let playlist = stage.player.playlist();
+    let songs: Vec<&str> = playlist.songs().iter().map(|song| song.file.as_str()).collect();
+    assert_eq!((songs, playlist.folder()), (vec!["set/a.mp3", "set/d.mp3"], Some("set")));
+    assert_eq!(stage.player.playing().runs.len(), 1, "it plays on");
     for wrong in [MusicCommand::PlayFolder { folder: "set".into(), files: vec!["other/a.mp3".into()] }, MusicCommand::PlayFolder { folder: "set".into(), files: vec![] }] {
         assert!(stage.player.command(wrong, ShowSeconds(1.0)).is_err());
     }
@@ -149,13 +145,13 @@ fn a_chosen_song_comes_next() {
     assert_eq!(stage.now(10.0), (1, 100, true, 3));
     stage.at(20.0, MusicCommand::NextSong);
     assert_eq!(stage.now(21.1), (3, 10, true, 1));
-    let runs = stage.heard.get().runs.clone();
+    let runs = stage.player.playing().runs.clone();
     let level = |song, now| runs.iter().find(|run| run.song == song).unwrap().level(now);
     assert_eq!((level(A, ShowSeconds(20.1)), level(C, ShowSeconds(20.1)), level(A, ShowSeconds(22.1)), level(C, ShowSeconds(22.1))), (1.0, 0.0, 0.0, 1.0));
     let both = level(A, ShowSeconds(21.1)).powi(2) + level(C, ShowSeconds(21.1)).powi(2);
     assert!((both - 1.0).abs() < 1e-5, "as loud together as one alone: {both}");
     stage.until(20.0, 30.0);
-    assert_eq!(stage.heard.get().runs.len(), 1);
+    assert_eq!(stage.player.playing().runs.len(), 1);
 }
 
 /// Standing, a tap on a song starts it, as soon as it is read.
@@ -166,8 +162,8 @@ fn waits_for_a_song_that_is_not_read() {
     let d = MusicSongId(4);
     assert!(stage.at(0.0, MusicCommand::ChooseSong { song: d }));
     assert_eq!(stage.player.view(ShowSeconds(0.0)).transport, MusicTransport::Starting);
-    assert_eq!(stage.heard.get().soon[0], "set/d.mp3", "read first");
-    stage.read("set/d.mp3");
+    assert_eq!(stage.player.playing().soon[0], "set/d.mp3", "read first");
+    stage.files.read("set/d.mp3");
     stage.until(5.0, 6.0);
     assert_eq!(stage.now(6.1), (4, 10, true, 1), "from its beginning");
 }
@@ -175,7 +171,7 @@ fn waits_for_a_song_that_is_not_read() {
 #[test]
 fn a_song_that_cannot_be_read_is_left_out() {
     let mut stage = Stage::new();
-    stage.change("set/b.mp3", |file| file.state = SongFileState::Failed("no sound".into()));
+    stage.files.0.lock().insert("set/b.mp3".into(), None);
     assert_eq!(stage.now(0.0).3, 3);
     stage.at(0.0, MusicCommand::ChooseSong { song: B });
     assert_eq!(stage.player.view(ShowSeconds(0.0)).transport, MusicTransport::Stopped);
@@ -225,8 +221,8 @@ fn stands_where_it_was_left() {
     let mut stage = Stage::new();
     stage.at(-0.1, MusicCommand::NextSong);
     stage.player.keep_position(ShowSeconds(30.0));
-    let again = Music::new(stage.show.state.clone(), stage.show.songs.clone(), Published::default());
+    let again = Music::new(stage.player.playlist().clone(), stage.files.clone());
     let view = again.view(ShowSeconds(0.0));
     assert_eq!((view.transport, view.position), (MusicTransport::Stopped, 30.0));
-    assert_eq!(stage.show.state.shared().music().current().unwrap().id, B);
+    assert_eq!(again.playlist().current().unwrap().id, B);
 }

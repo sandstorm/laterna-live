@@ -22,6 +22,7 @@ use laterna_core::show::state::State;
 use crate::controls::Controls;
 use crate::me::{Cmd, MeHandle, MeReads};
 use crate::playing::beat::Beat;
+use crate::playing::music::PlayingMusic;
 use crate::playing::songs::Songs;
 use crate::sound::SoundStatus;
 use crate::source::registry::SourceRegistry;
@@ -53,7 +54,7 @@ pub(super) struct Desk {
     pub(super) ports: Ports,
     /// The show's scenes.
     pub(super) catalog: Arc<Catalog>,
-    /// What is kept between runs. This loop alone changes it: here, and through `controls` and `music`.
+    /// What is kept between runs. This loop alone changes it: here, and through `controls`.
     pub(super) state: Arc<State>,
     /// The scenes' running sources, shared between the MEs.
     pub(super) sources: Arc<SourceRegistry>,
@@ -85,6 +86,8 @@ pub(super) struct Desk {
     pub(super) timelines: Timelines,
     /// The show's one music player.
     pub(super) music: Music,
+    /// What it plays, as the sound, the songs' loader and the beat read it (`publish_music`).
+    pub(super) playing_music: Published<PlayingMusic>,
     /// Looks for the timelines' and the music player's sound files.
     pub(super) song_finder: SongFinder,
     /// When it was last kept where they and the music are.
@@ -195,6 +198,7 @@ impl Desk {
         let now = self.clock.clock().seconds();
         self.state.set_timeline_positions(self.timelines.positions(now));
         self.music.keep_position(now);
+        self.publish_music();
     }
 
     /// The watchdog first; the state written; the multiview's and the MEs' outputs closed; the clock last (an ME that follows it waits

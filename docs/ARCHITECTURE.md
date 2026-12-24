@@ -491,6 +491,9 @@ For each: what it uses and who uses it (the report), then a crate if that goes o
 `laterna-core`. In this order, the simplest first:
 
 1. **music:** `Playlist`, `Music`, `PlayingMusic` (core `show/state/music.rs`, switcher `switcher/music.rs`, `playing/music.rs`).
+   - **1a.** (done 2026-12-24) Cut free inside the switcher: `Music` owns its `Playlist` (`State` only keeps a copy of it,
+     `keep_music`, as it does with the timelines' positions; `change_music` and `set_music_position` are gone), knows its
+     files through the port `MusicFiles`, and the command loop publishes `playing()`.
 2. **mixing:** `MeOnAir`, automix, and from the switcher `me/transition.rs`, `me/dsk_state.rs`, `me/automix.rs`.
 3. **controls:** `SceneControls`, `SceneLook`, buttons, palette, and the switcher's `controls/`.
 4. **routing:** `route`, `surface`, `output_window`, `restart`, with `config` and `settings` (they use each other: one

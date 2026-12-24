@@ -154,6 +154,12 @@ impl Playlist {
         Playlist { current, position, ..self }.cleaned()
     }
 
+    /// At the start of its first song.
+    pub fn at_its_start(self) -> Playlist {
+        let first = self.songs.first().map(|song| song.id);
+        self.at(first, 0.0)
+    }
+
     pub fn with_volume(self, volume: f64) -> Playlist {
         Playlist { volume, ..self }.cleaned()
     }

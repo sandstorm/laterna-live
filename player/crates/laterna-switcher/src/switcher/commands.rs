@@ -104,6 +104,8 @@ impl Desk {
         if let Err(e) = self.music.command(command, now) {
             log::warn!("music: {}", e);
         }
+        // (also one that was refused may have moved it)
+        self.publish_music();
         if self.music.take_started() {
             self.timelines.fade_out_songs(now);
             self.publish_timelines();
@@ -120,6 +122,13 @@ impl Desk {
             self.music.fade_out(now);
         }
         self.music.settle(now);
+        self.publish_music();
+    }
+
+    /// The player's playlist is kept, and the threads that play it read what it plays now.
+    pub(super) fn publish_music(&self) {
+        self.state.keep_music(self.music.playlist());
+        self.playing_music.set_if_new(self.music.playing());
     }
 
     fn new_timeline(&self, group: &str, name: &str) -> Result<(), String> {

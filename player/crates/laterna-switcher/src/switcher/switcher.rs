@@ -123,7 +123,7 @@ impl Switcher {
         let main_thread_frames = Arc::new(AtomicU64::new(0));
         let operator = OperatorSettings { active_me: MeId(0), mode: Default::default(), editor_reload: config.editor_reload, edited_timeline: None, controller: Default::default(), displays: vec![], render_job: None, speed_editor_input: Default::default(), speed_editor: Default::default() };
         let timelines = Timelines::new(ports.timelines.clone());
-        let music = Music::new(state.clone(), songs.clone(), playing_music);
+        let music = Music::new(state.shared().music().clone(), songs.clone());
         let song_finder = SongFinder::start(ports.timelines.clone(), songs.clone(), LOOK_AGAIN);
         let mut desk = Desk {
             song_finder,
@@ -155,6 +155,7 @@ impl Switcher {
             watchdog: Watchdog::new(main_thread_frames.clone()),
             timelines,
             music,
+            playing_music,
             positions_kept: Instant::now(),
         };
         desk.find_timelines();

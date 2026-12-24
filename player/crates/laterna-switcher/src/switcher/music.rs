@@ -1,5 +1,6 @@
 //! `Music`: the show's one music player while it runs: what plays, what comes next, how one song follows another. Its
-//! playlist and settings are in the show's state (`Playlist`); the sound, the loader and the beat read `PlayingMusic`.
+//! `Playlist` is its own; the command loop keeps it with the show's state, and hands `PlayingMusic` to the sound, the loader
+//! and the beat.
 
 use std::sync::Arc;
 
@@ -8,11 +9,9 @@ use laterna_core::api::command::MusicCommand;
 use laterna_show_types::ids::SceneId;
 use laterna_core::api::music_view::{MusicTransport, MusicView};
 use laterna_show_types::sound::linked_file;
-use laterna_core::show::published::Published;
-use laterna_core::show::state::{AfterSong, Playlist, MusicSong, MusicSongId, State};
+use laterna_core::show::state::{AfterSong, Playlist, MusicSong, MusicSongId};
 
-use crate::playing::music::{Leaves, MusicRun, PlayingMusic, CROSSFADE};
-use crate::playing::songs::Songs;
+use crate::playing::music::{Leaves, MusicFiles, MusicRun, PlayingMusic, CROSSFADE};
 use laterna_show_timeline::{FADE_OUT, SOUND_LEAD};
 
 /// A song that follows without a gap is known this many seconds before: the device's queue and an earlier sound
@@ -22,9 +21,9 @@ const KNOWN_BEFORE: f64 = 1.0;
 const HEARD_AFTER: f64 = 1.2;
 
 pub(super) struct Music {
-    state: Arc<State>,
-    songs: Arc<Songs>,
-    live: Published<PlayingMusic>,
+    /// as it is kept: the position is that of the last `keep_position`
+    playlist: Playlist,
+    files: Arc<dyn MusicFiles>,
     /// the current song (None: it stands)
     playing: Option<MusicRun>,
     /// begins when `playing` is over
@@ -50,13 +49,19 @@ struct Start {
 }
 
 impl Music {
-    pub(super) fn new(state: Arc<State>, songs: Arc<Songs>, live: Published<PlayingMusic>) -> Music {
-        Music { state, songs, live, playing: None, follows: None, past: vec![], chosen: None, starts: None, held_by: None, started: false, new_songs: false }
+    /// It stands where `playlist` was left.
+    pub(super) fn new(playlist: Playlist, files: Arc<dyn MusicFiles>) -> Music {
+        Music { playlist, files, playing: None, follows: None, past: vec![], chosen: None, starts: None, held_by: None, started: false, new_songs: false }
     }
 
     /// The files of its playlist: in the show's folder of music, or linked (`SongSearch` finds them).
     pub(super) fn files(&self) -> Vec<String> {
-        self.state.shared().music().songs().iter().map(|song: &MusicSong| song.file.clone()).collect()
+        self.playlist.songs().iter().map(|song| song.file.clone()).collect()
+    }
+
+    /// Its playlist and settings, to be kept.
+    pub(super) fn playlist(&self) -> &Playlist {
+        &self.playlist
     }
 
     /// The timeline on air that plays its songs now (None: none does): with one, no music starts.
@@ -100,9 +105,13 @@ impl Music {
         did
     }
 
-    fn set(&self, change: impl FnOnce(Playlist) -> Playlist) -> Result<(), String> {
-        self.state.change_music(change);
+    fn set(&mut self, change: impl FnOnce(Playlist) -> Playlist) -> Result<(), String> {
+        self.change(change);
         Ok(())
+    }
+
+    fn change(&mut self, change: impl FnOnce(Playlist) -> Playlist) {
+        self.playlist = change(std::mem::take(&mut self.playlist));
     }
 
     fn play(&mut self) -> Result<(), String> {
@@ -112,7 +121,7 @@ impl Music {
             self.started = true;
             return Ok(());
         }
-        let music = self.music();
+        let music = &self.playlist;
         let song = music.current().ok_or("the playlist is empty")?;
         let is_over = self.seconds(song).is_some_and(|seconds| music.position() >= seconds);
         self.starts = Some(Start { song: song.id, from: if is_over { 0.0 } else { music.position() } });
@@ -128,14 +137,14 @@ impl Music {
     }
 
     fn choose(&mut self, song: MusicSongId) -> Result<(), String> {
-        self.music().find(song).ok_or("it is not in the playlist")?;
+        self.playlist.find(song).ok_or("it is not in the playlist")?;
         if let Some(run) = &self.playing {
             self.chosen = Some(song).filter(|song| *song != run.song);
             self.starts = None;
             return Ok(());
         }
         if self.held_by.is_some() {
-            self.state.change_music(|music| music.at(Some(song), 0.0));
+            self.change(|music| music.at(Some(song), 0.0));
             return Err(self.held());
         }
         self.start_from_its_beginning(song);
@@ -146,7 +155,7 @@ impl Music {
     fn start_from_its_beginning(&mut self, song: MusicSongId) {
         self.starts = Some(Start { song, from: 0.0 });
         if self.playing.is_none() {
-            self.state.change_music(|music| music.at(Some(song), 0.0));
+            self.change(|music| music.at(Some(song), 0.0));
         }
     }
 
@@ -189,7 +198,7 @@ impl Music {
         if let Some(wrong) = files.iter().find(|file| linked_file(file).is_none() && !is_plain(file)) {
             return Err(format!("{:?} is no file of a linked folder or of the show's music", wrong));
         }
-        self.state.change_music(|music| music.with_files(files));
+        self.change(|music| music.with_files(files));
         self.new_songs = true;
         Ok(())
     }
@@ -202,8 +211,8 @@ impl Music {
             return Err(format!("{wrong:?} is no file of the linked folder {folder}"));
         }
         let playing = self.playing.as_ref().map(|run| run.song);
-        self.state.change_music(|music| music.with_folder(folder, files, playing));
-        let music = self.music();
+        self.change(|music| music.with_folder(folder, files, playing));
+        let music = &self.playlist;
         self.starts = self.starts.filter(|start| music.find(start.song).is_some());
         self.new_songs = true;
         Ok(())
@@ -214,28 +223,24 @@ impl Music {
             return Err("the song that plays stays in the playlist".into());
         }
         self.starts = self.starts.filter(|start| start.song != song);
-        self.state.change_music(|music| music.without(song));
+        self.change(|music| music.without(song));
         self.new_songs = true;
         Ok(())
     }
 
-    fn music(&self) -> Playlist {
-        self.state.shared().music().clone()
-    }
-
     /// How long the song is, once that is known.
     fn seconds(&self, song: &MusicSong) -> Option<f64> {
-        self.songs.music(&song.file)?.facts().map(|facts| facts.seconds)
+        self.files.file(&song.file)?.seconds
     }
 
     fn can_play(&self, song: &MusicSong) -> bool {
-        self.songs.music(&song.file).is_some_and(|file| !file.failed())
+        self.files.file(&song.file).is_some()
     }
 
     /// The song after the one it plays or stands at: the one that is on its way, the chosen one, or the next in the playlist
     /// that can be played.
     fn next(&self) -> Option<MusicSongId> {
-        let music = self.music();
+        let music = &self.playlist;
         let on_its_way = self.starts.filter(|_| self.playing.is_some()).map(|start| start.song);
         let chosen = on_its_way.or(self.chosen).and_then(|id| music.find(id)).filter(|song| self.can_play(song));
         let current = self.playing.as_ref().map(|run| run.song).or(music.current().map(|song| song.id));
@@ -245,10 +250,8 @@ impl Music {
 
     /// `song` from `from` seconds of it on, first heard at `begins` of the show clock. None: it is not read yet.
     fn run(&self, id: MusicSongId, from: f64, begins: ShowSeconds) -> Option<MusicRun> {
-        let file = self.music().find(id)?.file.clone();
-        let known = self.songs.music(&file)?;
-        known.sound.as_ref()?;
-        let seconds = known.facts()?.seconds;
+        let file = self.playlist.find(id)?.file.clone();
+        let seconds = self.files.file(&file).filter(|known| known.is_read)?.seconds?;
         Some(MusicRun { song: id, file, origin: begins - from, from, seconds, fades_in: false, leaves: None })
     }
 
@@ -260,13 +263,12 @@ impl Music {
         }
         self.start(now);
         self.follows = self.follower(now);
-        self.show();
     }
 
     fn song_is_over(&mut self, now: ShowSeconds) {
         let Some(run) = self.playing.clone() else { return };
         let is_whole = now >= run.origin + run.seconds;
-        let goes_on = !run.fading_out() && self.music().after_song() == AfterSong::KeepGoing;
+        let goes_on = !run.fading_out() && self.playlist.after_song() == AfterSong::KeepGoing;
         let (next, follows) = (self.next(), self.follows.take());
         self.stand(now);
         self.past.push(run);
@@ -277,7 +279,7 @@ impl Music {
         match follows.filter(|_| goes_on) {
             Some(follows) => self.begin(follows),
             None => {
-                self.state.change_music(|music| music.at(next, 0.0));
+                self.change(|music| music.at(next, 0.0));
                 self.starts = next.filter(|_| goes_on).map(|song| Start { song, from: 0.0 });
             }
         }
@@ -294,14 +296,14 @@ impl Music {
             let fades_in = before.is_some();
             self.past.extend(before.map(|before| MusicRun { leaves: before.leaves.or(Some(Leaves::Crossfade(begins + CROSSFADE))), ..before }));
             self.begin(MusicRun { fades_in, ..run });
-        } else if self.music().find(song).is_none_or(|song| !self.can_play(song)) {
+        } else if self.playlist.find(song).is_none_or(|song| !self.can_play(song)) {
             log::warn!("music: the song cannot be played");
             self.starts = None;
         }
     }
 
     fn begin(&mut self, run: MusicRun) {
-        self.state.set_music_position(run.song, run.from);
+        self.change(|music| music.at(Some(run.song), run.from));
         self.playing = Some(run);
     }
 
@@ -312,28 +314,29 @@ impl Music {
     }
 
     /// Where it is is kept: it stands there when the show starts again.
-    pub(super) fn keep_position(&self, now: ShowSeconds) {
-        if let Some(run) = &self.playing {
-            self.state.set_music_position(run.song, run.position(now));
+    pub(super) fn keep_position(&mut self, now: ShowSeconds) {
+        if let Some((song, position)) = self.playing.as_ref().map(|run| (run.song, run.position(now))) {
+            self.change(|music| music.at(Some(song), position));
         }
     }
 
     /// The song that begins when the one that plays is over, shortly before that.
     fn follower(&self, now: ShowSeconds) -> Option<MusicRun> {
         let run = self.playing.as_ref().filter(|run| run.leaves.is_none() && now > run.end() - KNOWN_BEFORE)?;
-        let goes_on = self.starts.is_none() && self.music().after_song() == AfterSong::KeepGoing;
+        let goes_on = self.starts.is_none() && self.playlist.after_song() == AfterSong::KeepGoing;
         self.run(self.next().filter(|_| goes_on)?, 0.0, run.end())
     }
 
-    fn show(&self) {
-        let music = self.music();
+    /// What the sound, the loader and the beat read, as of the last `settle`.
+    pub(super) fn playing(&self) -> PlayingMusic {
+        let music = &self.playlist;
         let file = |id: MusicSongId| music.find(id).map(|song| song.file.clone());
         let runs: Vec<MusicRun> = self.past.iter().chain(&self.playing).chain(&self.follows).cloned().collect();
         let first = self.starts.map(|start| start.song).or(music.current().map(|song| song.id));
         let mut soon: Vec<String> = first.and_then(file).into_iter().chain(runs.iter().map(|run| run.file.clone())).chain(self.next().and_then(file)).collect();
         let mut seen = std::collections::BTreeSet::new();
         soon.retain(|file| seen.insert(file.clone()));
-        self.live.set_if_new(PlayingMusic { runs, soon });
+        PlayingMusic { runs, soon }
     }
 
     pub(super) fn view(&self, now: ShowSeconds) -> MusicView {
@@ -343,7 +346,7 @@ impl Music {
             None if self.starts.is_some() => MusicTransport::Starting,
             None => MusicTransport::Stopped,
         };
-        let position = self.playing.as_ref().map_or_else(|| self.music().position(), |run| run.position(now));
+        let position = self.playing.as_ref().map_or_else(|| self.playlist.position(), |run| run.position(now));
         MusicView { transport, position, next: self.next(), held_by: self.held_by.clone() }
     }
 

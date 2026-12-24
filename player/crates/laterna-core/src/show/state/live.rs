@@ -15,7 +15,7 @@ use crate::show::palette::Palette;
 use crate::show::published::{Published, Reader};
 use laterna_show_types::ids::{BankId, MeName, SceneId};
 use laterna_show_types::controls::{Animations, PRESETS, Values};
-use crate::show::state::{Arrangement, BeatSettings, MusicSongId, OnAir, PerFrame, Playlist, SceneControls, SceneLook, ShowState, SongFolders, SoundOutputs};
+use crate::show::state::{Arrangement, BeatSettings, OnAir, PerFrame, Playlist, SceneControls, SceneLook, ShowState, SongFolders, SoundOutputs};
 
 /// Only the command loop changes it; any thread may read what it published.
 pub struct State {
@@ -175,18 +175,11 @@ impl State {
         self.change(|s| s.clone().with_song_folders(folders));
     }
 
-    /// The music player as `change` makes it of what it is.
-    pub fn change_music(&self, change: impl FnOnce(Playlist) -> Playlist) {
-        let before = self.shared();
-        let changed = change(before.music().clone());
-        if changed != *before.music() {
-            self.change(|s| s.clone().with_music(changed));
+    /// Keeps the music player's playlist, for the next start. It is changed by the player alone.
+    pub fn keep_music(&self, playlist: &Playlist) {
+        if self.shared().music() != playlist {
+            self.change(|s| s.clone().with_music(playlist.clone()));
         }
-    }
-
-    /// Keeps where the music player is, for the next start.
-    pub fn set_music_position(&self, song: MusicSongId, position: f64) {
-        self.change_music(|music| music.at(Some(song), position));
     }
 
     /// These MEs (old name, new name) keep their banks, buttons, brightness and what was on them.
@@ -197,11 +190,10 @@ impl State {
     /// --fresh: starts with black programs, nothing selected, the timelines and the playlist at their start, as if the show
     /// never ran.
     pub fn forget_last(&self) {
-        self.change_music(|music| {
-            let first = music.songs().first().map(|song| song.id);
-            music.at(first, 0.0)
+        self.change(|s| {
+            let music = s.music().clone().at_its_start();
+            s.clone().without_on_air().with_selected(None).with_timeline_positions(BTreeMap::new()).with_music(music)
         });
-        self.change(|s| s.clone().without_on_air().with_selected(None).with_timeline_positions(BTreeMap::new()));
     }
 
     /// An ME's brightness as last set (full if never).
@@ -273,6 +265,21 @@ pub mod tests {
         assert_eq!(store.saves(), saves, "the same again: not saved again");
         st.forget_last();
         assert!(store.saved().timeline_positions().is_empty());
+    }
+
+    #[test]
+    fn the_playlist_is_kept() {
+        let (st, store) = in_memory(&[]);
+        let playlist = Playlist::default().with_files(["a.mp3", "b.mp3"].map(String::from));
+        let left = playlist.clone().at(Some(playlist.songs()[1].id), 12.5);
+        let reader = st.playlist_reader();
+        st.keep_music(&left);
+        assert_eq!((store.saved().music(), &*reader.get()), (&left, &left));
+        let saves = store.saves();
+        st.keep_music(&left);
+        assert_eq!(store.saves(), saves, "the same again: not saved again");
+        st.forget_last();
+        assert_eq!(store.saved().music(), &playlist, "at the first song's start");
     }
 
     #[test]

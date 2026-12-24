@@ -7,6 +7,4 @@ pub(crate) mod loader;
 mod songs;
 
 pub use levels::SongLevels;
-#[cfg(test)]
-pub(crate) use songs::SongFile;
 pub use songs::{SongPlace, Songs};
