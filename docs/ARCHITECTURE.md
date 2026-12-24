@@ -464,7 +464,7 @@ The group `show` is new in the dependency test: below `core`, above `source`; ad
   `set_beat`, `set_sound_outputs`, `set_song_folders`, beside the setters there were). Commands of their own the
   concepts get in step 7, with their crates (owner 2026-12-24: "as long as the commands are tidy in the end"); one
   command type for all of `State` now would only pass on (R8).
-- **5d.** The measuring run gets a state that keeps nothing; `start_measuring` and `stop_measuring` go.
+- **5d.** (done 2026-12-24: `FolderStore::for_measuring`) The measuring run gets a state that keeps nothing; `start_measuring` and `stop_measuring` go.
 
 ### Step 6: `Published` and readers (section 5, 7.3)
 

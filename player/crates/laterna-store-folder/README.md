@@ -17,6 +17,7 @@ An adapter: it implements laterna-core's `Store` and `ConfigStore` ports and dep
                                                           kept as <name>.broken; a layout.json is not read, the
                                                           log says so)
 
+ (FolderStore::for_measuring: read without what was on the MEs, never written)
  FolderStore::save(&state) ──► the store's thread ──► write_json(state.json)
    returns at once              2 s after the last change,      a new file renamed over the old one:
                                 at most 2 s after the first     old or new, never half

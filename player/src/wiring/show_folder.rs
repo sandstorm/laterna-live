@@ -13,14 +13,13 @@ use laterna_store_folder::FolderStore;
 
 use crate::wiring::source_loader::SourceKinds;
 
-/// The show in `root` with these groups, its sources loaded in `env`.
-pub fn open(root: PathBuf, groups: Vec<Group>, auto_restart_all: AutoRestart, env: Env) -> Result<Show, String> {
-    let catalog = Catalog::new(root.clone(), groups, Box::new(|root: &Path, groups: &[Group]| laterna_store_folder::scan(root, groups, crate::wiring::source_kinds::source_file)))?;
+/// The show in `root` with these groups, its state kept in `store`, its sources loaded in `env`.
+pub fn open(root: PathBuf, groups: Vec<Group>, auto_restart_all: AutoRestart, store: FolderStore, env: Env) -> Result<Show, String> {
+    let catalog = Catalog::new(root, groups, Box::new(|root: &Path, groups: &[Group]| laterna_store_folder::scan(root, groups, crate::wiring::source_kinds::source_file)))?;
     if catalog.scenes().is_empty() {
         let folders: Vec<String> = catalog.groups().iter().map(|g| g.folder.display().to_string()).collect();
         return Err(format!("{}: no subfolders with a patch.json, image.glsl, timeline.json or *.fs", folders.join(", ")));
     }
-    let store = FolderStore::open(root);
     Show::with(catalog, Box::new(store), Arc::new(SourceKinds::new(env)), auto_restart_all)
 }
 
@@ -42,7 +41,7 @@ mod tests {
         }
         std::fs::write(root.join("g/a/a.fs"), "/*{}*/").unwrap();
         std::fs::write(root.join("g/b/patch.json"), "{}").unwrap();
-        let show = open(root.clone(), vec![Group { name: "g".into(), folder: root.join("g"), auto_restart: None }], AutoRestart(false), RENDER).unwrap();
+        let show = open(root.clone(), vec![Group { name: "g".into(), folder: root.join("g"), auto_restart: None }], AutoRestart(false), FolderStore::open(root.clone()), RENDER).unwrap();
         assert!(show.changed_shaders().is_empty(), "the first look only takes note");
         let later = SystemTime::now() + std::time::Duration::from_secs(5);
         let touch = |p: &str| std::fs::File::options().write(true).create(true).open(root.join(p)).unwrap().set_modified(later).unwrap();
@@ -66,7 +65,7 @@ mod tests {
             std::fs::write(root.join(p).join("patch.json"), "{}").unwrap();
         }
         let groups = || vec![Group { name: "bg".into(), folder: root.join("bg"), auto_restart: None }, Group { name: "lt".into(), folder: root.join("lt"), auto_restart: Some(AutoRestart(true)) }];
-        let show = open(root.clone(), groups(), AutoRestart(false), RENDER).unwrap();
+        let show = open(root.clone(), groups(), AutoRestart(false), FolderStore::open(root.clone()), RENDER).unwrap();
         let e = show.catalog.scenes();
         assert_eq!(e.iter().map(|e| e.id.as_str()).collect::<Vec<_>>(), ["bg/01-a", "lt/03-lt-x"]);
         assert!(!show.state.per_frame().auto_restart(&e[0], &show.catalog.groups()).0);
@@ -79,10 +78,10 @@ mod tests {
         show.state.flush();
         assert!(root.join("state.json").is_file() && !root.join("layout.json").exists());
         drop(show);
-        let again = open(root.clone(), groups(), AutoRestart(false), RENDER).unwrap();
+        let again = open(root.clone(), groups(), AutoRestart(false), FolderStore::open(root.clone()), RENDER).unwrap();
         assert_eq!((again.state.brightness(&"LED".into()), again.state.selected()), (Brightness::new(0.42), Some("bg/01-a".into())));
         assert_eq!(again.state.read(|s| s.arrangement().order.clone()), [laterna_show_types::ids::SceneId::from("lt/03-lt-x")]);
-        assert!(open(root.clone(), vec![Group { name: "x".into(), folder: root.join("lt/03-lt-x"), auto_restart: None }], AutoRestart(false), RENDER).is_err(), "no scenes");
+        assert!(open(root.clone(), vec![Group { name: "x".into(), folder: root.join("lt/03-lt-x"), auto_restart: None }], AutoRestart(false), FolderStore::open(root.clone()), RENDER).is_err(), "no scenes");
         let _ = std::fs::remove_dir_all(&root);
     }
 

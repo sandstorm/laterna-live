@@ -10,7 +10,7 @@ use super::arrangement::Arrangement;
 use super::beat::BeatSettings;
 use super::lenient;
 use super::playlist::Playlist;
-use super::on_air::MeOnAir;
+use super::on_air::{MeOnAir, OnAir};
 use super::scene_controls::SceneControls;
 use super::scene_look::{Role, SceneLook};
 use super::song_folders::SongFolders;
@@ -157,6 +157,12 @@ impl ShowState {
     /// With nothing known on the MEs' programs and previews (their brightness stays).
     pub fn without_on_air(self) -> ShowState {
         let on_air = self.on_air.into_iter().map(|(me, on_air)| (me, MeOnAir { brightness: on_air.brightness, ..MeOnAir::default() })).collect();
+        ShowState { on_air, ..self }
+    }
+
+    /// With nothing on the MEs' programs and previews; their brightness and the colours they keep stay.
+    pub fn without_programs(self) -> ShowState {
+        let on_air = self.on_air.into_iter().map(|(me, on_air)| (me, on_air.with_on_air(OnAir::default()))).collect();
         ShowState { on_air, ..self }
     }
 

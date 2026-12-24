@@ -4,7 +4,6 @@
 
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
 
 use arc_swap::ArcSwap;
 use parking_lot::Mutex;
@@ -26,8 +25,6 @@ pub struct State {
     store: Box<dyn Store>,
     /// --auto-restart: every scene restarts on take, not only keys
     auto_restart_all: AutoRestart,
-    /// a measuring run: what was on air last is neither used nor changed
-    measuring: AtomicBool,
     /// the bank shown, per ME (not kept)
     bank: Mutex<HashMap<MeName, BankId>>,
 }
@@ -44,7 +41,6 @@ impl State {
             state: Mutex::new(Arc::new(state)),
             store,
             auto_restart_all,
-            measuring: AtomicBool::new(false),
             bank: Default::default(),
         })
     }
@@ -115,27 +111,15 @@ impl State {
         }
     }
 
-    /// A measuring run starts: what was on air last is neither used nor changed until it stops.
-    pub fn start_measuring(&self) {
-        self.measuring.store(true, Ordering::Relaxed);
-    }
-
-    pub fn stop_measuring(&self) {
-        self.measuring.store(false, Ordering::Relaxed);
-    }
-
     /// What an ME had on program and preview when the show last ran (None: nothing known).
     pub fn on_air(&self, me: &MeName) -> Option<OnAir> {
-        if self.measuring.load(Ordering::Relaxed) {
-            return None;
-        }
         self.read(|s| s.on_air(me).on_air())
     }
 
     /// Keeps what an ME has on program and preview, for the next start.
     pub fn set_on_air(&self, me: &MeName, on_air: OnAir) {
         let kept = self.read(|s| s.on_air(me));
-        if self.measuring.load(Ordering::Relaxed) || (kept.program == on_air.program && kept.preview == on_air.preview) {
+        if kept.program == on_air.program && kept.preview == on_air.preview {
             return;
         }
         self.change(|s| s.clone().with_on_air(me, |kept| kept.with_on_air(on_air)));
@@ -143,9 +127,6 @@ impl State {
 
     /// Keeps where each timeline is, for the next start.
     pub fn set_timeline_positions(&self, positions: BTreeMap<SceneId, f64>) {
-        if self.measuring.load(Ordering::Relaxed) {
-            return;
-        }
         let changed = (*self.shared()).clone().with_timeline_positions(positions.clone());
         if changed.timeline_positions() != self.shared().timeline_positions() {
             self.change(|s| s.clone().with_timeline_positions(positions));
@@ -186,9 +167,7 @@ impl State {
 
     /// Keeps where the music player is, for the next start.
     pub fn set_music_position(&self, song: MusicSongId, position: f64) {
-        if !self.measuring.load(Ordering::Relaxed) {
-            self.change_music(|music| music.at(Some(song), position));
-        }
+        self.change_music(|music| music.at(Some(song), position));
     }
 
     /// These MEs (old name, new name) keep their banks, buttons, brightness and what was on them.
@@ -260,10 +239,6 @@ pub mod tests {
         st.set_on_air(&"A".into(), preview.clone());
         st.set_on_air(&"A".into(), preview.clone());
         assert_eq!(store.saves(), n + 1, "the same again: not saved again");
-        st.start_measuring();
-        st.set_on_air(&"A".into(), OnAir { program: Some("x".into()), preview: None });
-        assert_eq!(st.on_air(&"A".into()), None, "measuring: neither used nor changed");
-        st.stop_measuring();
         assert_eq!(st.on_air(&"A".into()), Some(preview));
     }
 
@@ -277,10 +252,6 @@ pub mod tests {
         let saves = store.saves();
         st.set_timeline_positions(at(12.34567));
         assert_eq!(store.saves(), saves, "the same again: not saved again");
-        st.start_measuring();
-        st.set_timeline_positions(at(50.0));
-        assert_eq!(store.saves(), saves, "a measuring run changes nothing");
-        st.stop_measuring();
         st.forget_last();
         assert!(store.saved().timeline_positions().is_empty());
     }

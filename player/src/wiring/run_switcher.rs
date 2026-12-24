@@ -15,6 +15,7 @@ use laterna_core::show::settings::{AutoRestart, FullScreen, KeepAfloat, Startup,
 use laterna_core::FrameRate;
 use laterna_core::show::automix::Automix;
 use laterna_source::Env;
+use laterna_store_folder::FolderStore;
 use laterna_switcher::switcher::measure;
 
 use crate::cli::{decklink_specs, SwitcherArgs};
@@ -66,7 +67,8 @@ fn run_show(root: PathBuf, config: Option<Arc<dyn ConfigStore>>, f: &SwitcherArg
     if let Some(crash) = restart::crash_before() {
         log::error!("the show crashed and was started again: {}", crash);
     }
-    let show = show_folder::open(root, show_config.groups, AutoRestart(f.auto_restart), env)?;
+    let store = if measure.is_some() { FolderStore::for_measuring(root.clone()) } else { FolderStore::open(root.clone()) };
+    let show = show_folder::open(root, show_config.groups, AutoRestart(f.auto_restart), store, env)?;
     let flags = ShowFlags::of(f, restart::started_again() && config.is_some());
     let frame_rate = flags.fps.or(show_config.frame_rate).unwrap_or(FrameRate::per_second(60));
     let (measure, measure_out) = measure.unzip();

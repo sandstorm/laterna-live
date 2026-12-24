@@ -66,7 +66,9 @@ impl Switcher {
         if config.mes.is_empty() {
             return Err("no MEs".into());
         }
-        prepare_state(&config, &show);
+        if config.startup == Startup::Fresh {
+            show.state.forget_last();
+        }
         let clock = Arc::new(Clock::default());
         show.timelines.set_clock(clock.clone());
         let leader = leader_me(&config)?;
@@ -223,18 +225,6 @@ fn start_clock(config: &Config, clock: &Arc<Clock>, leader: Option<usize>) -> Op
     }
     log::info!("clock: its own, {} fps", config.frame_rate);
     Some(ClockThread::start(clock, config.frame_rate))
-}
-
-/// A measuring run neither uses nor changes what was on air; `--fresh` forgets it.
-fn prepare_state(config: &Config, show: &Show) {
-    if config.measure.is_some() {
-        show.state.start_measuring();
-    } else {
-        show.state.stop_measuring();
-    }
-    if config.startup == Startup::Fresh {
-        show.state.forget_last();
-    }
 }
 
 /// The ME that advances the show clock (None: a clock thread does): the one show.json names, the only one, else

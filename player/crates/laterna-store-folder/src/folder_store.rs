@@ -11,26 +11,37 @@ use crate::state_file::{load, STATE};
 /// The state of the show in `root`.
 pub struct FolderStore {
     root: PathBuf,
-    writer: DelayedWriter<ShowState>,
+    /// None: it keeps nothing (`for_measuring`)
+    writer: Option<DelayedWriter<ShowState>>,
 }
 
 impl FolderStore {
     pub fn open(root: PathBuf) -> FolderStore {
-        FolderStore { root, writer: DelayedWriter::start("state", ShowState::to_json) }
+        FolderStore { root, writer: Some(DelayedWriter::start("state", ShowState::to_json)) }
+    }
+
+    /// For a measuring run: the state as it is, but nothing on the MEs, and nothing it does is kept.
+    pub fn for_measuring(root: PathBuf) -> FolderStore {
+        FolderStore { root, writer: None }
     }
 }
 
 impl Store for FolderStore {
     fn load(&self) -> Result<ShowState, String> {
-        Ok(load(&self.root))
+        let state = load(&self.root);
+        Ok(if self.writer.is_some() { state } else { state.without_programs() })
     }
 
     fn save(&self, state: &ShowState) {
-        self.writer.save(self.root.join(STATE), state.clone());
+        if let Some(writer) = &self.writer {
+            writer.save(self.root.join(STATE), state.clone());
+        }
     }
 
     fn flush(&self) {
-        self.writer.flush();
+        if let Some(writer) = &self.writer {
+            writer.flush();
+        }
     }
 }
 
@@ -39,7 +50,8 @@ mod tests {
     use super::*;
     use crate::delayed_writer::{AT_MOST, QUIET};
     use laterna_show_types::ids::SceneId;
-    use laterna_core::show::state::Arrangement;
+    use laterna_core::show::brightness::Brightness;
+    use laterna_core::show::state::{Arrangement, OnAir};
     use serde_json::{json, Value};
     use std::path::Path;
     use std::time::{Duration, Instant};
@@ -80,6 +92,26 @@ mod tests {
         assert_eq!(read(&file)["arrangement"]["order"], json!(["at the end"]));
         let left: Vec<_> = std::fs::read_dir(&r).unwrap().flatten().map(|d| d.file_name().to_string_lossy().into_owned()).filter(|n| n.ends_with(".tmp")).collect();
         assert!(left.is_empty(), "{:?}", left);
+    }
+
+    /// A measuring run starts with nothing on the MEs, all else as it was, and leaves the file as it is.
+    #[test]
+    fn measuring_keeps_nothing() {
+        let root = tempfile::tempdir().unwrap();
+        let on_air = OnAir { program: Some("g/a".into()), preview: Some("g/b".into()) };
+        let left = ShowState::default().with_selected(Some("g/a".into())).with_on_air(&"A".into(), |me| me.with_on_air(on_air).with_brightness(Brightness::new(0.5)));
+        let store = FolderStore::open(root.path().to_path_buf());
+        store.save(&left);
+        store.flush();
+        let before = read(&root.path().join(STATE));
+        let measuring = FolderStore::for_measuring(root.path().to_path_buf());
+        let state = measuring.load().unwrap();
+        assert_eq!((state.on_air(&"A".into()).on_air(), state.on_air(&"A".into()).brightness, state.selected()), (None, Brightness::new(0.5), Some(&"g/a".into())));
+        measuring.save(&ShowState::default());
+        measuring.flush();
+        drop(measuring);
+        assert_eq!(read(&root.path().join(STATE)), before);
+        assert_eq!(store.load().unwrap(), left);
     }
 
     /// Changes that never pause are written all the same.
