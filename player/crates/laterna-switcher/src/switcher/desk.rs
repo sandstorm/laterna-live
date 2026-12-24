@@ -26,7 +26,7 @@ use super::operator::OperatorSettings;
 use super::routing::Routing;
 use super::show_clock::ShowClock;
 use super::switcher::Shared;
-use super::timelines::Timelines;
+use laterna_show_timeline::Timelines;
 use super::watchdog::Watchdog;
 
 /// How often the snapshot is published at least (the controllers' pace).

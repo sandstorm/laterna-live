@@ -15,7 +15,7 @@ use parking_lot::Mutex;
 
 use crate::playing::beat::Now;
 use crate::playing::music::MusicRun;
-use crate::playing::timelines::LiveTimeline;
+use laterna_show_timeline::PlayingTimeline;
 use super::levels::SongLevels;
 
 /// Who plays a sound file, and its name there.
@@ -120,7 +120,7 @@ impl Songs {
 
     /// The beat and the sound in the timeline `scene` at `position`, from the song there (None: there is none). A song not
     /// heard yet has its beat, and is silent.
-    pub fn now(&self, scene: &SceneId, live: &LiveTimeline, position: f64, attack: f64, release: f64) -> Option<Now> {
+    pub fn now(&self, scene: &SceneId, live: &PlayingTimeline, position: f64, attack: f64, release: f64) -> Option<Now> {
         let song = live.timeline.song_at(position)?;
         let at = song.file_time(position)?;
         let files = self.files.load();
@@ -160,14 +160,14 @@ mod tests {
     use laterna_show_timeline::Timeline;
     use serde_json::json;
 
-    use crate::playing::timelines::Transport;
+    use laterna_show_timeline::Transport;
 
     #[test]
     fn the_beat_at_a_position() {
         let timeline = Timeline::from_json(&json!({"version": 1, "songs": [
             {"id": 1, "file": "a.wav", "start": 10.0, "from": 2.0, "length": 20.0, "grid": {"bpm": 120.0, "first": 3.0}}]}))
         .unwrap();
-        let live = LiveTimeline { timeline: Arc::new(timeline), transport: Transport::Stopped(0.0) };
+        let live = PlayingTimeline { timeline: Arc::new(timeline), transport: Transport::Stopped(0.0) };
         let (songs, scene) = (Songs::default(), SceneId::from("g/show"));
         let now = |songs: &Songs, position| songs.now(&scene, &live, position, 0.01, 0.2);
         assert!(now(&songs, 9.0).is_none() && now(&songs, 30.0).is_none());

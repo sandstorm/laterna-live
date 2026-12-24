@@ -1,98 +1,23 @@
-//! `LiveTimelines`: the timelines as the sources that show them read them in every frame: what is in each one, and where it
-//! is on the show clock. The command loop alone changes them.
+//! `LiveTimelines`: the timelines (`PlayingTimelines`) as the command loop hands them to the threads that show and play them, and
+//! the show clock they go by. The command loop alone sets them.
 
-use std::collections::{BTreeMap, BTreeSet};
+use laterna_show_timeline::PlayingTimeline;
+use laterna_show_timeline::PlayingTimelines;
+use std::collections::BTreeSet;
 use std::sync::Arc;
 use std::time::Instant;
 
 use arc_swap::{ArcSwap, ArcSwapOption};
 use laterna_show_types::time::ShowSeconds;
 use laterna_show_types::ids::SceneId;
-use laterna_show_timeline::Timeline;
 
 use crate::clock::{Clock, Tick};
-
-/// Seconds a timeline's songs take to fade out.
-pub const FADE_OUT: f64 = 4.0;
-
-/// Where a timeline is. It goes on with the show clock, whether it is on air or not.
-#[derive(Clone, Copy, PartialEq, Debug)]
-pub enum Transport {
-    /// stands at these seconds
-    Stopped(f64),
-    /// plays: its start was at `start` seconds of the show clock; it began `from` seconds after that, and stands there until
-    /// the clock reaches it. `ends`: it fades out, and stands from that second of the show clock on
-    Playing { start: ShowSeconds, from: f64, ends: Option<ShowSeconds> },
-}
-
-impl Transport {
-    /// Its position when the show clock is at `now`.
-    pub fn position(self, now: ShowSeconds) -> f64 {
-        match self {
-            Transport::Stopped(position) => position,
-            Transport::Playing { start, from, ends } => (ends.map_or(now, |ends| now.min(ends)) - start).max(from),
-        }
-    }
-
-    /// Plays on from `position`, `wait` seconds after `now`.
-    pub fn play(position: f64, now: ShowSeconds, wait: f64) -> Transport {
-        Transport::Playing { start: now + wait - position, from: position, ends: None }
-    }
-
-    /// Its songs fade out from `now` on, then it stands. (One that fades out already goes on doing so.)
-    pub fn fade_out(self, now: ShowSeconds) -> Transport {
-        match self {
-            Transport::Playing { start, from, ends: None } => Transport::Playing { start, from, ends: Some(now + FADE_OUT) },
-            other => other,
-        }
-    }
-
-    pub fn fading_out(self) -> bool {
-        matches!(self, Transport::Playing { ends: Some(_), .. })
-    }
-
-    /// It faded out before `now`: it stands.
-    pub fn settled(self, now: ShowSeconds) -> Transport {
-        match self {
-            Transport::Playing { ends: Some(ends), .. } if now >= ends => Transport::Stopped(self.position(now)),
-            other => other,
-        }
-    }
-
-    /// How loud its songs are at `now`, 0..1 (squared: a fade the ear hears as even).
-    pub fn level(self, now: ShowSeconds) -> f32 {
-        match self {
-            Transport::Stopped(_) => 0.0,
-            Transport::Playing { ends: None, .. } => 1.0,
-            Transport::Playing { ends: Some(ends), .. } => ((ends - now) / FADE_OUT).clamp(0.0, 1.0).powi(2) as f32,
-        }
-    }
-
-    pub fn playing(self) -> bool {
-        matches!(self, Transport::Playing { .. })
-    }
-
-    /// At `position`, playing or standing as before.
-    pub fn moved(self, position: f64, now: ShowSeconds) -> Transport {
-        match self {
-            Transport::Stopped(_) => Transport::Stopped(position),
-            Transport::Playing { ends, .. } => Transport::Playing { start: now - position, from: position, ends },
-        }
-    }
-}
-
-/// A timeline and where it is.
-#[derive(Clone, PartialEq, Debug)]
-pub struct LiveTimeline {
-    pub timeline: Arc<Timeline>,
-    pub transport: Transport,
-}
 
 #[derive(Default)]
 pub struct LiveTimelines {
     /// the show clock (none before the switcher started: its time is 0)
     clock: ArcSwapOption<Clock>,
-    timelines: ArcSwap<BTreeMap<SceneId, LiveTimeline>>,
+    timelines: ArcSwap<PlayingTimelines>,
     /// those that may play soon: on an ME's program or preview, or open in an editor
     near: ArcSwap<BTreeSet<SceneId>>,
 }
@@ -118,11 +43,11 @@ impl LiveTimelines {
     }
 
     /// All of them as they are now.
-    pub fn all(&self) -> Arc<BTreeMap<SceneId, LiveTimeline>> {
+    pub fn all(&self) -> Arc<PlayingTimelines> {
         self.timelines.load_full()
     }
 
-    pub fn set(&self, timelines: BTreeMap<SceneId, LiveTimeline>) {
+    pub fn set(&self, timelines: PlayingTimelines) {
         self.timelines.store(Arc::new(timelines));
     }
 
@@ -139,7 +64,7 @@ impl LiveTimelines {
     }
 
     /// The timeline `scene` as it is now (None: gone from the show).
-    pub fn get(&self, scene: &SceneId) -> Option<LiveTimeline> {
+    pub fn get(&self, scene: &SceneId) -> Option<PlayingTimeline> {
         self.timelines.load().get(scene).cloned()
     }
 }

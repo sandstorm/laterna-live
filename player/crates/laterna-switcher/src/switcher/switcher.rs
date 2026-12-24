@@ -30,7 +30,7 @@ use super::measure::{self, Measure};
 use super::routing::Routing;
 use super::music::MusicPlayer;
 use super::song_finder::{SongFinder, LOOK_AGAIN};
-use super::timelines::Timelines;
+use laterna_show_timeline::Timelines;
 use super::watchdog::Watchdog;
 
 /// How long a thread may take to let go of a window (a frame, unless it hangs).

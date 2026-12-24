@@ -12,8 +12,7 @@ use laterna_core::show::state::{AfterSong, Music, MusicSong, MusicSongId, State}
 
 use crate::playing::music::{Leaves, LiveMusic, MusicNow, MusicRun, CROSSFADE};
 use crate::playing::songs::Songs;
-use crate::playing::timelines::FADE_OUT;
-use super::timelines::SOUND_LEAD;
+use laterna_show_timeline::{FADE_OUT, SOUND_LEAD};
 
 /// A song that follows without a gap is known this many seconds before: the device's queue and an earlier sound
 /// (`SoundOutputs::delay`) ask for it.

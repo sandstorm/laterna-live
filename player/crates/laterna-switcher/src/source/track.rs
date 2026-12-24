@@ -23,7 +23,8 @@ use crate::clock::Tick;
 use crate::render::mixer::Mixer;
 use crate::playing::beat::{Beat, Now};
 use crate::playing::songs::Songs;
-use crate::playing::timelines::{LiveTimeline, LiveTimelines};
+use crate::playing::timelines::LiveTimelines;
+use laterna_show_timeline::PlayingTimeline;
 use super::fresh_frames::FreshFrames;
 use super::link::{Status, AUDIO};
 use super::source_thread::{SourceSpec, SourceThread};
@@ -148,7 +149,7 @@ struct At {
 
 impl TrackSource {
     /// The beat and the sound of the song at `position`, if there is one: the same every time, playing or not.
-    fn heard(&self, live: &LiveTimeline, position: f64) -> Option<Now> {
+    fn heard(&self, live: &PlayingTimeline, position: f64) -> Option<Now> {
         let settings = self.parts.beat.settings();
         self.parts.songs.now(&self.scene, live, position, settings.attack, settings.release)
     }

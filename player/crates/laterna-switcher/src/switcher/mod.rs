@@ -20,7 +20,6 @@ pub mod setup;
 mod show_clock;
 mod song_finder;
 mod switcher;
-mod timelines;
 mod watchdog;
 mod windows;
 #[cfg(test)]

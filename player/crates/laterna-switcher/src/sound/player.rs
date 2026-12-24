@@ -3,7 +3,6 @@
 //! while it plays and while its playhead is moved by hand: `scrub`) to the device of the first monitor output, with no delay. That is
 //! one device or two. A device that is not there, or goes, is opened again every two seconds; the show goes on without it.
 
-use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -11,12 +10,13 @@ use std::time::{Duration, Instant};
 use laterna_base_media::audio::{Speaker, Speakers};
 use laterna_show_types::time::ShowSeconds;
 use laterna_show_types::ids::SceneId;
+use laterna_show_timeline::PlayingTimelines;
 use laterna_core::api::song_view::{SongFacts, SongOwner};
 use laterna_core::show::state::{Music, SoundOutput, SoundOutputs, SoundRole};
 use laterna_show_timeline::Song;
 
 use crate::playing::music::MusicRun;
-use crate::playing::timelines::{LiveTimeline, Transport};
+use laterna_show_timeline::{PlayingTimeline, Transport};
 use super::SoundParts;
 use super::playback::{Playback, SongRun, Wanted};
 use super::scrub::{Scrub, ScrubMark, FOLLOW};
@@ -125,7 +125,7 @@ impl Monitor {
     }
 
     /// The timeline it follows, if that has songs.
-    fn timeline<'a>(&self, timelines: &'a BTreeMap<SceneId, LiveTimeline>) -> Option<(SceneId, &'a LiveTimeline)> {
+    fn timeline<'a>(&self, timelines: &'a PlayingTimelines) -> Option<(SceneId, &'a PlayingTimeline)> {
         let scene = self.scene.as_ref()?;
         timelines.get(scene).filter(|live| !live.timeline.songs.is_empty()).map(|live| (scene.clone(), live))
     }
@@ -235,7 +235,7 @@ fn add(block: &mut [f32], sound: &[f32]) {
 }
 
 /// The show's next block on `open`: the playing timelines, the music player, the test sound, the delay test's clicks.
-fn pa_block(show: &SoundParts, timelines: &BTreeMap<SceneId, LiveTimeline>, outputs: &SoundOutputs, music: &Music, (test, clicks): (&mut Option<TestSound>, &Clicks), open: &mut Open, show_now: ShowSeconds) -> Vec<f32> {
+fn pa_block(show: &SoundParts, timelines: &PlayingTimelines, outputs: &SoundOutputs, music: &Music, (test, clicks): (&mut Option<TestSound>, &Clicks), open: &mut Open, show_now: ShowSeconds) -> Vec<f32> {
     // (what is for the show clock's `heard_at` is heard `delay` after it: so a click and its flash, planned for the same frame, meet
     // on the wall once the delay is right)
     let heard_at = show_now + open.speaker.ahead() - outputs.delay / 1000.0;
@@ -249,7 +249,7 @@ fn pa_block(show: &SoundParts, timelines: &BTreeMap<SceneId, LiveTimeline>, outp
 
 /// The monitor's next block on `open`: the timeline it follows while that plays, else its scrub. `now`: the show clock's seconds and
 /// the sound's.
-fn monitor_block(show: &SoundParts, monitor: &mut Monitor, timelines: &BTreeMap<SceneId, LiveTimeline>, outputs: &SoundOutputs, open: &mut Open, now: (ShowSeconds, f64), queued: f64) -> Vec<f32> {
+fn monitor_block(show: &SoundParts, monitor: &mut Monitor, timelines: &PlayingTimelines, outputs: &SoundOutputs, open: &mut Open, now: (ShowSeconds, f64), queued: f64) -> Vec<f32> {
     let to: Vec<&SoundOutput> = outputs.of_role(SoundRole::Monitor).collect();
     let followed = monitor.timeline(timelines);
     let playing = followed.as_ref().is_some_and(|(_, live)| live.transport.playing());
@@ -280,9 +280,9 @@ fn tape_song(show: &SoundParts, scene: &SceneId, song: &Song, to: &[&SoundOutput
 
 /// The songs of `timelines` heard in the next block, which begins when the show clock is at `heard_at`; `gains` says where a song with
 /// so many channels goes.
-fn wanted<'a>(show: &SoundParts, timelines: impl Iterator<Item = (&'a SceneId, &'a LiveTimeline)>, gains: impl Fn(&Song, usize) -> Gains, open: &Open, heard_at: ShowSeconds) -> Vec<Wanted> {
+fn wanted<'a>(show: &SoundParts, timelines: impl Iterator<Item = (&'a SceneId, &'a PlayingTimeline)>, gains: impl Fn(&Song, usize) -> Gains, open: &Open, heard_at: ShowSeconds) -> Vec<Wanted> {
     let block = open.pa.block();
-    let song = |(scene, live): (&SceneId, &LiveTimeline)| {
+    let song = |(scene, live): (&SceneId, &PlayingTimeline)| {
         let Transport::Playing { start, from, .. } = live.transport else { return None };
         let position = heard_at - start;
         // (one that begins within the block begins there: silence is before its first sample)

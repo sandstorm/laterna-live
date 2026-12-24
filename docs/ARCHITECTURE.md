@@ -443,7 +443,8 @@ The group `show` is new in the dependency test: below `core`, above `source`; ad
   `EditedView` stays in core with `ShowCommand::EditTimeline`) `laterna-core/src/show/timeline/` as `timeline/` and `edit/`; then
   `TimelineCommand` (`api/command/timeline.rs`), `TimelineView` (`api/timeline_view.rs`) and the port `TimelineStore`
   as `api/`. `laterna-core`'s `Command` and `Snapshot` name them; `laterna-store-folder` implements the port from there.
-- **4d. The rules.** `Transport` out of `laterna-switcher/src/playing/timelines.rs`; then `Timelines`
+- **4d. The rules.** (done 2026-12-24; the singular is `PlayingTimeline`; `LiveTimelines` stays in the switcher until 6a, as
+  what hands `PlayingTimelines` to the threads, with the show clock and the timelines that may play soon) `Transport` out of `laterna-switcher/src/playing/timelines.rs`; then `Timelines`
   (`switcher/timelines.rs`) with its tests as `running/`. Two things are cut first, each a commit of its own inside the
   switcher: `Timelines` returns what the readers get (`playing()`) and the command loop publishes it; the search for
   sound files (`song_finder`, a thread) is handed what to look for (`song_search()`, as today) and stays in the
@@ -495,7 +496,7 @@ After step 6 the sound has readers only. Then `playing` and `sound` as crates of
 their uses go one way; `source` and `outputs` after that. Decided per part.
 
 **The dependency test's rules still to switch on:** 3 (rules are pure: no `std::thread`, no `Mutex`, no
-`laterna_base_gl` in the concept crates) with step 4; 4 (nobody imports past a `mod.rs`) with step 8.
+`laterna_base_gl` in the concept crates, but for their `testing/`) with step 4, done; 4 (nobody imports past a `mod.rs`) with step 8.
 
 ## 11. Decided, and still open
 

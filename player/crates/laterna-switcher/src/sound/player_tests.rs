@@ -14,7 +14,7 @@ use serde_json::json;
 use super::*;
 use crate::playing::music::{Leaves, MusicNow, CROSSFADE};
 use crate::playing::songs::{SongPlace, Songs};
-use crate::playing::timelines::FADE_OUT;
+use laterna_show_timeline::FADE_OUT;
 use crate::show::Show;
 use crate::testing::timeline_show;
 
@@ -147,7 +147,7 @@ impl Stage {
 
     fn transport(&self, transport: Transport) {
         let songs = json!({"version": 1, "songs": [{"id": 1, "file": "a.wav", "start": 10.0, "from": 0.0, "length": 1000.0, "grid": {"bpm": 120.0, "first": 0.0}}]});
-        let live = LiveTimeline { timeline: Arc::new(Timeline::from_json(&songs).unwrap()), transport };
+        let live = PlayingTimeline { timeline: Arc::new(Timeline::from_json(&songs).unwrap()), transport };
         self.show.timelines.set([(SceneId::from(SCENE), live)].into());
     }
 

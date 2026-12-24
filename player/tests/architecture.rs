@@ -136,6 +136,29 @@ fn a_switcher_module_uses_only_those_before_it() {
     assert!(broken.is_empty(), "{}", broken.join("\n"));
 }
 
+/// What the crates of the show's concepts do not name: their rules are pure (docs/ARCHITECTURE.md, R2).
+const NOT_IN_RULES: [&str; 3] = ["std::thread", "Mutex", "laterna_base_gl"];
+
+/// The crates of the group `show`, but for their `testing/` (what tests of others use may lock).
+#[test]
+fn the_rules_are_pure() {
+    let mut broken = Vec::new();
+    let mut seen = 0;
+    for name in dependencies().keys().filter(|name| group(name) == "show") {
+        let src = crates_folder().join(name).join("src");
+        let mut files = Vec::new();
+        rust_files(&src, &mut files);
+        for path in files.iter().filter(|path| !path.starts_with(src.join("testing"))) {
+            seen += 1;
+            let code = without_tests(path);
+            let named = NOT_IN_RULES.iter().filter(|word| code.contains(**word));
+            broken.extend(named.map(|word| format!("{name}/{}: `{word}`", path.strip_prefix(&src).unwrap().display())));
+        }
+    }
+    assert!(seen > 10, "the crates were not found");
+    assert!(broken.is_empty(), "{}", broken.join("\n"));
+}
+
 #[test]
 fn every_switcher_module_has_its_place_in_the_order() {
     let src = crates_folder().join("laterna-switcher/src");

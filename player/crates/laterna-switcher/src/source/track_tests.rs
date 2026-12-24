@@ -14,7 +14,7 @@ use laterna_source::ParamValue;
 use serde_json::json;
 
 use crate::clock::{Clock, Tick};
-use crate::playing::timelines::{LiveTimeline, Transport};
+use laterna_show_timeline::{PlayingTimeline, Transport};
 use crate::show::Show;
 use crate::testing::{read_pixel, times, timeline_show, wait_ready};
 use super::orphans::join_orphans;
@@ -50,7 +50,7 @@ impl Seen {
     }
 
     fn set(&self, timeline: &Timeline, transport: Transport) {
-        let live = LiveTimeline { timeline: Arc::new(timeline.clone()), transport };
+        let live = PlayingTimeline { timeline: Arc::new(timeline.clone()), transport };
         self.show.timelines.set([(SceneId::from("video/02-timeline"), live)].into());
     }
 

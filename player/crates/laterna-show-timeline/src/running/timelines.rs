@@ -1,18 +1,21 @@
-//! `Timelines`: the show's timelines while it runs: what is in them, where they are, and whether they can be changed. The
-//! switcher holds the one valid version of each; controllers send their edits and see everybody's in the snapshot.
+//! `Timelines`: the show's timelines while it runs: what is in them, where they are, and whether they can be changed. It holds
+//! the one valid version of each; controllers send their edits and see everybody's in the snapshot.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use laterna_show_types::time::ShowSeconds;
-use laterna_show_timeline::{Timeline, TimelineCommand, TimelineEdit, TimelineStore, TimelineView};
 use laterna_show_types::ids::SceneId;
 use laterna_show_types::sound::linked_file;
 
-use crate::playing::timelines::{LiveTimeline, Transport};
+use super::playing::{PlayingTimeline, PlayingTimelines};
+use super::transport::Transport;
+use crate::api::{TimelineCommand, TimelineStore, TimelineView};
+use crate::edit::TimelineEdit;
+use crate::timeline::Timeline;
 
-pub(super) struct Timelines {
+pub struct Timelines {
     store: Arc<dyn TimelineStore>,
     timelines: BTreeMap<SceneId, Running>,
     /// one of them uses a sound file it did not use before
@@ -23,7 +26,7 @@ pub(super) struct Timelines {
 const SAME_REFUSAL: f64 = 10.0;
 
 /// Seconds from Play to a song's first sample: the sound that waits in the device's queue is over then.
-pub(super) const SOUND_LEAD: f64 = 0.1;
+pub const SOUND_LEAD: f64 = 0.1;
 
 /// The lists of edits a timeline did not take.
 #[derive(Default)]
@@ -44,13 +47,13 @@ impl Refusals {
 }
 
 /// What is looked for as a timeline's sound files: those beside its file, and the linked ones it has.
-pub(super) struct TimelineSearch {
-    pub(super) scene: SceneId,
-    pub(super) file: PathBuf,
+pub struct TimelineSearch {
+    pub scene: SceneId,
+    pub file: PathBuf,
     /// the linked files it uses, used since the show started, or that were chosen for it
-    pub(super) linked: BTreeSet<String>,
+    pub linked: BTreeSet<String>,
     /// ... of them, those it uses now: kept also when their folder is not linked any more
-    pub(super) used: BTreeSet<String>,
+    pub used: BTreeSet<String>,
 }
 
 /// A timeline of the show.
@@ -109,14 +112,14 @@ fn linked_songs(timeline: &Timeline) -> BTreeSet<String> {
 }
 
 impl Timelines {
-    pub(super) fn new(store: Arc<dyn TimelineStore>) -> Timelines {
+    pub fn new(store: Arc<dyn TimelineStore>) -> Timelines {
         Timelines { store, timelines: BTreeMap::new(), new_songs: false }
     }
 
     /// The show's timelines are these scenes, with their files: new ones are read and stand where they were left
     /// (`positions`), the others stay as they are here (their files are written by this program only); one whose file could
     /// not be read is read again (somebody may have repaired it).
-    pub(super) fn set_scenes(&mut self, scenes: impl Iterator<Item = (SceneId, PathBuf)>, positions: &BTreeMap<SceneId, f64>) {
+    pub fn set_scenes(&mut self, scenes: impl Iterator<Item = (SceneId, PathBuf)>, positions: &BTreeMap<SceneId, f64>) {
         let mut before = std::mem::take(&mut self.timelines);
         for (scene, file) in scenes {
             let left_at = positions.get(&scene).copied().unwrap_or(0.0);
@@ -137,7 +140,7 @@ impl Timelines {
     }
 
     /// An empty timeline in the folder `name` of the group's folder; the next scan finds it.
-    pub(super) fn create(&self, group: &Path, name: &str) -> Result<(), String> {
+    pub fn create(&self, group: &Path, name: &str) -> Result<(), String> {
         let name = name.trim();
         let unusable = |c: char| c.is_control() || r#"/\:*?"<>|"#.contains(c);
         if name.is_empty() || name.len() > 100 || name.starts_with('.') || name.contains(unusable) {
@@ -147,27 +150,27 @@ impl Timelines {
     }
 
     /// What is looked for as the sound files of each of them.
-    pub(super) fn song_search(&self) -> Vec<TimelineSearch> {
+    pub fn song_search(&self) -> Vec<TimelineSearch> {
         self.timelines.iter().map(|(scene, running)| running.song_search(scene)).collect()
     }
 
-    pub(super) fn has(&self, scene: &SceneId) -> bool {
+    pub fn has(&self, scene: &SceneId) -> bool {
         self.timelines.contains_key(scene)
     }
 
     /// Whether one uses a sound file since the last call that it did not use before.
-    pub(super) fn take_new_songs(&mut self) -> bool {
+    pub fn take_new_songs(&mut self) -> bool {
         std::mem::take(&mut self.new_songs)
     }
 
     /// What the sources that show them and the sound read: what is in each one, and where it is.
-    pub(super) fn playing(&self) -> BTreeMap<SceneId, LiveTimeline> {
-        let live = |running: &Running| LiveTimeline { timeline: running.timeline.clone(), transport: running.transport };
-        self.timelines.iter().map(|(scene, running)| (scene.clone(), live(running))).collect()
+    pub fn playing(&self) -> PlayingTimelines {
+        let playing = |running: &Running| PlayingTimeline { timeline: running.timeline.clone(), transport: running.transport };
+        self.timelines.iter().map(|(scene, running)| (scene.clone(), playing(running))).collect()
     }
 
     /// Which ones are on air now, as `on_air` says: one that comes on air is locked.
-    pub(super) fn set_on_air(&mut self, on_air: impl Fn(&SceneId) -> bool) {
+    pub fn set_on_air(&mut self, on_air: impl Fn(&SceneId) -> bool) {
         for (scene, running) in &mut self.timelines {
             running.on_air = on_air(scene);
             running.unlocked &= running.on_air;
@@ -176,7 +179,7 @@ impl Timelines {
 
     /// Carries out `command` on the timeline `scene`; `now`: the show clock's seconds. An error, which is in the log: why
     /// it did not.
-    pub(super) fn command(&mut self, scene: &SceneId, command: TimelineCommand, now: ShowSeconds) -> Result<(), String> {
+    pub fn command(&mut self, scene: &SceneId, command: TimelineCommand, now: ShowSeconds) -> Result<(), String> {
         let done = match command {
             TimelineCommand::Edit { edits } => self.edit(scene, edits).map_err(|reason| (self.refused(scene, &reason, now), reason)),
             command => self.play(scene, command, now).map_err(|reason| (true, reason)),
@@ -219,7 +222,7 @@ impl Timelines {
                 self.new_songs = true;
             }
             TimelineCommand::AddSongFile { file } => return Err(format!("{:?} is no file of a linked folder", file)),
-            // (edits: above; a scrub the desk gives to the sound)
+            // (edits: above; a scrub is only for the sound, the caller hands it there)
             TimelineCommand::Edit { .. } | TimelineCommand::Scrub { .. } => {}
         }
         Ok(())
@@ -233,22 +236,22 @@ impl Timelines {
     }
 
     /// The timelines with songs fade out: the music player plays.
-    pub(super) fn fade_out_songs(&mut self, now: ShowSeconds) {
+    pub fn fade_out_songs(&mut self, now: ShowSeconds) {
         self.fade_out_but(None, now);
     }
 
     /// Whether one plays its songs.
-    pub(super) fn play_songs(&self) -> bool {
+    pub fn play_songs(&self) -> bool {
         self.timelines.values().any(Running::plays_songs)
     }
 
     /// The one on air that plays its songs.
-    pub(super) fn songs_on_air(&self) -> Option<&SceneId> {
+    pub fn songs_on_air(&self) -> Option<&SceneId> {
         self.timelines.iter().find(|(_, running)| running.on_air && running.plays_songs()).map(|(scene, _)| scene)
     }
 
     /// Those that faded out before `now` stand. Whether one did.
-    pub(super) fn settle(&mut self, now: ShowSeconds) -> bool {
+    pub fn settle(&mut self, now: ShowSeconds) -> bool {
         let mut changed = false;
         for running in self.timelines.values_mut() {
             let settled = running.transport.settled(now);
@@ -284,7 +287,7 @@ impl Timelines {
     }
 
     /// Everything about them when the show clock is at `now`.
-    pub(super) fn views(&self, now: ShowSeconds) -> Vec<TimelineView> {
+    pub fn views(&self, now: ShowSeconds) -> Vec<TimelineView> {
         let view = |(scene, running): (&SceneId, &Running)| TimelineView {
             scene: scene.clone(),
             timeline: running.timeline.clone(),
@@ -301,12 +304,12 @@ impl Timelines {
     }
 
     /// Where each of them is when the show clock is at `now`, in seconds.
-    pub(super) fn positions(&self, now: ShowSeconds) -> BTreeMap<SceneId, f64> {
+    pub fn positions(&self, now: ShowSeconds) -> BTreeMap<SceneId, f64> {
         self.timelines.iter().map(|(scene, running)| (scene.clone(), running.transport.position(now))).collect()
     }
 
     /// Returns once every edit is kept (quitting).
-    pub(super) fn flush(&self) {
+    pub fn flush(&self) {
         self.store.flush();
     }
 }
@@ -314,7 +317,7 @@ impl Timelines {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use laterna_show_timeline::testing::MemoryTimelines;
+    use crate::testing::MemoryTimelines;
     use serde_json::json;
 
     fn edit(scene: &str) -> TimelineCommand {

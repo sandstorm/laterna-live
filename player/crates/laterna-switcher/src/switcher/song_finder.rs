@@ -14,7 +14,7 @@ use laterna_show_types::sound::linked_file;
 use laterna_core::show::state::{SongFolders, MUSIC_FOLDER};
 
 use crate::playing::songs::{SongPlace, Songs};
-use super::timelines::TimelineSearch;
+use laterna_show_timeline::TimelineSearch;
 
 /// While a file is not found, it is looked for again after this long.
 pub(super) const LOOK_AGAIN: Duration = Duration::from_secs(5);
