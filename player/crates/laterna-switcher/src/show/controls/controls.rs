@@ -5,6 +5,7 @@ use std::sync::Arc;
 use std::time::SystemTime;
 
 use laterna_show_types::ids::{ControlName, SceneId};
+use laterna_core::api::command::SceneCommand;
 use laterna_core::show::catalog::Catalog;
 use laterna_show_types::controls::for_source;
 use laterna_core::show::state::{AudioGain, State};
@@ -43,6 +44,22 @@ impl Controls {
             }
         }));
         controls
+    }
+
+    /// Carries out `command` on the controls of `scene`: kept in the state, sent to its running sources.
+    pub fn command(&self, scene: &SceneId, command: SceneCommand) {
+        match command {
+            SceneCommand::SetValue { name, value } => self.set_param(scene, &name, value),
+            SceneCommand::Hue { name, pos } => self.set_hue(scene, &name, pos),
+            SceneCommand::SetAnimation { name, animation } => self.set_animation(scene, &name, animation),
+            SceneCommand::CycleAnimation { name } => self.cycle_animation(scene, &name),
+            SceneCommand::SetHarmony { harmony } => self.set_harmony(scene, harmony),
+            SceneCommand::StorePreset { slot } => self.store_preset(scene, slot),
+            SceneCommand::RecallPreset { slot } => self.recall_preset(scene, slot),
+            SceneCommand::Reset => self.reset(scene),
+            SceneCommand::Randomize => self.randomize(scene),
+            SceneCommand::Pin { name, pinned } => self.pin(scene, &name, pinned),
+        }
     }
 
     /// The values set and what they follow, for a new source of `scene`.

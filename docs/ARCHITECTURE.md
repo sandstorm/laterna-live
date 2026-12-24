@@ -457,7 +457,8 @@ The group `show` is new in the dependency test: below `core`, above `source`; ad
 
 ### Step 5: commands as the one way in (7.2)
 
-- **5a.** `Controls::command(&SceneId, SceneCommand)`; its setters private; `Desk::values` goes.
+- **5a.** (done 2026-12-24; what an ME that keeps its colours changes instead stays in the command loop: it depends on
+  the active ME) `Controls::command(&SceneId, SceneCommand)`; its setters private; `Desk::values` goes.
 - **5b.** `Music::command` (today `MusicPlayer`), in the shape of `Timelines::command`.
 - **5c.** `State`: what the command loop does through `change(` (14 calls) and the named setters becomes commands of
   the concept they belong to (arrangement, look, bank, selection, brightness, palette, sound outputs); `change` private.
@@ -508,10 +509,11 @@ Decided by the owner on 2026-12-24:
 - `laterna-core` keeps its name and what it is: `Command`, `Snapshot`, `SwitcherHandle`, the ports, and what of the show
   is not a crate of its own yet. No start and end of the show in it.
 - A dependency test, no sizes. Names may change, by the table of section 8.
+- After the pilot: the other concepts become crates too, each looked at on its own in step 7.
 
 Open:
 
-- **After the pilot:** the other concepts as crates or as folders (step 7), and whether "controls" is one of them.
+- Whether "controls" is a concept of its own (step 7).
 - **Where to go for a contribution.** Until decided, the three places meant for it get a short guide each in their
   README: a controller (`laterna-control-speed-editor` is the smallest), an output (`laterna-io-syphon`), a source
   (`laterna-source-shadertoy`).

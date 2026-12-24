@@ -183,7 +183,11 @@ impl Desk {
         }
         match command {
             Command::Me(me, command) => self.me_command(me, command),
-            Command::Scene(id, command) => self.values(id, command),
+            Command::Scene(id, command) => {
+                if !self.changed_kept_colors(&id, &command) {
+                    self.show.controls.command(&id, command);
+                }
+            }
             Command::Timeline(id, command) => self.timeline_command(id, command),
             Command::Music(command) => self.music_command(command),
             Command::Outputs(command) => self.outputs_command(command),

@@ -70,27 +70,12 @@ impl Desk {
         Some((me.name.clone(), palette.clone()))
     }
 
-    /// A scene's control values: kept in the state, sent to its running sources. Its colours, while the active ME keeps
-    /// its own: those are changed instead.
-    pub(super) fn values(&mut self, scene: SceneId, command: SceneCommand) {
-        let (controls, scene) = (&self.show.controls, &scene);
-        if let Some((me, kept)) = self.kept_colors(scene) {
-            if let Some(palette) = controls.palette_after(&kept, scene, &command) {
-                return self.show.state.set_palette(&me, Some(palette));
-            }
-        }
-        match command {
-            SceneCommand::SetValue { name, value } => controls.set_param(scene, &name, value),
-            SceneCommand::Hue { name, pos } => controls.set_hue(scene, &name, pos),
-            SceneCommand::SetAnimation { name, animation } => controls.set_animation(scene, &name, animation),
-            SceneCommand::CycleAnimation { name } => controls.cycle_animation(scene, &name),
-            SceneCommand::SetHarmony { harmony } => controls.set_harmony(scene, harmony),
-            SceneCommand::StorePreset { slot } => controls.store_preset(scene, slot),
-            SceneCommand::RecallPreset { slot } => controls.recall_preset(scene, slot),
-            SceneCommand::Reset => controls.reset(scene),
-            SceneCommand::Randomize => controls.randomize(scene),
-            SceneCommand::Pin { name, pinned } => controls.pin(scene, &name, pinned),
-        }
+    /// While the active ME keeps its own colours, a command for a colour of `scene` changes those instead. Whether it did.
+    pub(super) fn changed_kept_colors(&self, scene: &SceneId, command: &SceneCommand) -> bool {
+        let Some((me, kept)) = self.kept_colors(scene) else { return false };
+        let Some(palette) = self.show.controls.palette_after(&kept, scene, command) else { return false };
+        self.show.state.set_palette(&me, Some(palette));
+        true
     }
 
     pub(super) fn timeline_command(&mut self, id: SceneId, command: TimelineCommand) {

@@ -50,7 +50,7 @@ impl Controls {
 
     /// The value `name` follows `to` from now on (None: fixed again, at what it was set to). An animation whose ends do
     /// not fit the control is refused (logged).
-    pub fn set_animation(&self, scene: &SceneId, name: &ControlName, to: Option<Animation>) {
+    pub(super) fn set_animation(&self, scene: &SceneId, name: &ControlName, to: Option<Animation>) {
         if let Some(animation) = to.filter(|animation| !fits(&self.param_defs(scene), name, animation)) {
             return log::warn!("{} {}: cannot follow {} (its ends are not of the control's kind)", scene, name, serde_json::to_string(&animation).unwrap_or_default());
         }
@@ -79,7 +79,7 @@ impl Controls {
 
     /// The button over a fader: fixed, then with the beat, then with the sound, then fixed again. Beat and sound as they
     /// were last for this value, else as `first_ends` and `first_signal` make them.
-    pub fn cycle_animation(&self, scene: &SceneId, name: &ControlName) {
+    pub(super) fn cycle_animation(&self, scene: &SceneId, name: &ControlName) {
         let now = self.state.animations(scene).get(name).copied();
         let value = self.state.values(scene).get(name).cloned();
         if let Some(next) = self.next_animation(scene, name, now, value) {

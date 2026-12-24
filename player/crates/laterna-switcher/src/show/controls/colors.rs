@@ -18,7 +18,7 @@ impl Controls {
     }
 
     /// Connects the colours of `scene` from now on (None: each on its own again, as it was set).
-    pub fn set_harmony(&self, scene: &SceneId, harmony: Option<Harmony>) {
+    pub(super) fn set_harmony(&self, scene: &SceneId, harmony: Option<Harmony>) {
         self.state.change(|state| state.clone().with_controls(scene, |controls| controls.with_harmony(harmony)));
         for source in self.sources.running(scene) {
             source.set_harmony(harmony);

@@ -7,6 +7,7 @@ use std::time::{Duration, Instant};
 use laterna_base_gl::{self as gl, OffscreenGlContext};
 use laterna_show_types::ids::{DskId, SceneId};
 use laterna_core::show::state::FrameRateCap;
+use laterna_core::api::command::SceneCommand;
 use laterna_show_timeline::{Timeline, TimelineEdit, TrackTarget};
 use laterna_core::testing::{capture_log, log_lines};
 use laterna_core::FrameRate;
@@ -125,7 +126,7 @@ fn a_clip_is_a_copy_of_its_own() {
     };
     seen.set(&with_level(1.0), Transport::Stopped(1.0));
     seen.until("its preset", [255, 255]);
-    seen.show.controls.set_param(&"video/03-glow".into(), &"level".into(), ParamValue::Float(0.25));
+    seen.show.controls.command(&"video/03-glow".into(), SceneCommand::SetValue { name: "level".into(), value: ParamValue::Float(0.25) });
     for _ in 0..10 {
         assert_eq!(seen.frame(), [255, 255], "set live: not here");
     }

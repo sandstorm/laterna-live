@@ -13,7 +13,7 @@ use super::controls::Controls;
 impl Controls {
     /// Sets a control of `scene` (live wherever it runs). An event fires once and is not kept. A value that
     /// does not fit its control is refused (logged).
-    pub fn set_param(&self, scene: &SceneId, name: &ControlName, value: ParamValue) {
+    pub(super) fn set_param(&self, scene: &SceneId, name: &ControlName, value: ParamValue) {
         let kind = self.param_defs(scene).into_iter().find(|p| *name == *p.name).map(|p| p.kind);
         if let Some(kind) = kind.as_ref().filter(|kind| !value.fits(kind)) {
             return log::warn!("{} {}: {} is no value for a control of kind {:?}", scene, name, value.to_json(), kind);
@@ -49,7 +49,7 @@ impl Controls {
     }
 
     /// Moves the fader of the colour `name` to `pos` (0..1).
-    pub fn set_hue(&self, scene: &SceneId, name: &ControlName, pos: f64) {
+    pub(super) fn set_hue(&self, scene: &SceneId, name: &ControlName, pos: f64) {
         let Some(param) = self.own_params(scene).into_iter().find(|p| *name == *p.name && p.kind == ParamKind::Color) else { return };
         let Some(now) = self.state.values(scene).get(name).unwrap_or(&param.default).as_color() else { return };
         self.set_param(scene, name, self.hue_moved(scene, name, now, pos));
@@ -78,14 +78,14 @@ impl Controls {
     }
 
     /// Back to the defaults, nothing animated, each colour on its own.
-    pub fn reset(&self, scene: &SceneId) {
+    pub(super) fn reset(&self, scene: &SceneId) {
         self.set_harmony(scene, None);
         self.set_animations(scene, Animations::new());
         self.set_all(scene, Values::new());
     }
 
     /// Stores the current values, and what they follow, in slot `slot` (1..=14).
-    pub fn store_preset(&self, scene: &SceneId, slot: PresetSlot) {
+    pub(super) fn store_preset(&self, scene: &SceneId, slot: PresetSlot) {
         if !(1..=PRESETS).contains(&slot.number()) {
             return;
         }
@@ -96,7 +96,7 @@ impl Controls {
     }
 
     /// Recalls slot `slot` (an empty slot does nothing).
-    pub fn recall_preset(&self, scene: &SceneId, slot: PresetSlot) {
+    pub(super) fn recall_preset(&self, scene: &SceneId, slot: PresetSlot) {
         if let Some(preset) = self.state.read(|state| state.controls(scene).preset(slot).cloned()) {
             self.set_harmony(scene, preset.harmony);
             self.set_animations(scene, preset.animations);
@@ -105,12 +105,12 @@ impl Controls {
     }
 
     /// Randomizing leaves `name` as it is (`pinned`), or not.
-    pub fn pin(&self, scene: &SceneId, name: &ControlName, pinned: bool) {
+    pub(super) fn pin(&self, scene: &SceneId, name: &ControlName, pinned: bool) {
         self.state.change(|state| state.clone().with_controls(scene, |controls| controls.with_pinned(name, pinned)));
     }
 
     /// New values for the floats (with a range), colours (alpha kept) and points (with a range); not for those pinned.
-    pub fn randomize(&self, scene: &SceneId) {
+    pub(super) fn randomize(&self, scene: &SceneId) {
         let mut values = self.state.values(scene);
         let pinned = self.state.read(|state| state.controls(scene).clone());
         let rnd = || {
