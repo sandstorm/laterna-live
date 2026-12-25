@@ -111,7 +111,7 @@ impl SourceThread {
 
     fn ask(&self, tick: Tick, cap: FrameRateCap, scene_time: Option<f64>, heard: Option<Now>) {
         let mut state = self.state();
-        (state.scene_time, state.heard) = (scene_time, heard);
+        (state.settings.scene_time, state.settings.heard) = (scene_time, heard);
         if tick.n != state.tick.n {
             let renders_every_tick = state.status == Status::Ready && !state.held && cap.fps <= 0.0;
             // the tick before was not begun yet
@@ -119,7 +119,7 @@ impl SourceThread {
             state.fresh = true;
         }
         state.tick = tick;
-        state.cap = cap;
+        state.settings.cap = cap;
         self.shared.wake.notify_all();
     }
 
@@ -158,18 +158,18 @@ impl SourceThread {
     /// The values that follow the beat or the sound from its next frame on (all of them).
     pub fn set_animations(&self, beat: &Arc<Beat>, animations: Animations) {
         let mut state = self.state();
-        state.animations = animations;
-        state.beat = Some(beat.clone());
+        state.settings.animations = animations;
+        state.settings.beat = Some(beat.clone());
     }
 
     /// How its colours are connected from its next frame on.
     pub fn set_harmony(&self, harmony: Option<Harmony>) {
-        self.state().harmony = harmony;
+        self.state().settings.harmony = harmony;
     }
 
     /// The colours it shows from its next frame on (None: its own). Only for a source of one ME (`own`).
     pub fn set_palette(&self, palette: Option<Arc<Palette>>) {
-        self.state().palette = palette;
+        self.state().settings.palette = palette;
     }
 
     /// One ME's only.

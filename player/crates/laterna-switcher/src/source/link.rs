@@ -39,6 +39,24 @@ pub(super) const AUDIO_GAIN: &str = "@audioGain";
 /// A frame that takes longer than this is stuck.
 pub(super) const STUCK: Duration = Duration::from_secs(3);
 
+/// How a source is to render from its next frame on: the handle sets it, the thread takes it over whole before each frame.
+#[derive(Clone, Default)]
+pub(super) struct SourceSettings {
+    /// how often it renders
+    pub(super) cap: FrameRateCap,
+    /// the scene's time (a timeline's clip: where the timeline is); None: it goes on with the ticks
+    pub(super) scene_time: Option<f64>,
+    /// the beat and the sound at `scene_time` (a timeline's clip under a song); None: the show's beat now
+    pub(super) heard: Option<Now>,
+    /// the values that follow the beat or the sound, worked out at each frame
+    pub(super) animations: Animations,
+    pub(super) beat: Option<Arc<Beat>>,
+    /// how its colours are connected
+    pub(super) harmony: Option<Harmony>,
+    /// the colours of the ME that shows it, instead of its own
+    pub(super) palette: Option<Arc<Palette>>,
+}
+
 /// What the handle and its thread share, behind the mutex.
 pub(super) struct SourceState {
     pub(super) status: Status,
@@ -53,14 +71,10 @@ pub(super) struct SourceState {
     pub(super) quit: bool,
     /// restart at take: render nothing after the first frame until taken
     pub(super) held: bool,
-    /// the scene's time (a timeline's clip: where the timeline is); None: it goes on with the ticks
-    pub(super) scene_time: Option<f64>,
-    /// the beat and the sound at `scene_time` (a timeline's clip under a song); None: the show's beat now
-    pub(super) heard: Option<Now>,
+    pub(super) settings: SourceSettings,
     /// the scene's time starts again at the next frame (a take, a hot cut)
     pub(super) restart_clock: bool,
     pub(super) textures: [GLuint; RING],
-    pub(super) cap: FrameRateCap,
     /// the last frame's render time
     pub(super) took: Duration,
     /// the last second's
@@ -71,13 +85,6 @@ pub(super) struct SourceState {
     pub(super) load_note: Option<String>,
     /// parameter values to set (`onAir`, the scene's controls), before the next frame
     pub(super) vars: Vec<(ControlName, ParamValue)>,
-    /// the values that follow the beat or the sound, worked out at each frame
-    pub(super) animations: Animations,
-    pub(super) beat: Option<Arc<Beat>>,
-    /// how its colours are connected
-    pub(super) harmony: Option<Harmony>,
-    /// the colours of the ME that shows it, instead of its own
-    pub(super) palette: Option<Arc<Palette>>,
     /// its controls (after loading)
     pub(super) params: Vec<Param>,
     /// the scene's out animation: the number variable `outSeconds` it sets (as of its last frame)
@@ -97,20 +104,14 @@ impl SourceState {
             fresh: false,
             quit: false,
             held,
-            scene_time: None,
-            heard: None,
+            settings: SourceSettings::default(),
             restart_clock: false,
             textures: [0; RING],
-            cap: FrameRateCap::default(),
             took: Duration::ZERO,
             cost: None,
             load_took: Duration::ZERO,
             load_note: None,
             vars: vec![],
-            animations: Default::default(),
-            beat: None,
-            harmony: None,
-            palette: None,
             params: vec![],
             out_seconds: None,
             missed: 0,

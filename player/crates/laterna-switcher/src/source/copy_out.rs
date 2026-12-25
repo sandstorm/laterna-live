@@ -11,11 +11,11 @@ impl Renderer {
     /// blend) crossfaded from the render before.
     pub(super) fn copy_out(&mut self, ring_index: usize, due: bool, interval: f64) -> Result<(), String> {
         let scaled = self.render != self.size;
-        if (scaled || self.cap.blend) && self.mixer.is_none() {
+        if (scaled || self.settings.cap.blend) && self.mixer.is_none() {
             self.mixer = Some(Mixer::new(&self.ctx.gl)?);
         }
         let to = self.ring[ring_index].fbo;
-        if self.cap.blend && self.cap.fps > 0.0 {
+        if self.settings.cap.blend && self.settings.cap.fps > 0.0 {
             self.keep_for_blend(due)?;
             self.blend_into(to, interval)?;
         } else {

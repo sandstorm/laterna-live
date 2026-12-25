@@ -5,25 +5,23 @@
 //! background at 2. Between its renders it holds the last frame or, with `blend`, crossfades from the render before
 //! to the newest over the interval (one interval behind): a cheap blend per tick instead of the whole scene.
 
-use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use laterna_algo_frametime::FrameTime;
 use laterna_base_gl::{OffscreenGlContext, RenderTarget, ShareGroup};
 use laterna_show_types::ids::ControlName;
-use laterna_show_types::colour::{ColorWheel, Harmony};
-use laterna_show_types::palette::Palette;
+use laterna_show_types::colour::ColorWheel;
 use laterna_core::show::state::FrameRateCap;
 use laterna_source::{ParamValue, SoundFollow, Source};
 
 use crate::clock::Tick;
 use crate::render::gpu_timer::GpuTimers;
 use crate::render::mixer::Mixer;
-use crate::playing::beat::{animation_value, colors_now, Beat, Now};
+use crate::playing::beat::{animation_value, colors_now, Now};
 use crate::timing::CostMeter;
 use super::catch::catch;
 use crate::frames::frame_ring::RING;
-use super::link::{AUDIO, AUDIO_GAIN, Animations, ThreadLink};
+use super::link::{AUDIO, AUDIO_GAIN, SourceSettings, ThreadLink};
 use super::source_thread::SourceSpec;
 use super::thread::thread_cpu;
 
@@ -51,21 +49,13 @@ pub(super) struct Renderer {
     pub(super) start: FrameTime,
     pub(super) restart: bool,
     pub(super) tick: Tick,
-    /// the scene's time instead of the one since `start` (`SourceThread::tick_at`)
-    pub(super) scene_time: Option<f64>,
-    /// the beat and the sound there, instead of the show's
-    pub(super) heard: Option<Now>,
-    pub(super) cap: FrameRateCap,
+    /// as the handle set it, taken over before each frame
+    pub(super) settings: SourceSettings,
     /// the tick it rendered last (a capped one does not render every tick)
     pub(super) rendered: Option<FrameTime>,
     pub(super) vars: Vec<(ControlName, ParamValue)>,
-    pub(super) animations: Animations,
-    pub(super) beat: Option<Arc<Beat>>,
-    /// its colours as they are set, and how they are connected
+    /// its colours as they are set
     pub(super) colors: ColorWheel,
-    pub(super) harmony: Option<Harmony>,
-    /// the colours of the ME that shows it, instead of its own
-    pub(super) palette: Option<Arc<Palette>>,
     /// how strongly the beat and the sound move it (`AUDIO`)
     pub(super) level: f64,
     /// how strongly it hears the sound before `level` (`AUDIO_GAIN`)
@@ -95,9 +85,9 @@ impl Renderer {
         };
         let gpu = GpuTimers::new(&ctx, 1);
         // values set before it loaded apply from its first frame
-        let (vars, animations, beat, harmony, palette) = {
+        let (vars, settings) = {
             let mut state = link.state.lock();
-            (std::mem::take(&mut state.vars), state.animations.clone(), state.beat.clone(), state.harmony, state.palette.clone())
+            (std::mem::take(&mut state.vars), SourceSettings { cap: FrameRateCap::default(), ..state.settings.clone() })
         };
         let colors = ColorWheel::of(&source.params());
         Ok(Renderer {
@@ -117,16 +107,10 @@ impl Renderer {
             start: Tick::default().at,
             restart: true,
             tick: Tick::default(),
-            scene_time: None,
-            heard: None,
-            cap: FrameRateCap::default(),
+            settings,
             rendered: None,
             vars,
-            animations,
-            beat,
             colors,
-            harmony,
-            palette,
             level: 1.0,
             gain: 1.0,
             ahead: None,
@@ -148,21 +132,15 @@ impl Renderer {
         }
         state.fresh = false;
         self.tick = state.tick;
-        (self.scene_time, self.heard) = (state.scene_time, state.heard);
         if std::mem::take(&mut self.restart) {
             self.start = self.tick.at.plus(-1);
             // a capped scene shows its start at once
             self.rendered = None;
         }
-        self.cap = state.cap;
         self.vars.append(&mut state.vars);
-        self.animations = state.animations.clone();
-        if self.beat.is_none() {
-            self.beat = state.beat.clone();
-        }
-        let harmony = std::mem::replace(&mut self.harmony, state.harmony);
-        let palette = std::mem::replace(&mut self.palette, state.palette.clone());
-        if (harmony.is_some() && self.harmony.is_none()) || (palette.is_some() && self.palette.is_none()) {
+        let before = std::mem::replace(&mut self.settings, state.settings.clone());
+        let now = &self.settings;
+        if (before.harmony.is_some() && now.harmony.is_none()) || (before.palette.is_some() && now.palette.is_none()) {
             // each on its own again: as they are set (what was set since comes after)
             self.vars.splice(0..0, self.colors.values());
         }
@@ -174,7 +152,7 @@ impl Renderer {
         let interval = self.cap_interval();
         // capped: render once the interval is over (a little early rather than a tick late)
         let due = self.first || self.since_rendered() >= interval * 0.95;
-        if !due && !self.cap.blend {
+        if !due && !self.settings.cap.blend {
             return Ok(());
         }
         let asked_for_turn = Instant::now();
@@ -189,7 +167,7 @@ impl Renderer {
             state.busy = Some(started);
             if self.first {
                 // (asked for while it loaded: not its start first)
-                (self.scene_time, self.heard) = (state.scene_time, state.heard);
+                (self.settings.scene_time, self.settings.heard) = (state.settings.scene_time, state.settings.heard);
             }
         }
         self.gpu_timer_begin(due);
@@ -217,8 +195,8 @@ impl Renderer {
 
     /// Seconds between two renders of a capped scene (0: every tick).
     fn cap_interval(&self) -> f64 {
-        if self.cap.fps > 0.0 {
-            1.0 / self.cap.fps as f64
+        if self.settings.cap.fps > 0.0 {
+            1.0 / self.settings.cap.fps as f64
         } else {
             0.0
         }
@@ -261,7 +239,7 @@ impl Renderer {
     /// The source renders its frame into `work`, with the values set since, those that follow the beat, and its colours
     /// connected or in the palette of its ME.
     fn draw(&mut self) -> Result<(), String> {
-        let time = match self.scene_time {
+        let time = match self.settings.scene_time {
             Some(time) => time,
             None if self.first => 0.0,
             None => self.tick.at.seconds_since(self.start).max(0.0),
@@ -273,7 +251,7 @@ impl Renderer {
         }
         let now = self.beat_now();
         let moving = now.as_ref().map_or(vec![], |now| self.animation_values(now));
-        let colors = colors_now(&self.colors, self.harmony, self.palette.as_deref(), &moving, now.as_ref());
+        let colors = colors_now(&self.colors, self.settings.harmony, self.settings.palette.as_deref(), &moving, now.as_ref());
         self.vars.extend(moving);
         self.vars.extend(colors);
         let (source, vars, fbo) = (self.source.as_mut().expect("loaded"), &mut self.vars, self.work.fbo);
@@ -302,15 +280,15 @@ impl Renderer {
 
     /// How fast the scene's spectrums follow the sound: the show's attack and release.
     fn pass_sound_follow(&mut self) {
-        let follow = self.beat.as_ref().map(|beat| beat.settings()).map(|settings| SoundFollow { attack: settings.attack, release: settings.release });
+        let follow = self.settings.beat.as_ref().map(|beat| beat.settings()).map(|settings| SoundFollow { attack: settings.attack, release: settings.release });
         self.source.as_mut().expect("loaded").set_sound_follow(follow);
     }
 
     /// The beat and the sound at this frame (None: nothing follows them).
     fn beat_now(&mut self) -> Option<Now> {
-        let beat = self.beat.as_ref().filter(|_| !self.animations.is_empty() || self.palette.is_some())?;
-        if self.heard.is_some() {
-            return self.heard;
+        let beat = self.settings.beat.as_ref().filter(|_| !self.settings.animations.is_empty() || self.settings.palette.is_some())?;
+        if self.settings.heard.is_some() {
+            return self.settings.heard;
         }
         let ahead = smoothed_ahead(self.ahead, beat.time() - self.tick.seconds().as_f64());
         self.ahead = Some(ahead);
@@ -319,7 +297,7 @@ impl Renderer {
 
     /// The values that follow the beat or the sound, `now`.
     fn animation_values(&self, now: &Now) -> Vec<(ControlName, ParamValue)> {
-        self.animations.iter().map(|(name, animation)| (name.clone(), animation_value(animation, name, now, self.level))).collect()
+        self.settings.animations.iter().map(|(name, animation)| (name.clone(), animation_value(animation, name, now, self.level))).collect()
     }
 
     /// Frees what the source holds (in a turn; a crash in it is left out).

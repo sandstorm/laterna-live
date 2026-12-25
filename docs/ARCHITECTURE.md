@@ -528,7 +528,8 @@ For each: what it uses and who uses it (the report), then a crate if that goes o
 - (done 2026-12-25) The DeckLink wizard asks in laterna-core's types (`WizardQuestion`, `WizardAnswer`), not in JSON.
 - (done 2026-12-25) Nothing is decided by the text of an error: a DeckLink output that is taken says so (`in_use`, from the shim), and
   a command's family is found by serde's list of its names (`names` in `command_json`).
-<!--smells-->
+- (done 2026-12-25) How a source renders is one value, `SourceSettings`: the handle sets it, its thread takes it over whole. It was
+  copied field by field from `SourceState` to `Renderer`.
 
 ### Step 8: folders and READMEs (7.5)
 
