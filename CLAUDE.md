@@ -28,6 +28,8 @@ docs/protocol.md (frame protocol + laterna-render's CLI contract), docs/ARCHITEC
   (docs/ARCHITECTURE.md, R1).
 - **Before a restructuring, show the code** (owner 2026-12-25): the relevant code as it is now and as it would be after, both SHORT (the
   basic idea, a few lines each, not the whole diff). The owner decides on that; nothing is rebuilt before.
+- **A rule twice, in Rust and in the page, only where the timing needs it** (owner 2026-12-25): switching live may be decided in
+  both, so that the page shows it at once. For what is Setup the server decides alone, and the page shows its answer.
 - **A move that makes the API wider is a red flag: say so, critically, and stop** (owner 2026-12-25). When code moved to its concept has to
   be handed more (arguments, fields, closures, a list of effects to carry out) or exports more than before: count both sides, show
   them, and wait for the owner's judgement. One place is worth nothing if everything is passed through to it (docs/ARCHITECTURE.md, R7).
