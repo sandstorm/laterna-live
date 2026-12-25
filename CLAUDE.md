@@ -26,6 +26,8 @@ docs/protocol.md (frame protocol + laterna-render's CLI contract), docs/ARCHITEC
   you find or are about to make one ("nearly all of it is in X, but also in Y and Z"), in Rust or the Web UI: name X, Y and Z and
   what lies in each, then wait for the owner's judgement. Do not go on with it, justify it in a comment or tidy it up unasked
   (docs/ARCHITECTURE.md, R1).
+- **Before a restructuring, show the code** (owner 2026-12-25): the relevant code as it is now and as it would be after, both SHORT (the
+  basic idea, a few lines each, not the whole diff). The owner decides on that; nothing is rebuilt before.
 - **The owner runs conformance, not the agent** (2026-12-19: "I need to render conformance, you cannot"). Never run
   `conformance/reference.ts`, `conformance/native.ts`, `mise r conformance*`, or bulk renders, whatever the output
   folder (the agent's shell only gets ANGLE's software renderer). Check changes with `cargo test`, `list-ops`; then
