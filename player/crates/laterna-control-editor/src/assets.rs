@@ -1,10 +1,11 @@
 //! The patch folder's files as the editor sees them: its file list, and the thumbnail it saves (the editor's
 //! "saveScreenshot").
 
+use base64::engine::general_purpose::STANDARD;
+use base64::Engine;
 use serde_json::{json, Value};
 
 use crate::backend::Ctx;
-use crate::base64;
 use crate::patches::patch_dir;
 use crate::talker::{err, ok};
 
@@ -25,7 +26,7 @@ pub(crate) fn save_thumbnail(ctx: &Ctx, name: &str, data: &Value) -> Value {
         "image/webp" => "webp",
         _ => "png",
     };
-    let Some(bytes) = base64::decode(b64) else {
+    let Ok(bytes) = STANDARD.decode(b64) else {
         return err("screenshot: bad base64", "warn");
     };
     for old in ["png", "jpg", "webp"] {

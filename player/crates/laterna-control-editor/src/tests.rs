@@ -1,13 +1,14 @@
 use std::collections::HashSet;
 use std::path::Path;
 
+use base64::engine::general_purpose::STANDARD;
+use base64::Engine;
 use laterna_core::api::command::InternalCommand;
 use laterna_core::api::snapshot::ParamValue;
 use parking_lot::Mutex;
 use serde_json::{json, Value};
 
 use crate::backend::Ctx;
-use crate::base64;
 use crate::deps::EditorDeps;
 use crate::http::{percent_decode, query, read_below};
 use crate::ops::OpCatalog;
@@ -58,7 +59,7 @@ fn patch_roundtrip() {
 
     // savePatch: deflated ops from the editor (opId only) come back with objName
     let q = json!({"ops": [{"id": "op1", "opId": sum_id, "portsIn": [{"name": "number1", "value": 5}]}], "ui": {"zoom": 1}});
-    let b64 = base64::encode(&zlib_stored(q.to_string().as_bytes()));
+    let b64 = STANDARD.encode(zlib_stored(q.to_string().as_bytes()));
     let r = save_patch(&ctx, "scene", &json!({"dataB64": b64}));
     assert_eq!(r["msg"], json!("PROJECT_SAVED"), "{}", r);
     assert_eq!(saved.commands().collect::<Vec<_>>(), [InternalCommand::SceneSaved("scene".into()).into()]);

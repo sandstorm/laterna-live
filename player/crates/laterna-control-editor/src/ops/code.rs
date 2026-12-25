@@ -3,11 +3,12 @@
 
 use std::path::Path;
 
+use base64::engine::general_purpose::STANDARD;
+use base64::Engine;
 use serde_json::{json, Value};
 
 use super::names::namespaces;
 use super::OpCatalog;
-use crate::base64;
 
 /// An op's `att_*` files as the class sees them.
 #[derive(Default)]
@@ -55,7 +56,7 @@ impl OpCatalog {
             let path = dir.join(&file);
             if let Some(rest) = file.strip_prefix("att_bin_") {
                 let bytes = std::fs::read(&path).unwrap_or_default();
-                attachments.binaries.push(format!("{}:{}", json!(rest.replace('.', "_")), json!(base64::encode(&bytes))));
+                attachments.binaries.push(format!("{}:{}", json!(rest.replace('.', "_")), json!(STANDARD.encode(&bytes))));
                 continue;
             }
             let text = std::fs::read_to_string(&path).unwrap_or_default();

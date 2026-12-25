@@ -1,12 +1,13 @@
 //! A patch.json read for the editor (with op ids and positions it needs) and written back from it (with op names,
 //! the name ops are loaded by); a save tells the show to load the scene again.
 
+use base64::engine::general_purpose::STANDARD;
+use base64::Engine;
 use laterna_core::api::command::InternalCommand;
 use laterna_show_types::ids::SceneId;
 use serde_json::{json, Value};
 
 use crate::backend::Ctx;
-use crate::base64;
 use crate::op_positions;
 use crate::pages::user;
 use crate::patches::read_patch;
@@ -54,7 +55,7 @@ fn sent_patch(data: &Value) -> Result<Value, String> {
     let Some(encoded) = data.get("dataB64").and_then(|v| v.as_str()) else {
         return Ok(data.clone());
     };
-    let bytes = base64::decode(encoded).ok_or("savePatch: bad base64")?;
+    let bytes = STANDARD.decode(encoded).map_err(|e| format!("savePatch: bad base64: {}", e))?;
     let inflated = zune_inflate::DeflateDecoder::new(&bytes).decode_zlib().map_err(|e| format!("savePatch: inflate: {:?}", e))?;
     serde_json::from_slice(&inflated).map_err(|e| format!("savePatch: {}", e))
 }

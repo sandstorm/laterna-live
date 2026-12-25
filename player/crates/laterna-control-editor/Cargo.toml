@@ -14,3 +14,4 @@ tiny_http = "0.12" # the requests the web server hands over
 cap-std = "4.0.3" # files served to the browser cannot leave their folder
 percent-encoding = "2.3.2" # URLs
 zune-inflate = { version = "0.2", default-features = false, features = ["zlib", "std"] } # zlib in patch exports
+base64 = "0.23.1" # patches and screenshots from the editor, op attachments to it

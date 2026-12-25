@@ -5,7 +5,6 @@
 
 mod assets;
 mod backend;
-mod base64;
 mod deps;
 mod http;
 mod op_positions;
