@@ -126,6 +126,9 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
   the page asks (`RouteRequest::Check`) or is answered `RouteAnswer::NeedsRestart`, and then everything edited waits for Apply.
 - Pixels come back to the CPU only through `Gl::read_pixels` and `pack::Readback` (laterna-base-gl `read.rs`): a plain glReadPixels into memory or
   glMapBufferRange can hang every thread on ANGLE / Metal while another context has work it has not sent (the hangs of 2026-12-21).
+- A shader compiling must not hold up the MEs: ask for a compile or link status only through `Gl::compiled` / `Gl::linked` (they wait until the driver
+  is done), and a scene new to the process is drawn once in a context that shares nothing (laterna-switcher `source/rehearsal.rs`): its first
+  draw blocks every context of the share group. Measured by laterna-base-gl `examples/compile-stall.rs`.
 - Shader programs are cached by source; uniforms are re-sent when a program changes owner (`uniform_owner`).
   After `Mesh::new` reset `e.cgl.state.vao = 0`.
 - Textures from images/canvas are uploaded flipped (UNPACK_FLIP_Y) unless the op sets flip; canvas uploads with
@@ -216,5 +219,5 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
   relaunch, a test run's verdict).
   The `laterna` binary (windows, outputs, wiring) is `player/src`; `dev/laterna-render` (render,
   bench, list-ops) links only source + base. Diagnostics are cargo examples in the crate they test
-  (`laterna-source-cables/examples/gpu-probe.rs`, `laterna-io-syphon/examples/syphon-grab.rs`). `cargo test` in `player/`
+  (`laterna-base-gl/examples/compile-stall.rs`, `laterna-source-cables/examples/gpu-probe.rs`, `laterna-io-syphon/examples/syphon-grab.rs`). `cargo test` in `player/`
   runs them all.

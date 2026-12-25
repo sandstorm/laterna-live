@@ -1,7 +1,9 @@
 //! The source thread's tests: missed frames, a crash, a stuck frame, the show clock's time, scaling, caps, values.
 
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
 use laterna_base_gl::{self as gl, OffscreenGlContext};
 use laterna_show_types::colour::Harmony;
@@ -9,7 +11,8 @@ use laterna_show_types::controls::{Animation, Ends, Signal};
 use laterna_show_types::time::ShowSeconds;
 use laterna_core::show::state::{AudioGain, FrameRateCap, RenderScale};
 use laterna_core::testing::{capture_log, log_lines};
-use laterna_source::ParamValue;
+use laterna_core::ports::{SourceKind, SourceLoader};
+use laterna_source::{ParamValue, Source};
 use parking_lot::{Condvar, Mutex};
 
 use crate::clock::{FrameRate, Tick};
@@ -18,7 +21,7 @@ use crate::testing::*;
 use crate::frames::FrameRing;
 use super::link::{AUDIO, STUCK, SourceState, Status, ThreadLink};
 use super::orphans::{join_orphans, join_within};
-use super::source_thread::SourceThread;
+use super::source_thread::{SourceSpec, SourceThread};
 
 /// A frame counts as missed when the next one is due before the thread began it.
 #[test]
@@ -279,4 +282,44 @@ fn the_first_frame_follows_the_music() {
     assert!(read_pixel(&gl, &s, 0, (8, 8))[0].abs_diff(heard) <= 1);
     drop(s);
     join_orphans();
+}
+
+/// A scene file is loaded once more before its first use, apart from the MEs' contexts, with its values; not again for another
+/// copy of it, but when it was saved.
+#[test]
+fn a_scene_is_rehearsed_once() {
+    struct Counts {
+        saved: Mutex<SystemTime>,
+        loads: AtomicUsize,
+    }
+    impl SourceLoader for Counts {
+        fn find(&self, _dir: &Path) -> Option<PathBuf> {
+            None
+        }
+        fn kind(&self, file: &Path) -> SourceKind {
+            TestLoader.kind(file)
+        }
+        fn stamp(&self, _file: &Path) -> Option<SystemTime> {
+            Some(*self.saved.lock())
+        }
+        fn load(&self, context: &OffscreenGlContext, file: &Path) -> Result<Box<dyn Source>, String> {
+            self.loads.fetch_add(1, Ordering::Relaxed);
+            TestLoader.load(context, file)
+        }
+    }
+    let _gl = gl::TEST_LOCK.lock();
+    let gl = OffscreenGlContext::new(16, 16).unwrap();
+    let loader = Arc::new(Counts { saved: Mutex::new(SystemTime::UNIX_EPOCH), loads: AtomicUsize::new(0) });
+    let loads = || {
+        let spec = SourceSpec { name: "red".into(), file: Path::new("rehearsed").join(RED), loader: loader.clone(), size: (16, 16), scale: RenderScale::default(), held: false };
+        let s = SourceThread::spawn(spec, gl.share_group()).unwrap();
+        wait_ready(&s);
+        assert_eq!(read_pixel(&gl, &s, 0, (8, 8)), [255, 0, 0, 255], "its own first frame");
+        drop(s);
+        join_orphans();
+        loader.loads.swap(0, Ordering::Relaxed)
+    };
+    assert_eq!((loads(), loads()), (2, 1));
+    *loader.saved.lock() += Duration::from_secs(1);
+    assert_eq!(loads(), 2, "saved");
 }

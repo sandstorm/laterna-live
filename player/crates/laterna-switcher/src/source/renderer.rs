@@ -21,6 +21,7 @@ use crate::playing::beat::{animation_value, colors_now, Now};
 use crate::timing::CostMeter;
 use super::catch::catch;
 use crate::frames::RING;
+use super::rehearsal::rehearse;
 use super::link::{AUDIO, AUDIO_GAIN, SourceSettings, ThreadLink};
 use super::source_thread::SourceSpec;
 use super::thread::thread_cpu;
@@ -69,6 +70,8 @@ impl Renderer {
     pub(super) fn load(link: &ThreadLink, spec: &SourceSpec, group: ShareGroup) -> Result<Renderer, String> {
         let (width, height) = spec.size;
         let (render_width, render_height) = spec.scale.of(width, height);
+        let values = link.state.lock().vars.clone();
+        rehearse(spec, &group, &values);
         let ctx = OffscreenGlContext::new_shared(&group, render_width, render_height)?;
         let made = catch(|| -> Result<_, String> {
             let source = spec.loader.load(&ctx, &spec.file)?;

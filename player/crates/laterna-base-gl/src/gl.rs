@@ -1,8 +1,12 @@
 //! `Gl`: the GL ES 3 entry points as function pointers, and helpers to compile programs and read strings.
 
 use std::ffi::{c_char, c_void};
+use std::time::{Duration, Instant};
 
-use crate::{GLboolean, GLenum, GLfloat, GLint, GLsizei, GLuint, COMPILE_STATUS, FRAGMENT_SHADER, LINK_STATUS, VERTEX_SHADER};
+use crate::{GLboolean, GLenum, GLfloat, GLint, GLsizei, GLuint, COMPILE_STATUS, COMPLETION_STATUS, EXTENSIONS, FRAGMENT_SHADER, LINK_STATUS, VERTEX_SHADER};
+
+/// After this the driver is asked all the same.
+const LONGEST_COMPILE: Duration = Duration::from_secs(30);
 
 macro_rules! gl_api {
     ($( fn $name:ident ( $($arg:ident : $ty:ty),* ) $(-> $ret:ty)? ; )*) => {
@@ -140,9 +144,7 @@ impl Gl {
             (self.LinkProgram)(p);
             (self.DeleteShader)(v);
             (self.DeleteShader)(f);
-            let mut ok = 0;
-            (self.GetProgramiv)(p, LINK_STATUS, &mut ok);
-            if ok == 0 {
+            if !self.linked(p) {
                 let mut log = vec![0u8; 8192];
                 let mut len = 0;
                 (self.GetProgramInfoLog)(p, log.len() as i32, &mut len, log.as_mut_ptr() as *mut _);
@@ -153,15 +155,40 @@ impl Gl {
         }
     }
 
+    /// Whether `shader` compiled, once the driver is done with it.
+    pub fn compiled(&self, shader: GLuint) -> bool {
+        self.when_done(COMPILE_STATUS, |what, out| unsafe { (self.GetShaderiv)(shader, what, out) })
+    }
+
+    /// Whether `program` linked, once the driver is done with it.
+    pub fn linked(&self, program: GLuint) -> bool {
+        self.when_done(LINK_STATUS, |what, out| unsafe { (self.GetProgramiv)(program, what, out) })
+    }
+
+    /// The `status`, asked for only when the driver says it is done (where it can say so): asked before, the driver waits, and
+    /// with it every other thread of the share group that wants to draw.
+    fn when_done(&self, status: GLenum, ask: impl Fn(GLenum, *mut GLint)) -> bool {
+        let ask = |what| {
+            let mut answer = 0;
+            ask(what, &mut answer);
+            answer != 0
+        };
+        if self.string(EXTENSIONS).contains("GL_KHR_parallel_shader_compile") {
+            let began = Instant::now();
+            while !ask(COMPLETION_STATUS) && began.elapsed() < LONGEST_COMPILE {
+                std::thread::sleep(Duration::from_millis(1));
+            }
+        }
+        ask(status)
+    }
+
     fn shader(&self, kind: GLenum, src: &str, what: &str) -> Result<GLuint, String> {
         let c = std::ffi::CString::new(src).map_err(|e| e.to_string())?;
         unsafe {
             let s = (self.CreateShader)(kind);
             (self.ShaderSource)(s, 1, &c.as_ptr(), std::ptr::null());
             (self.CompileShader)(s);
-            let mut ok = 0;
-            (self.GetShaderiv)(s, COMPILE_STATUS, &mut ok);
-            if ok == 0 {
+            if !self.compiled(s) {
                 let mut log = vec![0u8; 8192];
                 let mut len = 0;
                 (self.GetShaderInfoLog)(s, log.len() as i32, &mut len, log.as_mut_ptr() as *mut _);

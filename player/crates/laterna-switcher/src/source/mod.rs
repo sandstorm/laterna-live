@@ -3,7 +3,7 @@
 //! source renders one frame per tick (skipping ticks it is too slow for), however many MEs of one size use it
 //! (`registry`), into a `FrameRing` (`frames`) the MEs read the newest frame of. An ME waits a moment for the frames on air it just asked for (`fresh_frames`), so that the
 //! picture is no frame behind the sound; for a source too slow for that it takes the frame before.
-//! `source_thread` is the MEs' handle, `link` what it shares with its `thread` (and `renderer`, `copy_out`). `track` is a timeline's track as a source.
+//! `source_thread` is the MEs' handle, `link` what it shares with its `thread` (and `renderer`, `copy_out`; `rehearsal`: a scene's first draw, where no ME waits for it). `track` is a timeline's track as a source.
 
 mod catch;
 mod copy_out;
@@ -11,6 +11,7 @@ mod fresh_frames;
 mod link;
 mod orphans;
 mod registry;
+mod rehearsal;
 mod renderer;
 mod shader_watch;
 mod source_thread;

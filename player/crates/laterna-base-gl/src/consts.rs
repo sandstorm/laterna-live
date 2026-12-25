@@ -59,6 +59,8 @@ pub const VERTEX_SHADER: GLenum = 0x8B31;
 pub const FRAGMENT_SHADER: GLenum = 0x8B30;
 pub const COMPILE_STATUS: GLenum = 0x8B81;
 pub const LINK_STATUS: GLenum = 0x8B82;
+/// KHR_parallel_shader_compile
+pub const COMPLETION_STATUS: GLenum = 0x91B1;
 pub const INFO_LOG_LENGTH: GLenum = 0x8B84;
 pub const FRAMEBUFFER: GLenum = 0x8D40;
 pub const SYNC_GPU_COMMANDS_COMPLETE: GLenum = 0x9117;

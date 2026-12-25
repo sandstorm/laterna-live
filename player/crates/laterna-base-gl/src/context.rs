@@ -58,6 +58,12 @@ impl OffscreenGlContext {
         Self::with_framebuffer(egl, width, height)
     }
 
+    /// A new context on `group`'s display that shares nothing with it, current on the calling thread: what the driver does for it
+    /// holds nobody of the group up.
+    pub fn new_apart(group: &ShareGroup, width: i32, height: i32) -> Result<OffscreenGlContext, String> {
+        Self::with_framebuffer(group.egl.apart()?, width, height)
+    }
+
     /// GL's functions for the context current on this thread, and its offscreen framebuffer.
     fn with_framebuffer(egl: Egl, width: i32, height: i32) -> Result<OffscreenGlContext, String> {
         let gl = egl.load_gl()?;

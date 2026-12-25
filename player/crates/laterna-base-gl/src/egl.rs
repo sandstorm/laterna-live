@@ -171,15 +171,24 @@ impl Egl {
 
     /// Another context sharing this one's objects (same display and config), current on this thread.
     pub(crate) fn shared(&self) -> Result<Egl, String> {
+        self.another(self.ctx)
+    }
+
+    /// Another context of the same display and config that shares nothing, current on this thread.
+    pub(crate) fn apart(&self) -> Result<Egl, String> {
+        self.another(std::ptr::null_mut())
+    }
+
+    fn another(&self, shares_with: *mut c_void) -> Result<Egl, String> {
         unsafe {
             let create_context = std::mem::transmute::<_, CreateContext>(self.function("eglCreateContext"));
             let ctx_attrs = [EGL_CONTEXT_MAJOR_VERSION, 3, EGL_NONE];
-            let ctx = create_context(self.dpy, self.config, self.ctx, ctx_attrs.as_ptr());
+            let ctx = create_context(self.dpy, self.config, shares_with, ctx_attrs.as_ptr());
             if ctx.is_null() {
-                return Err(format!("eglCreateContext (shared) failed (0x{:x})", (self.error)()));
+                return Err(format!("eglCreateContext (another) failed (0x{:x})", (self.error)()));
             }
             if (self.make_current)(self.dpy, std::ptr::null_mut(), std::ptr::null_mut(), ctx) == 0 {
-                return Err(format!("eglMakeCurrent (shared) failed (0x{:x})", (self.error)()));
+                return Err(format!("eglMakeCurrent (another) failed (0x{:x})", (self.error)()));
             }
             Ok(Egl { ctx, ..*self })
         }

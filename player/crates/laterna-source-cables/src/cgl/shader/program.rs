@@ -26,9 +26,7 @@ impl Shader {
                 let c = CString::new(src).map_err(|e| e.to_string())?;
                 (gl.ShaderSource)(s, 1, &c.as_ptr(), std::ptr::null());
                 (gl.CompileShader)(s);
-                let mut ok = 0;
-                (gl.GetShaderiv)(s, gl::COMPILE_STATUS, &mut ok);
-                if ok == 0 {
+                if !gl.compiled(s) {
                     let mut log = vec![0u8; 4096];
                     let mut len = 0;
                     (gl.GetShaderInfoLog)(s, 4096, &mut len, log.as_mut_ptr() as *mut _);
@@ -60,9 +58,7 @@ impl Shader {
                 (gl.BindAttribLocation)(p, *slot, c.as_ptr());
             }
             (gl.LinkProgram)(p);
-            let mut ok = 0;
-            (gl.GetProgramiv)(p, gl::LINK_STATUS, &mut ok);
-            if ok == 0 {
+            if !gl.linked(p) {
                 let mut log = vec![0u8; 4096];
                 let mut len = 0;
                 (gl.GetProgramInfoLog)(p, 4096, &mut len, log.as_mut_ptr() as *mut _);
