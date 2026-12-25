@@ -6,6 +6,7 @@ use std::time::{Duration, Instant};
 use laterna_base_gl::{self as gl, OffscreenGlContext};
 use laterna_show_types::colour::Harmony;
 use laterna_show_types::controls::{Animation, Ends, Signal};
+use laterna_show_types::time::ShowSeconds;
 use laterna_core::show::state::{AudioGain, FrameRateCap, RenderScale};
 use laterna_core::testing::{capture_log, log_lines};
 use laterna_source::ParamValue;
@@ -256,4 +257,26 @@ fn connected_colours_follow_the_main_one() {
     assert_eq!(second(), [true, false, false], "the main colour moves");
     s.set_harmony(None);
     assert_eq!(second(), [false, true, false], "as set again");
+}
+
+/// The first frame of a scene loaded in the middle of a song follows the song already: it goes on air as it is.
+#[test]
+fn the_first_frame_follows_the_music() {
+    let _gl = gl::TEST_LOCK.lock();
+    let gl = OffscreenGlContext::new(16, 16).unwrap();
+    let begins = ShowSeconds(0.05);
+    let (music, _live) = playing(begins);
+    while music.clock.seconds() <= begins {
+        std::thread::sleep(Duration::from_millis(20));
+        music.clock.advance(FrameRate::per_second(50));
+    }
+    let beat = Arc::new(Beat::with_music(Default::default(), music));
+    let s = spawn("glow", GLOW, (16, 16), RenderScale::default(), true, &gl);
+    s.set_animations(&beat, Arc::new(vec![("level".into(), Animation { signal: Signal::Level(3), ends: Ends::Numbers(0.0, 1.0), soft: false })]));
+    wait_ready(&s);
+    let heard = (beat.now().levels[3] * 255.0).round() as u8;
+    assert!(heard > 0, "the song is heard");
+    assert!(read_pixel(&gl, &s, 0, (8, 8))[0].abs_diff(heard) <= 1);
+    drop(s);
+    join_orphans();
 }

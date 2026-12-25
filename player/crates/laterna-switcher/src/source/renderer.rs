@@ -290,6 +290,10 @@ impl Renderer {
         if self.settings.heard.is_some() {
             return self.settings.heard;
         }
+        if self.first {
+            // (no tick yet)
+            return Some(beat.now());
+        }
         let ahead = smoothed_ahead(self.ahead, beat.time() - self.tick.seconds().as_f64());
         self.ahead = Some(ahead);
         Some(beat.at(self.tick.seconds(), self.tick.seconds().as_f64() + ahead))

@@ -79,37 +79,14 @@ fn mono_at(sound: &SoundFile, at: f64) -> f32 {
 mod tests {
     use super::*;
     use crate::playing::beat::{Beat, Settings};
-    use laterna_show_music::{MusicSongId, PlayingMusic};
-    use crate::playing::songs::{SongLevels, SongPlace, Songs};
+    use laterna_show_music::PlayingMusic;
+    use crate::testing::{playing, run};
     use laterna_core::api::command::{BeatCommand, TempoScale};
-    use laterna_core::api::song_view::{SongFacts, SongFileState, SongOwner, SongTempo};
-    use laterna_core::show::published::Published;
     use laterna_core::show::state::SoundSettings;
-
-    /// A song of ten seconds at 120 bpm plays from the show clock's second 0 on.
-    fn playing() -> (MusicBeat, Published<PlayingMusic>) {
-        let songs = Arc::new(Songs::default());
-        songs.set_files([(SongOwner::Music, SongPlace::beside("/music/a.wav".into()).into_iter().collect())]);
-        let key = (SongOwner::Music, "a.wav".to_string());
-        // (left 0.5, right 0, and a click)
-        let sound = Arc::new(SoundFile::new(8000.0, 3, [0.5, 0.0, 1.0].repeat(80000)));
-        let was = songs.files()[&key].clone();
-        songs.change(&key, &was, |file| {
-            file.levels = Some(Arc::new(SongLevels::of(&sound, 0.01, 0.2)));
-            file.state = SongFileState::Ready(SongFacts { seconds: 10.0, channels: 3, tempo: SongTempo::Found { bpm: 120.0, first: 0.0 }, loudness: None, peaks: Arc::default() });
-            file.sound = Some(sound.clone());
-        });
-        let live = Published::new(PlayingMusic { runs: vec![run(1, ShowSeconds(0.0))], soon: vec![] });
-        (MusicBeat { clock: Default::default(), music: live.reader(), songs }, live)
-    }
-
-    fn run(song: u32, origin: ShowSeconds) -> MusicRun {
-        MusicRun { song: MusicSongId(song), file: "a.wav".into(), origin, from: 0.0, seconds: 10.0, fades_in: false, leaves: None }
-    }
 
     #[test]
     fn the_song_as_samples() {
-        let mut sound = MusicSound::new(playing().0, 48000.0);
+        let mut sound = MusicSound::new(playing(ShowSeconds(0.0)).0, 48000.0);
         assert!(sound.up_to(ShowSeconds(1.0)).is_empty(), "from here on");
         let block = sound.up_to(ShowSeconds(1.005));
         assert!(block.len().abs_diff(240) <= 1 && block.iter().all(|sample| (sample - 0.25).abs() < 1e-6), "both sides, no click");
@@ -124,7 +101,7 @@ mod tests {
     /// The song's tempo until it is set by hand; its levels go on. The next song has its own again.
     #[test]
     fn the_tempo_by_hand_over_a_song() {
-        let (music, live) = playing();
+        let (music, live) = playing(ShowSeconds(0.0));
         let beat = Beat::with_music(Settings::default(), music.clone());
         let page = || (beat.page().bpm.unwrap().round(), beat.page().from_song, beat.page().auto);
         assert_eq!(page(), (120.0, true, true));
@@ -146,7 +123,7 @@ mod tests {
     #[test]
     fn a_device_instead_of_the_song() {
         let input = |name: &str| Settings::default().with(&SoundSettings { input: Some(name.into()), ..Default::default() });
-        assert_eq!(Beat::with_music(input("Mic"), playing().0).now().beat, None);
-        assert_eq!(Beat::with_music(input(Settings::MUSIC_PLAYER), playing().0).now().bpm, 120.0);
+        assert_eq!(Beat::with_music(input("Mic"), playing(ShowSeconds(0.0)).0).now().beat, None);
+        assert_eq!(Beat::with_music(input(Settings::MUSIC_PLAYER), playing(ShowSeconds(0.0)).0).now().bpm, 120.0);
     }
 }

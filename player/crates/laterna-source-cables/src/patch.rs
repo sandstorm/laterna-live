@@ -54,7 +54,6 @@ impl Patch {
         let report = e.load(&patch, &crate::ops::registry());
         if env.live {
             e.trigger_limit = Some(LIVE_TRIGGERS);
-            e.background_loading = true;
         }
         let note = (!report.unsupported.is_empty()).then(|| format!("unsupported: {}", report.unsupported.join(", ")));
         let mut params = variables(&e);
@@ -97,6 +96,13 @@ impl Source for Patch {
         self.engine.cgl.target_fbo = fbo;
         self.engine.loading = false;
         self.engine.fps_limit_slack_ms = 1.0;
+        let is_first = self.engine.frame == 0;
+        if is_first && self.engine.live {
+            // it goes on air as it is: drawn twice, as an op may read what a later one draws (a render does not: cables shows
+            // that first frame, and it is compared)
+            self.engine.frame(self.base + time);
+            self.engine.background_loading = true;
+        }
         self.engine.frame(self.base + time);
     }
 
@@ -389,6 +395,44 @@ mod tests {
             p.frame(20.0 + t.elapsed().as_secs_f64(), ctx.fbo);
         }
         assert!(p.engine.log.iter().any(|l| l.contains("bad.png")) && p.engine.num(width) == 7.0);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Live, the first frame goes on air: it is whole, also when an op reads what a later one draws in the same frame (without
+    /// care it is black here, and the next one nearly white).
+    #[test]
+    fn the_first_live_frame_is_whole() {
+        let _gl = laterna_base_gl::TEST_LOCK.lock();
+        let ctx = OffscreenGlContext::new(64, 36).unwrap();
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../shows/showcase/led-scenes/16-plezier-glass/patch.json");
+        let env = Env { sound_inputs: false, ..LIVE };
+        let (mut p, _) = Patch::load(&ctx, &path.to_string_lossy(), None, 10.0, env).unwrap();
+        let mut brightness = |time: f64| {
+            p.frame(time, ctx.fbo);
+            let rgba = ctx.read_rgba_from(ctx.fbo);
+            rgba.iter().map(|part| *part as f64).sum::<f64>() / rgba.len() as f64
+        };
+        let (first, second) = (brightness(0.0), brightness(0.02));
+        assert!((first - second).abs() < 3.0, "{first} then {second}");
+    }
+
+    /// Live, an image chosen for the scene (set before its first frame) is there in the first frame, not the patch's own one.
+    #[test]
+    fn a_chosen_image_is_in_the_first_live_frame() {
+        let _gl = laterna_base_gl::TEST_LOCK.lock();
+        let dir = std::env::temp_dir().join(format!("cn-first-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        for w in [2u32, 300] {
+            std::fs::write(dir.join(format!("{}.png", w)), laterna_base_media::png::encode_rgba(w, 300, &vec![9u8; (w * 300 * 4) as usize])).unwrap();
+        }
+        let ctx = OffscreenGlContext::new(16, 16).unwrap();
+        let path = dir.join("patch.json");
+        std::fs::write(&path, json!({"ops": [{"id": "t", "objName": "Ops.Gl.Texture_v2", "portsIn": [{"name": "File", "value": "2.png"}]}]}).to_string()).unwrap();
+        let (mut p, _) = Patch::load(&ctx, &path.to_string_lossy(), None, 10.0, LIVE).unwrap();
+        let (file, width) = (p.engine.find_port(0, "File").unwrap(), p.engine.find_port(0, "Width").unwrap());
+        p.engine.set(file, Value::Str("300.png".into()));
+        p.frame(0.0, ctx.fbo);
+        assert_eq!(p.engine.num(width), 300.0);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
