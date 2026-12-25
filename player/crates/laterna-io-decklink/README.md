@@ -42,7 +42,7 @@ keys over the card's own input. Outputs opened together (`open_all`) start on th
  a frame that takes long to render is seen sooner
 
  B  the wizard: how is the card cabled?
- wizard::page(simulate, memory, ask) ──► question (JSON) ──► ask ──► answer {"pick": n} ──► … ──► result: specs to use
+ wizard::page(simulate, memory, ask) ──► WizardQuestion ──► ask ──► WizardAnswer ──► … ──► the last question: the result, specs to use
 ```
 
 **A** is all it takes to play out. **B** is a separate helper: the SDK does not say
@@ -92,19 +92,22 @@ let driver: Option<String> = laterna_io_decklink::driver_version(); // None: Des
 
 ## B: the wizard (`wizard::page`)
 
-Input: a function that shows a question and returns the answer. Output: the specs to open.
+Input: a function that shows a question and returns the answer (laterna-core's types). Output: its last question, the specs
+to open.
 
 ```rust
-use serde_json::{json, Value};
+use laterna_core::api::wizard::{WizardAnswer, WizardQuestion};
 
 // simulate = true: a fake card, the test pattern written as PNG files to the temp folder
-let result: Value = laterna_io_decklink::wizard::page(true, None, &mut |q: Value| {
-    if let Some(r) = q.get("result") {
-        println!("use {}", r["outputs"]); // [{"decklink": "0:1080p25:fillkey", "names": [...]}]
-        return Ok(json!({"me": "A", "feed": "dsks"})); // which ME and feed gets them (merged into the result)
+laterna_io_decklink::wizard::page(true, None, &mut |question| match question {
+    WizardQuestion::Result { result } => {
+        println!("use {:?}", result.outputs); // [WizardOutput { decklink: "0:1080p25:fillkey", names: [...] }]
+        Ok(WizardAnswer::OnAir { me: "A".into(), feed: "dsks".into() }) // which ME and feed gets them
     }
-    println!("{}: {} {}", q["step"], q["prompt"], q["items"]); // e.g. "Step 2 of 3: Video format", "Format:", […]
-    Ok(json!({"pick": q["initial"]})) // the item chosen (here the suggested one)
+    WizardQuestion::Pick(screen) => {
+        println!("{}: {} {:?}", screen.step, screen.prompt, screen.items); // e.g. "Step 2 of 3: Video format", "Format:", […]
+        Ok(WizardAnswer::Pick { pick: screen.initial }) // the item chosen (here the suggested one)
+    }
 })?;
 ```
 

@@ -3,10 +3,10 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use laterna_core::api::wizard::{WizardView, WizardAnswer, WizardQuestion};
+use laterna_core::api::wizard::{CardPicture, WizardAnswer, WizardOutput, WizardQuestion, WizardResult, WizardView};
 use laterna_core::show::route::{describe, Route};
 use parking_lot::Mutex;
-use serde_json::{json, Value};
+use serde_json::json;
 
 use crate::outputs::{OutputsCmd, RoutePhase};
 use crate::switcher::routing::Routing;
@@ -53,15 +53,11 @@ fn until(shared: &Routing, what: &str, f: impl Fn(&WizardView) -> bool) -> Wizar
 const BEFORE: &str = "DeckLink 0:1080p50:fill, DeckLink Duo (4):1080p50:fill, Syphon \"x\"";
 
 /// A wizard that asks only for the ME and feed of its result (as io-decklink's does at its end).
-fn asks(_: bool, ask: &mut dyn FnMut(Value) -> Result<Value, String>) -> Result<Value, String> {
-    let pic = json!({"labels": ["1"], "below": [""], "clock": false, "current": null});
-    let result = json!({"mode": "1080p25", "goal": "synced", "checked": true, "found": pic, "cables": pic, "lines": [],
-        "outputs": [{"decklink": "0:1080p25:fillkey", "names": ["0", "Duo (1)"]}], "switched": false});
-    let a = ask(json!({"result": result}))?;
-    let mut v = result;
-    v["me"] = a["me"].clone();
-    v["feed"] = a["feed"].clone();
-    Ok(v)
+fn asks(_: bool, ask: &mut dyn FnMut(WizardQuestion) -> Result<WizardAnswer, String>) -> Result<(), String> {
+    let pic = CardPicture { labels: vec!["1".into()], below: vec!["".into()], clock: false, current: None };
+    let outputs = vec![WizardOutput { decklink: "0:1080p25:fillkey".into(), names: vec!["0".into(), "Duo (1)".into()] }];
+    let result = WizardResult { mode: "1080p25".into(), goal: "synced".into(), checked: true, found: pic.clone(), cables: pic, lines: vec![], outputs, switched: false, replaces: vec![], simulated: false };
+    ask(WizardQuestion::Result { result }).map(|_| ())
 }
 
 fn on_air(me: &str) -> WizardAnswer {
@@ -108,14 +104,14 @@ fn cancel_and_errors_bring_the_outputs_back() {
     start(&shared, false).unwrap();
     until(&shared, "panic", |v| !v.running);
     assert_eq!(got.lock().last().unwrap(), BEFORE);
-    // a question the setup does not know
-    let (shared, got) = show(|_, ask| ask(json!({"what": 1})));
+    // one that ends without a result
+    let (shared, got) = show(|_, _| Ok(()));
     start(&shared, false).unwrap();
-    let v = until(&shared, "unknown", |v| !v.running);
-    assert!(v.ended.unwrap().text.contains("does not know"));
+    let v = until(&shared, "no result", |v| !v.running);
+    assert!(v.ended.unwrap().text.contains("without a result"));
     assert_eq!(got.lock().last().unwrap(), BEFORE);
     // simulated: the show is left alone
-    let (shared, got) = show(|_, _| Ok(json!({})));
+    let (shared, got) = show(|_, _| Ok(()));
     start(&shared, true).unwrap();
     until(&shared, "simulated", |v| !v.running);
     assert!(got.lock().is_empty());

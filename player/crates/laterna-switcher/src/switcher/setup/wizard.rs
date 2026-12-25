@@ -8,14 +8,13 @@ use std::time::{Duration, Instant};
 use laterna_core::api::command::WizardRequest;
 use laterna_core::api::wizard::{WizardView, WizardAnswer, WizardEnd, WizardQuestion, WizardStep};
 use parking_lot::{Condvar, Mutex, MutexGuard};
-use serde_json::Value;
 
 use crate::switcher::routing::Routing;
 use super::run::run;
 
-/// Runs the wizard (with a simulated card): asks question by question, each a `WizardQuestion` as JSON answered by a
-/// `WizardAnswer` as JSON; Err when it does not finish.
-pub type Wizard = fn(simulate: bool, ask: &mut dyn FnMut(Value) -> Result<Value, String>) -> Result<Value, String>;
+/// Runs the wizard (with a simulated card): asks question by question, the last one is the
+/// result; Err when it does not finish.
+pub type Wizard = fn(simulate: bool, ask: &mut dyn FnMut(WizardQuestion) -> Result<WizardAnswer, String>) -> Result<(), String>;
 
 /// No controller showed the question for so long: the wizard ends.
 const AWAY: Duration = Duration::from_secs(180);

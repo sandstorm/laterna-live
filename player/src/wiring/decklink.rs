@@ -34,7 +34,7 @@ pub fn list() -> Result<(), String> {
 /// The DeckLink wizard in Setup (laterna-switcher's switcher::setup), remembering the connectors in
 /// ~/.config/laterna/decklink-connectors.json.
 #[cfg(all(any(target_os = "macos", target_os = "linux"), feature = "decklink"))]
-pub fn wizard(simulate: bool, ask: &mut dyn FnMut(serde_json::Value) -> Result<serde_json::Value, String>) -> Result<serde_json::Value, String> {
+pub fn wizard(simulate: bool, ask: &mut laterna_io_decklink::wizard::Ask) -> Result<(), String> {
     laterna_io_decklink::wizard::page(simulate, crate::process::paths::config_file("decklink-connectors.json").as_deref(), ask)
 }
 

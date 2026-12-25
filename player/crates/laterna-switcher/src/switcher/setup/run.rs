@@ -6,7 +6,6 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 use laterna_core::api::wizard::{WizardAnswer, WizardQuestion, WizardResult};
 use laterna_show_types::ids::MeName;
 use laterna_core::show::route::{describe, Feed, Route, Shown, Sink};
-use serde_json::Value;
 
 use crate::outputs;
 use crate::switcher::routing::{put_routes, Routing};
@@ -30,8 +29,7 @@ pub(super) fn run(routing: &Routing, wizard: Wizard, simulate: bool) -> Result<S
         cards_off_air(routing, &old);
     }
     let mut chosen = None;
-    // (the wizard speaks JSON: its questions and answers as laterna-core's types)
-    let mut ask = |question: Value| ask(routing, &old, simulate, question, &mut chosen);
+    let mut ask = |question: WizardQuestion| ask(routing, &old, simulate, question, &mut chosen);
     let finished = catch_unwind(AssertUnwindSafe(|| wizard(simulate, &mut ask))).unwrap_or_else(|_| Err("stopped by an error in the program".into()));
     if simulate {
         return finished.map(|_| "simulated card: nothing was changed".into());
@@ -51,8 +49,7 @@ fn cards_off_air(routing: &Routing, old: &[Route]) {
 
 /// One question to the surfaces and its answer. What it asks at the end also says which outputs of the show go; the
 /// answer to that is `chosen`.
-fn ask(routing: &Routing, old: &[Route], simulate: bool, question: Value, chosen: &mut Option<Chosen>) -> Result<Value, String> {
-    let mut question: WizardQuestion = serde_json::from_value(question).map_err(|e| format!("a question the setup does not know: {}", e))?;
+fn ask(routing: &Routing, old: &[Route], simulate: bool, mut question: WizardQuestion, chosen: &mut Option<Chosen>) -> Result<WizardAnswer, String> {
     if let WizardQuestion::Result { result } = &mut question {
         result.replaces = old.iter().filter(|o| !stays(o, result)).map(|o| format!("{} ({})", describe(o), shown(&o.shows))).collect();
         result.simulated = simulate;
@@ -61,7 +58,7 @@ fn ask(routing: &Routing, old: &[Route], simulate: bool, question: Value, chosen
     if let (WizardQuestion::Result { result }, WizardAnswer::OnAir { me, feed }) = (question, &answer) {
         *chosen = Some(Chosen { result, me: me.clone(), feed: feed.clone() });
     }
-    serde_json::to_value(answer).map_err(|e| e.to_string())
+    Ok(answer)
 }
 
 /// The wizard's outputs on air and saved; what the setup ends with.

@@ -1,9 +1,10 @@
 //! With the test pattern on air: one question per connector, left to right, "what does its monitor show?", then
 //! "is this right?" over all of them. The arrows go back and forth between connectors.
 
+use laterna_core::api::wizard::{CardPicture, WizardItem};
+
 use super::identify::{Map, Seen};
-use super::pictogram::Pic;
-use super::questions::{item, Choice, Item, Screen, Ui};
+use super::questions::{item, Choice, Screen, Ui};
 
 /// How an answer is offered: the likely ones first.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -40,14 +41,14 @@ pub(super) fn ask_each_connector(
             continue;
         }
         let options = options(map, shown, current, remembered, likely);
-        let items: Vec<Item> = options.iter().map(|(seen, likely)| option_item(*seen, *likely)).collect();
+        let items: Vec<WizardItem> = options.iter().map(|(seen, likely)| option_item(*seen, *likely)).collect();
         let initial = if answered[current] {
             let answer = map.seen[current].as_ref().map(|s| &s.text);
             options.iter().position(|(seen, _)| seen.map(|s| &s.text) == answer).unwrap_or(0)
         } else {
             0
         };
-        let pic = Pic { labels: map.labels.clone(), duo2: map.duo2, below: below(map, &answered, Some(current)), current: Some(current) };
+        let pic = CardPicture { labels: map.labels.clone(), clock: map.duo2, below: below(map, &answered, Some(current)), current: Some(current) };
         let text = vec![
             format!(
                 "The test pattern is on air. Connector {} of {} from the left (labelled \"{}\"):",
@@ -72,7 +73,7 @@ pub(super) fn ask_each_connector(
 
 /// "Is this what the monitors show?" over all connectors.
 fn confirm(ui: &mut Ui<'_>, step: &str, map: &Map, answered: &[bool]) -> Result<Choice, String> {
-    let pic = Pic { labels: map.labels.clone(), duo2: map.duo2, below: below(map, answered, None), current: None };
+    let pic = CardPicture { labels: map.labels.clone(), clock: map.duo2, below: below(map, answered, None), current: None };
     let items = vec![item("Yes, continue", ""), item("No, go through the connectors again", "")];
     let text = vec!["All connectors answered.".to_string()];
     let prompt = "Is this what the monitors show?".into();
@@ -108,7 +109,7 @@ fn options<'a>(
     ranked
 }
 
-fn option_item(seen: Option<&Seen>, likely: Likely) -> Item {
+fn option_item(seen: Option<&Seen>, likely: Likely) -> WizardItem {
     let hint = match likely {
         Likely::AsLastTime => "as last time",
         Likely::Expected => "expected",

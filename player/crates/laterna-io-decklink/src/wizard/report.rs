@@ -1,9 +1,11 @@
 //! The card as text: its configuration and, for a Duo 2, the connectors expected.
 
+use laterna_core::api::wizard::CardPicture;
+
 use super::card::{Device, Card};
 use super::identify::expected;
 use super::model::{is_duo2, profile_label, usable};
-use super::pictogram::{bracket_labels, Pic};
+use super::pictogram::{bracket_labels, plain};
 
 /// The card as configured, as text lines.
 pub(super) fn state_lines(devices: &[Device]) -> Vec<String> {
@@ -39,6 +41,6 @@ pub fn print_card() {
         let seen = expected(&devices, &labels);
         let below = seen.iter().map(|s| s.as_ref().map_or("-".to_string(), |s| s.text.clone())).collect();
         println!("\nExpected connectors (Desktop Video Setup can route differently; Setup in the Web UI checks it):\n");
-        println!("{}", Pic { labels, duo2: true, below, current: None }.plain());
+        println!("{}", plain(&CardPicture { labels, clock: true, below, current: None }));
     }
 }

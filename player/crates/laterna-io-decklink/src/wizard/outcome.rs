@@ -19,7 +19,7 @@ impl Goal {
     /// In the order the question offers them.
     pub(super) const ALL: [Goal; 3] = [Goal::Keyer, Goal::Separate, Goal::FillOnly];
 
-    /// The name in the result JSON.
+    /// The name in the result (`WizardResult::goal`).
     pub(super) fn name(self) -> &'static str {
         match self {
             Goal::Keyer => "synced",

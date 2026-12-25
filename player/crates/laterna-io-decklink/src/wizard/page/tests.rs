@@ -1,4 +1,4 @@
-use serde_json::json;
+use laterna_core::api::wizard::WizardAnswer;
 
 use super::*;
 
@@ -11,32 +11,33 @@ fn asks_the_page() {
     let out = dir.to_string_lossy().into_owned();
     for cancel in [false, true] {
         let mut card = Card::Sim { profile: "4dhd".into(), empty: false };
-        let mut steps = vec![];
-        let r = page_with(&mut card, Some(&out), None, &mut |q| {
-            // every question is one laterna-core knows
-            serde_json::from_value::<laterna_core::api::wizard::WizardQuestion>(q.clone()).unwrap();
-            if let Some(r) = q.get("result") {
-                assert_eq!((&r["switched"], &r["goal"], &r["checked"]), (&json!(true), &json!("synced"), &json!(true)), "{}", r);
-                assert_eq!(r["outputs"].as_array().unwrap().len(), 1);
-                assert!(r["outputs"][0]["decklink"].as_str().unwrap().ends_with(":1080p25:fillkey"), "{}", r);
-                return if cancel { Err("cancelled".into()) } else { Ok(json!({"me": "A", "feed": "dsks"})) };
-            }
-            let step = q["step"].as_str().unwrap().to_string();
-            if steps.last() != Some(&step) {
-                steps.push(step);
-            }
-            let pick = match q["prompt"].as_str().unwrap() {
-                "Format:" => q["items"].as_array().unwrap().iter().position(|i| i["label"] == "1080p25").unwrap() as u64,
-                _ => q["initial"].as_u64().unwrap(),
+        let (mut steps, mut results) = (vec![], 0);
+        let finished = page_with(&mut card, Some(&out), None, &mut |question| {
+            let screen = match question {
+                WizardQuestion::Pick(screen) => screen,
+                WizardQuestion::Result { result } => {
+                    assert_eq!((result.switched, result.goal.as_str(), result.checked), (true, "synced", true), "{:?}", result);
+                    assert_eq!(result.outputs.len(), 1);
+                    assert!(result.outputs[0].decklink.ends_with(":1080p25:fillkey"), "{:?}", result);
+                    results += 1;
+                    return if cancel { Err("cancelled".into()) } else { Ok(WizardAnswer::OnAir { me: "A".into(), feed: "dsks".into() }) };
+                }
             };
-            Ok(json!({"pick": pick}))
+            let pick = match screen.prompt.as_str() {
+                "Format:" => screen.items.iter().position(|item| item.label == "1080p25").unwrap(),
+                _ => screen.initial,
+            };
+            if steps.last() != Some(&screen.step) {
+                steps.push(screen.step);
+            }
+            Ok(WizardAnswer::Pick { pick })
         });
-        assert_eq!(steps.len(), 5, "{:?}", steps);
+        assert_eq!((steps.len(), results), (5, 1), "{:?}", steps);
         if cancel {
-            assert!(r.unwrap_err().contains("switched back"));
+            assert!(finished.unwrap_err().contains("switched back"));
             assert_eq!(card.profile().as_deref(), Some("4dhd"));
         } else {
-            assert_eq!(r.unwrap()["me"], "A");
+            assert_eq!(finished, Ok(()));
             assert_eq!(card.profile().as_deref(), Some("2dfd"));
         }
     }

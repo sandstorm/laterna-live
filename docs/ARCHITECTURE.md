@@ -525,6 +525,7 @@ For each: what it uses and who uses it (the report), then a crate if that goes o
   looked for the error in the log.
 - (done 2026-12-25) DeckLink devices are data (`devices()`: `Device`, `Mode`, `Pixels`), the text of `laterna devices` is made from
   them. Setup, the wizard and the shell completion each took the printed text apart.
+- (done 2026-12-25) The DeckLink wizard asks in laterna-core's types (`WizardQuestion`, `WizardAnswer`), not in JSON.
 <!--smells-->
 
 ### Step 8: folders and READMEs (7.5)
