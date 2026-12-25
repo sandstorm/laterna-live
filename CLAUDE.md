@@ -22,6 +22,10 @@ docs/protocol.md (frame protocol + laterna-render's CLI contract), docs/ARCHITEC
   to whom, and who is on air (`confirmInterruption` in `web-ui/src/hosts/dialog/dialog.ts`). Nothing is sent before the answer.
 - **Setup mode** (owner 2026-12-21): what changes the installation (routing, surfaces, the show's settings, test images) works only in it;
   scenes are set up on the fly. A new `Command` says in `Command::needs_setup` which it is; a screen has `needsSetup`.
+- **A feature that is almost all in one place, with the rest of it in others, is a smell: stop and say so** (owner 2026-12-25). Whenever
+  you find or are about to make one ("nearly all of it is in X, but also in Y and Z"), in Rust or the Web UI: name X, Y and Z and
+  what lies in each, then wait for the owner's judgement. Do not go on with it, justify it in a comment or tidy it up unasked
+  (docs/ARCHITECTURE.md, R1).
 - **The owner runs conformance, not the agent** (2026-12-19: "I need to render conformance, you cannot"). Never run
   `conformance/reference.ts`, `conformance/native.ts`, `mise r conformance*`, or bulk renders, whatever the output
   folder (the agent's shell only gets ANGLE's software renderer). Check changes with `cargo test`, `list-ops`; then

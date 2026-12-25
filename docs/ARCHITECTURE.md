@@ -69,7 +69,8 @@ What is already deep, and the pattern to repeat:
 
 - **R1. A concept lies in one place:** its value objects, its data, its commands, its rules, its view, its tests. We cut
   by concept (timeline, music, mixing, routing, colour, controls), not by "data here, rules there" and not by when the
-  code runs.
+  code runs. **Almost all of a feature in X and the rest in Y and Z is a smell:** whoever finds or is about to make one names
+  the places and waits for the owner's judgement (owner, 2026-12-25).
 - **R2. One thread changes the show; the others read what it published** (section 5). Rules take the show clock's
   seconds as an argument, have no lock, start no thread and know no GL and no device.
 - **R3. A thread gets readers of what it reads,** never the thing that can be changed (7.3). This replaces the first
