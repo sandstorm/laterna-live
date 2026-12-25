@@ -86,9 +86,10 @@ What is already deep, and the pattern to repeat:
   small interface (an adapter, a contributor, a test). Else it is a folder. **If the move makes the interface wider**
   (more is handed in, or exported) that is a red flag: count before and after, and the owner decides (2026-12-25).
 - **R8. No layer that only passes on.** Where caller and callee have the same shape, one of them goes.
-- **R9. The entry point is at the top, the rest in subfolders.** A crate's `src/` holds `lib.rs` and folders; a folder
-  holds its `mod.rs`, at most a few files that are its interface, and folders. `mod.rs` says in its head comment what the
-  folder is for and exports what is public; nobody imports past it.
+- **R9. The entry point is at the top; what stands on its own is in a subfolder.** `mod.rs` says in its head comment what the
+  folder is for and exports what is public; nobody imports past it. **A subfolder only for something of its own behind a small
+  interface** (owner 2026-12-25). Files that all work on one state (`impl Me`, `impl Desk`) stay side by side, however many:
+  folders would only make their fields visible further, and splitting the state would scatter it.
 - **R10. Every crate has a README** in the algo crates' shape: the field in brief, Core Idea, Input, Output, an example
   that runs. A folder that is a module of its own says the same in the head of its `mod.rs`.
 
@@ -342,10 +343,10 @@ music/         mod.rs   music.rs  song_folders.rs  sound_outputs.rs
 state/         mod.rs   show_state.rs  per_frame.rs  lenient.rs  (the whole, kept in state.json)
 ```
 
-`laterna-switcher/src/me/` today has 25 files. After: `mod.rs` (start an ME), `frame_loop.rs` (its loop, the way in),
-and folders `program/` (program, transition, loading, act), `keys/` (dsks, dsk_state, timeline_keys), `picture/`
-(feeds, compose, multiview_tiles, present), `pace/` (pacing, health, drop_cause, warnings), `automix/`. The exact
-grouping is made when the step is done, by what uses what.
+`laterna-switcher/src/me/` stays as it is, flat (owner 2026-12-25). It exports five names (`start`, `Cmd`, `MeHandle`, `MeReads`,
+`MeSettings`), and its files work on the one `Me`. Looked at and left: folders; the scenes as a state of their own beside the
+outputs (the ME's state in two places); the take's rules on `Program` (a take in two functions, one handing back what is still
+to load). What minds its own business has a type of its own already: `Pacing`, `Health`, `Feeds`, `MultiviewTiles`, `Dsk`.
 
 ## 8. Names (F5, R6): proposal, nothing is renamed before the owner agrees
 
@@ -554,8 +555,8 @@ For each: what it uses and who uses it (the report), then a crate if that goes o
 
 ### Step 8: folders and READMEs (7.5)
 
-Per crate one commit: the entry point at the top, the rest in folders; first `laterna-switcher/src/me/` (25 files) and
-`switcher/` (22), then `laterna-control-web`, `laterna-control-editor`, `laterna-base-gl`, `laterna-source-isf`. Rule 4
+`laterna-switcher/src/me/` and `switcher/` stay flat (2026-12-25, R9): the files of the one work on `Me`, nine of the other on `Desk`,
+and `switcher/` has its `setup/` and `measure/` in folders. Per crate one commit, where R9 asks for a folder: `laterna-control-web`, `laterna-control-editor`, `laterna-base-gl`, `laterna-source-isf`. Rule 4
 of the test (nobody imports past a `mod.rs`) is switched on per crate. The five READMEs without one get an example.
 
 ### Step 9: the engine's parts as crates (7.4)
