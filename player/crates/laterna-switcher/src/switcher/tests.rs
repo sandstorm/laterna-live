@@ -5,6 +5,7 @@ use std::time::{Duration, Instant};
 
 use laterna_base_gl::{self as gl, OffscreenGlContext};
 use laterna_show_timeline::TimelineCommand;
+use laterna_core::show::settings::FadesWithFtb;
 use laterna_core::api::command::{Command, NewRouting, NewTimeline, OutputCommand, RouteAnswer, RouteRequest, WizardRequest, ShowCommand, SceneCommand};
 use laterna_show_mixing::{Automix, Brightness, DskCommand, MeCommand, Take, TransitionRate};
 use laterna_show_music::{MusicCommand, MusicTransport};
@@ -331,7 +332,7 @@ fn a_timeline_takes_its_dsk() {
     gl.release_current();
     // (GL in turns, as the program does it on ANGLE over OpenGL: draws of several threads at once get lost there)
     gl::SERIALIZE.store(true, std::sync::atomic::Ordering::Relaxed);
-    let route = Route { shows: Shown::Me { me: "A".into(), feed: Feed::Dsk(DskId(0)), ftb: true }, ..Route::program(Sink::Syphon("timeline-dsk".into()), &"A".into()) };
+    let route = Route { shows: Shown::Me { me: "A".into(), feed: Feed::Dsk(DskId(0)), ftb: FadesWithFtb(true) }, ..Route::program(Sink::Syphon("timeline-dsk".into()), &"A".into()) };
     let (sw, _) = start_show(&gl, timeline_show(), vec![MeSpec { routes: vec![route], ..me("A") }]);
     let h = sw.handle();
     // red and alpha of the DSK's feed

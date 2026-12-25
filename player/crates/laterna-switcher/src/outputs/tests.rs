@@ -10,7 +10,8 @@ use laterna_core::api::me_view::RetryIn;
 use laterna_core::ports::{Output, OutputError};
 use laterna_core::show::config::{MeConfig, MeSpec};
 use laterna_core::show::routing::me_edit::PictureSide;
-use laterna_core::show::routing::route::{Feed, OutputName, Route, Shown, Sink};
+use laterna_core::show::routing::route::{Feed, OutputName, Route, Shown, Sink, SyphonName};
+use laterna_core::show::settings::FadesWithFtb;
 use laterna_core::show::routing::section::{Angle, Section};
 use laterna_show_mixing::Brightness;
 use laterna_core::testing::{capture_log, log_lines};
@@ -27,8 +28,8 @@ fn outputs(routes: &[Route]) -> Result<Vec<Box<dyn Output>>, OutputError> {
     routes
         .iter()
         .map(|r| match &r.sink {
-            Sink::Syphon(n) if n == "missing" => Err(OutputError::Retry("no such output".into())),
-            Sink::Syphon(n) if n == "fails" || n == "panics" => Ok(Box::new(Failing(n == "panics")) as Box<dyn Output>),
+            Sink::Syphon(n) if n.0 == "missing" => Err(OutputError::Retry("no such output".into())),
+            Sink::Syphon(n) if n.0 == "fails" || n.0 == "panics" => Ok(Box::new(Failing(n.0 == "panics")) as Box<dyn Output>),
             _ => Ok(recording_outputs(std::slice::from_ref(r))?.remove(0)),
         })
         .collect()
@@ -62,7 +63,7 @@ fn an_me_survives_failing_outputs() {
     let gl = OffscreenGlContext::new(16, 16).unwrap();
     for name in ["fails", "panics"] {
         let dir = format!("failing-{}", name);
-        let routes = vec![route(Sink::Syphon(name.into())), route(Sink::Syphon(dir.clone()))];
+        let routes = vec![route(Sink::Syphon(SyphonName(name.into()))), route(Sink::Syphon(SyphonName(dir.clone())))];
         let config = MeConfig { width: PictureSide::new(32), height: PictureSide::new(18), ..Default::default() };
         let settings = MeSettings { transition_rate: Default::default(), frame_rate: crate::clock::FrameRate::per_second(10), vsync: false, show: test_show().for_me(&"A".into()), clock: Default::default(), clock_role: crate::clock::ClockRole::Leader, reader: 0, presented_windows: Default::default() };
         let spec = MeSpec { name: "A".into(), config, routes: routes.clone() };
@@ -91,7 +92,7 @@ fn an_me_survives_failing_outputs() {
         assert!(a.view().warnings.is_empty(), "back");
         // one that does not open is down too, and keeps no other from opening
         let more = format!("{}-more", dir);
-        let unopened = vec![routes[0].clone(), route(Sink::Syphon("missing".into())), route(Sink::Syphon(more.clone()))];
+        let unopened = vec![routes[0].clone(), route(Sink::Syphon("missing".into())), route(Sink::Syphon(SyphonName(more.clone())))];
         assert!(apply_routes(&mes, &unopened).unwrap_err().contains("no such output"));
         std::thread::sleep(Duration::from_millis(200));
         assert_eq!(a.view().down, [(unopened[1].clone(), "no such output".to_string())]);
@@ -150,7 +151,7 @@ impl Output for Card {
     }
 }
 fn cards(routes: &[Route]) -> Result<Vec<Box<dyn Output>>, OutputError> {
-    let names: Vec<String> = routes.iter().filter_map(|r| r.decklink_device().map(String::from)).collect();
+    let names: Vec<String> = routes.iter().filter_map(|r| r.decklink_device().map(|device| device.0.clone())).collect();
     OPENED.lock().push(names.clone());
     std::thread::sleep(Duration::from_millis(300)); // a card is slow to open
     if names.iter().any(|n| n == "bad") && GONE.load(Ordering::SeqCst) {
@@ -165,7 +166,7 @@ fn cards(routes: &[Route]) -> Result<Vec<Box<dyn Output>>, OutputError> {
 #[test]
 fn failed_cards_come_back_by_themselves() {
     let _gl = gl::TEST_LOCK.lock();
-    let route = |sink: &str, feed| Route { shows: Shown::Me { me: "A".into(), feed, ftb: true }, ..Route::program(Sink::DeckLink(sink.into()), &"A".into()) };
+    let route = |sink: &str, feed| Route { shows: Shown::Me { me: "A".into(), feed, ftb: FadesWithFtb(true) }, ..Route::program(Sink::DeckLink(sink.into()), &"A".into()) };
     let routes = vec![route("good:1080p50:fill", Feed::Dsks), route("bad:1080p50:key", Feed::Dsks)];
     let gl = OffscreenGlContext::new(16, 16).unwrap();
     let config = MeConfig { width: PictureSide::new(32), height: PictureSide::new(18), ..Default::default() };
@@ -220,7 +221,7 @@ fn reroute_moves_outputs_between_mes() {
     let _gl = gl::TEST_LOCK.lock();
     let show = test_show();
     let clock = Arc::new(Clock::default());
-    let route = |name: &str, me: &str, feed| Route { shows: Shown::Me { me: me.into(), feed, ftb: true }, ..Route::program(Sink::Syphon(format!("reroute-{}", name)), &me.into()) };
+    let route = |name: &str, me: &str, feed| Route { shows: Shown::Me { me: me.into(), feed, ftb: FadesWithFtb(true) }, ..Route::program(Sink::Syphon(SyphonName(format!("reroute-{}", name))), &me.into()) };
     let gl = OffscreenGlContext::new(16, 16).unwrap();
     capture_log();
     let config = MeConfig { width: PictureSide::new(32), height: PictureSide::new(18), ..Default::default() };
@@ -269,7 +270,7 @@ fn outputs_show_their_sections() {
     let gl = OffscreenGlContext::new(16, 16).unwrap();
     let config = MeConfig { width: PictureSide::new(64), height: PictureSide::new(36), ..Default::default() };
     let settings = MeSettings { transition_rate: Default::default(), frame_rate: FrameRate::per_second(30), vsync: false, show: test_show().for_me(&"A".into()), clock: Default::default(), clock_role: crate::clock::ClockRole::Leader, reader: 0, presented_windows: Default::default() };
-    let route = |name: &str, section: Option<Section>| Route { section, ..Route::program(Sink::Syphon(format!("section-{name}")), &"A".into()) };
+    let route = |name: &str, section: Option<Section>| Route { section, ..Route::program(Sink::Syphon(SyphonName(format!("section-{name}"))), &"A".into()) };
     let section = |centre, size, angle: f64| Section::new(centre, size, Angle::degrees(angle));
     let card = Route { section: section((32.0, 18.0), (64.0, 36.0), 180.0), ..Route::program(Sink::DeckLink("section-card:1080p50:fill".into()), &"A".into()) };
     let routes = vec![route("whole", None), route("right", section((48.0, 18.0), (32.0, 36.0), 0.0)), route("turned", section((32.0, 18.0), (36.0, 64.0), 90.0)), card];

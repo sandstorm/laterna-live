@@ -96,10 +96,10 @@ impl DeckLinkOutput {
 
     fn open_once(spec: &DeckLinkSpec, frames: CardFrames, group: i32, leader: bool) -> Result<DeckLinkOutput, OpenError> {
         let request = OpenRequest {
-            device: &spec.device,
-            mode: &spec.mode,
+            device: &spec.device.0,
+            mode: &spec.mode.0,
             keying: keying(spec.signal),
-            psf: spec.psf,
+            psf: spec.psf.0,
             frames,
             group,
             leader,

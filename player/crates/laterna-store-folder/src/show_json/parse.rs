@@ -198,7 +198,7 @@ mod tests {
         assert_eq!(names, [(7, "Floor"), (8, "LED")]);
         let led: Vec<(Option<u32>, bool)> = s.mes[0].routes.iter().map(|route| (route.surface.map(|id| id.0), route.section.is_some())).collect();
         assert_eq!(led, [(Some(8), true), (Some(7), true), (None, false)], "the surface's ME wins");
-        assert_eq!(s.mes[0].routes[1].shows, laterna_core::show::routing::route::Shown::Me { me: "LED".into(), feed: laterna_core::show::routing::route::Feed::Clean, ftb: true });
+        assert_eq!(s.mes[0].routes[1].shows, laterna_core::show::routing::route::Shown::Me { me: "LED".into(), feed: laterna_core::show::routing::route::Feed::Clean, ftb: laterna_core::show::settings::FadesWithFtb(true) });
         let wrong = r#"{"groups": [{"folder": "g"}], "mes": [{"name": "LED"}], "outputs": [{"syphon": "a", "surface": 2}]}"#;
         assert!(err(wrong).contains("no surface 2"));
         assert!(err(r#"{"groups": [{"folder": "g"}], "mes": [{"name": "LED"}], "surfaces": [{"id": 1, "name": "x", "me": "NOPE"}]}"#).contains("NOPE"));

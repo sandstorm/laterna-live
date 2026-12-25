@@ -4,7 +4,7 @@
 use std::path::Path;
 
 use laterna_core::api::wizard::{CardPicture, WizardOutput, WizardQuestion, WizardResult};
-use laterna_core::show::routing::decklink_spec::DeckLinkSpec;
+use laterna_core::show::routing::decklink_spec::{DeckLinkDevice, DeckLinkMode, DeckLinkSpec, Psf};
 
 use super::card::Card;
 use super::model::short_name;
@@ -53,7 +53,7 @@ fn result(outcome: &Outcome, switched: bool) -> WizardResult {
         .map(|out| {
             let device = &out.device;
             let names = vec![device.index.to_string(), short_name(device), device.name.clone()];
-            WizardOutput { decklink: DeckLinkSpec { device: device.index.to_string(), mode: outcome.mode.clone(), signal: out.signal, psf: false }, names }
+            WizardOutput { decklink: DeckLinkSpec { device: DeckLinkDevice(device.index.to_string()), mode: DeckLinkMode(outcome.mode.clone()), signal: out.signal, psf: Psf(false) }, names }
         })
         .collect();
     let lines: Vec<String> = outcome.lines.iter().map(|line| line.split_whitespace().collect::<Vec<_>>().join(" ")).collect();

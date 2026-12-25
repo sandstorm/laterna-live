@@ -7,11 +7,12 @@ use std::collections::HashMap;
 
 use laterna_base_gl::{GLuint, Gl, RenderTarget};
 use laterna_core::show::routing::route::{Feed, Route, Shown};
+use laterna_core::show::settings::FadesWithFtb;
 
 use crate::render::mixer::Mixer;
 
 /// A feed as outputs take it: what (feed), whether it fades with FTB, its trim in TRIM_STEPS.
-pub type FeedKey = (Feed, bool, u16);
+pub type FeedKey = (Feed, FadesWithFtb, u16);
 
 /// A picture over the program at `level` (0..1), in the place of DSK `dsk`.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -29,14 +30,14 @@ pub fn feed_key(r: &Route) -> FeedKey {
     let (feed, ftb) = match &r.shows {
         Shown::Me { feed, ftb, .. } => (*feed, *ftb),
         // (an ME has no such output: it is the multiview thread's)
-        Shown::Multiview => (Feed::Program, true),
+        Shown::Multiview => (Feed::Program, FadesWithFtb(true)),
     };
     (feed, ftb, (r.trim.get() * f32::from(TRIM_STEPS)).round() as u16)
 }
 
 /// The program feed with FTB, untrimmed: it lives in the context's framebuffer (and in one here when an output shows a
 /// section of it: only a texture can be cut).
-pub const PROGRAM: FeedKey = (Feed::Program, true, TRIM_STEPS);
+pub const PROGRAM: FeedKey = (Feed::Program, FadesWithFtb(true), TRIM_STEPS);
 
 /// `r` takes a feed that is composed here.
 fn needs_target(r: &Route) -> bool {
@@ -96,7 +97,7 @@ impl Feeds {
     pub fn finish(&self, mixer: &Mixer, g: &Gl, program: GLuint, size: (i32, i32), keep: f32, brightness: f64, mix: &[(GLuint, f32)], keys: &[KeyLayer]) {
         dim(mixer, g, program, size, brightness);
         for (&(feed, ftb, trim), t) in &self.targets {
-            compose(mixer, g, t.fbo, size, feed, if ftb { keep } else { 1.0 }, mix, keys);
+            compose(mixer, g, t.fbo, size, feed, if ftb.0 { keep } else { 1.0 }, mix, keys);
             dim(mixer, g, t.fbo, size, brightness * trim as f64 / TRIM_STEPS as f64);
         }
     }
@@ -152,7 +153,7 @@ mod tests {
     fn feed_keys_by_trim() {
         let r = |trim: f32| Route { trim: Brightness::new(trim), ..Route::program(laterna_core::show::routing::route::Sink::Syphon("x".into()), &"A".into()) };
         assert_eq!(feed_key(&r(1.0)), PROGRAM);
-        assert_eq!(feed_key(&r(0.5)), (Feed::Program, true, 500));
+        assert_eq!(feed_key(&r(0.5)), (Feed::Program, FadesWithFtb(true), 500));
         assert_eq!(feed_key(&r(0.5004)), feed_key(&r(0.5)), "steps of 1/1000");
         assert_eq!(feed_key(&r(2.0)), PROGRAM, "clamped");
     }

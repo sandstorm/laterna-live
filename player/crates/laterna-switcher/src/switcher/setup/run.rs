@@ -6,7 +6,7 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 use laterna_core::api::wizard::{WizardAnswer, WizardQuestion, WizardResult};
 use laterna_show_types::ids::MeName;
 use laterna_core::show::routing::route::{describe, Feed, Route, Shown, Sink};
-use laterna_core::show::settings::Open;
+use laterna_core::show::settings::{FadesWithFtb, Open};
 use laterna_show_mixing::Brightness;
 
 use crate::outputs;
@@ -93,7 +93,7 @@ fn shown(shows: &Shown) -> String {
 /// switched (switched: its devices are others now).
 fn stays(r: &Route, result: &WizardResult) -> bool {
     let Some(device) = r.decklink_device() else { return true };
-    let used = result.outputs.iter().flat_map(|o| &o.names).any(|n| n.eq_ignore_ascii_case(device));
+    let used = result.outputs.iter().flat_map(|o| &o.names).any(|n| n.eq_ignore_ascii_case(&device.0));
     !result.switched && !used
 }
 
@@ -106,7 +106,7 @@ fn new_routes(old: &[Route], chosen: &Chosen) -> Result<Vec<Route>, String> {
         let sink = Sink::DeckLink(output.decklink.clone());
         let on_device = |r: &&Route| !chosen.result.switched && r.decklink_device() == Some(&output.decklink.device);
         let name = old.iter().find(on_device).and_then(|r| r.name.clone());
-        routes.push(Route { sink, name, shows: Shown::Me { me: chosen.me.clone(), feed, ftb: true }, trim: Brightness::FULL, section: None, surface: None, open: Open(true) });
+        routes.push(Route { sink, name, shows: Shown::Me { me: chosen.me.clone(), feed, ftb: FadesWithFtb(true) }, trim: Brightness::FULL, section: None, surface: None, open: Open(true) });
     }
     Ok(routes)
 }

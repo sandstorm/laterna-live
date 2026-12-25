@@ -9,14 +9,23 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Debug, Serialize, Deserialize)]
 #[serde(from = "String", into = "String")]
 pub struct DeckLinkSpec {
-    /// an index or part of the device's display name
-    pub device: String,
-    /// a DeckLink mode name ("1080p50") or four-character code ("Hp50")
-    pub mode: String,
+    pub device: DeckLinkDevice,
+    pub mode: DeckLinkMode,
     pub signal: DeckLinkSignal,
-    /// 1080p as segmented frames instead of true progressive
-    pub psf: bool,
+    pub psf: Psf,
 }
+
+/// A device of a card: its index, or part of its display name.
+#[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
+pub struct DeckLinkDevice(pub String);
+
+/// A mode by its DeckLink name ("1080p50") or four-character code ("Hp50").
+#[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
+pub struct DeckLinkMode(pub String);
+
+/// 1080p as segmented frames (true) instead of true progressive.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
+pub struct Psf(pub bool);
 
 /// What a DeckLink output sends.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
@@ -48,13 +57,13 @@ impl DeckLinkSignal {
 impl From<&str> for DeckLinkSpec {
     fn from(text: &str) -> DeckLinkSpec {
         let mut parts = text.split(':').map(str::trim);
-        let device = parts.next().filter(|device| !device.is_empty()).unwrap_or("0").to_string();
-        let mut spec = DeckLinkSpec { device, mode: "1080p50".into(), signal: DeckLinkSignal::Fill, psf: false };
+        let device = parts.next().filter(|device| !device.is_empty()).unwrap_or("0");
+        let mut spec = DeckLinkSpec { device: DeckLinkDevice(device.into()), mode: DeckLinkMode("1080p50".into()), signal: DeckLinkSignal::Fill, psf: Psf(false) };
         for part in parts.filter(|part| !part.is_empty()) {
             match DeckLinkSignal::ALL.into_iter().find(|signal| signal.name() == part) {
                 Some(signal) => spec.signal = signal,
-                None if part == "psf" => spec.psf = true,
-                None => spec.mode = part.into(),
+                None if part == "psf" => spec.psf = Psf(true),
+                None => spec.mode = DeckLinkMode(part.into()),
             }
         }
         spec
@@ -75,7 +84,7 @@ impl From<DeckLinkSpec> for String {
 
 impl Display for DeckLinkSpec {
     fn fmt(&self, f: &mut Formatter) -> std::fmt::Result {
-        write!(f, "{}:{}:{}{}", self.device, self.mode, self.signal.name(), if self.psf { ":psf" } else { "" })
+        write!(f, "{}:{}:{}{}", self.device.0, self.mode.0, self.signal.name(), if self.psf.0 { ":psf" } else { "" })
     }
 }
 
@@ -85,7 +94,7 @@ mod tests {
 
     #[test]
     fn parts_in_any_order() {
-        let spec = |device: &str, mode: &str, signal, psf| DeckLinkSpec { device: device.into(), mode: mode.into(), signal, psf };
+        let spec = |device: &str, mode: &str, signal, psf| DeckLinkSpec { device: DeckLinkDevice(device.into()), mode: DeckLinkMode(mode.into()), signal, psf: Psf(psf) };
         assert_eq!(DeckLinkSpec::from(""), spec("0", "1080p50", DeckLinkSignal::Fill, false));
         assert_eq!(DeckLinkSpec::from("Duo (2):key:1080p25:psf"), spec("Duo (2)", "1080p25", DeckLinkSignal::Key, true));
         assert_eq!(DeckLinkSpec::from("1::fillkey"), spec("1", "1080p50", DeckLinkSignal::FillKey, false));

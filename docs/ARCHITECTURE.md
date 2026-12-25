@@ -542,7 +542,8 @@ For each: what it uses and who uses it (the report), then a crate if that goes o
   `RoutingRequest` and `RoutingReply` only passed them on and are gone.
 - (done 2026-12-25) A DeckLink output is a `DeckLinkSpec` (device, mode, `DeckLinkSignal`, psf) of `show/routing/`, not a text. It was
   taken apart in the adapter, twice in the wizard's run and in `Route`, which read ":1080p50" as another device than the adapter.
-- (done 2026-12-25) `Route::trim` is a `Brightness`, `Route::open` an `Open`, `Surface::name` a `SurfaceName`.
+- (done 2026-12-25) `Route::trim` is a `Brightness`, `Route::open` an `Open`, `Surface::name` a `SurfaceName`; an ME's output
+  `FadesWithFtb`, a Syphon output has a `SyphonName`, a `DeckLinkSpec` its `DeckLinkDevice`, `DeckLinkMode` and `Psf`.
 
 ### Step 8: folders and READMEs (7.5)
 

@@ -10,10 +10,10 @@ use laterna_show_mixing::Brightness;
 use laterna_show_types::ids::{DskId, MeName};
 use crate::show::routing::display::DisplayId;
 use crate::show::routing::output_window::{OutputWindow, WindowId};
-use crate::show::routing::decklink_spec::DeckLinkSpec;
+use crate::show::routing::decklink_spec::{DeckLinkDevice, DeckLinkSpec};
 use crate::show::routing::section::Section;
 use crate::show::routing::surface::SurfaceId;
-use crate::show::settings::{KeepAfloat, Open};
+use crate::show::settings::{FadesWithFtb, KeepAfloat, Open};
 
 /// What an ME sends out. As JSON: "program", "clean", "dsk1".., "dsks".
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default, Serialize, Deserialize)]
@@ -72,7 +72,7 @@ impl From<Feed> for String {
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Sink {
     DeckLink(DeckLinkSpec),
-    Syphon(String),
+    Syphon(SyphonName),
     /// a window on a display of this computer (HDMI)
     Window(OutputWindow),
 }
@@ -94,11 +94,23 @@ impl Sink {
     }
 }
 
+/// The name of a Syphon server, as other programs see it.
+#[derive(Clone, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
+#[serde(transparent)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct SyphonName(pub String);
+
+impl From<&str> for SyphonName {
+    fn from(name: &str) -> SyphonName {
+        SyphonName(name.to_string())
+    }
+}
+
 /// What an output shows.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Shown {
     /// a feed of an ME; `ftb`: fades with the ME's FTB
-    Me { me: MeName, feed: Feed, ftb: bool },
+    Me { me: MeName, feed: Feed, ftb: FadesWithFtb },
     /// every ME's preview and program, for the operator
     Multiview,
 }
@@ -142,7 +154,7 @@ pub struct Route {
 impl Route {
     /// The program feed of `me` with FTB, on.
     pub fn program(sink: Sink, me: &MeName) -> Route {
-        Route { sink, name: None, shows: Shown::Me { me: me.clone(), feed: Feed::Program, ftb: true }, trim: Brightness::FULL, section: None, surface: None, open: Open(true) }
+        Route { sink, name: None, shows: Shown::Me { me: me.clone(), feed: Feed::Program, ftb: FadesWithFtb(true) }, trim: Brightness::FULL, section: None, surface: None, open: Open(true) }
     }
 
     /// The multiview, on.
@@ -184,7 +196,7 @@ impl Route {
     }
 
     /// The DeckLink device of the route, for clash checks.
-    pub fn decklink_device(&self) -> Option<&str> {
+    pub fn decklink_device(&self) -> Option<&DeckLinkDevice> {
         match &self.sink {
             Sink::DeckLink(spec) => Some(&spec.device),
             _ => None,
@@ -219,7 +231,7 @@ pub struct RouteJson {
     #[cfg_attr(feature = "ts", ts(as = "Option<String>"))]
     pub decklink: Option<DeckLinkSpec>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub syphon: Option<String>,
+    pub syphon: Option<SyphonName>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub window: Option<OutputWindow>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -231,7 +243,7 @@ pub struct RouteJson {
     pub me: MeName,
     #[serde(default)]
     pub feed: Feed,
-    pub ftb: Option<bool>,
+    pub ftb: Option<FadesWithFtb>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub trim: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -263,7 +275,7 @@ impl RouteJson {
             _ => return Err(format!("output {}: which \"me\"?", described())),
         };
         let trim = Brightness::new(self.trim.unwrap_or(1.0) as f32);
-        Ok(Route { sink, name, shows: Shown::Me { me, feed: self.feed, ftb: self.ftb.unwrap_or(true) }, trim, section: self.section, surface: self.surface, open })
+        Ok(Route { sink, name, shows: Shown::Me { me, feed: self.feed, ftb: self.ftb.unwrap_or(FadesWithFtb(true)) }, trim, section: self.section, surface: self.surface, open })
     }
 }
 
@@ -293,7 +305,7 @@ impl From<Route> for RouteJson {
                 (json.me, json.feed, json.ftb) = (me, feed, Some(ftb));
                 (json.trim, json.section, json.surface) = (trim_json(route.trim), route.section, route.surface);
             }
-            Shown::Multiview => (json.multiview, json.ftb) = (Some(true), Some(true)),
+            Shown::Multiview => (json.multiview, json.ftb) = (Some(true), Some(FadesWithFtb(true))),
         }
         json
     }
@@ -306,7 +318,7 @@ pub fn from_flags(me: &MeName, flags: &HashMap<String, String>) -> Vec<Route> {
     let mut routes: Vec<Route> = decklink_specs.map(|spec| Route::program(Sink::DeckLink(spec.into()), me)).collect();
     if let Some(name) = flags.get("syphon") {
         let name = if name.is_empty() || name == "true" { "Laterna".to_string() } else { name.clone() };
-        routes.push(Route::program(Sink::Syphon(name), me));
+        routes.push(Route::program(Sink::Syphon(SyphonName(name)), me));
     }
     routes
 }
@@ -321,8 +333,8 @@ pub fn check(routes: &[Route], mes: &[MeName]) -> Result<(), String> {
             return Err(format!("output {}: there is no ME \"{}\" (there are: {})", describe(route), me, mes.iter().map(MeName::as_str).collect::<Vec<_>>().join(", ")));
         }
         let device = match &route.sink {
-            Sink::DeckLink(_) => format!("decklink {}", route.decklink_device().unwrap_or_default()),
-            Sink::Syphon(name) => format!("syphon {}", name),
+            Sink::DeckLink(spec) => format!("decklink {}", spec.device.0),
+            Sink::Syphon(name) => format!("syphon {}", name.0),
             Sink::Window(window) => format!("window {}", window.id.0),
         };
         if !taken.insert(device.clone()) {
@@ -342,7 +354,7 @@ pub fn check(routes: &[Route], mes: &[MeName]) -> Result<(), String> {
 pub fn describe(route: &Route) -> String {
     let device = match (&route.sink, &route.shows) {
         (Sink::DeckLink(spec), _) => format!("DeckLink {}", spec),
-        (Sink::Syphon(name), _) => format!("Syphon \"{}\"", name),
+        (Sink::Syphon(name), _) => format!("Syphon \"{}\"", name.0),
         (Sink::Window(window), Shown::Me { me, .. }) => format!("{} window {}", me, window.id.0),
         (Sink::Window(window), Shown::Multiview) => format!("multiview window {}", window.id.0),
     };
@@ -442,11 +454,11 @@ mod tests {
     #[test]
     fn parse_and_write_routes() {
         let r = route(json!({"decklink": "1:1080p50:fillkey", "me": "VIDEO", "feed": "dsks", "ftb": false}));
-        let shows = Shown::Me { me: "VIDEO".into(), feed: Feed::Dsks, ftb: false };
+        let shows = Shown::Me { me: "VIDEO".into(), feed: Feed::Dsks, ftb: FadesWithFtb(false) };
         assert_eq!(r, Route { sink: Sink::DeckLink("1:1080p50:fillkey".into()), name: None, shows, trim: Brightness::FULL, section: None, surface: None, open: Open(true) });
         assert_eq!(json_of(&r), json!({"decklink": "1:1080p50:fillkey", "me": "VIDEO", "feed": "dsks", "ftb": false}));
         let w = serde_json::from_value::<RouteJson>(json!({"window": {"id": 1}, "feed": "clean"})).unwrap().route(Some(&"LED".into())).unwrap();
-        assert_eq!((&w.sink, &w.shows), (&Sink::Window(OutputWindow::new(WindowId(1))), &Shown::Me { me: "LED".into(), feed: Feed::Clean, ftb: true }));
+        assert_eq!((&w.sink, &w.shows), (&Sink::Window(OutputWindow::new(WindowId(1))), &Shown::Me { me: "LED".into(), feed: Feed::Clean, ftb: FadesWithFtb(true) }));
         assert_eq!(Feed::parse("dsk2"), Ok(Feed::Dsk(DskId(1))));
         assert_eq!(Feed::Dsk(DskId(1)).name(), "dsk2");
         assert!(Feed::parse("dsk3").is_ok());

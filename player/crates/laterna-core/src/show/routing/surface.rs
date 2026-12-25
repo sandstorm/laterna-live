@@ -117,6 +117,8 @@ pub fn on_new_names(surfaces: &[Surface], renamed: &[(MeName, MeName)]) -> Vec<S
 
 #[cfg(test)]
 mod tests {
+    use crate::show::routing::route::SyphonName;
+    use crate::show::settings::FadesWithFtb;
     use super::*;
     use crate::show::routing::route::Sink;
     use crate::show::routing::section::Section;
@@ -127,7 +129,7 @@ mod tests {
     }
 
     fn on(surface: Option<u32>, me: &str) -> Route {
-        Route { surface: surface.map(SurfaceId), section: Some(Section::whole((640, 360))), ..Route::program(Sink::Syphon(format!("{surface:?}")), &me.into()) }
+        Route { surface: surface.map(SurfaceId), section: Some(Section::whole((640, 360))), ..Route::program(Sink::Syphon(SyphonName(format!("{surface:?}"))), &me.into()) }
     }
 
     #[test]
@@ -143,7 +145,7 @@ mod tests {
     #[test]
     fn routes_follow_their_surface() {
         let routes = normalized(vec![on(Some(1), "STAGE"), on(None, "LED"), Route { surface: Some(SurfaceId(1)), ..Route::floating_multiview(crate::show::routing::output_window::WindowId(3)) }], &[wall()]);
-        assert_eq!(routes[0].shows, Shown::Me { me: "LED".into(), feed: Feed::Clean, ftb: true });
+        assert_eq!(routes[0].shows, Shown::Me { me: "LED".into(), feed: Feed::Clean, ftb: FadesWithFtb(true) });
         assert!(routes[0].section.is_some());
         assert_eq!((routes[1].section, routes[1].surface), (None, None));
         assert_eq!(routes[2].surface, None, "the multiview has no surface");
@@ -161,7 +163,7 @@ mod tests {
     /// Sections from before surfaces: one surface per ME and feed, called after the ME.
     #[test]
     fn sections_without_a_surface_get_one() {
-        let clean = |route: Route| Route { shows: Shown::Me { me: "LED".into(), feed: Feed::Clean, ftb: true }, ..route };
+        let clean = |route: Route| Route { shows: Shown::Me { me: "LED".into(), feed: Feed::Clean, ftb: FadesWithFtb(true) }, ..route };
         let routes = vec![on(None, "LED"), on(None, "STAGE"), on(None, "LED"), clean(on(None, "LED")), Route { section: None, ..on(None, "LED") }];
         let (routes, surfaces) = migrated(routes, vec![wall()]);
         let names: Vec<(u32, &str)> = surfaces.iter().map(|surface| (surface.id.0, surface.name.0.as_str())).collect();

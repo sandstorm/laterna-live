@@ -43,10 +43,10 @@ pub fn open(routes: &[laterna_core::show::routing::route::Route], settings: Outp
             Sink::Syphon(name) => {
                 #[cfg(all(target_os = "macos", feature = "syphon"))]
                 {
-                    out[i] = Some(Box::new(laterna_io_syphon::SyphonServer::new(name)?));
+                    out[i] = Some(Box::new(laterna_io_syphon::SyphonServer::new(&name.0)?));
                 }
                 #[cfg(not(all(target_os = "macos", feature = "syphon")))]
-                return Err(OutputError::GiveUp(format!("syphon {}: Syphon needs macOS and the \"syphon\" feature", name)));
+                return Err(OutputError::GiveUp(format!("syphon {}: Syphon needs macOS and the \"syphon\" feature", name.0)));
             }
             Sink::Window(_) => return Err(OutputError::GiveUp("a window is not opened as an output".into())),
         }

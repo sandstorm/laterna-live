@@ -124,6 +124,7 @@ pub mod tests {
     use laterna_core::show::routing::section::Section;
     use laterna_core::show::routing::surface::SurfaceId;
     use laterna_core::show::settings::FullScreen;
+    use laterna_core::show::settings::FadesWithFtb;
     use laterna_core::testing::MemoryConfig;
     use laterna_show_mixing::Brightness;
 
@@ -179,8 +180,8 @@ pub mod tests {
         let plain = Route { section: Some(Section::whole((64, 18))), ..full_screen(2, 1) };
         let asked = |surfaces| NewRouting { routes: vec![on.clone(), plain.clone()], surfaces, ..Default::default() };
         let clean = resolved(asked(Some(vec![surface(Feed::Clean)])), &[]);
-        assert_eq!((&clean.routes[0].shows, clean.routes[1].section), (&Shown::Me { me: "A".into(), feed: Feed::Clean, ftb: true }, None));
-        assert_eq!(resolved(asked(None), &[surface(Feed::Dsks)]).routes[0].shows, Shown::Me { me: "A".into(), feed: Feed::Dsks, ftb: true });
+        assert_eq!((&clean.routes[0].shows, clean.routes[1].section), (&Shown::Me { me: "A".into(), feed: Feed::Clean, ftb: FadesWithFtb(true) }, None));
+        assert_eq!(resolved(asked(None), &[surface(Feed::Dsks)]).routes[0].shows, Shown::Me { me: "A".into(), feed: Feed::Dsks, ftb: FadesWithFtb(true) });
         let check = |request: NewRouting| check(&request, &["A".into()], &[], FrameRate::per_second(50), 2);
         assert!(check(resolved(asked(None), &[])).unwrap_err().contains("no surface 1"));
         assert_eq!(check(clean), Ok(None), "another feed for a surface is live");

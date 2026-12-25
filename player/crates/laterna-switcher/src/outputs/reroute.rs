@@ -91,7 +91,7 @@ impl Outputs {
     /// An output that was opened goes on air.
     pub(super) fn add(&mut self, route: Route, output: Box<dyn Output>) {
         let shows = match &route.shows {
-            Shown::Me { me, feed, ftb } => format!("{} {}{}", me, feed.name(), if *ftb { "" } else { " (no FTB)" }),
+            Shown::Me { me, feed, ftb } => format!("{} {}{}", me, feed.name(), if ftb.0 { "" } else { " (no FTB)" }),
             Shown::Multiview => "the multiview".to_string(),
         };
         log::info!("{}: output: {} ← {}", self.name(), describe(&route), shows);

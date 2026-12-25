@@ -100,7 +100,7 @@ mod tests {
     use crate::show::routing::output_window::{OutputWindow, WindowId};
     use crate::show::routing::route::{Feed, OutputName, Shown};
     use crate::show::routing::section::Section;
-    use crate::show::settings::{FullScreen, KeepAfloat, Open};
+    use crate::show::settings::{FadesWithFtb, FullScreen, KeepAfloat, Open};
 
     fn window(id: u32, display: usize, full_screen: bool) -> Route {
         let window = OutputWindow { display: Some(DisplayId(display)), full_screen: FullScreen(full_screen), ..OutputWindow::new(WindowId(id)) };
@@ -166,7 +166,7 @@ mod tests {
     fn what_changes_while_the_show_runs() {
         let now = [card("0:1080p50:fill"), window(1, 1, true)];
         assert_eq!(first(&now, &[now[1].clone(), now[0].clone()]), None, "the same");
-        let shows = Shown::Me { me: "LED".into(), feed: Feed::Clean, ftb: false };
+        let shows = Shown::Me { me: "LED".into(), feed: Feed::Clean, ftb: FadesWithFtb(false) };
         let card = Route { shows, trim: Brightness::new(0.5), section: Some(Section::whole((640, 360))), ..now[0].clone().with_name(OutputName::new("Beamer")) };
         assert_eq!(first(&now, &[card, now[1].clone()]), None, "name, brightness, feed, FTB, section");
         assert_eq!(first(&now, &now[..1]), None, "a window closed");
