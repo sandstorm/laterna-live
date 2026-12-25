@@ -10,11 +10,11 @@ use serde_json::Value;
 use crate::ports::Store;
 use crate::show::catalog::Scene;
 use crate::show::settings::AutoRestart;
-use crate::show::brightness::Brightness;
+use laterna_show_mixing::{Brightness, MeOnAir, OnAir};
 use crate::show::published::{Published, Reader};
 use laterna_show_types::ids::{BankId, MeName, SceneId};
 use laterna_show_types::controls::{Animations, PRESETS, Values};
-use crate::show::state::{Arrangement, BeatSettings, MeOnAir, OnAir, PerFrame, SceneControls, SceneLook, ShowState, SongFolders};
+use crate::show::state::{Arrangement, BeatSettings, PerFrame, SceneControls, SceneLook, ShowState, SongFolders};
 use laterna_show_music::{Playlist, SoundOutputs};
 
 /// Only the command loop changes it; any thread may read what it published.

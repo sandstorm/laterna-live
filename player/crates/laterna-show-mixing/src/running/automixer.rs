@@ -1,11 +1,11 @@
 //! Automix: an ME that runs itself, on the beat. It cues another background and takes it on the beat once its gap
-//! (`laterna_core::show::automix::Gap`) is over, with a CUT or an AUTO that starts there (`Take`); and at once when
+//! (`Gap`) is over, with a CUT or an AUTO that starts there (`Take`); and at once when
 //! the bass comes back after a break. Without a tempo it counts as if at 120 BPM. `Automixer` is only when to do
-//! what; the ME picks the background and does it (me_automix.rs).
-
-use laterna_core::show::automix::{Automix, Take};
+//! what; the ME picks the background and does it (laterna-switcher's `me_automix`).
 
 use laterna_show_types::chance::chance;
+
+use crate::settings::{Automix, Take};
 
 /// What the mixer sees now.
 #[derive(Clone, Copy)]
@@ -163,7 +163,7 @@ impl Automixer {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use laterna_core::show::automix::Gap;
+    use crate::settings::Gap;
 
     fn automix(gap: &str, take: Take) -> Automix {
         Automix { gap: gap.parse().unwrap(), take }

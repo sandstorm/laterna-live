@@ -27,7 +27,7 @@ impl Me {
         let shared = |source: &&Arc<SourceThread>| !source.own() && source.healthy() && !self.show.per_frame.is_key(&source.name);
         let on_program = |source: &&Arc<SourceThread>| program.pgm.as_ref().is_some_and(|pgm| Arc::ptr_eq(pgm, source));
         if let Some(pvw) = program.pvw.as_ref().filter(|pvw| palette.is_some() && shared(pvw) && !on_program(pvw)) {
-            if program.transition.auto.is_none() && !program.cueing() {
+            if !program.transition.running() && !program.cueing() {
                 if let Some(index) = self.index_of(&pvw.name) {
                     self.load(index, Dest::Pvw { reloaded: false }, false);
                 }

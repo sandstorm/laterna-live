@@ -8,7 +8,7 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use laterna_show_types::time::ShowSeconds;
-use laterna_core::api::command::MeCommand;
+use laterna_show_mixing::MeCommand;
 use laterna_show_types::ids::{MeId, SceneId};
 use laterna_core::api::handle::{self, SwitcherHandle};
 use laterna_core::show::catalog::Catalog;

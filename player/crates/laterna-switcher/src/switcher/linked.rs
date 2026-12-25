@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use laterna_core::api::command::MeCommand;
+use laterna_show_mixing::MeCommand;
 use laterna_show_types::ids::{MeId, MeName, SceneId};
 use laterna_core::api::me_view::MeView;
 use laterna_show_timeline::Timeline;
@@ -67,7 +67,7 @@ impl Desk {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use laterna_core::api::me_view::{OnPreview, OnProgram};
+    use laterna_show_mixing::{OnPreview, OnProgram};
     use laterna_show_timeline::TimelineEdit;
     use serde_json::json;
     use std::time::Duration;

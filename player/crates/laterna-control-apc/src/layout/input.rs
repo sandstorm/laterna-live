@@ -2,11 +2,10 @@
 
 use std::time::Instant;
 
-use laterna_core::api::command::{BeatCommand, Command, MeCommand, ShowCommand, SceneCommand};
+use laterna_core::api::command::{BeatCommand, Command, ShowCommand, SceneCommand};
+use laterna_show_mixing::{BarPosition, Brightness, MeCommand};
 use laterna_show_types::ids::{BankId, DskId, MeId, PresetSlot, SceneId};
 use laterna_core::api::snapshot::{ParamValue, Snapshot};
-use laterna_core::show::brightness::Brightness;
-use laterna_core::show::transition_bar::BarPosition;
 use laterna_core::show::state::Row;
 
 use super::grid::{Half, AUTO, CUT, DSK_AUTO, DSK_ROWS, MES, PRESET_COLS, ROW_BANK, ROW_DSK, ROW_PGM, ROW_PRESETS, ROW_PVW, ROW_SEL, TAP, preset_pad, preset_slot};

@@ -51,7 +51,7 @@ assert!(serde_json::from_value::<Animation>(json!({"mode": "beat", "curve": "wob
  show/   ShowConfig (show.json, checked)   Catalog ── Scene, Group     route::Route (sink, what it shows)
          ShowState (state.json) ── State (owns it while the show runs: change(), PerFrame for the MEs)
          banks, Costs; restart::Drastic (which new routing starts the show again)
-         (in ShowState too: laterna-show-music's SoundOutputs and Playlist)
+         (in ShowState too: laterna-show-music's SoundOutputs and Playlist, laterna-show-mixing's MeOnAir)
                                   │
  api/    SwitcherHandle::send(Command) ───┼──► CommandInbox::commands()      (whatever plays the show)
          SwitcherHandle::snapshot()  ◄────┴─── CommandInbox::publish(Snapshot { mes: [MeSnapshot { view: MeView }], state, answers, .. })
@@ -117,9 +117,10 @@ s.answers.retry.as_ref().filter(|a| a.id == ask); // Some(Answered { id, answer:
 
 ```rust
 use laterna_show_types::ids::{MeId, SceneId};
-use laterna_core::api::command::{Command, Inbound, MeCommand};
+use laterna_core::api::command::{Command, Inbound};
+use laterna_show_mixing::{MeCommand, OnProgram};
 use laterna_core::api::handle;
-use laterna_core::api::me_view::{MeView, OnProgram};
+use laterna_core::api::me_view::MeView;
 use laterna_core::api::snapshot::{MeSnapshot, Snapshot};
 use laterna_core::show::state::ShowState;
 use std::sync::Arc;

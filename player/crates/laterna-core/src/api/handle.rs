@@ -64,7 +64,8 @@ impl CommandInbox {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::api::command::{Command, MeCommand};
+    use crate::api::command::Command;
+    use laterna_show_mixing::MeCommand;
     use laterna_show_types::ids::MeId;
 
     #[test]

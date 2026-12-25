@@ -5,13 +5,12 @@ use std::time::Duration;
 
 use laterna_algo_frametime::{Cost, FrameRate};
 use laterna_show_types::ids::{BankId, MeName, SceneId};
-use laterna_core::api::me_view::{DisplayFit, FadeToBlack, MeView, RetryIn};
+use laterna_core::api::me_view::{DisplayFit, MeView, RetryIn};
+use laterna_show_mixing::{Automix, BarPosition, Brightness, FadeToBlack, TransitionRate};
 use laterna_core::api::snapshot::{MeSnapshot, Snapshot};
-use laterna_core::show::automix::Automix;
-use laterna_core::show::brightness::Brightness;
 use laterna_show_types::palette::KeepsColors;
 use laterna_core::show::route::{first_window, Route};
-use laterna_core::show::settings::{FullScreen, TransitionRate};
+use laterna_core::show::settings::FullScreen;
 use serde::Serialize;
 use ts_rs::TS;
 
@@ -28,7 +27,7 @@ pub struct Me {
     /// an AUTO running or the transition bar moved: how far (0..1); null: none
     pub transition_position: Option<f64>,
     /// where the transition bar rests (0 or 1): the next transition moves it to the other end
-    pub bar_rest: laterna_core::show::transition_bar::BarPosition,
+    pub bar_rest: BarPosition,
     /// how long an AUTO takes
     pub transition_rate: TransitionRate,
     pub fade_to_black: FadeToBlack,

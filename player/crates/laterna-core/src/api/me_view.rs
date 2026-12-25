@@ -6,13 +6,9 @@ use std::time::{Duration, Instant};
 use laterna_algo_frametime::{Cost, Drops, FrameRate, Load, Stage, TimeWindowStats};
 use serde::{Serialize, Serializer};
 
-use crate::api::command::DskCommand;
+use laterna_show_mixing::{Automix, BarPosition, Brightness, DskView, FadeToBlack, OnAir, OnPreview, OnProgram, TransitionRate};
 use laterna_show_types::ids::{DskId, SceneId};
-use crate::show::automix::Automix;
-use crate::show::brightness::Brightness;
 use crate::show::route::Route;
-use crate::show::settings::TransitionRate;
-use crate::show::state::OnAir;
 
 #[derive(Clone, Default, Debug)]
 pub struct MeView {
@@ -21,7 +17,7 @@ pub struct MeView {
     /// an AUTO running, or the transition bar moved: how far, 0..1
     pub transition_position: Option<f64>,
     /// where the transition bar rests: the next transition moves it to the other end
-    pub bar_rest: crate::show::transition_bar::BarPosition,
+    pub bar_rest: BarPosition,
     /// how long an AUTO takes
     pub transition_rate: TransitionRate,
     pub fade_to_black: FadeToBlack,
@@ -90,34 +86,6 @@ impl MeView {
     }
 }
 
-/// The scene on program.
-#[derive(Clone, PartialEq, Debug)]
-pub struct OnProgram {
-    pub scene: SceneId,
-    /// how long its frame took to render
-    pub render_time: Duration,
-}
-
-/// The scene on preview.
-#[derive(Clone, PartialEq, Debug)]
-pub struct OnPreview {
-    pub scene: SceneId,
-    pub render_time: Duration,
-    /// it waits at its first frame until taken (restart on take)
-    pub held: bool,
-}
-
-/// The ME's fade to black.
-#[derive(Clone, Copy, Default, PartialEq, Debug, Serialize)]
-#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
-pub struct FadeToBlack {
-    /// how black now, 0..1
-    pub level: f64,
-    /// going (or gone) to black
-    pub on: bool,
-    pub rate: TransitionRate,
-}
-
 /// The output window's display, whose refresh rate does not fit the ME's frame rate.
 #[derive(Clone, Copy, PartialEq, Debug, Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -151,43 +119,6 @@ pub enum RetryIn {
 /// A duration as JSON: whole seconds, rounded up.
 fn whole_seconds<S: Serializer>(duration: &Duration, s: S) -> Result<S::Ok, S::Error> {
     s.serialize_u64(duration.as_secs_f64().ceil() as u64)
-}
-
-/// What a DSK (downstream key) does.
-#[derive(Clone, Default, Debug)]
-pub struct DskView {
-    /// its scene
-    pub source: Option<SceneId>,
-    /// on air (or fading on)
-    pub on_air: bool,
-    /// 0..1 now
-    pub level: f64,
-    /// armed: goes on or off air with the next take
-    pub tie: bool,
-    pub rate: TransitionRate,
-}
-
-impl DskView {
-    /// Its button for `scene` pressed: armed with it, or disarmed when it is armed with it already.
-    pub fn arm(&self, scene: SceneId) -> DskCommand {
-        let armed = !(self.tie && self.source.as_ref() == Some(&scene));
-        DskCommand::Arm { scene, armed }
-    }
-
-    /// CUT pressed: off air when it is on, else on.
-    pub fn cut(&self) -> DskCommand {
-        DskCommand::Cut { on_air: !self.on_air }
-    }
-
-    /// AUTO pressed: fades off when it is on, else on.
-    pub fn auto(&self) -> DskCommand {
-        DskCommand::Auto { on_air: !self.on_air }
-    }
-
-    /// It shows (on air, or fading).
-    pub fn shows(&self) -> bool {
-        self.on_air || self.level > 0.0
-    }
 }
 
 #[cfg(test)]

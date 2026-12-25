@@ -18,7 +18,7 @@ members = [
     "crates/laterna-algo-audio-beat", "crates/laterna-algo-audio-levels", "crates/laterna-algo-audio-spectrum", "crates/laterna-algo-camera", "crates/laterna-algo-frametime", "crates/laterna-algo-keyframes",
     "crates/laterna-base-gl", "crates/laterna-base-media",
     "crates/laterna-source", "crates/laterna-source-cables", "crates/laterna-source-isf", "crates/laterna-source-shadertoy",
-    "crates/laterna-show-types", "crates/laterna-show-timeline", "crates/laterna-show-music",
+    "crates/laterna-show-types", "crates/laterna-show-timeline", "crates/laterna-show-music", "crates/laterna-show-mixing",
     "crates/laterna-core", "crates/laterna-switcher",
     "crates/laterna-store-folder",
     "crates/laterna-io-decklink", "crates/laterna-io-syphon",
@@ -31,7 +31,7 @@ default-members = [
     "crates/laterna-algo-audio-beat", "crates/laterna-algo-audio-levels", "crates/laterna-algo-audio-spectrum", "crates/laterna-algo-camera", "crates/laterna-algo-frametime", "crates/laterna-algo-keyframes",
     "crates/laterna-base-gl", "crates/laterna-base-media",
     "crates/laterna-source", "crates/laterna-source-cables", "crates/laterna-source-isf", "crates/laterna-source-shadertoy",
-    "crates/laterna-show-types", "crates/laterna-show-timeline", "crates/laterna-show-music",
+    "crates/laterna-show-types", "crates/laterna-show-timeline", "crates/laterna-show-music", "crates/laterna-show-mixing",
     "crates/laterna-core", "crates/laterna-switcher",
     "crates/laterna-store-folder",
     "crates/laterna-io-decklink", "crates/laterna-io-syphon",
@@ -65,6 +65,7 @@ laterna-source-isf = { path = "crates/laterna-source-isf" }
 laterna-source-shadertoy = { path = "crates/laterna-source-shadertoy" }
 laterna-core = { path = "crates/laterna-core" }
 laterna-show-types = { path = "crates/laterna-show-types" } # the ids, a control's values, the show clock's seconds
+laterna-show-mixing = { path = "crates/laterna-show-mixing" } # the rate and automix on the command line, the keys' commands
 laterna-switcher = { path = "crates/laterna-switcher" }
 laterna-store-folder = { path = "crates/laterna-store-folder" }
 laterna-control-web = { path = "crates/laterna-control-web" }

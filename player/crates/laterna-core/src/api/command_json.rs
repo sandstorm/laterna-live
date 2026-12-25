@@ -19,7 +19,8 @@ use serde::ser::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::{json, Map, Value};
 
-use crate::api::command::{BeatCommand, Command, MeCommand, OutputCommand, ShowCommand};
+use crate::api::command::{BeatCommand, Command, OutputCommand, ShowCommand};
+use laterna_show_mixing::MeCommand;
 use laterna_show_music::MusicCommand;
 
 impl Serialize for Command {
@@ -97,9 +98,11 @@ fn family<T: DeserializeOwned>(v: &Value) -> Option<Result<T, serde_json::Error>
 }
 
 #[cfg(feature = "ts")]
+use laterna_show_mixing::DskCommand;
+#[cfg(feature = "ts")]
 use laterna_show_timeline::TimelineCommand;
 #[cfg(feature = "ts")]
-use crate::api::command::{DskCommand, SceneCommand};
+use crate::api::command::SceneCommand;
 #[cfg(feature = "ts")]
 use laterna_show_types::ids::{DskId, MeId, SceneId};
 

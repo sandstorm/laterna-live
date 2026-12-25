@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 
 use laterna_show_types::ids::{ControlName, SceneId};
 use laterna_core::api::command::FaderView;
-use laterna_core::show::brightness::Brightness;
+use laterna_show_mixing::Brightness;
 
 use crate::device::FADERS;
 use crate::layout::Half;

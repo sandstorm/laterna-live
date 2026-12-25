@@ -5,12 +5,12 @@ use std::sync::Arc;
 use laterna_base_gl::ShareGroup;
 use laterna_show_timeline::TimelineStore;
 use laterna_core::ports::{ConfigStore, OutputFactory, SourceLoader, Store, Windows};
-use laterna_core::show::automix::Automix;
+use laterna_show_mixing::{Automix, TransitionRate};
 use laterna_show_types::ids::MeName;
 use laterna_core::show::config::{MeSpec, Reference};
 use laterna_core::show::route::Route;
 use laterna_core::show::surface::Surface;
-use laterna_core::show::settings::{AutoRestart, EditorReload, Startup, TransitionRate, WindowMode};
+use laterna_core::show::settings::{AutoRestart, EditorReload, Startup, WindowMode};
 
 use crate::clock::FrameRate;
 use crate::frames::Frames;

@@ -2,13 +2,12 @@
 //! (downstream keys), automix, its outputs (`crate::outputs`). Every tick of the show clock (`pacing`) it takes the newest frame of each source it
 //! shows, mixes and keys them, composes each output's feed and presents it (`frame_loop`), then copies the program
 //! and the preview into the multiview's ring of tiles (`multiview_tiles`) and publishes its `MeView` (`view`). What fails
-//! takes only itself down: an output, a crash in a frame (`health`).
+//! takes only itself down: an output, a crash in a frame (`health`). How a transition, a DSK and automix go on
+//! in time is laterna-show-mixing's.
 
 mod act;
-mod automix;
 mod compose;
 mod drop_cause;
-mod dsk_state;
 mod dsks;
 mod feeds;
 mod frame_loop;
@@ -26,7 +25,6 @@ mod restart_copy;
 #[cfg(test)]
 pub(crate) mod tests;
 mod timeline_keys;
-mod transition;
 mod view;
 mod warnings;
 

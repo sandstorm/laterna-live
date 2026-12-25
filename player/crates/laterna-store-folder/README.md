@@ -54,7 +54,7 @@ An adapter: it implements laterna-core's `Store` and `ConfigStore` ports and dep
 
 ```rust
 use laterna_core::ports::{ConfigStore, Store};
-use laterna_core::show::brightness::Brightness;
+use laterna_show_mixing::Brightness;
 use laterna_store_folder::{scan, FolderStore, ShowJson};
 
 let root = std::path::PathBuf::from("my-show");

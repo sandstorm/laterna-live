@@ -1,12 +1,11 @@
 use std::sync::Arc;
 use std::time::Instant;
 
-use laterna_core::api::command::{BeatCommand, Command, DskCommand, MeCommand, ShowCommand, SceneCommand};
+use laterna_core::api::command::{BeatCommand, Command, ShowCommand, SceneCommand};
+use laterna_show_mixing::{BarPosition, Brightness, DskCommand, DskView, MeCommand, OnPreview, OnProgram};
 use laterna_show_types::ids::{BankId, DskId, MeId, PresetSlot, SceneId};
-use laterna_core::api::me_view::{DskView, MeView, OnProgram};
+use laterna_core::api::me_view::MeView;
 use laterna_core::api::snapshot::{MeSnapshot, Param, ParamKind, ParamValue, SceneInfo, Snapshot};
-use laterna_core::show::brightness::Brightness;
-use laterna_core::show::transition_bar::BarPosition;
 use laterna_core::show::catalog::Scene;
 use laterna_core::show::state::{Role, SceneLook, ShowState};
 use serde_json::json;
@@ -241,7 +240,7 @@ fn leds_of_the_banks() {
     let bank_pads = |program: Option<&str>, preview: Option<&str>| {
         let mut s = show(ShowState::default().with_arrangement(arrangement.clone()));
         let program = program.map(|id| OnProgram { scene: id.into(), render_time: Default::default() });
-        let preview = preview.map(|id| laterna_core::api::me_view::OnPreview { scene: id.into(), render_time: Default::default(), held: false });
+        let preview = preview.map(|id| OnPreview { scene: id.into(), render_time: Default::default(), held: false });
         s.mes[0].view = Arc::new(MeView { program, preview, ..(*s.mes[0].view).clone() });
         let leds = ApcMemory::default().leds(&s, Instant::now());
         let pad = |col| leds.iter().find_map(|led| match led {

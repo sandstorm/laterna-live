@@ -3,28 +3,27 @@
 //! `InternalCommand`. A scene is always named by its id (`SceneId`), never by its place in the catalog, which a
 //! rescan changes. What only a window shell does (quit, capture the multiview, a keyboard cursor) is not a command.
 //!
-//! One file per target: `me` (an ME and its DSKs), `scene`, `output`, `timeline`, `music`, `show`, `beat`; `controller`: what a
-//! hardware one shows of itself. All of them are named from here: `command::MeCommand`.
+//! One file per target: `scene`, `output`, `show`, `beat`; `controller`: what a hardware one shows of itself. An ME's
+//! (`MeCommand`), a timeline's and the music player's come from the crates of these concepts.
 
 mod beat;
 mod controller;
-mod me;
 mod output;
 mod scene;
 mod show;
 
-use laterna_show_music::MusicCommand;
 use std::path::PathBuf;
 
 use laterna_source::ParamValue;
 
+use laterna_show_mixing::MeCommand;
+use laterna_show_music::MusicCommand;
 use laterna_show_timeline::TimelineCommand;
 use laterna_show_types::ids::{ControlName, MeId, SceneId};
 use crate::show::output_window::WindowId;
 
 pub use beat::{BeatCommand, TempoScale};
 pub use controller::{ControllerView, FaderView};
-pub use me::{DskCommand, MeCommand};
 pub use output::{CHANGED_ELSEWHERE, DELAY_TEST_FLASHES, IdentifyRequest, OutputCommand, RouteAnswer, RouteRequest, RoutingRevision, WizardRequest};
 pub use scene::SceneCommand;
 pub use show::{EDITED_FOR, EditedView, ShowCommand};

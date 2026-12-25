@@ -27,8 +27,7 @@ mod tests {
     use laterna_store_folder::FolderStore;
     use laterna_switcher::source::ShaderWatch;
     const RENDER: Env = Env::render(Env::PROTOCOL_SEED);
-    use laterna_core::show::brightness::Brightness;
-    use laterna_core::show::state::MeOnAir;
+    use laterna_show_mixing::{Brightness, MeOnAir};
     use std::time::SystemTime;
     use crate::wiring::source_kinds::source_file;
 

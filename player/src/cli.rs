@@ -4,9 +4,9 @@ use std::path::PathBuf;
 
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use laterna_core::show::config::Reference;
-use laterna_core::show::settings::{EditorReload, TransitionRate};
+use laterna_core::show::settings::EditorReload;
+use laterna_show_mixing::{Gap, Take, TransitionRate};
 use laterna_core::FrameRate;
-use laterna_core::show::automix::{Gap, Take};
 
 #[derive(Parser)]
 #[command(name = "laterna", version, args_conflicts_with_subcommands = true)]

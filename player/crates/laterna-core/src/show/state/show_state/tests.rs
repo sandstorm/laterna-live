@@ -1,11 +1,11 @@
 use super::*;
 use laterna_show_types::ids::PresetSlot;
-use crate::show::brightness::Brightness;
+use laterna_show_mixing::{Brightness, OnAir};
 use crate::show::config::Group;
 use crate::show::catalog::Scene;
 use crate::show::settings::{AutoRestart, AutomixPicks};
 use laterna_show_types::controls::{Animations, Values};
-use crate::show::state::{FrameRateCap, OnAir, Row};
+use crate::show::state::{FrameRateCap, Row};
 use laterna_source::ParamValue;
 use serde_json::json;
 

@@ -2,7 +2,7 @@
 
 use std::time::Instant;
 
-use laterna_core::show::settings::TransitionRate;
+use crate::settings::TransitionRate;
 
 /// A DSK's state.
 #[derive(Clone, Debug, PartialEq)]
@@ -54,7 +54,6 @@ impl DskState {
     }
 
     /// It goes off with the scene's own out animation, which is still running.
-    #[cfg(test)]
     pub fn playing_out(&self) -> bool {
         self.out.is_some()
     }

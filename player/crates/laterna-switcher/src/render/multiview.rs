@@ -333,7 +333,8 @@ fn wrap_texture(g: &gl::Gl, tex: GLuint) -> Result<GLuint, String> {
 
 #[cfg(test)]
 mod tests {
-    use laterna_core::api::me_view::{MeView, OnPreview};
+    use laterna_core::api::me_view::MeView;
+    use laterna_show_mixing::OnPreview;
     use laterna_core::api::snapshot::MeSnapshot;
 
     use super::*;

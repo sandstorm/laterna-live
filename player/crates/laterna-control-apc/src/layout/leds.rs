@@ -6,7 +6,8 @@
 use std::time::Instant;
 
 use laterna_show_types::ids::{DskId, SceneId};
-use laterna_core::api::me_view::{DskView, MeView};
+use laterna_core::api::me_view::MeView;
+use laterna_show_mixing::DskView;
 use laterna_core::api::snapshot::Snapshot;
 use laterna_core::show::catalog::Scene;
 use laterna_show_types::controls::PRESETS;

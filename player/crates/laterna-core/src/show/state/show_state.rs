@@ -10,7 +10,7 @@ use super::arrangement::Arrangement;
 use super::beat::BeatSettings;
 use super::lenient;
 use laterna_show_music::{Playlist, SoundOutputs};
-use super::on_air::{MeOnAir, OnAir};
+use laterna_show_mixing::{MeOnAir, OnAir};
 use super::scene_controls::SceneControls;
 use super::scene_look::{Role, SceneLook};
 use super::song_folders::SongFolders;

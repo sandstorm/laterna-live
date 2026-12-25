@@ -8,10 +8,9 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use laterna_show_types::ids::SceneId;
-use laterna_core::api::command::DskCommand;
+use laterna_show_mixing::{DskCommand, DskState};
 
 use crate::source::SourceThread;
-use super::dsk_state::DskState;
 use super::me::{runs, Me};
 use super::program::Dest;
 use super::restart_copy::{RestartCopy, Taken};

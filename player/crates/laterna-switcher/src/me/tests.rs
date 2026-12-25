@@ -5,11 +5,10 @@ use std::time::{Duration, Instant};
 
 use laterna_base_gl::{self as gl, OffscreenGlContext};
 use laterna_show_timeline::TrackTarget;
-use laterna_core::api::command::{DskCommand, MeCommand};
+use laterna_show_mixing::{DskCommand, MeCommand, MeOnAir, OnAir};
 use laterna_show_types::ids::{DskId, SceneId};
 use laterna_core::ports::OutputFactory;
 use laterna_core::show::config::{MeConfig, MeSpec};
-use laterna_core::show::state::{MeOnAir, OnAir};
 use laterna_core::testing::{capture_log, log_lines};
 
 use crate::clock::Clock;
@@ -94,7 +93,7 @@ fn mes_share_a_source() {
     let gl = OffscreenGlContext::new(16, 16).unwrap();
     capture_log();
     let config = MeConfig { width: Some(32), height: Some(18), dsks: Some(3), ..Default::default() };
-    let settings = |reader: usize| MeSettings { transition_rate: laterna_core::show::settings::TransitionRate::from_secs(0.1), automix: None, frame_rate: crate::clock::FrameRate::per_second(30), vsync: false, show: show.for_me(&"A".into()), clock: clock.clone(), clock_role: if reader == 0 { crate::clock::ClockRole::Leader } else { crate::clock::ClockRole::Follower }, reader, presented_windows: Default::default() };
+    let settings = |reader: usize| MeSettings { transition_rate: laterna_show_mixing::TransitionRate::from_secs(0.1), automix: None, frame_rate: crate::clock::FrameRate::per_second(30), vsync: false, show: show.for_me(&"A".into()), clock: clock.clone(), clock_role: if reader == 0 { crate::clock::ClockRole::Leader } else { crate::clock::ClockRole::Follower }, reader, presented_windows: Default::default() };
     let spec = |name: &str| MeSpec { name: name.into(), config: config.clone(), routes: vec![] };
     let a = start(spec("A"), gl.share_group(), settings(0), recording()).unwrap();
     let b = start(spec("B"), gl.share_group(), settings(1), recording()).unwrap();
@@ -173,7 +172,7 @@ fn mes_share_a_source() {
 /// moving it back is the next transition.
 #[test]
 fn the_transition_bar() {
-    use laterna_core::show::transition_bar::BarPosition;
+    use laterna_show_mixing::BarPosition;
     let _gl = gl::TEST_LOCK.lock();
     let show = test_show();
     let scenes: Vec<SceneId> = show.catalog.scenes().iter().filter(|e| !e.name.contains("-lt-")).take(2).map(|e| e.id.clone()).collect();

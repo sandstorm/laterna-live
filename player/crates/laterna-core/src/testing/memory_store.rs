@@ -41,7 +41,7 @@ impl Store for MemoryStore {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::show::brightness::Brightness;
+    use laterna_show_mixing::Brightness;
 
     #[test]
     fn gives_back_what_was_saved() {

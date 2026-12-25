@@ -4,9 +4,8 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use laterna_show_types::ids::{ControlName, SceneId};
-use laterna_core::api::command::MeCommand;
-use laterna_core::show::settings::{EditorReload, TransitionRate};
-use laterna_core::show::transition_bar::BarPosition;
+use laterna_show_mixing::{BarPosition, MeCommand, TransitionRate};
+use laterna_core::show::settings::EditorReload;
 
 use crate::source::SourceThread;
 use super::me::Me;
@@ -71,7 +70,7 @@ impl Me {
                 self.load(index, Dest::Dsk(k), false);
             }
         }
-        let auto = self.program.transition.auto.is_some();
+        let auto = self.program.transition.running();
         let on_pvw = shows(&self.program.pvw);
         let on_pgm = shows(&self.program.pgm);
         if on_pgm && (!pgm_too || auto) {
@@ -131,7 +130,7 @@ impl Me {
 
     /// CUT: preview and tied keys on air at once; a running AUTO ends at once (its tied keys too).
     fn cut(&mut self) {
-        if self.program.transition.auto.is_some() {
+        if self.program.transition.running() {
             log::info!("{}: CUT", self.name);
             for key in self.dsks.iter_mut().filter(|key| key.state.tie()) {
                 key.state.finish_fade();
@@ -173,7 +172,7 @@ impl Me {
     /// AUTO: preview and tied keys dissolve on air over the rate's seconds (none: a CUT). `rate`: this once, instead of
     /// the ME's own.
     pub(super) fn auto(&mut self, rate: Option<TransitionRate>) {
-        if self.program.transition.auto.is_some() || (self.program.pvw.is_none() && !self.tied()) {
+        if self.program.transition.running() || (self.program.pvw.is_none() && !self.tied()) {
             return;
         }
         let taken_at = rate.unwrap_or(self.program.transition.rate());

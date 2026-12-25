@@ -42,7 +42,7 @@ impl Me {
 
     /// Loads that finished: to their place (a PVW one waits while AUTO takes the preview on air).
     pub(super) fn land(&mut self) {
-        let auto = self.program.transition.auto.is_some();
+        let auto = self.program.transition.running();
         let mut k = 0;
         while k < self.program.loading.len() {
             let (source, dest) = &self.program.loading[k];
@@ -111,7 +111,7 @@ impl Me {
         if index >= self.show.scenes.len() {
             return;
         }
-        if self.program.transition.auto.is_some() {
+        if self.program.transition.running() {
             return log::info!("{}: AUTO in progress: cue after the transition", self.name);
         }
         let name = self.show.scenes[index].id.clone();
@@ -134,7 +134,7 @@ impl Me {
     /// then it is a CUT.
     pub(super) fn program(&mut self, index: usize) {
         let name = self.show.scenes[index].id.clone();
-        if self.program.transition.auto.is_some() {
+        if self.program.transition.running() {
             return log::info!("{}: AUTO in progress", self.name);
         }
         if runs(&self.program.pgm, &name) {
@@ -243,7 +243,7 @@ impl Me {
             self.program.restart_copy.clear();
         }
         for (name, scale, dest) in todo {
-            let busy = self.program.transition.auto.is_some() || self.program.loading.iter().any(|(_, loading_for)| loading_for.same_place(dest));
+            let busy = self.program.transition.running() || self.program.loading.iter().any(|(_, loading_for)| loading_for.same_place(dest));
             let Some(index) = self.index_of(&name) else { continue };
             if busy || !self.program.rescaled.insert((name.clone(), scale)) {
                 continue;

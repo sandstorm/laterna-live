@@ -6,7 +6,7 @@ use std::sync::Arc;
 use laterna_show_types::ids::{MeName, SceneId};
 use crate::show::catalog::Scene;
 use crate::show::config::Group;
-use crate::show::brightness::Brightness;
+use laterna_show_mixing::Brightness;
 use laterna_show_types::palette::{KeepsColors, Palette};
 use crate::show::settings::{AutoRestart, AutomixPicks};
 use super::buttons::{Buttons, Row};

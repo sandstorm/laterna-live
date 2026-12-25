@@ -101,13 +101,14 @@ switcher.ending();                     // Some(Restart) once what needs a new st
 ```rust
 use std::sync::Arc;
 use laterna_base_gl::OffscreenGlContext;
-use laterna_core::api::command::{Command, MeCommand};
+use laterna_core::api::command::Command;
+use laterna_show_mixing::{MeCommand, TransitionRate};
 use laterna_core::ports::NoWindows;
 use laterna_core::show::catalog::{Catalog, Scene};
 use laterna_core::show::config::{Group, MeConfig, MeSpec};
 use laterna_show_types::ids::{MeId, SceneId};
 use laterna_core::show::route::{Route, Sink};
-use laterna_core::show::settings::{AutoRestart, EditorReload, Startup, TransitionRate, WindowMode};
+use laterna_core::show::settings::{AutoRestart, EditorReload, Startup, WindowMode};
 use laterna_show_timeline::testing::MemoryTimelines;
 use laterna_core::testing::MemoryStore;
 use laterna_core::FrameRate;

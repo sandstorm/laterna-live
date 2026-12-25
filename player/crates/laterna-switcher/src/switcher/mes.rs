@@ -2,7 +2,8 @@
 
 use std::sync::Arc;
 
-use laterna_core::api::command::{MeCommand, RouteRequest};
+use laterna_core::api::command::RouteRequest;
+use laterna_show_mixing::MeCommand;
 use laterna_core::show::config::MeEdit;
 use laterna_core::ports::ConfigStore;
 use laterna_show_types::ids::MeName;

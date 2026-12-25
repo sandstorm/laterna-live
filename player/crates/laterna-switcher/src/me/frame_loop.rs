@@ -6,7 +6,7 @@ use std::sync::mpsc::Receiver;
 use std::time::{Duration, Instant};
 
 use laterna_algo_frametime::{self as timing, Stage};
-use laterna_core::api::command::MeCommand;
+use laterna_show_mixing::MeCommand;
 use laterna_core::api::me_view::MeView;
 
 use crate::source::{catch, SourceThread};

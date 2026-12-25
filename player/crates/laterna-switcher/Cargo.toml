@@ -9,6 +9,7 @@ laterna-core = { path = "../laterna-core" }
 laterna-show-types = { path = "../laterna-show-types" } # the ids, a control's values, the show clock's seconds
 laterna-show-timeline = { path = "../laterna-show-timeline" }
 laterna-show-music = { path = "../laterna-show-music" }
+laterna-show-mixing = { path = "../laterna-show-mixing" }
 laterna-algo-audio-beat = { path = "../laterna-algo-audio-beat" }
 laterna-algo-audio-levels = { path = "../laterna-algo-audio-levels" }
 laterna-algo-camera = { path = "../laterna-algo-camera" }

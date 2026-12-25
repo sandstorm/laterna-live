@@ -8,6 +8,7 @@ description = "The Akai APC Mini MK2 as a show's controller: pads, buttons and f
 log = "0.4"
 laterna-core = { path = "../laterna-core" }
 laterna-show-types = { path = "../laterna-show-types" } # the ids, a control's values, the show clock's seconds
+laterna-show-mixing = { path = "../laterna-show-mixing" }
 midir = "0.11" # the device (Linux: libasound2-dev)
 
 [target.'cfg(target_os = "macos")'.dependencies]

@@ -3,12 +3,10 @@
 
 use std::collections::VecDeque;
 
-use laterna_core::api::command::MeCommand;
+use laterna_show_mixing::{Automix, Automixer, MeCommand, Move, Sees};
 use laterna_show_types::ids::SceneId;
-use laterna_core::show::automix::Automix;
 use laterna_core::show::state::Row;
 
-use super::automix::{Automixer, Move, Sees};
 use super::me::Me;
 
 /// The ME's automix: when to cue and take, and the backgrounds it had last.

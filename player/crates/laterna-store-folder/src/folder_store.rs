@@ -50,8 +50,8 @@ mod tests {
     use super::*;
     use crate::delayed_writer::{AT_MOST, QUIET};
     use laterna_show_types::ids::SceneId;
-    use laterna_core::show::brightness::Brightness;
-    use laterna_core::show::state::{Arrangement, OnAir};
+    use laterna_show_mixing::{Brightness, OnAir};
+    use laterna_core::show::state::Arrangement;
     use serde_json::{json, Value};
     use std::path::Path;
     use std::time::{Duration, Instant};

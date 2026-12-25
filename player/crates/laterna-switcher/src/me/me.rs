@@ -8,7 +8,7 @@ use arc_swap::ArcSwap;
 use laterna_base_gl::{self as gl, GLuint, OffscreenGlContext, ShareGroup};
 use laterna_show_types::ids::{MeName, SceneId};
 use laterna_core::api::me_view::MeView;
-use laterna_core::show::brightness::Brightness;
+use laterna_show_mixing::Brightness;
 use laterna_core::show::catalog::Scene;
 use laterna_core::show::config::{MeConfig, MeSpec};
 use laterna_core::show::state::PerFrame;

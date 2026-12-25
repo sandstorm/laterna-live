@@ -1214,6 +1214,7 @@ dependencies = [
  "laterna-core",
  "laterna-io-decklink",
  "laterna-io-syphon",
+ "laterna-show-mixing",
  "laterna-show-types",
  "laterna-source",
  "laterna-source-cables",
@@ -1303,6 +1304,7 @@ version = "0.1.0"
 dependencies = [
  "core-foundation 0.10.1",
  "laterna-core",
+ "laterna-show-mixing",
  "laterna-show-types",
  "log",
  "midir",
@@ -1351,6 +1353,7 @@ dependencies = [
  "laterna-algo-frametime",
  "laterna-base-media",
  "laterna-core",
+ "laterna-show-mixing",
  "laterna-show-music",
  "laterna-show-timeline",
  "laterna-show-types",
@@ -1374,6 +1377,7 @@ dependencies = [
  "arc-swap",
  "laterna-algo-frametime",
  "laterna-base-gl",
+ "laterna-show-mixing",
  "laterna-show-music",
  "laterna-show-timeline",
  "laterna-show-types",
@@ -1421,6 +1425,16 @@ dependencies = [
  "laterna-source-isf",
  "laterna-source-shadertoy",
  "serde_json",
+]
+
+[[package]]
+name = "laterna-show-mixing"
+version = "0.1.0"
+dependencies = [
+ "laterna-show-types",
+ "serde",
+ "serde_json",
+ "ts-rs",
 ]
 
 [[package]]
@@ -1513,6 +1527,7 @@ name = "laterna-store-folder"
 version = "0.1.0"
 dependencies = [
  "laterna-core",
+ "laterna-show-mixing",
  "laterna-show-timeline",
  "laterna-show-types",
  "log",
@@ -1533,6 +1548,7 @@ dependencies = [
  "laterna-base-gl",
  "laterna-base-media",
  "laterna-core",
+ "laterna-show-mixing",
  "laterna-show-music",
  "laterna-show-timeline",
  "laterna-show-types",

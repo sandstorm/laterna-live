@@ -2,9 +2,9 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::show::automix::Automix;
-use crate::show::brightness::Brightness;
 use laterna_show_types::ids::{DskId, SceneId};
+
+use crate::settings::{Automix, BarPosition, Brightness};
 
 /// What an ME does, as on an ATEM.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
@@ -21,7 +21,7 @@ pub enum MeCommand {
     Auto,
     /// the transition bar (T-bar) stands here: preview is mixed over program as far as it is moved from where it rests; at
     /// its other end the two swap, and it rests there from then on
-    TransitionBar { position: crate::show::transition_bar::BarPosition },
+    TransitionBar { position: BarPosition },
     /// fade to black (true), or back
     FadeToBlack { on: bool },
     /// the transition rate, ±0.25 s

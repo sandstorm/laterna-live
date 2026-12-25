@@ -90,7 +90,8 @@ let (url, _port) = start(config, handle)?;
 ```rust
 use laterna_control_web::messages::commands;
 use laterna_show_types::ids::MeId;
-use laterna_core::api::command::{Command, MeCommand};
+use laterna_core::api::command::Command;
+use laterna_show_mixing::MeCommand;
 use serde_json::json;
 
 // What the page sends is the command: no state of the page needed to read it.

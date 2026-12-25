@@ -4,21 +4,20 @@
 
 use std::time::{Duration, Instant};
 
-use laterna_core::show::settings::TransitionRate;
-use laterna_core::show::transition_bar::BarPosition;
+use crate::settings::{BarPosition, TransitionRate};
 
 /// AUTO and FTB: when the AUTO began, its rate, and how far the program has faded to black.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Transition {
-    pub(super) auto: Option<Instant>,
+    auto: Option<Instant>,
     /// how long AUTO and FTB take
-    pub(super) rate: TransitionRate,
+    rate: TransitionRate,
     /// how long this AUTO takes, if not that (it goes together with another ME's)
-    pub(super) auto_rate: Option<TransitionRate>,
+    auto_rate: Option<TransitionRate>,
     /// FTB is on (the fade goes to black), or off (back)
-    pub(super) ftb_on: bool,
+    ftb_on: bool,
     /// 0: none, 1: black
-    pub(super) ftb: f64,
+    ftb: f64,
     /// the transition bar moved: how far it mixes
     bar: Option<f64>,
     /// the bar rests at its end (1), not its start: it took a transition from there

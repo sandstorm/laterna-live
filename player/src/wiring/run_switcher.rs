@@ -13,7 +13,7 @@ use laterna_core::show::output_window::{OutputWindow, WindowId};
 use laterna_core::show::route::{self, Route, Sink};
 use laterna_core::show::settings::{AutoRestart, FullScreen, KeepAfloat, Startup, WindowMode};
 use laterna_core::FrameRate;
-use laterna_core::show::automix::Automix;
+use laterna_show_mixing::Automix;
 use laterna_source::Env;
 use laterna_store_folder::FolderStore;
 use laterna_switcher::switcher::measure;

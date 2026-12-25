@@ -8,12 +8,11 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use laterna_show_types::ids::SceneId;
-use laterna_core::show::settings::TransitionRate;
+use laterna_show_mixing::{Transition, TransitionRate};
 use laterna_core::show::state::RenderScale;
 
 use crate::source::SourceThread;
 use super::restart_copy::RestartCopy;
-use super::transition::Transition;
 
 /// Where a scene that is loading goes once it is ready.
 #[derive(Clone, Copy, PartialEq, Debug)]
