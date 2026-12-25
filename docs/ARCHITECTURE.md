@@ -559,6 +559,9 @@ For each: what it uses and who uses it (the report), then a crate if that goes o
 and `switcher/` has its `setup/` and `measure/` in folders. Per crate one commit, where R9 asks for a folder: `laterna-control-web`, `laterna-control-editor`, `laterna-base-gl`, `laterna-source-isf`. Rule 4
 of the test (nobody imports past a `mod.rs`) is switched on per crate. The five READMEs without one get an example.
 
+- (done 2026-12-25) Rule 4 is in the test (`nobody_imports_past_a_folders_entry`), for all crates at once: a `mod.rs` that makes a file
+  `pub mod` opens a way past itself. Left out: folders that only put parts side by side (`api/`, `show/`, `process/`, `wiring/`) and
+  the ops. Eight files are known exceptions; the list only shrinks.
 - (done 2026-12-25) `show/routing/` is reached at the folder: its files are private, `mod.rs` exports what is public. Its three `check`
   are `check_mes`, `check_routes` and `check_surfaces`.
 - (done 2026-12-25) `laterna-control-web`, `-control-editor`, `-base-gl` and `-source-isf` looked at: no folder more is needed (R9).
@@ -570,7 +573,7 @@ After step 6 the sound has readers only. Then `playing` and `sound` as crates of
 their uses go one way; `source` and `outputs` after that. Decided per part.
 
 **The dependency test's rules still to switch on:** 3 (rules are pure: no `std::thread`, no `Mutex`, no
-`laterna_base_gl` in the concept crates, but for their `testing/`) with step 4, done; 4 (nobody imports past a `mod.rs`) with step 8.
+`laterna_base_gl` in the concept crates, but for their `testing/`) with step 4, done; 4 (nobody imports past a `mod.rs`) with step 8, done.
 
 ## 11. Decided, and still open
 

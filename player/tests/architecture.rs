@@ -177,3 +177,51 @@ fn every_switcher_module_has_its_place_in_the_order() {
         assert!(name == "lib" || SWITCHER_ORDER.contains(&name.as_str()), "`{name}` is not in SWITCHER_ORDER");
     }
 }
+
+/// Folders that only put parts side by side, each with a head and a name of its own: their files are reached one by one.
+const SIDE_BY_SIDE: [&str; 4] = ["crates/laterna-core/src/api", "crates/laterna-core/src/show", "src/process", "src/wiring"];
+
+/// Files that are still reached past their folder's `mod.rs`. Each ends when the `mod.rs` exports what is used of it.
+const PAST_THE_ENTRY: [&str; 8] = [
+    "crates/laterna-base-media/src/video/colour.rs",
+    "crates/laterna-control-renders/src/audio_gains/measure.rs",
+    "crates/laterna-show-types/src/colour/hue.rs",
+    "crates/laterna-switcher/src/frames/frame_ring.rs",
+    "crates/laterna-switcher/src/playing/songs/loader.rs",
+    "crates/laterna-switcher/src/render/gpu_timer.rs",
+    "crates/laterna-switcher/src/render/multiview.rs",
+    "crates/laterna-switcher/src/source/registry.rs",
+];
+
+/// The files a `mod.rs` lets others reach by themselves (`pub mod`), relative to `player/`. A folder in a folder has an entry
+/// of its own; the ops of cables are a tree of namespaces, not of entries.
+fn files_past_the_entry() -> Vec<String> {
+    let player = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let mut files = Vec::new();
+    rust_files(&crates_folder(), &mut files);
+    rust_files(&player.join("src"), &mut files);
+    let entries = files.iter().filter(|path| path.ends_with("mod.rs") && !path.starts_with(crates_folder().join("laterna-source-cables/src/ops")));
+    let mut found = Vec::new();
+    for entry in entries {
+        let folder = entry.parent().unwrap();
+        let text = fs::read_to_string(entry).unwrap();
+        for line in text.lines().filter(|line| line.starts_with("pub")) {
+            let Some(name) = line.split_once(" mod ").and_then(|(_, rest)| rest.strip_suffix(';')) else { continue };
+            let file = folder.join(format!("{name}.rs"));
+            if name != "tests" && file.is_file() {
+                found.push(file.strip_prefix(player).unwrap().display().to_string());
+            }
+        }
+    }
+    found.sort();
+    found
+}
+
+#[test]
+fn nobody_imports_past_a_folders_entry() {
+    let found = files_past_the_entry();
+    let side_by_side = |file: &str| SIDE_BY_SIDE.iter().any(|folder| Path::new(file).parent() == Some(Path::new(folder)));
+    assert!(found.iter().any(|file| side_by_side(file)), "the folders were not found");
+    let past: Vec<&str> = found.iter().map(String::as_str).filter(|file| !side_by_side(file)).collect();
+    assert_eq!(past, PAST_THE_ENTRY, "left: reached past the entry, right: the exceptions known");
+}
