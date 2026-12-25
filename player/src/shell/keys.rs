@@ -6,7 +6,7 @@
 use winit::keyboard::{Key, NamedKey};
 
 use laterna_show_mixing::MeCommand;
-use laterna_core::show::output_window::WindowId;
+use laterna_core::show::routing::output_window::WindowId;
 
 /// What a key means.
 #[derive(Clone, Debug, PartialEq)]

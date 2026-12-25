@@ -5,9 +5,9 @@
 use laterna_algo_frametime::FrameRate;
 use serde::Serialize;
 
-use crate::show::config::MeEdit;
+use crate::show::routing::me_edit::MeEdit;
 use laterna_show_types::ids::{MeId, MeName};
-use crate::show::route::{Route, Sink};
+use crate::show::routing::route::{Route, Sink};
 
 /// A change the show starts again for: everything is closed in order and opened anew.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -92,10 +92,10 @@ fn moves_full_screen(now: &[Route], route: &Route) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::show::config::DisplayId;
-    use crate::show::output_window::{OutputWindow, WindowId};
-    use crate::show::route::{Feed, OutputName, Shown};
-    use crate::show::section::Section;
+    use crate::show::routing::display::DisplayId;
+    use crate::show::routing::output_window::{OutputWindow, WindowId};
+    use crate::show::routing::route::{Feed, OutputName, Shown};
+    use crate::show::routing::section::Section;
     use crate::show::settings::{FullScreen, KeepAfloat};
 
     fn window(id: u32, display: usize, full_screen: bool) -> Route {

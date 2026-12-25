@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use laterna_show_types::ids::{DskId, MeName, SceneId};
-use crate::show::config::MAX_DSKS;
+use laterna_show_types::ids::MAX_DSKS;
 use super::scene_look::Role;
 
 /// For which MEs a button setting holds. As JSON (a key): "*" or the ME's name.

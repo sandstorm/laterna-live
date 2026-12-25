@@ -5,8 +5,8 @@ use std::sync::Arc;
 
 use laterna_base_gl::OffscreenGlContext;
 use laterna_core::ports::{ShownWindow, WindowUse};
-use laterna_core::show::config::DisplayId;
-use laterna_core::show::output_window::WindowId;
+use laterna_core::show::routing::display::DisplayId;
+use laterna_core::show::routing::output_window::WindowId;
 use laterna_switcher::PresentedWindow;
 use winit::dpi::{LogicalSize, PhysicalPosition};
 use winit::event_loop::ActiveEventLoop;

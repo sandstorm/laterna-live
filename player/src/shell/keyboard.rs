@@ -7,8 +7,8 @@ use laterna_show_types::ids::{MeId, SceneId};
 use laterna_core::api::command::{Command, OutputCommand, ShowCommand};
 use laterna_show_mixing::{Automix, MeCommand};
 use laterna_core::api::snapshot::Snapshot;
-use laterna_core::show::output_window::WindowId;
-use laterna_core::show::route::first_window;
+use laterna_core::show::routing::output_window::WindowId;
+use laterna_core::show::routing::route::first_window;
 use laterna_core::show::settings::{FullScreen, ShowMode, NOT_IN_SETUP_MODE};
 use winit::keyboard::Key;
 

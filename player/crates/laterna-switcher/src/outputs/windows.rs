@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use laterna_base_gl::OffscreenGlContext;
-use laterna_core::show::route::Route;
+use laterna_core::show::routing::route::Route;
 
 use super::presented_window::{PresentedWindow, PresentedWindows};
 
@@ -129,9 +129,9 @@ impl Windows {
 #[cfg(test)]
 mod tests {
     use laterna_base_gl as gl;
-    use laterna_core::show::config::DisplayId;
-    use laterna_core::show::output_window::{OutputWindow, WindowId};
-    use laterna_core::show::route::Sink;
+    use laterna_core::show::routing::display::DisplayId;
+    use laterna_core::show::routing::output_window::{OutputWindow, WindowId};
+    use laterna_core::show::routing::route::Sink;
     use laterna_core::show::settings::FullScreen;
 
     use super::*;

@@ -1,8 +1,8 @@
 //! show.json as it was written before windows were outputs of their own, brought into today's shape: an ME's "window",
 //! outputs with `"window": true`, the show's "multiview" window and "alwaysOnTop" become windows in "outputs".
 
-use laterna_core::show::config::DisplayId;
-use laterna_core::show::output_window::{OutputWindow, WindowId};
+use laterna_core::show::routing::display::DisplayId;
+use laterna_core::show::routing::output_window::{OutputWindow, WindowId};
 use laterna_core::show::settings::{FullScreen, KeepAfloat};
 use serde::Deserialize;
 use serde_json::{json, Value};

@@ -351,7 +351,7 @@ grouping is made when the step is done, by what uses what.
 
 | Today | Means | Proposed |
 | --- | --- | --- |
-| `Surface` (`laterna-core`, `show/surface.rs`) | a distributor in the routing: one feed to several outputs | stays `Surface` |
+| `Surface` (`laterna-core`, `show/routing/surface.rs`) | a distributor in the routing: one feed to several outputs | stays `Surface` |
 | `OutSurface` (`laterna-switcher`, `outputs/surface.rs`) | a window of the show that a thread presents to | `PresentedWindow` |
 | `SurfaceView` (`laterna-core`, `api/command/surface.rs`) | what a hardware controller shows of itself | `ControllerView` |
 | "control surface" in comments; `player/src/wiring/surfaces.rs` | what operates the show: page, APC, Speed Editor | "controller"; `wiring/controllers.rs` |
@@ -516,7 +516,7 @@ For each: what it uses and who uses it (the report), then a crate if that goes o
      be handed the old controls, the parameters, the faders' colours, the palette and a random number, and give back a list of
      effects (R7). `controls/` stays in the switcher, "keep colours" with it. Done: what a scene's colours are now is one
      function (`colors_now`) for the picture and the display.
-4. **routing:** `route`, `surface`, `output_window`, `restart`, with `config` and `settings` (they use each other: one
+4. **routing** (done 2026-12-25: a folder, `show/routing/`, as `laterna-core` needs all of it; `config` is built on it and it no longer on `config`): `route`, `surface`, `output_window`, `restart`, with `config` and `settings` (they use each other: one
    crate or a folder).
 
 **Smells found beside the concepts** (owner 2026-12-25: change them), each a commit of its own:

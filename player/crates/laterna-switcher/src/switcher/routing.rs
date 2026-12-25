@@ -7,9 +7,9 @@ use std::sync::Arc;
 use laterna_core::api::command::{RouteAnswer, RouteRequest};
 use laterna_core::ports::ConfigStore;
 use laterna_show_types::ids::MeName;
-use laterna_core::show::restart::Drastic;
-use laterna_core::show::route::{self, Route};
-use laterna_core::show::surface::{self, Surface};
+use laterna_core::show::routing::restart::Drastic;
+use laterna_core::show::routing::route::{self, Route};
+use laterna_core::show::routing::surface::{self, Surface};
 use parking_lot::Mutex;
 
 use crate::clock::FrameRate;
@@ -118,12 +118,13 @@ pub fn apply(routing: &Routing) -> RouteAnswer {
 pub mod tests {
     use std::sync::mpsc::Sender;
 
-    use laterna_core::show::config::MeEdit;
-    use laterna_core::show::config::{DisplayId, ShowConfig};
-    use laterna_core::show::output_window::{OutputWindow, WindowId};
-    use laterna_core::show::route::Sink;
-    use laterna_core::show::section::Section;
-    use laterna_core::show::surface::SurfaceId;
+    use laterna_core::show::routing::me_edit::MeEdit;
+    use laterna_core::show::config::ShowConfig;
+    use laterna_core::show::routing::display::DisplayId;
+    use laterna_core::show::routing::output_window::{OutputWindow, WindowId};
+    use laterna_core::show::routing::route::Sink;
+    use laterna_core::show::routing::section::Section;
+    use laterna_core::show::routing::surface::SurfaceId;
     use laterna_core::show::settings::FullScreen;
     use laterna_core::testing::MemoryConfig;
 
@@ -172,8 +173,8 @@ pub mod tests {
     /// A request's routes follow its surfaces, or those there are where it names none; a surface that is not there is refused.
     #[test]
     fn routes_follow_the_surfaces_asked_for() {
-        use laterna_core::show::route::{Feed, Shown};
-        use laterna_core::show::surface::Surface;
+        use laterna_core::show::routing::route::{Feed, Shown};
+        use laterna_core::show::routing::surface::Surface;
         let surface = |feed| Surface { id: SurfaceId(1), name: "Wall".into(), me: "A".into(), feed };
         let on = Route { surface: Some(SurfaceId(1)), section: Some(Section::whole((64, 18))), ..full_screen(1, 0) };
         let plain = Route { section: Some(Section::whole((64, 18))), ..full_screen(2, 1) };

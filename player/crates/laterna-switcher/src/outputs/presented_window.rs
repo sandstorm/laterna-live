@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use laterna_base_gl::WindowSurface;
 use laterna_core::ports::OpenRefreshes;
-use laterna_core::show::output_window::WindowId;
+use laterna_core::show::routing::output_window::WindowId;
 use parking_lot::Mutex;
 
 use crate::clock::FrameRate;

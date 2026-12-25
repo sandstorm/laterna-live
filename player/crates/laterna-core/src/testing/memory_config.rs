@@ -3,12 +3,12 @@
 use laterna_algo_frametime::FrameRate;
 use parking_lot::Mutex;
 
-use crate::show::config::MeEdit;
+use crate::show::routing::me_edit::MeEdit;
 use crate::ports::ConfigStore;
 use laterna_show_types::ids::MeName;
 use crate::show::config::{Group, MeConfig, MeSpec, NewGroup, ShowConfig, ShowMe, ShowMes};
-use crate::show::route::Route;
-use crate::show::surface::Surface;
+use crate::show::routing::route::Route;
+use crate::show::routing::surface::Surface;
 
 /// What a `MemoryConfig` was given to save.
 #[derive(Clone, Debug, Default, PartialEq)]

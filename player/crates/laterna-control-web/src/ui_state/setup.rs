@@ -3,8 +3,8 @@
 
 use laterna_core::api::snapshot::Snapshot;
 use laterna_core::api::wizard::{WizardEnd, WizardQuestion};
-use laterna_core::show::route::Route;
-use laterna_core::show::surface::Surface;
+use laterna_core::show::routing::route::Route;
+use laterna_core::show::routing::surface::Surface;
 use laterna_core::show::settings::WindowMode;
 use laterna_core::FrameRate;
 use laterna_show_types::ids::MeName;

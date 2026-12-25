@@ -4,9 +4,9 @@
 
 use laterna_show_types::ids::MeId;
 use laterna_core::ports::{ShownWindow, WindowUse};
-use laterna_core::show::config::DisplayId;
-use laterna_core::show::output_window::{OutputWindow, WindowId};
-use laterna_core::show::route::{self, describe, first_window, Route, Shown, Sink};
+use laterna_core::show::routing::display::DisplayId;
+use laterna_core::show::routing::output_window::{OutputWindow, WindowId};
+use laterna_core::show::routing::route::{self, describe, first_window, Route, Shown, Sink};
 use laterna_core::show::settings::FullScreen;
 
 use crate::render::multiview::rows_size;

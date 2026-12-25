@@ -5,11 +5,11 @@ use std::sync::Arc;
 use laterna_core::api::command::RouteRequest;
 use laterna_show_mixing::MeCommand;
 use super::automix::new_automix;
-use laterna_core::show::config::MeEdit;
+use laterna_core::show::routing::me_edit::MeEdit;
 use laterna_core::ports::ConfigStore;
 use laterna_show_types::ids::MeName;
 use laterna_core::show::config::MeSpec;
-use laterna_core::show::surface;
+use laterna_core::show::routing::surface;
 
 use crate::frames::Frames;
 use crate::me::{self, Cmd, MeSettings};
@@ -140,7 +140,7 @@ mod tests {
     use std::sync::mpsc::channel;
     use std::sync::Arc;
 
-    use laterna_core::show::route::{Route, Sink};
+    use laterna_core::show::routing::route::{Route, Sink};
 
     use super::super::routing::tests::routing_with;
     use super::*;

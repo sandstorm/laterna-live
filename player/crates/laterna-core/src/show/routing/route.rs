@@ -7,10 +7,10 @@ use std::collections::{HashMap, HashSet};
 use serde::{Deserialize, Serialize};
 
 use laterna_show_types::ids::{DskId, MeName};
-use crate::show::config::DisplayId;
-use crate::show::output_window::{OutputWindow, WindowId};
-use crate::show::section::Section;
-use crate::show::surface::SurfaceId;
+use crate::show::routing::display::DisplayId;
+use crate::show::routing::output_window::{OutputWindow, WindowId};
+use crate::show::routing::section::Section;
+use crate::show::routing::surface::SurfaceId;
 use crate::show::settings::KeepAfloat;
 
 /// What an ME sends out. As JSON: "program", "clean", "dsk1".., "dsks".
@@ -36,8 +36,8 @@ impl Feed {
             "clean" => Ok(Feed::Clean),
             "dsks" => Ok(Feed::Dsks),
             dsk if dsk.starts_with("dsk") => match dsk[3..].parse::<usize>() {
-                Ok(n) if (1..=crate::show::config::MAX_DSKS).contains(&n) => Ok(Feed::Dsk(DskId(n as u8 - 1))),
-                _ => Err(format!("feed {}: dsk1..dsk{}", s, crate::show::config::MAX_DSKS)),
+                Ok(n) if (1..=laterna_show_types::ids::MAX_DSKS).contains(&n) => Ok(Feed::Dsk(DskId(n as u8 - 1))),
+                _ => Err(format!("feed {}: dsk1..dsk{}", s, laterna_show_types::ids::MAX_DSKS)),
             },
             _ => Err(format!("feed {}: program, clean, dsk1, dsk2, … or dsks", s)),
         }

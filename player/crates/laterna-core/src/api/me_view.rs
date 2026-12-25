@@ -8,7 +8,7 @@ use serde::{Serialize, Serializer};
 
 use laterna_show_mixing::{BarPosition, Brightness, DskView, FadeToBlack, OnAir, OnPreview, OnProgram, TransitionRate};
 use laterna_show_types::ids::{DskId, SceneId};
-use crate::show::route::Route;
+use crate::show::routing::route::Route;
 
 #[derive(Clone, Default, Debug)]
 pub struct MeView {

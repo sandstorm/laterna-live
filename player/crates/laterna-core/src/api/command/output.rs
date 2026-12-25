@@ -5,12 +5,12 @@ use serde::{Deserialize, Serialize};
 
 use crate::api::answer::RequestId;
 use crate::api::wizard::WizardAnswer;
-use crate::show::config::MeEdit;
+use crate::show::routing::me_edit::MeEdit;
 use laterna_show_types::ids::MeId;
-use crate::show::restart::Restart;
-use crate::show::route::Route;
+use crate::show::routing::restart::Restart;
+use crate::show::routing::route::Route;
 use crate::show::settings::FullScreen;
-use crate::show::surface::Surface;
+use crate::show::routing::surface::Surface;
 
 /// The show's outputs: routing, output windows, devices.
 #[derive(PartialEq, Debug, Serialize, Deserialize)]

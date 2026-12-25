@@ -3,7 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::show::config::DisplayId;
+use crate::show::routing::display::DisplayId;
 use crate::show::settings::{FullScreen, KeepAfloat};
 
 /// A window of the show, the same as long as its output is in the routing. As JSON: its number, from 1.

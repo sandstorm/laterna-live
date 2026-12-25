@@ -5,7 +5,7 @@
 use laterna_algo_frametime::FrameRate;
 use laterna_base_gl::{OffscreenGlContext, Picture};
 
-use crate::show::route::Route;
+use crate::show::routing::route::Route;
 
 /// What went wrong with an output, and so what the ME does about it.
 #[derive(Clone, Debug, PartialEq, thiserror::Error)]

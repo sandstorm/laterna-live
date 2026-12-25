@@ -8,9 +8,10 @@ use std::sync::Arc;
 use laterna_base_media::audio;
 use laterna_core::ports::ConfigStore;
 use laterna_show_types::ids::MeName;
-use laterna_core::show::config::{DisplayId, Group, MeConfig, MeSpec, ShowConfig};
-use laterna_core::show::output_window::{OutputWindow, WindowId};
-use laterna_core::show::route::{self, Route, Sink};
+use laterna_core::show::config::{Group, MeConfig, MeSpec, ShowConfig};
+use laterna_core::show::routing::display::DisplayId;
+use laterna_core::show::routing::output_window::{OutputWindow, WindowId};
+use laterna_core::show::routing::route::{self, Route, Sink};
 use laterna_core::show::settings::{AutoRestart, FullScreen, KeepAfloat, Startup, WindowMode};
 use laterna_core::FrameRate;
 use laterna_show_mixing::Automix;
@@ -99,7 +100,7 @@ fn run_show(root: PathBuf, config: Option<Arc<dyn ConfigStore>>, f: &SwitcherArg
         card_frames: f.decklink_frames,
     };
     let options = shell::Options {
-        outputs: std::sync::Arc::new(move |routes: &[laterna_core::show::route::Route]| output_factory::open(routes, output_settings)),
+        outputs: std::sync::Arc::new(move |routes: &[laterna_core::show::routing::route::Route]| output_factory::open(routes, output_settings)),
         config: config.clone(),
         #[cfg(all(any(target_os = "macos", target_os = "linux"), feature = "decklink"))]
         wizard: Some(decklink::wizard),

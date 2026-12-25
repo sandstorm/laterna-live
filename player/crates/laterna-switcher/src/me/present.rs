@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use laterna_base_gl::Picture;
-use laterna_core::show::route::Route;
+use laterna_core::show::routing::route::Route;
 
 use super::feeds::feed_key;
 use super::me::Me;

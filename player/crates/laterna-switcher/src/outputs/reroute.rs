@@ -2,7 +2,7 @@
 
 use laterna_base_gl::OffscreenGlContext;
 use laterna_core::ports::Output;
-use laterna_core::show::route::{describe, Route, Shown, Sink};
+use laterna_core::show::routing::route::{describe, Route, Shown, Sink};
 
 use super::outputs::{is_card, open_groups, Outputs};
 use super::routing::RoutePhase;

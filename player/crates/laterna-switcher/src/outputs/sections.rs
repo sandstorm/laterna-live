@@ -2,8 +2,8 @@
 //! size: turned upright, sharp at its pixels.
 
 use laterna_base_gl::{Beyond, Cut, Cutter, Gl, GLuint, OffscreenGlContext, Picture, RenderTarget};
-use laterna_core::show::route::{Feed, Route, Shown, Sink};
-use laterna_core::show::section::Section;
+use laterna_core::show::routing::route::{Feed, Route, Shown, Sink};
+use laterna_core::show::routing::section::Section;
 
 use super::outputs::Outputs;
 

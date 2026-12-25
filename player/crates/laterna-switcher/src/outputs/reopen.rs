@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 
 use laterna_core::api::me_view::RetryIn;
 use laterna_core::ports::{Output, OutputError, OutputFactory};
-use laterna_core::show::route::Route;
+use laterna_core::show::routing::route::Route;
 
 /// Between two tries.
 const WAIT: Duration = Duration::from_secs(3);

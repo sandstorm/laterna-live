@@ -10,7 +10,7 @@ use std::collections::HashSet;
 use serde::{Deserialize, Serialize};
 
 use laterna_show_types::ids::MeName;
-use crate::show::route::{Feed, Route, Shown};
+use crate::show::routing::route::{Feed, Route, Shown};
 
 /// A surface's number, unique in the show. As JSON a number.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Debug, Serialize, Deserialize)]
@@ -70,7 +70,7 @@ pub fn check(surfaces: &[Surface], routes: &[Route], mes: &[MeName]) -> Result<(
         }
     }
     match routes.iter().find(|route| route.surface.is_some_and(|id| !ids.contains(&id))) {
-        Some(route) => Err(format!("output {}: there is no surface {}", crate::show::route::describe(route), route.surface.map_or(0, |id| id.0))),
+        Some(route) => Err(format!("output {}: there is no surface {}", crate::show::routing::route::describe(route), route.surface.map_or(0, |id| id.0))),
         None => Ok(()),
     }
 }
@@ -113,8 +113,8 @@ pub fn on_new_names(surfaces: &[Surface], renamed: &[(MeName, MeName)]) -> Vec<S
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::show::route::Sink;
-    use crate::show::section::Section;
+    use crate::show::routing::route::Sink;
+    use crate::show::routing::section::Section;
     use serde_json::json;
 
     fn wall() -> Surface {
@@ -137,7 +137,7 @@ mod tests {
     /// The surface wins: its outputs show its feed; an output on a feed alone shows all of the picture.
     #[test]
     fn routes_follow_their_surface() {
-        let routes = normalized(vec![on(Some(1), "STAGE"), on(None, "LED"), Route { surface: Some(SurfaceId(1)), ..Route::floating_multiview(crate::show::output_window::WindowId(3)) }], &[wall()]);
+        let routes = normalized(vec![on(Some(1), "STAGE"), on(None, "LED"), Route { surface: Some(SurfaceId(1)), ..Route::floating_multiview(crate::show::routing::output_window::WindowId(3)) }], &[wall()]);
         assert_eq!(routes[0].shows, Shown::Me { me: "LED".into(), feed: Feed::Clean, ftb: true });
         assert!(routes[0].section.is_some());
         assert_eq!((routes[1].section, routes[1].surface), (None, None));

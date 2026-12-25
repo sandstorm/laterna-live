@@ -11,7 +11,7 @@
 //!  "surfaces": [{"id": 1, "name": "Wall", "me": "LED", "feed": "program"}]}
 //! ```
 //! Every ME takes any scene of any group. An ME's fields besides its name are its settings (`ME_SETTINGS`);
-//! an output is a `laterna_core::show::route::Route`. A show none of whose outputs shows the multiview gets it in a
+//! an output is a `laterna_core::show::routing::route::Route`. A show none of whose outputs shows the multiview gets it in a
 //! window kept afloat, unless it says `"multiview": false`. An output on a surface shows its ME and feed; a section of a file from
 //! before surfaces gets one (`surface::migrated`).
 
@@ -20,9 +20,9 @@ use std::path::Path;
 
 use laterna_show_types::ids::MeName;
 use laterna_core::show::config::{Group, MeConfig, MeSpec, Reference, ShowConfig};
-use laterna_core::show::route::{self, Route, RouteJson};
+use laterna_core::show::routing::route::{self, Route, RouteJson};
 use laterna_core::show::settings::AutoRestart;
-use laterna_core::show::surface::{self, Surface};
+use laterna_core::show::routing::surface::{self, Surface};
 use laterna_core::FrameRate;
 use serde_json::{Map, Value};
 
@@ -143,9 +143,9 @@ fn parse_reference(json: &Value, me_names: &[MeName]) -> Result<Option<Reference
 #[cfg(test)]
 mod tests {
     use super::*;
-    use laterna_core::show::config::DisplayId;
-    use laterna_core::show::output_window::{OutputWindow, WindowId};
-    use laterna_core::show::route::Sink;
+    use laterna_core::show::routing::display::DisplayId;
+    use laterna_core::show::routing::output_window::{OutputWindow, WindowId};
+    use laterna_core::show::routing::route::Sink;
     use laterna_core::show::settings::FullScreen;
 
     fn show(json: &str) -> (std::path::PathBuf, Result<ShowConfig, String>) {
@@ -196,7 +196,7 @@ mod tests {
         assert_eq!(names, [(7, "Floor"), (8, "LED")]);
         let led: Vec<(Option<u32>, bool)> = s.mes[0].routes.iter().map(|route| (route.surface.map(|id| id.0), route.section.is_some())).collect();
         assert_eq!(led, [(Some(8), true), (Some(7), true), (None, false)], "the surface's ME wins");
-        assert_eq!(s.mes[0].routes[1].shows, laterna_core::show::route::Shown::Me { me: "LED".into(), feed: laterna_core::show::route::Feed::Clean, ftb: true });
+        assert_eq!(s.mes[0].routes[1].shows, laterna_core::show::routing::route::Shown::Me { me: "LED".into(), feed: laterna_core::show::routing::route::Feed::Clean, ftb: true });
         let wrong = r#"{"groups": [{"folder": "g"}], "mes": [{"name": "LED"}], "outputs": [{"syphon": "a", "surface": 2}]}"#;
         assert!(err(wrong).contains("no surface 2"));
         assert!(err(r#"{"groups": [{"folder": "g"}], "mes": [{"name": "LED"}], "surfaces": [{"id": 1, "name": "x", "me": "NOPE"}]}"#).contains("NOPE"));

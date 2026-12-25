@@ -9,8 +9,8 @@ use laterna_core::api::command::IdentifyRequest;
 use laterna_core::api::me_view::RetryIn;
 use laterna_core::ports::{Output, OutputError};
 use laterna_core::show::config::{MeConfig, MeSpec};
-use laterna_core::show::route::{Feed, OutputName, Route, Shown, Sink};
-use laterna_core::show::section::{Angle, Section};
+use laterna_core::show::routing::route::{Feed, OutputName, Route, Shown, Sink};
+use laterna_core::show::routing::section::{Angle, Section};
 use laterna_core::testing::{capture_log, log_lines};
 use parking_lot::Mutex;
 

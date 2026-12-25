@@ -11,12 +11,12 @@ mod write;
 
 use std::path::{Path, PathBuf};
 
-use laterna_core::show::config::MeEdit;
+use laterna_core::show::routing::me_edit::MeEdit;
 use laterna_core::ports::ConfigStore;
 use laterna_show_types::ids::MeName;
 use laterna_core::show::config::{NewGroup, ShowConfig, ShowMes};
-use laterna_core::show::route::Route;
-use laterna_core::show::surface::Surface;
+use laterna_core::show::routing::route::Route;
+use laterna_core::show::routing::surface::Surface;
 use laterna_core::FrameRate;
 
 /// `<dir>/show.json`.

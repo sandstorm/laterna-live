@@ -1,9 +1,9 @@
 //! POST /api/outputs: a routing as the Routing screen edits it.
 
 use laterna_core::api::command::{RouteRequest, RoutingRevision};
-use laterna_core::show::config::MeEdit;
-use laterna_core::show::route::Route;
-use laterna_core::show::surface::Surface;
+use laterna_core::show::routing::me_edit::MeEdit;
+use laterna_core::show::routing::route::Route;
+use laterna_core::show::routing::surface::Surface;
 use laterna_core::FrameRate;
 use serde::Deserialize;
 use ts_rs::TS;

@@ -3,7 +3,7 @@
 use std::time::Instant;
 
 use laterna_core::api::snapshot::Snapshot;
-use laterna_core::show::route;
+use laterna_core::show::routing::route;
 use laterna_core::show::settings::WindowMode;
 use laterna_switcher::switcher::Ending;
 

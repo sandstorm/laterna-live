@@ -60,6 +60,9 @@ impl MeId {
     }
 }
 
+/// DSKs an ME can have.
+pub const MAX_DSKS: usize = 8;
+
 /// A downstream key (DSK) of an ME by its place, from 0 (its row and feed: "dsk1" for 0).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Debug, Serialize, Deserialize)]
 #[serde(transparent)]

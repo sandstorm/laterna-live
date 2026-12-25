@@ -7,19 +7,10 @@ use std::path::PathBuf;
 
 use laterna_algo_frametime::FrameRate;
 
-use laterna_show_types::ids::MeName;
-use crate::show::route::{Route, Shown};
+use laterna_show_types::ids::{MeName, MAX_DSKS};
+use crate::show::routing::route::{Route, Shown};
 use crate::show::settings::AutoRestart;
-use crate::show::surface::Surface;
-
-/// DSKs an ME can have.
-pub const MAX_DSKS: usize = 8;
-
-/// A display, as the window system counts them (0: the first).
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, serde::Serialize, serde::Deserialize)]
-#[serde(transparent)]
-#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
-pub struct DisplayId(pub usize);
+use crate::show::routing::surface::Surface;
 
 /// The MEs as show.json has them (its "frameRate", and per ME "name", "dsks", "frameRate"), for a page that edits
 /// them.
@@ -152,19 +143,4 @@ pub struct MeSpec {
     pub name: MeName,
     pub config: MeConfig,
     pub routes: Vec<Route>,
-}
-
-/// An ME as it is to be saved: its name before (None: a new ME), its name, size, DSKs and frame rate (None: not
-/// set, the show's). Its JSON is that of show.json's "mes", with "was".
-#[derive(Clone, PartialEq, Debug, serde::Serialize, serde::Deserialize)]
-#[serde(rename_all = "camelCase")]
-#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
-pub struct MeEdit {
-    pub was: Option<MeName>,
-    pub name: MeName,
-    pub width: Option<u32>,
-    pub height: Option<u32>,
-    pub dsks: Option<u32>,
-    #[cfg_attr(feature = "ts", ts(as = "Option<f64>"))]
-    pub frame_rate: Option<FrameRate>,
 }

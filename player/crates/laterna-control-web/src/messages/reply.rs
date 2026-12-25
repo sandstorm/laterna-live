@@ -1,6 +1,6 @@
 //! What a request is answered with (besides a state): done, or why not.
 
-use laterna_core::show::restart::Restart;
+use laterna_core::show::routing::restart::Restart;
 use serde::Serialize;
 use ts_rs::TS;
 

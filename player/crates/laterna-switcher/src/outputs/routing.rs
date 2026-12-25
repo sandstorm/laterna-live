@@ -4,7 +4,7 @@ use std::sync::mpsc::channel;
 use std::time::Duration;
 
 use laterna_show_types::ids::MeName;
-use laterna_core::show::route::Route;
+use laterna_core::show::routing::route::Route;
 
 use super::presenter::{OutputsCmd, Presenter};
 
@@ -21,7 +21,7 @@ pub enum RoutePhase {
 /// Applies a routing to the running show. Errors of single outputs are collected; the threads go on with what opened.
 pub fn apply_routes(presenters: &[Presenter], routes: &[Route]) -> Result<(), String> {
     let mes: Vec<MeName> = presenters.iter().filter_map(|presenter| presenter.me.clone()).collect();
-    laterna_core::show::route::check(routes, &mes)?;
+    laterna_core::show::routing::route::check(routes, &mes)?;
     // (one that is switched off is closed as one that is gone)
     let open: Vec<Route> = routes.iter().filter(|r| r.open).cloned().collect();
     send_routes(presenters, &open, &[RoutePhase::Close, RoutePhase::Open])

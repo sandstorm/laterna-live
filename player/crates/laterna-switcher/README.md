@@ -107,7 +107,7 @@ use laterna_core::ports::NoWindows;
 use laterna_core::show::catalog::{Catalog, Scene};
 use laterna_core::show::config::{Group, MeConfig, MeSpec};
 use laterna_show_types::ids::{MeId, SceneId};
-use laterna_core::show::route::{Route, Sink};
+use laterna_core::show::routing::route::{Route, Sink};
 use laterna_core::show::settings::{AutoRestart, EditorReload, Startup, WindowMode};
 use laterna_show_timeline::testing::MemoryTimelines;
 use laterna_core::testing::MemoryStore;

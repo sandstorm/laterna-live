@@ -48,9 +48,9 @@ assert!(serde_json::from_value::<Animation>(json!({"mode": "beat", "curve": "wob
 ## Core Idea
 
 ```
- show/   ShowConfig (show.json, checked)   Catalog ── Scene, Group     route::Route (sink, what it shows)
+ show/   ShowConfig (show.json, checked)   Catalog ── Scene, Group     routing::Route (sink, what it shows)
          ShowState (state.json) ── State (owns it while the show runs: change(), PerFrame for the MEs)
-         banks, Costs; restart::Drastic (which new routing starts the show again)
+         banks, Costs; routing::Drastic (which new routing starts the show again)
          (in ShowState too: laterna-show-music's SoundOutputs and Playlist, laterna-show-mixing's MeOnAir)
                                   │
  api/    SwitcherHandle::send(Command) ───┼──► CommandInbox::commands()      (whatever plays the show)
