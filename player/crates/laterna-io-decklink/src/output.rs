@@ -8,7 +8,7 @@ use laterna_base_gl::{without_turn, FixedSize, OffscreenGlContext, Picture};
 use laterna_core::ports::{Output, OutputError};
 use laterna_core::FrameRate;
 
-use crate::ffi::{CardFrames, CardOutput, OpenRequest, Refusal, SendError};
+use crate::ffi::{CardFrames, CardOutput, OpenError, OpenRequest, Refusal, SendError};
 use crate::packing::CardPacker;
 use crate::spec::{Kind, Spec};
 
@@ -76,16 +76,16 @@ impl DeckLinkOutput {
         let mut tries = 0;
         loop {
             match Self::open_once(spec, frames, group, leader) {
-                Err(e) if e.contains("in use") && tries < 10 => {
+                Err(e) if e.in_use && tries < 10 => {
                     tries += 1;
                     std::thread::sleep(Duration::from_millis(200));
                 }
-                result => return result,
+                result => return result.map_err(|e| format!("--decklink {}: {}", spec, e.text)),
             }
         }
     }
 
-    fn open_once(spec: &str, frames: CardFrames, group: i32, leader: bool) -> Result<DeckLinkOutput, String> {
+    fn open_once(spec: &str, frames: CardFrames, group: i32, leader: bool) -> Result<DeckLinkOutput, OpenError> {
         let parsed = Spec::parse(spec);
         let request = OpenRequest {
             device: parsed.device,
@@ -96,7 +96,7 @@ impl DeckLinkOutput {
             group,
             leader,
         };
-        let opened = CardOutput::open(&request).map_err(|e| format!("--decklink {}: {}", spec, e))?;
+        let opened = CardOutput::open(&request)?;
         let format = match opened.output.yuv_format() {
             Some(rec601) => Format::Yuv422 { rec601 },
             None => Format::Bgra,

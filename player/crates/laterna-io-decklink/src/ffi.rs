@@ -10,8 +10,7 @@ extern "C" {
     fn cn_dl_set_profile(index: c_int, id: *const c_char, err: *mut c_char, errlen: c_int) -> c_int;
     fn cn_dl_output_open(
         selector: *const c_char, mode: *const c_char, keying: c_int, psf: c_int, frames: c_int, group: c_int, leader: c_int,
-        err: *mut c_char, errlen: c_int, width: *mut c_long, height: *mut c_long, duration: *mut i64, scale: *mut i64,
-        grouped: *mut c_int,
+        err: *mut c_char, errlen: c_int, opened: *mut CnDlOpened,
     ) -> *mut c_void;
     fn cn_dl_output_frame(h: *mut c_void, src: *const u8, stride: c_long, bottom_up: c_int, key_only: c_int) -> c_int;
     fn cn_dl_output_packed(h: *mut c_void, src: *const u8, stride: c_long) -> c_int;
@@ -20,6 +19,18 @@ extern "C" {
     fn cn_dl_output_stats(h: *mut c_void, completed: *mut u64, late: *mut u64, dropped: *mut u64);
     fn cn_dl_output_result(h: *mut c_void) -> u32;
     fn cn_dl_output_close(h: *mut c_void);
+}
+
+/// The shim's struct of the same name.
+#[repr(C)]
+#[derive(Default)]
+struct CnDlOpened {
+    width: c_long,
+    height: c_long,
+    duration: i64,
+    scale: i64,
+    grouped: c_int,
+    in_use: c_int,
 }
 
 /// A string the shim allocated, copied and freed.
@@ -106,6 +117,19 @@ pub(crate) struct Opened {
     pub grouped: bool,
 }
 
+/// Why an output did not open.
+pub(crate) struct OpenError {
+    pub text: String,
+    /// the card did not give the output: another application may have it, or had it a moment ago
+    pub in_use: bool,
+}
+
+impl From<std::ffi::NulError> for OpenError {
+    fn from(e: std::ffi::NulError) -> OpenError {
+        OpenError { text: e.to_string(), in_use: false }
+    }
+}
+
 /// One open output of a card, closed when it is dropped.
 pub(crate) struct CardOutput(*mut c_void);
 
@@ -152,28 +176,27 @@ fn send_result(code: c_int) -> Result<(), SendError> {
 }
 
 impl CardOutput {
-    pub(crate) fn open(request: &OpenRequest) -> Result<Opened, String> {
-        let device = CString::new(request.device).map_err(|e| e.to_string())?;
-        let mode = CString::new(request.mode).map_err(|e| e.to_string())?;
+    pub(crate) fn open(request: &OpenRequest) -> Result<Opened, OpenError> {
+        let device = CString::new(request.device)?;
+        let mode = CString::new(request.mode)?;
         let mut err = vec![0 as c_char; 512];
-        let (mut width, mut height, mut duration, mut scale, mut grouped) = (0 as c_long, 0 as c_long, 0i64, 0i64, 0 as c_int);
+        let mut opened = CnDlOpened::default();
         let handle = unsafe {
             cn_dl_output_open(
                 device.as_ptr(), mode.as_ptr(), request.keying, request.psf as c_int, request.frames.0, request.group,
-                request.leader as c_int, err.as_mut_ptr(), err.len() as c_int, &mut width, &mut height, &mut duration,
-                &mut scale, &mut grouped,
+                request.leader as c_int, err.as_mut_ptr(), err.len() as c_int, &mut opened,
             )
         };
         if handle.is_null() {
-            return Err(error_text(&err));
+            return Err(OpenError { text: error_text(&err), in_use: opened.in_use != 0 });
         }
         Ok(Opened {
             output: CardOutput(handle),
-            width: width as i32,
-            height: height as i32,
-            duration,
-            scale,
-            grouped: grouped != 0,
+            width: opened.width as i32,
+            height: opened.height as i32,
+            duration: opened.duration,
+            scale: opened.scale,
+            grouped: opened.grouped != 0,
         })
     }
 

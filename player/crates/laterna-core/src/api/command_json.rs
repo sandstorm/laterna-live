@@ -14,6 +14,7 @@
 //! Each family is an enum tagged by "do"; a name belongs to one family only (the DSK's and the timeline's, picked by "dsk" and "timeline", aside), so
 //! "do" says which family reads the rest.
 
+use serde::de::value::MapDeserializer;
 use serde::de::{DeserializeOwned, Error as _};
 use serde::ser::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -91,9 +92,27 @@ fn target<T: DeserializeOwned, E: serde::de::Error>(v: &Value, key: &str) -> Res
 
 /// `v` as a command of family `T`, if "do" is one of its names (None: another family's).
 fn family<T: DeserializeOwned>(v: &Value) -> Option<Result<T, serde_json::Error>> {
-    match T::deserialize(v) {
-        Err(e) if e.to_string().starts_with("unknown variant") => None,
-        read => Some(read),
+    let what = v["do"].as_str().unwrap_or_default();
+    names::<T>().contains(&what).then(|| T::deserialize(v))
+}
+
+/// The names of family `T`'s commands ("do"), as serde has them: asked for a command without a name, it lists them.
+fn names<T: DeserializeOwned>() -> &'static [&'static str] {
+    T::deserialize(MapDeserializer::<_, Names>::new([("do", "")].into_iter())).err().map_or(&[], |Names(names)| names)
+}
+
+/// An error of serde's that keeps only the names it expected instead of an unknown one.
+#[derive(Debug, thiserror::Error)]
+#[error("one of {0:?}")]
+struct Names(&'static [&'static str]);
+
+impl serde::de::Error for Names {
+    fn custom<T: std::fmt::Display>(_: T) -> Names {
+        Names(&[])
+    }
+
+    fn unknown_variant(_: &str, expected: &'static [&'static str]) -> Names {
+        Names(expected)
     }
 }
 

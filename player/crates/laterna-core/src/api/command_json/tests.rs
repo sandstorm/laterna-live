@@ -2,6 +2,7 @@
 
 use serde_json::{json, Value};
 
+use super::names;
 use crate::api::command::*;
 use crate::show::config::MeEdit;
 use laterna_show_types::ids::{BankId, DskId, MeId, PresetSlot, SceneId};
@@ -46,6 +47,13 @@ fn an_me() {
     assert!(refused(r#"{"do": "cue", "scene": "led/x"}"#).contains("which me"), "no ME: none is taken for it");
     assert!(refused(r#"{"me": 0, "do": "cue"}"#).contains("missing field `scene`"));
     assert!(refused(r#"{"me": 0, "do": "automix", "automix": {"gap": {"every": 6}}}"#).starts_with("automix:"), "1, 2 or a multiple of 4 beats");
+}
+
+/// A value nobody knows is said to be wrong, not the command.
+#[test]
+fn a_wrong_value() {
+    let wrong = refused(r#"{"me": 0, "do": "automix", "automix": {"gap": {"every": 8}, "take": "sideways"}}"#);
+    assert!(wrong.starts_with("automix: unknown variant `sideways`"), "{}", wrong);
 }
 
 #[test]
@@ -183,18 +191,13 @@ fn what_is_no_command() {
 #[test]
 fn every_name_belongs_to_one_family() {
     // the families but the DSK's are told apart by "do" alone: a name in two of them would hide one
-    let families = [names::<MeCommand>(), names::<SceneCommand>(), names::<OutputCommand>(), names::<BeatCommand>(), names::<ShowCommand>()];
-    let all: Vec<&String> = families.iter().flatten().collect();
+    let families = [names::<MeCommand>(), names::<SceneCommand>(), names::<MusicCommand>(), names::<OutputCommand>(), names::<BeatCommand>(), names::<ShowCommand>()];
+    assert!(families.iter().all(|names| !names.is_empty()), "{:?}", families);
+    let all = families.concat();
     assert!(all.len() > 30, "{:?}", all);
     for name in &all {
-        assert_eq!(all.iter().filter(|other| other == &name).count(), 1, "{} in two families", name);
+        assert_eq!(all.iter().filter(|other| *other == name).count(), 1, "{} in two families", name);
     }
-}
-
-/// The names of family `T`'s commands (as serde lists them when a name is unknown).
-fn names<T: serde::de::DeserializeOwned + std::fmt::Debug>() -> Vec<String> {
-    let error = serde_json::from_value::<T>(json!({"do": "?"})).unwrap_err().to_string();
-    error.split("expected one of ").nth(1).unwrap().split(", ").map(|name| name.trim_matches('`').to_string()).collect()
 }
 
 #[test]

@@ -411,13 +411,24 @@ static void close_output(DLOutput *o) {
 
 extern "C" {
 
+/// What cn_dl_output_open says besides the output (laterna-io-decklink's ffi.rs has the same struct).
+struct CnDlOpened {
+    long width, height;
+    /// the mode's frame duration over its time scale
+    int64_t duration, scale;
+    /// it starts together with its group
+    int grouped;
+    /// it did not open: the card did not give the output, another application may have it
+    int in_use;
+};
+
 /// Opens device `selector` (index, or a part of its display name) for scheduled playback in `mode` (DeckLink mode
 /// name like "1080p50", or its four-character code like "Hp50"). keying: 0 off, 1 external (fill + key on two
 /// connectors), 2 internal. group > 0: synchronized start with the other outputs of that group (the first one
-/// opened is the leader); *grouped tells whether the device supports it. Returns NULL and an error message on failure.
+/// opened is the leader), if the device supports it (`grouped`). Returns NULL and an error message on failure.
 void *cn_dl_output_open(const char *selector, const char *mode, int keying, int psf, int frames, int group, int leader,
-                        char *err, int errlen, long *width, long *height, int64_t *duration, int64_t *scale,
-                        int *grouped) {
+                        char *err, int errlen, CnDlOpened *opened) {
+    *opened = {};
     char *ver = cn_dl_driver_version();
     bool driver = ver[0] != 0;
     free(ver);
@@ -526,7 +537,6 @@ void *cn_dl_output_open(const char *selector, const char *mode, int keying, int 
         }
     }
     BMDVideoOutputFlags out_flags = bmdVideoOutputFlagDefault;
-    *grouped = 0;
     if (group > 0 && !keying && attr_flag(o->device, BMDDeckLinkSupportsSynchronizeToPlaybackGroup)) {
         IDeckLinkConfiguration *cfg = nullptr;
         if (o->device->QueryInterface(IID_IDeckLinkConfiguration, (void **)&cfg) == S_OK && cfg) {
@@ -534,13 +544,14 @@ void *cn_dl_output_open(const char *selector, const char *mode, int keying, int 
                 out_flags = (BMDVideoOutputFlags)(out_flags | bmdVideoOutputSynchronizeToPlaybackGroup);
                 o->group = group;
                 o->leader = leader != 0;
-                *grouped = 1;
+                opened->grouped = 1;
             }
             cfg->Release();
         }
     }
     if (o->output->EnableVideoOutput(dm, out_flags) != S_OK) {
         set_err(err, errlen, dev_name + ": could not enable video output (in use by another application?)");
+        opened->in_use = 1;
         all_devices().watch.open_failed();
         close_output(o);
         return nullptr;
@@ -568,10 +579,10 @@ void *cn_dl_output_open(const char *selector, const char *mode, int keying, int 
     }
     o->callback = new Completion(o);
     o->output->SetScheduledFrameCompletionCallback(o->callback);
-    *width = o->width;
-    *height = o->height;
-    *duration = o->duration;
-    *scale = o->scale;
+    opened->width = o->width;
+    opened->height = o->height;
+    opened->duration = o->duration;
+    opened->scale = o->scale;
     return o;
 }
 
