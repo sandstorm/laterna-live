@@ -18,8 +18,8 @@ use laterna_core::show::routing::output_window::{OutputWindow, WindowId};
 use laterna_core::show::routing::restart::Restart;
 use laterna_core::show::routing::route::{OutputName, Route, Sink};
 use laterna_core::show::routing::section::Section;
-use laterna_core::show::settings::{FullScreen, KeepAfloat};
-use laterna_core::show::routing::surface::{Surface, SurfaceId};
+use laterna_core::show::settings::{FullScreen, KeepAfloat, Open};
+use laterna_core::show::routing::surface::{Surface, SurfaceId, SurfaceName};
 use parking_lot::Mutex;
 
 use crate::clock::FrameRate;
@@ -205,7 +205,7 @@ fn a_routing_from_an_older_one_is_refused() {
     assert_eq!(now, loaded.next());
     assert_eq!(ask(&h, RouteRequest::Adjust { routes: vec![of_a(window(2)), floating()] }), applied());
     assert_eq!(h.snapshot().outputs.revision, now, "an adjustment keeps it");
-    h.send(Command::Outputs(OutputCommand::ShowWindow { me: MeId(0), open: false }));
+    h.send(Command::Outputs(OutputCommand::ShowWindow { me: MeId(0), open: Open(false) }));
     until(&h, "closed at the computer", |s| s.outputs.revision != now);
     assert_eq!(ask(&h, from(now, vec![of_a(window(2)), floating()])), RouteAnswer::Stale);
 }
@@ -256,7 +256,7 @@ fn keys_act_on_an_mes_first_window() {
     let h = sw.handle();
     windows.until("the multiview", |shown| shown.len() == 1 && shown[0].window.keep_afloat == KeepAfloat(true));
     h.send(InternalCommand::Displays(vec!["one".into(), "two".into()]));
-    let show = |open| h.send(Command::Outputs(OutputCommand::ShowWindow { me: MeId(0), open }));
+    let show = |open| h.send(Command::Outputs(OutputCommand::ShowWindow { me: MeId(0), open: Open(open) }));
     let full_screen = |on| h.send(Command::Outputs(OutputCommand::Fullscreen { me: MeId(0), on: FullScreen(on) }));
     let has = |what: &str, wanted: &[OutputWindow]| windows.until(what, |shown| shown.iter().map(|shown| shown.window).collect::<Vec<_>>() == wanted);
     let multiview = *floating().sink.window().unwrap();
@@ -272,7 +272,7 @@ fn keys_act_on_an_mes_first_window() {
     h.send(InternalCommand::WindowClosed(WindowId(2)));
     h.send(InternalCommand::WindowClosed(WindowId(1)));
     has("both closed by hand", &[]);
-    until(&h, "kept, switched off", |s| s.outputs.routes == [floating().with_open(false), of_a(full(2, 1)).with_open(false)]);
+    until(&h, "kept, switched off", |s| s.outputs.routes == [floating().with_open(Open(false)), of_a(full(2, 1)).with_open(Open(false))]);
     let end = Instant::now() + Duration::from_secs(20);
     while saved.saved().routes.as_ref() != Some(&h.snapshot().outputs.routes) {
         assert!(Instant::now() < end, "saved: {:?}", saved.saved().routes);
@@ -321,7 +321,7 @@ fn one_me_changes_with_its_sections() {
     let wall = |section: (i32, i32)| Route { section: Some(Section::whole(section)), surface: Some(SurfaceId(1)), ..Route::program(Sink::Window(window(2)), &"WALL".into()) };
     let routes = vec![wall((64, 18)), Route::program(Sink::Window(window(3)), &"B".into()), floating()];
     let mes = vec![edit(Some("A"), "WALL", 64), edit(Some("B"), "B", 32)];
-    let surfaces = vec![Surface { id: SurfaceId(1), name: "Wall".into(), me: "WALL".into(), feed: Default::default() }];
+    let surfaces = vec![Surface { id: SurfaceId(1), name: SurfaceName("Wall".into()), me: "WALL".into(), feed: Default::default() }];
     let asked = NewRouting { surfaces: Some(surfaces.clone()), ..for_mes(routes.clone(), mes.clone()) };
     let before = saved.read().unwrap();
     let needs_restart = RouteAnswer::NeedsRestart { restart: Restart::Me(MeId(0)) };

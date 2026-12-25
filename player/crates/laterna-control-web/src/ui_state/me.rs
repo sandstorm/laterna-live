@@ -129,7 +129,7 @@ impl Me {
             automix: me.automix,
             keeps_colors: snapshot.per_frame.keeps_colors(&me.name),
             bank: me.bank,
-            window_open: first_window(&snapshot.outputs.routes, &me.name).is_some_and(|(route, _)| route.open),
+            window_open: first_window(&snapshot.outputs.routes, &me.name).is_some_and(|(route, _)| route.open.0),
             window_full_screen: first_window(&snapshot.outputs.routes, &me.name).map_or(FullScreen(false), |(_, window)| window.full_screen),
             measured_fps: view.measured_fps,
             error: view.error.clone(),

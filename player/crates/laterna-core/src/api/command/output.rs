@@ -9,7 +9,7 @@ use crate::show::routing::me_edit::MeEdit;
 use laterna_show_types::ids::MeId;
 use crate::show::routing::restart::Restart;
 use crate::show::routing::route::Route;
-use crate::show::settings::FullScreen;
+use crate::show::settings::{FullScreen, Open};
 use crate::show::routing::surface::Surface;
 
 /// The show's outputs: routing, output windows, devices.
@@ -32,7 +32,7 @@ pub enum OutputCommand {
     /// the ME's first window open and full screen, or no longer full screen (an ME without a window gets one)
     Fullscreen { me: MeId, on: FullScreen },
     /// the ME's first window open or closed (an ME without a window gets one)
-    ShowWindow { me: MeId, open: bool },
+    ShowWindow { me: MeId, open: Open },
     /// the display of the ME's first window gets a refresh rate that fits the show
     DisplayRate { me: MeId },
     /// the show runs at the refresh rate of the display of the ME's first window (until it ends)

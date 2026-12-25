@@ -194,7 +194,7 @@ mod tests {
             "outputs": [{{"syphon": "a", "me": "LED", {section}}}, {{"syphon": "b", "me": "STAGE", "surface": 7, {section}}}, {{"syphon": "c", "me": "LED"}}],
             "surfaces": [{{"id": 7, "name": "Floor", "me": "LED", "feed": "clean"}}]}}"#));
         let s = s.unwrap();
-        let names: Vec<(u32, &str)> = s.surfaces.iter().map(|surface| (surface.id.0, surface.name.as_str())).collect();
+        let names: Vec<(u32, &str)> = s.surfaces.iter().map(|surface| (surface.id.0, surface.name.0.as_str())).collect();
         assert_eq!(names, [(7, "Floor"), (8, "LED")]);
         let led: Vec<(Option<u32>, bool)> = s.mes[0].routes.iter().map(|route| (route.surface.map(|id| id.0), route.section.is_some())).collect();
         assert_eq!(led, [(Some(8), true), (Some(7), true), (None, false)], "the surface's ME wins");

@@ -6,6 +6,8 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 use laterna_core::api::wizard::{WizardAnswer, WizardQuestion, WizardResult};
 use laterna_show_types::ids::MeName;
 use laterna_core::show::routing::route::{describe, Feed, Route, Shown, Sink};
+use laterna_core::show::settings::Open;
+use laterna_show_mixing::Brightness;
 
 use crate::outputs;
 use crate::switcher::routing::{self, put_routes, Routing};
@@ -104,7 +106,7 @@ fn new_routes(old: &[Route], chosen: &Chosen) -> Result<Vec<Route>, String> {
         let sink = Sink::DeckLink(output.decklink.clone());
         let on_device = |r: &&Route| !chosen.result.switched && r.decklink_device() == Some(&output.decklink.device);
         let name = old.iter().find(on_device).and_then(|r| r.name.clone());
-        routes.push(Route { sink, name, shows: Shown::Me { me: chosen.me.clone(), feed, ftb: true }, trim: 1.0, section: None, surface: None, open: true });
+        routes.push(Route { sink, name, shows: Shown::Me { me: chosen.me.clone(), feed, ftb: true }, trim: Brightness::FULL, section: None, surface: None, open: Open(true) });
     }
     Ok(routes)
 }

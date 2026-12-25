@@ -67,7 +67,7 @@ impl Outputs {
     /// not open (a card another program uses, not plugged in) is down, as if it had failed on air: the show starts
     /// without it, `retry_step` tries it again. The windows come once they are in `OutputPorts::presented_windows`.
     pub fn open(me: Option<MeName>, routes: &[Route], ports: OutputPorts, commands: Receiver<OutputsCmd>) -> Outputs {
-        let sinks: Vec<Route> = routes.iter().filter(|r| r.sink.window().is_none() && r.open).cloned().collect();
+        let sinks: Vec<Route> = routes.iter().filter(|r| r.sink.window().is_none() && r.open.0).cloned().collect();
         let (mut list, mut down): (Vec<(Route, Box<dyn Output>)>, Vec<(Route, OutputError)>) = (vec![], vec![]);
         for group in open_groups(sinks) {
             match ports.make.open(&group) {

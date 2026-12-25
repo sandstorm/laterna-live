@@ -12,6 +12,7 @@ use laterna_core::show::config::{MeConfig, MeSpec};
 use laterna_core::show::routing::me_edit::PictureSide;
 use laterna_core::show::routing::route::{Feed, OutputName, Route, Shown, Sink};
 use laterna_core::show::routing::section::{Angle, Section};
+use laterna_show_mixing::Brightness;
 use laterna_core::testing::{capture_log, log_lines};
 use parking_lot::Mutex;
 
@@ -80,7 +81,7 @@ fn an_me_survives_failing_outputs() {
         assert_eq!(v.down, [(routes[0].clone(), "cable out".to_string())]);
         assert!(has(&dir, 5), "the others get the frame that failed");
         let mes = vec![a.presenter()];
-        let trimmed = vec![Route { trim: 0.5, ..routes[0].clone() }, routes[1].clone()];
+        let trimmed = vec![Route { trim: Brightness::new(0.5), ..routes[0].clone() }, routes[1].clone()];
         apply_routes(&mes, &trimmed).unwrap();
         std::thread::sleep(Duration::from_millis(100));
         assert_eq!(a.view().down[0].0, trimmed[0], "still down, with its new trim");

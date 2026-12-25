@@ -9,7 +9,7 @@ use laterna_show_mixing::{Automix, MeCommand};
 use laterna_core::api::snapshot::Snapshot;
 use laterna_core::show::routing::output_window::WindowId;
 use laterna_core::show::routing::route::first_window;
-use laterna_core::show::settings::{FullScreen, ShowMode, NOT_IN_SETUP_MODE};
+use laterna_core::show::settings::{FullScreen, Open, ShowMode, NOT_IN_SETUP_MODE};
 use winit::keyboard::Key;
 
 use super::keys::{window_key, KeyAction};
@@ -99,12 +99,12 @@ impl Keyboard {
             }
             KeyAction::OutputWindow(at) => {
                 let i = me_of(s, at).unwrap_or(me);
-                let open = first_window(&s.outputs.routes, &s.mes[i].name).is_some_and(|(route, _)| route.open);
-                Some(Command::Outputs(OutputCommand::ShowWindow { me: MeId(i), open: !open }))
+                let open = first_window(&s.outputs.routes, &s.mes[i].name).is_some_and(|(route, _)| route.open.0);
+                Some(Command::Outputs(OutputCommand::ShowWindow { me: MeId(i), open: Open(!open) }))
             }
             KeyAction::Fullscreen(at) => {
                 let i = me_of(s, at).unwrap_or(me);
-                let full = first_window(&s.outputs.routes, &s.mes[i].name).is_some_and(|(route, window)| route.open && window.full_screen.0);
+                let full = first_window(&s.outputs.routes, &s.mes[i].name).is_some_and(|(route, window)| route.open.0 && window.full_screen.0);
                 Some(Command::Outputs(OutputCommand::Fullscreen { me: MeId(i), on: FullScreen(!full) }))
             }
             KeyAction::FadeToBlack => Some(Command::Me(MeId(me), MeCommand::FadeToBlack { on: !s.mes[me].view.fade_to_black.on })),

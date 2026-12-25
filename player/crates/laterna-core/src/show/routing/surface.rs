@@ -18,13 +18,18 @@ use crate::show::routing::route::{Feed, Route, Shown};
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct SurfaceId(pub u32);
 
+/// What the operator calls a surface.
+#[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize)]
+#[serde(transparent)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct SurfaceName(pub String);
+
 /// A surface as show.json and the pages have it: `{"id": 1, "name": "Wall", "me": "LED", "feed": "program"}`.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct Surface {
     pub id: SurfaceId,
-    /// what the operator calls it
-    pub name: String,
+    pub name: SurfaceName,
     pub me: MeName,
     #[serde(default)]
     pub feed: Feed,
@@ -66,7 +71,7 @@ pub fn check(surfaces: &[Surface], routes: &[Route], mes: &[MeName]) -> Result<(
             return Err(format!("surface {} is there twice", surface.id.0));
         }
         if !mes.contains(&surface.me) {
-            return Err(format!("surface \"{}\": there is no ME \"{}\"", surface.name, surface.me));
+            return Err(format!("surface \"{}\": there is no ME \"{}\"", surface.name.0, surface.me));
         }
     }
     match routes.iter().find(|route| route.surface.is_some_and(|id| !ids.contains(&id))) {
@@ -87,7 +92,7 @@ pub fn migrated(mut routes: Vec<Route>, mut surfaces: Vec<Surface>) -> (Vec<Rout
             None => {
                 let id = free_id(&surfaces);
                 let name = if surfaces[made_before..].iter().any(|surface| surface.me == *me) { format!("{} {}", me, feed.name()) } else { me.to_string() };
-                surfaces.push(Surface { id, name, me: me.clone(), feed: *feed });
+                surfaces.push(Surface { id, name: SurfaceName(name), me: me.clone(), feed: *feed });
                 id
             }
         };
@@ -118,7 +123,7 @@ mod tests {
     use serde_json::json;
 
     fn wall() -> Surface {
-        Surface { id: SurfaceId(1), name: "Wall".into(), me: "LED".into(), feed: Feed::Clean }
+        Surface { id: SurfaceId(1), name: SurfaceName("Wall".into()), me: "LED".into(), feed: Feed::Clean }
     }
 
     fn on(surface: Option<u32>, me: &str) -> Route {
@@ -159,7 +164,7 @@ mod tests {
         let clean = |route: Route| Route { shows: Shown::Me { me: "LED".into(), feed: Feed::Clean, ftb: true }, ..route };
         let routes = vec![on(None, "LED"), on(None, "STAGE"), on(None, "LED"), clean(on(None, "LED")), Route { section: None, ..on(None, "LED") }];
         let (routes, surfaces) = migrated(routes, vec![wall()]);
-        let names: Vec<(u32, &str)> = surfaces.iter().map(|surface| (surface.id.0, surface.name.as_str())).collect();
+        let names: Vec<(u32, &str)> = surfaces.iter().map(|surface| (surface.id.0, surface.name.0.as_str())).collect();
         assert_eq!(names, [(1, "Wall"), (2, "LED"), (3, "STAGE"), (4, "LED clean")]);
         let ids: Vec<Option<u32>> = routes.iter().map(|route| route.surface.map(|id| id.0)).collect();
         assert_eq!(ids, [Some(2), Some(3), Some(2), Some(4), None]);

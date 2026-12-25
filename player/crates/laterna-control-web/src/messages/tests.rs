@@ -4,7 +4,7 @@ use laterna_show_types::ids::MeId;
 use laterna_core::show::routing::display::DisplayId;
 use laterna_core::show::routing::output_window::{OutputWindow, WindowId};
 use laterna_core::show::routing::route::{OutputName, Route, Sink};
-use laterna_core::show::settings::FullScreen;
+use laterna_core::show::settings::{FullScreen, Open};
 use laterna_core::FrameRate;
 use serde_json::{json, Value};
 
@@ -31,7 +31,7 @@ fn a_routing() {
     let window = OutputWindow { display: Some(DisplayId(1)), full_screen: FullScreen(true), ..OutputWindow::new(WindowId(2)) };
     assert_eq!(asked.routes, [
         Route::program(Sink::Syphon("x".into()), &"LED".into()),
-        Route::program(Sink::Window(window), &"LED".into()).with_open(false),
+        Route::program(Sink::Window(window), &"LED".into()).with_open(Open(false)),
         Route::multiview(Sink::DeckLink("0:1080p50:fill".into())).with_name(OutputName::new("Desk")),
     ]);
     assert_eq!((asked.frame_rate, asked.mes, asked.revision), (Some(FrameRate::per_second(25)), None, None));

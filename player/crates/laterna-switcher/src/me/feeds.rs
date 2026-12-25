@@ -31,7 +31,7 @@ pub fn feed_key(r: &Route) -> FeedKey {
         // (an ME has no such output: it is the multiview thread's)
         Shown::Multiview => (Feed::Program, true),
     };
-    (feed, ftb, (r.trim.clamp(0.0, 1.0) * TRIM_STEPS as f64).round() as u16)
+    (feed, ftb, (r.trim.get() * f32::from(TRIM_STEPS)).round() as u16)
 }
 
 /// The program feed with FTB, untrimmed: it lives in the context's framebuffer (and in one here when an output shows a
@@ -142,13 +142,15 @@ fn dim(mixer: &Mixer, g: &Gl, fbo: GLuint, (w, h): (i32, i32), factor: f64) {
 
 #[cfg(test)]
 mod tests {
+    use laterna_show_mixing::Brightness;
+
     use super::*;
 
     /// Outputs with the same feed, FTB and trim share a framebuffer; the program with FTB, untrimmed, is the
     /// context's own.
     #[test]
     fn feed_keys_by_trim() {
-        let r = |trim: f64| Route { trim, ..Route::program(laterna_core::show::routing::route::Sink::Syphon("x".into()), &"A".into()) };
+        let r = |trim: f32| Route { trim: Brightness::new(trim), ..Route::program(laterna_core::show::routing::route::Sink::Syphon("x".into()), &"A".into()) };
         assert_eq!(feed_key(&r(1.0)), PROGRAM);
         assert_eq!(feed_key(&r(0.5)), (Feed::Program, true, 500));
         assert_eq!(feed_key(&r(0.5004)), feed_key(&r(0.5)), "steps of 1/1000");

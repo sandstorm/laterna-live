@@ -7,7 +7,7 @@ use laterna_core::ports::{ShownWindow, WindowUse};
 use laterna_core::show::routing::display::DisplayId;
 use laterna_core::show::routing::output_window::{OutputWindow, WindowId};
 use laterna_core::show::routing::route::{self, describe, first_window, Route, Shown, Sink};
-use laterna_core::show::settings::FullScreen;
+use laterna_core::show::settings::{FullScreen, Open};
 
 use crate::render::multiview::rows_size;
 use super::desk::Desk;
@@ -16,7 +16,7 @@ use super::output_commands::SETUP_RUNS;
 impl Desk {
     /// The window side is told of the open windows whenever one of them changes.
     pub(super) fn follow_windows(&mut self) {
-        let wanted: Vec<ShownWindow> = self.routing.routes.lock().iter().filter(|route| route.open).filter_map(|route| self.shown_window(route)).collect();
+        let wanted: Vec<ShownWindow> = self.routing.routes.lock().iter().filter(|route| route.open.0).filter_map(|route| self.shown_window(route)).collect();
         if wanted != self.windows {
             self.ports.windows.show(wanted.clone());
             self.windows = wanted;
@@ -49,11 +49,11 @@ impl Desk {
     /// The operator closed a window: its output is switched off, its settings stay.
     pub(super) fn window_closed(&mut self, window: WindowId) {
         let is = |route: &Route| route.sink.window().is_some_and(|is| is.id == window);
-        self.change_routes(|routes| routes.iter_mut().filter(|route| is(route)).for_each(|route| route.open = false));
+        self.change_routes(|routes| routes.iter_mut().filter(|route| is(route)).for_each(|route| route.open = Open(false)));
     }
 
     /// The first window of ME `me` open, or closed. An ME without one gets one.
-    pub(super) fn show_window(&mut self, me: MeId, open: bool) {
+    pub(super) fn show_window(&mut self, me: MeId, open: Open) {
         self.change_window(me, open, |window| window);
     }
 
@@ -61,11 +61,11 @@ impl Desk {
     /// on a display no other fills.
     pub(super) fn full_screen(&mut self, me: MeId, on: FullScreen) {
         let free = self.free_display();
-        self.change_window(me, true, |window| OutputWindow { full_screen: on, display: window.display.or(free.filter(|_| on.0)), ..window });
+        self.change_window(me, Open(true), |window| OutputWindow { full_screen: on, display: window.display.or(free.filter(|_| on.0)), ..window });
     }
 
     /// The first window of ME `me` changed; `open`: from now on. An ME without one gets one, unless it is to be closed.
-    fn change_window(&mut self, me: MeId, open: bool, change: impl Fn(OutputWindow) -> OutputWindow) {
+    fn change_window(&mut self, me: MeId, open: Open, change: impl Fn(OutputWindow) -> OutputWindow) {
         let Some(name) = self.me(me).map(|me| me.name.clone()) else { return };
         self.change_routes(|routes| {
             let first = first_window(routes, &name).map(|(_, window)| window.id);
@@ -79,7 +79,7 @@ impl Desk {
                         route.open = open;
                     }
                 }
-                None if open => routes.push(Route::program(Sink::Window(change(OutputWindow::new(route::free_window(routes)))), &name)),
+                None if open.0 => routes.push(Route::program(Sink::Window(change(OutputWindow::new(route::free_window(routes)))), &name)),
                 None => {}
             }
         });
@@ -88,7 +88,7 @@ impl Desk {
     /// The first display besides the main one that no window fills, else the main one.
     fn free_display(&self) -> Option<DisplayId> {
         let routes = self.routing.routes.lock();
-        let filled: Vec<DisplayId> = routes.iter().filter(|route| route.open).filter_map(|route| route.sink.window()?.fills()).collect();
+        let filled: Vec<DisplayId> = routes.iter().filter(|route| route.open.0).filter_map(|route| route.sink.window()?.fills()).collect();
         (1..self.reported.displays.len()).chain([0]).map(DisplayId).find(|display| !filled.contains(display))
     }
 

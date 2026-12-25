@@ -77,7 +77,7 @@ fn one_changed(now: &[MeEdit], asked: &[MeEdit]) -> Option<usize> {
 
 /// The DeckLink connectors in use, how, and the ME that sends to each (None: the multiview).
 fn connectors(routes: &[Route]) -> Vec<(&DeckLinkSpec, Option<&MeName>)> {
-    let in_use = routes.iter().filter(|route| route.open);
+    let in_use = routes.iter().filter(|route| route.open.0);
     let mut specs: Vec<_> = in_use.filter_map(|route| if let Sink::DeckLink(spec) = &route.sink { Some((spec, route.me())) } else { None }).collect();
     specs.sort_unstable();
     specs
@@ -85,7 +85,7 @@ fn connectors(routes: &[Route]) -> Vec<(&DeckLinkSpec, Option<&MeName>)> {
 
 /// `route` is an open full screen window that is full screen on another display in `now`.
 fn moves_full_screen(now: &[Route], route: &Route) -> bool {
-    let fills = |route: &Route| route.sink.window().filter(|_| route.open).and_then(|window| window.fills());
+    let fills = |route: &Route| route.sink.window().filter(|_| route.open.0).and_then(|window| window.fills());
     let before = now.iter().find(|before| before.sink.is(&route.sink)).and_then(fills);
     before.zip(fills(route)).is_some_and(|(before, after)| before != after)
 }
@@ -93,12 +93,14 @@ fn moves_full_screen(now: &[Route], route: &Route) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use laterna_show_mixing::Brightness;
+
     use crate::show::routing::display::DisplayId;
     use crate::show::routing::me_edit::{DskCount, PictureSide};
     use crate::show::routing::output_window::{OutputWindow, WindowId};
     use crate::show::routing::route::{Feed, OutputName, Shown};
     use crate::show::routing::section::Section;
-    use crate::show::settings::{FullScreen, KeepAfloat};
+    use crate::show::settings::{FullScreen, KeepAfloat, Open};
 
     fn window(id: u32, display: usize, full_screen: bool) -> Route {
         let window = OutputWindow { display: Some(DisplayId(display)), full_screen: FullScreen(full_screen), ..OutputWindow::new(WindowId(id)) };
@@ -120,7 +122,7 @@ mod tests {
         assert_eq!([rate(50), rate(25)], [None, Some(Drastic::FrameRate)]);
         assert_eq!(first(&now, &[card("0:1080p25:fill"), window(1, 1, true)]), Some(Drastic::DeckLink), "another mode");
         assert_eq!(first(&now, &now[1..]), Some(Drastic::DeckLink), "no longer used");
-        assert_eq!(first(&now, &[now[0].clone().with_open(false), now[1].clone()]), Some(Drastic::DeckLink), "switched off");
+        assert_eq!(first(&now, &[now[0].clone().with_open(Open(false)), now[1].clone()]), Some(Drastic::DeckLink), "switched off");
         assert_eq!(first(&now, &[now[0].clone(), now[1].clone(), Route::multiview(Sink::DeckLink("1:1080p50:fill".into()))]), Some(Drastic::DeckLink), "one more");
         assert_eq!(first(&now, &[Route::program(now[0].sink.clone(), &"STAGE".into()), now[1].clone()]), Some(Drastic::DeckLink), "to another ME");
         assert_eq!(first(&now, &[Route::multiview(now[0].sink.clone()), now[1].clone()]), Some(Drastic::DeckLink), "to the multiview");
@@ -165,15 +167,15 @@ mod tests {
         let now = [card("0:1080p50:fill"), window(1, 1, true)];
         assert_eq!(first(&now, &[now[1].clone(), now[0].clone()]), None, "the same");
         let shows = Shown::Me { me: "LED".into(), feed: Feed::Clean, ftb: false };
-        let card = Route { shows, trim: 0.5, section: Some(Section::whole((640, 360))), ..now[0].clone().with_name(OutputName::new("Beamer")) };
+        let card = Route { shows, trim: Brightness::new(0.5), section: Some(Section::whole((640, 360))), ..now[0].clone().with_name(OutputName::new("Beamer")) };
         assert_eq!(first(&now, &[card, now[1].clone()]), None, "name, brightness, feed, FTB, section");
         assert_eq!(first(&now, &now[..1]), None, "a window closed");
         assert_eq!(first(&now[..1], &now), None, "a window opened");
         assert_eq!(first(&now, &[now[0].clone(), window(1, 2, false)]), None, "windowed, somewhere else");
         assert_eq!(first(&[window(1, 0, false)], &[window(1, 2, true)]), None, "full screen");
-        assert_eq!(first(&[window(1, 0, true).with_open(false)], &[window(1, 2, true)]), None, "it was closed");
+        assert_eq!(first(&[window(1, 0, true).with_open(Open(false))], &[window(1, 2, true)]), None, "it was closed");
         let afloat = OutputWindow { keep_afloat: KeepAfloat(true), ..OutputWindow::new(WindowId(2)) };
         assert_eq!(first(&[Route::multiview(Sink::Window(OutputWindow::new(WindowId(2))))], &[Route::multiview(Sink::Window(afloat))]), None);
-        assert_eq!(first(&[], &[Route { sink: Sink::DeckLink("0".into()), ..now[0].clone() }.with_open(false)]), None, "a connector set up, not used yet");
+        assert_eq!(first(&[], &[Route { sink: Sink::DeckLink("0".into()), ..now[0].clone() }.with_open(Open(false))]), None, "a connector set up, not used yet");
     }
 }

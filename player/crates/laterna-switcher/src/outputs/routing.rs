@@ -23,7 +23,7 @@ pub fn apply_routes(presenters: &[Presenter], routes: &[Route]) -> Result<(), St
     let mes: Vec<MeName> = presenters.iter().filter_map(|presenter| presenter.me.clone()).collect();
     laterna_core::show::routing::route::check(routes, &mes)?;
     // (one that is switched off is closed as one that is gone)
-    let open: Vec<Route> = routes.iter().filter(|r| r.open).cloned().collect();
+    let open: Vec<Route> = routes.iter().filter(|r| r.open.0).cloned().collect();
     send_routes(presenters, &open, &[RoutePhase::Close, RoutePhase::Open])
 }
 

@@ -2,9 +2,10 @@
 import type { FullScreen } from "./FullScreen.ts";
 import type { IdentifyRequest } from "./IdentifyRequest.ts";
 import type { MeId } from "./MeId.ts";
+import type { Open } from "./Open.ts";
 import type { Route } from "./Route.ts";
 
 /**
  * The show's outputs: routing, output windows, devices.
  */
-export type OutputCommand = { "do": "identify", outputs: Array<IdentifyRequest>, } | { "do": "delayTest", output: Route, } | { "do": "fullscreen", me: MeId, on: FullScreen, } | { "do": "showWindow", me: MeId, open: boolean, } | { "do": "displayRate", me: MeId, } | { "do": "showRate", me: MeId, };
+export type OutputCommand = { "do": "identify", outputs: Array<IdentifyRequest>, } | { "do": "delayTest", output: Route, } | { "do": "fullscreen", me: MeId, on: FullScreen, } | { "do": "showWindow", me: MeId, open: Open, } | { "do": "displayRate", me: MeId, } | { "do": "showRate", me: MeId, };

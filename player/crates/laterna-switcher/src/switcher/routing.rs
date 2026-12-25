@@ -53,7 +53,7 @@ pub fn check(request: &NewRouting, mes: &[MeName], now: &[Route], rate: FrameRat
     let mes = asked.as_deref().unwrap_or(mes);
     route::check(&request.routes, mes)?;
     surface::check(request.surfaces.as_deref().unwrap_or_default(), &request.routes, mes)?;
-    let fills = |route: &Route| route.sink.window().filter(|_| route.open).and_then(|window| window.fills());
+    let fills = |route: &Route| route.sink.window().filter(|_| route.open.0).and_then(|window| window.fills());
     for route in &request.routes {
         let Some(display) = fills(route).filter(|display| display.0 >= displays) else { continue };
         // (one that is there already may stay)
@@ -125,6 +125,7 @@ pub mod tests {
     use laterna_core::show::routing::surface::SurfaceId;
     use laterna_core::show::settings::FullScreen;
     use laterna_core::testing::MemoryConfig;
+    use laterna_show_mixing::Brightness;
 
     use crate::outputs::OutputsCmd;
     use super::*;
@@ -172,8 +173,8 @@ pub mod tests {
     #[test]
     fn routes_follow_the_surfaces_asked_for() {
         use laterna_core::show::routing::route::{Feed, Shown};
-        use laterna_core::show::routing::surface::Surface;
-        let surface = |feed| Surface { id: SurfaceId(1), name: "Wall".into(), me: "A".into(), feed };
+        use laterna_core::show::routing::surface::{Surface, SurfaceName};
+        let surface = |feed| Surface { id: SurfaceId(1), name: SurfaceName("Wall".into()), me: "A".into(), feed };
         let on = Route { surface: Some(SurfaceId(1)), section: Some(Section::whole((64, 18))), ..full_screen(1, 0) };
         let plain = Route { section: Some(Section::whole((64, 18))), ..full_screen(2, 1) };
         let asked = |surfaces| NewRouting { routes: vec![on.clone(), plain.clone()], surfaces, ..Default::default() };
@@ -189,8 +190,8 @@ pub mod tests {
     fn what_is_dragged_changes_nothing_else() {
         let now = [full_screen(1, 0), Route { surface: Some(SurfaceId(1)), ..full_screen(2, 1) }];
         let section = Some(Section::whole((640, 360)));
-        let asked = [Route { trim: 0.5, section, ..full_screen(2, 0) }];
-        assert_eq!(adjusted(&now, &asked), [now[0].clone(), Route { trim: 0.5, section, ..now[1].clone() }]);
+        let asked = [Route { trim: Brightness::new(0.5), section, ..full_screen(2, 0) }];
+        assert_eq!(adjusted(&now, &asked), [now[0].clone(), Route { trim: Brightness::new(0.5), section, ..now[1].clone() }]);
     }
 
     #[test]

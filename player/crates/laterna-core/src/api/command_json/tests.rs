@@ -9,7 +9,7 @@ use laterna_show_types::ids::{BankId, DskId, MeId, PresetSlot, SceneId};
 use crate::api::speed_editor::{PageId, SpeedEditorKey, SpeedEditorWheel};
 use laterna_show_mixing::{Automix, BarPosition, Brightness, DskCommand, MeCommand, Take};
 use laterna_show_types::colour::Harmony;
-use crate::show::settings::{EditorReload, FullScreen, ShowMode};
+use crate::show::settings::{EditorReload, FullScreen, Open, ShowMode};
 use laterna_show_types::sound::SoundOutputId;
 use crate::show::state::{Arrangement, SceneLook, SoundSettings};
 use laterna_show_music::{AfterSong, MusicCommand, MusicSongId};
@@ -111,7 +111,7 @@ fn the_music() {
 /// The keys O and F (the page's and the windows') change the installation's outputs: locked outside setup mode.
 #[test]
 fn output_windows_need_setup_mode() {
-    assert!(Command::Outputs(OutputCommand::ShowWindow { me: MeId(0), open: false }).needs_setup());
+    assert!(Command::Outputs(OutputCommand::ShowWindow { me: MeId(0), open: Open(false) }).needs_setup());
     assert!(Command::Outputs(OutputCommand::Fullscreen { me: MeId(0), on: FullScreen(true) }).needs_setup());
     assert!(!Command::Outputs(OutputCommand::DisplayRate { me: MeId(0) }).needs_setup());
 }
@@ -135,7 +135,7 @@ fn a_timeline() {
 fn the_outputs() {
     let outputs = |c| Command::Outputs(c);
     same(r#"{"do": "fullscreen", "me": 1, "on": true}"#, outputs(OutputCommand::Fullscreen { me: MeId(1), on: FullScreen(true) }));
-    same(r#"{"do": "showWindow", "me": 1, "open": false}"#, outputs(OutputCommand::ShowWindow { me: MeId(1), open: false }));
+    same(r#"{"do": "showWindow", "me": 1, "open": false}"#, outputs(OutputCommand::ShowWindow { me: MeId(1), open: Open(false) }));
     same(r#"{"do": "displayRate", "me": 0}"#, outputs(OutputCommand::DisplayRate { me: MeId(0) }));
     same(r#"{"do": "showRate", "me": 0}"#, outputs(OutputCommand::ShowRate { me: MeId(0) }));
     let identify: Command = serde_json::from_str(r#"{"do": "identify", "outputs": [{"route": {"syphon": "x", "me": "LED"}, "lines": ["Syphon", "x"], "flash": true}]}"#).unwrap();

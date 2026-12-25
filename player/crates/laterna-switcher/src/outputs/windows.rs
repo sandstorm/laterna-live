@@ -59,7 +59,7 @@ impl Windows {
     /// The windows of `routes` from now on, those it has kept.
     fn take(&mut self, routes: &[Route]) {
         let mut before = std::mem::take(&mut self.list);
-        for route in routes.iter().filter(|route| route.open && route.sink.window().is_some()) {
+        for route in routes.iter().filter(|route| route.open.0 && route.sink.window().is_some()) {
             let kept = before.iter().position(|window| window.route.sink.is(&route.sink)).map(|i| before.swap_remove(i));
             self.list.push(WindowOutput { route: route.clone(), ..kept.unwrap_or_else(|| WindowOutput::new(route.clone())) });
         }

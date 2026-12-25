@@ -6,13 +6,14 @@ use std::collections::{HashMap, HashSet};
 
 use serde::{Deserialize, Serialize};
 
+use laterna_show_mixing::Brightness;
 use laterna_show_types::ids::{DskId, MeName};
 use crate::show::routing::display::DisplayId;
 use crate::show::routing::output_window::{OutputWindow, WindowId};
 use crate::show::routing::decklink_spec::DeckLinkSpec;
 use crate::show::routing::section::Section;
 use crate::show::routing::surface::SurfaceId;
-use crate::show::settings::KeepAfloat;
+use crate::show::settings::{KeepAfloat, Open};
 
 /// What an ME sends out. As JSON: "program", "clean", "dsk1".., "dsks".
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default, Serialize, Deserialize)]
@@ -129,25 +130,24 @@ pub struct Route {
     pub sink: Sink,
     pub name: Option<OutputName>,
     pub shows: Shown,
-    /// the output's brightness 0..1 (times the ME's): evens out an LED wall against a monitor (1 for the multiview)
-    pub trim: f64,
+    /// the output's brightness (times the ME's): evens out an LED wall against a monitor (1 for the multiview)
+    pub trim: Brightness,
     /// the part of the ME's picture it shows (None: all of it, as for the multiview); only on a surface
     pub section: Option<Section>,
     /// the surface it is on (None: directly on its feed); its ME and feed are the surface's (`surface::normalized`)
     pub surface: Option<SurfaceId>,
-    /// false: switched off, its settings kept; nothing is opened for it
-    pub open: bool,
+    pub open: Open,
 }
 
 impl Route {
     /// The program feed of `me` with FTB, on.
     pub fn program(sink: Sink, me: &MeName) -> Route {
-        Route { sink, name: None, shows: Shown::Me { me: me.clone(), feed: Feed::Program, ftb: true }, trim: 1.0, section: None, surface: None, open: true }
+        Route { sink, name: None, shows: Shown::Me { me: me.clone(), feed: Feed::Program, ftb: true }, trim: Brightness::FULL, section: None, surface: None, open: Open(true) }
     }
 
     /// The multiview, on.
     pub fn multiview(sink: Sink) -> Route {
-        Route { sink, name: None, shows: Shown::Multiview, trim: 1.0, section: None, surface: None, open: true }
+        Route { sink, name: None, shows: Shown::Multiview, trim: Brightness::FULL, section: None, surface: None, open: Open(true) }
     }
 
     /// The multiview as a show has it that says nothing about it: in a window kept afloat.
@@ -159,8 +159,7 @@ impl Route {
         Route { name, ..self }
     }
 
-    /// Open (true) or switched off, its settings kept.
-    pub fn with_open(self, open: bool) -> Route {
+    pub fn with_open(self, open: Open) -> Route {
         Route { open, ..self }
     }
 
@@ -240,7 +239,7 @@ pub struct RouteJson {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub surface: Option<SurfaceId>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub open: Option<bool>,
+    pub open: Option<Open>,
 }
 
 impl RouteJson {
@@ -254,7 +253,7 @@ impl RouteJson {
             (None, None, Some(window)) => Sink::Window(window),
             _ => return Err(format!("output {}: needs one of \"decklink\", \"syphon\" or \"window\"", described())),
         };
-        let open = self.open.unwrap_or(true);
+        let open = self.open.unwrap_or(Open(true));
         if self.multiview == Some(true) {
             return Ok(Route::multiview(sink).with_name(name).with_open(open));
         }
@@ -263,7 +262,7 @@ impl RouteJson {
             (_, Some(only)) => only.clone(),
             _ => return Err(format!("output {}: which \"me\"?", described())),
         };
-        let trim = self.trim.filter(|t| t.is_finite()).unwrap_or(1.0).clamp(0.0, 1.0);
+        let trim = Brightness::new(self.trim.unwrap_or(1.0) as f32);
         Ok(Route { sink, name, shows: Shown::Me { me, feed: self.feed, ftb: self.ftb.unwrap_or(true) }, trim, section: self.section, surface: self.surface, open })
     }
 }
@@ -276,9 +275,14 @@ impl TryFrom<RouteJson> for Route {
     }
 }
 
+/// Only below 1, in the digits it was set in (0.7, not 0.699999988).
+fn trim_json(trim: Brightness) -> Option<f64> {
+    (trim < Brightness::FULL).then(|| (f64::from(trim.get()) * 1e6).round() / 1e6)
+}
+
 impl From<Route> for RouteJson {
     fn from(route: Route) -> RouteJson {
-        let mut json = RouteJson { name: route.name.map(|name| name.0), open: (!route.open).then_some(false), ..Default::default() };
+        let mut json = RouteJson { name: route.name.map(|name| name.0), open: (!route.open.0).then_some(route.open), ..Default::default() };
         match route.sink {
             Sink::DeckLink(spec) => json.decklink = Some(spec),
             Sink::Syphon(name) => json.syphon = Some(name),
@@ -287,7 +291,7 @@ impl From<Route> for RouteJson {
         match route.shows {
             Shown::Me { me, feed, ftb } => {
                 (json.me, json.feed, json.ftb) = (me, feed, Some(ftb));
-                (json.trim, json.section, json.surface) = ((route.trim < 1.0).then_some(route.trim), route.section, route.surface);
+                (json.trim, json.section, json.surface) = (trim_json(route.trim), route.section, route.surface);
             }
             Shown::Multiview => (json.multiview, json.ftb) = (Some(true), Some(true)),
         }
@@ -324,7 +328,7 @@ pub fn check(routes: &[Route], mes: &[MeName]) -> Result<(), String> {
         if !taken.insert(device.clone()) {
             return Err(format!("{} is routed twice", device));
         }
-        if let Some(display) = route.sink.window().filter(|_| route.open).and_then(OutputWindow::fills) {
+        if let Some(display) = route.sink.window().filter(|_| route.open.0).and_then(OutputWindow::fills) {
             if let Some(other) = filled.insert(display, route) {
                 return Err(format!("display {} already shows {} full screen", display.0 + 1, describe(other)));
             }
@@ -364,15 +368,15 @@ mod tests {
     #[test]
     fn trim_is_written_only_when_set() {
         let r = route(json!({"syphon": "wall", "me": "LED", "trim": 0.7}));
-        assert_eq!(r.trim, 0.7);
+        assert_eq!(r.trim, Brightness::new(0.7));
         assert_eq!(json_of(&r)["trim"], json!(0.7));
         assert_eq!(route(json_of(&r)), r);
         let full = route(json!({"syphon": "wall", "me": "LED"}));
-        assert_eq!(full.trim, 1.0);
+        assert_eq!(full.trim, Brightness::FULL);
         assert!(json_of(&full).get("trim").is_none() && json_of(&full).get("open").is_none());
-        let off = Route { open: false, ..full };
+        let off = Route { open: Open(false), ..full };
         assert_eq!(route(json_of(&off)), off);
-        assert_eq!(route(json!({"syphon": "w", "me": "LED", "trim": 3})).trim, 1.0, "clamped");
+        assert_eq!(route(json!({"syphon": "w", "me": "LED", "trim": 3})).trim, Brightness::FULL, "clamped");
     }
 
     #[test]
@@ -400,7 +404,7 @@ mod tests {
         let window = route(json!({"window": {"id": 1, "keepAfloat": true}, "multiview": true}));
         assert_eq!(window, Route::floating_multiview(WindowId(1)));
         assert_eq!(route(json_of(&window)), window);
-        let off = window.clone().with_name(OutputName::new("Regie")).with_open(false);
+        let off = window.clone().with_name(OutputName::new("Regie")).with_open(Open(false));
         assert_eq!(route(json_of(&off)), off);
         let card = route(json!({"decklink": "0:1080p50:fill", "multiview": true}));
         assert_eq!(card, Route::multiview(Sink::DeckLink("0:1080p50:fill".into())));
@@ -417,7 +421,7 @@ mod tests {
         assert!(check(&[window(1, 0, true), window(1, 1, true)], &mes).unwrap_err().contains("window 1 is routed twice"));
         let clash = check(&[window(1, 1, true), window(2, 1, true)], &mes).unwrap_err();
         assert_eq!(clash, "display 2 already shows LED window 1 full screen");
-        assert_eq!(check(&[window(1, 1, true), window(2, 1, true).with_open(false)], &mes), Ok(()), "a closed one is in nobody's way");
+        assert_eq!(check(&[window(1, 1, true), window(2, 1, true).with_open(Open(false))], &mes), Ok(()), "a closed one is in nobody's way");
         // without a display: the main one, the first
         let main = route(json!({"window": {"id": 4, "fullScreen": true}, "multiview": true}));
         assert!(check(&[window(1, 0, true), main], &mes).is_err());
@@ -439,7 +443,7 @@ mod tests {
     fn parse_and_write_routes() {
         let r = route(json!({"decklink": "1:1080p50:fillkey", "me": "VIDEO", "feed": "dsks", "ftb": false}));
         let shows = Shown::Me { me: "VIDEO".into(), feed: Feed::Dsks, ftb: false };
-        assert_eq!(r, Route { sink: Sink::DeckLink("1:1080p50:fillkey".into()), name: None, shows, trim: 1.0, section: None, surface: None, open: true });
+        assert_eq!(r, Route { sink: Sink::DeckLink("1:1080p50:fillkey".into()), name: None, shows, trim: Brightness::FULL, section: None, surface: None, open: Open(true) });
         assert_eq!(json_of(&r), json!({"decklink": "1:1080p50:fillkey", "me": "VIDEO", "feed": "dsks", "ftb": false}));
         let w = serde_json::from_value::<RouteJson>(json!({"window": {"id": 1}, "feed": "clean"})).unwrap().route(Some(&"LED".into())).unwrap();
         assert_eq!((&w.sink, &w.shows), (&Sink::Window(OutputWindow::new(WindowId(1))), &Shown::Me { me: "LED".into(), feed: Feed::Clean, ftb: true }));

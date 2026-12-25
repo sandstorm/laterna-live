@@ -1,5 +1,5 @@
 //! How a show runs, one value type each (the same name on the command line, in show.json and the Web UI):
-//! `WindowMode`, `Startup`, `ShowMode`, `EditorReload`, `FullScreen`, `KeepAfloat`, `AutoRestart`, `AutomixPicks`.
+//! `WindowMode`, `Startup`, `ShowMode`, `EditorReload`, `FullScreen`, `Open`, `KeepAfloat`, `AutoRestart`, `AutomixPicks`.
 
 use serde::{Deserialize, Serialize};
 
@@ -56,6 +56,12 @@ pub enum EditorReload {
 #[serde(transparent)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct FullScreen(pub bool);
+
+/// An output is on (true), or switched off with its settings kept: nothing is opened for it.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+#[serde(transparent)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct Open(pub bool);
 
 /// An output window stays above the other windows of the computer while it is not full screen (true).
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]

@@ -247,7 +247,7 @@ impl Switcher {
         let measure = self.shared.measure.lock().take()?;
         let snapshot = self.handle.snapshot();
         let me = snapshot.mes.get(measure.me)?;
-        let window = match first_window(&snapshot.outputs.routes, &me.name).filter(|(route, _)| route.open) {
+        let window = match first_window(&snapshot.outputs.routes, &me.name).filter(|(route, _)| route.open.0) {
             Some((_, window)) => window.fills().map_or("output window".into(), |display| format!("output window full screen on display {}", display.0 + 1)),
             None => "no output window".to_string(),
         };
@@ -285,7 +285,7 @@ fn leader_me(config: &Config) -> Result<Option<usize>, String> {
         Some(Reference::Internal) => None,
         Some(Reference::Me(name)) => Some(specs.iter().position(|spec| spec.name == *name).ok_or(format!("reference: no ME {}", name))?),
         None if specs.len() == 1 => Some(0),
-        None => specs.iter().position(|spec| spec.routes.iter().any(|route| route.open && matches!(route.sink, Sink::DeckLink(_)))),
+        None => specs.iter().position(|spec| spec.routes.iter().any(|route| route.open.0 && matches!(route.sink, Sink::DeckLink(_)))),
     })
 }
 

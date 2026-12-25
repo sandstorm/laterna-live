@@ -2,12 +2,9 @@
 import type { Feed } from "./Feed.ts";
 import type { MeName } from "./MeName.ts";
 import type { SurfaceId } from "./SurfaceId.ts";
+import type { SurfaceName } from "./SurfaceName.ts";
 
 /**
  * A surface as show.json and the pages have it: `{"id": 1, "name": "Wall", "me": "LED", "feed": "program"}`.
  */
-export type Surface = { id: SurfaceId, 
-/**
- * what the operator calls it
- */
-name: string, me: MeName, feed: Feed, };
+export type Surface = { id: SurfaceId, name: SurfaceName, me: MeName, feed: Feed, };
