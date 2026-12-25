@@ -1,6 +1,6 @@
 import type { Scene } from "../../../generated/index.ts";
 import { sortedJson } from "../../../core/json/json.ts";
-import { controlsOf, restartOf, sendToScene } from "../../../core/scenes/scenes.ts";
+import { controlsOf, sendToScene } from "../../../core/scenes/scenes.ts";
 import type { Show } from "../../../core/show/show.ts";
 import { html, morphChildren } from "../../../hosts/dom/dom.ts";
 import { holdButton } from "../../../hosts/widgets/widgets.ts";
@@ -36,7 +36,7 @@ export class StripHead {
       this.#buildPresets(scene.id);
     }
     const me = this.#show.activeMe;
-    const from = sortedJson([scene.id, scene.name, scene.kind, scene.look, scene.edit, restartOf(scene), state.show.groups[scene.group], state.show.arrangement, me.name, me.dsks.length, this.#settingsOpen]);
+    const from = sortedJson([scene.id, scene.name, scene.kind, scene.look, scene.edit, scene.usuallyRestarts, state.show.arrangement, me.name, me.dsks.length, this.#settingsOpen]);
     if (from !== this.#builtFrom) {
       this.#builtFrom = from;
       this.#build(scene);
@@ -56,7 +56,7 @@ export class StripHead {
       this.draw(scene);
     };
     const edit = scene.edit ? [html`<a class="strip-head__edit" href=${scene.edit} target="_blank">edit ↗</a>`] : [];
-    morphChildren(this.#line, [settingsLine({ scene, group: this.#show.state.show.groups[scene.group] }, this.#settingsOpen, toggle), ...edit]);
+    morphChildren(this.#line, [settingsLine(scene, this.#settingsOpen, toggle), ...edit]);
     morphChildren(this.#panel, this.#settingsOpen ? [settingsPanel(this.#show, scene)] : []);
   }
 

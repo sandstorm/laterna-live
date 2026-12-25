@@ -2017,7 +2017,7 @@ function nameOf(state, id) {
   return scene?.look.name || scene?.name || id;
 }
 function restartOf(scene) {
-  return scene.look.autoRestart ?? scene.autoRestart;
+  return scene.look.autoRestart ?? scene.usuallyRestarts;
 }
 function saveLook(show2, scene, look2) {
   show2.change(lookIn(scene.id), look2, { do: "setLook", scene: scene.id, look: look2 });
@@ -9028,19 +9028,19 @@ function controlMenu(items, close) {
 // src/extensions/scene-strip/model/settings.ts
 var CAPS = [0, 30, 15, 10, 5, 2, 1];
 var RESOLUTIONS = [[1, "full"], [2, "half"], [4, "quarter"]];
-function settingsOf(scene, group) {
+function settingsOf(scene) {
   const { look: look2 } = scene;
-  return [restart(scene, group), ...look2.role === "key" ? [] : [automix2(look2)], ...frameRate(look2), ...resolution(look2)];
+  return [restart(scene), ...look2.role === "key" ? [] : [automix2(look2)], ...frameRate(look2), ...resolution(look2)];
 }
-function changedSettings(scene, group) {
-  return settingsOf(scene, group).filter(({ chosen, usual }) => chosen !== usual);
+function changedSettings(scene) {
+  return settingsOf(scene).filter(({ chosen, usual }) => chosen !== usual);
 }
 function lookNamed(scene, name) {
   return withField(scene.look, "name", name && name !== scene.name ? name : void 0);
 }
-function restart(scene, group) {
+function restart(scene) {
   const restarts = restartOf(scene);
-  const usually = scene.look.autoRestart === void 0 ? restarts : group?.autoRestart ?? scene.look.role === "key";
+  const usually = scene.usuallyRestarts;
   const chosen = (value) => withField(scene.look, "autoRestart", value === usually ? void 0 : value);
   return {
     title: "on take",
@@ -9119,8 +9119,8 @@ function withField(look2, field, value) {
 }
 
 // src/extensions/scene-strip/head/scene-settings.ts
-function settingsLine({ scene, group }, isOpen, toggle2) {
-  const texts = changedSettings(scene, group).map(({ title, hint, choices, chosen }) => html2`<span class="scene-settings__item scene-settings__item--changed" title=${hint ?? null}>${title}<b>${choices[chosen]?.label ?? ""}</b></span>`);
+function settingsLine(scene, isOpen, toggle2) {
+  const texts = changedSettings(scene).map(({ title, hint, choices, chosen }) => html2`<span class="scene-settings__item scene-settings__item--changed" title=${hint ?? null}>${title}<b>${choices[chosen]?.label ?? ""}</b></span>`);
   return html2`<div class="scene-settings">
     <button class=${classes("scene-settings__gear", isOpen && "scene-settings__gear--on")} title="change its name, the rows it is on, restart on take, automix, frame rate, resolution" onclick=${toggle2}>⚙</button>
     ${texts}
@@ -9133,7 +9133,7 @@ function settingsPanel(show2, scene) {
   return html2`<div class="scene-settings scene-settings--panel">
     <label class="scene-settings__item">name${name}</label>
     <span class="scene-settings__item">on ${me.name} as${rowButtons(show2, me, scene)}</span>
-    ${settingsOf(scene, show2.state.show.groups[scene.group]).map((setting) => menu2(show2, scene, setting))}
+    ${settingsOf(scene).map((setting) => menu2(show2, scene, setting))}
   </div>`;
 }
 function menu2(show2, scene, { title, hint, choices, chosen }) {
@@ -9174,7 +9174,7 @@ var StripHead = class {
       this.#buildPresets(scene.id);
     }
     const me = this.#show.activeMe;
-    const from2 = sortedJson([scene.id, scene.name, scene.kind, scene.look, scene.edit, restartOf(scene), state.show.groups[scene.group], state.show.arrangement, me.name, me.dsks.length, this.#settingsOpen]);
+    const from2 = sortedJson([scene.id, scene.name, scene.kind, scene.look, scene.edit, scene.usuallyRestarts, state.show.arrangement, me.name, me.dsks.length, this.#settingsOpen]);
     if (from2 !== this.#builtFrom) {
       this.#builtFrom = from2;
       this.#build(scene);
@@ -9192,7 +9192,7 @@ var StripHead = class {
       this.draw(scene);
     };
     const edit = scene.edit ? [html2`<a class="strip-head__edit" href=${scene.edit} target="_blank">edit ↗</a>`] : [];
-    morphChildren(this.#line, [settingsLine({ scene, group: this.#show.state.show.groups[scene.group] }, this.#settingsOpen, toggle2), ...edit]);
+    morphChildren(this.#line, [settingsLine(scene, this.#settingsOpen, toggle2), ...edit]);
     morphChildren(this.#panel, this.#settingsOpen ? [settingsPanel(this.#show, scene)] : []);
   }
   /** As the APC's two lowest rows: 7 presets and 🎲, 7 presets and reset. */

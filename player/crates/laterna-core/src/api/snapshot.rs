@@ -110,8 +110,8 @@ pub struct SceneInfo {
     pub animation_values: Values,
     /// where each colour's fader is, 0..1, by name
     pub hues: BTreeMap<ControlName, f64>,
-    /// restarts on take
-    pub auto_restart: AutoRestart,
+    /// restarts on take while its look does not say (`PerFrame::usually_restarts`)
+    pub usually_restarts: AutoRestart,
     /// why it does not run (it failed to load, crashed)
     pub note: Option<String>,
     /// its cost when it last ran, and whether it runs now

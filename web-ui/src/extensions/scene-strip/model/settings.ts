@@ -1,4 +1,4 @@
-import type { Group, Scene, SceneLook } from "../../../generated/index.ts";
+import type { Scene, SceneLook } from "../../../generated/index.ts";
 import { restartOf } from "../../../core/scenes/scenes.ts";
 
 /** One setting of a scene, with what can be chosen. */
@@ -23,14 +23,14 @@ const CAPS = [0, 30, 15, 10, 5, 2, 1];
 const RESOLUTIONS = [[1, "full"], [2, "half"], [4, "quarter"]] as const;
 
 /** Restart on take, automix, frame rate, resolution, and what goes with a cap and a smaller picture. */
-export function settingsOf(scene: Scene, group?: Group): Setting[] {
+export function settingsOf(scene: Scene): Setting[] {
   const { look } = scene;
-  return [restart(scene, group), ...(look.role === "key" ? [] : [automix(look)]), ...frameRate(look), ...resolution(look)];
+  return [restart(scene), ...(look.role === "key" ? [] : [automix(look)]), ...frameRate(look), ...resolution(look)];
 }
 
 /** The settings somebody changed. */
-export function changedSettings(scene: Scene, group?: Group): Setting[] {
-  return settingsOf(scene, group).filter(({ chosen, usual }) => chosen !== usual);
+export function changedSettings(scene: Scene): Setting[] {
+  return settingsOf(scene).filter(({ chosen, usual }) => chosen !== usual);
 }
 
 /** The scene's look with its own name; empty, or the catalog's: without one. */
@@ -38,10 +38,9 @@ export function lookNamed(scene: Scene, name: string): SceneLook {
   return withField(scene.look, "name", name && name !== scene.name ? name : undefined);
 }
 
-function restart(scene: Scene, group?: Group): Setting {
+function restart(scene: Scene): Setting {
   const restarts = restartOf(scene);
-  // (as laterna-core's PerFrame::auto_restart: the group's, else keys restart)
-  const usually = scene.look.autoRestart === undefined ? restarts : (group?.autoRestart ?? scene.look.role === "key");
+  const usually = scene.usuallyRestarts;
   const chosen = (value: boolean) => withField(scene.look, "autoRestart", value === usually ? undefined : value);
   return {
     title: "on take",

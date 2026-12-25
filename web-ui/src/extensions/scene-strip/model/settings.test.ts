@@ -8,13 +8,13 @@ function inWords(look: SceneLook, more = {}): Record<string, string> {
   return Object.fromEntries(settingsOf(testScene("g/s1", { look, ...more })).map(({ title, choices, chosen }) => [title, choices[chosen].label]));
 }
 
-/** The settings that are not as usual, in a group that says `autoRestart`. */
-const changed = (look: SceneLook, autoRestart: boolean | null = null, more = {}) =>
-  changedSettings(testScene("g/s1", { look, ...more }), { name: "g", autoRestart }).map(({ title }) => title);
+/** The settings that are not as usual, of a scene that usually restarts on take, or not. */
+const changed = (look: SceneLook, usuallyRestarts = false) =>
+  changedSettings(testScene("g/s1", { look, usuallyRestarts })).map(({ title }) => title);
 
 /** The look after choosing `label` in the setting `title`. */
-function choosing(look: SceneLook, title: string, label: string): SceneLook {
-  return settingsOf(testScene("g/s1", { look })).find((setting) => setting.title === title)!.choices.find((choice) => choice.label === label)!.look;
+function choosing(look: SceneLook, title: string, label: string, more = {}): SceneLook {
+  return settingsOf(testScene("g/s1", { look, ...more })).find((setting) => setting.title === title)!.choices.find((choice) => choice.label === label)!.look;
 }
 
 test("a scene with nothing set", () => {
@@ -22,7 +22,7 @@ test("a scene with nothing set", () => {
 });
 
 test("automix never picks a key: it is not asked", () => {
-  expect(inWords({ role: "key" }, { autoRestart: true })).toEqual({ "on take": "restart", "frame rate": "every frame", resolution: "full" });
+  expect(inWords({ role: "key" }, { usuallyRestarts: true })).toEqual({ "on take": "restart", "frame rate": "every frame", resolution: "full" });
 });
 
 test("a cap and a smaller picture bring a setting of their own", () => {
@@ -48,13 +48,18 @@ test("a name of its own; the catalog's name is none", () => {
 
 test("only what somebody changed counts as changed", () => {
   expect(changed({ role: "background" })).toEqual([]);
-  expect(changed({ role: "background" }, true, { autoRestart: true })).toEqual([]);
+  expect(changed({ role: "background" }, true)).toEqual([]);
   expect(changed({ role: "background", autoRestart: true }, true)).toEqual([]);
   expect(changed({ role: "background", autoRestart: false }, true)).toEqual(["on take"]);
-  expect(changed({ role: "key", autoRestart: false })).toEqual(["on take"]);
+  expect(changed({ role: "key", autoRestart: false }, true)).toEqual(["on take"]);
   expect(changed({ role: "background", automix: false, frameRateCap: { fps: 10, blend: true } })).toEqual(["automix", "frame rate"]);
 });
 
 test("the usual restart is no field of the look", () => {
   expect(choosing({ role: "background", autoRestart: true }, "on take", "keep running")).toEqual({ role: "background" });
+});
+
+test("a scene that usually restarts, set to keep running, stays so when that is chosen again", () => {
+  const look: SceneLook = { role: "background", autoRestart: false };
+  expect(choosing(look, "on take", "keep running", { usuallyRestarts: true })).toEqual(look);
 });

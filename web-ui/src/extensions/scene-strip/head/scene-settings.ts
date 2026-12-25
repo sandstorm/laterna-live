@@ -1,4 +1,4 @@
-import type { Group, Me, Scene } from "../../../generated/index.ts";
+import type { Me, Scene } from "../../../generated/index.ts";
 import { isDskRow, isVisible, rowLabel, rowsOf } from "../../../core/arrangement/arrangement.ts";
 import { setVisible } from "../../../core/banks/banks.ts";
 import { saveLook } from "../../../core/scenes/scenes.ts";
@@ -9,8 +9,8 @@ import { changedSettings, lookNamed, settingsOf, type Setting } from "../model/s
 import "./scene-settings.css";
 
 /** The ⚙ that opens the panel with the settings, and the settings that are not as usual. */
-export function settingsLine({ scene, group }: { scene: Scene; group?: Group }, isOpen: boolean, toggle: () => void): HTMLElement {
-  const texts = changedSettings(scene, group).map(({ title, hint, choices, chosen }) => html`<span class="scene-settings__item scene-settings__item--changed" title=${hint ?? null}>${title}<b>${choices[chosen]?.label ?? ""}</b></span>`);
+export function settingsLine(scene: Scene, isOpen: boolean, toggle: () => void): HTMLElement {
+  const texts = changedSettings(scene).map(({ title, hint, choices, chosen }) => html`<span class="scene-settings__item scene-settings__item--changed" title=${hint ?? null}>${title}<b>${choices[chosen]?.label ?? ""}</b></span>`);
   return html`<div class="scene-settings">
     <button class=${classes("scene-settings__gear", isOpen && "scene-settings__gear--on")} title="change its name, the rows it is on, restart on take, automix, frame rate, resolution" onclick=${toggle}>⚙</button>
     ${texts}
@@ -25,7 +25,7 @@ export function settingsPanel(show: Show, scene: Scene): HTMLElement {
   return html`<div class="scene-settings scene-settings--panel">
     <label class="scene-settings__item">name${name}</label>
     <span class="scene-settings__item">on ${me.name} as${rowButtons(show, me, scene)}</span>
-    ${settingsOf(scene, show.state.show.groups[scene.group]).map((setting) => menu(show, scene, setting))}
+    ${settingsOf(scene).map((setting) => menu(show, scene, setting))}
   </div>`;
 }
 

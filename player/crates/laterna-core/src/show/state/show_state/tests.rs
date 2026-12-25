@@ -99,6 +99,7 @@ fn restart_and_visibility() {
     assert!(f.auto_restart(&scene("bg/k", 0), &groups).0, "a key");
     assert!(f.auto_restart(&scene("lt/y", 1), &groups).0, "its group restarts");
     assert!(s.per_frame(AutoRestart(true)).auto_restart(&scene("bg/b", 0), &groups).0, "--auto-restart");
+    assert!(!f.usually_restarts(&scene("bg/a", 0), &groups).0, "whatever is set for it");
     let s = s.with_arrangement(Arrangement::parse(&json!({"buttons": {"*": {"pvw": {"bg/a": false}}}})).unwrap());
     assert!(!s.visible(&"LED".into(), Row::Pgm, &"bg/a".into()), "PGM follows PVW, \"*\" for all");
     assert!(s.visible(&"LED".into(), Row::Pvw, &"bg/b".into()) && !s.visible(&"LED".into(), Row::Dsk(laterna_show_types::ids::DskId(0)), &"bg/b".into()), "a background");

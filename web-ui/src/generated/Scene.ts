@@ -18,9 +18,9 @@ group: number,
  */
 look: SceneLook, 
 /**
- * restart on take, as the scene's folder says (its look may say otherwise)
+ * it restarts on take while its look does not say: as its group says, its role, --auto-restart
  */
-autoRestart: AutoRestart, 
+usuallyRestarts: AutoRestart, 
 /**
  * why it does not run
  */

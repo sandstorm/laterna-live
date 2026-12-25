@@ -12,9 +12,9 @@ export function nameOf(state: UiState, id: string): string {
   return scene?.look.name || scene?.name || id;
 }
 
-/** Whether `scene` starts again when taken: as set in its look, else as its folder says. */
+/** Whether `scene` starts again when taken: as set in its look, else as it usually does. */
 export function restartOf(scene: Scene): boolean {
-  return scene.look.autoRestart ?? scene.autoRestart;
+  return scene.look.autoRestart ?? scene.usuallyRestarts;
 }
 
 /** The scene looks like `look` from now on. */

@@ -88,7 +88,7 @@ fn busy_show() -> Snapshot {
     let cost = Cost { mean: ms(5), cpu: ms(2), max: ms(9), turn: ms(1), fps: 50.0, gpu: Some(ms(1)) };
     let info = vec![
         SceneInfo { kind: SourceKind::Cables, params, params_known: true, animation_values: Values::from([("tint".into(), ParamValue::Color([0.5; 4]))]), hues: [("tint".into(), 0.25)].into(), cost: Some((cost, true)), ..Default::default() },
-        SceneInfo { kind: SourceKind::Isf, auto_restart: AutoRestart(true), note: Some("failed".into()), cost: Some((Cost { gpu: None, ..cost }, false)), ..Default::default() },
+        SceneInfo { kind: SourceKind::Isf, usually_restarts: AutoRestart(true), note: Some("failed".into()), cost: Some((Cost { gpu: None, ..cost }, false)), ..Default::default() },
         SceneInfo { kind: SourceKind::Shadertoy, ..Default::default() },
     ];
     let question = WizardQuestion::Pick(WizardScreen {
@@ -144,7 +144,7 @@ fn state_lists_mes_and_tally() {
     assert_eq!(v["show"]["scenes"][0]["edit"], "/edit/led/a%20b");
     assert_eq!(v["show"]["scenes"][1]["edit"], Value::Null, "only cables has the editor");
     assert_eq!((&v["show"]["scenes"][0]["look"]["role"], &v["show"]["scenes"][1]["look"]["role"]), (&json!("background"), &json!("key")), "as stored");
-    assert_eq!(v["show"]["scenes"][1]["autoRestart"], true);
+    assert_eq!(v["show"]["scenes"][1]["usuallyRestarts"], true);
     assert_eq!(v["controls"]["led/a b"]["presets"]["3"]["values"]["speed"], 1.0);
     assert_eq!(v["live"]["mes"][0]["size"], json!([768, 256]));
     assert_eq!(v["live"]["controller"]["bank"], 1, "counted from 0, as every bank");

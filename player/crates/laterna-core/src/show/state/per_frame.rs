@@ -90,16 +90,16 @@ impl PerFrame {
         self.keys.contains(scene)
     }
 
-    /// The scene waits at its first frame until it goes on air: set per scene, else its group's, else for keys
-    /// (and for every scene with `auto_restart_all`).
+    /// The scene waits at its first frame until it goes on air: as set for it, else as it usually does.
     pub fn auto_restart(&self, scene: &Scene, groups: &[Group]) -> AutoRestart {
-        if let Some(restart) = self.auto_restart.get(&scene.id) {
-            return *restart;
-        }
-        if let Some(restart) = groups.get(scene.group).and_then(|group| group.auto_restart) {
-            return restart;
-        }
-        AutoRestart(self.is_key(&scene.id) || self.auto_restart_all.0)
+        self.auto_restart.get(&scene.id).copied().unwrap_or_else(|| self.usually_restarts(scene, groups))
+    }
+
+    /// What `auto_restart` is while nothing is set for the scene: its group's, else for keys (and for every scene with
+    /// `auto_restart_all`).
+    pub fn usually_restarts(&self, scene: &Scene, groups: &[Group]) -> AutoRestart {
+        let of_group = groups.get(scene.group).and_then(|group| group.auto_restart);
+        of_group.unwrap_or(AutoRestart(self.is_key(&scene.id) || self.auto_restart_all.0))
     }
 
     pub fn audio_gain(&self, scene: &SceneId) -> AudioGain {

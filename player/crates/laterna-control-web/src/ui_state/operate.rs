@@ -109,8 +109,6 @@ pub struct LogPart(pub Vec<String>);
 #[serde(rename_all = "camelCase")]
 pub struct Group {
     pub name: String,
-    /// its scenes restart on take, or not (null: by role)
-    pub auto_restart: Option<AutoRestart>,
 }
 
 /// A scene of the catalog with what its source says about it.
@@ -123,8 +121,8 @@ pub struct Scene {
     pub group: usize,
     /// how the operator set it up (role, name, restart on take, frame rate cap, render scale)
     pub look: SceneLook,
-    /// restart on take, as the scene's folder says (its look may say otherwise)
-    pub auto_restart: AutoRestart,
+    /// it restarts on take while its look does not say: as its group says, its role, --auto-restart
+    pub usually_restarts: AutoRestart,
     /// why it does not run
     pub note: Option<String>,
     pub kind: SourceKind,
@@ -185,7 +183,7 @@ fn show(snapshot: &Snapshot, extra: &Extra) -> ShowPart {
     ShowPart {
         build: extra.build.to_string(),
         start_note: extra.start_note.clone(),
-        groups: snapshot.groups.iter().map(|group| Group { name: group.name.clone(), auto_restart: group.auto_restart }).collect(),
+        groups: snapshot.groups.iter().map(|group| Group { name: group.name.clone() }).collect(),
         scenes: snapshot.scenes.iter().zip(&snapshot.info).map(|(scene, info)| self::scene(snapshot, scene, info, extra)).collect(),
         arrangement: snapshot.state.arrangement().clone(),
         selected: snapshot.selected().cloned(),
@@ -220,7 +218,7 @@ fn scene(snapshot: &Snapshot, scene: &laterna_core::show::catalog::Scene, info: 
         name: scene.name.clone(),
         group: scene.group,
         look: snapshot.state.look(id).clone(),
-        auto_restart: info.auto_restart,
+        usually_restarts: info.usually_restarts,
         note: info.note.clone(),
         kind: info.kind,
         params: info.params.clone(),

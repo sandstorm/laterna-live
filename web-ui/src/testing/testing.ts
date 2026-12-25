@@ -24,7 +24,7 @@ export function testState(): UiState {
 
 export function testScene(id: string, more: Partial<Scene> = {}): Scene {
   const name = id.split("/").at(-1)!;
-  return { id, name, group: 0, look: { role: "background" }, autoRestart: false, note: null, kind: "cables", params: [], images: null, paramsKnown: true, edit: null, thumbnail: null, ...more } as Scene;
+  return { id, name, group: 0, look: { role: "background" }, usuallyRestarts: false, note: null, kind: "cables", params: [], images: null, paramsKnown: true, edit: null, thumbnail: null, ...more } as Scene;
 }
 
 export function testMe(name: string, more: Partial<Me> = {}): Me {

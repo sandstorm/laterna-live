@@ -65,7 +65,7 @@ impl Desk {
                 params_known: self.controls.params_known(&scene.id),
                 animation_values: self.controls.animation_values(&scene.id, palette(scene).as_deref()),
                 hues: self.controls.hues(&scene.id, palette(scene).as_deref()),
-                auto_restart: per_frame.auto_restart(scene, &groups),
+                usually_restarts: per_frame.usually_restarts(scene, &groups),
                 note: self.sources.note(&scene.id),
                 cost: self.costs.get(&scene.id),
             }
