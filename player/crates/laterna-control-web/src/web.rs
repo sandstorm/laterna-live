@@ -4,11 +4,12 @@
 use std::sync::Arc;
 
 use laterna_core::api::answer::RequestId;
-use laterna_core::api::command::{Command, InternalCommand, NewTimeline, OutputCommand, RouteAnswer, RouteRequest, ShowCommand, WizardRequest};
+use laterna_core::api::command::{Command, NewTimeline, OutputCommand, RouteAnswer, RouteRequest, ShowCommand, WizardRequest};
 use laterna_core::api::handle::SwitcherHandle;
 use laterna_core::api::snapshot::Snapshot;
 use laterna_core::show::config::NewGroup;
 use laterna_core::show::settings::{ShowMode, NOT_IN_SETUP_MODE};
+use laterna_core::show::state::SettingsCommand;
 use parking_lot::Mutex;
 
 use crate::address::from_outside;
@@ -124,7 +125,7 @@ impl Web {
     pub(crate) fn link_song_folder(&self, folder: &str) -> Result<(), String> {
         let found = self.config.folder.find_song_folder(folder).ok_or("there is no folder with sound files")?;
         self.show.snapshot().state.song_folders().with(found.clone())?;
-        self.show.send(InternalCommand::LinkSongFolder(found));
+        self.show.send(Command::Show(ShowCommand::Settings(SettingsCommand::LinkSongFolder { folder: found })));
         Ok(())
     }
 

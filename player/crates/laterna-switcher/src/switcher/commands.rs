@@ -11,7 +11,7 @@ use laterna_show_music::MusicCommand;
 use laterna_show_types::ids::{MeId, MeName, SceneId};
 use laterna_show_types::palette::{KeepsColors, Palette};
 use laterna_core::show::settings::{EditorReload, ShowMode};
-use laterna_core::show::state::SongFolders;
+use laterna_core::show::state::SettingsCommand;
 
 use crate::me::{Cmd, MeHandle};
 use super::desk::{record, Desk};
@@ -182,9 +182,16 @@ impl Desk {
         self.song_finder.find(SongSearch { show, folders, timelines: self.timelines.song_search(), music: self.music.files() });
     }
 
-    fn set_song_folders(&self, folders: SongFolders) {
-        self.state.set_song_folders(folders);
-        self.find_songs();
+    /// What the operator sets is kept in the state; the running sources and the song finder hear of what is theirs.
+    fn settings_command(&self, command: SettingsCommand) {
+        if let Err(e) = self.state.command(command.clone()) {
+            return log::warn!("settings: {}", e);
+        }
+        match command {
+            SettingsCommand::SetLook { scene, .. } => self.controls.look_changed(&scene),
+            SettingsCommand::LinkSongFolder { .. } | SettingsCommand::UnlinkSongFolder { .. } => self.find_songs(),
+            SettingsCommand::SetArrangement { .. } | SettingsCommand::Select { .. } | SettingsCommand::SetSoundOutputs { .. } => {}
+        }
     }
 
     /// The timelines on air are locked, from the moment they get there. Those on program or preview, or open in an editor, may
@@ -213,21 +220,14 @@ impl Desk {
                 }
                 record(&self.answers, |a| a.with_timeline(id, answer));
             }
-            ShowCommand::SetArrangement { arrangement } => self.state.set_arrangement(arrangement),
-            ShowCommand::SetLook { scene, look } => {
-                self.state.set_look(&scene, look);
-                self.controls.look_changed(&scene);
-            }
+            ShowCommand::Settings(command) => self.settings_command(command),
             ShowCommand::Beat(beat) => self.controls.beat(beat),
-            ShowCommand::SetSoundOutputs { outputs } => self.state.set_sound_outputs(outputs),
-            ShowCommand::UnlinkSongFolder { name } => self.set_song_folders(self.state.shared().song_folders().without(&name)),
             ShowCommand::TestSound { output } => self.sound.test(output),
             ShowCommand::FindSoundDevices => self.sound.find_devices(),
-            ShowCommand::Select { scene } => self.state.set_selected(scene),
             ShowCommand::ActiveMe { me } => self.set_active_me(me),
             ShowCommand::Bank { me, bank } => {
-                if let Some(me) = self.me(me) {
-                    self.state.set_bank(&me.name, bank);
+                if let Some(name) = self.me(me).map(|me| me.name.clone()) {
+                    self.operator.set_bank(name, bank);
                 }
             }
             ShowCommand::SetEditorReload { reload } => self.set_editor_reload(reload),
@@ -251,10 +251,6 @@ impl Desk {
             InternalCommand::SpeedEditor(input) => self.reported.speed_editor_input = input,
             InternalCommand::RenderJob(job) => self.reported.render_job = job.map(std::sync::Arc::new),
             InternalCommand::SongAdded => self.find_songs(),
-            InternalCommand::LinkSongFolder(folder) => match self.state.shared().song_folders().with(folder) {
-                Ok(folders) => self.set_song_folders(folders),
-                Err(e) => log::warn!("songs: {}", e),
-            },
             InternalCommand::SceneSaved(id) => self.route_saved(&id),
             InternalCommand::Live { scene, param, value } => {
                 // live in the scene's copies on every ME (on program only when saves reload it too)

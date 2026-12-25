@@ -22,7 +22,7 @@ mod tests {
     use super::*;
     use crate::wiring::source_loader::SourceKinds;
     use laterna_core::show::settings::AutoRestart;
-    use laterna_core::show::state::State;
+    use laterna_core::show::state::{Arrangement, SceneLook, SettingsCommand, State};
     use laterna_source::Env;
     use laterna_store_folder::FolderStore;
     use laterna_switcher::source::ShaderWatch;
@@ -77,10 +77,12 @@ mod tests {
         assert_eq!(e.iter().map(|e| e.id.as_str()).collect::<Vec<_>>(), ["bg/01-a", "lt/03-lt-x"]);
         assert!(!state.per_frame().auto_restart(&e[0], &shown.groups()).0);
         assert!(state.per_frame().auto_restart(&e[1], &shown.groups()).0, "its group restarts");
-        state.set_arrangement(laterna_core::show::state::Arrangement::parse(&serde_json::json!({"order": ["lt/03-lt-x"]})).unwrap());
-        state.set_look(&"bg/01-a".into(), laterna_core::show::state::SceneLook { auto_restart: Some(AutoRestart(true)), ..Default::default() });
+        let arrangement = Arrangement::parse(&serde_json::json!({"order": ["lt/03-lt-x"]})).unwrap();
+        state.command(SettingsCommand::SetArrangement { arrangement }).unwrap();
+        let look = SceneLook { auto_restart: Some(AutoRestart(true)), ..Default::default() };
+        state.command(SettingsCommand::SetLook { scene: "bg/01-a".into(), look }).unwrap();
         state.keep_me(&"LED".into(), MeOnAir::default().with_brightness(Brightness::new(0.42)));
-        state.set_selected(Some("bg/01-a".into()));
+        state.command(SettingsCommand::Select { scene: Some("bg/01-a".into()) }).unwrap();
         assert!(state.per_frame().auto_restart(&e[0], &shown.groups()).0);
         state.flush();
         assert!(root.join("state.json").is_file() && !root.join("layout.json").exists());

@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 
 use laterna_show_types::time::ShowSeconds;
 use laterna_show_mixing::MeCommand;
-use laterna_show_types::ids::{MeId, SceneId};
+use laterna_show_types::ids::SceneId;
 use laterna_core::api::handle::{self, SwitcherHandle};
 use laterna_core::show::catalog::Catalog;
 use laterna_core::show::config::Reference;
@@ -122,7 +122,7 @@ impl Switcher {
         }
         let routing = Arc::new(Routing { presenters, routes: Arc::new(Mutex::new(routes)), surfaces: Arc::new(Mutex::new(config.surfaces.clone())), applying: Default::default(), config: ports.config.clone(), wizard: ports.wizard, setup: Default::default() });
         let main_thread_frames = Arc::new(AtomicU64::new(0));
-        let operator = OperatorSettings { active_me: MeId(0), mode: Default::default(), editor_reload: config.editor_reload, edited_timeline: None };
+        let operator = OperatorSettings::new(config.editor_reload);
         let timelines = Timelines::new(ports.timelines.clone());
         let music = Music::new(state.shared().music().clone(), songs.clone());
         let song_finder = SongFinder::start(ports.timelines.clone(), songs.clone(), LOOK_AGAIN);

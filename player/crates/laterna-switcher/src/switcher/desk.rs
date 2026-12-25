@@ -199,7 +199,7 @@ impl Desk {
     fn keep_positions(&mut self) {
         self.positions_kept = Instant::now();
         let now = self.clock.clock().seconds();
-        self.state.set_timeline_positions(self.timelines.positions(now));
+        self.state.keep_timeline_positions(self.timelines.positions(now));
         self.music.keep_position(now);
         self.publish_music();
     }

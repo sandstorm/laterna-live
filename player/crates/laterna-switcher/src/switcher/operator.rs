@@ -1,9 +1,11 @@
 //! `OperatorSettings`: what the operator set besides the MEs.
 
+use std::collections::HashMap;
 use std::time::Instant;
 
 use laterna_core::api::command::{EditedView, EDITED_FOR};
-use laterna_show_types::ids::{MeId, SceneId};
+use laterna_show_types::ids::{BankId, MeId, MeName, SceneId};
+use laterna_core::show::banks::BANKS;
 use laterna_core::show::settings::{EditorReload, ShowMode};
 
 /// The settings around the MEs, as the snapshot shows them.
@@ -14,11 +16,27 @@ pub(super) struct OperatorSettings {
     pub(super) mode: ShowMode,
     /// Whether a save in the editor reloads the scene on program too (`ShowCommand::SetEditorReload`).
     pub(super) editor_reload: EditorReload,
+    /// The bank shown, per ME (`ShowCommand::Bank`): the first at the start.
+    banks: HashMap<MeName, BankId>,
     /// The timeline open in an editor, what the multiview shows for it, and when that was said last (`ShowCommand::EditTimeline`).
     pub(super) edited_timeline: Option<(SceneId, EditedView, Instant)>,
 }
 
 impl OperatorSettings {
+    /// As the show starts.
+    pub(super) fn new(editor_reload: EditorReload) -> OperatorSettings {
+        OperatorSettings { active_me: MeId(0), mode: ShowMode::default(), editor_reload, banks: HashMap::new(), edited_timeline: None }
+    }
+
+    /// The bank an ME shows on controllers.
+    pub(super) fn bank(&self, me: &MeName) -> BankId {
+        self.banks.get(me).copied().unwrap_or_default()
+    }
+
+    pub(super) fn set_bank(&mut self, me: MeName, bank: BankId) {
+        self.banks.insert(me, BankId(bank.0.min(BANKS as u8 - 1)));
+    }
+
     /// The timeline open in an editor at `now`: an editor that is gone said nothing for a while.
     pub(super) fn edited_timeline(&self, now: Instant) -> Option<SceneId> {
         let (scene, _, said) = self.edited_timeline.as_ref()?;
@@ -57,7 +75,7 @@ mod tests {
     fn an_editor_that_is_gone_is_forgotten() {
         let said = Instant::now();
         let edited_timeline = Some((SceneId::from("g/evening"), EditedView::Tiles, said));
-        let operator = OperatorSettings { active_me: MeId(0), mode: Default::default(), editor_reload: Default::default(), edited_timeline };
+        let operator = OperatorSettings { edited_timeline, ..OperatorSettings::new(Default::default()) };
         assert_eq!((operator.edited_timeline(said), operator.edited_view(said)), (Some("g/evening".into()), EditedView::Tiles));
         assert_eq!((operator.edited_timeline(said + EDITED_FOR), operator.edited_view(said + EDITED_FOR)), (None, EditedView::Timeline));
     }
@@ -65,7 +83,7 @@ mod tests {
     #[test]
     fn the_first_editor_holds_until_it_closes_or_is_gone() {
         let said = Instant::now();
-        let mut operator = OperatorSettings { active_me: MeId(0), mode: Default::default(), editor_reload: Default::default(), edited_timeline: None };
+        let mut operator = OperatorSettings::new(Default::default());
         let (evening, morning) = (SceneId::from("g/evening"), SceneId::from("g/morning"));
         operator.edit_timeline(evening.clone(), EditedView::Timeline, said);
         operator.edit_timeline(morning.clone(), EditedView::Timeline, said);

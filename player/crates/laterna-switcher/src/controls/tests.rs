@@ -4,7 +4,7 @@ use laterna_show_types::ids::PresetSlot;
 use laterna_show_timeline::TrackTarget;
 use laterna_core::api::command::BeatCommand;
 use laterna_show_types::controls::Animation;
-use laterna_core::show::state::SoundSettings;
+use laterna_core::show::state::{SettingsCommand, SoundSettings};
 use laterna_source::ParamValue;
 use serde_json::{json, Value};
 
@@ -72,7 +72,7 @@ fn controls_values_presets() {
     controls.recall_preset(&"video/02-glow".into(), PresetSlot(4));
     assert_eq!(show.state.animations(&"video/02-glow".into())["level"], up);
     controls.beat(BeatCommand::Sound(SoundSettings { attack: Some(0.5), ..Default::default() }));
-    show.state.set_arrangement(laterna_core::show::state::Arrangement::parse(&json!({"order": [], "buttons": {}})).unwrap());
+    show.state.command(SettingsCommand::SetArrangement { arrangement: laterna_core::show::state::Arrangement::parse(&json!({"order": [], "buttons": {}})).unwrap() }).unwrap();
     assert_eq!(show.state.to_json()["beat"]["attack"], json!(0.5));
     assert_eq!(show.state.animations(&"video/02-glow".into())["level"], up, "an arrangement from the page keeps it");
     controls.set_animation(&"video/02-glow".into(), &"level".into(), None);
@@ -121,7 +121,7 @@ fn controls_values_presets() {
     assert_ne!(show.state.values(&"video/02-glow".into())["tint"], tint, "not pinned any more");
 
     // kept in the state (the store writes it); a new arrangement keeps them
-    show.state.set_arrangement(laterna_core::show::state::Arrangement::parse(&json!({"order": [], "buttons": {}})).unwrap());
+    show.state.command(SettingsCommand::SetArrangement { arrangement: laterna_core::show::state::Arrangement::parse(&json!({"order": [], "buttons": {}})).unwrap() }).unwrap();
     controls.set_param(&"video/02-glow".into(), &"level".into(), ParamValue::Float(0.25));
     controls.set_param(&"video/02-glow".into(), &"level".into(), ParamValue::Bool(true));
     assert_eq!(store.saved().controls(&"video/02-glow".into()).values()["level"], ParamValue::Float(0.25), "a bool for a number: refused");

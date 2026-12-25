@@ -6,7 +6,7 @@ use laterna_core::api::command::{BeatCommand, Command, ShowCommand, SceneCommand
 use laterna_show_mixing::{BarPosition, Brightness, MeCommand};
 use laterna_show_types::ids::{BankId, DskId, MeId, PresetSlot, SceneId};
 use laterna_core::api::snapshot::{ParamValue, Snapshot};
-use laterna_core::show::state::Row;
+use laterna_core::show::state::{Row, SettingsCommand};
 
 use super::grid::{Half, AUTO, CUT, DSK_AUTO, DSK_ROWS, MES, PRESET_COLS, ROW_BANK, ROW_DSK, ROW_PGM, ROW_PRESETS, ROW_PVW, ROW_SEL, TAP, preset_pad, preset_slot};
 use super::state::{store, ApcMemory};
@@ -93,10 +93,10 @@ impl ApcMemory {
         let Some(e) = v.at(col) else { return vec![] };
         let id = e.id.clone();
         // switching selects
-        let select = Command::Show(ShowCommand::Select { scene: Some(id.clone()) });
+        let select = Command::Show(ShowCommand::Settings(SettingsCommand::Select { scene: Some(id.clone()) }));
         match row {
             // SEL: the shared one; again: none
-            ROW_SEL => vec![Command::Show(ShowCommand::Select { scene: (v.selected().as_ref() != Some(&id)).then_some(id) })],
+            ROW_SEL => vec![Command::Show(ShowCommand::Settings(SettingsCommand::Select { scene: (v.selected().as_ref() != Some(&id)).then_some(id) }))],
             r if (ROW_DSK..ROW_DSK + DSK_ROWS).contains(&r) => {
                 let k = r - ROW_DSK;
                 match v.dsk(k).filter(|_| v.visible(Row::Dsk(DskId(k as u8)), e)) {

@@ -10,8 +10,7 @@ use crate::show::config::NewGroup;
 use laterna_show_types::ids::{BankId, MeId, SceneId};
 use crate::show::settings::{EditorReload, ShowMode};
 use laterna_show_types::sound::SoundOutputId;
-use crate::show::state::{Arrangement, SceneLook};
-use laterna_show_music::SoundOutputs;
+use crate::show::state::SettingsCommand;
 
 /// The show as a whole.
 #[derive(PartialEq, Debug, Serialize, Deserialize)]
@@ -23,23 +22,16 @@ pub enum ShowCommand {
     /// an empty timeline as a scene (answer: `Answers::timeline`)
     #[serde(skip)]
     NewTimeline { id: RequestId, timeline: NewTimeline },
-    /// the grid's layout (order, buttons, banks), in effect at once
-    SetArrangement { arrangement: Arrangement },
-    /// how a scene is set up (role, name, restart on take, frame rate cap, render scale), in effect at once
-    SetLook { scene: SceneId, look: SceneLook },
+    /// what is kept in the show's state (its JSON is that of the `SettingsCommand`: `{"do": "select", …}`)
+    #[serde(skip)]
+    Settings(SettingsCommand),
     /// the tempo and the sound (its JSON is that of the `BeatCommand`: `{"do": "tap"}`)
     #[serde(skip)]
     Beat(BeatCommand),
-    /// where songs are heard from now on, kept in the show's state
-    SetSoundOutputs { outputs: SoundOutputs },
     /// this computer's sound devices looked for again
     FindSoundDevices,
-    /// the linked folder of sound files called `name` is no longer one; its files stay on the disk
-    UnlinkSongFolder { name: String },
     /// a short chime on this sound output
     TestSound { output: SoundOutputId },
-    /// the SEL scene, whose controls a SEL strip and faders show
-    Select { scene: Option<SceneId> },
     /// the ME controllers act on
     ActiveMe { me: MeId },
     /// the bank (`banks`) an ME shows on controllers

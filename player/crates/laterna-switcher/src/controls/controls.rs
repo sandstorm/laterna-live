@@ -64,7 +64,7 @@ impl Controls {
 
     /// The controls of `scene` are kept as `change` makes them of what they are.
     pub(super) fn keep(&self, scene: &SceneId, change: impl FnOnce(SceneControls) -> SceneControls) {
-        self.state.set_controls(scene, change(self.state.controls(scene)));
+        self.state.keep_controls(scene, change(self.state.controls(scene)));
     }
 
     /// The values set and what they follow, for a new source of `scene`.

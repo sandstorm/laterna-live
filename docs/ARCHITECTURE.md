@@ -498,8 +498,8 @@ For each: what it uses and who uses it (the report), then a crate if that goes o
      files through the port `MusicFiles`, and the command loop publishes `playing()`.
    - **1b.** (done 2026-12-24) The crate `laterna-show-music`: `playlist/` (`Playlist`, `SoundOutputs`), `api/`
      (`MusicCommand`, `MusicView`, `MusicFiles`), `running/` (`Music`, `PlayingMusic`). `SongFolders` stays in core: the
-     timelines use them as much. `ShowCommand::SetSoundOutputs` still sets the outputs through `State::set_sound_outputs`:
-     one value set whole, which the player only reads.
+     timelines use them as much. The outputs are set whole by a `SettingsCommand` (5):
+     the player only reads them.
 2. **mixing:** `MeOnAir`, automix, and from the switcher `me/transition.rs`, `me/dsk_state.rs`, `me/automix.rs`.
    - **2a.** (done 2026-12-25) `Palette` and `chance` in `laterna-show-types` (the controls and the animations use them as
      much); `State::set_on_air`, `set_brightness` and `set_palette` are gone: the command loop makes the finished `MeOnAir`,
@@ -518,6 +518,13 @@ For each: what it uses and who uses it (the report), then a crate if that goes o
      function (`colors_now`) for the picture and the display.
 4. **routing** (done 2026-12-25: a folder, `show/routing/`, as `laterna-core` needs all of it; `config` is built on it and it no longer on `config`): `route`, `surface`, `output_window`, `restart`, with `config` and `settings` (they use each other: one
    crate or a folder).
+
+5. **the state itself** (done 2026-12-25: no crate, it stays in `laterna-core` as every part of the show reads it): `State` has no setters.
+   What an operator sets of the show (arrangement, looks, SEL, sound outputs, linked song folders) is one `SettingsCommand`,
+   `State::command`. What another concept changes by commands of its own it only keeps: `keep_controls`, `keep_beat`,
+   `keep_timeline_positions`, beside `keep_me` and `keep_music`. The bank an ME shows is not kept: it went to `OperatorSettings`.
+   (owner 2026-12-25) After a `SettingsCommand` the command loop still tells the running sources of a look and looks for the
+   songs of a folder: `State` would have to know both.
 
 **Smells found beside the concepts** (owner 2026-12-25: change them), each a commit of its own:
 

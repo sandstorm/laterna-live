@@ -11,7 +11,7 @@ use laterna_show_mixing::{Automix, BarPosition, Brightness, DskCommand, MeComman
 use laterna_show_types::colour::Harmony;
 use crate::show::settings::{EditorReload, FullScreen, Open, ShowMode};
 use laterna_show_types::sound::SoundOutputId;
-use crate::show::state::{Arrangement, SceneLook, SoundSettings};
+use crate::show::state::{Arrangement, SceneLook, SettingsCommand, SoundSettings};
 use laterna_show_music::{AfterSong, MusicCommand, MusicSongId};
 use laterna_show_timeline::{ClipId, TimelineCommand, TimelineEdit};
 use laterna_source::ParamValue;
@@ -162,9 +162,10 @@ fn the_tempo() {
 #[test]
 fn the_show() {
     let show = |c| Command::Show(c);
+    let settings = |c| show(ShowCommand::Settings(c));
     same(r#"{"do": "rescan"}"#, show(ShowCommand::Rescan));
-    same(r#"{"do": "select", "scene": "led/x"}"#, show(ShowCommand::Select { scene: Some("led/x".into()) }));
-    same(r#"{"do": "select", "scene": null}"#, show(ShowCommand::Select { scene: None }));
+    same(r#"{"do": "select", "scene": "led/x"}"#, settings(SettingsCommand::Select { scene: Some("led/x".into()) }));
+    same(r#"{"do": "select", "scene": null}"#, settings(SettingsCommand::Select { scene: None }));
     same(r#"{"do": "activeMe", "me": 1}"#, show(ShowCommand::ActiveMe { me: MeId(1) }));
     same(r#"{"do": "bank", "me": 1, "bank": 2}"#, show(ShowCommand::Bank { me: MeId(1), bank: BankId(2) }));
     same(r#"{"do": "setEditorReload", "reload": "preview"}"#, show(ShowCommand::SetEditorReload { reload: EditorReload::PreviewOnly }));
@@ -174,9 +175,9 @@ fn the_show() {
     same(r#"{"do": "speedEditorLights", "page": "p", "lights": ["cut"], "wheel": "absolute", "take": false}"#, show(ShowCommand::SpeedEditorLights { page: PageId("p".into()), lights: vec![SpeedEditorKey::Cut], wheel: SpeedEditorWheel::Absolute, take: false }));
     same(r#"{"do": "closeTimeline", "scene": "g/evening"}"#, show(ShowCommand::CloseTimeline { scene: "g/evening".into() }));
     same(r#"{"do": "setMode", "mode": "setup"}"#, show(ShowCommand::SetMode { mode: ShowMode::Setup }));
-    same(r#"{"do": "setLook", "scene": "led/x", "look": {"role": "key"}}"#, show(ShowCommand::SetLook { scene: "led/x".into(), look: serde_json::from_str::<SceneLook>(r#"{"role": "key"}"#).unwrap() }));
+    same(r#"{"do": "setLook", "scene": "led/x", "look": {"role": "key"}}"#, settings(SettingsCommand::SetLook { scene: "led/x".into(), look: serde_json::from_str::<SceneLook>(r#"{"role": "key"}"#).unwrap() }));
     let arranged: Command = serde_json::from_str(r#"{"do": "setArrangement", "arrangement": {"order": ["sh/a"]}}"#).unwrap();
-    assert!(matches!(arranged, Command::Show(ShowCommand::SetArrangement { arrangement: Arrangement { ref order, .. } }) if order == &[SceneId::from("sh/a")]));
+    assert!(matches!(arranged, Command::Show(ShowCommand::Settings(SettingsCommand::SetArrangement { arrangement: Arrangement { ref order, .. } })) if order == &[SceneId::from("sh/a")]));
     assert!(refused(r#"{"do": "setArrangement", "arrangement": {"order": [1]}}"#).starts_with("setArrangement:"));
 }
 
@@ -186,12 +187,13 @@ fn what_is_no_command() {
     assert_eq!(refused(r#"{"act": {"action": "cut"}}"#), "a command needs \"do\"");
     assert!(refused(r#"{"do": "mes"}"#).contains("no command"), "a request with an answer has no JSON");
     assert!(refused(r#"{"do": "sceneSaved", "scene": "x"}"#).contains("no command"), "nor has an internal command");
+    assert!(refused(r#"{"do": "linkSongFolder", "folder": "/"}"#).contains("no command"), "a folder is looked at before it is linked");
 }
 
 #[test]
 fn every_name_belongs_to_one_family() {
     // the families but the DSK's are told apart by "do" alone: a name in two of them would hide one
-    let families = [names::<MeCommand>(), names::<SceneCommand>(), names::<MusicCommand>(), names::<OutputCommand>(), names::<BeatCommand>(), names::<ShowCommand>()];
+    let families = [names::<MeCommand>(), names::<SceneCommand>(), names::<MusicCommand>(), names::<OutputCommand>(), names::<BeatCommand>(), names::<SettingsCommand>(), names::<ShowCommand>()];
     assert!(families.iter().all(|names| !names.is_empty()), "{:?}", families);
     let all = families.concat();
     assert!(all.len() > 30, "{:?}", all);

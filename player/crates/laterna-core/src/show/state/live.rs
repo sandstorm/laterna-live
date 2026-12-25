@@ -2,7 +2,7 @@
 //! elsewhere, later). The MEs read what they need in every frame from a `PerFrame` that is swapped whenever it
 //! changes: the frame loop never waits for the lock controllers take.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use serde_json::Value;
@@ -12,9 +12,9 @@ use crate::show::catalog::Scene;
 use crate::show::settings::AutoRestart;
 use laterna_show_mixing::{Brightness, MeOnAir, OnAir};
 use crate::show::published::{Published, Reader};
-use laterna_show_types::ids::{BankId, MeName, SceneId};
+use laterna_show_types::ids::{MeName, SceneId};
 use laterna_show_types::controls::{Animations, PRESETS, Values};
-use crate::show::state::{Arrangement, BeatSettings, PerFrame, SceneControls, SceneLook, ShowState, SongFolders};
+use crate::show::state::{BeatSettings, PerFrame, SceneControls, SettingsCommand, ShowState};
 use laterna_show_music::{Playlist, SoundOutputs};
 
 /// Only the command loop changes it; any thread may read what it published.
@@ -27,8 +27,6 @@ pub struct State {
     store: Arc<dyn Store>,
     /// --auto-restart: every scene restarts on take, not only keys
     auto_restart_all: AutoRestart,
-    /// the bank shown, per ME (not kept)
-    bank: Published<HashMap<MeName, BankId>>,
 }
 
 impl State {
@@ -45,7 +43,6 @@ impl State {
             state: Published::new(state),
             store,
             auto_restart_all,
-            bank: Default::default(),
         })
     }
 
@@ -95,14 +92,24 @@ impl State {
         self.read(|s| s.to_json())
     }
 
-    /// A new arrangement, in effect at once; the control values, presets and the rest stay.
-    pub fn set_arrangement(&self, arrangement: Arrangement) {
-        self.change(|s| s.clone().with_arrangement(arrangement));
-    }
-
-    /// How `scene` is set up from now on.
-    pub fn set_look(&self, scene: &SceneId, look: SceneLook) {
-        self.change(|s| s.clone().with_look(scene, look));
+    /// Carries out what an operator sets. Err: it cannot be, and why; nothing changed.
+    pub fn command(&self, command: SettingsCommand) -> Result<(), String> {
+        match command {
+            SettingsCommand::SetArrangement { arrangement } => self.change(|s| s.clone().with_arrangement(arrangement)),
+            SettingsCommand::SetLook { scene, look } => self.change(|s| s.clone().with_look(&scene, look)),
+            SettingsCommand::Select { scene } if scene == self.selected() => {}
+            SettingsCommand::Select { scene } => self.change(|s| s.clone().with_selected(scene)),
+            SettingsCommand::SetSoundOutputs { outputs } => self.change(|s| s.clone().with_sound(outputs)),
+            SettingsCommand::LinkSongFolder { folder } => {
+                let folders = self.shared().song_folders().with(folder)?;
+                self.change(|s| s.clone().with_song_folders(folders));
+            }
+            SettingsCommand::UnlinkSongFolder { name } => {
+                let folders = self.shared().song_folders().without(&name);
+                self.change(|s| s.clone().with_song_folders(folders));
+            }
+        }
+        Ok(())
     }
 
     /// The whole state, for the snapshot (the same `Arc` until it changes).
@@ -110,24 +117,9 @@ impl State {
         self.state.get()
     }
 
-    /// The bank (`banks`) an ME shows on controllers.
-    pub fn bank(&self, me: &MeName) -> BankId {
-        self.bank.get().get(me).copied().unwrap_or_default()
-    }
-    pub fn set_bank(&self, me: &MeName, bank: BankId) {
-        let mut banks = (*self.bank.get()).clone();
-        banks.insert(me.clone(), BankId(bank.0.min(crate::show::banks::BANKS as u8 - 1)));
-        self.bank.set(Arc::new(banks));
-    }
-
     /// The SEL scene (whose controls are shown).
     pub fn selected(&self) -> Option<SceneId> {
         self.read(|s| s.selected().cloned())
-    }
-    pub fn set_selected(&self, scene: Option<SceneId>) {
-        if self.selected() != scene {
-            self.change(|s| s.clone().with_selected(scene));
-        }
     }
 
     /// What an ME had on program and preview when the show last ran (None: nothing known).
@@ -143,7 +135,7 @@ impl State {
     }
 
     /// Keeps where each timeline is, for the next start.
-    pub fn set_timeline_positions(&self, positions: BTreeMap<SceneId, f64>) {
+    pub fn keep_timeline_positions(&self, positions: BTreeMap<SceneId, f64>) {
         let changed = (*self.shared()).clone().with_timeline_positions(positions.clone());
         if changed.timeline_positions() != self.shared().timeline_positions() {
             self.change(|s| s.clone().with_timeline_positions(positions));
@@ -154,23 +146,15 @@ impl State {
     pub fn controls(&self, scene: &SceneId) -> SceneControls {
         self.read(|s| s.controls(scene).clone())
     }
-    pub fn set_controls(&self, scene: &SceneId, controls: SceneControls) {
+
+    /// Keeps the controls of `scene`. They are changed by the switcher's `Controls` alone.
+    pub fn keep_controls(&self, scene: &SceneId, controls: SceneControls) {
         self.change(|s| s.clone().with_controls(scene, |_| controls));
     }
 
-    /// What the beat listens to from now on, and its tempo.
-    pub fn set_beat(&self, beat: BeatSettings) {
+    /// Keeps what the beat listens to, and its tempo.
+    pub fn keep_beat(&self, beat: BeatSettings) {
         self.change(|s| s.clone().with_beat(beat));
-    }
-
-    /// Where songs are heard from now on.
-    pub fn set_sound_outputs(&self, outputs: SoundOutputs) {
-        self.change(|s| s.clone().with_sound(outputs));
-    }
-
-    /// The folders whose sound files the timelines and the music player may use from now on.
-    pub fn set_song_folders(&self, folders: SongFolders) {
-        self.change(|s| s.clone().with_song_folders(folders));
     }
 
     /// Keeps the music player's playlist, for the next start. It is changed by the player alone.
@@ -218,6 +202,7 @@ impl State {
 #[cfg(test)]
 pub mod tests {
     use super::*;
+    use crate::show::state::{FrameRateCap, SceneLook};
     use crate::testing::MemoryStore;
 
     /// A state in memory, and its store.
@@ -230,10 +215,11 @@ pub mod tests {
     fn changes_reach_the_store_and_the_frame_loop() {
         let (st, store) = in_memory(&[]);
         let before = st.per_frame();
-        st.set_selected(Some("x".into()));
+        st.command(SettingsCommand::Select { scene: Some("x".into()) }).unwrap();
         assert!(Arc::ptr_eq(&before, &st.per_frame()), "nothing the MEs read: the same");
         assert_eq!(store.saved().selected(), Some(&"x".into()));
-        st.set_look(&"g/a".into(), SceneLook { frame_rate_cap: Some(crate::show::state::FrameRateCap { fps: 5.0, blend: true }), ..Default::default() });
+        let look = SceneLook { frame_rate_cap: Some(FrameRateCap { fps: 5.0, blend: true }), ..Default::default() };
+        st.command(SettingsCommand::SetLook { scene: "g/a".into(), look }).unwrap();
         assert_eq!(st.per_frame().cap(&"g/a".into()).fps, 5.0);
         let n = store.saves();
         let preview = OnAir { program: None, preview: Some("y".into()) };
@@ -244,14 +230,26 @@ pub mod tests {
     }
 
     #[test]
+    fn a_folder_that_cannot_be_linked_changes_nothing() {
+        let (st, store) = in_memory(&[]);
+        let link = |folder: &str| st.command(SettingsCommand::LinkSongFolder { folder: folder.into() });
+        link("/music/set").unwrap();
+        let saves = store.saves();
+        assert!(link("/other/set").unwrap_err().contains("another folder called set"));
+        assert_eq!((store.saves(), store.saved().song_folders().iter().count()), (saves, 1));
+        st.command(SettingsCommand::UnlinkSongFolder { name: "set".into() }).unwrap();
+        assert_eq!(store.saved().song_folders().iter().count(), 0);
+    }
+
+    #[test]
     fn where_the_timelines_were() {
         let (st, store) = in_memory(&[]);
         let at = |seconds: f64| BTreeMap::from([(SceneId::from("g/show"), seconds), (SceneId::from("g/other"), 0.0)]);
-        st.set_timeline_positions(at(12.34567));
+        st.keep_timeline_positions(at(12.34567));
         assert_eq!(store.saved().timeline_positions(), &BTreeMap::from([(SceneId::from("g/show"), 12.346)]), "one at its start is not named");
         assert_eq!(ShowState::from_json(&store.saved().to_json()).unwrap(), store.saved());
         let saves = store.saves();
-        st.set_timeline_positions(at(12.34567));
+        st.keep_timeline_positions(at(12.34567));
         assert_eq!(store.saves(), saves, "the same again: not saved again");
         st.forget_last();
         assert!(store.saved().timeline_positions().is_empty());

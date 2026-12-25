@@ -12,8 +12,6 @@ mod output;
 mod scene;
 mod show;
 
-use std::path::PathBuf;
-
 use laterna_source::ParamValue;
 
 use laterna_show_mixing::MeCommand;
@@ -21,6 +19,7 @@ use laterna_show_music::MusicCommand;
 use laterna_show_timeline::TimelineCommand;
 use laterna_show_types::ids::{ControlName, MeId, SceneId};
 use crate::show::routing::output_window::WindowId;
+use crate::show::state::SettingsCommand;
 
 pub use beat::{BeatCommand, TempoScale};
 pub use controller::{ControllerView, FaderView};
@@ -55,8 +54,6 @@ pub enum InternalCommand {
     Controller(ControllerView),
     /// a sound file came into a timeline's folder or the music player's
     SongAdded,
-    /// the timelines and the music player may use the sound files in this folder (a whole path that was looked at)
-    LinkSongFolder(PathBuf),
     /// a scene was saved (the editor): reloaded where it runs
     SceneSaved(SceneId),
     /// a source parameter of the scene set live in the running copies, not kept (the editor: "port/<op>/<port>")
@@ -69,8 +66,8 @@ pub enum InternalCommand {
 
 impl Command {
     /// Whether it changes the installation, puts test images on air or a test sound on the loudspeakers: refused while the show is in `ShowMode::Show`.
-    /// What plays the show, sets up scenes and helps when an output fails is always there. Sound files (an upload, a linked
-    /// folder; they come over HTTP and as `InternalCommand`s, not here) are content of the timelines and the music player, set
+    /// What plays the show, sets up scenes and helps when an output fails is always there. Sound files (a linked
+    /// folder; an upload comes over HTTP and as an `InternalCommand`, not here) are content of the timelines and the music player, set
     /// up on the fly as scenes are: never refused.
     pub fn needs_setup(&self) -> bool {
         match self {
@@ -86,9 +83,11 @@ impl Command {
                 OutputCommand::DisplayRate { .. } | OutputCommand::ShowRate { .. } => false,
             },
             Command::Show(command) => match command {
-                ShowCommand::AddGroup { .. } | ShowCommand::SetSoundOutputs { .. } | ShowCommand::TestSound { .. } => true,
-                ShowCommand::Rescan | ShowCommand::NewTimeline { .. } | ShowCommand::UnlinkSongFolder { .. } | ShowCommand::SetArrangement { .. } | ShowCommand::SetLook { .. } => false,
-                ShowCommand::Beat(_) | ShowCommand::Select { .. } | ShowCommand::ActiveMe { .. } | ShowCommand::Bank { .. } => false,
+                ShowCommand::AddGroup { .. } | ShowCommand::Settings(SettingsCommand::SetSoundOutputs { .. }) | ShowCommand::TestSound { .. } => true,
+                ShowCommand::Rescan | ShowCommand::NewTimeline { .. } => false,
+                ShowCommand::Settings(SettingsCommand::SetArrangement { .. } | SettingsCommand::SetLook { .. } | SettingsCommand::Select { .. }) => false,
+                ShowCommand::Settings(SettingsCommand::LinkSongFolder { .. } | SettingsCommand::UnlinkSongFolder { .. }) => false,
+                ShowCommand::Beat(_) | ShowCommand::ActiveMe { .. } | ShowCommand::Bank { .. } => false,
                 ShowCommand::SpeedEditorLights { .. } | ShowCommand::SetEditorReload { .. } | ShowCommand::SetMode { .. } | ShowCommand::FindSoundDevices | ShowCommand::EditTimeline { .. } | ShowCommand::CloseTimeline { .. } => false,
             },
         }

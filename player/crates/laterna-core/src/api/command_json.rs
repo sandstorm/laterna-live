@@ -8,7 +8,8 @@
 //!   {"do": "chooseSong", "song": 3}                                    the music     MusicCommand
 //!   {"do": "showWindow", "me": 0, "open": true}                        the outputs   OutputCommand
 //!   {"do": "tap"}                                                      the tempo     BeatCommand
-//!   {"do": "select", "scene": "led/x"}                                 the show      ShowCommand
+//!   {"do": "select", "scene": "led/x"}                                 the settings  SettingsCommand
+//!   {"do": "rescan"}                                                   the show      ShowCommand
 //! ```
 //!
 //! Each family is an enum tagged by "do"; a name belongs to one family only (the DSK's and the timeline's, picked by "dsk" and "timeline", aside), so
@@ -21,6 +22,7 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::{json, Map, Value};
 
 use crate::api::command::{BeatCommand, Command, OutputCommand, ShowCommand};
+use crate::show::state::SettingsCommand;
 use laterna_show_mixing::MeCommand;
 use laterna_show_music::MusicCommand;
 
@@ -34,6 +36,7 @@ impl Serialize for Command {
             Command::Music(command) => with_target(&[], command),
             Command::Outputs(command) => with_target(&[], command),
             Command::Show(ShowCommand::Beat(command)) => with_target(&[], command),
+            Command::Show(ShowCommand::Settings(command)) => with_target(&[], command),
             Command::Show(command) => with_target(&[], command),
         };
         fields.map_err(S::Error::custom)?.serialize(s)
@@ -73,6 +76,9 @@ impl<'de> Deserialize<'de> for Command {
         }
         if let Some(command) = family::<BeatCommand>(&v) {
             return Ok(Command::Show(ShowCommand::Beat(command.map_err(wrong)?)));
+        }
+        if let Some(command) = family::<SettingsCommand>(&v) {
+            return Ok(Command::Show(ShowCommand::Settings(command.map_err(wrong)?)));
         }
         match family::<ShowCommand>(&v) {
             Some(command) => Ok(Command::Show(command.map_err(wrong)?)),
@@ -154,6 +160,7 @@ pub enum CommandJson {
     Music(MusicCommand),
     Outputs(OutputCommand),
     Beat(BeatCommand),
+    Settings(SettingsCommand),
     Show(ShowCommand),
 }
 

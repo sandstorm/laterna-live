@@ -81,7 +81,7 @@ impl Desk {
                 size: (me.frames.width, me.frames.height),
                 view: me.view(),
                 automix: slot.automix.settings(),
-                bank: self.state.bank(&me.name),
+                bank: self.operator.bank(&me.name),
             })
         };
         self.mes.iter().filter_map(snapshot).collect()

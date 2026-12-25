@@ -114,6 +114,7 @@ export type { SceneId } from "./SceneId.ts";
 export type { SceneLook } from "./SceneLook.ts";
 export type { Section } from "./Section.ts";
 export type { ServerMessage } from "./ServerMessage.ts";
+export type { SettingsCommand } from "./SettingsCommand.ts";
 export type { SetupMe } from "./SetupMe.ts";
 export type { ShowCommand } from "./ShowCommand.ts";
 export type { ShowMe } from "./ShowMe.ts";

@@ -7,7 +7,7 @@ use laterna_show_types::ids::{BankId, DskId, MeId, PresetSlot, SceneId};
 use laterna_core::api::me_view::MeView;
 use laterna_core::api::snapshot::{MeSnapshot, Param, ParamKind, ParamValue, SceneInfo, Snapshot};
 use laterna_core::show::catalog::Scene;
-use laterna_core::show::state::{Role, SceneLook, ShowState};
+use laterna_core::show::state::{Role, SceneLook, SettingsCommand, ShowState};
 use serde_json::json;
 
 use super::grid::{AUTO, CUT, HOLD, ROW_BANK, ROW_DSK, ROW_PGM, ROW_PRESETS, ROW_PVW, ROW_SEL, TAP};
@@ -72,12 +72,12 @@ impl Apc {
 fn pads_and_buttons_act() {
     let mut a = Apc::new();
     let me = |c| Command::Me(MeId(0), c);
-    let select = |id: &str| Command::Show(ShowCommand::Select { scene: Some(id.into()) });
+    let select = |id: &str| Command::Show(ShowCommand::Settings(SettingsCommand::Select { scene: Some(id.into()) }));
     assert_eq!(a.press(ROW_PGM, 1), [select("sh/b"), me(MeCommand::Program { scene: "sh/b".into() })], "switching selects");
     assert_eq!(a.press(ROW_PVW, 0)[1], me(MeCommand::Cue { scene: "sh/a".into() }));
     assert_eq!(a.press(ROW_SEL, 1), [select("sh/b")], "SEL is the shared one");
     a.s = selected(Some("sh/b"));
-    assert_eq!(a.press(ROW_SEL, 1), [Command::Show(ShowCommand::Select { scene: None })], "again: none");
+    assert_eq!(a.press(ROW_SEL, 1), [Command::Show(ShowCommand::Settings(SettingsCommand::Select { scene: None }))], "again: none");
     assert!(a.press(ROW_PGM, 5).is_empty(), "an empty column does nothing");
     assert!(a.press(ROW_DSK, 0).is_empty(), "a background has no button on the DSK rows");
     assert_eq!(a.button(CUT, true), [me(MeCommand::Cut)]);

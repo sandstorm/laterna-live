@@ -107,7 +107,7 @@ impl Controls {
     /// A command to the beat; its settings are kept.
     pub fn beat(&self, command: BeatCommand) {
         if let Some(settings) = self.beat.command(command) {
-            self.state.set_beat(settings);
+            self.state.keep_beat(settings);
         }
     }
 }
