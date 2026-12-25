@@ -1,6 +1,8 @@
 //! Step 1, connectors: which device and role each connector sends, seen on the monitors with a test pattern, or
 //! expected from the device names (Duo 2) when the user skips the test.
 
+use laterna_core::show::routing::decklink_spec::{DeckLinkSignal, DeckLinkSpec};
+
 use super::card::{Card, Device};
 use super::each_connector::ask_each_connector;
 use super::memory::{memory_key, recall, remember};
@@ -108,9 +110,9 @@ pub(super) fn identify(
     let pattern_items: Vec<PatternItem> = active
         .iter()
         .map(|device| {
-            let kind = if device.ext_key { "fillkey" } else { "fill" };
+            let signal = if device.ext_key { DeckLinkSignal::FillKey } else { DeckLinkSignal::Fill };
             PatternItem {
-                spec: format!("{}:{}:{}", short_name(device), mode, kind),
+                spec: DeckLinkSpec { device: short_name(device), mode: mode.clone(), signal, psf: false },
                 fill: signal_text(device, "FILL"),
                 key: if device.ext_key { signal_text(device, "KEY") } else { String::new() },
             }

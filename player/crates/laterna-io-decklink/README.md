@@ -23,7 +23,7 @@ grey: white = opaque, black = transparent). The mixer cuts the fill into its pic
    alpha 0 around it             one output / connector      another one
 ```
 
-A **spec** names an output: `<device>[:<mode>][:fill|key|fillkey|internal][:psf]`. `device` is an index or part
+A **spec** (laterna-core's `DeckLinkSpec`) names an output: `<device>[:<mode>][:fill|key|fillkey|internal][:psf]`. `device` is an index or part
 of the card's name (`devices()` has them), `mode` defaults to `1080p50`. `fill` sends the colours,
 `key` the alpha as grey; `fillkey` uses the card's keyer to send both on its two connectors from one frame; `internal`
 keys over the card's own input. Outputs opened together (`open_all`) start on the same frame and stay in step.
@@ -60,7 +60,7 @@ use laterna_core::ports::Output;
 use laterna_io_decklink::{CardFrames, DeckLinkOutput};
 
 // fill on device 0, key on device 1; opened together, they start on the same frame
-let mut outs = DeckLinkOutput::open_all(&["0:1080p50:fill", "1:1080p50:key"], CardFrames::default())?;
+let mut outs = DeckLinkOutput::open_all(&[&"0:1080p50:fill".into(), &"1:1080p50:key".into()], CardFrames::default())?;
 let (w, h) = outs[0].size().unwrap(); // 1920 x 1080: a picture of this size is sent as it is
 let ctx = OffscreenGlContext::new(w, h)?;
 for index in 1..=250 {

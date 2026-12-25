@@ -4,6 +4,8 @@
 //! `{"result": {..}}`, an answer `{"pick": n}`, `{"go": "left"}` or `{"me": .., "feed": ..}`.
 
 use serde::{Deserialize, Serialize};
+
+use crate::show::routing::decklink_spec::DeckLinkSpec;
 use laterna_show_types::ids::MeName;
 
 /// The setup: there (built with DeckLink), running or not, the question it asks now, how its last run ended.
@@ -109,7 +111,8 @@ pub struct WizardResult {
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct WizardOutput {
-    pub decklink: String,
+    #[cfg_attr(feature = "ts", ts(as = "String"))]
+    pub decklink: DeckLinkSpec,
     pub names: Vec<String>,
 }
 

@@ -2,6 +2,7 @@
 
 use laterna_base_gl::OffscreenGlContext;
 use laterna_core::ports::Output;
+use laterna_core::show::routing::decklink_spec::DeckLinkSpec;
 use laterna_core::show::routing::route::{describe, Route, Shown, Sink};
 
 use super::outputs::{is_card, open_groups, Outputs};
@@ -32,7 +33,7 @@ impl Outputs {
         // a failed output counts as one it has: a routing that changes something else (a trim, sent while dragging)
         // must not reopen the cards on air
         let had = self.list.iter().map(|(r, _)| r).chain(self.down.iter().map(|(r, _)| r));
-        let cards_changed = card_names(mine.iter()) != card_names(had);
+        let cards_changed = cards(mine.iter()) != cards(had);
         if cards_changed {
             // a card being opened for the old routing: let go of it first
             self.reopen.settle();
@@ -98,9 +99,9 @@ impl Outputs {
     }
 }
 
-/// The DeckLink devices of `routes`, sorted.
-fn card_names<'a>(routes: impl Iterator<Item = &'a Route>) -> Vec<String> {
-    let mut names: Vec<String> = routes.filter_map(|r| if let Sink::DeckLink(d) = &r.sink { Some(d.clone()) } else { None }).collect();
-    names.sort();
-    names
+/// The DeckLink outputs of `routes`, sorted.
+fn cards<'a>(routes: impl Iterator<Item = &'a Route>) -> Vec<DeckLinkSpec> {
+    let mut cards: Vec<_> = routes.filter_map(|r| if let Sink::DeckLink(card) = &r.sink { Some(card.clone()) } else { None }).collect();
+    cards.sort();
+    cards
 }

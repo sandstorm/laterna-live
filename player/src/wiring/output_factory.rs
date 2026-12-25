@@ -13,14 +13,15 @@ pub struct OutputSettings {
 /// group: they start on the same frame).
 #[allow(unused_variables)]
 pub fn open(routes: &[laterna_core::show::routing::route::Route], settings: OutputSettings) -> Result<Vec<Box<dyn Output>>, OutputError> {
+    use laterna_core::show::routing::decklink_spec::DeckLinkSpec;
     use laterna_core::show::routing::route::Sink;
     let mut out: Vec<Option<Box<dyn Output>>> = routes.iter().map(|_| None).collect();
     #[allow(unused_variables)]
-    let specs: Vec<(usize, &str)> = routes
+    let specs: Vec<(usize, &DeckLinkSpec)> = routes
         .iter()
         .enumerate()
         .filter_map(|(i, route)| match &route.sink {
-            Sink::DeckLink(spec) => Some((i, spec.as_str())),
+            Sink::DeckLink(spec) => Some((i, spec)),
             _ => None,
         })
         .collect();

@@ -6,11 +6,11 @@ use std::time::Duration;
 use laterna_base_gl::pack::Format;
 use laterna_base_gl::{without_turn, FixedSize, OffscreenGlContext, Picture};
 use laterna_core::ports::{Output, OutputError};
+use laterna_core::show::routing::decklink_spec::{DeckLinkSignal, DeckLinkSpec};
 use laterna_core::FrameRate;
 
 use crate::ffi::{CardFrames, CardOutput, OpenError, OpenRequest, Refusal, SendError};
 use crate::packing::CardPacker;
-use crate::spec::{Kind, Spec};
 
 pub struct DeckLinkOutput {
     card: Arc<CardOutput>,
@@ -42,9 +42,18 @@ fn refused(name: &str, why: Refusal, card: &CardOutput) -> String {
     format!("--decklink {}: {} (error {:08x})", name, what, card.last_result())
 }
 
+/// The shim's keying number: 0 none (a playback group keeps fill and key together), 1 external keyer, 2 internal keyer.
+fn keying(signal: DeckLinkSignal) -> i32 {
+    match signal {
+        DeckLinkSignal::FillKey => 1,
+        DeckLinkSignal::Internal => 2,
+        DeckLinkSignal::Fill | DeckLinkSignal::Key => 0,
+    }
+}
+
 impl DeckLinkOutput {
-    /// Opens the output described by a `--decklink` value.
-    pub fn open(spec: &str) -> Result<DeckLinkOutput, String> {
+    /// Opens the output `spec` names.
+    pub fn open(spec: &DeckLinkSpec) -> Result<DeckLinkOutput, String> {
         let mut output = Self::open_retrying(spec, CardFrames::default(), 0, false)?;
         output.waits_for = vec![Arc::downgrade(&output.card)];
         Ok(output)
@@ -52,14 +61,14 @@ impl DeckLinkOutput {
 
     /// Opens several outputs; without a keyer they share a playback group and start on the same frame (devices
     /// of one card; others start one after another).
-    pub fn open_all(specs: &[&str], frames: CardFrames) -> Result<Vec<DeckLinkOutput>, String> {
+    pub fn open_all(specs: &[&DeckLinkSpec], frames: CardFrames) -> Result<Vec<DeckLinkOutput>, String> {
         // a card that failed may still be closing: that would switch off the output opened here
         laterna_core::ports::join_retired();
         let group = if specs.len() > 1 { 1 } else { 0 };
         let mut outs: Vec<DeckLinkOutput> = vec![];
         for (i, spec) in specs.iter().enumerate() {
             let out = Self::open_retrying(spec, frames, group, i == 0)?;
-            if group > 0 && !out.grouped && !Spec::parse(spec).uses_keyer() {
+            if group > 0 && !out.grouped && keying(spec.signal) == 0 {
                 eprintln!("warning: --decklink {}: no synchronized start on this device; outputs may be a frame apart", spec);
             }
             outs.push(out);
@@ -72,7 +81,7 @@ impl DeckLinkOutput {
     }
 
     /// Right after another player stopped (Ctrl+C), the driver may hold the output for a moment: tries for 2 s.
-    fn open_retrying(spec: &str, frames: CardFrames, group: i32, leader: bool) -> Result<DeckLinkOutput, String> {
+    fn open_retrying(spec: &DeckLinkSpec, frames: CardFrames, group: i32, leader: bool) -> Result<DeckLinkOutput, String> {
         let mut tries = 0;
         loop {
             match Self::open_once(spec, frames, group, leader) {
@@ -85,13 +94,12 @@ impl DeckLinkOutput {
         }
     }
 
-    fn open_once(spec: &str, frames: CardFrames, group: i32, leader: bool) -> Result<DeckLinkOutput, OpenError> {
-        let parsed = Spec::parse(spec);
+    fn open_once(spec: &DeckLinkSpec, frames: CardFrames, group: i32, leader: bool) -> Result<DeckLinkOutput, OpenError> {
         let request = OpenRequest {
-            device: parsed.device,
-            mode: parsed.mode,
-            keying: parsed.keying(),
-            psf: parsed.psf,
+            device: &spec.device,
+            mode: &spec.mode,
+            keying: keying(spec.signal),
+            psf: spec.psf,
             frames,
             group,
             leader,
@@ -101,7 +109,7 @@ impl DeckLinkOutput {
             Some(rec601) => Format::Yuv422 { rec601 },
             None => Format::Bgra,
         };
-        let key_only = parsed.kind == Kind::Key;
+        let key_only = spec.signal == DeckLinkSignal::Key;
         let known_rate = opened.duration > 0 && opened.scale > 0;
         Ok(DeckLinkOutput {
             card: Arc::new(opened.output),

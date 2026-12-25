@@ -270,7 +270,7 @@ fn outputs_show_their_sections() {
     let settings = MeSettings { transition_rate: Default::default(), frame_rate: FrameRate::per_second(30), vsync: false, show: test_show().for_me(&"A".into()), clock: Default::default(), clock_role: crate::clock::ClockRole::Leader, reader: 0, presented_windows: Default::default() };
     let route = |name: &str, section: Option<Section>| Route { section, ..Route::program(Sink::Syphon(format!("section-{name}")), &"A".into()) };
     let section = |centre, size, angle: f64| Section::new(centre, size, Angle::degrees(angle));
-    let card = Route { section: section((32.0, 18.0), (64.0, 36.0), 180.0), ..Route::program(Sink::DeckLink("section-card".into()), &"A".into()) };
+    let card = Route { section: section((32.0, 18.0), (64.0, 36.0), 180.0), ..Route::program(Sink::DeckLink("section-card:1080p50:fill".into()), &"A".into()) };
     let routes = vec![route("whole", None), route("right", section((48.0, 18.0), (32.0, 36.0), 0.0)), route("turned", section((32.0, 18.0), (36.0, 64.0), 90.0)), card];
     capture_log();
     let a = start(MeSpec { name: "A".into(), config, routes: routes.clone() }, gl.share_group(), settings, Arc::new(recording_outputs)).unwrap();
@@ -287,7 +287,7 @@ fn outputs_show_their_sections() {
     let turned = last("section-turned");
     assert!((0..64).all(|y| (0..36).all(|x| turned[(y * 36 + x) * 4..][..4] == at(y, 35 - x)[..])), "turned");
     let around: Vec<u8> = (0..36).rev().flat_map(|y| (0..64).rev().map(move |x| (x, y))).flat_map(|(x, y)| at(x, y)).collect();
-    assert!(last("section-card") == around, "upside down on the card");
+    assert!(last("section-card:1080p50:fill") == around, "upside down on the card");
     // dragged, half over the edge; taken away
     let moved = vec![route("whole", section((64.0, 18.0), (64.0, 36.0), 0.0)), route("right", None)];
     show_grid();

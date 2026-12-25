@@ -7,12 +7,13 @@ use std::thread::JoinHandle;
 
 use laterna_base_media::pixelfont::text;
 use laterna_base_media::png::encode_rgba;
+use laterna_core::show::routing::decklink_spec::DeckLinkSpec;
 
 use crate::DeckLinkOutput;
 
 /// One output's pattern.
 pub(super) struct PatternItem {
-    pub(super) spec: String,
+    pub(super) spec: DeckLinkSpec,
     /// the text in the fill signal
     pub(super) fill: String,
     /// the text in the key signal, "" without the keyer

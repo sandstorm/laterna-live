@@ -1,5 +1,7 @@
 //! What the questions decided: the outputs to open, and where their cables go.
 
+use laterna_core::show::routing::decklink_spec::DeckLinkSignal;
+
 use super::card::Device;
 use super::identify::Map;
 use super::model::{name_number, usable};
@@ -33,8 +35,7 @@ impl Goal {
 #[derive(Clone)]
 pub(super) struct Out {
     pub(super) device: Device,
-    /// the spec's kind: fill | key | fillkey
-    pub(super) kind: &'static str,
+    pub(super) signal: DeckLinkSignal,
 }
 
 /// What came out of the questions.
@@ -81,17 +82,17 @@ fn outputs(goal: Goal, order: &[&Device]) -> Result<Vec<Out>, String> {
     Ok(match goal {
         Goal::Keyer => {
             let keyer = order.iter().find(|d| d.ext_key).ok_or("no output with the keyer seen")?;
-            vec![Out { device: (*keyer).clone(), kind: "fillkey" }]
+            vec![Out { device: (*keyer).clone(), signal: DeckLinkSignal::FillKey }]
         }
         Goal::Separate => {
             if order.len() < 2 {
                 return Err("fill + key needs two outputs, and fewer were seen: connect monitors to two connectors and run again".into());
             }
-            vec![Out { device: order[0].clone(), kind: "fill" }, Out { device: order[1].clone(), kind: "key" }]
+            vec![Out { device: order[0].clone(), signal: DeckLinkSignal::Fill }, Out { device: order[1].clone(), signal: DeckLinkSignal::Key }]
         }
         Goal::FillOnly => {
             let first = order.first().ok_or("no output seen")?;
-            vec![Out { device: (*first).clone(), kind: "fill" }]
+            vec![Out { device: (*first).clone(), signal: DeckLinkSignal::Fill }]
         }
     })
 }
@@ -102,10 +103,10 @@ fn cables(map: &Map, outs: &[Out]) -> (Vec<String>, Vec<String>) {
     let mut lines = vec![];
     for out in outs {
         // (what the cable carries, the role of the connector it comes from)
-        let roles: &[(&str, &str)] = match out.kind {
-            "fillkey" => &[("FILL", "FILL"), ("KEY", "KEY")],
+        let roles: &[(&str, &str)] = match out.signal {
+            DeckLinkSignal::FillKey => &[("FILL", "FILL"), ("KEY", "KEY")],
             // a separate key output sends on the device's own connector
-            "key" => &[("KEY", "FILL")],
+            DeckLinkSignal::Key => &[("KEY", "FILL")],
             _ => &[("FILL", "FILL")],
         };
         for (what, role) in roles {

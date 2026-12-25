@@ -540,6 +540,8 @@ For each: what it uses and who uses it (the report), then a crate if that goes o
 - (done 2026-12-25) A routing request and its answer are enums: `RouteRequest` (`Adjust`, `Check`, `Apply`, `ApplyWithRestart`, of a
   `NewRouting`) and `RouteAnswer`. They were structs of three and five flags. Their JSON is that of the Web UI too: its
   `RoutingRequest` and `RoutingReply` only passed them on and are gone.
+- (done 2026-12-25) A DeckLink output is a `DeckLinkSpec` (device, mode, `DeckLinkSignal`, psf) of `show/routing/`, not a text. It was
+  taken apart in the adapter, twice in the wizard's run and in `Route`, which read ":1080p50" as another device than the adapter.
 
 ### Step 8: folders and READMEs (7.5)
 

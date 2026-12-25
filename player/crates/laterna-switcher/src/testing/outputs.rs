@@ -50,7 +50,7 @@ impl Output for Recorder {
 pub fn recording_outputs(routes: &[Route]) -> Result<Vec<Box<dyn Output>>, OutputError> {
     let open = |route: &Route| match &route.sink {
         Sink::Syphon(name) => Ok(Box::new(Recorder { name: name.clone(), card: None }) as Box<dyn Output>),
-        Sink::DeckLink(spec) => Ok(Box::new(Recorder { name: spec.clone(), card: Some(FixedSize::default()) }) as Box<dyn Output>),
+        Sink::DeckLink(spec) => Ok(Box::new(Recorder { name: spec.to_string(), card: Some(FixedSize::default()) }) as Box<dyn Output>),
         Sink::Window(_) => Err(OutputError::GiveUp("test: a window is not an output of this factory".into())),
     };
     routes.iter().map(open).collect()

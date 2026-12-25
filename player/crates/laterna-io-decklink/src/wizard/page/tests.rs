@@ -18,7 +18,7 @@ fn asks_the_page() {
                 WizardQuestion::Result { result } => {
                     assert_eq!((result.switched, result.goal.as_str(), result.checked), (true, "synced", true), "{:?}", result);
                     assert_eq!(result.outputs.len(), 1);
-                    assert!(result.outputs[0].decklink.ends_with(":1080p25:fillkey"), "{:?}", result);
+                    assert!(result.outputs[0].decklink.to_string().ends_with(":1080p25:fillkey"), "{:?}", result);
                     results += 1;
                     return if cancel { Err("cancelled".into()) } else { Ok(WizardAnswer::OnAir { me: "A".into(), feed: "dsks".into() }) };
                 }

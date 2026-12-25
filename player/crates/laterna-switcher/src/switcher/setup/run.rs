@@ -90,8 +90,7 @@ fn shown(shows: &Shown) -> String {
 /// An output of the show the wizard's result leaves alone: no DeckLink, or another device of a card that was not
 /// switched (switched: its devices are others now).
 fn stays(r: &Route, result: &WizardResult) -> bool {
-    let Sink::DeckLink(spec) = &r.sink else { return true };
-    let device = spec.split(':').next().unwrap_or("").trim();
+    let Some(device) = r.decklink_device() else { return true };
     let used = result.outputs.iter().flat_map(|o| &o.names).any(|n| n.eq_ignore_ascii_case(device));
     !result.switched && !used
 }
@@ -103,7 +102,7 @@ fn new_routes(old: &[Route], chosen: &Chosen) -> Result<Vec<Route>, String> {
     let mut routes: Vec<Route> = old.iter().filter(|r| stays(r, &chosen.result)).cloned().collect();
     for output in &chosen.result.outputs {
         let sink = Sink::DeckLink(output.decklink.clone());
-        let on_device = |r: &&Route| !chosen.result.switched && r.decklink_device() == output.decklink.split(':').next();
+        let on_device = |r: &&Route| !chosen.result.switched && r.decklink_device() == Some(&output.decklink.device);
         let name = old.iter().find(on_device).and_then(|r| r.name.clone());
         routes.push(Route { sink, name, shows: Shown::Me { me: chosen.me.clone(), feed, ftb: true }, trim: 1.0, section: None, surface: None, open: true });
     }

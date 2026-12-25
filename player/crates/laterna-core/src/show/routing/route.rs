@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use laterna_show_types::ids::{DskId, MeName};
 use crate::show::routing::display::DisplayId;
 use crate::show::routing::output_window::{OutputWindow, WindowId};
+use crate::show::routing::decklink_spec::DeckLinkSpec;
 use crate::show::routing::section::Section;
 use crate::show::routing::surface::SurfaceId;
 use crate::show::settings::KeepAfloat;
@@ -69,8 +70,7 @@ impl From<Feed> for String {
 /// Where an output goes.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Sink {
-    /// a `--decklink` spec (device:mode:signal)
-    DeckLink(String),
+    DeckLink(DeckLinkSpec),
     Syphon(String),
     /// a window on a display of this computer (HDMI)
     Window(OutputWindow),
@@ -184,10 +184,10 @@ impl Route {
         self
     }
 
-    /// The DeckLink device of the route (its spec's first part), for clash checks.
+    /// The DeckLink device of the route, for clash checks.
     pub fn decklink_device(&self) -> Option<&str> {
         match &self.sink {
-            Sink::DeckLink(spec) => Some(spec.split(':').next().unwrap_or("0")),
+            Sink::DeckLink(spec) => Some(&spec.device),
             _ => None,
         }
     }
@@ -217,7 +217,8 @@ pub fn free_window(routes: &[Route]) -> WindowId {
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(optional_fields))]
 pub struct RouteJson {
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub decklink: Option<String>,
+    #[cfg_attr(feature = "ts", ts(as = "Option<String>"))]
+    pub decklink: Option<DeckLinkSpec>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub syphon: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -248,7 +249,7 @@ impl RouteJson {
         let described = || serde_json::to_string(&self).unwrap_or_default();
         let name = self.name.as_deref().and_then(OutputName::new);
         let sink = match (&self.decklink, &self.syphon, self.window) {
-            (Some(spec), None, None) => Sink::DeckLink(spec.trim().to_string()),
+            (Some(spec), None, None) => Sink::DeckLink(spec.clone()),
             (None, Some(name), None) => Sink::Syphon(name.clone()),
             (None, None, Some(window)) => Sink::Window(window),
             _ => return Err(format!("output {}: needs one of \"decklink\", \"syphon\" or \"window\"", described())),
@@ -298,7 +299,7 @@ impl From<Route> for RouteJson {
 /// commas or lines, `syphon`: a name, or empty / "true" for "Laterna"): program feeds with FTB.
 pub fn from_flags(me: &MeName, flags: &HashMap<String, String>) -> Vec<Route> {
     let decklink_specs = flags.get("decklink").into_iter().flat_map(|list| list.split(['\n', ','])).map(str::trim).filter(|spec| !spec.is_empty());
-    let mut routes: Vec<Route> = decklink_specs.map(|spec| Route::program(Sink::DeckLink(spec.to_string()), me)).collect();
+    let mut routes: Vec<Route> = decklink_specs.map(|spec| Route::program(Sink::DeckLink(spec.into()), me)).collect();
     if let Some(name) = flags.get("syphon") {
         let name = if name.is_empty() || name == "true" { "Laterna".to_string() } else { name.clone() };
         routes.push(Route::program(Sink::Syphon(name), me));

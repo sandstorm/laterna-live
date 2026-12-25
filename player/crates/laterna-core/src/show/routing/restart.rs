@@ -5,6 +5,7 @@
 use laterna_algo_frametime::FrameRate;
 use serde::{Deserialize, Serialize};
 
+use crate::show::routing::decklink_spec::DeckLinkSpec;
 use crate::show::routing::me_edit::MeEdit;
 use laterna_show_types::ids::{MeId, MeName};
 use crate::show::routing::route::{Route, Sink};
@@ -75,9 +76,9 @@ fn one_changed(now: &[MeEdit], asked: &[MeEdit]) -> Option<usize> {
 }
 
 /// The DeckLink connectors in use, how, and the ME that sends to each (None: the multiview).
-fn connectors(routes: &[Route]) -> Vec<(&str, Option<&MeName>)> {
+fn connectors(routes: &[Route]) -> Vec<(&DeckLinkSpec, Option<&MeName>)> {
     let in_use = routes.iter().filter(|route| route.open);
-    let mut specs: Vec<_> = in_use.filter_map(|route| if let Sink::DeckLink(spec) = &route.sink { Some((spec.as_str(), route.me())) } else { None }).collect();
+    let mut specs: Vec<_> = in_use.filter_map(|route| if let Sink::DeckLink(spec) = &route.sink { Some((spec, route.me())) } else { None }).collect();
     specs.sort_unstable();
     specs
 }
