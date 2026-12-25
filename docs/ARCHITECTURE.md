@@ -508,6 +508,9 @@ For each: what it uses and who uses it (the report), then a crate if that goes o
      (`TransitionRate`, `BarPosition`, `Brightness`, `Automix`), `on_air/` (`MeOnAir`), `running/` (`Transition`, `DskState`,
      `Automixer`). The ME's thread puts the three together: only it knows whether a scene is loaded. `MeView` stays in core:
      it has the ME's outputs and measurements too.
+   - **2c.** (done 2026-12-25) The rest of automix too: `MeAutomix` says when and what (none of the last four, not while a
+     timeline is on). It is an operator as the APC is one: the command loop (`switcher/automix.rs`) shows it the ME's view and
+     sends its commands. The ME does not know it (owner). Its takes come up to a round of the loop (30 ms) and a frame later.
 3. **controls:** `SceneControls`, `SceneLook`, buttons, palette, and the switcher's `controls/`.
 4. **routing:** `route`, `surface`, `output_window`, `restart`, with `config` and `settings` (they use each other: one
    crate or a folder).

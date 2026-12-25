@@ -35,6 +35,7 @@ use crate::source::registry::SourceRegistry;
 use crate::source::{ShaderWatch, TrackReads};
 use super::config::{Config, Ending, MeInfo, Ports};
 use super::desk::Desk;
+use super::automix::new_automix;
 use super::me_slot::MeSlot;
 use super::operator::OperatorSettings;
 use super::show_clock::ShowClock;
@@ -298,7 +299,6 @@ fn start_mes(config: &Config, (state, reads): (&State, &MeReads), ports: &Ports,
     for (reader, spec) in config.mes.iter().cloned().enumerate() {
         let settings = MeSettings {
             transition_rate: config.transition_rate,
-            automix: config.automix,
             frame_rate: spec.config.frame_rate.unwrap_or(config.frame_rate),
             vsync: config.vsync,
             show: MeReads { left: state.on_air(&spec.name), ..reads.clone() },
@@ -313,7 +313,7 @@ fn start_mes(config: &Config, (state, reads): (&State, &MeReads), ports: &Ports,
         let handle = me::start(spec, ports.gl, settings, ports.outputs.clone()).map_err(|e| format!("ME {}: {}", name, e))?;
         handle.send(Cmd::Me(MeCommand::Brightness { brightness: state.brightness(&handle.name) }));
         started.infos.push(MeInfo { name: handle.name.clone(), frames: handle.frames.clone() });
-        started.slots.push(MeSlot { me: Some(handle), frame_rate: fps, own_frame_rate });
+        started.slots.push(MeSlot { automix: new_automix(&handle.name, config.automix), me: Some(handle), frame_rate: fps, own_frame_rate });
     }
     Ok(started)
 }

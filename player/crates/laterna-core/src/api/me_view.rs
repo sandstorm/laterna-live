@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 use laterna_algo_frametime::{Cost, Drops, FrameRate, Load, Stage, TimeWindowStats};
 use serde::{Serialize, Serializer};
 
-use laterna_show_mixing::{Automix, BarPosition, Brightness, DskView, FadeToBlack, OnAir, OnPreview, OnProgram, TransitionRate};
+use laterna_show_mixing::{BarPosition, Brightness, DskView, FadeToBlack, OnAir, OnPreview, OnProgram, TransitionRate};
 use laterna_show_types::ids::{DskId, SceneId};
 use crate::show::route::Route;
 
@@ -22,8 +22,6 @@ pub struct MeView {
     pub transition_rate: TransitionRate,
     pub fade_to_black: FadeToBlack,
     pub brightness: Brightness,
-    /// the ME runs itself (None: off)
-    pub automix: Option<Automix>,
     /// the last second's frame timing
     pub timing: Option<TimeWindowStats>,
     /// the frame rate the ME aims at

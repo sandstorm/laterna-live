@@ -6,7 +6,6 @@ use std::sync::mpsc::Receiver;
 use std::time::{Duration, Instant};
 
 use laterna_algo_frametime::{self as timing, Stage};
-use laterna_show_mixing::MeCommand;
 use laterna_core::api::me_view::MeView;
 
 use crate::source::{catch, SourceThread};
@@ -101,18 +100,12 @@ impl Me {
         Ok(())
     }
 
-    /// The commands waiting, the outputs' retries and automix's next move; true: quit.
+    /// The commands waiting and the outputs' retries; true: quit.
     pub(super) fn commands(&mut self, received: &Receiver<Cmd>) -> bool {
         for command in received.try_iter() {
             match command {
-                Cmd::Me(command) => {
-                    self.automix.operator(&command);
-                    self.act(command)
-                }
-                Cmd::Auto(rate) => {
-                    self.automix.operator(&MeCommand::Auto);
-                    self.auto(Some(rate));
-                }
+                Cmd::Me(command) => self.act(command),
+                Cmd::Auto(rate) => self.auto(Some(rate)),
                 Cmd::Saved { scene, reload } => self.reload_saved(&scene, reload),
                 Cmd::Edit { scene, param, value, reload } => self.edit_value(&scene, &param, value, reload),
                 Cmd::FrameRate(fps) => self.pacing.set_frame_rate(fps),
@@ -120,9 +113,6 @@ impl Me {
             }
         }
         self.outputs_step();
-        if let Some(command) = self.automix_step() {
-            self.act(command);
-        }
         false
     }
 

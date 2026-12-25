@@ -68,7 +68,7 @@ fn starts_as_it_was() {
     for (pgm, pvw) in [(0, 1), (1, 1)] {
         let want = OnAir { program: Some(ids[pgm].clone()), preview: Some(ids[pvw].clone()) };
         show.state.keep_me(&"A".into(), MeOnAir::default().with_on_air(want.clone()));
-        let settings = MeSettings { transition_rate: Default::default(), automix: None, frame_rate: crate::clock::FrameRate::per_second(30), vsync: false, show: show.for_me(&"A".into()), clock: Default::default(), clock_role: crate::clock::ClockRole::Leader, reader: 0, presented_windows: Default::default() };
+        let settings = MeSettings { transition_rate: Default::default(), frame_rate: crate::clock::FrameRate::per_second(30), vsync: false, show: show.for_me(&"A".into()), clock: Default::default(), clock_role: crate::clock::ClockRole::Leader, reader: 0, presented_windows: Default::default() };
         let spec = MeSpec { name: "A".into(), config: MeConfig { width: Some(32), height: Some(18), ..Default::default() }, routes: vec![] };
         let a = start(spec, gl.share_group(), settings, recording()).unwrap();
         let until = Instant::now() + Duration::from_secs(20);
@@ -93,7 +93,7 @@ fn mes_share_a_source() {
     let gl = OffscreenGlContext::new(16, 16).unwrap();
     capture_log();
     let config = MeConfig { width: Some(32), height: Some(18), dsks: Some(3), ..Default::default() };
-    let settings = |reader: usize| MeSettings { transition_rate: laterna_show_mixing::TransitionRate::from_secs(0.1), automix: None, frame_rate: crate::clock::FrameRate::per_second(30), vsync: false, show: show.for_me(&"A".into()), clock: clock.clone(), clock_role: if reader == 0 { crate::clock::ClockRole::Leader } else { crate::clock::ClockRole::Follower }, reader, presented_windows: Default::default() };
+    let settings = |reader: usize| MeSettings { transition_rate: laterna_show_mixing::TransitionRate::from_secs(0.1), frame_rate: crate::clock::FrameRate::per_second(30), vsync: false, show: show.for_me(&"A".into()), clock: clock.clone(), clock_role: if reader == 0 { crate::clock::ClockRole::Leader } else { crate::clock::ClockRole::Follower }, reader, presented_windows: Default::default() };
     let spec = |name: &str| MeSpec { name: name.into(), config: config.clone(), routes: vec![] };
     let a = start(spec("A"), gl.share_group(), settings(0), recording()).unwrap();
     let b = start(spec("B"), gl.share_group(), settings(1), recording()).unwrap();
@@ -177,7 +177,7 @@ fn the_transition_bar() {
     let show = test_show();
     let scenes: Vec<SceneId> = show.catalog.scenes().iter().filter(|e| !e.name.contains("-lt-")).take(2).map(|e| e.id.clone()).collect();
     let gl = OffscreenGlContext::new(16, 16).unwrap();
-    let settings = MeSettings { transition_rate: Default::default(), automix: None, frame_rate: crate::clock::FrameRate::per_second(30), vsync: false, show: show.for_me(&"A".into()), clock: Default::default(), clock_role: crate::clock::ClockRole::Leader, reader: 0, presented_windows: Default::default() };
+    let settings = MeSettings { transition_rate: Default::default(), frame_rate: crate::clock::FrameRate::per_second(30), vsync: false, show: show.for_me(&"A".into()), clock: Default::default(), clock_role: crate::clock::ClockRole::Leader, reader: 0, presented_windows: Default::default() };
     let spec = MeSpec { name: "A".into(), config: MeConfig { width: Some(32), height: Some(18), ..Default::default() }, routes: vec![] };
     let a = start(spec, gl.share_group(), settings, recording()).unwrap();
     let bar = |position: f64| a.send(Cmd::Me(MeCommand::TransitionBar { position: BarPosition::new(position) }));

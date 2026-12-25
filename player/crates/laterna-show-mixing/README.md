@@ -21,17 +21,19 @@ lies over the program and goes on and off by itself, or **tied** with the next t
 
 ## Core Idea
 
-Three parts, each a plain value that is asked once a frame. The ME's thread (laterna-switcher) puts them together with
-the pictures:
+`Transition` and `DskState` are plain values that the ME's thread (laterna-switcher) asks once a frame and puts together
+with the pictures. `MeAutomix` is an operator, as a person at the desk is one: it sees what the ME shows and sends it
+commands. The ME does not know it:
 
 ```text
  MeCommand, DskCommand ──► the ME ──► Transition   step(now, dt) ──► how far preview lies over program; whether the take is due
                              │                     ftb()         ──► how black
-                             ├──────► DskState     step(now)     ──► level(); whether its scene can go
-                             └──────► Automixer    step(sees)    ──► Move: Cue, Cut, Auto, or nothing
+                             └──────► DskState     step(now)     ──► level(); whether its scene can go
+
+ what the ME shows, the beat ───────► MeAutomix    step(sees, …) ──► the next MeCommand (Cue, Cut, Auto), or nothing
 ```
 
-- **They decide when, the ME does it.** A CUT waits until its scene is loaded: only the ME knows that.
+- **The rules say when, the ME does it.** A CUT waits until its scene is loaded: only the ME knows that.
 - **An AUTO goes on from the bar**, and the bar rests where a take left it: the next one goes the other way.
 - `MeOnAir` is an ME as it was left: program, preview, brightness, the palette it keeps. The show starts with it again.
 

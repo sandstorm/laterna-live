@@ -9,7 +9,7 @@ mod settings;
 
 pub use api::{DskCommand, DskView, FadeToBlack, MeCommand, OnPreview, OnProgram};
 pub use on_air::{MeOnAir, OnAir};
-pub use running::{Automixer, DskState, Move, Sees, Transition};
+pub use running::{DskState, MeAutomix, MeSees, Transition};
 pub use settings::{Automix, BarPosition, Brightness, Gap, Take, TakeLength, TransitionRate};
 
 /// The README's examples run as doc tests.

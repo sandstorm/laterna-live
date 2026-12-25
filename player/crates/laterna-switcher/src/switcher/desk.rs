@@ -149,6 +149,7 @@ impl Desk {
                 self.publish_timelines();
             }
             self.play_music();
+            self.run_automix();
             self.wait_for_colors();
             self.keep_on_air();
             if self.positions_kept.elapsed() >= KEEP_POSITIONS {

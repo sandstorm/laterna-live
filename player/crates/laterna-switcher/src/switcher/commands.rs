@@ -26,8 +26,14 @@ impl Desk {
         if let MeCommand::KeepColors { on } = &command {
             return self.keep_colors(me, *on);
         }
+        if let MeCommand::Automix { automix } = &command {
+            return self.set_automix(me, *automix);
+        }
         self.linked_command(me, &command);
-        handle.send(Cmd::Me(command));
+        self.mes[me.index()].automix.operator(&command);
+        if let Some(handle) = self.me(me) {
+            handle.send(Cmd::Me(command));
+        }
     }
 
     /// ME `me` keeps the colours of the scene on program from now on (if that has none, of the next one that has:

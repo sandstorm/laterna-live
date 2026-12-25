@@ -6,7 +6,7 @@ use std::sync::mpsc::{Sender, channel};
 use arc_swap::ArcSwap;
 use laterna_base_gl::{self as gl, ShareGroup};
 use laterna_show_types::ids::{ControlName, MeName, SceneId};
-use laterna_show_mixing::{Automix, MeCommand, OnAir, TransitionRate};
+use laterna_show_mixing::{MeCommand, OnAir, TransitionRate};
 use laterna_core::api::me_view::MeView;
 use laterna_core::ports::OutputFactory;
 use laterna_core::show::catalog::Catalog;
@@ -41,8 +41,6 @@ pub struct MeReads {
 /// How an ME runs, besides its `MeSpec`.
 pub struct MeSettings {
     pub transition_rate: TransitionRate,
-    /// starts running itself (None: automix off)
-    pub automix: Option<Automix>,
     pub frame_rate: FrameRate,
     /// swaps of one of its windows wait for the display (and pace the ME)
     pub vsync: bool,

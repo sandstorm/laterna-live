@@ -51,11 +51,13 @@ fn preview(view: &MeView) -> Option<&SceneId> {
 
 impl Desk {
     /// Tells the MEs linked with ME `me` to do `command` too, an AUTO at the rate of `me`.
-    pub(super) fn linked_command(&self, me: MeId, command: &MeCommand) {
+    pub(super) fn linked_command(&mut self, me: MeId, command: &MeCommand) {
         let mes: Vec<Seen> = self.mes.iter().enumerate().filter_map(|(i, slot)| slot.me.as_ref().map(|me| (MeId(i), me.name.clone(), me.view()))).collect();
         let rate = mes.iter().find(|(i, ..)| *i == me).map(|(_, _, view)| view.transition_rate).unwrap_or_default();
         let timeline = |scene: &SceneId| self.playing_timelines.get().get(scene).map(|live| live.timeline.clone());
-        for other in linked(me, command, &mes, timeline).into_iter().filter_map(|id| self.me(id)) {
+        for id in linked(me, command, &mes, timeline) {
+            self.mes[id.index()].automix.operator(command);
+            let Some(other) = self.me(id) else { continue };
             other.send(match command {
                 MeCommand::Auto => Cmd::Auto(rate),
                 command => Cmd::Me(command.clone()),

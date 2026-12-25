@@ -1,7 +1,7 @@
 //! Automix: an ME that runs itself, on the beat. It cues another background and takes it on the beat once its gap
 //! (`Gap`) is over, with a CUT or an AUTO that starts there (`Take`); and at once when
 //! the bass comes back after a break. Without a tempo it counts as if at 120 BPM. `Automixer` is only when to do
-//! what; the ME picks the background and does it (laterna-switcher's `me_automix`).
+//! what; which background is `MeAutomix`'s.
 
 use laterna_show_types::chance::chance;
 

@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 use laterna_base_gl::{self as gl, OffscreenGlContext};
 use laterna_show_timeline::TimelineCommand;
 use laterna_core::api::command::{Command, OutputCommand, RouteAnswer, RouteRequest, WizardRequest, ShowCommand, SceneCommand};
-use laterna_show_mixing::{Brightness, DskCommand, MeCommand, TransitionRate};
+use laterna_show_mixing::{Automix, Brightness, DskCommand, MeCommand, Take, TransitionRate};
 use laterna_show_music::{MusicCommand, MusicTransport};
 use laterna_core::show::config::MeEdit;
 use laterna_show_types::ids::{BankId, DskId, MeId, MeName, PresetSlot, SceneId};
@@ -133,6 +133,26 @@ fn cue_cut_auto() {
     until(&h, "cued", |s| rows(s).1 == some("02-glow") && s.mes[0].view.loading.is_empty());
     h.send(Command::Me(MeId(0), MeCommand::Auto));
     until(&h, "auto", |s| rows(s) == (some("02-glow"), some("01-red")));
+}
+
+/// An ME that runs itself: it cues and cuts from black on, one background after the other, no key; off, it stays as it is.
+#[test]
+fn automix_runs_an_me() {
+    let _gl = gl::TEST_LOCK.lock();
+    let gl = OffscreenGlContext::new(16, 16).unwrap();
+    let (sw, _) = start(&gl);
+    let h = sw.handle();
+    let settings = Automix { gap: "2".parse().unwrap(), take: Take::Cut };
+    h.send(Command::Me(MeId(0), MeCommand::Automix { automix: Some(settings) }));
+    until(&h, "on", |s| s.mes[0].automix == Some(settings));
+    let mut played = vec![];
+    for _ in 0..3 {
+        until(&h, "a take", |s| rows(s).0.is_some() && rows(s).0 != played.last().cloned());
+        played.extend(rows(&h.snapshot()).0);
+    }
+    assert!(!played.contains(&id("03-lt-key")), "{:?}", played);
+    h.send(Command::Me(MeId(0), MeCommand::Automix { automix: None }));
+    until(&h, "off", |s| s.mes[0].automix.is_none());
 }
 
 /// A key armed from the grid and taken with the next CUT; the active ME and its bank are the switcher's.

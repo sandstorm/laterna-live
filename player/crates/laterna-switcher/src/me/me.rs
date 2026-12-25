@@ -21,7 +21,6 @@ use super::dsks::Dsk;
 use super::feeds::Feeds;
 use super::handle::MeSettings;
 use super::health::Health;
-use super::me_automix::MeAutomix;
 use super::multiview_tiles::MultiviewTiles;
 use super::pacing::Pacing;
 use super::program::{Dest, Program};
@@ -48,8 +47,6 @@ pub(super) struct Me {
     /// The ME's brightness (of everything it sends out, not of the multiview). Set by `MeCommand::Brightness`; the
     /// show's state keeps it.
     pub(super) brightness: Brightness,
-    /// Automix: when to cue and take, the backgrounds it had last (me_automix.rs).
-    pub(super) automix: MeAutomix,
     /// The show as this ME sees it this frame.
     pub(super) show: MeShow,
     /// The program and preview tiles the multiview reads (multiview_tiles.rs).
@@ -106,7 +103,7 @@ impl MeShow {
 
 /// Since when an ME runs and how many frames it made.
 pub(super) struct Age {
-    /// When the ME was made. Seeds automix's draws; the first second's late frames are not counted.
+    /// When the ME was made: the first second's late frames are not counted.
     pub(super) started_at: Instant,
     /// Frames made so far, counted when the sources are ticked. Previews off air render every 4th when the ME falls
     /// behind; the outputs get it as the frame number.
@@ -127,7 +124,6 @@ impl Me {
             dsks: (0..dsks).map(|_| Dsk::default()).collect(),
             timeline_keys: vec![],
             brightness: Brightness::FULL,
-            automix: MeAutomix::default(),
             show: MeShow::new(settings.show),
             multiview,
             mixer,
@@ -145,9 +141,6 @@ impl Me {
             gl,
         };
         log::info!("{}: {}x{} on {}", me.name, width, height, me.gl.gl.string(gl::RENDERER));
-        if settings.automix.is_some() {
-            me.set_automix(settings.automix);
-        }
         me.power_up();
         Ok(me)
     }

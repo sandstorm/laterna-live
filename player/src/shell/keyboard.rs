@@ -108,7 +108,7 @@ impl Keyboard {
                 Some(Command::Outputs(OutputCommand::Fullscreen { me: MeId(i), on: FullScreen(!full) }))
             }
             KeyAction::FadeToBlack => Some(Command::Me(MeId(me), MeCommand::FadeToBlack { on: !s.mes[me].view.fade_to_black.on })),
-            KeyAction::Automix => Some(Command::Me(MeId(me), MeCommand::Automix { automix: s.mes[me].view.automix.is_none().then(Automix::default) })),
+            KeyAction::Automix => Some(Command::Me(MeId(me), MeCommand::Automix { automix: s.mes[me].automix.is_none().then(Automix::default) })),
             KeyAction::Edit => {
                 if let Some(e) = s.scenes.get(at) {
                     taken.edit = Some(e.id.clone());

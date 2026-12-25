@@ -50,7 +50,6 @@ fn busy_show() -> Snapshot {
         transition_rate: TransitionRate::from_secs(1.0),
         fade_to_black: FadeToBlack { level: 0.5, on: true, rate: TransitionRate::from_secs(1.0) },
         brightness: Brightness::new(0.8),
-        automix: Some(Automix { gap: "8".parse().unwrap(), take: Take::Auto }),
         timing: Some(window),
         frame_rate: FrameRate::per_second(50),
         display_fit: Some(DisplayFit { hz: 59.94, fit: Fit::Uneven }),
@@ -105,8 +104,8 @@ fn busy_show() -> Snapshot {
     let beat = BeatPage { settings: BeatSettings::default(), bpm: Some(128.0), beat: Some(3.5), from_song: false, auto: true, confidence: 0.75, levels: [0.1, 0.2, 0.3, 0.4], devices: vec![SoundInput { name: "Mic".into(), channels: 2 }], error: None, silent: false, loudness: Some(laterna_core::api::snapshot::Loudness { peak: -12.0, clipping: false, gain: 6.0 }) };
     Snapshot {
         mes: vec![
-            MeSnapshot { name: "LED".into(), size: (768, 256), view: Arc::new(led), bank: BankId(2) },
-            MeSnapshot { name: "STAGE".into(), size: (1920, 1080), view: Arc::new(stage), bank: BankId(0) },
+            MeSnapshot { name: "LED".into(), size: (768, 256), view: Arc::new(led), automix: Some(Automix { gap: "8".parse().unwrap(), take: Take::Auto }), bank: BankId(2) },
+            MeSnapshot { name: "STAGE".into(), size: (1920, 1080), view: Arc::new(stage), automix: None, bank: BankId(0) },
         ],
         active_me: MeId(1),
         scenes: Arc::new(vec![scene("led/a b"), scene("lt/x"), scene("led/c")]),

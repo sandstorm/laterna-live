@@ -80,6 +80,7 @@ impl Desk {
                 name: me.name.clone(),
                 size: (me.frames.width, me.frames.height),
                 view: me.view(),
+                automix: slot.automix.settings(),
                 bank: self.state.bank(&me.name),
             })
         };

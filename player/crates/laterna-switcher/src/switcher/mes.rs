@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 use laterna_core::api::command::RouteRequest;
 use laterna_show_mixing::MeCommand;
+use super::automix::new_automix;
 use laterna_core::show::config::MeEdit;
 use laterna_core::ports::ConfigStore;
 use laterna_show_types::ids::MeName;
@@ -101,6 +102,7 @@ impl Desk {
             let frames: Vec<Arc<Frames>> = self.shared.mes.lock().iter().map(|me| me.frames.clone()).collect();
             multiview.send(multiview::Cmd::Frames(frames));
         }
+        self.mes[i].automix = new_automix(&handle.name, self.config.automix);
         self.mes[i].me = Some(handle);
         log::info!("ME {}: started again with its new settings", name);
         Ok(())
@@ -109,7 +111,6 @@ impl Desk {
     fn me_settings(&self, i: usize, spec: &MeSpec) -> MeSettings {
         MeSettings {
             transition_rate: self.config.transition_rate,
-            automix: self.config.automix,
             frame_rate: spec.config.frame_rate.unwrap_or(self.clock.frame_rate()),
             vsync: self.config.vsync,
             show: self.me_reads(&spec.name),

@@ -122,9 +122,8 @@ impl Me {
             }
             MeCommand::RateUp => self.program.transition.set_rate(self.program.transition.rate().longer()),
             MeCommand::RateDown => self.program.transition.set_rate(self.program.transition.rate().shorter()),
-            MeCommand::Automix { automix } => self.set_automix(automix),
-            // the desk keeps the palette in the state, which the ME reads (keep_colors.rs)
-            MeCommand::KeepColors { .. } => {}
+            // (the command loop's: it runs automix, and keeps the palette in the state, which the ME reads: keep_colors.rs)
+            MeCommand::Automix { .. } | MeCommand::KeepColors { .. } => {}
         }
     }
 

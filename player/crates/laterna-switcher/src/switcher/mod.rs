@@ -3,6 +3,7 @@
 //! wait for every presenting thread, so they run on threads of their own (`routing`, `setup`) and leave their answers for the next
 //! snapshot. The `watchdog` says when the MEs, the loop or the window side stop.
 
+mod automix;
 mod commands;
 mod config;
 mod desk;

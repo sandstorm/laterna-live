@@ -126,7 +126,7 @@ impl Me {
             transition_rate: view.transition_rate,
             fade_to_black: view.fade_to_black,
             brightness: view.brightness,
-            automix: view.automix,
+            automix: me.automix,
             keeps_colors: snapshot.per_frame.keeps_colors(&me.name),
             bank: me.bank,
             window_open: first_window(&snapshot.outputs.routes, &me.name).is_some_and(|(route, _)| route.open),

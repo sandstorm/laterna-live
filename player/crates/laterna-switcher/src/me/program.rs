@@ -77,7 +77,7 @@ impl Program {
         }
     }
 
-    /// Loading something for the preview (which automix waits for).
+    /// Loading something for the preview (`keep_colors` waits for it).
     pub fn cueing(&self) -> bool {
         self.loading.iter().any(|(_, d)| matches!(d, Dest::Pvw { .. }))
     }
