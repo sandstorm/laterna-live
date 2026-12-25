@@ -7,7 +7,7 @@ use laterna_base_gl::GLuint;
 use laterna_show_types::ids::{DskId, SceneId};
 use laterna_show_timeline::TrackTarget;
 
-use crate::source::registry::SourceRequest;
+use crate::source::SourceRequest;
 use crate::source::SourceThread;
 use super::feeds::KeyLayer;
 use super::me::{Me, Textures};

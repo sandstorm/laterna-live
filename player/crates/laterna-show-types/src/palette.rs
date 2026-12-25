@@ -13,7 +13,7 @@ use laterna_source::ParamValue;
 
 use crate::ids::ControlName;
 use crate::colour::{Color, ColorRole, ColorWheel, Harmony, in_hue};
-use crate::colour::hue::{hsv, rgb};
+use crate::hue::{hsv, rgb};
 use crate::controls::{Animation, Animations};
 
 /// Darker or greyer than this a colour has no hue to turn the others to.

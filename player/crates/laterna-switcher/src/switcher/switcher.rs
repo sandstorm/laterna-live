@@ -30,7 +30,7 @@ use laterna_show_music::{Music, PlayingMusic};
 use crate::playing::songs::Songs;
 use crate::playing::Playing;
 use crate::sound::{SoundReads, SoundStatus};
-use crate::source::registry::SourceRegistry;
+use crate::source::SourceRegistry;
 use crate::source::{ShaderWatch, TrackReads};
 use super::config::{Config, Ending, MeInfo, Ports};
 use super::desk::Desk;

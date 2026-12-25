@@ -7,7 +7,7 @@ use laterna_core::ports::{ShownWindow, WindowUse};
 use laterna_core::show::routing::{check_routes, describe, DisplayId, first_window, free_window, OutputWindow, Route, Shown, Sink, WindowId};
 use laterna_core::show::settings::{FullScreen, Open};
 
-use crate::render::multiview::rows_size;
+use crate::render::rows_size;
 use super::desk::Desk;
 use super::output_commands::SETUP_RUNS;
 

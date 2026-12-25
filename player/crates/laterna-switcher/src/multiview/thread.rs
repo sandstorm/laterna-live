@@ -13,7 +13,7 @@ use laterna_core::api::snapshot::MultiviewView;
 use crate::clock::{Clock, FrameRate, Tick};
 use crate::frames::{Frames, MAX_SCALE};
 use crate::outputs::{Outputs, OutputsCmd};
-use crate::render::multiview::{rows_size, Multiview};
+use crate::render::{rows_size, Multiview};
 use crate::source::catch;
 use super::handle::{Captured, Cmd, MultiviewSettings};
 

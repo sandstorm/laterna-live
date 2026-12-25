@@ -21,7 +21,7 @@ use crate::clock::{ClockRole, FrameRate};
 use crate::outputs::{OutputPorts, Outputs, OutputsCmd, Presenter, PresentedWindows};
 use crate::frames::Frames;
 use crate::playing::beat::Beat;
-use crate::source::registry::SourceRegistry;
+use crate::source::SourceRegistry;
 use super::me::Me;
 
 /// What an ME reads of the show, and where it reports what a scene costs.

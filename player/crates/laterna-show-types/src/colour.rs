@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 
 use laterna_source::{Param, ParamKind, ParamValue};
 
-use super::hue::{hsv, rgb};
+use crate::hue::{hsv, rgb};
 
 /// red, green, blue, opacity: 0..1 each
 pub type Color = [f64; 4];

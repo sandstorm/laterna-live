@@ -23,7 +23,7 @@ use laterna_base_media::audio::Speakers;
 use laterna_core::show::published::Reader;
 use laterna_show_music::{Playlist, SoundOutputs};
 
-use crate::playing::songs::loader::Loader;
+use crate::playing::songs::Loader;
 use crate::playing::Playing;
 use player::Player;
 

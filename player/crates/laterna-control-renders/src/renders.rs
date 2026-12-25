@@ -18,7 +18,7 @@ use laterna_show_types::ids::MeName;
 use laterna_show_types::sound::linked_file;
 use laterna_show_music::MUSIC_FOLDER;
 
-use crate::audio_gains::{self, measure, Hearing};
+use crate::audio_gains::{self, reactions, Hearing};
 use crate::thumbnails;
 
 /// The renders of a show. Clones are the same.
@@ -134,7 +134,7 @@ impl RenderJobs for Renders {
                     break;
                 }
             }
-            let audio = AudioMeasurement { song, start: hearing.start, seconds: audio_gains::SECONDS, scenes: measure::reactions(&measured) };
+            let audio = AudioMeasurement { song, start: hearing.start, seconds: audio_gains::SECONDS, scenes: reactions(&measured) };
             let end = if stopped { RenderProgress::Stopped } else { RenderProgress::Done };
             report.change(|job| job.with_audio(audio).ended(end));
         })

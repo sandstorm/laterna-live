@@ -25,7 +25,7 @@ use crate::playing::beat::Beat;
 use laterna_show_music::{Music, PlayingMusic};
 use crate::playing::songs::Songs;
 use crate::sound::SoundStatus;
-use crate::source::registry::SourceRegistry;
+use crate::source::SourceRegistry;
 use crate::source::ShaderWatch;
 use crate::multiview::MultiviewHandle;
 use super::config::{Config, Ending, Ports};

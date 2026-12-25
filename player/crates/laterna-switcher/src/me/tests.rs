@@ -13,7 +13,7 @@ use laterna_core::show::routing::{DskCount, PictureSide};
 use laterna_core::testing::{capture_log, log_lines};
 
 use crate::clock::Clock;
-use crate::source::registry::SourceRequest;
+use crate::source::SourceRequest;
 use super::handle::{start, Cmd, MeHandle, MeSettings};
 use super::dsks::Dsk;
 

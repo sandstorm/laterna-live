@@ -6,7 +6,7 @@
 //! reader.rs is the caller's end, decode_thread.rs (with decoder.rs, seek.rs) the thread's; picture.rs and hw.rs are
 //! what a decoded frame is, gl.rs and colour.rs how it becomes RGBA.
 
-pub mod colour;
+mod colour;
 mod decode_thread;
 mod decoder;
 pub mod gl;

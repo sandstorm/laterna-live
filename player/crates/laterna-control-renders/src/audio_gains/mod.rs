@@ -6,7 +6,7 @@
 //! show's attack and release. laterna-render knows no gain of the show's, so the gains are measured without one and
 //! replace the ones set. The maths: measure.rs.
 
-pub(crate) mod measure;
+mod measure;
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -14,6 +14,7 @@ use std::sync::atomic::AtomicBool;
 use std::time::Duration;
 
 use laterna_show_types::ids::SceneId;
+pub(crate) use measure::reactions;
 use measure::{compare, motion, Measured, LEVELS};
 
 use crate::laterna_render::render;

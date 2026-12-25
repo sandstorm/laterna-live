@@ -3,8 +3,9 @@
 //! the same every time, playing or not.
 
 mod levels;
-pub(crate) mod loader;
+mod loader;
 mod songs;
 
 pub use levels::SongLevels;
+pub(crate) use loader::Loader;
 pub use songs::{SongPlace, Songs};

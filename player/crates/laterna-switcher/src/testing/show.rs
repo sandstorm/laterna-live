@@ -24,7 +24,7 @@ use laterna_show_music::PlayingMusic;
 use crate::playing::songs::Songs;
 use crate::playing::Playing;
 use crate::sound::{SoundReads, SoundStatus};
-use crate::source::registry::SourceRegistry;
+use crate::source::SourceRegistry;
 use crate::source::TrackReads;
 use crate::source::{SourceSpec, SourceThread, Status};
 use super::sources::{TestLoader, GLOW, PAIR, RED, TIMELINE, TIMES};

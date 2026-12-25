@@ -16,7 +16,7 @@ use parking_lot::{Condvar, Mutex};
 
 use crate::clock::Tick;
 use crate::playing::beat::{Beat, Now};
-use crate::frames::frame_ring::{FrameRing, RING};
+use crate::frames::{FrameRing, RING};
 
 #[derive(Clone, PartialEq, Debug)]
 pub enum Status {

@@ -22,7 +22,8 @@ Two texts are easily mixed up, a scene's id and an ME's name are not:
  controls  Values                 ControlName ──► ParamValue      what each control is set to
            Animations             ControlName ──► Animation       what moves it: the beat, the sound
            Preset                 both, kept in a slot
- colour    hue, ColorWheel        a colour on one fader; a scene's colours connected (Harmony), so that one turns all
+ colour    ColorWheel, Harmony    a scene's colours connected, so that one turns all
+ hue       pos, moved             a colour on one fader
  palette   Palette                the colours an ME keeps from scene to scene, by what they are for (ColorRole)
  sound     ChannelOutputs         per channel of a file, the sound outputs it is heard on
  chance    chance(name, n)        the n-th random number of a name, the same wherever it is drawn

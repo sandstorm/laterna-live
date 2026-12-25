@@ -14,7 +14,7 @@ use parking_lot::{Condvar, Mutex};
 use crate::clock::{FrameRate, Tick};
 use crate::playing::beat::Beat;
 use crate::testing::*;
-use crate::frames::frame_ring::FrameRing;
+use crate::frames::FrameRing;
 use super::link::{AUDIO, STUCK, SourceState, Status, ThreadLink};
 use super::orphans::{join_orphans, join_within};
 use super::source_thread::SourceThread;

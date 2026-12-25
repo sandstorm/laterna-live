@@ -13,7 +13,7 @@ use laterna_source::{Param, ParamKind, ParamValue};
 use parking_lot::Mutex;
 
 use crate::playing::beat::Beat;
-use crate::source::registry::SourceRegistry;
+use crate::source::SourceRegistry;
 use crate::source::{AUDIO, SourceThread, Status};
 use super::cached::Cached;
 
@@ -29,7 +29,7 @@ pub struct Controls {
     pub(super) saved: Cached<Option<SystemTime>>,
     pub(super) rng: Mutex<u64>,
     /// per scene and control: the colour as its fader set it
-    pub(super) hues: Mutex<HashMap<(SceneId, ControlName), laterna_show_types::colour::hue::Set>>,
+    pub(super) hues: Mutex<HashMap<(SceneId, ControlName), laterna_show_types::hue::Set>>,
 }
 
 impl Controls {

@@ -561,7 +561,7 @@ of the test (nobody imports past a `mod.rs`) is switched on per crate. The five 
 
 - (done 2026-12-25) Rule 4 is in the test (`nobody_imports_past_a_folders_entry`), for all crates at once: a `mod.rs` that makes a file
   `pub mod` opens a way past itself. Left out: folders that only put parts side by side (`api/`, `show/`, `process/`, `wiring/`) and
-  the ops. Eight files are known exceptions; the list only shrinks.
+  the ops. The eight files it found are private now; `hue` became a part of `laterna-show-types` of its own.
 - (done 2026-12-25) `show/routing/` is reached at the folder: its files are private, `mod.rs` exports what is public. Its three `check`
   are `check_mes`, `check_routes` and `check_surfaces`.
 - (done 2026-12-25) `laterna-control-web`, `-control-editor`, `-base-gl` and `-source-isf` looked at: no folder more is needed (R9).

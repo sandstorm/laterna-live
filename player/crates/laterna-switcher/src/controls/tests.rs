@@ -8,7 +8,7 @@ use laterna_core::show::state::{SettingsCommand, SoundSettings};
 use laterna_source::ParamValue;
 use serde_json::{json, Value};
 
-use crate::source::registry::SourceRequest;
+use crate::source::SourceRequest;
 use crate::source::{AUDIO, SourceThread, Status};
 use crate::testing::{read_pixel, test_show};
 

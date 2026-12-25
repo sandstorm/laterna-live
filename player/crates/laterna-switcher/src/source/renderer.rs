@@ -15,12 +15,12 @@ use laterna_core::show::state::FrameRateCap;
 use laterna_source::{ParamValue, SoundFollow, Source};
 
 use crate::clock::Tick;
-use crate::render::gpu_timer::GpuTimers;
+use crate::render::GpuTimers;
 use crate::render::mixer::Mixer;
 use crate::playing::beat::{animation_value, colors_now, Now};
 use crate::timing::CostMeter;
 use super::catch::catch;
-use crate::frames::frame_ring::RING;
+use crate::frames::RING;
 use super::link::{AUDIO, AUDIO_GAIN, SourceSettings, ThreadLink};
 use super::source_thread::SourceSpec;
 use super::thread::thread_cpu;

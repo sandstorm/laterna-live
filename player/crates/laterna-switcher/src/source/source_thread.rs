@@ -19,7 +19,7 @@ use parking_lot::{Condvar, Mutex};
 use crate::clock::Tick;
 use crate::playing::beat::{Beat, Now};
 use super::catch::catch;
-use crate::frames::frame_ring::FrameRing;
+use crate::frames::FrameRing;
 use super::link::{Animations, AUDIO_GAIN, STUCK, SourceState, Status, ThreadLink};
 use super::orphans::ORPHANS;
 use super::thread;
