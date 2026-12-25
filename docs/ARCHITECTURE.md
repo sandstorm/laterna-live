@@ -343,10 +343,7 @@ music/         mod.rs   music.rs  song_folders.rs  sound_outputs.rs
 state/         mod.rs   show_state.rs  per_frame.rs  lenient.rs  (the whole, kept in state.json)
 ```
 
-`laterna-switcher/src/me/` stays as it is, flat (owner 2026-12-25). It exports five names (`start`, `Cmd`, `MeHandle`, `MeReads`,
-`MeSettings`), and its files work on the one `Me`. Looked at and left: folders; the scenes as a state of their own beside the
-outputs (the ME's state in two places); the take's rules on `Program` (a take in two functions, one handing back what is still
-to load). What minds its own business has a type of its own already: `Pacing`, `Health`, `Feeds`, `MultiviewTiles`, `Dsk`.
+`laterna-switcher/src/me/` stays flat for now (owner 2026-12-25): its files work on the one `Me`. This may change.
 
 ## 8. Names (F5, R6): proposal, nothing is renamed before the owner agrees
 
@@ -569,12 +566,7 @@ of the test (nobody imports past a `mod.rs`) is switched on per crate. The five 
 
 ### Step 9: the engine's parts as crates (7.4)
 
-(owner 2026-12-25) **No crates: `playing` and `sound` stay in `laterna-switcher`**, and with them `source` and `outputs`, which
-are tied closer to the rest. Their uses go one way (the order test holds that), but nothing would get simpler:
-
-- The sound's way in is narrow as it is: `start`, `SoundReads`, `SoundStatus`.
-- The interface would get wider (R7): `Loader`, `ShowTime` and more are `pub(crate)` today.
-- One crate asks for the next: `sound` uses `playing`, `playing` the show's clock. The sound's tests use the switcher's test show.
+(owner 2026-12-25) No crates for now: `playing`, `sound`, `source` and `outputs` stay in `laterna-switcher`. This may change.
 
 **The dependency test's rules still to switch on:** 3 (rules are pure: no `std::thread`, no `Mutex`, no
 `laterna_base_gl` in the concept crates, but for their `testing/`) with step 4, done; 4 (nobody imports past a `mod.rs`) with step 8, done.
