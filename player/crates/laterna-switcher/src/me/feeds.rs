@@ -6,7 +6,7 @@
 use std::collections::HashMap;
 
 use laterna_base_gl::{GLuint, Gl, RenderTarget};
-use laterna_core::show::routing::route::{Feed, Route, Shown};
+use laterna_core::show::routing::{Feed, Route, Shown};
 use laterna_core::show::settings::FadesWithFtb;
 
 use crate::render::mixer::Mixer;
@@ -151,7 +151,7 @@ mod tests {
     /// context's own.
     #[test]
     fn feed_keys_by_trim() {
-        let r = |trim: f32| Route { trim: Brightness::new(trim), ..Route::program(laterna_core::show::routing::route::Sink::Syphon("x".into()), &"A".into()) };
+        let r = |trim: f32| Route { trim: Brightness::new(trim), ..Route::program(laterna_core::show::routing::Sink::Syphon("x".into()), &"A".into()) };
         assert_eq!(feed_key(&r(1.0)), PROGRAM);
         assert_eq!(feed_key(&r(0.5)), (Feed::Program, FadesWithFtb(true), 500));
         assert_eq!(feed_key(&r(0.5004)), feed_key(&r(0.5)), "steps of 1/1000");

@@ -4,7 +4,7 @@ use std::collections::HashMap;
 
 use laterna_base_gl::{self as gl, Area, FixedSize, OffscreenGlContext, Picture};
 use laterna_core::ports::{Output, OutputError};
-use laterna_core::show::routing::route::{Route, Sink};
+use laterna_core::show::routing::{Route, Sink};
 use parking_lot::Mutex;
 
 /// The one size a recording DeckLink output takes, as a card's video mode has one.

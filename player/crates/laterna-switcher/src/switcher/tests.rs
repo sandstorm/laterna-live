@@ -9,7 +9,7 @@ use laterna_core::show::settings::FadesWithFtb;
 use laterna_core::api::command::{Command, NewRouting, NewTimeline, OutputCommand, RouteAnswer, RouteRequest, WizardRequest, ShowCommand, SceneCommand};
 use laterna_show_mixing::{Automix, Brightness, DskCommand, MeCommand, Take, TransitionRate};
 use laterna_show_music::{MusicCommand, MusicTransport};
-use laterna_core::show::routing::me_edit::{DskCount, MeEdit, PictureSide};
+use laterna_core::show::routing::{DskCount, Feed, MeEdit, PictureSide, Route, Shown, Sink, WindowId};
 use laterna_show_types::ids::{BankId, DskId, MeId, MeName, PresetSlot, SceneId};
 use laterna_core::api::answer::{Answered, RequestId};
 use laterna_core::api::handle::SwitcherHandle;
@@ -18,8 +18,6 @@ use laterna_core::api::song_view::{SongFacts, SongFileState, SongOwner, SongTemp
 use laterna_core::ports::{ConfigStore, NoWindows, Windows as WindowsPort};
 use laterna_core::show::config::{MeConfig, MeSpec, NewGroup, ShowConfig};
 use laterna_show_types::palette::KeepsColors;
-use laterna_core::show::routing::output_window::WindowId;
-use laterna_core::show::routing::route::{Feed, Route, Shown, Sink};
 use laterna_core::show::settings::{AutoRestart, EditorReload, ShowMode, Startup, WindowMode};
 use laterna_show_timeline::testing::MemoryTimelines;
 use laterna_core::testing::MemoryConfig;

@@ -6,8 +6,7 @@ use laterna_core::api::answer::RequestId;
 use laterna_core::api::command::{IdentifyRequest, NewRouting, OutputCommand, RouteAnswer, RouteRequest, WizardRequest, DELAY_TEST_FLASHES};
 use laterna_show_types::ids::MeId;
 use laterna_core::ports::ConfigStore;
-use laterna_core::show::routing::restart::{Drastic, Restart};
-use laterna_core::show::routing::route::{describe, Route};
+use laterna_core::show::routing::{describe, Drastic, Restart, Route};
 
 use crate::clock::{FrameRate, FrameTime};
 use crate::me::Cmd;

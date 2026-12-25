@@ -11,7 +11,7 @@ mod port;
 use laterna_base_gl::OffscreenGlContext;
 use laterna_core::api::command::InternalCommand;
 use laterna_core::ports::ShownWindow;
-use laterna_core::show::routing::output_window::WindowId;
+use laterna_core::show::routing::WindowId;
 use laterna_switcher::Switcher;
 use winit::event_loop::ActiveEventLoop;
 

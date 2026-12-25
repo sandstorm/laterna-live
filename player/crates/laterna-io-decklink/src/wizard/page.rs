@@ -4,7 +4,7 @@
 use std::path::Path;
 
 use laterna_core::api::wizard::{CardPicture, WizardOutput, WizardQuestion, WizardResult};
-use laterna_core::show::routing::decklink_spec::{DeckLinkDevice, DeckLinkMode, DeckLinkSpec, Psf};
+use laterna_core::show::routing::{DeckLinkDevice, DeckLinkMode, DeckLinkSpec, Psf};
 
 use super::card::Card;
 use super::model::short_name;

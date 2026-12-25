@@ -3,7 +3,7 @@
 use laterna_base_gl::{OffscreenGlContext, Picture};
 use laterna_show_types::time::ShowSeconds;
 use laterna_core::ports::OutputError;
-use laterna_core::show::routing::route::{describe, Route};
+use laterna_core::show::routing::{describe, Route};
 
 use crate::clock::FrameRate;
 use super::outputs::Outputs;

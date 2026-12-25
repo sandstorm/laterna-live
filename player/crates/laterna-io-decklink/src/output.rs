@@ -6,7 +6,7 @@ use std::time::Duration;
 use laterna_base_gl::pack::Format;
 use laterna_base_gl::{without_turn, FixedSize, OffscreenGlContext, Picture};
 use laterna_core::ports::{Output, OutputError};
-use laterna_core::show::routing::decklink_spec::{DeckLinkSignal, DeckLinkSpec};
+use laterna_core::show::routing::{DeckLinkSignal, DeckLinkSpec};
 use laterna_core::FrameRate;
 
 use crate::ffi::{CardFrames, CardOutput, OpenError, OpenRequest, Refusal, SendError};

@@ -1,6 +1,6 @@
 //! What the questions decided: the outputs to open, and where their cables go.
 
-use laterna_core::show::routing::decklink_spec::DeckLinkSignal;
+use laterna_core::show::routing::DeckLinkSignal;
 
 use super::card::Device;
 use super::identify::Map;

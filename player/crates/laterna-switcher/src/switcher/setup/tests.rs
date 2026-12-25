@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use laterna_core::api::wizard::{CardPicture, WizardAnswer, WizardOutput, WizardQuestion, WizardResult, WizardView};
-use laterna_core::show::routing::route::{describe, Route};
+use laterna_core::show::routing::{describe, Route};
 use parking_lot::Mutex;
 use serde_json::json;
 

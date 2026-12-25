@@ -12,7 +12,7 @@ use laterna_core::api::wizard::{CardPicture, WizardEnd, WizardItem, WizardQuesti
 use laterna_core::ports::SourceKind;
 use laterna_core::show::catalog::Scene;
 use laterna_core::show::config::Group;
-use laterna_core::show::routing::route::Route;
+use laterna_core::show::routing::Route;
 use laterna_core::show::settings::{AutoRestart, EditorReload, ShowMode, WindowMode};
 use laterna_show_types::controls::{Animation, Values};
 use laterna_core::show::state::{BeatSettings, Role, SceneControls, SceneLook, ShowState};

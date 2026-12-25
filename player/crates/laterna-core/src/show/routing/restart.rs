@@ -5,10 +5,8 @@
 use laterna_algo_frametime::FrameRate;
 use serde::{Deserialize, Serialize};
 
-use crate::show::routing::decklink_spec::DeckLinkSpec;
-use crate::show::routing::me_edit::MeEdit;
+use crate::show::routing::{DeckLinkSpec, MeEdit, Route, Sink};
 use laterna_show_types::ids::{MeId, MeName};
-use crate::show::routing::route::{Route, Sink};
 
 /// A change the show starts again for: everything is closed in order and opened anew.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -95,11 +93,7 @@ mod tests {
     use super::*;
     use laterna_show_mixing::Brightness;
 
-    use crate::show::routing::display::DisplayId;
-    use crate::show::routing::me_edit::{DskCount, PictureSide};
-    use crate::show::routing::output_window::{OutputWindow, WindowId};
-    use crate::show::routing::route::{Feed, OutputName, Shown};
-    use crate::show::routing::section::Section;
+    use crate::show::routing::{DisplayId, DskCount, Feed, OutputName, OutputWindow, PictureSide, Section, Shown, WindowId};
     use crate::show::settings::{FadesWithFtb, FullScreen, KeepAfloat, Open};
 
     fn window(id: u32, display: usize, full_screen: bool) -> Route {

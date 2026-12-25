@@ -97,7 +97,7 @@ mod tests {
     /// The showcase: every group of its show.json has its scenes, and every ISF shader of the big screen compiles.
     #[test]
     fn showcase() {
-        use laterna_core::show::routing::me_edit::PictureSide;
+        use laterna_core::show::routing::PictureSide;
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../shows/showcase");
         let show = laterna_core::ports::ConfigStore::read(&laterna_store_folder::ShowJson::new(&dir)).unwrap();
         assert_eq!(show.mes.iter().map(|m| (m.name.as_str(), m.config.width.map(PictureSide::pixels), m.config.height.map(PictureSide::pixels))).collect::<Vec<_>>(), [("STAGE", Some(1920), Some(1080)), ("LED", Some(768), Some(256))]);

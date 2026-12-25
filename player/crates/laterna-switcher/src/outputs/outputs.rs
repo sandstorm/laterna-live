@@ -9,7 +9,7 @@ use laterna_core::api::command::IdentifyRequest;
 use laterna_core::api::me_view::RetryIn;
 use laterna_core::ports::{Output, OutputError, OutputFactory};
 use laterna_show_types::ids::MeName;
-use laterna_core::show::routing::route::{describe, Route, Sink};
+use laterna_core::show::routing::{describe, Route, Sink};
 
 use crate::clock::FrameRate;
 use crate::render::identify::Identify;

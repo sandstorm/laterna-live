@@ -6,7 +6,7 @@ use std::sync::mpsc::{Receiver, Sender};
 use std::sync::Arc;
 
 use laterna_core::ports::{ShownWindow, Windows};
-use laterna_core::show::routing::output_window::WindowId;
+use laterna_core::show::routing::WindowId;
 use laterna_core::FrameRate;
 use parking_lot::Mutex;
 

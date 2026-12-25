@@ -12,9 +12,8 @@ pub struct OutputSettings {
 /// The outputs of these routes (no windows), in their order; the DeckLink ones open together (one playback
 /// group: they start on the same frame).
 #[allow(unused_variables)]
-pub fn open(routes: &[laterna_core::show::routing::route::Route], settings: OutputSettings) -> Result<Vec<Box<dyn Output>>, OutputError> {
-    use laterna_core::show::routing::decklink_spec::DeckLinkSpec;
-    use laterna_core::show::routing::route::Sink;
+pub fn open(routes: &[laterna_core::show::routing::Route], settings: OutputSettings) -> Result<Vec<Box<dyn Output>>, OutputError> {
+    use laterna_core::show::routing::{DeckLinkSpec, Sink};
     let mut out: Vec<Option<Box<dyn Output>>> = routes.iter().map(|_| None).collect();
     #[allow(unused_variables)]
     let specs: Vec<(usize, &DeckLinkSpec)> = routes

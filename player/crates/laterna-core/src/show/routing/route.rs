@@ -8,11 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use laterna_show_mixing::Brightness;
 use laterna_show_types::ids::{DskId, MeName};
-use crate::show::routing::display::DisplayId;
-use crate::show::routing::output_window::{OutputWindow, WindowId};
-use crate::show::routing::decklink_spec::{DeckLinkDevice, DeckLinkSpec};
-use crate::show::routing::section::Section;
-use crate::show::routing::surface::SurfaceId;
+use crate::show::routing::{DeckLinkDevice, DeckLinkSpec, DisplayId, OutputWindow, Section, SurfaceId, WindowId};
 use crate::show::settings::{FadesWithFtb, KeepAfloat, Open};
 
 /// What an ME sends out. As JSON: "program", "clean", "dsk1".., "dsks".
@@ -325,7 +321,7 @@ pub fn from_flags(me: &MeName, flags: &HashMap<String, String>) -> Vec<Route> {
 
 /// Checks a routing against the MEs: every ME exists; no DeckLink device, Syphon name or window is used twice; no two
 /// open full screen windows on one display.
-pub fn check(routes: &[Route], mes: &[MeName]) -> Result<(), String> {
+pub fn check_routes(routes: &[Route], mes: &[MeName]) -> Result<(), String> {
     let mut taken = HashSet::new();
     let mut filled: HashMap<DisplayId, &Route> = HashMap::new();
     for route in routes {
@@ -421,7 +417,7 @@ mod tests {
         let card = route(json!({"decklink": "0:1080p50:fill", "multiview": true}));
         assert_eq!(card, Route::multiview(Sink::DeckLink("0:1080p50:fill".into())));
         let syphon = route(json!({"syphon": "x", "multiview": true, "me": "", "feed": "program", "ftb": true}));
-        assert_eq!(check(&[window.clone(), card, syphon], &[]), Ok(()));
+        assert_eq!(check_routes(&[window.clone(), card, syphon], &[]), Ok(()));
         assert_eq!(describe(&window), "multiview window 1");
     }
 
@@ -429,14 +425,14 @@ mod tests {
     fn several_windows_of_one_me() {
         let window = |id: u32, display: usize, full_screen: bool| route(json!({"window": {"id": id, "display": display, "fullScreen": full_screen}, "me": "LED"}));
         let mes = ["LED".into()];
-        assert_eq!(check(&[window(1, 0, true), window(2, 1, true), window(3, 1, false)], &mes), Ok(()));
-        assert!(check(&[window(1, 0, true), window(1, 1, true)], &mes).unwrap_err().contains("window 1 is routed twice"));
-        let clash = check(&[window(1, 1, true), window(2, 1, true)], &mes).unwrap_err();
+        assert_eq!(check_routes(&[window(1, 0, true), window(2, 1, true), window(3, 1, false)], &mes), Ok(()));
+        assert!(check_routes(&[window(1, 0, true), window(1, 1, true)], &mes).unwrap_err().contains("window 1 is routed twice"));
+        let clash = check_routes(&[window(1, 1, true), window(2, 1, true)], &mes).unwrap_err();
         assert_eq!(clash, "display 2 already shows LED window 1 full screen");
-        assert_eq!(check(&[window(1, 1, true), window(2, 1, true).with_open(Open(false))], &mes), Ok(()), "a closed one is in nobody's way");
+        assert_eq!(check_routes(&[window(1, 1, true), window(2, 1, true).with_open(Open(false))], &mes), Ok(()), "a closed one is in nobody's way");
         // without a display: the main one, the first
         let main = route(json!({"window": {"id": 4, "fullScreen": true}, "multiview": true}));
-        assert!(check(&[window(1, 0, true), main], &mes).is_err());
+        assert!(check_routes(&[window(1, 0, true), main], &mes).is_err());
     }
 
     #[test]
@@ -472,9 +468,9 @@ mod tests {
         assert_eq!(flags[1].sink, Sink::DeckLink("1:1080p50:key".into()));
         assert_eq!(flags[2].sink, Sink::Syphon("Laterna".into()));
         let mes = [MeName::from("VIDEO"), MeName::from("LED")];
-        assert!(check(&[r.clone(), w.clone()], &mes).is_ok());
+        assert!(check_routes(&[r.clone(), w.clone()], &mes).is_ok());
         let clash = Route { sink: Sink::DeckLink("1:1080p50:fill".into()), ..r.clone() };
-        assert!(check(&[r.clone(), clash], &mes).unwrap_err().contains("twice"));
-        assert!(check(&[r.with_me(&"NOPE".into())], &mes).is_err());
+        assert!(check_routes(&[r.clone(), clash], &mes).unwrap_err().contains("twice"));
+        assert!(check_routes(&[r.with_me(&"NOPE".into())], &mes).is_err());
     }
 }

@@ -18,7 +18,7 @@ use laterna_show_mixing::MeCommand;
 use laterna_show_music::MusicCommand;
 use laterna_show_timeline::TimelineCommand;
 use laterna_show_types::ids::{ControlName, MeId, SceneId};
-use crate::show::routing::output_window::WindowId;
+use crate::show::routing::WindowId;
 use crate::show::state::SettingsCommand;
 
 pub use beat::{BeatCommand, TempoScale};

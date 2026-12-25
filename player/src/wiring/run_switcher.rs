@@ -9,9 +9,7 @@ use laterna_base_media::audio;
 use laterna_core::ports::ConfigStore;
 use laterna_show_types::ids::MeName;
 use laterna_core::show::config::{Group, MeConfig, MeSpec, ShowConfig};
-use laterna_core::show::routing::display::DisplayId;
-use laterna_core::show::routing::output_window::{OutputWindow, WindowId};
-use laterna_core::show::routing::route::{self, Route, Sink};
+use laterna_core::show::routing::{DisplayId, free_window, from_flags, OutputWindow, Route, Sink, WindowId};
 use laterna_core::show::settings::{AutoRestart, FullScreen, KeepAfloat, Startup, WindowMode};
 use laterna_core::FrameRate;
 use laterna_show_mixing::Automix;
@@ -100,7 +98,7 @@ fn run_show(root: PathBuf, config: Option<Arc<dyn ConfigStore>>, f: &SwitcherArg
         card_frames: f.decklink_frames,
     };
     let options = shell::Options {
-        outputs: std::sync::Arc::new(move |routes: &[laterna_core::show::routing::route::Route]| output_factory::open(routes, output_settings)),
+        outputs: std::sync::Arc::new(move |routes: &[laterna_core::show::routing::Route]| output_factory::open(routes, output_settings)),
         config: config.clone(),
         #[cfg(all(any(target_os = "macos", target_os = "linux"), feature = "decklink"))]
         wizard: Some(decklink::wizard),
@@ -159,12 +157,12 @@ fn folder_show(folder: &Path, f: &SwitcherArgs) -> Result<ShowConfig, String> {
     let name = folder.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "ME".into());
     let me = MeName(name.clone());
     let flags = me_flags(f);
-    let mut routes = route::from_flags(&me, &flags);
+    let mut routes = from_flags(&me, &flags);
     if f.fullscreen || f.output_window {
         let window = OutputWindow { display: f.display.map(DisplayId), full_screen: FullScreen(f.fullscreen), ..OutputWindow::new(WindowId(1)) };
         routes.push(Route::program(Sink::Window(window), &me));
     }
-    let mut multiview = Route::floating_multiview(route::free_window(&routes));
+    let mut multiview = Route::floating_multiview(free_window(&routes));
     if let Sink::Window(window) = &mut multiview.sink {
         window.keep_afloat = KeepAfloat(!f.no_always_on_top);
     }
@@ -173,7 +171,7 @@ fn folder_show(folder: &Path, f: &SwitcherArgs) -> Result<ShowConfig, String> {
     Ok(ShowConfig { mes: vec![me], groups: vec![group], frame_rate: None, reference: None, multiview: vec![multiview], surfaces: vec![], keep_display_mode: false })
 }
 
-/// A folder ME's settings and outputs as show.json writes them (read by MeConfig::from_flags and route::from_flags).
+/// A folder ME's settings and outputs as show.json writes them (read by MeConfig::from_flags and from_flags).
 fn me_flags(f: &SwitcherArgs) -> HashMap<String, String> {
     let mut flags = HashMap::new();
     let mut put = |key: &str, value: Option<String>| {

@@ -8,7 +8,7 @@ use arc_swap::ArcSwap;
 use laterna_base_gl::ShareGroup;
 use laterna_core::api::handle::SwitcherHandle;
 use laterna_core::api::snapshot::MultiviewView;
-use laterna_core::show::routing::route::Route;
+use laterna_core::show::routing::Route;
 
 use crate::clock::{Clock, FrameRate};
 use crate::frames::Frames;

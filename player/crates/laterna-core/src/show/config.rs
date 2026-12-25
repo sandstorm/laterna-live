@@ -8,10 +8,8 @@ use std::path::PathBuf;
 use laterna_algo_frametime::FrameRate;
 
 use laterna_show_types::ids::{MeName, MAX_DSKS};
-use crate::show::routing::me_edit::{DskCount, PictureSide};
-use crate::show::routing::route::{Route, Shown};
+use crate::show::routing::{DskCount, PictureSide, Route, Shown, Surface};
 use crate::show::settings::AutoRestart;
-use crate::show::routing::surface::Surface;
 
 /// The MEs as show.json has them (its "frameRate", and per ME "name", "dsks", "frameRate"), for a page that edits
 /// them.

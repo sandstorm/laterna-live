@@ -5,7 +5,7 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 
 use laterna_core::api::wizard::{WizardAnswer, WizardQuestion, WizardResult};
 use laterna_show_types::ids::MeName;
-use laterna_core::show::routing::route::{describe, Feed, Route, Shown, Sink};
+use laterna_core::show::routing::{describe, Feed, Route, Shown, Sink};
 use laterna_core::show::settings::{FadesWithFtb, Open};
 use laterna_show_mixing::Brightness;
 

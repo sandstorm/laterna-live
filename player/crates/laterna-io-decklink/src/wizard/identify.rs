@@ -1,7 +1,7 @@
 //! Step 1, connectors: which device and role each connector sends, seen on the monitors with a test pattern, or
 //! expected from the device names (Duo 2) when the user skips the test.
 
-use laterna_core::show::routing::decklink_spec::{DeckLinkDevice, DeckLinkMode, DeckLinkSignal, DeckLinkSpec, Psf};
+use laterna_core::show::routing::{DeckLinkDevice, DeckLinkMode, DeckLinkSignal, DeckLinkSpec, Psf};
 
 use super::card::{Card, Device};
 use super::each_connector::ask_each_connector;

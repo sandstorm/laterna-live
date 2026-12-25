@@ -2,7 +2,7 @@
 //! follow a new name; those of a removed ME go.
 
 use serde_json::{json, Map, Value};
-use laterna_core::show::routing::me_edit::MeEdit;
+use laterna_core::show::routing::MeEdit;
 use laterna_show_types::ids::MeName;
 
 /// An ME as asked for, and the name it has in show.json now (None: a new one).

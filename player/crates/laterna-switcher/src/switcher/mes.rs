@@ -5,11 +5,10 @@ use std::sync::Arc;
 use laterna_core::api::command::NewRouting;
 use laterna_show_mixing::MeCommand;
 use super::automix::new_automix;
-use laterna_core::show::routing::me_edit::{MeEdit, PictureSide};
+use laterna_core::show::routing::{MeEdit, on_new_names, PictureSide};
 use laterna_core::ports::ConfigStore;
 use laterna_show_types::ids::MeName;
 use laterna_core::show::config::MeSpec;
-use laterna_core::show::routing::surface;
 
 use crate::frames::Frames;
 use crate::me::{self, Cmd, MeSettings};
@@ -50,7 +49,7 @@ impl Desk {
         self.state.rename_mes(&renamed);
         let surfaces = self.routing.surfaces.lock().clone();
         *self.routing.routes.lock() = routing::adjusted(&routing::on_new_names(&routes, &renamed), &asked.routes);
-        *self.routing.surfaces.lock() = asked.surfaces.clone().unwrap_or_else(|| surface::on_new_names(&surfaces, &renamed));
+        *self.routing.surfaces.lock() = asked.surfaces.clone().unwrap_or_else(|| on_new_names(&surfaces, &renamed));
         let name = new.name.clone();
         let started = self.rebuild(i, new);
         if let Err(e) = &started {
@@ -140,7 +139,7 @@ mod tests {
     use std::sync::mpsc::channel;
     use std::sync::Arc;
 
-    use laterna_core::show::routing::route::{Route, Sink};
+    use laterna_core::show::routing::{Route, Sink};
 
     use super::super::routing::tests::routing_with;
     use super::*;

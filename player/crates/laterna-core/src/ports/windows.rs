@@ -3,7 +3,7 @@
 
 use laterna_algo_frametime::FrameRate;
 
-use crate::show::routing::output_window::{OutputWindow, WindowId};
+use crate::show::routing::{OutputWindow, WindowId};
 
 /// Waits for a display's refreshes without GL (a swap that waits for them holds the lock every context of the share
 /// group needs, on ANGLE).

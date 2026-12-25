@@ -9,7 +9,7 @@ use laterna_show_mixing::{DskCommand, MeCommand, MeOnAir, OnAir};
 use laterna_show_types::ids::{DskId, SceneId};
 use laterna_core::ports::OutputFactory;
 use laterna_core::show::config::{MeConfig, MeSpec};
-use laterna_core::show::routing::me_edit::{DskCount, PictureSide};
+use laterna_core::show::routing::{DskCount, PictureSide};
 use laterna_core::testing::{capture_log, log_lines};
 
 use crate::clock::Clock;

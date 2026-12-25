@@ -3,7 +3,7 @@
 use std::time::Instant;
 
 use laterna_core::api::snapshot::Snapshot;
-use laterna_core::show::routing::route;
+use laterna_core::show::routing::describe;
 use laterna_core::show::settings::WindowMode;
 use laterna_switcher::switcher::Ending;
 
@@ -73,8 +73,8 @@ impl Quit {
     pub(super) fn judge(&mut self, s: &Snapshot) {
         let stopped = s.mes.iter().find_map(|m| m.view.error.as_ref().map(|e| format!("ME {}: {}", m.name, e)));
         let multiview = &s.outputs.multiview;
-        let multiview_down = multiview.error.clone().or_else(|| multiview.down.first().map(|(r, e)| format!("{}: {}", route::describe(r), e)));
-        let down = s.mes.iter().find_map(|m| m.view.down.first().map(|(r, e)| format!("ME {}: {}: {}", m.name, route::describe(r), e))).or(multiview_down.map(|e| format!("multiview: {}", e)));
+        let multiview_down = multiview.error.clone().or_else(|| multiview.down.first().map(|(r, e)| format!("{}: {}", describe(r), e)));
+        let down = s.mes.iter().find_map(|m| m.view.down.first().map(|(r, e)| format!("ME {}: {}: {}", m.name, describe(r), e))).or(multiview_down.map(|e| format!("multiview: {}", e)));
         if let (Some(e), WindowMode::Headless) = (stopped, self.window_mode) {
             self.fail(e);
         } else if self.seconds.is_some() && self.error.is_none() {

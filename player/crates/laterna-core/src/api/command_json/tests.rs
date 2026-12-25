@@ -4,7 +4,7 @@ use serde_json::{json, Value};
 
 use super::names;
 use crate::api::command::*;
-use crate::show::routing::me_edit::MeEdit;
+use crate::show::routing::MeEdit;
 use laterna_show_types::ids::{BankId, DskId, MeId, PresetSlot, SceneId};
 use crate::api::speed_editor::{PageId, SpeedEditorKey, SpeedEditorWheel};
 use laterna_show_mixing::{Automix, BarPosition, Brightness, DskCommand, MeCommand, Take};
@@ -144,7 +144,7 @@ fn the_outputs() {
     let test: Command = serde_json::from_str(r#"{"do": "delayTest", "output": {"syphon": "x", "me": "LED"}}"#).unwrap();
     assert!(test.needs_setup(), "flashes on an output and clicks on the PA: Setup only");
     let Command::Outputs(OutputCommand::DelayTest { output }) = test else { panic!("{:?}", test) };
-    assert_eq!(output.sink, crate::show::routing::route::Sink::Syphon("x".into()));
+    assert_eq!(output.sink, crate::show::routing::Sink::Syphon("x".into()));
 }
 
 #[test]

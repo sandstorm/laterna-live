@@ -11,7 +11,7 @@ use laterna_core::api::me_view::MeView;
 use laterna_show_mixing::Brightness;
 use laterna_core::show::catalog::Scene;
 use laterna_core::show::config::{MeConfig, MeSpec};
-use laterna_core::show::routing::me_edit::{DskCount, PictureSide};
+use laterna_core::show::routing::{DskCount, PictureSide};
 use laterna_core::show::state::PerFrame;
 
 use crate::outputs::Outputs;

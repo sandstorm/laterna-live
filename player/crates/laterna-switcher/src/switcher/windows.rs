@@ -4,9 +4,7 @@
 
 use laterna_show_types::ids::MeId;
 use laterna_core::ports::{ShownWindow, WindowUse};
-use laterna_core::show::routing::display::DisplayId;
-use laterna_core::show::routing::output_window::{OutputWindow, WindowId};
-use laterna_core::show::routing::route::{self, describe, first_window, Route, Shown, Sink};
+use laterna_core::show::routing::{check_routes, describe, DisplayId, first_window, free_window, OutputWindow, Route, Shown, Sink, WindowId};
 use laterna_core::show::settings::{FullScreen, Open};
 
 use crate::render::multiview::rows_size;
@@ -79,7 +77,7 @@ impl Desk {
                         route.open = open;
                     }
                 }
-                None if open.0 => routes.push(Route::program(Sink::Window(change(OutputWindow::new(route::free_window(routes)))), &name)),
+                None if open.0 => routes.push(Route::program(Sink::Window(change(OutputWindow::new(free_window(routes)))), &name)),
                 None => {}
             }
         });
@@ -103,7 +101,7 @@ impl Desk {
         if routes == now {
             return;
         }
-        match route::check(&routes, &self.routing.mes()) {
+        match check_routes(&routes, &self.routing.mes()) {
             Ok(()) => self.apply_routes(None, routes),
             Err(e) => log::warn!("{}", e),
         }

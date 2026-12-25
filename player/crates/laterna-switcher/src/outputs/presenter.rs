@@ -5,7 +5,7 @@ use std::sync::mpsc::Sender;
 use laterna_show_types::time::ShowSeconds;
 use laterna_core::api::command::IdentifyRequest;
 use laterna_show_types::ids::MeName;
-use laterna_core::show::routing::route::{Route, Sink};
+use laterna_core::show::routing::{Route, Sink};
 
 use super::routing::RoutePhase;
 

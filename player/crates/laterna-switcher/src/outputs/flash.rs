@@ -3,7 +3,7 @@
 
 use laterna_base_gl::{self as gl, Gl, Picture, RenderTarget};
 use laterna_show_types::time::ShowSeconds;
-use laterna_core::show::routing::route::{Route, Sink};
+use laterna_core::show::routing::{Route, Sink};
 
 use crate::clock::FrameRate;
 

@@ -3,11 +3,9 @@
 
 use std::path::{Path, PathBuf};
 
-use laterna_core::show::routing::me_edit::MeEdit;
+use laterna_core::show::routing::{MeEdit, Route, Shown, Surface};
 use laterna_show_types::ids::MeName;
 use laterna_core::show::config::{NewGroup, ShowMes};
-use laterna_core::show::routing::route::{Route, Shown};
-use laterna_core::show::routing::surface::Surface;
 use laterna_core::FrameRate;
 use serde_json::{json, Value};
 
@@ -103,8 +101,7 @@ pub(super) fn mes_summary(file: &Path) -> Option<ShowMes> {
 mod tests {
     use super::*;
     use crate::show_json::edit_mes::tests::me_show;
-    use laterna_core::show::routing::output_window::WindowId;
-    use laterna_core::show::routing::route::Sink;
+    use laterna_core::show::routing::{Sink, WindowId};
 
     fn file_with(show: &str) -> (tempfile::TempDir, PathBuf) {
         let dir = tempfile::tempdir().unwrap();

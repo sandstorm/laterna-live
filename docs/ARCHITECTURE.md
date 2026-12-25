@@ -559,6 +559,11 @@ For each: what it uses and who uses it (the report), then a crate if that goes o
 and `switcher/` has its `setup/` and `measure/` in folders. Per crate one commit, where R9 asks for a folder: `laterna-control-web`, `laterna-control-editor`, `laterna-base-gl`, `laterna-source-isf`. Rule 4
 of the test (nobody imports past a `mod.rs`) is switched on per crate. The five READMEs without one get an example.
 
+- (done 2026-12-25) `show/routing/` is reached at the folder: its files are private, `mod.rs` exports what is public. Its three `check`
+  are `check_mes`, `check_routes` and `check_surfaces`.
+- (done 2026-12-25) `laterna-control-web`, `-control-editor`, `-base-gl` and `-source-isf` looked at: no folder more is needed (R9).
+  Base64 in `-control-editor` is the crate `base64`, not its own code.
+
 ### Step 9: the engine's parts as crates (7.4)
 
 After step 6 the sound has readers only. Then `playing` and `sound` as crates of a group `engine`, if the report shows

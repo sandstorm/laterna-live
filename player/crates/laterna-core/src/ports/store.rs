@@ -3,11 +3,9 @@
 
 use laterna_algo_frametime::FrameRate;
 
-use crate::show::routing::me_edit::MeEdit;
+use crate::show::routing::{MeEdit, Route, Surface};
 use laterna_show_types::ids::MeName;
 use crate::show::config::{NewGroup, ShowConfig, ShowMes};
-use crate::show::routing::route::Route;
-use crate::show::routing::surface::Surface;
 use crate::show::state::ShowState;
 
 pub trait Store: Send + Sync {

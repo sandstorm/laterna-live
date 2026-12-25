@@ -14,8 +14,7 @@ use laterna_core::api::handle::{self, SwitcherHandle};
 use laterna_core::show::catalog::Catalog;
 use laterna_core::show::config::Reference;
 use laterna_core::show::costs::Costs;
-use laterna_core::show::routing::output_window::{OutputWindow, WindowId};
-use laterna_core::show::routing::route::{self, first_window, Route, Sink};
+use laterna_core::show::routing::{first_window, free_window, OutputWindow, Route, Sink, WindowId};
 use laterna_core::show::published::Published;
 use laterna_core::show::settings::{Startup, WindowMode};
 use laterna_core::show::state::State;
@@ -338,7 +337,7 @@ fn start_measuring(asked: &measure::Settings, config: &Config, show: &MeReads, i
     let me = (0..infos.len()).max_by_key(|&i| infos[i].frames.width as i64 * infos[i].frames.height as i64).unwrap_or(0);
     let name = &infos[me].name;
     if config.window_mode == WindowMode::Windows && first_window(routes, name).is_none() {
-        let window = OutputWindow::new(route::free_window(routes));
+        let window = OutputWindow::new(free_window(routes));
         routes.push(Route::program(Sink::Window(window), name));
     }
     let scenes: Vec<_> = show.catalog.scenes().iter().filter(|scene| !show.sources.is_timeline(scene)).cloned().collect();

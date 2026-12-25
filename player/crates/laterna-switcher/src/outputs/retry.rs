@@ -3,7 +3,7 @@
 
 use laterna_base_gl::OffscreenGlContext;
 use laterna_core::ports::{Output, OutputError};
-use laterna_core::show::routing::route::{describe, Route};
+use laterna_core::show::routing::{describe, Route};
 
 use super::outputs::{is_card, Outputs};
 use super::reopen::{Attempt, Cards};

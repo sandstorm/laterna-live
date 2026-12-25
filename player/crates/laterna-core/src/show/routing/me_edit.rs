@@ -95,7 +95,7 @@ impl From<DskCount> for u8 {
 
 /// Checks the MEs asked for: how many, their names (1 to `MAX_NAME` characters, no word show.json reserves, no two alike), sizes and
 /// frame rates.
-pub fn check(mes: &[MeEdit]) -> Result<(), String> {
+pub fn check_mes(mes: &[MeEdit]) -> Result<(), String> {
     if mes.is_empty() {
         return Err("at least one ME".into());
     }
@@ -139,7 +139,7 @@ mod tests {
 
     #[test]
     fn mes_refused() {
-        assert_eq!(check(&[me("A", 16), me("B", 8192)]), Ok(()));
+        assert_eq!(check_mes(&[me("A", 16), me("B", 8192)]), Ok(()));
         let faster = MeEdit { frame_rate: Some(FrameRate::per_second(241)), ..me("A", 100) };
         let no_width = MeEdit { width: None, ..me("A", 100) };
         let nine: Vec<MeEdit> = (0..9).map(|i| me(&format!("ME {i}"), 100)).collect();
@@ -147,7 +147,7 @@ mod tests {
         let cases = [(vec![], "at least one"), (nine, "at most 8 MEs"), (vec![me("A", 100), me("A ", 100)], "two MEs"), (vec![me(" ", 100)], "name"), (vec![me("internal", 100)], "name"),
             (vec![me("*", 100)], "name"), (vec![me(&long, 100)], "name"), (vec![me("A", 9)], "A: width is 16 to 8192"), (vec![me("A", 8193)], "width"), (vec![no_width], "width"), (vec![faster], "frame rate is 1 to 240")];
         for (mes, why) in cases {
-            assert!(check(&mes).unwrap_err().contains(why), "{}", why);
+            assert!(check_mes(&mes).unwrap_err().contains(why), "{}", why);
         }
     }
 

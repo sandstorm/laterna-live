@@ -1,9 +1,7 @@
 use laterna_core::api::command::{Command, NewRouting, RouteRequest};
 use laterna_show_mixing::MeCommand;
 use laterna_show_types::ids::MeId;
-use laterna_core::show::routing::display::DisplayId;
-use laterna_core::show::routing::output_window::{OutputWindow, WindowId};
-use laterna_core::show::routing::route::{OutputName, Route, Sink};
+use laterna_core::show::routing::{DisplayId, OutputName, OutputWindow, Route, Sink, WindowId};
 use laterna_core::show::settings::{FullScreen, Open};
 use laterna_core::FrameRate;
 use serde_json::{json, Value};

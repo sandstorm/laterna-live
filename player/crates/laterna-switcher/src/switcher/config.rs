@@ -8,8 +8,7 @@ use laterna_core::ports::{ConfigStore, OutputFactory, SourceLoader, Store, Windo
 use laterna_show_mixing::{Automix, TransitionRate};
 use laterna_show_types::ids::MeName;
 use laterna_core::show::config::{MeSpec, Reference};
-use laterna_core::show::routing::route::Route;
-use laterna_core::show::routing::surface::Surface;
+use laterna_core::show::routing::{Route, Surface};
 use laterna_core::show::settings::{AutoRestart, EditorReload, Startup, WindowMode};
 
 use crate::clock::FrameRate;

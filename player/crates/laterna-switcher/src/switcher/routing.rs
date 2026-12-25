@@ -7,10 +7,7 @@ use std::sync::Arc;
 use laterna_core::api::command::NewRouting;
 use laterna_core::ports::ConfigStore;
 use laterna_show_types::ids::MeName;
-use laterna_core::show::routing::me_edit::{self, FRAME_RATES};
-use laterna_core::show::routing::restart::Drastic;
-use laterna_core::show::routing::route::{self, Route};
-use laterna_core::show::routing::surface::{self, Surface};
+use laterna_core::show::routing::{check_mes, check_routes, check_surfaces, describe, Drastic, FRAME_RATES, normalized, Route, Surface};
 use parking_lot::Mutex;
 
 use crate::clock::FrameRate;
@@ -48,17 +45,17 @@ pub fn check(request: &NewRouting, mes: &[MeName], now: &[Route], rate: FrameRat
     if request.frame_rate.is_some_and(|rate| !FRAME_RATES.contains(&rate.fps())) {
         return Err("the show's frame rate is 1 to 240".into());
     }
-    request.mes.as_deref().map_or(Ok(()), me_edit::check)?;
+    request.mes.as_deref().map_or(Ok(()), check_mes)?;
     let asked = request.mes.as_ref().map(|mes| mes.iter().map(|me| me.name.clone()).collect::<Vec<_>>());
     let mes = asked.as_deref().unwrap_or(mes);
-    route::check(&request.routes, mes)?;
-    surface::check(request.surfaces.as_deref().unwrap_or_default(), &request.routes, mes)?;
+    check_routes(&request.routes, mes)?;
+    check_surfaces(request.surfaces.as_deref().unwrap_or_default(), &request.routes, mes)?;
     let fills = |route: &Route| route.sink.window().filter(|_| route.open.0).and_then(|window| window.fills());
     for route in &request.routes {
         let Some(display) = fills(route).filter(|display| display.0 >= displays) else { continue };
         // (one that is there already may stay)
         if !now.iter().any(|now| now.sink.is(&route.sink) && fills(now) == Some(display)) {
-            return Err(format!("{}: display {} is not connected", route::describe(route), display.0 + 1));
+            return Err(format!("{}: display {} is not connected", describe(route), display.0 + 1));
         }
     }
     // (a renamed ME still sends to the same cards)
@@ -70,7 +67,7 @@ pub fn check(request: &NewRouting, mes: &[MeName], now: &[Route], rate: FrameRat
 /// `request` with the surfaces it is for (`now`: those in effect, where it names none), its routes as they have them.
 pub fn resolved(mut request: NewRouting, now: &[Surface]) -> NewRouting {
     let surfaces = request.surfaces.take().unwrap_or_else(|| now.to_vec());
-    NewRouting { routes: surface::normalized(request.routes, &surfaces), surfaces: Some(surfaces), ..request }
+    NewRouting { routes: normalized(request.routes, &surfaces), surfaces: Some(surfaces), ..request }
 }
 
 /// The routes `now` with the trims and sections of `asked`.
@@ -95,9 +92,9 @@ pub fn on_new_names(routes: &[Route], renamed: &[(MeName, MeName)]) -> Vec<Route
 /// These routes are what is to be shown from now on, on the surfaces there are (`apply` does it). Err: refused, all is as before.
 pub fn put_routes(routing: &Routing, routes: Vec<Route>) -> Result<(), String> {
     let surfaces = routing.surfaces.lock().clone();
-    let routes = surface::normalized(routes, &surfaces);
-    route::check(&routes, &routing.mes())?;
-    surface::check(&surfaces, &routes, &routing.mes())?;
+    let routes = normalized(routes, &surfaces);
+    check_routes(&routes, &routing.mes())?;
+    check_surfaces(&surfaces, &routes, &routing.mes())?;
     *routing.routes.lock() = routes;
     Ok(())
 }
@@ -116,13 +113,8 @@ pub fn apply(routing: &Routing) -> Result<bool, String> {
 pub mod tests {
     use std::sync::mpsc::Sender;
 
-    use laterna_core::show::routing::me_edit::{MeEdit, PictureSide};
+    use laterna_core::show::routing::{DisplayId, MeEdit, OutputWindow, PictureSide, Section, Sink, SurfaceId, WindowId};
     use laterna_core::show::config::ShowConfig;
-    use laterna_core::show::routing::display::DisplayId;
-    use laterna_core::show::routing::output_window::{OutputWindow, WindowId};
-    use laterna_core::show::routing::route::Sink;
-    use laterna_core::show::routing::section::Section;
-    use laterna_core::show::routing::surface::SurfaceId;
     use laterna_core::show::settings::FullScreen;
     use laterna_core::show::settings::FadesWithFtb;
     use laterna_core::testing::MemoryConfig;
@@ -173,8 +165,7 @@ pub mod tests {
     /// A request's routes follow its surfaces, or those there are where it names none; a surface that is not there is refused.
     #[test]
     fn routes_follow_the_surfaces_asked_for() {
-        use laterna_core::show::routing::route::{Feed, Shown};
-        use laterna_core::show::routing::surface::{Surface, SurfaceName};
+        use laterna_core::show::routing::{Feed, Shown, Surface, SurfaceName};
         let surface = |feed| Surface { id: SurfaceId(1), name: SurfaceName("Wall".into()), me: "A".into(), feed };
         let on = Route { surface: Some(SurfaceId(1)), section: Some(Section::whole((64, 18))), ..full_screen(1, 0) };
         let plain = Route { section: Some(Section::whole((64, 18))), ..full_screen(2, 1) };

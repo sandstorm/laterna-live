@@ -7,7 +7,7 @@ use std::thread::JoinHandle;
 
 use laterna_base_media::pixelfont::text;
 use laterna_base_media::png::encode_rgba;
-use laterna_core::show::routing::decklink_spec::DeckLinkSpec;
+use laterna_core::show::routing::DeckLinkSpec;
 
 use crate::DeckLinkOutput;
 
