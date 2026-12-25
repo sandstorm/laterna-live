@@ -519,6 +519,12 @@ For each: what it uses and who uses it (the report), then a crate if that goes o
 4. **routing:** `route`, `surface`, `output_window`, `restart`, with `config` and `settings` (they use each other: one
    crate or a folder).
 
+**Smells found beside the concepts** (owner 2026-12-25: change them), each a commit of its own:
+
+- (done 2026-12-25) A new timeline is answered (`Answers::timeline`, POST /api/timelines), as a new folder of scenes is. The page
+  looked for the error in the log.
+<!--smells-->
+
 ### Step 8: folders and READMEs (7.5)
 
 Per crate one commit: the entry point at the top, the rest in folders; first `laterna-switcher/src/me/` (25 files) and

@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use laterna_core::api::answer::RequestId;
-use laterna_core::api::command::{Command, InternalCommand, OutputCommand, RouteAnswer, ShowCommand, WizardRequest};
+use laterna_core::api::command::{Command, InternalCommand, NewTimeline, OutputCommand, RouteAnswer, ShowCommand, WizardRequest};
 use laterna_core::api::handle::SwitcherHandle;
 use laterna_core::api::snapshot::Snapshot;
 use laterna_core::show::config::NewGroup;
@@ -99,6 +99,12 @@ impl Web {
     pub(crate) fn add_group(&self, group: Result<NewGroup, String>) -> Reply {
         let ask_added = |group| ask::ask(&self.show, |id| Command::Show(ShowCommand::AddGroup { id, group }), |s| s.answers.group.as_ref());
         Reply::of(group.and_then(ask_added).and_then(|(answer, _)| answer))
+    }
+
+    /// POST /api/timelines: an empty timeline, in setup mode or not.
+    pub(crate) fn new_timeline(&self, timeline: Result<NewTimeline, String>) -> Reply {
+        let ask_made = |timeline| ask::ask(&self.show, |id| Command::Show(ShowCommand::NewTimeline { id, timeline }), |s| s.answers.timeline.as_ref());
+        Reply::of(timeline.and_then(ask_made).and_then(|(answer, _)| answer))
     }
 
     /// POST /api/renders: a render started, in setup mode only.

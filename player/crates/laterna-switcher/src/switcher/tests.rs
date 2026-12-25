@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 
 use laterna_base_gl::{self as gl, OffscreenGlContext};
 use laterna_show_timeline::TimelineCommand;
-use laterna_core::api::command::{Command, OutputCommand, RouteAnswer, RouteRequest, WizardRequest, ShowCommand, SceneCommand};
+use laterna_core::api::command::{Command, NewTimeline, OutputCommand, RouteAnswer, RouteRequest, WizardRequest, ShowCommand, SceneCommand};
 use laterna_show_mixing::{Automix, Brightness, DskCommand, MeCommand, Take, TransitionRate};
 use laterna_show_music::{MusicCommand, MusicTransport};
 use laterna_core::show::config::MeEdit;
@@ -380,6 +380,23 @@ fn a_folder_comes_on_air() {
     assert_eq!(answer(&h, ask, |s| s.answers.group.as_ref()), Ok(()));
     assert!(scenes() > before, "{} {}", scenes(), before);
     assert_eq!(sw.ending(), None);
+}
+
+/// A new timeline is there once it is answered; one that cannot be made says why.
+#[test]
+fn a_new_timeline_is_answered() {
+    let _gl = gl::TEST_LOCK.lock();
+    let gl = OffscreenGlContext::new(16, 16).unwrap();
+    let (sw, _) = start(&gl);
+    let h = sw.handle();
+    let ask = |group: &str, name: &str| {
+        let ask = RequestId::fresh();
+        h.send(Command::Show(ShowCommand::NewTimeline { id: ask, timeline: NewTimeline { group: group.into(), name: name.into() } }));
+        answer(&h, ask, |s| s.answers.timeline.as_ref())
+    };
+    assert_eq!(ask("none", "evening"), Err("no group none".into()));
+    assert_eq!(ask("video", "evening"), Ok(()));
+    assert_eq!(ask("video", "evening"), Err("it is there already".into()));
 }
 
 /// The same number of MEs with other settings: the ME is started again in place (a new name, size and keys), what

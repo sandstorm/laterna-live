@@ -13763,7 +13763,6 @@ function padlock(isClosed) {
 }
 
 // src/extensions/timeline/screen/timeline-list.ts
-var MADE_WITHIN_MS = 3e3;
 var TimelineList = class {
   element = html2`<div class="timeline-list"></div>`;
   #editor;
@@ -13812,7 +13811,7 @@ var TimelineList = class {
     const create = () => {
       if (!name.value.trim()) return name.focus();
       this.#window.closeFlyout();
-      this.#create({ group: group.value, name: name.value.trim() });
+      void this.#create({ group: group.value, name: name.value.trim() });
     };
     const createOnEnter = (event) => {
       if (event.key === "Enter") create();
@@ -13824,15 +13823,12 @@ var TimelineList = class {
     </div></div>`;
     if (this.#window.openFlyout(anchor, panel)) name.focus();
   }
-  #create(wanted) {
-    const { show: show2 } = this.#editor;
+  async #create(wanted) {
     this.#awaited = wanted;
-    show2.send({ do: "newTimeline", ...wanted });
-    setTimeout(() => {
-      if (this.#awaited !== wanted) return;
-      this.#awaited = null;
-      this.#window.showMessage(show2.state.log.findLast((line) => line.includes("new timeline")) ?? `${wanted.name}: not made`);
-    }, MADE_WITHIN_MS);
+    const reply = await postJson("/api/timelines", wanted).catch(() => ({ ok: false, error: "the switcher is not reachable" }));
+    if (reply.ok) return;
+    if (this.#awaited === wanted) this.#awaited = null;
+    this.#window.showMessage(`${wanted.name}: ${reply.error ?? "not made"}`);
   }
 };
 

@@ -1,4 +1,4 @@
-//! Setup's requests that have an answer (a routing, a retry, a folder of scenes, the DeckLink setup): the command goes out with
+//! Setup's requests that have an answer (a routing, a retry, a folder of scenes, a new timeline, the DeckLink setup): the command goes out with
 //! a fresh `RequestId`, and the HTTP request is answered once the snapshot carries that id.
 
 use std::sync::Arc;

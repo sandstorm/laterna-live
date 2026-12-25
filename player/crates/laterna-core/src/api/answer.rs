@@ -1,5 +1,5 @@
 //! Answers come out the way everything else does: in the `Snapshot`. A command that has an answer (a routing, a
-//! retry, a folder of scenes added, a step of the DeckLink setup) carries a `RequestId` its sender chose; whatever plays the show
+//! retry, a folder of scenes added, a new timeline, a step of the DeckLink setup) carries a `RequestId` its sender chose; whatever plays the show
 //! puts the outcome in `Snapshot::answers` with that id, and every controller sees it. Only the latest answer per kind
 //! is kept: enough while one operator at a time routes or runs the setup (an answer replaces the one
 //! before it of the same kind, read or not).
@@ -36,6 +36,8 @@ pub struct Answers {
     pub retry: Option<Answered<Result<(), String>>>,
     /// `ShowCommand::AddGroup`
     pub group: Option<Answered<Result<(), String>>>,
+    /// `ShowCommand::NewTimeline`: Ok once it is among the scenes
+    pub timeline: Option<Answered<Result<(), String>>>,
     /// `OutputCommand::Setup`: Err when the setup could not do it (start twice, built without DeckLink); what it
     /// shows is `OutputsView::setup`
     pub setup: Option<Answered<Result<(), String>>>,
@@ -52,6 +54,10 @@ impl Answers {
 
     pub fn with_group(self, id: RequestId, answer: Result<(), String>) -> Answers {
         Answers { group: Some(Answered { id, answer }), ..self }
+    }
+
+    pub fn with_timeline(self, id: RequestId, answer: Result<(), String>) -> Answers {
+        Answers { timeline: Some(Answered { id, answer }), ..self }
     }
 
     pub fn with_setup(self, id: RequestId, answer: Result<(), String>) -> Answers {

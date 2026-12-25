@@ -20,8 +20,9 @@ use laterna_show_music::SoundOutputs;
 pub enum ShowCommand {
     /// the show's folders looked at again
     Rescan,
-    /// an empty timeline as a scene `name` of the group `group`
-    NewTimeline { group: String, name: String },
+    /// an empty timeline as a scene (answer: `Answers::timeline`)
+    #[serde(skip)]
+    NewTimeline { id: RequestId, timeline: NewTimeline },
     /// the grid's layout (order, buttons, banks), in effect at once
     SetArrangement { arrangement: Arrangement },
     /// how a scene is set up (role, name, restart on take, frame rate cap, render scale), in effect at once
@@ -68,6 +69,14 @@ pub enum ShowCommand {
     /// one more folder of scenes for the show (show.json's "groups"), while it plays (answer: `Answers::group`)
     #[serde(skip)]
     AddGroup { id: RequestId, group: NewGroup },
+}
+
+/// An empty timeline to be made: a scene `name` of the group `group`.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct NewTimeline {
+    pub group: String,
+    pub name: String,
 }
 
 /// What the multiview shows while a timeline is edited (the Speed Editor's FULL VIEW).

@@ -26,7 +26,7 @@ pub use beat::{BeatCommand, TempoScale};
 pub use controller::{ControllerView, FaderView};
 pub use output::{CHANGED_ELSEWHERE, DELAY_TEST_FLASHES, IdentifyRequest, OutputCommand, RouteAnswer, RouteRequest, RoutingRevision, WizardRequest};
 pub use scene::SceneCommand;
-pub use show::{EDITED_FOR, EditedView, ShowCommand};
+pub use show::{EDITED_FOR, EditedView, NewTimeline, ShowCommand};
 
 /// What a controller asks of the show. Its JSON names the target first, then what to do (`"do"`) and its
 /// values: `{"me": 0, "do": "cue", "scene": "led/x"}`, `{"me": 0, "dsk": 1, "do": "arm", "scene": "lt/a", "armed":

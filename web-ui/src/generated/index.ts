@@ -73,6 +73,7 @@ export type { MusicSong } from "./MusicSong.ts";
 export type { MusicSongId } from "./MusicSongId.ts";
 export type { MusicState } from "./MusicState.ts";
 export type { NewGroup } from "./NewGroup.ts";
+export type { NewTimeline } from "./NewTimeline.ts";
 export type { OnPreview } from "./OnPreview.ts";
 export type { OnProgram } from "./OnProgram.ts";
 export type { OutputCommand } from "./OutputCommand.ts";

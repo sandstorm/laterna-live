@@ -15,6 +15,7 @@
 //!                     the DeckLink setup): Setup's; each POST waits for its answer in the snapshot (ask.rs)
 //!   GET  /api/show    the show's files and folders, the other shows, the QR code (Setup's screen "Show")
 //!   POST /api/show/groups (a `NewGroup`)   one more folder of scenes
+//!   POST /api/timelines (a `NewTimeline`)   an empty timeline
 //!   POST /api/show/find, /api/show/open (the folder as text): whether a show there would start; it instead of this one
 //!   POST /api/renders (a `RenderRequest`), /api/renders/stop   a render (thumbnails, audio gains) started in setup mode, or
 //!                     ended; how far it is: the state
@@ -43,7 +44,7 @@ pub(crate) fn is_slow(request: &Request) -> bool {
     let path = request.url().split(['?', '#']).next().unwrap_or("");
     match path {
         "/api/song-folders" | "/api/show/find" | "/api/show/open" => true,
-        "/api/song" | "/api/upload" | "/api/outputs" | "/api/setup" | "/api/retry" | "/api/show/groups" => post,
+        "/api/song" | "/api/upload" | "/api/outputs" | "/api/setup" | "/api/retry" | "/api/show/groups" | "/api/timelines" => post,
         _ => false,
     }
 }
@@ -100,6 +101,10 @@ pub(crate) fn handle(mut request: Request, web: &Web) {
         "/api/show/groups" if post => {
             let group = read(&json_body(&mut request), "group");
             json_response(request, &web.add_group(group));
+        }
+        "/api/timelines" if post => {
+            let timeline = read(&json_body(&mut request), "timeline");
+            json_response(request, &web.new_timeline(timeline));
         }
         "/api/show/find" if post => {
             let found = read::<String>(&json_body(&mut request), "folder").and_then(|folder| web.config.folder.find_show(&folder));

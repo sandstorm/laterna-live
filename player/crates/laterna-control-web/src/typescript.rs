@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use ts_rs::{Config, TS};
 
 use laterna_show_timeline::TimelineCommand;
-use laterna_core::api::command::{SceneCommand, WizardRequest};
+use laterna_core::api::command::{NewTimeline, SceneCommand, WizardRequest};
 use laterna_show_mixing::{DskCommand, MeCommand};
 use laterna_show_music::MusicCommand;
 use laterna_core::api::command_json::CommandJson;
@@ -47,6 +47,7 @@ pub fn write(dir: &Path) -> Result<(), String> {
     RoutingRequest::export_all(&cfg).map_err(wrong)?;
     RenderRequest::export_all(&cfg).map_err(wrong)?;
     NewGroup::export_all(&cfg).map_err(wrong)?;
+    NewTimeline::export_all(&cfg).map_err(wrong)?;
     WizardRequest::export_all(&cfg).map_err(wrong)?;
     Reply::export_all(&cfg).map_err(wrong)?;
     RoutingReply::export_all(&cfg).map_err(wrong)?;

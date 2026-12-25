@@ -1,18 +1,11 @@
+import type { NewTimeline, Reply } from "../../../generated/index.ts";
 import { nameOf } from "../../../core/scenes/scenes.ts";
 import { classes, html, morphChildren } from "../../../hosts/dom/dom.ts";
+import { postJson } from "../../../hosts/connection/connection.ts";
 import type { AppWindow } from "../../../hosts/window/window.ts";
 import { BuiltFrom } from "../built-from.ts";
 import type { Editor } from "../editor/editor.ts";
 import "./timeline-list.css";
-
-/** How long the show has to make a new timeline (ms). */
-const MADE_WITHIN_MS = 3000;
-
-/** A new timeline: the name of its folder, and the group that is in. */
-interface NewTimeline {
-  readonly group: string;
-  readonly name: string;
-}
 
 /** The show's timelines as tabs, and the button for a new one. */
 export class TimelineList {
@@ -68,7 +61,7 @@ export class TimelineList {
     const create = () => {
       if (!name.value.trim()) return name.focus();
       this.#window.closeFlyout();
-      this.#create({ group: group.value, name: name.value.trim() });
+      void this.#create({ group: group.value, name: name.value.trim() });
     };
     const createOnEnter = (event: KeyboardEvent) => {
       if (event.key === "Enter") create();
@@ -81,15 +74,11 @@ export class TimelineList {
     if (this.#window.openFlyout(anchor, panel)) name.focus();
   }
 
-  #create(wanted: NewTimeline): void {
-    const { show } = this.#editor;
+  async #create(wanted: NewTimeline): Promise<void> {
     this.#awaited = wanted;
-    show.send({ do: "newTimeline", ...wanted });
-    setTimeout(() => {
-      if (this.#awaited !== wanted) return;
-      this.#awaited = null;
-      // (the show says why in its log)
-      this.#window.showMessage(show.state.log.findLast((line) => line.includes("new timeline")) ?? `${wanted.name}: not made`);
-    }, MADE_WITHIN_MS);
+    const reply = await postJson<Reply>("/api/timelines", wanted).catch((): Reply => ({ ok: false, error: "the switcher is not reachable" }));
+    if (reply.ok) return;
+    if (this.#awaited === wanted) this.#awaited = null;
+    this.#window.showMessage(`${wanted.name}: ${reply.error ?? "not made"}`);
   }
 }

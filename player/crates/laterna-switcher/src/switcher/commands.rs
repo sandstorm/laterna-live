@@ -5,7 +5,7 @@ use std::time::Instant;
 use std::sync::Arc;
 
 use laterna_show_timeline::TimelineCommand;
-use laterna_core::api::command::{InternalCommand, ShowCommand, SceneCommand};
+use laterna_core::api::command::{InternalCommand, NewTimeline, ShowCommand, SceneCommand};
 use laterna_show_mixing::MeCommand;
 use laterna_show_music::MusicCommand;
 use laterna_show_types::ids::{MeId, MeName, SceneId};
@@ -144,21 +144,20 @@ impl Desk {
         self.playing_music.set_if_new(self.music.playing());
     }
 
-    fn new_timeline(&self, group: &str, name: &str) -> Result<(), String> {
+    /// An empty timeline on the disk, and among the show's scenes.
+    fn new_timeline(&mut self, NewTimeline { group, name }: &NewTimeline) -> Result<(), String> {
         let groups = self.catalog.groups();
-        let group = groups.iter().find(|other| other.name == group).ok_or_else(|| format!("no group {}", group))?;
-        self.timelines.create(&group.folder, name)
+        let group = groups.iter().find(|other| other.name == *group).ok_or_else(|| format!("no group {}", group))?;
+        self.timelines.create(&group.folder, name)?;
+        self.rescan()
     }
 
     /// The show's folders looked at again.
-    fn rescan(&mut self) {
-        match self.catalog.rescan() {
-            Ok(count) => {
-                log::info!("rescan: {} scenes", count);
-                self.find_timelines();
-            }
-            Err(e) => log::warn!("rescan: {}", e),
-        }
+    fn rescan(&mut self) -> Result<(), String> {
+        let count = self.catalog.rescan()?;
+        log::info!("rescan: {} scenes", count);
+        self.find_timelines();
+        Ok(())
     }
 
     /// The show's timelines as the catalog has them now.
@@ -202,11 +201,18 @@ impl Desk {
 
     pub(super) fn show_command(&mut self, command: ShowCommand) {
         match command {
-            ShowCommand::Rescan => self.rescan(),
-            ShowCommand::NewTimeline { group, name } => match self.new_timeline(&group, &name) {
-                Ok(()) => self.rescan(),
-                Err(e) => log::warn!("new timeline: {}", e),
-            },
+            ShowCommand::Rescan => {
+                if let Err(e) = self.rescan() {
+                    log::warn!("rescan: {}", e);
+                }
+            }
+            ShowCommand::NewTimeline { id, timeline } => {
+                let answer = self.new_timeline(&timeline);
+                if let Err(e) = &answer {
+                    log::warn!("new timeline: {}", e);
+                }
+                record(&self.answers, |a| a.with_timeline(id, answer));
+            }
             ShowCommand::SetArrangement { arrangement } => self.state.set_arrangement(arrangement),
             ShowCommand::SetLook { scene, look } => {
                 self.state.set_look(&scene, look);
