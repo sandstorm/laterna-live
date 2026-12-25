@@ -1,6 +1,8 @@
 import type { Surface } from "../../../../generated/index.ts";
+import { sameJson } from "../../../../core/json/json.ts";
 import { outputKey, type OutputRoute, type Source } from "../outputs/output.ts";
-import type { Plan } from "./plan.ts";
+import { findMe } from "./mes.ts";
+import { findOutput, type Plan } from "./plan.ts";
 
 /** What a surface's input can be: a feed of an ME. */
 export type SurfaceInput = Pick<Surface, "me" | "feed">;
@@ -69,6 +71,17 @@ export function putOnSurface(plan: Plan, key: string, id: number): Plan {
 export function putOnSource(plan: Plan, key: string, { me, feed, multiview }: Source): Plan {
   const on = (route: OutputRoute): OutputRoute => ({ ...route, me, feed, multiview: multiview || undefined, surface: undefined, section: undefined });
   return { ...plan, routes: plan.routes.map((route) => (outputKey(route) === key ? on(route) : route)) };
+}
+
+/** Whether the picture that the output shows a section of is not in the show yet: it goes to another surface or ME in `draft`, or
+ *  its ME gets another size. */
+export function isPictureWaiting(applied: Plan, draft: Plan, key: string): boolean {
+  const pictureIn = (plan: Plan) => {
+    const route = findOutput(plan, key);
+    const me = findMe(plan, route?.me ?? "");
+    return { surface: route?.surface, me: me?.was, width: me?.width, height: me?.height };
+  };
+  return !sameJson(pictureIn(applied), pictureIn(draft));
 }
 
 /** `routes` as `surfaces` have them (as laterna-core's `surface::normalized`): one on a surface shows its input; one without a

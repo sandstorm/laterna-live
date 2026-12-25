@@ -6,7 +6,7 @@ use laterna_core::api::answer::RequestId;
 use laterna_core::api::command::{IdentifyRequest, OutputCommand, RouteAnswer, RouteRequest, WizardRequest, CHANGED_ELSEWHERE, DELAY_TEST_FLASHES};
 use laterna_show_types::ids::MeId;
 use laterna_core::ports::ConfigStore;
-use laterna_core::show::restart::{self, Drastic};
+use laterna_core::show::restart::{Drastic, Restart};
 use laterna_core::show::route::{describe, Route};
 
 use crate::clock::{FrameRate, FrameTime};
@@ -61,17 +61,21 @@ impl Desk {
             Ok(drastic) => drastic,
             Err(e) => return record(&self.answers, |a| a.with_route(id, refused(e))),
         };
-        match (drastic, &self.routing.config) {
-            (Some(drastic), _) if !request.restart => {
+        let needs = drastic.map(|drastic| (drastic, Restart::of(drastic, &mes, request.mes.as_deref())));
+        let needs_restart = needs.map(|(_, restart)| restart);
+        if request.check {
+            return record(&self.answers, |a| a.with_route(id, RouteAnswer { needs_restart, ..Default::default() }));
+        }
+        match (needs, &self.routing.config) {
+            (Some((drastic, _)), _) if !request.restart => {
                 let e = format!("{} changes only when the show starts again", drastic.name());
-                record(&self.answers, |a| a.with_route(id, refused(e)));
+                record(&self.answers, |a| a.with_route(id, RouteAnswer { needs_restart, ..refused(e) }));
             }
-            (Some(drastic), Some(config)) => {
-                let alone = request.mes.as_ref().filter(|_| drastic == Drastic::Mes).and_then(|asked| restart::one_changed(&mes, asked));
+            (Some((drastic, restart)), Some(config)) => {
                 let config = config.clone();
-                match alone {
-                    Some(me) => self.restart_me(id, me, request, &*config),
-                    None => self.start_again(id, &request, drastic, &*config),
+                match restart {
+                    Restart::Me(me) => self.restart_me(id, me, request, &*config),
+                    Restart::Show => self.start_again(id, &request, drastic, &*config),
                 }
             }
             (Some(_), None) if request.mes.is_some() => record(&self.answers, |a| a.with_route(id, refused("the show has no show.json: its MEs stay as they are".into()))),
@@ -101,8 +105,8 @@ impl Desk {
     }
 
     /// ME `me` starts again with its new settings, then the new routing is applied to all; or all is as before.
-    fn restart_me(&mut self, id: RequestId, me: usize, request: RouteRequest, config: &dyn ConfigStore) {
-        match self.change_me(me, &request, config) {
+    fn restart_me(&mut self, id: RequestId, me: MeId, request: RouteRequest, config: &dyn ConfigStore) {
+        match self.change_me(me.index(), &request, config) {
             Ok(()) => self.apply_request(id, request),
             Err(e) => record(&self.answers, |a| a.with_route(id, RouteAnswer { error: Some(e), ..Default::default() })),
         }

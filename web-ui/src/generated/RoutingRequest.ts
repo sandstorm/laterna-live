@@ -5,9 +5,10 @@ import type { Surface } from "./Surface.ts";
 
 /**
  * A routing (every output of the show and the surfaces they are on), the show's frame rate and MEs from now on (none: as they are); `adjust`: only trims and sections changed (sent while a
- * slider moves); `restart`: the show, or an ME, may start again for it (without: a change that needs that is refused).
+ * slider moves); `restart`: the show, or an ME, may start again for it (without: a change that needs that is refused);
+ * `check`: nothing is changed, only asked what it takes (`RoutingReply::needsRestart`).
  */
-export type RoutingRequest = { routes: Array<Route>, surfaces?: Array<Surface>, frameRate?: number, mes?: Array<MeEdit>, adjust?: boolean, restart?: boolean, 
+export type RoutingRequest = { routes: Array<Route>, surfaces?: Array<Surface>, frameRate?: number, mes?: Array<MeEdit>, adjust?: boolean, check?: boolean, restart?: boolean, 
 /**
  * `Outputs::revision` of the routing it was edited from (none: not checked)
  */

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { Outputs, RoutingReply, RoutingRequest } from "../../../generated/index.ts";
+import type { Outputs, Restart, RoutingReply, RoutingRequest } from "../../../generated/index.ts";
 import { MULTIVIEW, outputKey } from "./outputs/output.ts";
 import { newMe } from "./mes/me-edits.ts";
 import { findMe } from "./plan/mes.ts";
@@ -14,20 +14,29 @@ const CARD = "decklink:1";
 let info: Outputs;
 let sent: RoutingRequest[];
 let reply: () => Promise<RoutingReply>;
+/** what the show says it has to start again for a request */
+let restartFor: (request: RoutingRequest) => Restart | undefined;
 let model: RoutingModel;
 
 beforeEach(async () => {
   info = testOutputs();
   sent = [];
   reply = async () => ({ ok: true });
+  restartFor = () => undefined;
   model = new RoutingModel({
     load: async () => info,
-    send: (request) => (sent.push(request), reply()),
+    send: (request) => {
+      sent.push(request);
+      const needsRestart = request.adjust || request.restart ? undefined : restartFor(request);
+      return needsRestart ? Promise.resolve({ ok: request.check ?? false, needsRestart }) : reply();
+    },
     retry: async () => ({ ok: true }),
   });
   await model.load();
 });
 
+const otherRate = ({ frameRate }: RoutingRequest) => (frameRate === undefined ? undefined : "show");
+const otherMes = ({ mes }: RoutingRequest) => (mes ? { me: 1 } : undefined);
 const settled = () => vi.waitFor(() => expect(model.isSending).toBe(false));
 const draftOf = (key: string) => findOutput(model.draft, key);
 
@@ -116,25 +125,53 @@ describe("two devices", () => {
 });
 
 describe("what the show starts again for", () => {
-  it("waits, while other edits go on", async () => {
+  beforeEach(() => {
+    restartFor = otherRate;
+  });
+
+  it("waits, and all that is edited after it", async () => {
     model.setFrameRate(25);
+    await settled();
+    model.change(WINDOW, { name: "Beamer" });
+    expect([sent.length, model.isSending]).toEqual([1, false]);
+    expect(model.waiting).toEqual(["show: 50 → 25 fps", "Window 1: called “Beamer”", "DeckLink 1: 1080p50 fillkey → 1080p25 fillkey"]);
+    model.setFrameRate(50);
+    expect([sent.length, model.waiting], "the rest is not sent unasked").toEqual([1, ["Window 1: called “Beamer”"]]);
+  });
+
+  it("is asked again when it was edited meanwhile", async () => {
+    model.setFrameRate(25);
+    model.setFrameRate(50);
     model.change(WINDOW, { name: "Beamer" });
     await settled();
-    expect(sent).toHaveLength(1);
-    expect(sent[0]).toMatchObject({ routes: [{ name: "Beamer" }, { decklink: "1:1080p50:fillkey" }, {}] });
-    expect(sent[0].frameRate).toBeUndefined();
-    expect(model.waiting).toEqual(["show: 50 → 25 fps", "DeckLink 1: 1080p50 fillkey → 1080p25 fillkey"]);
+    expect([sent.length, model.waiting, findOutput(model.applied, WINDOW)!.name]).toEqual([2, [], "Beamer"]);
+  });
+
+  it("is said without a change", async () => {
+    expect((await model.check({ ...model.draft, frameRate: 25 })).needsRestart).toBe("show");
+    expect(sent).toMatchObject([{ check: true, frameRate: 25 }]);
+    expect([model.waiting, model.draft.frameRate]).toEqual([[], 50]);
+  });
+
+  it("a brightness is live beside it", async () => {
+    model.setFrameRate(25);
+    await settled();
+    model.adjust(WINDOW, { trim: 0.5 });
+    model.endAdjust();
+    expect(sent.at(-1)).toMatchObject({ adjust: true, routes: [{ trim: 0.5 }, { decklink: "1:1080p50:fillkey" }, {}] });
+    expect(model.waiting).toHaveLength(2);
   });
 
   it("goes with Apply, as one", async () => {
     reply = async () => ({ ok: true, restarts: true });
     model.setFrameRate(25);
     expect((await model.apply()).restarts).toBe(true);
-    expect(sent).toMatchObject([{ frameRate: 25, restart: true, routes: [{}, { decklink: "1:1080p25:fillkey" }, {}] }]);
+    expect(sent.slice(1)).toMatchObject([{ frameRate: 25, restart: true, routes: [{}, { decklink: "1:1080p25:fillkey" }, {}] }]);
     expect(model.waiting).toEqual([]);
   });
 
   it("waits for every change on its way, also one that starts as the one before ends", async () => {
+    restartFor = () => undefined;
     const answers: ((answer: RoutingReply) => void)[] = [];
     reply = () => new Promise((answer) => answers.push(answer));
     model.change(WINDOW, { name: "A" });
@@ -152,23 +189,23 @@ describe("what the show starts again for", () => {
     expect(sent.map((request) => request.restart ?? false)).toEqual([false, false, true]);
   });
 
-  it("still waits when it is refused, and when another edit is", async () => {
+  it("still waits when it is refused", async () => {
     reply = async () => ({ ok: false, error: "no" });
+    restartFor = ({ routes }) => (routes[1].open === false ? "show" : undefined);
     model.switch(CARD, false);
     await model.apply();
     expect([model.message, model.waiting]).toEqual(["not applied: no", ["DeckLink 1: off"]]);
-    model.change(WINDOW, { name: "Beamer" });
-    await settled();
-    expect([draftOf(WINDOW)!.name, model.waiting, model.undoSteps]).toEqual([undefined, ["DeckLink 1: off"], 1]);
   });
 
-  it("is discarded, or undone, without a word to the show", () => {
-    model.remove(CARD);
-    model.discard();
-    expect([!!draftOf(CARD), model.waiting]).toEqual([true, []]);
+  it("is discarded, or undone, without a word to the show", async () => {
     model.setFrameRate(25);
+    await settled();
+    model.discard();
+    expect([model.draft.frameRate, model.waiting, sent.length]).toEqual([50, [], 1]);
+    model.setFrameRate(25);
+    await settled();
     model.undo();
-    expect([model.draft.frameRate, model.waiting, sent.length]).toEqual([50, [], 0]);
+    expect([model.draft.frameRate, model.waiting, sent.length]).toEqual([50, [], 2]);
   });
 });
 
@@ -177,10 +214,15 @@ describe("the MEs", () => {
   const section = { x: 512, y: 128, width: 1024, height: 256, angle: 0 };
   const led = () => findMe(model.draft, "LED")!;
 
+  beforeEach(() => {
+    restartFor = otherMes;
+  });
+
   it("wait, with the sections made for another size, and go as one, their surfaces along", async () => {
     await onSurface(LED);
-    const before = sent.length;
+    const before = sent.length + 1;
     model.changeMe("LED", { ...led(), width: 1024 });
+    await settled();
     model.setSections(new Map([[LED, section]]));
     expect([draftOf(LED)!.section, model.waiting, sent.length]).toEqual([section, ["LED: 768×256 → 1024×256", "Syphon “Laterna”: the whole picture → 1024×256 at 512, 128"], before]);
     model.changeMe("LED", { ...led(), name: "WALL" });
@@ -193,22 +235,16 @@ describe("the MEs", () => {
     expect(model.waiting).toEqual([]);
   });
 
-  it("stay in the draft while other edits go on, on the names of now", async () => {
-    model.changeMe("LED", { ...led(), name: "WALL" });
-    model.change(LED, { name: "Wall" });
-    await settled();
-    expect(sent).toMatchObject([{ routes: [{}, {}, { me: "LED", name: "Wall" }] }]);
-    expect([sent[0].mes, draftOf(LED)!.me, model.waiting]).toEqual([undefined, "WALL", ["LED: LED → WALL"]]);
-  });
-
   it("are undone and discarded without a word to the show", async () => {
     model.removeMe("LED");
+    await settled();
     expect([draftOf(LED), model.waiting.length]).toEqual([undefined, 2]);
     model.undo();
     expect([draftOf(LED)!.me, model.waiting]).toEqual(["LED", []]);
     await onSurface(LED);
-    const before = sent.length;
+    const before = sent.length + 1;
     model.changeMe("LED", { ...led(), width: 1024 });
+    await settled();
     model.setSections(new Map([[LED, section]]));
     model.discard();
     expect([led().width, draftOf(LED)!.section, model.waiting, sent.length]).toEqual([768, undefined, [], before]);
@@ -216,8 +252,9 @@ describe("the MEs", () => {
 
   it("a section dragged on a size that waits, waits too; it is one step to undo", async () => {
     await onSurface(LED);
-    const [before, steps] = [sent.length, model.undoSteps];
+    const [before, steps] = [sent.length + 1, model.undoSteps];
     model.changeMe("LED", { ...led(), width: 1024 });
+    await settled();
     model.adjust(LED, { section });
     model.adjust(LED, { section: { ...section, x: 600 } });
     model.endAdjust();
@@ -256,12 +293,13 @@ describe("routing by two taps", () => {
   });
 
   it("puts the multiview on several outputs; a card waits for Apply", async () => {
+    restartFor = ({ routes }) => (routes[1].multiview ? "show" : undefined);
     for (const key of [WINDOW, CARD]) {
       model.toggleSelected(key);
       model.routeTo(MULTIVIEW);
       await settled();
     }
-    expect(sent.at(-1)!.routes).toMatchObject([{ window: { id: 1 }, multiview: true, me: "" }, { decklink: "1:1080p50:fillkey", me: "STAGE" }, {}]);
+    expect(model.applied.routes).toMatchObject([{ window: { id: 1 }, multiview: true, me: "" }, { decklink: "1:1080p50:fillkey", me: "STAGE" }, {}]);
     expect(draftOf(CARD)).toMatchObject({ multiview: true });
     expect(model.waiting).toHaveLength(1);
   });
@@ -295,12 +333,16 @@ it("sections go to the show, one step to undo", async () => {
 
 describe("looking again", () => {
   it("follows a window closed at the computer, also where undo goes back to", async () => {
-    model.setFrameRate(25);
+    restartFor = otherRate;
     model.change(CARD, { name: "Keyer" });
+    await settled();
+    model.setFrameRate(25);
     await settled();
     info = testOutputs({ routes: model.applied.routes.map((route) => (route.window ? { ...route, open: false } : route)) });
     await model.refresh();
     expect([draftOf(WINDOW)!.open, model.waiting.length]).toEqual([false, 2]);
+    model.undo();
+    expect(model.waiting).toEqual([]);
     model.undo();
     expect(sent.at(-1)!.routes[0].open).toBe(false);
   });
@@ -366,7 +408,9 @@ describe("surfaces", () => {
 
   it("go with their ME, and follow its name", async () => {
     await onSurface(LED);
+    restartFor = otherMes;
     model.changeMe("LED", { ...findMe(model.draft, "LED")!, name: "WALL" });
+    await settled();
     expect([model.draft.surfaces[0].me, model.waiting]).toEqual(["WALL", ["LED: LED → WALL"]]);
     model.removeMe("WALL");
     expect(model.draft.surfaces).toEqual([]);
@@ -376,7 +420,9 @@ describe("surfaces", () => {
     const id = await onSurface(LED);
     model.renameSurface(id, "Wall");
     await settled();
+    restartFor = otherRate;
     model.setFrameRate(25);
+    await settled();
     const floor = { id: 2, name: "Floor", me: "STAGE", feed: "program" };
     info = testOutputs({ surfaces: [...model.applied.surfaces, floor], routes: model.applied.routes.map((route) => (outputKey(route) === WINDOW ? { ...route, surface: 2 } : route)) });
     await model.refresh();

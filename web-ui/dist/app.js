@@ -3880,10 +3880,10 @@ var ColorPicker = class {
       const color2 = this.#colorOf(other);
       this.#disc.place(other.name, hsvOf(color2), color2);
     }
-    const isMoved2 = this.#target.isMoved(this.#param);
-    this.#disc.setDisabled(isMoved2);
-    this.#bright.disabled = this.#hex.disabled = isMoved2;
-    this.#moved.textContent = isMoved2 ? movedNote ?? "" : "";
+    const isMoved = this.#target.isMoved(this.#param);
+    this.#disc.setDisabled(isMoved);
+    this.#bright.disabled = this.#hex.disabled = isMoved;
+    this.#moved.textContent = isMoved ? movedNote ?? "" : "";
     this.#note.textContent = harmony?.note?.() ?? "";
     this.#harmonies.forEach((button3, k) => button3.classList.toggle("segmented__button--chosen", HARMONIES[k][0] === harmony?.now()));
     if (this.#held) return;
@@ -5982,8 +5982,8 @@ var PlaylistView = class {
       },
       done: ({ isDrag, isKept }) => {
         this.#dragged = null;
-        const isMoved2 = isDrag && isKept && this.#order !== null;
-        if (isMoved2) this.#send({ do: "moveSong", song, before: songAfter(this.#order, song) });
+        const isMoved = isDrag && isKept && this.#order !== null;
+        if (isMoved) this.#send({ do: "moveSong", song, before: songAfter(this.#order, song) });
         else this.#order = null;
         this.draw(this.#music);
       }
@@ -6665,12 +6665,6 @@ function onNamesOf(plan, other) {
   const surfaces = plan.surfaces.map((surface) => ({ ...surface, me: nameThere(surface.me) }));
   return { ...plan, surfaces, routes: plan.routes.map((route) => route.multiview ? route : { ...route, me: nameThere(route.me) }) };
 }
-function isSizeWaiting(applied2, wanted, name) {
-  const me = findMe(wanted, name);
-  if (!me) return false;
-  const now = applied2.mes.find((each) => isSameMe(each, me));
-  return !now || now.width !== me.width || now.height !== me.height;
-}
 
 // src/extensions/routing/model/plan/plan.ts
 function findOutput(plan, key) {
@@ -6779,6 +6773,14 @@ function putOnSource(plan, key, { me, feed, multiview }) {
   const on = (route) => ({ ...route, me, feed, multiview: multiview || void 0, surface: void 0, section: void 0 });
   return { ...plan, routes: plan.routes.map((route) => outputKey(route) === key ? on(route) : route) };
 }
+function isPictureWaiting(applied2, draft, key) {
+  const pictureIn = (plan) => {
+    const route = findOutput(plan, key);
+    const me = findMe(plan, route?.me ?? "");
+    return { surface: route?.surface, me: me?.was, width: me?.width, height: me?.height };
+  };
+  return !sameJson(pictureIn(applied2), pictureIn(draft));
+}
 function normalized(routes, surfaces) {
   return routes.map((route) => {
     const surface = route.multiview ? void 0 : findSurface({ surfaces }, route.surface);
@@ -6851,87 +6853,13 @@ function signalOf({ decklink }) {
   return `${mode} ${signal}`;
 }
 
-// src/extensions/routing/model/plan/drastic.ts
-function livePart(applied2, wanted) {
-  const routes = wanted.routes.flatMap((route) => {
-    const was = findOutput(applied2, outputKey(route));
-    const onMesNow = withMesNow(applied2, wanted, was, route);
-    return onMesNow ? livePartOf(was, onMesNow) : [];
-  });
-  const isGoing = (route) => connector(route) !== null || goesWithItsMe(wanted, route);
-  const stillUsed = applied2.routes.filter((route) => !findOutput(wanted, outputKey(route)) && isGoing(route));
-  const live = stillUsed.reduce((sofar, route) => inItsPlace(applied2, sofar, route), routes);
-  const surfaces = liveSurfaces(applied2, wanted, live);
-  return { mes: applied2.mes, surfaces, routes: normalized(live, surfaces), frameRate: applied2.frameRate };
-}
-function liveSurfaces(applied2, wanted, routes) {
-  const now = wanted.surfaces.flatMap((surface) => {
-    const me = findMe(wanted, surface.me);
-    const was = findSurface(applied2, surface.id);
-    if (me?.was === null) return was ?? [];
-    const asked2 = { ...surface, me: me?.was ?? surface.me };
-    const movesCards = was && was.me !== asked2.me && applied2.routes.some((route) => route.surface === was.id && connector(route) !== null);
-    return [movesCards ? { ...asked2, me: was.me, feed: was.feed } : asked2];
-  });
-  const stillUsed = applied2.surfaces.filter(({ id }) => !findSurface({ surfaces: now }, id) && routes.some((route) => route.surface === id));
-  return [...now, ...stillUsed];
-}
-function inItsPlace({ routes: before }, routes, route) {
-  const earlier = before.slice(0, before.indexOf(route)).map(outputKey);
-  const place4 = routes.findLastIndex((each) => earlier.includes(outputKey(each))) + 1;
-  return [...routes.slice(0, place4), route, ...routes.slice(place4)];
-}
-function startsAlone(applied2, wanted) {
-  const isSameOtherwise = wanted.frameRate === applied2.frameRate && sameJson(connectors(applied2), connectors(onNamesOf(wanted, applied2)));
-  const moves = wanted.routes.some((route) => movesFullScreen(findOutput(applied2, outputKey(route)), route));
-  return isSameOtherwise && !moves ? oneChanged(applied2.mes, wanted.mes) : null;
-}
-function oneChanged(now, wanted) {
-  const names = (mes2) => mes2.map(({ was }) => was);
-  const changed = now.filter((me, k) => !sameJson(me, wanted[k]));
-  return sameJson(names(now), names(wanted)) && changed.length === 1 ? changed[0].name : null;
-}
-function withMesNow(applied2, wanted, was, route) {
-  if (route.multiview) return route;
-  const me = findMe(wanted, route.me);
-  if (me && me.was === null) return was ? { ...route, me: was.me, feed: was.feed, multiview: was.multiview, surface: was.surface, section: was.section } : null;
-  const section = isSizeWaiting(applied2, wanted, route.me) ? was?.section : route.section;
-  return { ...route, me: me?.was ?? route.me, section };
-}
-function goesWithItsMe({ mes: mes2 }, { me, multiview }) {
-  return !multiview && !mes2.some(({ was }) => was === me);
-}
-function livePartOf(was, route) {
-  if (connector(route) !== (was ? connector(was) : null)) return was ? [{ ...route, ...isMoved(was, route) ? sending(was) : {}, decklink: was.decklink, open: was.open }] : [];
-  return [was && movesFullScreen(was, route) ? { ...route, window: { ...route.window, display: was.window.display } } : route];
-}
-function connector(route) {
-  return route.open && route.decklink !== void 0 ? `${route.decklink} ${sender(route)}` : null;
-}
-function sender({ me, multiview }) {
-  return multiview ? "(multiview)" : me;
-}
-function isMoved(was, route) {
-  return !!was.open && sender(was) !== sender(route);
-}
-function sending({ me, feed, multiview, surface, section }) {
-  return { me, feed, multiview, surface, section };
-}
-function connectors({ routes }) {
-  return routes.flatMap((route) => connector(route) ?? []).sort();
-}
-function movesFullScreen(was, route) {
-  const [from2, to] = [was ? filledDisplay(was) : null, filledDisplay(route)];
-  return !!was?.open && !!route.open && from2 !== null && to !== null && from2 !== to;
-}
-
 // src/extensions/routing/model/mes/interruption.ts
-function applyInterruption(situation, wanted) {
+function applyInterruption(situation, wanted, restart2) {
+  if (restart2 === void 0) return offAirInterruption(situation, wanted);
   const { info, applied: applied2, onAir } = situation;
-  const changes2 = changesOf(livePart(applied2, wanted), wanted, info).map((change) => `${change}.`);
+  const changes2 = changesOf(applied2, wanted, info).map((change) => `${change}.`);
   if (!info.saves) return { question: "Apply this while the show runs?", effects: [...changes2, "The outputs that change are black for a moment."], onAir, confirm: "apply" };
-  const me = startsAlone(applied2, wanted);
-  if (me !== null) return meInterruption(situation, me, changes2);
+  if (restart2 !== "show") return meInterruption(situation, applied2.mes[restart2.me].name, changes2);
   return {
     question: "Apply this and start the show again?",
     effects: [
@@ -6945,9 +6873,8 @@ function applyInterruption(situation, wanted) {
   };
 }
 function offAirInterruption({ info, applied: applied2, onAir }, wanted) {
-  const next = livePart(applied2, wanted);
   const stops = (route) => {
-    const then = findOutput(next, outputKey(route));
+    const then = findOutput(wanted, outputKey(route));
     return !then?.open || filledDisplay(route) !== null && filledDisplay(then) === null;
   };
   const lost = applied2.routes.filter((route) => route.open && onAir.includes(route.me) && stops(route));
@@ -7084,7 +7011,10 @@ var CrucialChanges = class {
   async apply() {
     const situation = this.#situation();
     const { draft } = this.#model;
-    if (!situation || !await confirmInterruption(this.#host, applyInterruption(situation, draft))) return;
+    if (!situation) return;
+    const { ok, error, needsRestart } = await this.#model.check(draft);
+    if (!ok) return this.#model.say(`not applied: ${error}`);
+    if (!await this.#confirmed(applyInterruption(situation, draft, needsRestart))) return;
     const { restarts } = await this.#model.apply();
     if (!restarts) return;
     await this.#waitForStart(situation.info.run);
@@ -7115,11 +7045,17 @@ var CrucialChanges = class {
   close() {
     for (const dialog of this.#host.querySelectorAll("dialog")) dialog.close();
   }
-  /** Asks when that takes something off air. */
+  /** Asks when that takes something off air at once; what waits for Apply is asked there. */
   async #mayBecome(next) {
     const situation = this.#situation();
     if (!situation) return false;
-    const interruption = offAirInterruption(situation, next);
+    const interruption = this.#model.waiting.length ? null : offAirInterruption(situation, next);
+    if (!interruption) return true;
+    const { ok, error, needsRestart } = await this.#model.check(next);
+    if (!ok) this.#model.say(`not changed: ${error}`);
+    return ok && (needsRestart !== void 0 || this.#confirmed(interruption));
+  }
+  async #confirmed(interruption) {
     return !interruption || confirmInterruption(this.#host, interruption);
   }
   #situation() {
@@ -7233,9 +7169,11 @@ var RoutingModel = class {
   #sending = null;
   /** changes sent so far: an answer from before the last one is old */
   #sends = 0;
+  /** the show would have to start again for the draft: it waits for `apply` */
+  #waits = false;
   /** the output whose brightness or section is dragged: the drag is one step to undo */
   #dragged = null;
-  /** what is dragged waits for `apply`: a section on a surface whose new size waits */
+  /** what is dragged waits for `apply`: a section of a picture that waits */
   #dragWaits = false;
   /** which routing `applied` is, as the show counts them: a change edited from an older one is refused */
   #revision;
@@ -7272,7 +7210,7 @@ var RoutingModel = class {
   }
   /** What waits for `apply`, in words. */
   get waiting() {
-    return this.#info ? changesOf(livePart(this.#applied, this.#draft), this.#draft, this.#info) : [];
+    return this.#waits ? this.#changes : [];
   }
   /** What to do next, what was said, or what the last change was. */
   get message() {
@@ -7306,6 +7244,7 @@ var RoutingModel = class {
     this.#revision = now.revision;
     this.#applied = this.#draft = appliedPlan(now);
     this.#undo = [];
+    this.#waits = false;
     this.#acceptAll();
     this.#selected = null;
     this.#said = "";
@@ -7424,6 +7363,10 @@ var RoutingModel = class {
     this.#sendChanges();
     this.#changed.fire();
   }
+  /** Asks the show what `plan` takes (`needsRestart`), or why it is refused; nothing changes. */
+  check(plan) {
+    return this.#deliver({ ...this.#request(plan), check: true, revision: void 0 });
+  }
   /** What waits is applied, as one: the show starts again for it (the answer says so), or one ME. */
   async apply() {
     await this.#nothingOnItsWay();
@@ -7439,7 +7382,10 @@ var RoutingModel = class {
     if (answer.ok || answer.partly) {
       this.#revision = answer.revision ?? this.#revision;
       this.#applied = asApplied(next);
-      if (this.#draft === next) this.#draft = this.#applied;
+      if (this.#draft === next) {
+        this.#draft = this.#applied;
+        this.#waits = false;
+      }
       this.#acceptAll();
       if (hasOtherMes && !answer.restarts) await this.load();
     }
@@ -7449,7 +7395,7 @@ var RoutingModel = class {
   }
   /** What waits is not wanted any more. */
   discard() {
-    this.#edit(livePart(this.#applied, this.#draft));
+    this.#edit(this.#applied);
   }
   /** What this output showed before the last change (undo goes back to it), if that is something else. */
   before(route) {
@@ -7457,15 +7403,15 @@ var RoutingModel = class {
     if (!was?.open) return null;
     return !route.open || was.me !== route.me || was.feed !== route.feed || was.surface !== route.surface ? was : null;
   }
-  /** An output's brightness or section while it is dragged, in effect at once; a section only when its
-   *  surface does not wait for another size. */
+  /** An output's brightness or section while it is dragged, in effect at once, whatever waits; a section
+   *  only when the picture it is of does not wait. */
   adjust(key, change) {
     const route = findOutput(this.#draft, key);
     const isFirst = this.#dragged !== key;
     if (isFirst && route && this.#info) this.#remember({ plan: this.#draft, what: `${titleOf(route, this.#info).name}: ${"section" in change ? "section" : "brightness"}` });
     this.#dragged = key;
     this.#draft = changeOutput(this.#draft, key, change);
-    this.#dragWaits = "section" in change && !!route && isSizeWaiting(this.#applied, this.#draft, route.me);
+    this.#dragWaits = "section" in change && isPictureWaiting(this.#applied, this.#draft, key);
     if (!this.#dragWaits) {
       this.#applied = changeOutput(this.#applied, key, change);
       this.#adjustments.soon();
@@ -7477,6 +7423,10 @@ var RoutingModel = class {
     this.#dragged = null;
     this.#acceptAll();
     if (!this.#dragWaits) this.#adjustments.now();
+  }
+  /** What `draft` changes in the show, in words. */
+  get #changes() {
+    return this.#info ? changesOf(this.#applied, this.#draft, this.#info) : [];
   }
   /** Until no change is on its way (one that ends may send the next). */
   async #nothingOnItsWay() {
@@ -7498,9 +7448,9 @@ var RoutingModel = class {
   }
   #sendChanges() {
     if (this.#sending || !this.#info) return;
-    const next = livePart(this.#applied, this.#draft);
-    const changes2 = changesOf(this.#applied, next, this.#info);
-    if (changes2.length) this.#sending = this.#send(next, changes2.join(" · "));
+    const changes2 = this.#changes;
+    if (!changes2.length) this.#waits = false;
+    if (changes2.length && !this.#waits) this.#sending = this.#send(this.#draft, changes2.join(" · "));
     else this.#acceptAll();
   }
   async #send(next, what) {
@@ -7512,6 +7462,9 @@ var RoutingModel = class {
       this.#applied = next;
       this.#accepted = edits2;
       this.#sayDone(what, answer);
+    } else if (answer.needsRestart !== void 0) {
+      this.#accepted = edits2;
+      this.#waits = this.#draft === next;
     } else {
       this.#draft = this.#accepted.draft;
       this.#undo = this.#accepted.undo;
@@ -7545,6 +7498,7 @@ var RoutingModel = class {
     this.#draft = followShow(this.#draft, before, now);
     this.#undo = this.#undo.map((step) => ({ ...step, plan: followShow(step.plan, before, now) }));
     this.#applied = now;
+    if (!this.#changes.length) this.#waits = false;
     this.#acceptAll();
   }
   async #sendAdjustments() {
@@ -7855,9 +7809,9 @@ function fading(model, route) {
   </div>`;
 }
 function deckLinkFacts(model, route) {
-  const connectors2 = connectorsOf(parseDeckLink(route.decklink)).map(({ text, carries }) => html2`<span class=${`output-card__connector output-card__connector--${carries}`}>${text}</span>`);
+  const connectors = connectorsOf(parseDeckLink(route.decklink)).map(({ text, carries }) => html2`<span class=${`output-card__connector output-card__connector--${carries}`}>${text}</span>`);
   const notes = deckLinkNotes(route, model.draft).map(({ text, wrong }) => html2`<div class=${classes("output-card__note", wrong && "output-card__note--wrong")}>${text}</div>`);
-  return [html2`<div class="output-card__connectors">${connectors2}</div>`, ...notes];
+  return [html2`<div class="output-card__connectors">${connectors}</div>`, ...notes];
 }
 
 // src/extensions/routing/sources/sources.ts

@@ -5,10 +5,9 @@ import { titleOf } from "./outputs/names.ts";
 import { outputKey, type OutputRoute, type Source } from "./outputs/output.ts";
 import { changesOf } from "./plan/changes.ts";
 import { appliedPlan, asApplied, followShow } from "./plan/applied.ts";
-import { livePart } from "./plan/drastic.ts";
-import { addMe, changeMe, isSizeWaiting, removeMe } from "./plan/mes.ts";
+import { addMe, changeMe, removeMe } from "./plan/mes.ts";
 import { addOutput, changeOutput, findOutput, freeWindowId, from, removeOutput, reorderOutputs, withFrameRate, type Plan } from "./plan/plan.ts";
-import { addSurface, changeSurface, findSurface, freeSurfaceId, freeSurfaceName, putOnSource, putOnSurface, removeSurface, surfaceOfKey, type SurfaceInput } from "./plan/surfaces.ts";
+import { addSurface, changeSurface, findSurface, freeSurfaceId, freeSurfaceName, isPictureWaiting, putOnSource, putOnSurface, removeSurface, surfaceOfKey, type SurfaceInput } from "./plan/surfaces.ts";
 import { AdjustmentSender } from "./adjustment-sender.ts";
 
 /** How the show is asked and told; a promise fails when it is not reachable. */
@@ -40,9 +39,9 @@ export const NOT_REACHABLE = "switcher not reachable";
 export const LOADED_AGAIN = "changed on another device: loaded again";
 
 /**
- * The routing: as the show has it (`applied`) and as it is edited here (`draft`). What can be done while the show runs goes to
- * it at once, one edit at a time; what is edited meanwhile goes after it, a refused one is taken back. What the show or an ME has
- * to start again for (`livePart`) waits for `apply` or `discard`.
+ * The routing: as the show has it (`applied`) and as it is edited here (`draft`). An edit goes to the show at once, one at a time;
+ * what is edited meanwhile goes after it, a refused one is taken back. One that the show or an ME has to start again for (the show
+ * says so) waits for `apply` or `discard`, and with it all that is edited after it.
  */
 export class RoutingModel {
   readonly #server: RoutingServer;
@@ -62,9 +61,11 @@ export class RoutingModel {
   #sending: Promise<void> | null = null;
   /** changes sent so far: an answer from before the last one is old */
   #sends = 0;
+  /** the show would have to start again for the draft: it waits for `apply` */
+  #waits = false;
   /** the output whose brightness or section is dragged: the drag is one step to undo */
   #dragged: string | null = null;
-  /** what is dragged waits for `apply`: a section on a surface whose new size waits */
+  /** what is dragged waits for `apply`: a section of a picture that waits */
   #dragWaits = false;
   /** which routing `applied` is, as the show counts them: a change edited from an older one is refused */
   #revision: number | undefined;
@@ -105,7 +106,7 @@ export class RoutingModel {
 
   /** What waits for `apply`, in words. */
   get waiting(): string[] {
-    return this.#info ? changesOf(livePart(this.#applied, this.#draft), this.#draft, this.#info) : [];
+    return this.#waits ? this.#changes : [];
   }
 
   /** What to do next, what was said, or what the last change was. */
@@ -144,6 +145,7 @@ export class RoutingModel {
     this.#revision = now.revision;
     this.#applied = this.#draft = appliedPlan(now);
     this.#undo = [];
+    this.#waits = false;
     this.#acceptAll();
     this.#selected = null;
     this.#said = "";
@@ -285,6 +287,12 @@ export class RoutingModel {
     this.#changed.fire();
   }
 
+  /** Asks the show what `plan` takes (`needsRestart`), or why it is refused; nothing changes. */
+  check(plan: Plan): Promise<RoutingReply> {
+    // (from an older routing: that is found when it is sent)
+    return this.#deliver({ ...this.#request(plan), check: true, revision: undefined });
+  }
+
   /** What waits is applied, as one: the show starts again for it (the answer says so), or one ME. */
   async apply(): Promise<RoutingReply> {
     await this.#nothingOnItsWay();
@@ -299,7 +307,11 @@ export class RoutingModel {
     if (answer.ok || answer.partly) {
       this.#revision = answer.revision ?? this.#revision;
       this.#applied = asApplied(next);
-      if (this.#draft === next) this.#draft = this.#applied;
+      // (what was edited meanwhile waits on)
+      if (this.#draft === next) {
+        this.#draft = this.#applied;
+        this.#waits = false;
+      }
       this.#acceptAll();
       // (undo knows the MEs as they were)
       if (hasOtherMes && !answer.restarts) await this.load();
@@ -311,7 +323,7 @@ export class RoutingModel {
 
   /** What waits is not wanted any more. */
   discard(): void {
-    this.#edit(livePart(this.#applied, this.#draft));
+    this.#edit(this.#applied);
   }
 
   /** What this output showed before the last change (undo goes back to it), if that is something else. */
@@ -321,15 +333,15 @@ export class RoutingModel {
     return !route.open || was.me !== route.me || was.feed !== route.feed || was.surface !== route.surface ? was : null;
   }
 
-  /** An output's brightness or section while it is dragged, in effect at once; a section only when its
-   *  surface does not wait for another size. */
+  /** An output's brightness or section while it is dragged, in effect at once, whatever waits; a section
+   *  only when the picture it is of does not wait. */
   adjust(key: string, change: Pick<OutputRoute, "trim"> | Pick<OutputRoute, "section">): void {
     const route = findOutput(this.#draft, key);
     const isFirst = this.#dragged !== key;
     if (isFirst && route && this.#info) this.#remember({ plan: this.#draft, what: `${titleOf(route, this.#info).name}: ${"section" in change ? "section" : "brightness"}` });
     this.#dragged = key;
     this.#draft = changeOutput(this.#draft, key, change);
-    this.#dragWaits = "section" in change && !!route && isSizeWaiting(this.#applied, this.#draft, route.me);
+    this.#dragWaits = "section" in change && isPictureWaiting(this.#applied, this.#draft, key);
     if (!this.#dragWaits) {
       this.#applied = changeOutput(this.#applied, key, change);
       this.#adjustments.soon();
@@ -343,6 +355,11 @@ export class RoutingModel {
     this.#dragged = null;
     this.#acceptAll();
     if (!this.#dragWaits) this.#adjustments.now();
+  }
+
+  /** What `draft` changes in the show, in words. */
+  get #changes(): string[] {
+    return this.#info ? changesOf(this.#applied, this.#draft, this.#info) : [];
   }
 
   /** Until no change is on its way (one that ends may send the next). */
@@ -368,9 +385,9 @@ export class RoutingModel {
 
   #sendChanges(): void {
     if (this.#sending || !this.#info) return;
-    const next = livePart(this.#applied, this.#draft);
-    const changes = changesOf(this.#applied, next, this.#info);
-    if (changes.length) this.#sending = this.#send(next, changes.join(" · "));
+    const changes = this.#changes;
+    if (!changes.length) this.#waits = false;
+    if (changes.length && !this.#waits) this.#sending = this.#send(this.#draft, changes.join(" · "));
     else this.#acceptAll();
   }
 
@@ -383,6 +400,10 @@ export class RoutingModel {
       this.#applied = next;
       this.#accepted = edits;
       this.#sayDone(what, answer);
+    } else if (answer.needsRestart !== undefined) {
+      this.#accepted = edits;
+      // (edited meanwhile: the show is asked again)
+      this.#waits = this.#draft === next;
     } else {
       this.#draft = this.#accepted.draft;
       this.#undo = this.#accepted.undo;
@@ -421,6 +442,7 @@ export class RoutingModel {
     this.#draft = followShow(this.#draft, before, now);
     this.#undo = this.#undo.map((step) => ({ ...step, plan: followShow(step.plan, before, now) }));
     this.#applied = now;
+    if (!this.#changes.length) this.#waits = false;
     this.#acceptAll();
   }
 

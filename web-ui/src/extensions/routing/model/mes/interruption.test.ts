@@ -14,7 +14,7 @@ const stage = findMe(applied, "STAGE")!;
 
 describe("what waits, applied", () => {
   it("says what changes and that everything is black", () => {
-    const asked = applyInterruption(situation, withFrameRate(applied, 25, info));
+    const asked = applyInterruption(situation, withFrameRate(applied, 25, info), "show")!;
     expect(asked.question).toBe("Apply this and start the show again?");
     expect(asked.effects.slice(0, 2)).toEqual(["show: 50 → 25 fps.", "DeckLink 1: 1080p50 fillkey → 1080p25 fillkey."]);
     expect(asked.effects[2]).toMatch(/every output of every ME is black/);
@@ -22,8 +22,13 @@ describe("what waits, applied", () => {
   });
 
   it("without a show.json it is applied while the show runs", () => {
-    const asked = applyInterruption({ ...situation, info: testOutputs({ saves: false }) }, withFrameRate(applied, 25, info));
+    const asked = applyInterruption({ ...situation, info: testOutputs({ saves: false }) }, withFrameRate(applied, 25, info), "show")!;
     expect(asked.confirm).toBe("apply");
+  });
+
+  it("that nothing starts again for any more, asks only for what it takes off air", () => {
+    expect(applyInterruption(situation, changeOutput(applied, "window:1", { name: "Beamer" }), undefined)).toBeNull();
+    expect(applyInterruption(situation, removeOutput(applied, "window:1"), undefined)!.question).toBe("Take Window 1 off air?");
   });
 });
 
@@ -37,16 +42,15 @@ describe("outputs taken off air at once", () => {
     expect(offAirInterruption(situation, changeOutput(applied, WINDOW, { window: { id: 1, fullScreen: false, keepAfloat: false } }))).not.toBeNull();
   });
 
-  it("not for an ME that is not on air, for another name, or for what waits for Apply", () => {
+  it("not for an ME that is not on air, or for another name", () => {
     expect(offAirInterruption({ ...situation, onAir: ["LED"] }, removeOutput(applied, WINDOW))).toBeNull();
     expect(offAirInterruption(situation, changeOutput(applied, WINDOW, { name: "Beamer" }))).toBeNull();
-    expect(offAirInterruption(situation, removeOutput(applied, "decklink:1"))).toBeNull();
   });
 });
 
 describe("other MEs, applied", () => {
   it("restarts the only changed one, not the others", () => {
-    const asked = applyInterruption(situation, changeMe(applied, "STAGE", { ...stage, name: "MAIN", dsks: 3 }));
+    const asked = applyInterruption(situation, changeMe(applied, "STAGE", { ...stage, name: "MAIN", dsks: 3 }), { me: 0 })!;
     expect(asked.question).toBe("Restart STAGE with the new settings?");
     expect(asked.effects).toEqual([
       "STAGE: STAGE → MAIN, 2 DSKs → 3 DSKs.",
@@ -57,7 +61,7 @@ describe("other MEs, applied", () => {
   });
 
   it("restarts the show with another number of them", () => {
-    const asked = applyInterruption(situation, removeMe(applied, "LED"));
+    const asked = applyInterruption(situation, removeMe(applied, "LED"), "show")!;
     expect(asked.question).toBe("Apply this and start the show again?");
     expect(asked.effects.slice(0, 2)).toEqual(["LED: removed.", "Syphon “Laterna”: removed (stops sending)."]);
     expect(asked.onAir).toEqual(["STAGE", "LED"]);

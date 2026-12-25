@@ -1,5 +1,5 @@
 {
-  "about": "What a new routing restarts the show for (restart.rs's Drastic::first) and what the Web UI holds back until Apply (web-ui/src/extensions/routing/model/plan/drastic.ts's livePart): the same cases for both. Each: the outputs now, those asked for, and whether the show starts again for it.",
+  "about": "What a new routing restarts the show for (restart.rs's Drastic::first). Each: the outputs now, those asked for, and whether the show starts again for it.",
   "now": [
     { "window": { "id": 1, "display": 1, "fullScreen": true, "keepAfloat": false }, "me": "STAGE", "feed": "program" },
     { "decklink": "1:1080p50:fillkey", "me": "STAGE", "feed": "dsks" }

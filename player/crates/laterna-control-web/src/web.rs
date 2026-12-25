@@ -68,21 +68,21 @@ impl Web {
 
     /// POST /api/outputs: a routing.
     pub(crate) fn set_outputs(&self, routing: Result<RoutingRequest, String>) -> RoutingReply {
-        let failed = |e| RoutingReply { ok: false, error: Some(e), saved: None, partly: None, restarts: None, stale: None, revision: None };
+        let failed = |e| RoutingReply { ok: false, error: Some(e), saved: None, partly: None, restarts: None, needs_restart: None, stale: None, revision: None };
         let request = match routing.map(RoutingRequest::request) {
             Ok(request) => request,
             Err(e) => return failed(e),
         };
-        let other_mes = request.mes.is_some();
+        let other_mes = request.mes.is_some() && !request.check;
         let answer = ask::ask(&self.show, |id| Command::Outputs(OutputCommand::Route { id, request }), |s| s.answers.route.as_ref()).map(|(answer, _)| answer);
         // (in part: the ME runs, an output of the new routing does not open)
         if other_mes && answer.as_ref().is_ok_and(|answer| !answer.restarts && (answer.error.is_none() || answer.partly)) {
             me_changed();
         }
         match answer {
-            Ok(RouteAnswer { error: None, saved, restarts, revision, .. }) => RoutingReply { ok: true, error: None, saved: Some(saved), partly: None, restarts: restarts.then_some(true), stale: None, revision: Some(revision.0) },
-            Ok(RouteAnswer { error: Some(e), partly, stale, revision, .. }) => {
-                RoutingReply { ok: false, error: Some(e), saved: None, partly: Some(partly), restarts: None, stale: stale.then_some(true), revision: partly.then_some(revision.0) }
+            Ok(RouteAnswer { error: None, saved, restarts, needs_restart, revision, .. }) => RoutingReply { ok: true, error: None, saved: Some(saved), partly: None, restarts: restarts.then_some(true), needs_restart, stale: None, revision: Some(revision.0) },
+            Ok(RouteAnswer { error: Some(e), partly, needs_restart, stale, revision, .. }) => {
+                RoutingReply { ok: false, error: Some(e), saved: None, partly: Some(partly), restarts: None, needs_restart, stale: stale.then_some(true), revision: partly.then_some(revision.0) }
             }
             Err(e) => failed(e),
         }

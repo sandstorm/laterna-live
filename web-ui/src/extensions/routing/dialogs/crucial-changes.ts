@@ -1,3 +1,4 @@
+import type { Interruption } from "../../../core/interruption/interruption.ts";
 import type { Show } from "../../../core/show/show.ts";
 import type { Outputs, OutputWindow } from "../../../generated/index.ts";
 import { getJson } from "../../../hosts/connection/connection.ts";
@@ -31,7 +32,10 @@ export class CrucialChanges {
   async apply(): Promise<void> {
     const situation = this.#situation();
     const { draft } = this.#model;
-    if (!situation || !(await confirmInterruption(this.#host, applyInterruption(situation, draft)))) return;
+    if (!situation) return;
+    const { ok, error, needsRestart } = await this.#model.check(draft);
+    if (!ok) return this.#model.say(`not applied: ${error}`);
+    if (!(await this.#confirmed(applyInterruption(situation, draft, needsRestart)))) return;
     const { restarts } = await this.#model.apply();
     if (!restarts) return;
     await this.#waitForStart(situation.info.run);
@@ -71,11 +75,18 @@ export class CrucialChanges {
     for (const dialog of this.#host.querySelectorAll("dialog")) dialog.close();
   }
 
-  /** Asks when that takes something off air. */
+  /** Asks when that takes something off air at once; what waits for Apply is asked there. */
   async #mayBecome(next: Plan): Promise<boolean> {
     const situation = this.#situation();
     if (!situation) return false;
-    const interruption = offAirInterruption(situation, next);
+    const interruption = this.#model.waiting.length ? null : offAirInterruption(situation, next);
+    if (!interruption) return true;
+    const { ok, error, needsRestart } = await this.#model.check(next);
+    if (!ok) this.#model.say(`not changed: ${error}`);
+    return ok && (needsRestart !== undefined || this.#confirmed(interruption));
+  }
+
+  async #confirmed(interruption: Interruption | null): Promise<boolean> {
     return !interruption || confirmInterruption(this.#host, interruption);
   }
 

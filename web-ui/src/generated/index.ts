@@ -92,6 +92,7 @@ export type { RenderProgress } from "./RenderProgress.ts";
 export type { RenderRequest } from "./RenderRequest.ts";
 export type { RenderScale } from "./RenderScale.ts";
 export type { Reply } from "./Reply.ts";
+export type { Restart } from "./Restart.ts";
 export type { RetryIn } from "./RetryIn.ts";
 export type { Role } from "./Role.ts";
 export type { Route } from "./Route.ts";

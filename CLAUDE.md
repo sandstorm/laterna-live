@@ -122,8 +122,8 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
 - Devices are opened once and kept, never opened to look what is there: DeckLink cards (`look_for_devices` in the shim, the driver says what
   comes and goes), the MIDI client (`Finder` in -control-apc). Opening every card every 2 s for the Routing page is the likely cause of
   the crash of 2026-12-21.
-- What the show has to start again for is `Drastic` (laterna-core `show/restart.rs`; `one_changed`: only one ME starts again); the page collects the same until Apply
-  (`web-ui/src/extensions/routing/model/plan/drastic.ts`): change both together.
+- What the show has to start again for is `Drastic` (laterna-core `show/restart.rs`; `Restart`: the show, or only one ME). Only the server decides it:
+  the page asks (`check`) or is refused with `needsRestart`, and then everything edited waits for Apply.
 - Pixels come back to the CPU only through `Gl::read_pixels` and `pack::Readback` (laterna-base-gl `read.rs`): a plain glReadPixels into memory or
   glMapBufferRange can hang every thread on ANGLE / Metal while another context has work it has not sent (the hangs of 2026-12-21).
 - Shader programs are cached by source; uniforms are re-sent when a program changes owner (`uniform_owner`).
@@ -157,7 +157,7 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
     `-show-mixing` (the rules by which an ME mixes, no pictures: `MeCommand`, `DskCommand`; `settings/`: `TransitionRate`, `BarPosition`, `Brightness`, `Automix`; `MeOnAir`: what is kept of an ME; `running/`: `Transition` (AUTO, bar, FTB), `DskState`, `MeAutomix` (when to cue and take, and what); the ME's thread puts them together);
   - `core`: `laterna-core`, the centre, the show as data and its ports (no threads of its own, no GL calls, no
     files, sockets, devices or windows): `show/` (names nothing of `api/`; `config::ShowConfig`; `catalog::Catalog` of `Scene`s,
-    `state::ShowState` of parts (`Arrangement`, `SceneLook`, `SceneControls`, laterna-show-mixing's `MeOnAir`) with its JSON, state.json v4 (control values typed: `ParamValue`, `Animation`) and `state::State` that owns it while the show runs, `banks`, `route` (a `Route`: a `Sink` and what it shows, `Shown`: an ME's feed or the multiview), `surface` (`Surface`: one feed of an ME to several outputs, each a `Section` of it; `normalized`: a route on one shows its feed), `output_window` (`OutputWindow`: a window is an output with an id), `restart` (`Drastic`),
+    `state::ShowState` of parts (`Arrangement`, `SceneLook`, `SceneControls`, laterna-show-mixing's `MeOnAir`) with its JSON, state.json v4 (control values typed: `ParamValue`, `Animation`) and `state::State` that owns it while the show runs, `banks`, `route` (a `Route`: a `Sink` and what it shows, `Shown`: an ME's feed or the multiview), `surface` (`Surface`: one feed of an ME to several outputs, each a `Section` of it; `normalized`: a route on one shows its feed), `output_window` (`OutputWindow`: a window is an output with an id), `restart` (`Drastic`, `Restart`),
     `costs`), `api/` (`command::Command` in (`command/`: a file per target, all named `command::…`), scenes by `SceneId`, its JSON in `command_json` (`{"me": 0, "do": "cue", "scene": …}`); `InternalCommand`: what only the show's own parts send; `snapshot::Snapshot` out with its plain views
     (`me_view::MeView`, `BeatView`, …); `answer`: a command that has an answer carries a `RequestId`, its answer comes out in
     `Snapshot::answers`, the latest per kind; `wizard`: the DeckLink setup's question in the snapshot, `WizardView`;

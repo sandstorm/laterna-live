@@ -9,7 +9,8 @@ use serde::Deserialize;
 use ts_rs::TS;
 
 /// A routing (every output of the show and the surfaces they are on), the show's frame rate and MEs from now on (none: as they are); `adjust`: only trims and sections changed (sent while a
-/// slider moves); `restart`: the show, or an ME, may start again for it (without: a change that needs that is refused).
+/// slider moves); `restart`: the show, or an ME, may start again for it (without: a change that needs that is refused);
+/// `check`: nothing is changed, only asked what it takes (`RoutingReply::needsRestart`).
 #[derive(Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct RoutingRequest {
@@ -23,6 +24,8 @@ pub struct RoutingRequest {
     #[ts(optional)]
     pub adjust: Option<bool>,
     #[ts(optional)]
+    pub check: Option<bool>,
+    #[ts(optional)]
     pub restart: Option<bool>,
     /// `Outputs::revision` of the routing it was edited from (none: not checked)
     #[ts(optional)]
@@ -31,6 +34,6 @@ pub struct RoutingRequest {
 
 impl RoutingRequest {
     pub fn request(self) -> RouteRequest {
-        RouteRequest { routes: self.routes, surfaces: self.surfaces, frame_rate: self.frame_rate, mes: self.mes, adjust: self.adjust.unwrap_or(false), restart: self.restart.unwrap_or(false), revision: self.revision.map(RoutingRevision) }
+        RouteRequest { routes: self.routes, surfaces: self.surfaces, frame_rate: self.frame_rate, mes: self.mes, adjust: self.adjust.unwrap_or(false), check: self.check.unwrap_or(false), restart: self.restart.unwrap_or(false), revision: self.revision.map(RoutingRevision) }
     }
 }

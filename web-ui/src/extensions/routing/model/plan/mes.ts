@@ -36,11 +36,3 @@ export function onNamesOf(plan: Plan, other: Pick<Plan, "mes">): Plan {
   const surfaces = plan.surfaces.map((surface) => ({ ...surface, me: nameThere(surface.me) }));
   return { ...plan, surfaces, routes: plan.routes.map((route) => (route.multiview ? route : { ...route, me: nameThere(route.me) })) };
 }
-
-/** Whether the sections on the ME called `name` wait with it: it is new, or its surface gets another size. */
-export function isSizeWaiting(applied: Plan, wanted: Plan, name: string): boolean {
-  const me = findMe(wanted, name);
-  if (!me) return false;
-  const now = applied.mes.find((each) => isSameMe(each, me));
-  return !now || now.width !== me.width || now.height !== me.height;
-}

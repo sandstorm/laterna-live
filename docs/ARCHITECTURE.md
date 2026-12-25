@@ -532,6 +532,8 @@ For each: what it uses and who uses it (the report), then a crate if that goes o
   copied field by field from `SourceState` to `Renderer`.
 - (done 2026-12-25) An ME's `warnings()` only reads; `note_troubled_scenes` logs and notes. What the operator set
   (`OperatorSettings`) is apart from what the show's other parts said (`Reported`).
+- (done 2026-12-25) What a new routing restarts is decided by the server alone (`Drastic`, `Restart`); the page asks (`check`). It
+  had the rule a second time (`drastic.ts`), and took each change apart into what is live and what waits.
 
 ### Step 8: folders and READMEs (7.5)
 

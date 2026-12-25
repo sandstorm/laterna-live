@@ -7,6 +7,7 @@ use crate::api::answer::RequestId;
 use crate::api::wizard::WizardAnswer;
 use crate::show::config::MeEdit;
 use laterna_show_types::ids::MeId;
+use crate::show::restart::Restart;
 use crate::show::route::Route;
 use crate::show::settings::FullScreen;
 use crate::show::surface::Surface;
@@ -55,6 +56,8 @@ pub struct RouteRequest {
     pub mes: Option<Vec<MeEdit>>,
     /// only trims and sections changed (sent while one is dragged)
     pub adjust: bool,
+    /// nothing is changed: only asked what it takes (`RouteAnswer::needs_restart`), or why it is refused
+    pub check: bool,
     /// the operator knows that the show, or an ME, starts again if this takes it (`restart::Drastic`); else such a routing is refused
     pub restart: bool,
     /// the routing it was edited from: refused if another one was applied since (None: not checked, as for an adjustment)
@@ -84,6 +87,9 @@ pub struct RouteAnswer {
     pub saved: bool,
     /// the show ends now and starts again with it
     pub restarts: bool,
+    /// what would start again for it: the answer to a check, or why it is refused without `restart` (None: it is done while the
+    /// show runs)
+    pub needs_restart: Option<Restart>,
     /// refused as it was edited from an older routing (`CHANGED_ELSEWHERE`): the page takes the routing again
     pub stale: bool,
     /// the routing in effect with it

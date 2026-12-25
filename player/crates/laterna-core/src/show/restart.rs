@@ -1,11 +1,12 @@
 //! What a new routing takes: most changes are made while the show runs, a few start it again (`Drastic`), and other settings of
-//! one ME only that ME (`one_changed`). The Web UI collects those until the operator applies them
-//! (web-ui/src/extensions/routing/model/plan/drastic.ts decides as this does; restart-cases.json are the cases both are tested with).
+//! one ME only that ME (`Restart`). This is decided here alone: the Web UI asks (`RouteRequest::check`), or is refused and keeps
+//! the change until the operator applies it.
 
 use laterna_algo_frametime::FrameRate;
+use serde::Serialize;
 
 use crate::show::config::MeEdit;
-use laterna_show_types::ids::MeName;
+use laterna_show_types::ids::{MeId, MeName};
 use crate::show::route::{Route, Sink};
 
 /// A change the show starts again for: everything is closed in order and opened anew.
@@ -46,9 +47,27 @@ impl Drastic {
     }
 }
 
+/// What starts again for a routing. As JSON: `"show"`, `{"me": 0}`.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub enum Restart {
+    Show,
+    /// only this ME, in place, while the others go on
+    Me(MeId),
+}
+
+impl Restart {
+    /// What starts again for `drastic`, as the MEs go from `now` to `asked` (None: they stay).
+    pub fn of(drastic: Drastic, now: &[MeEdit], asked: Option<&[MeEdit]>) -> Restart {
+        let alone = asked.filter(|_| drastic == Drastic::Mes).and_then(|asked| one_changed(now, asked));
+        alone.map_or(Restart::Show, |me| Restart::Me(MeId(me)))
+    }
+}
+
 /// The one ME (its place) whose settings `asked` changes from `now`, if no other differs and none comes or goes: it starts again
 /// in place while the others go on.
-pub fn one_changed(now: &[MeEdit], asked: &[MeEdit]) -> Option<usize> {
+fn one_changed(now: &[MeEdit], asked: &[MeEdit]) -> Option<usize> {
     let same_mes = now.iter().map(|me| &me.was).eq(asked.iter().map(|me| &me.was));
     let mut changed = (0..now.len()).filter(|&i| now.get(i) != asked.get(i));
     let first = changed.next().filter(|_| same_mes);
@@ -106,9 +125,8 @@ mod tests {
         assert_eq!(first(&now, &[now[0].clone(), window(1, 2, true)]), Some(Drastic::Display));
     }
 
-    /// The cases the Web UI is tested with too.
     #[test]
-    fn the_cases_both_share() {
+    fn the_cases_of_restart_cases_json() {
         let all: serde_json::Value = serde_json::from_str(include_str!("restart-cases.json")).unwrap();
         let routes = |value: &serde_json::Value| -> Vec<Route> { serde_json::from_value(value.clone()).unwrap() };
         let now = routes(&all["now"]);
@@ -116,6 +134,17 @@ mod tests {
             let drastic = first(&now, &routes(&case["then"])).is_some();
             assert_eq!(drastic, case["drastic"].as_bool().unwrap(), "{}", case["name"]);
         }
+    }
+
+    #[test]
+    fn only_other_settings_of_one_me_restart_it_alone() {
+        let me = |name: &str, dsks: u8| MeEdit { was: Some(name.into()), name: name.into(), width: None, height: None, dsks: Some(dsks.into()), frame_rate: None };
+        let (now, asked) = ([me("STAGE", 2), me("LED", 0)], [me("STAGE", 2), me("LED", 1)]);
+        assert_eq!(Restart::of(Drastic::Mes, &now, Some(&asked)), Restart::Me(MeId(1)));
+        assert_eq!(Restart::of(Drastic::DeckLink, &now, Some(&asked)), Restart::Show, "a card too");
+        assert_eq!(Restart::of(Drastic::FrameRate, &now, None), Restart::Show);
+        let json = |restart: Restart| serde_json::to_value(restart).unwrap();
+        assert_eq!([json(Restart::Show), json(Restart::Me(MeId(1)))], [serde_json::json!("show"), serde_json::json!({ "me": 1 })]);
     }
 
     #[test]

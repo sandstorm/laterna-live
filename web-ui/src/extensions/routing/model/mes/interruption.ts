@@ -1,9 +1,8 @@
 import type { Interruption } from "../../../../core/interruption/interruption.ts";
-import type { Outputs } from "../../../../generated/index.ts";
+import type { Outputs, Restart } from "../../../../generated/index.ts";
 import { sourceName, titleOf } from "../outputs/names.ts";
 import { filledDisplay, outputKey, type OutputRoute } from "../outputs/output.ts";
 import { changesOf } from "../plan/changes.ts";
-import { livePart, startsAlone } from "../plan/drastic.ts";
 import { findOutput, type Plan } from "../plan/plan.ts";
 
 /** The show as it is, for what a change interrupts. */
@@ -14,14 +13,15 @@ export interface Situation {
   readonly onAir: readonly string[];
 }
 
-/** Everything that waits in `wanted` (`livePart`), applied: the show starts again for it, or only the ME whose settings wait. */
-export function applyInterruption(situation: Situation, wanted: Plan): Interruption {
+/** Everything that waits in `wanted`, applied: what the show says starts again for it (`restart`; undefined: nothing does any more).
+ *  Null: it interrupts nothing. */
+export function applyInterruption(situation: Situation, wanted: Plan, restart: Restart | undefined): Interruption | null {
+  if (restart === undefined) return offAirInterruption(situation, wanted);
   const { info, applied, onAir } = situation;
-  const changes = changesOf(livePart(applied, wanted), wanted, info).map((change) => `${change}.`);
+  const changes = changesOf(applied, wanted, info).map((change) => `${change}.`);
   // (without a show.json there is nothing to start again from)
   if (!info.saves) return { question: "Apply this while the show runs?", effects: [...changes, "The outputs that change are black for a moment."], onAir, confirm: "apply" };
-  const me = startsAlone(applied, wanted);
-  if (me !== null) return meInterruption(situation, me, changes);
+  if (restart !== "show") return meInterruption(situation, applied.mes[restart.me].name, changes);
   return {
     question: "Apply this and start the show again?",
     effects: [
@@ -35,11 +35,10 @@ export function applyInterruption(situation: Situation, wanted: Plan): Interrupt
   };
 }
 
-/** Outputs that would stop showing an ME that is on air, at once: removed, off, or no longer full screen. Null: none. */
+/** Outputs that stop showing an ME that is on air when `wanted` is applied while the show runs: removed, off, or no longer full screen. Null: none. */
 export function offAirInterruption({ info, applied, onAir }: Situation, wanted: Plan): Interruption | null {
-  const next = livePart(applied, wanted);
   const stops = (route: OutputRoute) => {
-    const then = findOutput(next, outputKey(route));
+    const then = findOutput(wanted, outputKey(route));
     return !then?.open || (filledDisplay(route) !== null && filledDisplay(then) === null);
   };
   const lost = applied.routes.filter((route) => route.open && onAir.includes(route.me) && stops(route));
