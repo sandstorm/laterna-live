@@ -83,7 +83,8 @@ What is already deep, and the pattern to repeat:
 - **R6. One word, one meaning,** in every layer, from the JSON to the page. Nothing is mapped from one name to another
   (section 8).
 - **R7. A boundary is a crate where it carries:** the dependency goes one way, and somebody outside benefits from the
-  small interface (an adapter, a contributor, a test). Else it is a folder.
+  small interface (an adapter, a contributor, a test). Else it is a folder. **If the move makes the interface wider**
+  (more is handed in, or exported) that is a red flag: count before and after, and the owner decides (2026-12-25).
 - **R8. No layer that only passes on.** Where caller and callee have the same shape, one of them goes.
 - **R9. The entry point is at the top, the rest in subfolders.** A crate's `src/` holds `lib.rs` and folders; a folder
   holds its `mod.rs`, at most a few files that are its interface, and folders. `mod.rs` says in its head comment what the
