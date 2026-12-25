@@ -3,6 +3,8 @@
 use laterna_show_types::chance::chance;
 use laterna_show_types::ids::ControlName;
 use laterna_show_types::controls::{Animation, Curve, Each, Ends, PICKED_CURVES, Signal};
+use laterna_show_types::colour::{ColorWheel, Harmony};
+use laterna_show_types::palette::Palette;
 use laterna_source::ParamValue;
 
 use super::beat::Now;
@@ -113,6 +115,20 @@ fn along(curve: Curve, p: f64, n: i64, secs: f64, name: &ControlName, now: &Now)
             let one = PICKED_CURVES[(chance(name.as_str(), n) * PICKED_CURVES.len() as f64) as usize];
             along(one, p, n, secs, name, now)
         }
+    }
+}
+
+/// The colours of a scene (`wheel`: as they are set) that are not as they are set: all of them in the `palette` its ME keeps,
+/// else those connected to its main one (`harmony`). `moving`: its own values that follow something, as they are now. `now`
+/// None: no beat, nothing moves.
+pub fn colors_now(wheel: &ColorWheel, harmony: Option<Harmony>, palette: Option<&Palette>, moving: &[(ControlName, ParamValue)], now: Option<&Now>) -> Vec<(ControlName, ParamValue)> {
+    match (palette, harmony) {
+        (Some(palette), _) => {
+            let kept = now.map_or(vec![], |now| palette.moving(|animation, name, level| animation_value(animation, name, now, level)));
+            palette.applied(wheel, &kept)
+        }
+        (None, Some(harmony)) => wheel.connected(harmony, moving),
+        (None, None) => vec![],
     }
 }
 

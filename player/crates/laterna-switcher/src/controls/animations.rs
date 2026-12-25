@@ -8,7 +8,7 @@ use laterna_show_types::palette::Palette;
 use laterna_show_types::controls::{Animation, Animations, Curve, Each, Ends, Signal, Values};
 use laterna_source::{Param, ParamKind, ParamValue};
 
-use crate::playing::beat::animation_value;
+use crate::playing::beat::{animation_value, colors_now};
 use crate::source::AUDIO;
 use super::controls::Controls;
 
@@ -32,11 +32,9 @@ impl Controls {
         let now = self.beat.now();
         let level = self.state.values(scene).get(AUDIO).and_then(|value| value.as_f64()).unwrap_or(1.0);
         let moving: Vec<_> = self.animations_of(scene).iter().map(|(name, animation)| (name.clone(), animation_value(animation, name, &now, level))).collect();
-        let colors = match (palette, self.harmony(scene)) {
-            (Some(palette), _) => palette.applied(&self.color_wheel(scene), &palette.moving(|animation, name, level| animation_value(animation, name, &now, level))),
-            (None, Some(harmony)) => self.color_wheel(scene).connected(harmony, &moving),
-            (None, None) => vec![],
-        };
+        let harmony = self.harmony(scene);
+        // (the wheel is made only for a scene that needs it: every snapshot asks for all of them)
+        let colors = if palette.is_some() || harmony.is_some() { colors_now(&self.color_wheel(scene), harmony, palette, &moving, Some(&now)) } else { vec![] };
         moving.into_iter().chain(colors).collect()
     }
 

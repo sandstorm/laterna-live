@@ -19,7 +19,7 @@ use laterna_source::{ParamValue, SoundFollow, Source};
 use crate::clock::Tick;
 use crate::render::gpu_timer::GpuTimers;
 use crate::render::mixer::Mixer;
-use crate::playing::beat::{animation_value, Beat, Now};
+use crate::playing::beat::{animation_value, colors_now, Beat, Now};
 use crate::timing::CostMeter;
 use super::catch::catch;
 use crate::frames::frame_ring::RING;
@@ -273,14 +273,7 @@ impl Renderer {
         }
         let now = self.beat_now();
         let moving = now.as_ref().map_or(vec![], |now| self.animation_values(now));
-        let colors = match (&self.palette, self.harmony) {
-            (Some(palette), _) => {
-                let kept = now.as_ref().map_or(vec![], |now| palette.moving(|animation, name, level| animation_value(animation, name, now, level)));
-                palette.applied(&self.colors, &kept)
-            }
-            (None, Some(harmony)) => self.colors.connected(harmony, &moving),
-            (None, None) => vec![],
-        };
+        let colors = colors_now(&self.colors, self.harmony, self.palette.as_deref(), &moving, now.as_ref());
         self.vars.extend(moving);
         self.vars.extend(colors);
         let (source, vars, fbo) = (self.source.as_mut().expect("loaded"), &mut self.vars, self.work.fbo);

@@ -512,6 +512,10 @@ For each: what it uses and who uses it (the report), then a crate if that goes o
      timeline is on). It is an operator as the APC is one: the command loop (`switcher/automix.rs`) shows it the ME's view and
      sends its commands. The ME does not know it (owner). Its takes come up to a round of the loop (30 ms) and a frame later.
 3. **controls:** `SceneControls`, `SceneLook`, buttons, palette, and the switcher's `controls/`.
+   - (decided 2026-12-25) **No crate.** `Controls::command(scene, command)` is narrow and gets the rest itself; as a crate it would
+     be handed the old controls, the parameters, the faders' colours, the palette and a random number, and give back a list of
+     effects (R7). `controls/` stays in the switcher, "keep colours" with it. Done: what a scene's colours are now is one
+     function (`colors_now`) for the picture and the display.
 4. **routing:** `route`, `surface`, `output_window`, `restart`, with `config` and `settings` (they use each other: one
    crate or a folder).
 
