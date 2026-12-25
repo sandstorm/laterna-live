@@ -569,8 +569,12 @@ of the test (nobody imports past a `mod.rs`) is switched on per crate. The five 
 
 ### Step 9: the engine's parts as crates (7.4)
 
-After step 6 the sound has readers only. Then `playing` and `sound` as crates of a group `engine`, if the report shows
-their uses go one way; `source` and `outputs` after that. Decided per part.
+(owner 2026-12-25) **No crates: `playing` and `sound` stay in `laterna-switcher`**, and with them `source` and `outputs`, which
+are tied closer to the rest. Their uses go one way (the order test holds that), but nothing would get simpler:
+
+- The sound's way in is narrow as it is: `start`, `SoundReads`, `SoundStatus`.
+- The interface would get wider (R7): `Loader`, `ShowTime` and more are `pub(crate)` today.
+- One crate asks for the next: `sound` uses `playing`, `playing` the show's clock. The sound's tests use the switcher's test show.
 
 **The dependency test's rules still to switch on:** 3 (rules are pure: no `std::thread`, no `Mutex`, no
 `laterna_base_gl` in the concept crates, but for their `testing/`) with step 4, done; 4 (nobody imports past a `mod.rs`) with step 8, done.
