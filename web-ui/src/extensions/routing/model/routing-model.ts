@@ -1,6 +1,6 @@
 import { EventEmitter } from "../../../core/event-emitter/event-emitter.ts";
 import { sameJson } from "../../../core/json/json.ts";
-import type { MeEdit, Outputs, OutputWindow, Reply, RoutingReply, RoutingRequest, Section } from "../../../generated/index.ts";
+import type { MeEdit, NewRouting, Outputs, OutputWindow, Reply, RouteAnswer, RouteRequest, Section } from "../../../generated/index.ts";
 import { titleOf } from "./outputs/names.ts";
 import { outputKey, type OutputRoute, type Source } from "./outputs/output.ts";
 import { changesOf } from "./plan/changes.ts";
@@ -13,7 +13,7 @@ import { AdjustmentSender } from "./adjustment-sender.ts";
 /** How the show is asked and told; a promise fails when it is not reachable. */
 export interface RoutingServer {
   load(): Promise<Outputs>;
-  send(request: RoutingRequest): Promise<RoutingReply>;
+  send(request: RouteRequest): Promise<RouteAnswer>;
   /** Tries the failed outputs now. */
   retry(): Promise<Reply>;
 }
@@ -287,31 +287,30 @@ export class RoutingModel {
     this.#changed.fire();
   }
 
-  /** Asks the show what `plan` takes (`needsRestart`), or why it is refused; nothing changes. */
-  check(plan: Plan): Promise<RoutingReply> {
+  /** Asks the show what `plan` takes (`live`, `needsRestart`), or why it is refused; nothing changes. */
+  check(plan: Plan): Promise<RouteAnswer> {
     // (from an older routing: that is found when it is sent)
-    return this.#deliver({ ...this.#request(plan), check: true, revision: undefined });
+    return this.#deliver({ do: "check", ...this.#routing(plan), revision: undefined });
   }
 
   /** Why the show would not take `me` for the ME called `name` (null: as a new one); null: it does. */
   async meError(name: string | null, me: MeEdit): Promise<string | null> {
-    const { ok, error } = await this.check(name === null ? addMe(this.#draft, me) : changeMe(this.#draft, name, me));
-    return ok ? null : (error ?? NOT_REACHABLE);
+    return errorOf(await this.check(name === null ? addMe(this.#draft, me) : changeMe(this.#draft, name, me))) ?? null;
   }
 
   /** What waits is applied, as one: the show starts again for it (the answer says so), or one ME. */
-  async apply(): Promise<RoutingReply> {
+  async apply(): Promise<RouteAnswer> {
     await this.#nothingOnItsWay();
     const next = this.#draft;
     const hasOtherMes = !sameJson(next.mes, this.#applied.mes);
-    const work = this.#deliver({ ...this.#request(next), restart: true });
+    const work = this.#deliver({ do: "applyWithRestart", ...this.#routing(next) });
     this.#sending = work.then(() => {});
     const answer = await work;
     this.#sending = null;
     this.#sends++;
-    if (answer.stale) return this.#loadAgain(answer);
-    if (answer.ok || answer.partly) {
-      this.#revision = answer.revision ?? this.#revision;
+    if (answer.is === "stale") return this.#loadAgain(answer);
+    if (answer.is === "applied" || answer.is === "partly" || answer.is === "restarting") {
+      if (answer.is !== "restarting") this.#revision = answer.revision;
       this.#applied = asApplied(next);
       // (what was edited meanwhile waits on)
       if (this.#draft === next) {
@@ -320,9 +319,9 @@ export class RoutingModel {
       }
       this.#acceptAll();
       // (undo knows the MEs as they were)
-      if (hasOtherMes && !answer.restarts) await this.load();
+      if (hasOtherMes && answer.is !== "restarting") await this.load();
     }
-    this.#said = answer.ok ? "applied" : `${answer.partly ? "applied in part" : "not applied"}: ${answer.error}`;
+    this.#said = howItWent(answer);
     this.#changed.fire();
     return answer;
   }
@@ -399,14 +398,14 @@ export class RoutingModel {
 
   async #send(next: Plan, what: string): Promise<void> {
     const edits: Edits = { draft: this.#draft, undo: this.#undo };
-    const answer = await this.#deliver(this.#request(next));
-    if (answer.stale) return void this.#loadAgain(answer);
-    if (answer.ok || answer.partly) {
-      this.#revision = answer.revision ?? this.#revision;
+    const answer = await this.#deliver({ do: "apply", ...this.#routing(next) });
+    if (answer.is === "stale") return void this.#loadAgain(answer);
+    if (answer.is === "applied" || answer.is === "partly") {
+      this.#revision = answer.revision;
       this.#applied = next;
       this.#accepted = edits;
       this.#sayDone(what, answer);
-    } else if (answer.needsRestart !== undefined) {
+    } else if (answer.is === "needsRestart") {
       this.#accepted = edits;
       // (edited meanwhile: the show is asked again)
       this.#waits = this.#draft === next;
@@ -414,7 +413,7 @@ export class RoutingModel {
       this.#draft = this.#accepted.draft;
       this.#undo = this.#accepted.undo;
       this.#selected = null;
-      this.#said = `not changed: ${answer.error}`;
+      this.#said = `not changed: ${errorOf(answer)}`;
     }
     this.#sending = null;
     this.#sends++;
@@ -423,7 +422,7 @@ export class RoutingModel {
   }
 
   /** Another device changed the routing since: what is edited here is dropped, the show's is taken. */
-  async #loadAgain(answer: RoutingReply): Promise<RoutingReply> {
+  async #loadAgain(answer: RouteAnswer): Promise<RouteAnswer> {
     this.#sending = null;
     this.#sends++;
     await this.load();
@@ -431,8 +430,8 @@ export class RoutingModel {
     return answer;
   }
 
-  #sayDone(what: string, answer: RoutingReply): void {
-    if (!answer.ok) this.#said = `${what} · in part: ${answer.error}`;
+  #sayDone(what: string, answer: RouteAnswer): void {
+    if (answer.is === "partly") this.#said = `${what} · in part: ${answer.error}`;
     // (an output chosen meanwhile: what to do next is said instead)
     else if (this.#selected === null) this.#said = this.#undone ?? what;
   }
@@ -454,23 +453,34 @@ export class RoutingModel {
 
   async #sendAdjustments(): Promise<void> {
     this.#sends++;
-    const answer = await this.#deliver({ routes: [...this.#applied.routes], adjust: true });
-    if (!answer.ok) this.say(`not applied: ${answer.error}`);
+    const answer = await this.#deliver({ do: "adjust", routes: [...this.#applied.routes] });
+    const error = errorOf(answer);
+    if (error !== undefined) this.say(`not applied: ${error}`);
   }
 
-  #request({ routes, surfaces, frameRate, mes }: Plan): RoutingRequest {
+  #routing({ routes, surfaces, frameRate, mes }: Plan): NewRouting {
     const isSameRate = frameRate === this.#applied.frameRate;
     const revision = this.#revision === undefined ? {} : { revision: this.#revision };
     return { routes: [...routes], surfaces: [...surfaces], ...(isSameRate ? {} : { frameRate }), ...(sameJson(mes, this.#applied.mes) ? {} : { mes: [...mes] }), ...revision };
   }
 
-  #deliver(request: RoutingRequest): Promise<RoutingReply> {
-    return this.#server.send(request).catch(() => ({ ok: false, error: NOT_REACHABLE }));
+  #deliver(request: RouteRequest): Promise<RouteAnswer> {
+    return this.#server.send(request).catch(() => ({ is: "refused", error: NOT_REACHABLE }));
   }
 
   #remember(step: UndoStep): void {
     this.#undo = [...this.#undo, step].slice(-MOST_STEPS);
   }
+}
+
+/** Why it is not done, or only in part; undefined: nothing went wrong. */
+function errorOf(answer: RouteAnswer): string | undefined {
+  return "error" in answer ? answer.error : undefined;
+}
+
+function howItWent(answer: RouteAnswer): string {
+  const error = errorOf(answer);
+  return error === undefined ? "applied" : `${answer.is === "partly" ? "applied in part" : "not applied"}: ${error}`;
 }
 
 function withSections(plan: Plan, sections: ReadonlyMap<string, Section | null>): Plan {

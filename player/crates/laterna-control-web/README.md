@@ -36,7 +36,7 @@ outputs (windows, DeckLink cards, Syphon servers) show which ME, or the multivie
 
 ```
   the page (web-ui/) ─────────WebSocket / POST /api/command──► Command (or a list) ──► SwitcherHandle::send   (the CommandInbox carries it out)
-  its screen Routing ─────────── POST ──► RoutingRequest (messages; with the MEs), WizardRequest, retry
+  its screen Routing ─────────── POST ──► RouteRequest (with the MEs), WizardRequest, retry
                                               ──► Command with a RequestId ──► ask: waits until the snapshot answers that id
                                                                                          (applying waits for every ME)
 

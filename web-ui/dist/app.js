@@ -6988,11 +6988,12 @@ var CrucialChanges = class {
     const situation = this.#situation();
     const { draft } = this.#model;
     if (!situation) return;
-    const { ok, error, needsRestart } = await this.#model.check(draft);
-    if (!ok) return this.#model.say(`not applied: ${error}`);
-    if (!await this.#confirmed(applyInterruption(situation, draft, needsRestart))) return;
-    const { restarts } = await this.#model.apply();
-    if (!restarts) return;
+    const checked = await this.#model.check(draft);
+    if (checked.is === "refused") return this.#model.say(`not applied: ${checked.error}`);
+    const restart2 = checked.is === "needsRestart" ? checked.restart : void 0;
+    if (!await this.#confirmed(applyInterruption(situation, draft, restart2))) return;
+    const answer = await this.#model.apply();
+    if (answer.is !== "restarting") return;
     await this.#waitForStart(situation.info.run);
     const { startNote } = this.#show.state.show;
     if (startNote) this.#model.say(startNote);
@@ -7027,9 +7028,9 @@ var CrucialChanges = class {
     if (!situation) return false;
     const interruption = this.#model.waiting.length ? null : offAirInterruption(situation, next);
     if (!interruption) return true;
-    const { ok, error, needsRestart } = await this.#model.check(next);
-    if (!ok) this.#model.say(`not changed: ${error}`);
-    return ok && (needsRestart !== void 0 || this.#confirmed(interruption));
+    const checked = await this.#model.check(next);
+    if (checked.is === "refused") this.#model.say(`not changed: ${checked.error}`);
+    return checked.is !== "refused" && (checked.is === "needsRestart" || this.#confirmed(interruption));
   }
   async #confirmed(interruption) {
     return !interruption || confirmInterruption(this.#host, interruption);
@@ -7339,38 +7340,37 @@ var RoutingModel = class {
     this.#sendChanges();
     this.#changed.fire();
   }
-  /** Asks the show what `plan` takes (`needsRestart`), or why it is refused; nothing changes. */
+  /** Asks the show what `plan` takes (`live`, `needsRestart`), or why it is refused; nothing changes. */
   check(plan) {
-    return this.#deliver({ ...this.#request(plan), check: true, revision: void 0 });
+    return this.#deliver({ do: "check", ...this.#routing(plan), revision: void 0 });
   }
   /** Why the show would not take `me` for the ME called `name` (null: as a new one); null: it does. */
   async meError(name, me) {
-    const { ok, error } = await this.check(name === null ? addMe(this.#draft, me) : changeMe(this.#draft, name, me));
-    return ok ? null : error ?? NOT_REACHABLE;
+    return errorOf(await this.check(name === null ? addMe(this.#draft, me) : changeMe(this.#draft, name, me))) ?? null;
   }
   /** What waits is applied, as one: the show starts again for it (the answer says so), or one ME. */
   async apply() {
     await this.#nothingOnItsWay();
     const next = this.#draft;
     const hasOtherMes = !sameJson(next.mes, this.#applied.mes);
-    const work = this.#deliver({ ...this.#request(next), restart: true });
+    const work = this.#deliver({ do: "applyWithRestart", ...this.#routing(next) });
     this.#sending = work.then(() => {
     });
     const answer = await work;
     this.#sending = null;
     this.#sends++;
-    if (answer.stale) return this.#loadAgain(answer);
-    if (answer.ok || answer.partly) {
-      this.#revision = answer.revision ?? this.#revision;
+    if (answer.is === "stale") return this.#loadAgain(answer);
+    if (answer.is === "applied" || answer.is === "partly" || answer.is === "restarting") {
+      if (answer.is !== "restarting") this.#revision = answer.revision;
       this.#applied = asApplied(next);
       if (this.#draft === next) {
         this.#draft = this.#applied;
         this.#waits = false;
       }
       this.#acceptAll();
-      if (hasOtherMes && !answer.restarts) await this.load();
+      if (hasOtherMes && answer.is !== "restarting") await this.load();
     }
-    this.#said = answer.ok ? "applied" : `${answer.partly ? "applied in part" : "not applied"}: ${answer.error}`;
+    this.#said = howItWent(answer);
     this.#changed.fire();
     return answer;
   }
@@ -7436,21 +7436,21 @@ var RoutingModel = class {
   }
   async #send(next, what) {
     const edits2 = { draft: this.#draft, undo: this.#undo };
-    const answer = await this.#deliver(this.#request(next));
-    if (answer.stale) return void this.#loadAgain(answer);
-    if (answer.ok || answer.partly) {
-      this.#revision = answer.revision ?? this.#revision;
+    const answer = await this.#deliver({ do: "apply", ...this.#routing(next) });
+    if (answer.is === "stale") return void this.#loadAgain(answer);
+    if (answer.is === "applied" || answer.is === "partly") {
+      this.#revision = answer.revision;
       this.#applied = next;
       this.#accepted = edits2;
       this.#sayDone(what, answer);
-    } else if (answer.needsRestart !== void 0) {
+    } else if (answer.is === "needsRestart") {
       this.#accepted = edits2;
       this.#waits = this.#draft === next;
     } else {
       this.#draft = this.#accepted.draft;
       this.#undo = this.#accepted.undo;
       this.#selected = null;
-      this.#said = `not changed: ${answer.error}`;
+      this.#said = `not changed: ${errorOf(answer)}`;
     }
     this.#sending = null;
     this.#sends++;
@@ -7466,7 +7466,7 @@ var RoutingModel = class {
     return answer;
   }
   #sayDone(what, answer) {
-    if (!answer.ok) this.#said = `${what} · in part: ${answer.error}`;
+    if (answer.is === "partly") this.#said = `${what} · in part: ${answer.error}`;
     else if (this.#selected === null) this.#said = this.#undone ?? what;
   }
   #acceptAll() {
@@ -7484,21 +7484,29 @@ var RoutingModel = class {
   }
   async #sendAdjustments() {
     this.#sends++;
-    const answer = await this.#deliver({ routes: [...this.#applied.routes], adjust: true });
-    if (!answer.ok) this.say(`not applied: ${answer.error}`);
+    const answer = await this.#deliver({ do: "adjust", routes: [...this.#applied.routes] });
+    const error = errorOf(answer);
+    if (error !== void 0) this.say(`not applied: ${error}`);
   }
-  #request({ routes, surfaces, frameRate: frameRate2, mes: mes2 }) {
+  #routing({ routes, surfaces, frameRate: frameRate2, mes: mes2 }) {
     const isSameRate = frameRate2 === this.#applied.frameRate;
     const revision = this.#revision === void 0 ? {} : { revision: this.#revision };
     return { routes: [...routes], surfaces: [...surfaces], ...isSameRate ? {} : { frameRate: frameRate2 }, ...sameJson(mes2, this.#applied.mes) ? {} : { mes: [...mes2] }, ...revision };
   }
   #deliver(request) {
-    return this.#server.send(request).catch(() => ({ ok: false, error: NOT_REACHABLE }));
+    return this.#server.send(request).catch(() => ({ is: "refused", error: NOT_REACHABLE }));
   }
   #remember(step) {
     this.#undo = [...this.#undo, step].slice(-MOST_STEPS);
   }
 };
+function errorOf(answer) {
+  return "error" in answer ? answer.error : void 0;
+}
+function howItWent(answer) {
+  const error = errorOf(answer);
+  return error === void 0 ? "applied" : `${answer.is === "partly" ? "applied in part" : "not applied"}: ${error}`;
+}
 function withSections(plan, sections) {
   return [...sections].reduce((sofar, [key, section]) => changeOutput(sofar, key, { section: section ?? void 0 }), plan);
 }

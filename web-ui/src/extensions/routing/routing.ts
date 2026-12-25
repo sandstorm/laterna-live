@@ -1,4 +1,4 @@
-import type { Outputs, Reply, RoutingReply } from "../../generated/index.ts";
+import type { Outputs, Reply, RouteAnswer } from "../../generated/index.ts";
 import { getJson, postJson } from "../../hosts/connection/connection.ts";
 import { html } from "../../hosts/dom/dom.ts";
 import type { Extension } from "../../hosts/extension-host/extension-host.ts";
@@ -22,7 +22,7 @@ export const routing: Extension = {
   activate({ show, window, subscriptions }) {
     const model = new RoutingModel({
       load: () => getJson<Outputs>("/api/outputs"),
-      send: (request) => postJson<RoutingReply>("/api/outputs", request),
+      send: (request) => postJson<RouteAnswer>("/api/outputs", request),
       retry: () => postJson<Reply>("/api/retry", null),
     });
     const testImage = new TestImage(model, show);

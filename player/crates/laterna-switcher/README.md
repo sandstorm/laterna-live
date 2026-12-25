@@ -44,8 +44,8 @@ is a frame number at a `FrameRate`; a scene's time in seconds is computed from i
 ```
 
 A new routing (`Command::Outputs`) is made while the show runs, unless it is drastic (`laterna_core`'s `Drastic`: the frame
-rate, a DeckLink output, a full screen window's display, the MEs): then it is refused, or with `restart` saved as one, and the switcher ends with
-`Ending::Restart` for the process to start again. `RouteRequest::check` only asks which it would be (`Restart`). If only one ME's settings differ, that ME starts again in place instead and the
+rate, a DeckLink output, a full screen window's display, the MEs): then the answer is `NeedsRestart`, or with `ApplyWithRestart` it is saved as one, and the switcher ends with
+`Ending::Restart` for the process to start again. `RouteRequest::Check` only asks which it would be (`Restart`). If only one ME's settings differ, that ME starts again in place instead and the
 others go on; if it does not start, all is as before.
 
 What fails takes only itself down: a scene's panic stays in its source (its last frame stays on air), an output's

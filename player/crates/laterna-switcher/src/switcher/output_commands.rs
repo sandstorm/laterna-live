@@ -3,7 +3,7 @@
 
 use laterna_show_types::time::ShowSeconds;
 use laterna_core::api::answer::RequestId;
-use laterna_core::api::command::{IdentifyRequest, OutputCommand, RouteAnswer, RouteRequest, WizardRequest, CHANGED_ELSEWHERE, DELAY_TEST_FLASHES};
+use laterna_core::api::command::{IdentifyRequest, NewRouting, OutputCommand, RouteAnswer, RouteRequest, WizardRequest, DELAY_TEST_FLASHES};
 use laterna_show_types::ids::MeId;
 use laterna_core::ports::ConfigStore;
 use laterna_core::show::routing::restart::{Drastic, Restart};
@@ -43,81 +43,80 @@ impl Desk {
     /// A routing request: refused, carried out while the show runs, or saved for a new start of the show, or of one ME, if it
     /// needs one and that is asked for.
     fn route_request(&mut self, id: RequestId, request: RouteRequest) {
-        let refused = |e: String| RouteAnswer { error: Some(e), ..Default::default() };
         if self.routing.setup.running() {
-            return record(&self.answers, |a| a.with_route(id, refused(SETUP_RUNS.into())));
+            return self.answer_route(id, RouteAnswer::Refused { error: SETUP_RUNS.into() });
         }
         let now = self.routing.routes.lock().clone();
-        if request.adjust {
-            return self.apply_keeping_revision(Some(id), routing::adjusted(&now, &request.routes));
-        }
-        if request.revision.is_some_and(|revision| revision != self.routing_revision) {
-            return record(&self.answers, |a| a.with_route(id, RouteAnswer { stale: true, ..refused(CHANGED_ELSEWHERE.into()) }));
-        }
-        let mut request = routing::resolved(request, &self.routing.surfaces.lock());
-        let mes = self.mes_now();
-        request.mes = request.mes.filter(|asked| *asked != mes);
-        let drastic = match routing::check(&request, &self.routing.mes(), &now, self.clock.frame_rate(), self.reported.displays.len()) {
-            Ok(drastic) => drastic,
-            Err(e) => return record(&self.answers, |a| a.with_route(id, refused(e))),
+        let (only_asked, may_restart) = (matches!(request, RouteRequest::Check(_)), matches!(request, RouteRequest::ApplyWithRestart(_)));
+        let asked = match request {
+            RouteRequest::Adjust { routes } => return self.apply_keeping_revision(Some(id), routing::adjusted(&now, &routes)),
+            RouteRequest::Check(asked) | RouteRequest::Apply(asked) | RouteRequest::ApplyWithRestart(asked) => asked,
         };
-        let needs = drastic.map(|drastic| (drastic, Restart::of(drastic, &mes, request.mes.as_deref())));
-        let needs_restart = needs.map(|(_, restart)| restart);
-        if request.check {
-            return record(&self.answers, |a| a.with_route(id, RouteAnswer { needs_restart, ..Default::default() }));
+        if asked.revision.is_some_and(|revision| revision != self.routing_revision) {
+            return self.answer_route(id, RouteAnswer::Stale);
         }
-        match (needs, &self.routing.config) {
-            (Some((drastic, _)), _) if !request.restart => {
-                let e = format!("{} changes only when the show starts again", drastic.name());
-                record(&self.answers, |a| a.with_route(id, RouteAnswer { needs_restart, ..refused(e) }));
-            }
-            (Some((drastic, restart)), Some(config)) => {
-                let config = config.clone();
-                match restart {
-                    Restart::Me(me) => self.restart_me(id, me, request, &*config),
-                    Restart::Show => self.start_again(id, &request, drastic, &*config),
-                }
-            }
-            (Some(_), None) if request.mes.is_some() => record(&self.answers, |a| a.with_route(id, refused("the show has no show.json: its MEs stay as they are".into()))),
+        let mut asked = routing::resolved(asked, &self.routing.surfaces.lock());
+        let mes = self.mes_now();
+        asked.mes = asked.mes.filter(|asked| *asked != mes);
+        let drastic = match routing::check(&asked, &self.routing.mes(), &now, self.clock.frame_rate(), self.reported.displays.len()) {
+            Ok(drastic) => drastic,
+            Err(error) => return self.answer_route(id, RouteAnswer::Refused { error }),
+        };
+        let Some(drastic) = drastic else {
+            return if only_asked { self.answer_route(id, RouteAnswer::Live) } else { self.apply_routing(id, asked) };
+        };
+        let restart = Restart::of(drastic, &mes, asked.mes.as_deref());
+        if !may_restart {
+            return self.answer_route(id, RouteAnswer::NeedsRestart { restart });
+        }
+        match self.routing.config.clone() {
+            Some(config) => match restart {
+                Restart::Me(me) => self.restart_me(id, me, asked, &*config),
+                Restart::Show => self.start_again(id, &asked, drastic, &*config),
+            },
+            None if asked.mes.is_some() => self.answer_route(id, RouteAnswer::Refused { error: "the show has no show.json: its MEs stay as they are".into() }),
             // without a show.json there is nothing to start again from: it is changed as well as that goes while it runs
-            (Some(_), None) => {
-                if let Some(rate) = request.frame_rate {
+            None => {
+                if let Some(rate) = asked.frame_rate {
                     self.set_show_frame_rate(rate);
                 }
-                self.apply_request(id, request);
+                self.apply_routing(id, asked);
             }
-            (None, _) => self.apply_request(id, request),
         }
     }
 
+    pub(super) fn answer_route(&self, id: RequestId, answer: RouteAnswer) {
+        record(&self.answers, |answers| answers.with_route(id, answer));
+    }
+
     /// The show starts again with this routing, frame rate and MEs, once they are saved.
-    fn start_again(&self, id: RequestId, request: &RouteRequest, drastic: Drastic, config: &dyn ConfigStore) {
-        let answer = match config.save_for_restart(&request.routes, request.surfaces.as_deref().unwrap_or_default(), request.frame_rate, request.mes.as_deref()) {
+    fn start_again(&self, id: RequestId, asked: &NewRouting, drastic: Drastic, config: &dyn ConfigStore) {
+        let answer = match config.save_for_restart(&asked.routes, asked.surfaces.as_deref().unwrap_or_default(), asked.frame_rate, asked.mes.as_deref()) {
             Ok(renamed) => {
                 self.state.rename_mes(&renamed);
                 log::info!("{} changes: the show starts again", drastic.name());
                 *self.shared.ending.lock() = Some(Ending::Restart);
-                RouteAnswer { saved: true, restarts: true, ..Default::default() }
+                RouteAnswer::Restarting
             }
-            Err(e) => RouteAnswer { error: Some(e), ..Default::default() },
+            Err(error) => RouteAnswer::Refused { error },
         };
-        record(&self.answers, |a| a.with_route(id, answer));
+        self.answer_route(id, answer);
     }
 
     /// ME `me` starts again with its new settings, then the new routing is applied to all; or all is as before.
-    fn restart_me(&mut self, id: RequestId, me: MeId, request: RouteRequest, config: &dyn ConfigStore) {
-        match self.change_me(me.index(), &request, config) {
-            Ok(()) => self.apply_request(id, request),
-            Err(e) => record(&self.answers, |a| a.with_route(id, RouteAnswer { error: Some(e), ..Default::default() })),
+    fn restart_me(&mut self, id: RequestId, me: MeId, asked: NewRouting, config: &dyn ConfigStore) {
+        match self.change_me(me.index(), &asked, config) {
+            Ok(()) => self.apply_routing(id, asked),
+            Err(error) => self.answer_route(id, RouteAnswer::Refused { error }),
         }
     }
 
-    /// The routes and surfaces of `request` (checked) from now on.
-    fn apply_request(&mut self, id: RequestId, request: RouteRequest) {
-        if let Some(surfaces) = request.surfaces {
+    /// The routes and surfaces of `asked` (checked) from now on.
+    fn apply_routing(&mut self, id: RequestId, asked: NewRouting) {
+        if let Some(surfaces) = asked.surfaces {
             *self.routing.surfaces.lock() = surfaces;
         }
-        self.apply_routes(Some(id), request.routes);
+        self.apply_routes(Some(id), asked.routes);
     }
 
     /// These routes (checked) from now on: in the snapshot at once, applied on a thread of its own (it waits for every
@@ -132,11 +131,13 @@ impl Desk {
         *self.routing.routes.lock() = routes;
         let (routing, answers, revision) = (self.routing.clone(), self.answers.clone(), self.routing_revision);
         std::thread::spawn(move || {
-            let answer = RouteAnswer { revision, ..routing::apply(&routing) };
-            match id {
-                Some(id) => record(&answers, |a| a.with_route(id, answer)),
-                None => answer.error.iter().for_each(|e| log::warn!("routing: {}", e)),
-            }
+            let applied = routing::apply(&routing);
+            let Some(id) = id else { return applied.err().iter().for_each(|e| log::warn!("routing: {}", e)) };
+            let answer = match applied {
+                Ok(saved) => RouteAnswer::Applied { saved, revision },
+                Err(error) => RouteAnswer::Partly { error, revision },
+            };
+            record(&answers, |a| a.with_route(id, answer));
         });
     }
 

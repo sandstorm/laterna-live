@@ -33,11 +33,12 @@ export class CrucialChanges {
     const situation = this.#situation();
     const { draft } = this.#model;
     if (!situation) return;
-    const { ok, error, needsRestart } = await this.#model.check(draft);
-    if (!ok) return this.#model.say(`not applied: ${error}`);
-    if (!(await this.#confirmed(applyInterruption(situation, draft, needsRestart)))) return;
-    const { restarts } = await this.#model.apply();
-    if (!restarts) return;
+    const checked = await this.#model.check(draft);
+    if (checked.is === "refused") return this.#model.say(`not applied: ${checked.error}`);
+    const restart = checked.is === "needsRestart" ? checked.restart : undefined;
+    if (!(await this.#confirmed(applyInterruption(situation, draft, restart)))) return;
+    const answer = await this.#model.apply();
+    if (answer.is !== "restarting") return;
     await this.#waitForStart(situation.info.run);
     // (the page often loads anew first: the alarms say it on every screen)
     const { startNote } = this.#show.state.show;
@@ -81,9 +82,9 @@ export class CrucialChanges {
     if (!situation) return false;
     const interruption = this.#model.waiting.length ? null : offAirInterruption(situation, next);
     if (!interruption) return true;
-    const { ok, error, needsRestart } = await this.#model.check(next);
-    if (!ok) this.#model.say(`not changed: ${error}`);
-    return ok && (needsRestart !== undefined || this.#confirmed(interruption));
+    const checked = await this.#model.check(next);
+    if (checked.is === "refused") this.#model.say(`not changed: ${checked.error}`);
+    return checked.is !== "refused" && (checked.is === "needsRestart" || this.#confirmed(interruption));
   }
 
   async #confirmed(interruption: Interruption | null): Promise<boolean> {

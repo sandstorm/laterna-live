@@ -123,7 +123,7 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
   comes and goes), the MIDI client (`Finder` in -control-apc). Opening every card every 2 s for the Routing page is the likely cause of
   the crash of 2026-12-21.
 - What the show has to start again for is `Drastic` (laterna-core `show/routing/restart.rs`; `Restart`: the show, or only one ME). Only the server decides it:
-  the page asks (`check`) or is refused with `needsRestart`, and then everything edited waits for Apply.
+  the page asks (`RouteRequest::Check`) or is answered `RouteAnswer::NeedsRestart`, and then everything edited waits for Apply.
 - Pixels come back to the CPU only through `Gl::read_pixels` and `pack::Readback` (laterna-base-gl `read.rs`): a plain glReadPixels into memory or
   glMapBufferRange can hang every thread on ANGLE / Metal while another context has work it has not sent (the hangs of 2026-12-21).
 - Shader programs are cached by source; uniforms are re-sent when a program changes owner (`uniform_owner`).
@@ -187,7 +187,7 @@ Results: `out/report/results.json` (`cases[].verdict`, per-frame `ssim`, `badPix
     wizard's logic), `-io-syphon` (`ffi.rs`: the shim; `server`, `client`, `bound_surface`; vendored Syphon core). The binary's features `decklink` / `syphon` turn them on.
   - `control` (adapters, send `Command`s and read the `Snapshot`, depend only on laterna-core + base / algo, never on
     laterna-switcher or each other): `-control-web` (serves the Web UI, which is `web-ui/`: one page, Live, Timelines, Setup (Scenes, Routing with its surfaces, Show); `core/`, `hosts/`, `extensions/`, see its README; compiled in from `web-ui/dist/`; the UI's JSON as Rust types,
-    the page sends laterna-core's `Command`s as JSON (`messages/`: only the routing request, the replies and `ServerMessage`), `Snapshot` to `ui_state/` (`parts`: only what changed is sent, controls per changed scene), their TypeScript generated into `web-ui/src/generated/` by ts-rs
+    the page sends laterna-core's `Command`s and `RouteRequest` as JSON (`messages/`: only the render request, the replies and `ServerMessage`), `Snapshot` to `ui_state/` (`parts`: only what changed is sent, controls per changed scene), their TypeScript generated into `web-ui/src/generated/` by ts-rs
     (`typescript.rs`); `server` (the HTTP threads), `routes`, `web` (`Web`: what every request works with), `ask`
     (requests that wait for their answer), `socket` (the page's WebSocket), `pin`, `address`, `http`, `ui_files` (the
     compiled-in page and its bundle), `app` (manifest, icon), `images` (image choices and uploads), `songs` (sound files into a timeline's folder or the show's `music/`), `show_folder` (`ShowFolder`: what the server asks the binary about the disk), `pairing` (the QR code)), `-control-apc` (the APC Mini MK2: `device`, `layout/`, `pickup`),

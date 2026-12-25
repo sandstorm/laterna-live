@@ -43,30 +43,51 @@ pub enum OutputCommand {
     Setup { id: RequestId, request: WizardRequest },
 }
 
-/// What a routing request asks for: all of it, or nothing.
-#[derive(Clone, PartialEq, Debug, Default)]
-pub struct RouteRequest {
-    /// all outputs from now on, on the names the MEs have then
+/// A routing request. As JSON: `{"do": "adjust", "routes": […]}`, `{"do": "apply", "routes": […], "frameRate": 50}`.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+#[serde(tag = "do", rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub enum RouteRequest {
+    /// only the trims and sections of these routes (sent while one is dragged)
+    Adjust { routes: Vec<Route> },
+    /// nothing is changed: only asked what it takes (`Live`, `NeedsRestart`), or why it is refused
+    Check(NewRouting),
+    /// done while the show runs, or refused with `NeedsRestart`
+    Apply(NewRouting),
+    /// the operator knows that the show, or an ME, starts again if this takes it
+    ApplyWithRestart(NewRouting),
+}
+
+/// What the outputs show from now on: all of it is applied, or nothing.
+#[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct NewRouting {
+    /// every output of the show
     pub routes: Vec<Route>,
-    /// the surfaces from now on (None: as they are); the routes on them follow them (`surface::normalized`)
+    /// the surfaces (None: as they are); the routes on them follow them (`surface::normalized`)
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub surfaces: Option<Vec<Surface>>,
-    /// the show's frame rate from now on (None: as it is)
+    /// the show's frame rate (None: as it is)
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional, as = "Option<f64>"))]
     pub frame_rate: Option<FrameRate>,
-    /// the show's MEs from now on (None: as they are)
+    /// the show's MEs (None: as they are)
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub mes: Option<Vec<MeEdit>>,
-    /// only trims and sections changed (sent while one is dragged)
-    pub adjust: bool,
-    /// nothing is changed: only asked what it takes (`RouteAnswer::needs_restart`), or why it is refused
-    pub check: bool,
-    /// the operator knows that the show, or an ME, starts again if this takes it (`restart::Drastic`); else such a routing is refused
-    pub restart: bool,
-    /// the routing it was edited from: refused if another one was applied since (None: not checked, as for an adjustment)
+    /// the routing it was edited from: refused if another one was applied since (None: not checked)
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub revision: Option<RoutingRevision>,
 }
 
 /// Which routing is in effect: one more with every routing applied, also a window opened or closed; an adjustment (a trim, a
 /// section dragged) keeps it. Two devices that edit the routing then do not overwrite each other's. Counts from 0 in each run.
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
+#[serde(transparent)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct RoutingRevision(pub u64);
 
 impl RoutingRevision {
@@ -75,25 +96,25 @@ impl RoutingRevision {
     }
 }
 
-/// Why a routing edited from an older one is refused.
-pub const CHANGED_ELSEWHERE: &str = "the routing changed on another device";
-
-/// How a routing went: applied (and saved), refused, applied in part (the outputs that opened run), or saved for the
-/// start that follows now.
-#[derive(Clone, PartialEq, Debug, Default)]
-pub struct RouteAnswer {
-    pub error: Option<String>,
-    pub partly: bool,
-    pub saved: bool,
-    /// the show ends now and starts again with it
-    pub restarts: bool,
-    /// what would start again for it: the answer to a check, or why it is refused without `restart` (None: it is done while the
-    /// show runs)
-    pub needs_restart: Option<Restart>,
-    /// refused as it was edited from an older routing (`CHANGED_ELSEWHERE`): the page takes the routing again
-    pub stale: bool,
-    /// the routing in effect with it
-    pub revision: RoutingRevision,
+/// How a routing request went. As JSON: `{"is": "applied", "saved": true, "revision": 5}`, `{"is": "stale"}`.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+#[serde(tag = "is", rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub enum RouteAnswer {
+    /// in effect, as `revision`; `saved`: also in show.json
+    Applied { saved: bool, revision: RoutingRevision },
+    /// in effect as `revision`, but an output does not open, or it is not saved
+    Partly { error: String, revision: RoutingRevision },
+    /// saved: the show ends now and starts again with it
+    Restarting,
+    /// nothing is changed
+    Refused { error: String },
+    /// nothing is changed: another routing was applied since the one it was edited from
+    Stale,
+    /// nothing is changed: this starts again for it
+    NeedsRestart { restart: Restart },
+    /// only asked: it is done while the show runs
+    Live,
 }
 
 /// How many flashes a delay test has (`OutputCommand::DelayTest`), a second apart.

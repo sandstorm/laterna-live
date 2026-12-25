@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 
 use laterna_base_gl::{self as gl, OffscreenGlContext};
 use laterna_show_timeline::TimelineCommand;
-use laterna_core::api::command::{Command, NewTimeline, OutputCommand, RouteAnswer, RouteRequest, WizardRequest, ShowCommand, SceneCommand};
+use laterna_core::api::command::{Command, NewRouting, NewTimeline, OutputCommand, RouteAnswer, RouteRequest, WizardRequest, ShowCommand, SceneCommand};
 use laterna_show_mixing::{Automix, Brightness, DskCommand, MeCommand, Take, TransitionRate};
 use laterna_show_music::{MusicCommand, MusicTransport};
 use laterna_core::show::routing::me_edit::{DskCount, MeEdit, PictureSide};
@@ -76,10 +76,10 @@ fn show_mode_keeps_the_installation() {
     let before = saved.saved();
     h.send(Command::Show(ShowCommand::SetMode { mode: ShowMode::Show }));
     let (route, group) = (RequestId::fresh(), RequestId::fresh());
-    let request = RouteRequest { mes: Some(vec![edit(Some("A"), "B", 32, 18, None)]), restart: true, ..Default::default() };
+    let request = RouteRequest::ApplyWithRestart(NewRouting { mes: Some(vec![edit(Some("A"), "B", 32, 18, None)]), ..Default::default() });
     h.send(Command::Outputs(OutputCommand::Route { id: route, request }));
     h.send(Command::Show(ShowCommand::AddGroup { id: group, group: NewGroup { name: "x".into(), folder: "x".into() } }));
-    let refused = answer(&h, route, |s| s.answers.route.as_ref()).error.unwrap();
+    let RouteAnswer::Refused { error: refused } = answer(&h, route, |s| s.answers.route.as_ref()) else { panic!("not refused") };
     assert!(refused.contains("setup mode"), "{}", refused);
     assert_eq!(answer(&h, group, |s| s.answers.group.as_ref()), Err(refused));
     assert_eq!(saved.saved(), before);
@@ -411,16 +411,15 @@ fn changed_mes_are_rebuilt_in_place() {
     let ask = |request: RouteRequest| {
         let ask = RequestId::fresh();
         h.send(Command::Outputs(OutputCommand::Route { id: ask, request }));
-        RouteAnswer { revision: Default::default(), ..answer(&h, ask, |s| s.answers.route.as_ref()) }
+        matches!(answer(&h, ask, |s| s.answers.route.as_ref()), RouteAnswer::Applied { saved: true, .. })
     };
-    let done = RouteAnswer { saved: true, ..Default::default() };
-    assert_eq!(ask(RouteRequest { routes: vec![route.clone()], ..Default::default() }), done);
+    assert!(ask(RouteRequest::Apply(NewRouting { routes: vec![route.clone()], ..Default::default() })));
     h.send(Command::Me(MeId(0), MeCommand::Brightness { brightness: Brightness::new(0.5) }));
     h.send(Command::Me(MeId(0), MeCommand::Cue { scene: id("01-red") }));
     until(&h, "cued", |s| rows(s).1 == Some("video/01-red".into()));
     let frames = sw.mes()[0].frames.clone();
-    let of_wall = |mes| RouteRequest { routes: vec![route.clone().with_me(&"WALL".into())], mes: Some(vec![mes]), restart: true, ..Default::default() };
-    assert_eq!(ask(of_wall(edit(Some("A"), "WALL", 48, 16, Some(1)))), done);
+    let of_wall = |mes| RouteRequest::ApplyWithRestart(NewRouting { routes: vec![route.clone().with_me(&"WALL".into())], mes: Some(vec![mes]), ..Default::default() });
+    assert!(ask(of_wall(edit(Some("A"), "WALL", 48, 16, Some(1)))));
     assert_eq!(sw.ending(), None, "no restart");
     let me = &sw.mes()[0];
     assert_eq!((me.name.as_str(), me.frames.width, me.frames.height), ("WALL", 48, 16));
@@ -435,7 +434,7 @@ fn changed_mes_are_rebuilt_in_place() {
     until(&h, "cut", |s| rows(s).0 == Some("video/01-red".into()));
     // the same settings again: nothing is started again
     let frames = sw.mes()[0].frames.clone();
-    assert_eq!(ask(of_wall(edit(Some("WALL"), "WALL", 48, 16, Some(1)))), done);
+    assert!(ask(of_wall(edit(Some("WALL"), "WALL", 48, 16, Some(1)))));
     assert!(Arc::ptr_eq(&frames, &sw.mes()[0].frames));
 }
 
@@ -447,9 +446,9 @@ fn every_handle_sees_the_answer() {
     let (sw, _) = start(&gl);
     let (h, other) = (sw.handle(), sw.handle());
     let refused = RequestId::fresh();
-    h.send(Command::Outputs(OutputCommand::Route { id: refused, request: RouteRequest { frame_rate: Some(FrameRate::per_second(500)), ..Default::default() } }));
+    h.send(Command::Outputs(OutputCommand::Route { id: refused, request: RouteRequest::Apply(NewRouting { frame_rate: Some(FrameRate::per_second(500)), ..Default::default() }) }));
     let mine = answer(&h, refused, |s| s.answers.route.as_ref());
-    assert!(mine.error.as_ref().is_some_and(|e| e.contains("1 to 240")), "{:?}", mine);
+    assert!(matches!(&mine, RouteAnswer::Refused { error } if error.contains("1 to 240")), "{:?}", mine);
     assert_eq!(answer(&other, refused, |s| s.answers.route.as_ref()), mine);
     let retry = RequestId::fresh();
     other.send(Command::Outputs(OutputCommand::Retry(retry)));

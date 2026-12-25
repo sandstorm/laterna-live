@@ -11,7 +11,7 @@
 //!   POST /api/song?scene=<timeline>&name=<file>   a sound file into the timeline's folder (without a scene: into the
 //!                     show's folder of music)
 //!   POST /api/command a `Command` or a list of them, as on the socket (while that is down, and Setup)
-//!   GET|POST /api/outputs (a `RoutingRequest`), POST /api/retry, GET|POST /api/setup (a `WizardRequest`:
+//!   GET|POST /api/outputs (a `RouteRequest`), POST /api/retry, GET|POST /api/setup (a `WizardRequest`:
 //!                     the DeckLink setup): Setup's; each POST waits for its answer in the snapshot (ask.rs)
 //!   GET  /api/show    the show's files and folders, the other shows, the QR code (Setup's screen "Show")
 //!   POST /api/show/groups (a `NewGroup`)   one more folder of scenes

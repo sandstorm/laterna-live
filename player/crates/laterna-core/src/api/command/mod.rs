@@ -24,7 +24,7 @@ use crate::show::routing::output_window::WindowId;
 
 pub use beat::{BeatCommand, TempoScale};
 pub use controller::{ControllerView, FaderView};
-pub use output::{CHANGED_ELSEWHERE, DELAY_TEST_FLASHES, IdentifyRequest, OutputCommand, RouteAnswer, RouteRequest, RoutingRevision, WizardRequest};
+pub use output::{DELAY_TEST_FLASHES, IdentifyRequest, NewRouting, OutputCommand, RouteAnswer, RouteRequest, RoutingRevision, WizardRequest};
 pub use scene::SceneCommand;
 pub use show::{EDITED_FOR, EditedView, NewTimeline, ShowCommand};
 

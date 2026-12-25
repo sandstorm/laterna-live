@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use laterna_core::api::command::RouteRequest;
+use laterna_core::api::command::NewRouting;
 use laterna_show_mixing::MeCommand;
 use super::automix::new_automix;
 use laterna_core::show::routing::me_edit::{MeEdit, PictureSide};
@@ -34,11 +34,11 @@ impl Desk {
         self.config.mes.iter().zip(infos.iter()).map(now).collect()
     }
 
-    /// ME `i`, the only one `request` changes, starts again in place with its new settings, saved first together with the new
+    /// ME `i`, the only one `asked` changes, starts again in place with its new settings, saved first together with the new
     /// routing; the others go on. Its outputs are those it had, with the sections asked for (they fit its new size): what else
     /// the routing changes is applied afterwards. If it does not start, the ME, its name and show.json are as before.
-    pub(super) fn change_me(&mut self, i: usize, request: &RouteRequest, config: &dyn ConfigStore) -> Result<(), String> {
-        let renamed = config.save_for_restart(&request.routes, request.surfaces.as_deref().unwrap_or_default(), request.frame_rate, request.mes.as_deref())?;
+    pub(super) fn change_me(&mut self, i: usize, asked: &NewRouting, config: &dyn ConfigStore) -> Result<(), String> {
+        let renamed = config.save_for_restart(&asked.routes, asked.surfaces.as_deref().unwrap_or_default(), asked.frame_rate, asked.mes.as_deref())?;
         let new = match config.read() {
             Ok(saved) => saved.mes[i].clone(),
             Err(e) => {
@@ -49,8 +49,8 @@ impl Desk {
         let (old, routes) = (self.config.mes[i].clone(), self.routing.routes.lock().clone());
         self.state.rename_mes(&renamed);
         let surfaces = self.routing.surfaces.lock().clone();
-        *self.routing.routes.lock() = routing::adjusted(&routing::on_new_names(&routes, &renamed), &request.routes);
-        *self.routing.surfaces.lock() = request.surfaces.clone().unwrap_or_else(|| surface::on_new_names(&surfaces, &renamed));
+        *self.routing.routes.lock() = routing::adjusted(&routing::on_new_names(&routes, &renamed), &asked.routes);
+        *self.routing.surfaces.lock() = asked.surfaces.clone().unwrap_or_else(|| surface::on_new_names(&surfaces, &renamed));
         let name = new.name.clone();
         let started = self.rebuild(i, new);
         if let Err(e) = &started {

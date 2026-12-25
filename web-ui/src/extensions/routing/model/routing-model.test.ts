@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { Outputs, Restart, RoutingReply, RoutingRequest } from "../../../generated/index.ts";
+import type { NewRouting, Outputs, Restart, RouteAnswer, RouteRequest } from "../../../generated/index.ts";
 import { MULTIVIEW, outputKey } from "./outputs/output.ts";
 import { newMe } from "./mes/me-edits.ts";
 import { findMe } from "./plan/mes.ts";
@@ -11,32 +11,35 @@ import { testOutputs } from "./test-outputs.ts";
 const WINDOW = "window:1";
 const CARD = "decklink:1";
 
+const DONE: RouteAnswer = { is: "applied", saved: true, revision: 4 };
+
 let info: Outputs;
-let sent: RoutingRequest[];
-let reply: () => Promise<RoutingReply>;
+let sent: RouteRequest[];
+let reply: () => Promise<RouteAnswer>;
 /** what the show says it has to start again for a request */
-let restartFor: (request: RoutingRequest) => Restart | undefined;
+let restartFor: (routing: NewRouting) => Restart | undefined;
 let model: RoutingModel;
 
 beforeEach(async () => {
   info = testOutputs();
   sent = [];
-  reply = async () => ({ ok: true });
+  reply = async () => DONE;
   restartFor = () => undefined;
   model = new RoutingModel({
     load: async () => info,
     send: (request) => {
       sent.push(request);
-      const needsRestart = request.adjust || request.restart ? undefined : restartFor(request);
-      return needsRestart ? Promise.resolve({ ok: request.check ?? false, needsRestart }) : reply();
+      const restart = request.do === "apply" || request.do === "check" ? restartFor(request) : undefined;
+      return restart ? Promise.resolve({ is: "needsRestart", restart }) : reply();
     },
     retry: async () => ({ ok: true }),
   });
   await model.load();
 });
 
-const otherRate = ({ frameRate }: RoutingRequest) => (frameRate === undefined ? undefined : "show");
-const otherMes = ({ mes }: RoutingRequest) => (mes ? { me: 1 } : undefined);
+const otherRate = ({ frameRate }: NewRouting) => (frameRate === undefined ? undefined : "show");
+const otherMes = ({ mes }: NewRouting) => (mes ? { me: 1 } : undefined);
+const revisionOf = (request: RouteRequest) => (request.do === "adjust" ? undefined : request.revision);
 const settled = () => vi.waitFor(() => expect(model.isSending).toBe(false));
 const draftOf = (key: string) => findOutput(model.draft, key);
 
@@ -52,13 +55,13 @@ async function onSurface(key: string, input = { me: "LED", feed: "clean" }): Pro
 
 describe("an ME's settings", () => {
   it("are asked of the show, and nothing changes", async () => {
-    reply = async () => ({ ok: false, error: "two MEs are called LED" });
+    reply = async () => ({ is: "refused", error: "two MEs are called LED" });
     const stage = findMe(model.draft, "STAGE")!;
     expect(await model.meError("STAGE", { ...stage, name: "LED" })).toBe("two MEs are called LED");
-    expect(sent.at(-1)).toMatchObject({ check: true, mes: [{ was: "STAGE", name: "LED" }, { name: "LED" }] });
-    reply = async () => ({ ok: true });
+    expect(sent.at(-1)).toMatchObject({ do: "check", mes: [{ was: "STAGE", name: "LED" }, { name: "LED" }] });
+    reply = async () => ({ is: "live" });
     expect(await model.meError(null, newMe(model.draft.mes))).toBeNull();
-    expect(sent.at(-1)!.mes).toHaveLength(model.draft.mes.length + 1);
+    expect(sent.at(-1)).toMatchObject({ mes: [{}, {}, { was: null, name: "ME 3" }] });
     expect([model.waiting, model.undoSteps]).toEqual([[], 0]);
   });
 });
@@ -86,7 +89,7 @@ describe("an edit", () => {
   });
 
   it("is taken back when it is refused, or nobody answers", async () => {
-    reply = async () => ({ ok: false, error: "no such display" });
+    reply = async () => ({ is: "refused", error: "no such display" });
     model.change(WINDOW, { name: "Beamer" });
     await settled();
     expect([draftOf(WINDOW)!.name, model.message, model.undoSteps]).toEqual([undefined, "not changed: no such display", 0]);
@@ -108,32 +111,32 @@ describe("an edit", () => {
 
 describe("two devices", () => {
   it("send the routing they edited from, and the next one after their own change", async () => {
-    reply = async () => ({ ok: true, revision: 5 });
+    reply = async () => ({ ...DONE, revision: 5 });
     model.change(WINDOW, { name: "Beamer" });
     await settled();
     model.change(WINDOW, { name: "Wall" });
     await settled();
-    expect(sent.map(({ revision }) => revision)).toEqual([4, 5]);
+    expect(sent.map(revisionOf)).toEqual([4, 5]);
   });
 
   it("take the show's routing again when another device changed it", async () => {
     info = testOutputs({ revision: 9, routes: testOutputs().routes.map((route) => ({ ...route, name: "Other" })) });
-    reply = async () => ({ ok: false, error: "the routing changed on another device", stale: true });
+    reply = async () => ({ is: "stale" });
     model.change(WINDOW, { name: "Beamer" });
     await settled();
     await vi.waitFor(() => expect(model.message).toBe(LOADED_AGAIN));
     expect([draftOf(WINDOW)!.name, model.undoSteps]).toEqual(["Other", 0]);
-    reply = async () => ({ ok: true, revision: 10 });
+    reply = async () => ({ ...DONE, revision: 10 });
     model.change(WINDOW, { name: "Beamer" });
     await settled();
-    expect(sent.at(-1)!.revision).toBe(9);
+    expect(revisionOf(sent.at(-1)!)).toBe(9);
   });
 
   it("do not check a drag", async () => {
     model.adjust(WINDOW, { trim: 0.5 });
     model.endAdjust();
     await vi.waitFor(() => expect(sent.length).toBeGreaterThan(0));
-    expect(sent.every(({ adjust, revision }) => adjust && revision === undefined)).toBe(true);
+    expect(sent.every((request) => request.do === "adjust")).toBe(true);
   });
 });
 
@@ -161,8 +164,8 @@ describe("what the show starts again for", () => {
   });
 
   it("is said without a change", async () => {
-    expect((await model.check({ ...model.draft, frameRate: 25 })).needsRestart).toBe("show");
-    expect(sent).toMatchObject([{ check: true, frameRate: 25 }]);
+    expect(await model.check({ ...model.draft, frameRate: 25 })).toEqual({ is: "needsRestart", restart: "show" });
+    expect(sent).toMatchObject([{ do: "check", frameRate: 25 }]);
     expect([model.waiting, model.draft.frameRate]).toEqual([[], 50]);
   });
 
@@ -171,39 +174,39 @@ describe("what the show starts again for", () => {
     await settled();
     model.adjust(WINDOW, { trim: 0.5 });
     model.endAdjust();
-    expect(sent.at(-1)).toMatchObject({ adjust: true, routes: [{ trim: 0.5 }, { decklink: "1:1080p50:fillkey" }, {}] });
+    expect(sent.at(-1)).toMatchObject({ do: "adjust", routes: [{ trim: 0.5 }, { decklink: "1:1080p50:fillkey" }, {}] });
     expect(model.waiting).toHaveLength(2);
   });
 
   it("goes with Apply, as one", async () => {
-    reply = async () => ({ ok: true, restarts: true });
+    reply = async () => ({ is: "restarting" });
     model.setFrameRate(25);
-    expect((await model.apply()).restarts).toBe(true);
-    expect(sent.slice(1)).toMatchObject([{ frameRate: 25, restart: true, routes: [{}, { decklink: "1:1080p25:fillkey" }, {}] }]);
+    expect((await model.apply()).is).toBe("restarting");
+    expect(sent.slice(1)).toMatchObject([{ do: "applyWithRestart", frameRate: 25, routes: [{}, { decklink: "1:1080p25:fillkey" }, {}] }]);
     expect(model.waiting).toEqual([]);
   });
 
   it("waits for every change on its way, also one that starts as the one before ends", async () => {
     restartFor = () => undefined;
-    const answers: ((answer: RoutingReply) => void)[] = [];
+    const answers: ((answer: RouteAnswer) => void)[] = [];
     reply = () => new Promise((answer) => answers.push(answer));
     model.change(WINDOW, { name: "A" });
     model.change(WINDOW, { name: "B" });
     model.setFrameRate(25);
     const applied = model.apply();
-    answers[0]({ ok: true });
+    answers[0](DONE);
     await vi.waitFor(() => expect(sent).toHaveLength(2));
     await new Promise((done) => setTimeout(done, 10));
     expect(sent).toHaveLength(2);
-    answers[1]({ ok: true });
+    answers[1](DONE);
     await vi.waitFor(() => expect(sent).toHaveLength(3));
-    answers[2]({ ok: true, restarts: true });
-    expect((await applied).restarts).toBe(true);
-    expect(sent.map((request) => request.restart ?? false)).toEqual([false, false, true]);
+    answers[2]({ is: "restarting" });
+    expect((await applied).is).toBe("restarting");
+    expect(sent.map((request) => request.do)).toEqual(["apply", "apply", "applyWithRestart"]);
   });
 
   it("still waits when it is refused", async () => {
-    reply = async () => ({ ok: false, error: "no" });
+    reply = async () => ({ is: "refused", error: "no" });
     restartFor = ({ routes }) => (routes[1].open === false ? "show" : undefined);
     model.switch(CARD, false);
     await model.apply();
@@ -241,10 +244,10 @@ describe("the MEs", () => {
     model.changeMe("LED", { ...led(), name: "WALL" });
     model.addMe(newMe(model.draft.mes));
     expect(sent).toHaveLength(before);
-    reply = async () => ({ ok: true, restarts: true });
+    reply = async () => ({ is: "restarting" });
     await model.apply();
     const mes = [{ was: "STAGE" }, { was: "LED", name: "WALL", width: 1024 }, { was: null, name: "ME 3" }];
-    expect(sent.at(-1)).toMatchObject({ restart: true, mes, surfaces: [{ id: 1, me: "WALL" }], routes: [{ me: "STAGE" }, {}, { me: "WALL", section, surface: 1 }] });
+    expect(sent.at(-1)).toMatchObject({ do: "applyWithRestart", mes, surfaces: [{ id: 1, me: "WALL" }], routes: [{ me: "STAGE" }, {}, { me: "WALL", section, surface: 1 }] });
     expect(model.waiting).toEqual([]);
   });
 
@@ -274,7 +277,7 @@ describe("the MEs", () => {
     expect([sent.length, draftOf(LED)!.section!.x, findOutput(model.applied, LED)!.section, model.undoSteps - steps]).toEqual([before, 600, undefined, 2]);
     model.adjust(LED, { trim: 0.5 });
     model.endAdjust();
-    expect(sent.at(-1), "its brightness does not").toMatchObject({ adjust: true, routes: [{}, {}, { trim: 0.5 }] });
+    expect(sent.at(-1), "its brightness does not").toMatchObject({ do: "adjust", routes: [{}, {}, { trim: 0.5 }] });
     expect(sent.at(-1)!.routes[2].section).toBeUndefined();
   });
 
@@ -287,7 +290,7 @@ describe("the MEs", () => {
   });
 
   it("wait on when they are refused", async () => {
-    reply = async () => ({ ok: false, error: "ME LED: no" });
+    reply = async () => ({ is: "refused", error: "ME LED: no" });
     model.changeMe("LED", { ...led(), dsks: 4 });
     await model.apply();
     expect([model.message, model.waiting]).toEqual(["not applied: ME LED: no", ["LED: 0 DSKs → 4 DSKs"]]);
@@ -324,7 +327,7 @@ it("a brightness drag is one step to undo, and not sent for every value", async 
   expect([model.undoSteps, sent.length]).toEqual([1, 1]);
   model.endAdjust();
   await vi.waitFor(() => expect(sent).toHaveLength(2));
-  expect(sent[1]).toMatchObject({ adjust: true, routes: [{}, { trim: 0.5 }, {}] });
+  expect(sent[1]).toMatchObject({ do: "adjust", routes: [{}, { trim: 0.5 }, {}] });
   model.undo();
   await settled();
   expect(draftOf(CARD)!.trim).toBeUndefined();
@@ -335,7 +338,7 @@ it("sections go to the show, one step to undo", async () => {
   await onSurface(CARD, { me: "STAGE", feed: "dsks" });
   model.adjust(CARD, { section });
   model.endAdjust();
-  expect(sent.at(-1)).toMatchObject({ adjust: true, routes: [{}, { section }, {}] });
+  expect(sent.at(-1)).toMatchObject({ do: "adjust", routes: [{}, { section }, {}] });
   model.setSections(new Map([[CARD, null]]));
   await settled();
   expect([model.message, draftOf(CARD)!.section]).toEqual(["DeckLink 1: 1920×1080 at 960, 540, 12.5° → the whole picture", undefined]);
@@ -383,7 +386,7 @@ describe("surfaces", () => {
     const id = await onSurface(CARD, { me: "STAGE", feed: "program" });
     expect(model.draft.surfaces).toEqual([{ id, name: "Surface 1", me: "STAGE", feed: "program" }]);
     expect(draftOf(CARD)).toMatchObject({ me: "STAGE", feed: "program", surface: id });
-    expect(sent.at(-1)!.surfaces).toEqual(model.draft.surfaces);
+    expect(sent.at(-1)).toMatchObject({ surfaces: model.draft.surfaces });
     expect([model.message, model.waiting]).toEqual(["DeckLink 1: STAGE DSKS → surface “Surface 1”", []]);
   });
 

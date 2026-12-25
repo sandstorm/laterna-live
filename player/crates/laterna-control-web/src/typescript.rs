@@ -7,13 +7,13 @@ use std::path::{Path, PathBuf};
 use ts_rs::{Config, TS};
 
 use laterna_show_timeline::TimelineCommand;
-use laterna_core::api::command::{NewTimeline, SceneCommand, WizardRequest};
+use laterna_core::api::command::{NewTimeline, RouteAnswer, RouteRequest, SceneCommand, WizardRequest};
 use laterna_show_mixing::{DskCommand, MeCommand};
 use laterna_show_music::MusicCommand;
 use laterna_core::api::command_json::CommandJson;
 use laterna_core::show::config::NewGroup;
 
-use crate::messages::{RenderRequest, Reply, RoutingReply, RoutingRequest, ServerMessage, UploadReply};
+use crate::messages::{RenderRequest, Reply, ServerMessage, UploadReply};
 use crate::ui_state::{FindShowReply, Outputs, ShowSetup, SongFolder, TimelineContent, UiState, WizardState};
 
 /// Where the UI's sources import them from.
@@ -44,13 +44,13 @@ pub fn write(dir: &Path) -> Result<(), String> {
     SceneCommand::export_all(&cfg).map_err(wrong)?;
     TimelineCommand::export_all(&cfg).map_err(wrong)?;
     MusicCommand::export_all(&cfg).map_err(wrong)?;
-    RoutingRequest::export_all(&cfg).map_err(wrong)?;
+    RouteRequest::export_all(&cfg).map_err(wrong)?;
     RenderRequest::export_all(&cfg).map_err(wrong)?;
     NewGroup::export_all(&cfg).map_err(wrong)?;
     NewTimeline::export_all(&cfg).map_err(wrong)?;
     WizardRequest::export_all(&cfg).map_err(wrong)?;
     Reply::export_all(&cfg).map_err(wrong)?;
-    RoutingReply::export_all(&cfg).map_err(wrong)?;
+    RouteAnswer::export_all(&cfg).map_err(wrong)?;
     UploadReply::export_all(&cfg).map_err(wrong)?;
     write_index(dir)
 }

@@ -240,7 +240,7 @@ impl Desk {
     fn refuse(&self, command: Command) {
         let why = NOT_IN_SETUP_MODE.to_string();
         match command {
-            Command::Outputs(OutputCommand::Route { id, .. }) => record(&self.answers, |a| a.with_route(id, RouteAnswer { error: Some(why), ..Default::default() })),
+            Command::Outputs(OutputCommand::Route { id, .. }) => self.answer_route(id, RouteAnswer::Refused { error: why }),
             Command::Outputs(OutputCommand::Setup { id, .. }) => record(&self.answers, |a| a.with_setup(id, Err(why))),
             Command::Show(ShowCommand::AddGroup { id, .. }) => record(&self.answers, |a| a.with_group(id, Err(why))),
             // (a test image: asked for again and again)

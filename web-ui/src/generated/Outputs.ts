@@ -4,6 +4,7 @@ import type { Device } from "./Device.ts";
 import type { DownOutput } from "./DownOutput.ts";
 import type { OutputSize } from "./OutputSize.ts";
 import type { Route } from "./Route.ts";
+import type { RoutingRevision } from "./RoutingRevision.ts";
 import type { SetupMe } from "./SetupMe.ts";
 import type { ShowMes } from "./ShowMes.ts";
 import type { Surface } from "./Surface.ts";
@@ -35,9 +36,9 @@ frameRate: number,
  */
 show: ShowMes | null, 
 /**
- * which routing `routes` is: a routing request sends it back (`RoutingRequest::revision`)
+ * which routing `routes` is: a routing request sends it back (`NewRouting::revision`)
  */
-revision: number, 
+revision: RoutingRevision, 
 /**
  * this run of the process (another when the MEs start again)
  */

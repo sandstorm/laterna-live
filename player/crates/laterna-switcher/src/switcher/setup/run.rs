@@ -8,7 +8,7 @@ use laterna_show_types::ids::MeName;
 use laterna_core::show::routing::route::{describe, Feed, Route, Shown, Sink};
 
 use crate::outputs;
-use crate::switcher::routing::{put_routes, Routing};
+use crate::switcher::routing::{self, put_routes, Routing};
 use super::wizard::Wizard;
 
 fn is_card(r: &Route) -> bool {
@@ -63,13 +63,12 @@ fn ask(routing: &Routing, old: &[Route], simulate: bool, mut question: WizardQue
 
 /// The wizard's outputs on air and saved; what the setup ends with.
 fn apply(routing: &Routing, old: &[Route], chosen: &Chosen) -> Result<String, String> {
-    let answer = put_routes(routing, new_routes(old, chosen)?);
-    let error = answer.error.clone().unwrap_or_default();
-    match (answer.error.is_none(), answer.partly) {
-        (true, _) => Ok(if answer.saved { "outputs on air, saved".to_string() } else { "outputs on air".to_string() }),
-        (_, true) => Ok(format!("applied in part: {}", error)),
-        _ => Err(error),
-    }
+    put_routes(routing, new_routes(old, chosen)?)?;
+    Ok(match routing::apply(routing) {
+        Ok(true) => "outputs on air, saved".to_string(),
+        Ok(false) => "outputs on air".to_string(),
+        Err(error) => format!("applied in part: {}", error),
+    })
 }
 
 /// The routing from before back, after `error`.

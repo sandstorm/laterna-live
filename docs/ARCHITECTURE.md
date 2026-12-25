@@ -537,6 +537,9 @@ For each: what it uses and who uses it (the report), then a crate if that goes o
 - (done 2026-12-25) What an ME may be (how many, name, size, DSKs, frame rate) is checked in one place, `me_edit::check`, before
   anything is saved; its measures are `PictureSide` and `DskCount`. The page had the limits a second time (`meError`) and now
   shows the server's answer; show.json's writer had them as JSON.
+- (done 2026-12-25) A routing request and its answer are enums: `RouteRequest` (`Adjust`, `Check`, `Apply`, `ApplyWithRestart`, of a
+  `NewRouting`) and `RouteAnswer`. They were structs of three and five flags. Their JSON is that of the Web UI too: its
+  `RoutingRequest` and `RoutingReply` only passed them on and are gone.
 
 ### Step 8: folders and READMEs (7.5)
 

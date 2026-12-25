@@ -1,9 +1,9 @@
 //! What a new routing takes: most changes are made while the show runs, a few start it again (`Drastic`), and other settings of
-//! one ME only that ME (`Restart`). This is decided here alone: the Web UI asks (`RouteRequest::check`), or is refused and keeps
+//! one ME only that ME (`Restart`). This is decided here alone: the Web UI asks (`RouteRequest::Check`), or is refused and keeps
 //! the change until the operator applies it.
 
 use laterna_algo_frametime::FrameRate;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::show::routing::me_edit::MeEdit;
 use laterna_show_types::ids::{MeId, MeName};
@@ -48,7 +48,7 @@ impl Drastic {
 }
 
 /// What starts again for a routing. As JSON: `"show"`, `{"me": 0}`.
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub enum Restart {

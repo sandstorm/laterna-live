@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 
 use laterna_base_gl::{self as gl, OffscreenGlContext};
 use laterna_core::api::answer::RequestId;
-use laterna_core::api::command::{Command, InternalCommand, OutputCommand, RouteAnswer, RouteRequest, RoutingRevision};
+use laterna_core::api::command::{Command, InternalCommand, NewRouting, OutputCommand, RouteAnswer, RouteRequest, RoutingRevision};
 use laterna_show_mixing::{Brightness, MeCommand};
 use laterna_core::show::routing::me_edit::{DskCount, MeEdit, PictureSide};
 use laterna_show_types::ids::MeId;
@@ -78,15 +78,30 @@ fn ask(h: &SwitcherHandle, request: RouteRequest) -> RouteAnswer {
     let ask = RequestId::fresh();
     h.send(Command::Outputs(OutputCommand::Route { id: ask, request }));
     // (which revision it is: only where a test looks at it)
-    RouteAnswer { revision: Default::default(), ..answer(h, ask, |s| s.answers.route.as_ref()) }
+    match answer(h, ask, |s| s.answers.route.as_ref()) {
+        RouteAnswer::Applied { saved, .. } => RouteAnswer::Applied { saved, revision: Default::default() },
+        other => other,
+    }
 }
 
-fn live(routes: Vec<Route>) -> RouteRequest {
-    RouteRequest { routes, ..Default::default() }
+/// Why it is refused.
+fn refusal(h: &SwitcherHandle, request: RouteRequest) -> String {
+    match ask(h, request) {
+        RouteAnswer::Refused { error } => error,
+        other => panic!("not refused: {:?}", other),
+    }
+}
+
+fn routes(routes: Vec<Route>) -> NewRouting {
+    NewRouting { routes, ..Default::default() }
+}
+
+fn live(shown: Vec<Route>) -> RouteRequest {
+    RouteRequest::Apply(routes(shown))
 }
 
 fn applied() -> RouteAnswer {
-    RouteAnswer { saved: true, ..Default::default() }
+    RouteAnswer::Applied { saved: true, revision: Default::default() }
 }
 
 /// ME `was` with these settings from now on (None: a new one).
@@ -94,9 +109,9 @@ fn edit(was: Option<&str>, name: &str, width: i32) -> MeEdit {
     MeEdit { was: was.map(|was| was.into()), name: name.into(), width: PictureSide::new(width), height: PictureSide::new(18), dsks: DskCount::new(2), frame_rate: None }
 }
 
-/// The operator applies what waited: the routing, for these MEs.
-fn apply(routes: Vec<Route>, mes: Vec<MeEdit>) -> RouteRequest {
-    RouteRequest { mes: Some(mes), restart: true, ..live(routes) }
+/// The routing, for these MEs.
+fn for_mes(shown: Vec<Route>, mes: Vec<MeEdit>) -> NewRouting {
+    NewRouting { mes: Some(mes), ..routes(shown) }
 }
 
 /// A window of its own making in place of `id`, presented to from now on.
@@ -151,7 +166,7 @@ fn an_me_has_several_windows() {
     sw.present_window(WindowId(2), second.clone());
     // A started again with another size: its window has its picture again
     let now = h.snapshot().outputs.routes.clone();
-    assert_eq!(ask(&h, apply(now, vec![edit(Some("A"), "A", 64), edit(Some("B"), "B", 32)])), applied());
+    assert_eq!(ask(&h, RouteRequest::ApplyWithRestart(for_mes(now, vec![edit(Some("A"), "A", 64), edit(Some("B"), "B", 32)]))), applied());
     windows.until("its new shape", |shown| shown[0].size == (64, 18));
     until_pixels(&sw, &gl, &[(2, &second)], "after the start", &[red]);
 }
@@ -183,17 +198,16 @@ fn a_routing_from_an_older_one_is_refused() {
     let (sw, _) = start_with_windows(&gl, test_show(), vec![me("A")], Arc::new(NotedWindows::default()));
     let h = sw.handle();
     let loaded = h.snapshot().outputs.revision;
-    let from = |revision: RoutingRevision, routes: Vec<Route>| RouteRequest { revision: Some(revision), ..live(routes) };
+    let from = |revision: RoutingRevision, shown: Vec<Route>| RouteRequest::Apply(NewRouting { revision: Some(revision), ..routes(shown) });
     assert_eq!(ask(&h, from(loaded, vec![of_a(window(2)), floating()])), applied(), "the first device");
-    let refused = ask(&h, from(loaded, vec![of_a(window(3)), floating()]));
-    assert!(refused.stale && refused.error.as_deref().is_some_and(|e| e.contains("another device")), "{:?}", refused);
+    assert_eq!(ask(&h, from(loaded, vec![of_a(window(3)), floating()])), RouteAnswer::Stale);
     let now = h.snapshot().outputs.revision;
     assert_eq!(now, loaded.next());
-    assert!(ask(&h, RouteRequest { adjust: true, revision: Some(loaded), ..live(vec![of_a(window(2)), floating()]) }).error.is_none());
+    assert_eq!(ask(&h, RouteRequest::Adjust { routes: vec![of_a(window(2)), floating()] }), applied());
     assert_eq!(h.snapshot().outputs.revision, now, "an adjustment keeps it");
     h.send(Command::Outputs(OutputCommand::ShowWindow { me: MeId(0), open: false }));
     until(&h, "closed at the computer", |s| s.outputs.revision != now);
-    assert!(ask(&h, from(now, vec![of_a(window(2)), floating()])).stale);
+    assert_eq!(ask(&h, from(now, vec![of_a(window(2)), floating()])), RouteAnswer::Stale);
 }
 
 /// The multiview goes to a Syphon server and, letterboxed to its size, to a card, beside its window; it can be captured
@@ -205,11 +219,11 @@ fn the_multiview_goes_to_several_outputs() {
     let (sw, _) = start_with_windows(&gl, test_show(), vec![me("A")], Arc::new(NotedWindows::default()));
     let h = sw.handle();
     let card = Route::multiview(Sink::DeckLink("multiview-card:1080p50:fill".into()));
-    let request = RouteRequest { restart: false, ..live(vec![floating(), card.clone(), Route::multiview(Sink::Syphon("multiview".into()))]) };
-    assert!(ask(&h, request.clone()).error.unwrap().contains("a DeckLink output changes only when the show starts again"));
+    let shown = vec![floating(), card.clone(), Route::multiview(Sink::Syphon("multiview".into()))];
+    assert_eq!(ask(&h, live(shown.clone())), RouteAnswer::NeedsRestart { restart: Restart::Show }, "a DeckLink output");
     assert!(recorded("multiview").is_empty(), "nothing of it was done");
     // (as the show has it after its new start)
-    assert_eq!(crate::outputs::apply_routes(&sw.presenters(), &request.routes), Ok(()));
+    assert_eq!(crate::outputs::apply_routes(&sw.presenters(), &shown), Ok(()));
     let end = Instant::now() + Duration::from_secs(20);
     while recorded("multiview").is_empty() || recorded("multiview-card:1080p50:fill").is_empty() {
         assert!(Instant::now() < end, "no frames");
@@ -275,20 +289,18 @@ fn drastic_changes_start_the_show_again() {
     let h = sw.handle();
     h.send(InternalCommand::Displays(vec!["one".into(), "two".into()]));
     assert_eq!(ask(&h, live(vec![of_a(full(2, 1)), floating()])), applied(), "a new full screen window: at once");
-    let moved = live(vec![of_a(full(2, 0)), floating()]);
-    let refused = ask(&h, moved.clone());
-    assert!(refused.error.unwrap().contains("the display of a full screen window changes only"));
-    assert_eq!(refused.needs_restart, Some(Restart::Show));
-    let check = |request: RouteRequest| ask(&h, RouteRequest { check: true, ..request });
-    assert_eq!(check(moved.clone()), RouteAnswer { needs_restart: Some(Restart::Show), ..Default::default() }, "only asked");
-    assert_eq!(check(live(vec![floating()])), RouteAnswer::default(), "it could be done at once, but is not");
-    let faster = RouteRequest { frame_rate: Some(FrameRate::per_second(25)), ..live(vec![of_a(full(2, 1)), floating()]) };
-    assert!(ask(&h, faster.clone()).error.unwrap().contains("the show's frame rate changes only"));
+    let moved = routes(vec![of_a(full(2, 0)), floating()]);
+    let needs_restart = RouteAnswer::NeedsRestart { restart: Restart::Show };
+    assert_eq!(ask(&h, RouteRequest::Apply(moved.clone())), needs_restart, "the display of a full screen window");
+    assert_eq!(ask(&h, RouteRequest::Check(moved.clone())), needs_restart, "only asked");
+    assert_eq!(ask(&h, RouteRequest::Check(routes(vec![floating()]))), RouteAnswer::Live, "it could be done at once, but is not");
+    let faster = NewRouting { frame_rate: Some(FrameRate::per_second(25)), ..routes(vec![of_a(full(2, 1)), floating()]) };
+    assert_eq!(ask(&h, RouteRequest::Apply(faster.clone())), needs_restart, "the show's frame rate");
     let clash = live(vec![of_a(full(2, 1)), Route::multiview(Sink::Window(full(1, 1)))]);
-    assert!(ask(&h, clash).error.unwrap().contains("display 2 already shows A window 2"));
+    assert!(refusal(&h, clash).contains("display 2 already shows A window 2"));
     assert_eq!((sw.ending(), h.snapshot().outputs.routes.clone()), (None, vec![of_a(full(2, 1)), floating()]), "all as before");
-    let both = RouteRequest { restart: true, frame_rate: faster.frame_rate, ..moved.clone() };
-    assert_eq!(ask(&h, both), RouteAnswer { saved: true, restarts: true, ..Default::default() });
+    let both = NewRouting { frame_rate: faster.frame_rate, ..moved.clone() };
+    assert_eq!(ask(&h, RouteRequest::ApplyWithRestart(both)), RouteAnswer::Restarting);
     assert_eq!((saved.saved().routes, saved.saved().frame_rate), (Some(moved.routes), faster.frame_rate));
     assert_eq!(sw.ending(), Some(Ending::Restart));
 }
@@ -310,15 +322,14 @@ fn one_me_changes_with_its_sections() {
     let routes = vec![wall((64, 18)), Route::program(Sink::Window(window(3)), &"B".into()), floating()];
     let mes = vec![edit(Some("A"), "WALL", 64), edit(Some("B"), "B", 32)];
     let surfaces = vec![Surface { id: SurfaceId(1), name: "Wall".into(), me: "WALL".into(), feed: Default::default() }];
-    let request = RouteRequest { surfaces: Some(surfaces.clone()), ..apply(routes.clone(), mes.clone()) };
+    let asked = NewRouting { surfaces: Some(surfaces.clone()), ..for_mes(routes.clone(), mes.clone()) };
     let before = saved.read().unwrap();
-    let refused = ask(&h, RouteRequest { restart: false, ..request.clone() });
-    assert!(refused.error.unwrap().contains("the MEs changes only"));
-    assert_eq!(refused.needs_restart, Some(Restart::Me(MeId(0))));
-    assert_eq!(ask(&h, RouteRequest { check: true, ..request.clone() }).needs_restart, Some(Restart::Me(MeId(0))));
-    assert!(ask(&h, RouteRequest { routes: vec![of_a(window(2))], ..request.clone() }).error.unwrap().contains('A'), "its name is another then");
+    let needs_restart = RouteAnswer::NeedsRestart { restart: Restart::Me(MeId(0)) };
+    assert_eq!(ask(&h, RouteRequest::Apply(asked.clone())), needs_restart);
+    assert_eq!(ask(&h, RouteRequest::Check(asked.clone())), needs_restart);
+    assert!(refusal(&h, RouteRequest::ApplyWithRestart(NewRouting { routes: vec![of_a(window(2))], ..asked.clone() })).contains('A'), "its name is another then");
     assert_eq!((saved.saved().mes, saved.read().unwrap().mes, h.snapshot().mes[0].name.clone()), (None, before.mes, "A".into()), "all as before");
-    assert_eq!(ask(&h, request), applied());
+    assert_eq!(ask(&h, RouteRequest::ApplyWithRestart(asked)), applied());
     assert_eq!((sw.ending(), sw.mes()[0].name.as_str()), (None, "WALL"));
     assert!(Arc::ptr_eq(&of_b, &sw.mes()[1].frames), "B goes on");
     assert_eq!((h.snapshot().outputs.routes.clone(), saved.saved().routes, saved.saved().mes), (routes.clone(), Some(routes), Some(mes)));
@@ -340,8 +351,8 @@ fn more_than_one_me_starts_the_show_again() {
         let frames = sw.mes()[0].frames.clone();
         h.send(Command::Me(MeId(0), MeCommand::Brightness { brightness: Brightness::new(0.5) }));
         let routes = vec![Route::program(Sink::Window(window(2)), &"WALL".into()), floating()];
-        let request = RouteRequest { frame_rate, ..apply(routes.clone(), mes.clone()) };
-        assert_eq!(ask(&h, request), RouteAnswer { saved: true, restarts: true, ..Default::default() });
+        let asked = NewRouting { frame_rate, ..for_mes(routes.clone(), mes.clone()) };
+        assert_eq!(ask(&h, RouteRequest::ApplyWithRestart(asked)), RouteAnswer::Restarting);
         assert_eq!((sw.ending(), Arc::ptr_eq(&frames, &sw.mes()[0].frames)), (Some(Ending::Restart), true), "nothing starts again in place");
         assert_eq!((saved.saved().routes, saved.saved().mes, saved.saved().frame_rate), (Some(routes), Some(mes), frame_rate));
         assert_eq!(h.snapshot().state.on_air(&"WALL".into()).brightness.get(), 0.5, "what is kept of it follows its name");
@@ -358,9 +369,8 @@ fn an_me_that_does_not_start_goes_back() {
     let routes = vec![of_a(window(2)), floating()];
     assert_eq!(ask(&h, live(routes.clone())), applied());
     saved.set_saved_width(PictureSide::new(10_000_000));
-    let huge = apply(vec![Route::program(Sink::Window(window(2)), &"WALL".into()), floating()], vec![edit(Some("A"), "WALL", 64)]);
-    let refused = ask(&h, huge);
-    assert!(refused.error.unwrap().contains("all is as before") && !refused.partly);
+    let huge = for_mes(vec![Route::program(Sink::Window(window(2)), &"WALL".into()), floating()], vec![edit(Some("A"), "WALL", 64)]);
+    assert!(refusal(&h, RouteRequest::ApplyWithRestart(huge)).contains("all is as before"));
     assert_eq!((sw.ending(), sw.mes()[0].name.as_str(), h.snapshot().outputs.routes.clone()), (None, "A", routes));
     assert_eq!(saved.read().unwrap().mes[0].name, "A");
     h.send(Command::Me(MeId(0), MeCommand::Program { scene: id("01-red") }));
