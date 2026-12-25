@@ -176,7 +176,7 @@ struct Devices {
     DeviceWatch watch;
     IDeckLinkDiscovery *discovery = nullptr;
     std::vector<IDeckLink *> found;
-    /// cn_dl_list's text of them: hundreds of questions to the driver
+    /// cn_dl_list's lines of them: hundreds of questions to the driver
     std::string listed;
 };
 
@@ -241,7 +241,10 @@ char *cn_dl_driver_version(void) {
     return strdup(v.c_str());
 }
 
-/// Human-readable list of devices with their output modes (malloc'd; free with cn_dl_free).
+/// The devices with their output modes as tab-separated lines (malloc'd; free with cn_dl_free):
+///   device  index  display name  has an output  external keying  internal keying
+///   mode  name  four-character code  width  height  frame duration  time scale  pixels: "bgra", "yuv" (no keying) or "none"
+/// A device's modes follow it; flags are 0 or 1.
 char *cn_dl_list(void) {
     Devices &all = all_devices();
     std::lock_guard<std::mutex> g(all.lock);
@@ -253,11 +256,9 @@ char *cn_dl_list(void) {
         IDeckLink *d = devs[i];
         IDeckLinkOutput *o = nullptr;
         bool can_out = d->QueryInterface(IID_IDeckLinkOutput, (void **)&o) == S_OK;
-        out += std::to_string(i) + ": " + device_name(d);
-        out += can_out ? "" : "  (no output)";
-        if (attr_flag(d, BMDDeckLinkSupportsExternalKeying)) out += "  [external keying]";
-        if (attr_flag(d, BMDDeckLinkSupportsInternalKeying)) out += "  [internal keying]";
-        out += "\n";
+        out += "device\t" + std::to_string(i) + "\t" + device_name(d) + "\t" + (can_out ? "1" : "0") + "\t" +
+               (attr_flag(d, BMDDeckLinkSupportsExternalKeying) ? "1" : "0") + "\t" +
+               (attr_flag(d, BMDDeckLinkSupportsInternalKeying) ? "1" : "0") + "\n";
         if (can_out) {
             IDeckLinkDisplayModeIterator *mi = nullptr;
             if (o->GetDisplayModeIterator(&mi) == S_OK && mi) {
@@ -270,11 +271,9 @@ char *cn_dl_list(void) {
                     m->GetFrameRate(&dur, &scale);
                     bool bgra = supports(o, m->GetDisplayMode(), bmdFormat8BitBGRA);
                     bool yuv = !bgra && supports(o, m->GetDisplayMode(), bmdFormat8BitYUV);
-                    char line[256];
-                    snprintf(line, sizeof line, "    %-14s %-4s %5ldx%-5ld %8.3f fps%s\n", name.c_str(),
-                             fourcc(m->GetDisplayMode()).c_str(), m->GetWidth(), m->GetHeight(),
-                             dur ? (double)scale / (double)dur : 0.0, bgra ? "" : yuv ? "  (YUV only: no keying)" : "  (not supported)");
-                    out += line;
+                    out += "mode\t" + name + "\t" + fourcc(m->GetDisplayMode()) + "\t" + std::to_string(m->GetWidth()) + "\t" +
+                           std::to_string(m->GetHeight()) + "\t" + std::to_string(dur) + "\t" + std::to_string(scale) + "\t" +
+                           (bgra ? "bgra" : yuv ? "yuv" : "none") + "\n";
                     m->Release();
                 }
                 mi->Release();

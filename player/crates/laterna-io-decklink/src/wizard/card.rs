@@ -1,9 +1,10 @@
 //! The card as the driver (or a simulated card) describes it: its devices, their profiles and output modes.
 
 use crate::ffi;
+use crate::{Mode, Pixels};
 
 use super::model::connectors;
-use super::sim::{sim_describe, SIM_MODES};
+use super::sim::{sim_describe, sim_modes};
 
 #[derive(Clone, Debug)]
 pub(super) struct Device {
@@ -57,21 +58,11 @@ impl Card {
 
     /// The device's output modes: (name, keyer possible = the card takes BGRA in this mode).
     pub(super) fn modes(&self, device: &Device) -> Vec<(String, bool)> {
-        let text = match self {
-            Card::Sim { .. } => SIM_MODES.to_string(),
-            Card::Driver => crate::list(),
+        let modes: Vec<Mode> = match self {
+            Card::Sim { .. } => sim_modes(),
+            Card::Driver => crate::devices().into_iter().find(|listed| listed.index == device.index).map_or(vec![], |listed| listed.modes),
         };
-        let mut listed = None;
-        let mut out = vec![];
-        for line in text.lines() {
-            if !line.starts_with(' ') {
-                listed = line.split_once(':').and_then(|(i, _)| i.parse::<usize>().ok());
-            } else if (listed == Some(device.index) || matches!(self, Card::Sim { .. })) && line.len() > 18 && !line.contains("not supported") {
-                // "    %-14s %-4s ...": the name may contain a space ("625i50 PAL")
-                out.push((line[4..18].trim().to_string(), !line.contains("YUV only")));
-            }
-        }
-        out
+        modes.into_iter().filter(|mode| mode.pixels != Pixels::None).map(|mode| (mode.name, mode.pixels == Pixels::Bgra)).collect()
     }
 }
 

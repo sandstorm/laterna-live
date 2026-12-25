@@ -1,23 +1,31 @@
-//! A DeckLink Duo 2 without hardware, for trying the wizard: its describe text and mode list.
+//! A DeckLink Duo 2 without hardware, for trying the wizard: its describe text and its modes.
 
-/// `laterna devices decklink`'s mode lines of a Duo 2 device.
-pub(super) const SIM_MODES: &str = "    525i59.94 NTSC ntsc   720x486     29.970 fps
-    625i50 PAL     pal    720x576     25.000 fps
-    1080p23.98     23ps  1920x1080    23.976 fps
-    1080p24        24ps  1920x1080    24.000 fps
-    1080p25        Hp25  1920x1080    25.000 fps
-    1080p29.97     Hp29  1920x1080    29.970 fps
-    1080p30        Hp30  1920x1080    30.000 fps
-    1080p50        Hp50  1920x1080    50.000 fps  (YUV only: no keying)
-    1080p59.94     Hp59  1920x1080    59.940 fps  (YUV only: no keying)
-    1080p60        Hp60  1920x1080    60.000 fps  (YUV only: no keying)
-    1080i50        Hi50  1920x1080    25.000 fps
-    1080i59.94     Hi59  1920x1080    29.970 fps
-    1080i60        Hi60  1920x1080    30.000 fps
-    720p50         hp50  1280x720     50.000 fps
-    720p59.94      hp59  1280x720     59.940 fps
-    720p60         hp60  1280x720     60.000 fps
+use crate::devices::parse;
+use crate::Mode;
+
+/// The modes of a Duo 2 device, as the shim's lines.
+const SIM_MODES: &str = "device\t0\tDeckLink Duo (1)\t1\t0\t0
+mode\t525i59.94 NTSC\tntsc\t720\t486\t1001\t30000\tbgra
+mode\t625i50 PAL\tpal \t720\t576\t1000\t25000\tbgra
+mode\t1080p23.98\t23ps\t1920\t1080\t1001\t24000\tbgra
+mode\t1080p24\t24ps\t1920\t1080\t1000\t24000\tbgra
+mode\t1080p25\tHp25\t1920\t1080\t1000\t25000\tbgra
+mode\t1080p29.97\tHp29\t1920\t1080\t1001\t30000\tbgra
+mode\t1080p30\tHp30\t1920\t1080\t1000\t30000\tbgra
+mode\t1080p50\tHp50\t1920\t1080\t1000\t50000\tyuv
+mode\t1080p59.94\tHp59\t1920\t1080\t1001\t60000\tyuv
+mode\t1080p60\tHp60\t1920\t1080\t1000\t60000\tyuv
+mode\t1080i50\tHi50\t1920\t1080\t1000\t25000\tbgra
+mode\t1080i59.94\tHi59\t1920\t1080\t1001\t30000\tbgra
+mode\t1080i60\tHi60\t1920\t1080\t1000\t30000\tbgra
+mode\t720p50\thp50\t1280\t720\t1000\t50000\tbgra
+mode\t720p59.94\thp59\t1280\t720\t1001\t60000\tbgra
+mode\t720p60\thp60\t1280\t720\t1000\t60000\tbgra
 ";
+
+pub(super) fn sim_modes() -> Vec<Mode> {
+    parse(SIM_MODES).remove(0).modes
+}
 
 /// A Duo 2 as the driver reports it (four devices list in the order 1, 3, 2, 4).
 pub(super) fn sim_describe(profile: &str) -> String {

@@ -14,6 +14,6 @@ mod packing;
 mod spec;
 pub mod wizard;
 
-pub use devices::{driver_version, list, specs};
+pub use devices::{devices, driver_version, Device, Mode, Pixels};
 pub use ffi::CardFrames;
 pub use output::DeckLinkOutput;

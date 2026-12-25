@@ -24,7 +24,7 @@ grey: white = opaque, black = transparent). The mixer cuts the fill into its pic
 ```
 
 A **spec** names an output: `<device>[:<mode>][:fill|key|fillkey|internal][:psf]`. `device` is an index or part
-of the card's name (`list()` lists them), `mode` defaults to `1080p50`. `fill` sends the colours,
+of the card's name (`devices()` has them), `mode` defaults to `1080p50`. `fill` sends the colours,
 `key` the alpha as grey; `fillkey` uses the card's keyer to send both on its two connectors from one frame; `internal`
 keys over the card's own input. Outputs opened together (`open_all`) start on the same frame and stay in step.
 
@@ -84,7 +84,9 @@ for o in outs.iter_mut() {
     o.close(&ctx); // GL objects go, while the context is current
 }
 drop(outs); // prints "decklink 0:1080p50:fill: 250 frames out, 0 late, 0 dropped"
-println!("{}", laterna_io_decklink::list()); // devices and their modes, as text
+for device in laterna_io_decklink::devices() {
+    println!("{}", device); // its index, name and modes, as text
+}
 let driver: Option<String> = laterna_io_decklink::driver_version(); // None: Desktop Video is not installed
 ```
 

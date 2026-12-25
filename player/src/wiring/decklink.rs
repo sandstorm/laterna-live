@@ -5,8 +5,10 @@
 pub fn print_specs() {
     #[cfg(all(any(target_os = "macos", target_os = "linux"), feature = "decklink"))]
     if laterna_io_decklink::driver_version().is_some() {
-        for spec in laterna_io_decklink::specs() {
-            println!("{}", spec);
+        for device in laterna_io_decklink::devices() {
+            for mode in &device.modes {
+                println!("{}:{}", device.index, mode.in_spec());
+            }
         }
     }
 }
@@ -17,7 +19,7 @@ pub fn list() -> Result<(), String> {
         None => Err("no DeckLink driver: install Blackmagic Desktop Video".into()),
         Some(v) => {
             println!("Desktop Video {}", v);
-            print!("{}", laterna_io_decklink::list());
+            laterna_io_decklink::devices().iter().for_each(|device| print!("{}", device));
             laterna_io_decklink::wizard::print_card();
             Ok(())
         }
@@ -38,18 +40,8 @@ pub fn wizard(simulate: bool, ask: &mut dyn FnMut(serde_json::Value) -> Result<s
 
 /// The DeckLink devices (index, name, output modes) for Setup; none without the driver.
 pub fn devices() -> Vec<(String, String, Vec<String>)> {
-    #[allow(unused_mut)]
-    let mut out: Vec<(String, String, Vec<String>)> = vec![];
     #[cfg(all(any(target_os = "macos", target_os = "linux"), feature = "decklink"))]
-    for line in laterna_io_decklink::list().lines() {
-        match line.split_once(": ").filter(|_| !line.starts_with(' ')) {
-            Some((i, name)) => out.push((i.to_string(), name.trim().to_string(), vec![])),
-            None => {
-                if let (Some(d), Some(mode)) = (out.last_mut(), line.split_whitespace().next()) {
-                    d.2.push(mode.to_string());
-                }
-            }
-        }
-    }
-    out
+    return laterna_io_decklink::devices().iter().map(|device| (device.index.to_string(), device.label(), device.modes.iter().map(|mode| mode.in_spec().to_string()).collect())).collect();
+    #[cfg(not(all(any(target_os = "macos", target_os = "linux"), feature = "decklink")))]
+    vec![]
 }

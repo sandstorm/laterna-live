@@ -41,7 +41,7 @@ pub(crate) fn driver_version() -> String {
     take_string(unsafe { cn_dl_driver_version() })
 }
 
-/// Devices and their output modes, as text (`laterna devices decklink`).
+/// The devices and their output modes as tab-separated lines ("device\t…", "mode\t…").
 pub(crate) fn list() -> String {
     take_string(unsafe { cn_dl_list() })
 }

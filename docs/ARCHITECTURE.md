@@ -523,6 +523,8 @@ For each: what it uses and who uses it (the report), then a crate if that goes o
 
 - (done 2026-12-25) A new timeline is answered (`Answers::timeline`, POST /api/timelines), as a new folder of scenes is. The page
   looked for the error in the log.
+- (done 2026-12-25) DeckLink devices are data (`devices()`: `Device`, `Mode`, `Pixels`), the text of `laterna devices` is made from
+  them. Setup, the wizard and the shell completion each took the printed text apart.
 <!--smells-->
 
 ### Step 8: folders and READMEs (7.5)
