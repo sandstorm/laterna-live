@@ -499,6 +499,13 @@ For each: what it uses and who uses it (the report), then a crate if that goes o
      timelines use them as much. `ShowCommand::SetSoundOutputs` still sets the outputs through `State::set_sound_outputs`:
      one value set whole, which the player only reads.
 2. **mixing:** `MeOnAir`, automix, and from the switcher `me/transition.rs`, `me/dsk_state.rs`, `me/automix.rs`.
+   - **2a.** (done 2026-12-25) `Palette` and `chance` in `laterna-show-types` (the controls and the animations use them as
+     much); `State::set_on_air`, `set_brightness` and `set_palette` are gone: the command loop makes the finished `MeOnAir`,
+     `State::keep_me` keeps it.
+   - **2b.** The crate `laterna-show-mixing`: `api/` (`MeCommand`, `DskCommand`, what an ME shows of them), `settings/`
+     (`TransitionRate`, `BarPosition`, `Brightness`, `Automix`), `on_air/` (`MeOnAir`), `running/` (`Transition`, `DskState`,
+     `Automixer`). The ME's thread puts the three together: only it knows whether a scene is loaded. `MeView` stays in core:
+     it has the ME's outputs and measurements too.
 3. **controls:** `SceneControls`, `SceneLook`, buttons, palette, and the switcher's `controls/`.
 4. **routing:** `route`, `surface`, `output_window`, `restart`, with `config` and `settings` (they use each other: one
    crate or a folder).

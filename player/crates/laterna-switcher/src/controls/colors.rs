@@ -4,7 +4,7 @@
 use laterna_show_types::ids::{ControlName, SceneId};
 use laterna_core::api::command::SceneCommand;
 use laterna_show_types::colour::{ColorRole, ColorWheel, Harmony};
-use laterna_core::show::palette::Palette;
+use laterna_show_types::palette::Palette;
 use laterna_core::show::state::SceneControls;
 use laterna_source::ParamValue;
 

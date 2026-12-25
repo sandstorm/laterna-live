@@ -6,6 +6,6 @@ mod beat;
 mod by_hand;
 mod music_sound;
 
-pub use animation::{animation_value, chance};
+pub use animation::animation_value;
 pub use beat::{Beat, MusicBeat, Now, Settings};
 pub use music_sound::MusicSound;

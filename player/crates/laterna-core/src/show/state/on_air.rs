@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 
 use laterna_show_types::ids::SceneId;
 use crate::show::brightness::Brightness;
-use crate::show::palette::Palette;
+use laterna_show_types::palette::Palette;
 
 /// What an ME has on program and preview (None: black).
 #[derive(Clone, Default, PartialEq, Debug, Serialize, Deserialize)]

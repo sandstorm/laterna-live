@@ -11,7 +11,7 @@ use laterna_base_gl::{GLuint, Gl, ShareGroup};
 use laterna_show_types::ids::{ControlName, SceneId};
 use laterna_core::ports::SourceLoader;
 use laterna_show_types::colour::Harmony;
-use laterna_core::show::palette::Palette;
+use laterna_show_types::palette::Palette;
 use laterna_core::show::state::{AudioGain, FrameRateCap, RenderScale};
 use laterna_source::{Param, ParamValue};
 use parking_lot::{Condvar, Mutex};

@@ -186,7 +186,7 @@ impl Desk {
     fn keep_on_air(&self) {
         for me in self.running_mes() {
             if let Some(on) = me.view().on_air() {
-                self.state.set_on_air(&me.name, on);
+                self.state.keep_me(&me.name, self.state.shared().on_air(&me.name).with_on_air(on));
             }
         }
     }

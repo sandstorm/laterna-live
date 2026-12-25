@@ -1,5 +1,6 @@
 //! What an animated value (laterna-core's `Animation`) is at a moment of the beat (`Now`).
 
+use laterna_show_types::chance::chance;
 use laterna_show_types::ids::ControlName;
 use laterna_show_types::controls::{Animation, Curve, Each, Ends, PICKED_CURVES, Signal};
 use laterna_source::ParamValue;
@@ -113,14 +114,6 @@ fn along(curve: Curve, p: f64, n: i64, secs: f64, name: &ControlName, now: &Now)
             along(one, p, n, secs, name, now)
         }
     }
-}
-
-/// The `n`-th random number (0..1) of `name`: the same in every copy of a patch.
-pub fn chance(name: &str, n: i64) -> f64 {
-    let mut h = name.bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ b as u64).wrapping_mul(0x100_0000_01b3)) ^ (n as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15);
-    h = (h ^ (h >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
-    h = (h ^ (h >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
-    ((h ^ (h >> 31)) >> 11) as f64 / (1u64 << 53) as f64
 }
 
 #[cfg(test)]

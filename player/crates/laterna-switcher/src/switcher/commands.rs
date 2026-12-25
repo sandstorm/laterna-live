@@ -8,7 +8,7 @@ use laterna_show_timeline::TimelineCommand;
 use laterna_core::api::command::{InternalCommand, MeCommand, ShowCommand, SceneCommand};
 use laterna_show_music::MusicCommand;
 use laterna_show_types::ids::{MeId, MeName, SceneId};
-use laterna_core::show::palette::{KeepsColors, Palette};
+use laterna_show_types::palette::{KeepsColors, Palette};
 use laterna_core::show::settings::{EditorReload, ShowMode};
 use laterna_core::show::state::SongFolders;
 
@@ -20,7 +20,7 @@ impl Desk {
     pub(super) fn me_command(&mut self, me: MeId, command: MeCommand) {
         let Some(handle) = self.me(me) else { return log::warn!("no ME {}", me.index()) };
         if let MeCommand::Brightness { brightness } = &command {
-            self.state.set_brightness(&handle.name, *brightness);
+            self.state.keep_me(&handle.name, self.state.shared().on_air(&handle.name).with_brightness(*brightness));
         }
         if let MeCommand::KeepColors { on } = &command {
             return self.keep_colors(me, *on);
@@ -40,7 +40,12 @@ impl Desk {
             None => "each scene in its own colours",
         };
         log::info!("{}: {}", handle.name, says);
-        self.state.set_palette(&handle.name, palette);
+        self.keep_palette(&handle.name, palette);
+    }
+
+    /// The colours ME `me` keeps from now on (None: each scene in its own again).
+    fn keep_palette(&self, me: &MeName, palette: Option<Palette>) {
+        self.state.keep_me(me, self.state.shared().on_air(me).with_palette(palette));
     }
 
     /// The colours of the background on program (None: it has none, or black).
@@ -57,7 +62,7 @@ impl Desk {
         for me in self.running_mes().filter(|me| per_frame.keeps_colors(&me.name) == KeepsColors::Waiting) {
             if let Some(palette) = self.program_colors(me) {
                 log::info!("{}: keeps the colours of its program", me.name);
-                self.state.set_palette(&me.name, Some(palette));
+                self.keep_palette(&me.name, Some(palette));
             }
         }
     }
@@ -74,7 +79,7 @@ impl Desk {
     pub(super) fn changed_kept_colors(&self, scene: &SceneId, command: &SceneCommand) -> bool {
         let Some((me, kept)) = self.kept_colors(scene) else { return false };
         let Some(palette) = self.controls.palette_after(&kept, scene, command) else { return false };
-        self.state.set_palette(&me, Some(palette));
+        self.keep_palette(&me, Some(palette));
         true
     }
 

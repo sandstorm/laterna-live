@@ -9,7 +9,7 @@ use laterna_core::api::command::{DskCommand, MeCommand};
 use laterna_show_types::ids::{DskId, SceneId};
 use laterna_core::ports::OutputFactory;
 use laterna_core::show::config::{MeConfig, MeSpec};
-use laterna_core::show::state::OnAir;
+use laterna_core::show::state::{MeOnAir, OnAir};
 use laterna_core::testing::{capture_log, log_lines};
 
 use crate::clock::Clock;
@@ -68,7 +68,7 @@ fn starts_as_it_was() {
     let gl = OffscreenGlContext::new(16, 16).unwrap();
     for (pgm, pvw) in [(0, 1), (1, 1)] {
         let want = OnAir { program: Some(ids[pgm].clone()), preview: Some(ids[pvw].clone()) };
-        show.state.set_on_air(&"A".into(), want.clone());
+        show.state.keep_me(&"A".into(), MeOnAir::default().with_on_air(want.clone()));
         let settings = MeSettings { transition_rate: Default::default(), automix: None, frame_rate: crate::clock::FrameRate::per_second(30), vsync: false, show: show.for_me(&"A".into()), clock: Default::default(), clock_role: crate::clock::ClockRole::Leader, reader: 0, presented_windows: Default::default() };
         let spec = MeSpec { name: "A".into(), config: MeConfig { width: Some(32), height: Some(18), ..Default::default() }, routes: vec![] };
         let a = start(spec, gl.share_group(), settings, recording()).unwrap();

@@ -28,6 +28,7 @@ mod tests {
     use laterna_switcher::source::ShaderWatch;
     const RENDER: Env = Env::render(Env::PROTOCOL_SEED);
     use laterna_core::show::brightness::Brightness;
+    use laterna_core::show::state::MeOnAir;
     use std::time::SystemTime;
     use crate::wiring::source_kinds::source_file;
 
@@ -79,7 +80,7 @@ mod tests {
         assert!(state.per_frame().auto_restart(&e[1], &shown.groups()).0, "its group restarts");
         state.set_arrangement(laterna_core::show::state::Arrangement::parse(&serde_json::json!({"order": ["lt/03-lt-x"]})).unwrap());
         state.set_look(&"bg/01-a".into(), laterna_core::show::state::SceneLook { auto_restart: Some(AutoRestart(true)), ..Default::default() });
-        state.set_brightness(&"LED".into(), Brightness::new(0.42));
+        state.keep_me(&"LED".into(), MeOnAir::default().with_brightness(Brightness::new(0.42)));
         state.set_selected(Some("bg/01-a".into()));
         assert!(state.per_frame().auto_restart(&e[0], &shown.groups()).0);
         state.flush();

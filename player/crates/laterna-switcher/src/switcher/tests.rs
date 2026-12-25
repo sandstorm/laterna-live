@@ -16,7 +16,7 @@ use laterna_core::api::song_view::{SongFacts, SongFileState, SongOwner, SongTemp
 use laterna_core::ports::{ConfigStore, NoWindows, Windows as WindowsPort};
 use laterna_core::show::brightness::Brightness;
 use laterna_core::show::config::{MeConfig, MeSpec, NewGroup, ShowConfig};
-use laterna_core::show::palette::KeepsColors;
+use laterna_show_types::palette::KeepsColors;
 use laterna_core::show::output_window::WindowId;
 use laterna_core::show::route::{Feed, Route, Shown, Sink};
 use laterna_core::show::settings::{AutoRestart, EditorReload, ShowMode, Startup, TransitionRate, WindowMode};

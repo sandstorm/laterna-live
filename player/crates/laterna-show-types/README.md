@@ -23,7 +23,9 @@ Two texts are easily mixed up, a scene's id and an ME's name are not:
            Animations             ControlName ──► Animation       what moves it: the beat, the sound
            Preset                 both, kept in a slot
  colour    hue, ColorWheel        a colour on one fader; a scene's colours connected (Harmony), so that one turns all
+ palette   Palette                the colours an ME keeps from scene to scene, by what they are for (ColorRole)
  sound     ChannelOutputs         per channel of a file, the sound outputs it is heard on
+ chance    chance(name, n)        the n-th random number of a name, the same wherever it is drawn
 ```
 
 ## Input

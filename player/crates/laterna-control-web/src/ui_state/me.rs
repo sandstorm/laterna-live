@@ -9,7 +9,7 @@ use laterna_core::api::me_view::{DisplayFit, FadeToBlack, MeView, RetryIn};
 use laterna_core::api::snapshot::{MeSnapshot, Snapshot};
 use laterna_core::show::automix::Automix;
 use laterna_core::show::brightness::Brightness;
-use laterna_core::show::palette::KeepsColors;
+use laterna_show_types::palette::KeepsColors;
 use laterna_core::show::route::{first_window, Route};
 use laterna_core::show::settings::{FullScreen, TransitionRate};
 use serde::Serialize;

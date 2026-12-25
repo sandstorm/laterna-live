@@ -5,7 +5,7 @@
 
 use laterna_core::show::automix::{Automix, Take};
 
-use crate::playing::beat::chance;
+use laterna_show_types::chance::chance;
 
 /// What the mixer sees now.
 #[derive(Clone, Copy)]

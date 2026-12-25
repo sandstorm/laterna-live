@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use laterna_show_types::ids::{ControlName, SceneId};
 use laterna_core::api::command::BeatCommand;
-use laterna_core::show::palette::Palette;
+use laterna_show_types::palette::Palette;
 use laterna_show_types::controls::{Animation, Animations, Curve, Each, Ends, Signal, Values};
 use laterna_source::{Param, ParamKind, ParamValue};
 

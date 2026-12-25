@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use laterna_show_types::ids::{ControlName, PresetSlot, SceneId};
 use laterna_show_types::colour::hue;
-use laterna_core::show::palette::Palette;
+use laterna_show_types::palette::Palette;
 use laterna_show_types::controls::{Animations, PRESETS, Values};
 use laterna_source::{Param, ParamKind, ParamValue};
 

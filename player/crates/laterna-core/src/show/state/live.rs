@@ -11,11 +11,10 @@ use crate::ports::Store;
 use crate::show::catalog::Scene;
 use crate::show::settings::AutoRestart;
 use crate::show::brightness::Brightness;
-use crate::show::palette::Palette;
 use crate::show::published::{Published, Reader};
 use laterna_show_types::ids::{BankId, MeName, SceneId};
 use laterna_show_types::controls::{Animations, PRESETS, Values};
-use crate::show::state::{Arrangement, BeatSettings, OnAir, PerFrame, SceneControls, SceneLook, ShowState, SongFolders};
+use crate::show::state::{Arrangement, BeatSettings, MeOnAir, OnAir, PerFrame, SceneControls, SceneLook, ShowState, SongFolders};
 use laterna_show_music::{Playlist, SoundOutputs};
 
 /// Only the command loop changes it; any thread may read what it published.
@@ -136,13 +135,11 @@ impl State {
         self.read(|s| s.on_air(me).on_air())
     }
 
-    /// Keeps what an ME has on program and preview, for the next start.
-    pub fn set_on_air(&self, me: &MeName, on_air: OnAir) {
-        let kept = self.read(|s| s.on_air(me));
-        if kept.program == on_air.program && kept.preview == on_air.preview {
-            return;
+    /// Keeps an ME as it is now, for the next start: what is on it, its brightness and its colours.
+    pub fn keep_me(&self, me: &MeName, kept: MeOnAir) {
+        if self.shared().on_air(me) != kept {
+            self.change(|s| s.clone().with_on_air(me, |_| kept));
         }
-        self.change(|s| s.clone().with_on_air(me, |kept| kept.with_on_air(on_air)));
     }
 
     /// Keeps where each timeline is, for the next start.
@@ -201,14 +198,6 @@ impl State {
     pub fn brightness(&self, me: &MeName) -> Brightness {
         self.read(|s| s.on_air(me).brightness)
     }
-    pub fn set_brightness(&self, me: &MeName, brightness: Brightness) {
-        self.change(|s| s.clone().with_on_air(me, |kept| kept.with_brightness(brightness)));
-    }
-
-    /// The colours an ME keeps from now on (None: each scene in its own again).
-    pub fn set_palette(&self, me: &MeName, palette: Option<Palette>) {
-        self.change(|s| s.clone().with_on_air(me, |kept| kept.with_palette(palette)));
-    }
 
     /// The values set for `scene` ({name: value}; the rest are at their defaults).
     pub fn values(&self, scene: &SceneId) -> Values {
@@ -248,8 +237,8 @@ pub mod tests {
         assert_eq!(st.per_frame().cap(&"g/a".into()).fps, 5.0);
         let n = store.saves();
         let preview = OnAir { program: None, preview: Some("y".into()) };
-        st.set_on_air(&"A".into(), preview.clone());
-        st.set_on_air(&"A".into(), preview.clone());
+        st.keep_me(&"A".into(), MeOnAir::default().with_on_air(preview.clone()));
+        st.keep_me(&"A".into(), MeOnAir::default().with_on_air(preview.clone()));
         assert_eq!(store.saves(), n + 1, "the same again: not saved again");
         assert_eq!(st.on_air(&"A".into()), Some(preview));
     }

@@ -8,7 +8,7 @@ use laterna_algo_frametime::Cost;
 use laterna_base_gl::GLuint;
 use laterna_show_types::ids::ControlName;
 use laterna_show_types::colour::Harmony;
-use laterna_core::show::palette::Palette;
+use laterna_show_types::palette::Palette;
 use laterna_show_types::controls::Animation;
 use laterna_core::show::state::FrameRateCap;
 use laterna_source::{Param, ParamValue};

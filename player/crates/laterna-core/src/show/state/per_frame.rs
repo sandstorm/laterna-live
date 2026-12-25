@@ -7,7 +7,7 @@ use laterna_show_types::ids::{MeName, SceneId};
 use crate::show::catalog::Scene;
 use crate::show::config::Group;
 use crate::show::brightness::Brightness;
-use crate::show::palette::{KeepsColors, Palette};
+use laterna_show_types::palette::{KeepsColors, Palette};
 use crate::show::settings::{AutoRestart, AutomixPicks};
 use super::buttons::{Buttons, Row};
 use super::ShowState;

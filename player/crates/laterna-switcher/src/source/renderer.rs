@@ -12,7 +12,7 @@ use laterna_algo_frametime::FrameTime;
 use laterna_base_gl::{OffscreenGlContext, RenderTarget, ShareGroup};
 use laterna_show_types::ids::ControlName;
 use laterna_show_types::colour::{ColorWheel, Harmony};
-use laterna_core::show::palette::Palette;
+use laterna_show_types::palette::Palette;
 use laterna_core::show::state::FrameRateCap;
 use laterna_source::{ParamValue, SoundFollow, Source};
 
