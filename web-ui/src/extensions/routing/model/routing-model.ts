@@ -293,6 +293,12 @@ export class RoutingModel {
     return this.#deliver({ ...this.#request(plan), check: true, revision: undefined });
   }
 
+  /** Why the show would not take `me` for the ME called `name` (null: as a new one); null: it does. */
+  async meError(name: string | null, me: MeEdit): Promise<string | null> {
+    const { ok, error } = await this.check(name === null ? addMe(this.#draft, me) : changeMe(this.#draft, name, me));
+    return ok ? null : (error ?? NOT_REACHABLE);
+  }
+
   /** What waits is applied, as one: the show starts again for it (the answer says so), or one ME. */
   async apply(): Promise<RoutingReply> {
     await this.#nothingOnItsWay();

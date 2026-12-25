@@ -6595,11 +6595,6 @@ function sourceName({ me, feed, multiview }, between2 = " ") {
 
 // src/extensions/routing/model/mes/me-edits.ts
 var USUAL_DSKS = 2;
-var MOST_MES = 8;
-var MOST_DSKS2 = 8;
-var LONGEST_NAME = 24;
-var SIZES = { least: 16, most: 8192 };
-var RATES = { least: 1, most: 240 };
 function currentMes(info) {
   return info.mes.map(({ name, size }) => {
     const configured = info.show?.mes.find((me) => me.name === name);
@@ -6617,25 +6612,6 @@ function meChanges(was, edited, showRate) {
 }
 function sizeOf({ width, height }) {
   return `${width ?? "?"}×${height ?? "?"}`;
-}
-function meError(me, others2) {
-  if (others2.length >= MOST_MES) return `at most ${MOST_MES} MEs`;
-  if (!isName(me.name)) return `"${me.name}": an ME's name has 1 to ${LONGEST_NAME} characters`;
-  if (others2.some(({ name }) => name === me.name)) return `two MEs are called ${me.name}`;
-  if (!isWhole2(me.width, SIZES)) return `width is ${SIZES.least} to ${SIZES.most}`;
-  if (!isWhole2(me.height, SIZES)) return `height is ${SIZES.least} to ${SIZES.most}`;
-  if (!isWhole2(me.dsks ?? USUAL_DSKS, { least: 0, most: MOST_DSKS2 })) return `at most ${MOST_DSKS2} DSKs`;
-  if (!isWithin(me.frameRate ?? RATES.least, RATES)) return `the frame rate is ${RATES.least} to ${RATES.most}`;
-  return null;
-}
-function isName(name) {
-  return name !== "" && [...name].length <= LONGEST_NAME && !["*", "internal"].includes(name);
-}
-function isWhole2(value, limits) {
-  return value !== null && Number.isInteger(value) && isWithin(value, limits);
-}
-function isWithin(value, { least, most }) {
-  return value >= least && value <= most;
 }
 
 // src/extensions/routing/model/plan/mes.ts
@@ -6915,7 +6891,7 @@ function onAirMes(mes2, { routes }) {
 }
 
 // src/extensions/routing/dialogs/me-settings.ts
-var SIZES2 = [
+var SIZES = [
   [1920, 1080],
   [3840, 2160],
   [1280, 720],
@@ -6932,10 +6908,10 @@ var MeSettings = class {
     const now = mes2.find((me) => me.name === name) ?? newMe(mes2);
     const others2 = mes2.filter((me) => me !== now);
     const error = html2`<div class="dialog__error"></div>`;
-    const save = (event) => {
-      event.preventDefault();
+    const save = async () => {
       const edited = editedMe(form.elements, now);
-      const wrong = meError(edited, others2);
+      const wrong = await this.#model.meError(name, edited);
+      if (!dialog.open) return;
       if (wrong !== null) return void (error.textContent = wrong);
       dialog.close();
       if (name === null) this.#model.addMe(edited);
@@ -6946,7 +6922,7 @@ var MeSettings = class {
       this.#model.removeMe(now.name);
     };
     const remove = html2`<button type="button" class="dialog__button me-settings__remove" onclick=${removeIt}>remove ME</button>`;
-    const form = html2`<form onsubmit=${save}>
+    const form = html2`<form onsubmit=${(event) => (event.preventDefault(), void save())}>
       <h3 class="dialog__title">${name === null ? "New ME" : `Settings of ${name}`}</h3>
       ${this.#fields(now)}
       ${error}
@@ -6970,7 +6946,7 @@ var MeSettings = class {
       field("Name", html2`<input class="me-settings__input" name="name" maxlength="24" value=${now.name}>`),
       field("Width", number2("width", now.width)),
       field("Height", number2("height", now.height)),
-      html2`<div class="me-settings__sizes">${SIZES2.map((size) => html2`<button type="button" class="me-settings__size" onclick=${(event) => setSize(event, size)}>${size[0]}×${size[1]}</button>`)}</div>`,
+      html2`<div class="me-settings__sizes">${SIZES.map((size) => html2`<button type="button" class="me-settings__size" onclick=${(event) => setSize(event, size)}>${size[0]}×${size[1]}</button>`)}</div>`,
       field("DSKs", number2("dsks", now.dsks ?? USUAL_DSKS)),
       field("Frames per second", number2("frameRate", now.frameRate, `show: ${this.#model.draft.frameRate}`))
     ];
@@ -7366,6 +7342,11 @@ var RoutingModel = class {
   /** Asks the show what `plan` takes (`needsRestart`), or why it is refused; nothing changes. */
   check(plan) {
     return this.#deliver({ ...this.#request(plan), check: true, revision: void 0 });
+  }
+  /** Why the show would not take `me` for the ME called `name` (null: as a new one); null: it does. */
+  async meError(name, me) {
+    const { ok, error } = await this.check(name === null ? addMe(this.#draft, me) : changeMe(this.#draft, name, me));
+    return ok ? null : error ?? NOT_REACHABLE;
   }
   /** What waits is applied, as one: the show starts again for it (the answer says so), or one ME. */
   async apply() {

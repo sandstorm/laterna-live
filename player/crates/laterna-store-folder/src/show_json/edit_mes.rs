@@ -2,11 +2,8 @@
 //! follow a new name; those of a removed ME go.
 
 use serde_json::{json, Map, Value};
+use laterna_core::show::routing::me_edit::MeEdit;
 use laterna_show_types::ids::MeName;
-
-const MAX_MES: usize = 8;
-const SIZES: std::ops::RangeInclusive<u64> = 16..=8192;
-const MAX_NAME: usize = 24;
 
 /// An ME as asked for, and the name it has in show.json now (None: a new one).
 struct Renaming {
@@ -14,18 +11,13 @@ struct Renaming {
     name: String,
 }
 
-/// show.json with these MEs (`[{"was": its name now or null, "name", "width", "height", "dsks", "frameRate"}]`; null: not
-/// set), and the renamed ones (old, new).
-pub(super) fn edit_mes(show: &Value, mes: &Value) -> Result<(Value, Vec<(MeName, MeName)>), String> {
+/// show.json with these MEs (checked: `me_edit::check`), and the renamed ones (old, new).
+pub(super) fn edit_mes(show: &Value, mes: &[MeEdit]) -> Result<(Value, Vec<(MeName, MeName)>), String> {
     let old_mes = show["mes"].as_array().cloned().unwrap_or_default();
-    let asked = mes.as_array().filter(|m| !m.is_empty()).ok_or("at least one ME")?;
-    if asked.len() > MAX_MES {
-        return Err(format!("at most {} MEs", MAX_MES));
-    }
     let mut new_mes: Vec<Value> = vec![];
     let mut renamings: Vec<Renaming> = vec![];
-    for me in asked {
-        let renaming = check_name(me, &renamings)?;
+    for me in mes {
+        let renaming = Renaming { was: me.was.as_ref().map(|was| was.0.clone()), name: me.name.as_str().trim().to_string() };
         new_mes.push(Value::Object(edited_me(me, &renaming, &old_mes)?));
         renamings.push(renaming);
     }
@@ -38,33 +30,17 @@ pub(super) fn edit_mes(show: &Value, mes: &Value) -> Result<(Value, Vec<(MeName,
     Ok((edited, renamed))
 }
 
-/// The ME's name, trimmed: 1 to `MAX_NAME` characters, not a word show.json reserves, not taken.
-fn check_name(me: &Value, taken: &[Renaming]) -> Result<Renaming, String> {
-    let name = me["name"].as_str().unwrap_or_default().trim().to_string();
-    if name.is_empty() || name.chars().count() > MAX_NAME || name == "*" || name == "internal" {
-        return Err(format!("\"{}\": an ME's name has 1 to {} characters", name, MAX_NAME));
-    }
-    if taken.iter().any(|r| r.name == name) {
-        return Err(format!("two MEs are called {}", name));
-    }
-    Ok(Renaming { was: me["was"].as_str().map(String::from), name })
-}
-
 /// The ME's object in show.json: the old one (if it was there) with the new name, size, DSKs and frame rate.
-fn edited_me(me: &Value, renaming: &Renaming, old_mes: &[Value]) -> Result<Map<String, Value>, String> {
+fn edited_me(me: &MeEdit, renaming: &Renaming, old_mes: &[Value]) -> Result<Map<String, Value>, String> {
     let mut fields = match &renaming.was {
         Some(was) => old_mes.iter().find(|o| name_of(o) == *was).and_then(|o| o.as_object().cloned()).ok_or(format!("there is no ME {} any more", was))?,
         None => Map::new(),
     };
     fields.insert("name".into(), json!(renaming.name));
-    for key in ["width", "height"] {
-        let size = me[key].as_u64().filter(|v| SIZES.contains(v)).ok_or(format!("{}: {} is {} to {}", renaming.name, key, SIZES.start(), SIZES.end()))?;
-        fields.insert(key.into(), json!(size));
-    }
-    for key in ["dsks", "frameRate"] {
-        match &me[key] {
+    for (key, value) in [("width", json!(me.width)), ("height", json!(me.height)), ("dsks", json!(me.dsks)), ("frameRate", json!(me.frame_rate))] {
+        match value {
             Value::Null => fields.remove(key),
-            value => fields.insert(key.into(), value.clone()),
+            value => fields.insert(key.into(), value),
         };
     }
     Ok(fields)
@@ -134,34 +110,33 @@ pub(super) mod tests {
             "surfaces": [{"id": 1, "name": "Stage", "me": "STAGE"}, {"id": 2, "name": "Wall", "me": "LED", "feed": "clean"}]})
     }
 
+    fn asked(mes: Value) -> Vec<MeEdit> {
+        serde_json::from_value(mes).unwrap()
+    }
+
     #[test]
     fn mes_added_renamed_removed() {
         let stage = json!({"was": "STAGE", "name": " MAIN ", "width": 1920, "height": 1080, "dsks": 4, "frameRate": null});
-        let (v, renamed) = edit_mes(&me_show(), &json!([stage, {"was": null, "name": "WALL", "width": 512, "height": 512, "dsks": 0, "frameRate": 25}])).unwrap();
+        let (v, renamed) = edit_mes(&me_show(), &asked(json!([stage, {"was": null, "name": "WALL", "width": 512, "height": 512, "dsks": 0, "frameRate": 25}]))).unwrap();
         assert_eq!(v["mes"][0], json!({"name": "MAIN", "width": 1920, "height": 1080, "dsks": 4}));
         assert_eq!(v["mes"][1], json!({"name": "WALL", "width": 512, "height": 512, "dsks": 0, "frameRate": 25}));
         assert_eq!(v["outputs"], json!([{"window": {"id": 1, "display": 1, "fullScreen": true}, "me": "MAIN"}, {"window": {"id": 2}, "multiview": true}, {"decklink": "2:1080p50:fill", "me": "MAIN"}]), "LED's went with it");
         assert_eq!((v["reference"].as_str(), renamed), (Some("MAIN"), vec![(MeName::from("STAGE"), MeName::from("MAIN"))]));
         assert_eq!(v["surfaces"], json!([{"id": 1, "name": "Stage", "me": "MAIN"}]), "LED's went with it");
         parse(Path::new("/x"), v).unwrap();
-        let (v, _) = edit_mes(&me_show(), &json!([{"was": "LED", "name": "LED", "width": 768, "height": 256}])).unwrap();
+        let (v, _) = edit_mes(&me_show(), &asked(json!([{"was": "LED", "name": "LED", "width": 768, "height": 256}]))).unwrap();
         assert!(v.get("reference").is_none(), "its ME is gone");
     }
 
     /// An ME may have another size than its DeckLink outputs send: they scale it.
     #[test]
-    fn size_and_dsks_checked() {
-        let (v, _) = edit_mes(&me_show(), &json!([{"was": "STAGE", "name": "STAGE", "width": 1280, "height": 720}])).unwrap();
+    fn another_size() {
+        let (v, _) = edit_mes(&me_show(), &asked(json!([{"was": "STAGE", "name": "STAGE", "width": 1280, "height": 720}]))).unwrap();
         parse(Path::new("/x"), v).unwrap();
-        let (v, _) = edit_mes(&me_show(), &json!([{"was": "LED", "name": "LED", "width": 768, "height": 256, "dsks": 99}])).unwrap();
-        assert!(parse(Path::new("/x"), v).unwrap_err().contains("at most"));
     }
 
     #[test]
-    fn mes_refused() {
-        let me = |name: &str, w: i64| json!({"name": name, "width": w, "height": 100});
-        for (mes, why) in [(json!([]), "at least one"), (json!([me("A", 100), me("A ", 100)]), "two MEs"), (json!([me(" ", 100)]), "name"), (json!([me("A", 9)]), "width"), (json!([{"was": "X", "name": "X", "width": 100, "height": 100}]), "no ME X")] {
-            assert!(edit_mes(&me_show(), &mes).unwrap_err().contains(why), "{}", mes);
-        }
+    fn an_me_that_is_gone() {
+        assert!(edit_mes(&me_show(), &asked(json!([{"was": "X", "name": "X", "width": 100, "height": 100}]))).unwrap_err().contains("no ME X"));
     }
 }

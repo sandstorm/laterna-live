@@ -5,7 +5,7 @@ use std::sync::Arc;
 use laterna_core::api::command::RouteRequest;
 use laterna_show_mixing::MeCommand;
 use super::automix::new_automix;
-use laterna_core::show::routing::me_edit::MeEdit;
+use laterna_core::show::routing::me_edit::{MeEdit, PictureSide};
 use laterna_core::ports::ConfigStore;
 use laterna_show_types::ids::MeName;
 use laterna_core::show::config::MeSpec;
@@ -26,9 +26,9 @@ impl Desk {
         let now = |(spec, info): (&MeSpec, &MeInfo)| MeEdit {
             was: Some(spec.name.clone()),
             name: spec.name.clone(),
-            width: Some(info.frames.width as u32),
-            height: Some(info.frames.height as u32),
-            dsks: spec.config.dsks.map(|dsks| dsks as u32),
+            width: PictureSide::new(info.frames.width),
+            height: PictureSide::new(info.frames.height),
+            dsks: spec.config.dsks,
             frame_rate: spec.config.frame_rate,
         };
         self.config.mes.iter().zip(infos.iter()).map(now).collect()

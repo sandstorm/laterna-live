@@ -4,7 +4,6 @@ import { changeMe, findMe, removeMe } from "../plan/mes.ts";
 import { changeOutput, removeOutput, withFrameRate } from "../plan/plan.ts";
 import { fullScreenOn, liveMe, testOutputs } from "../test-outputs.ts";
 import { applyInterruption, offAirInterruption } from "./interruption.ts";
-import { meError, newMe } from "./me-edits.ts";
 import { onAirMes } from "./on-air.ts";
 
 const info = testOutputs();
@@ -66,14 +65,6 @@ describe("other MEs, applied", () => {
     expect(asked.effects.slice(0, 2)).toEqual(["LED: removed.", "Syphon “Laterna”: removed (stops sending)."]);
     expect(asked.onAir).toEqual(["STAGE", "LED"]);
   });
-});
-
-it("says why the show would not take an ME", () => {
-  const more = newMe(applied.mes);
-  expect(meError(more, applied.mes)).toBeNull();
-  const wrong = [{ name: "LED" }, { name: "" }, { name: "*" }, { width: 9 }, { height: 1080.5 }, { height: null }, { dsks: 9 }, { frameRate: 0 }].map((part) => meError({ ...more, ...part }, applied.mes));
-  expect(wrong.map((error) => error?.match(/two MEs|name|width|height|DSKs|frame rate/)?.[0])).toEqual(["two MEs", "name", "name", "width", "height", "height", "DSKs", "frame rate"]);
-  expect(meError(more, Array(8).fill(stage))).toBe("at most 8 MEs");
 });
 
 it("is on air with a picture, an output that is on, and no fade to black", () => {

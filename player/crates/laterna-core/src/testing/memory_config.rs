@@ -3,7 +3,7 @@
 use laterna_algo_frametime::FrameRate;
 use parking_lot::Mutex;
 
-use crate::show::routing::me_edit::MeEdit;
+use crate::show::routing::me_edit::{MeEdit, PictureSide};
 use crate::ports::ConfigStore;
 use laterna_show_types::ids::MeName;
 use crate::show::config::{Group, MeConfig, MeSpec, NewGroup, ShowConfig, ShowMe, ShowMes};
@@ -28,11 +28,18 @@ pub struct MemoryConfig {
     /// the configuration before the last `add_group` or `save_for_restart`
     before: Mutex<Option<ShowConfig>>,
     saved: Mutex<Saved>,
+    /// `set_saved_width`
+    saved_width: Mutex<Option<PictureSide>>,
 }
 
 impl MemoryConfig {
     pub fn new(config: ShowConfig) -> MemoryConfig {
-        MemoryConfig { config: Mutex::new(config), before: Default::default(), saved: Default::default() }
+        MemoryConfig { config: Mutex::new(config), before: Default::default(), saved: Default::default(), saved_width: Default::default() }
+    }
+
+    /// The MEs saved from now on get this width, whatever is asked for: one no GPU has makes them fail to start.
+    pub fn set_saved_width(&self, width: Option<PictureSide>) {
+        *self.saved_width.lock() = width;
     }
 
     pub fn saved(&self) -> Saved {
@@ -46,7 +53,7 @@ impl ConfigStore for MemoryConfig {
     }
     fn mes(&self) -> Option<ShowMes> {
         let config = self.config.lock();
-        let mes = config.mes.iter().map(|me| ShowMe { name: me.name.0.clone(), dsks: me.config.dsks, frame_rate: me.config.frame_rate }).collect();
+        let mes = config.mes.iter().map(|me| ShowMe { name: me.name.clone(), dsks: me.config.dsks, frame_rate: me.config.frame_rate }).collect();
         Some(ShowMes { frame_rate: config.frame_rate, mes })
     }
     fn save_routes(&self, routes: &[Route], surfaces: &[Surface]) -> Result<(), String> {
@@ -60,7 +67,10 @@ impl ConfigStore for MemoryConfig {
     fn save_for_restart(&self, routes: &[Route], surfaces: &[Surface], frame_rate: Option<FrameRate>, mes: Option<&[MeEdit]>) -> Result<Vec<(MeName, MeName)>, String> {
         let before = self.config.lock().clone();
         if let Some(mes) = mes {
-            let edited = mes.iter().map(|me| edited_me(me, &before.mes)).collect::<Result<_, _>>()?;
+            let mut edited = mes.iter().map(|me| edited_me(me, &before.mes)).collect::<Result<Vec<_>, _>>()?;
+            if let Some(width) = *self.saved_width.lock() {
+                edited.iter_mut().for_each(|me| me.config.width = Some(width));
+            }
             self.config.lock().mes = edited;
             self.saved.lock().mes = Some(mes.to_vec());
         }
@@ -97,6 +107,6 @@ fn edited_me(me: &MeEdit, old_mes: &[MeSpec]) -> Result<MeSpec, String> {
         Some(was) => old_mes.iter().find(|spec| spec.name == *was).ok_or(format!("there is no ME {} any more", was))?.clone(),
         None => MeSpec { name: me.name.clone(), config: Default::default(), routes: vec![] },
     };
-    let config = MeConfig { width: me.width.map(|w| w as i32), height: me.height.map(|h| h as i32), dsks: me.dsks.map(|k| k as usize), frame_rate: me.frame_rate };
+    let config = MeConfig { width: me.width, height: me.height, dsks: me.dsks, frame_rate: me.frame_rate };
     Ok(MeSpec { routes: old.routes.into_iter().map(|route| route.with_me(&me.name)).collect(), config, name: me.name.clone() })
 }

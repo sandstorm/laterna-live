@@ -11,6 +11,7 @@ use laterna_core::api::me_view::MeView;
 use laterna_show_mixing::Brightness;
 use laterna_core::show::catalog::Scene;
 use laterna_core::show::config::{MeConfig, MeSpec};
+use laterna_core::show::routing::me_edit::{DskCount, PictureSide};
 use laterna_core::show::state::PerFrame;
 
 use crate::outputs::Outputs;
@@ -30,7 +31,7 @@ use super::timeline_keys::TimelineKey;
 /// else 1920x1080. The outputs scale what they get, so none of them needs it.
 fn frame_size(config: &MeConfig, mut of_outputs: impl Iterator<Item = (i32, i32)>) -> (i32, i32) {
     let (width, height) = of_outputs.next().unwrap_or((1920, 1080));
-    (config.width.unwrap_or(width), config.height.unwrap_or(height))
+    (config.width.map_or(width, PictureSide::pixels), config.height.map_or(height, PictureSide::pixels))
 }
 
 /// Frames in a row an ME may crash in before it stops.
@@ -118,7 +119,7 @@ impl Me {
         let health = Health::new(&gl);
         let multiview = MultiviewTiles::new(&gl.gl, (width, height), health.progress())?;
         let pacing = Pacing::new(settings.clock, settings.clock_role, settings.frame_rate, outputs.frame_rate(), settings.vsync);
-        let dsks = spec.config.dsks.unwrap_or(2);
+        let dsks = spec.config.dsks.unwrap_or(DskCount::USUAL).get();
         let mut me = Me {
             program: Program::new(settings.transition_rate),
             dsks: (0..dsks).map(|_| Dsk::default()).collect(),

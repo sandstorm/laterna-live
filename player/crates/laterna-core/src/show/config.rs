@@ -8,6 +8,7 @@ use std::path::PathBuf;
 use laterna_algo_frametime::FrameRate;
 
 use laterna_show_types::ids::{MeName, MAX_DSKS};
+use crate::show::routing::me_edit::{DskCount, PictureSide};
 use crate::show::routing::route::{Route, Shown};
 use crate::show::settings::AutoRestart;
 use crate::show::routing::surface::Surface;
@@ -28,8 +29,8 @@ pub struct ShowMes {
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct ShowMe {
-    pub name: String,
-    pub dsks: Option<usize>,
+    pub name: MeName,
+    pub dsks: Option<DskCount>,
     #[cfg_attr(feature = "ts", ts(as = "Option<f64>"))]
     pub frame_rate: Option<FrameRate>,
 }
@@ -113,11 +114,11 @@ pub struct NewGroup {
 /// An ME's settings; unset: from the outputs / the show.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct MeConfig {
-    pub width: Option<i32>,
-    pub height: Option<i32>,
+    pub width: Option<PictureSide>,
+    pub height: Option<PictureSide>,
     pub frame_rate: Option<FrameRate>,
-    /// its DSKs (default 2, at most MAX_DSKS)
-    pub dsks: Option<usize>,
+    /// (default `DskCount::USUAL`)
+    pub dsks: Option<DskCount>,
 }
 
 impl MeConfig {
@@ -126,14 +127,9 @@ impl MeConfig {
         fn num<T: std::str::FromStr>(f: &HashMap<String, String>, k: &str) -> Result<Option<T>, String> {
             f.get(k).map(|v| v.parse().map_err(|_| format!("bad {}: {}", k, v))).transpose()
         }
-        let c = MeConfig { width: num(f, "width")?, height: num(f, "height")?, frame_rate: num(f, "frameRate")?, dsks: num(f, "dsks")? };
-        if c.dsks.is_some_and(|k| k > MAX_DSKS) {
-            return Err(format!("dsks: at most {}", MAX_DSKS));
-        }
-        if c.width.is_some_and(|w| w <= 0) || c.height.is_some_and(|h| h <= 0) {
-            return Err("width and height are positive".into());
-        }
-        Ok(c)
+        let side = |k: &str| num(f, k)?.map(|pixels| PictureSide::new(pixels).ok_or("width and height are positive".to_string())).transpose();
+        let dsks = num(f, "dsks")?.map(|count| DskCount::new(count).ok_or(format!("dsks: at most {}", MAX_DSKS))).transpose()?;
+        Ok(MeConfig { width: side("width")?, height: side("height")?, frame_rate: num(f, "frameRate")?, dsks })
     }
 }
 

@@ -8,7 +8,7 @@ use laterna_show_timeline::TimelineCommand;
 use laterna_core::api::command::{Command, NewTimeline, OutputCommand, RouteAnswer, RouteRequest, WizardRequest, ShowCommand, SceneCommand};
 use laterna_show_mixing::{Automix, Brightness, DskCommand, MeCommand, Take, TransitionRate};
 use laterna_show_music::{MusicCommand, MusicTransport};
-use laterna_core::show::routing::me_edit::MeEdit;
+use laterna_core::show::routing::me_edit::{DskCount, MeEdit, PictureSide};
 use laterna_show_types::ids::{BankId, DskId, MeId, MeName, PresetSlot, SceneId};
 use laterna_core::api::answer::{Answered, RequestId};
 use laterna_core::api::handle::SwitcherHandle;
@@ -31,12 +31,12 @@ use crate::testing::{grouped_show, pair_show, pixel_if_drawn, recorded, recordin
 use super::{Config, Ports, Switcher};
 
 pub(super) fn me(name: &str) -> MeSpec {
-    MeSpec { name: name.into(), config: MeConfig { width: Some(32), height: Some(18), dsks: Some(2), ..Default::default() }, routes: vec![] }
+    MeSpec { name: name.into(), config: MeConfig { width: PictureSide::new(32), height: PictureSide::new(18), dsks: DskCount::new(2), ..Default::default() }, routes: vec![] }
 }
 
 /// An ME as Setup saves it.
-fn edit(was: Option<&str>, name: &str, width: u32, height: u32, dsks: Option<u32>) -> MeEdit {
-    MeEdit { was: was.map(MeName::from), name: name.into(), width: Some(width), height: Some(height), dsks, frame_rate: None }
+fn edit(was: Option<&str>, name: &str, width: i32, height: i32, dsks: Option<usize>) -> MeEdit {
+    MeEdit { was: was.map(MeName::from), name: name.into(), width: PictureSide::new(width), height: PictureSide::new(height), dsks: dsks.and_then(DskCount::new), frame_rate: None }
 }
 
 /// A switcher of one ME "A" over the test show, its config kept in memory.

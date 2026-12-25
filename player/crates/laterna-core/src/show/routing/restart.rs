@@ -93,6 +93,7 @@ fn moves_full_screen(now: &[Route], route: &Route) -> bool {
 mod tests {
     use super::*;
     use crate::show::routing::display::DisplayId;
+    use crate::show::routing::me_edit::{DskCount, PictureSide};
     use crate::show::routing::output_window::{OutputWindow, WindowId};
     use crate::show::routing::route::{Feed, OutputName, Shown};
     use crate::show::routing::section::Section;
@@ -138,7 +139,7 @@ mod tests {
 
     #[test]
     fn only_other_settings_of_one_me_restart_it_alone() {
-        let me = |name: &str, dsks: u8| MeEdit { was: Some(name.into()), name: name.into(), width: None, height: None, dsks: Some(dsks.into()), frame_rate: None };
+        let me = |name: &str, dsks: usize| MeEdit { was: Some(name.into()), name: name.into(), width: None, height: None, dsks: DskCount::new(dsks), frame_rate: None };
         let (now, asked) = ([me("STAGE", 2), me("LED", 0)], [me("STAGE", 2), me("LED", 1)]);
         assert_eq!(Restart::of(Drastic::Mes, &now, Some(&asked)), Restart::Me(MeId(1)));
         assert_eq!(Restart::of(Drastic::DeckLink, &now, Some(&asked)), Restart::Show, "a card too");
@@ -149,7 +150,7 @@ mod tests {
 
     #[test]
     fn one_me_starts_again_alone() {
-        let me = |was: Option<&str>, name: &str, width: u32| MeEdit { was: was.map(|was| was.into()), name: name.into(), width: Some(width), height: Some(256), dsks: None, frame_rate: None };
+        let me = |was: Option<&str>, name: &str, width: i32| MeEdit { was: was.map(|was| was.into()), name: name.into(), width: PictureSide::new(width), height: PictureSide::new(256), dsks: None, frame_rate: None };
         let now = [me(Some("STAGE"), "STAGE", 1920), me(Some("LED"), "LED", 768)];
         assert_eq!(one_changed(&now, &now), None);
         assert_eq!(one_changed(&now, &[now[0].clone(), me(Some("LED"), "WALL", 1024)]), Some(1));

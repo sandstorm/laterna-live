@@ -54,7 +54,7 @@ pub(super) fn save_routes(file: &Path, routes: &[Route], surfaces: &[Surface]) -
 /// kept as show.json.before. Returns the renamed MEs (old, new).
 pub(super) fn save_for_restart(file: &Path, routes: &[Route], surfaces: &[Surface], frame_rate: Option<FrameRate>, mes: Option<&[MeEdit]>) -> Result<Vec<(MeName, MeName)>, String> {
     let show = read_json(file)?;
-    let (mut show, renamed) = mes.map_or(Ok((show.clone(), vec![])), |mes| edit_mes(&show, &json!(mes)))?;
+    let (mut show, renamed) = mes.map_or(Ok((show.clone(), vec![])), |mes| edit_mes(&show, mes))?;
     put_routes(&mut show, routes, surfaces);
     if let Some(frame_rate) = frame_rate {
         // (a whole number as one, 50, else as people write it, 59.94)

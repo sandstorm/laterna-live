@@ -8,7 +8,7 @@ use laterna_base_gl::{self as gl, OffscreenGlContext};
 use laterna_core::api::answer::RequestId;
 use laterna_core::api::command::{Command, InternalCommand, OutputCommand, RouteAnswer, RouteRequest, RoutingRevision};
 use laterna_show_mixing::{Brightness, MeCommand};
-use laterna_core::show::routing::me_edit::MeEdit;
+use laterna_core::show::routing::me_edit::{DskCount, MeEdit, PictureSide};
 use laterna_show_types::ids::MeId;
 use laterna_core::api::handle::SwitcherHandle;
 use laterna_core::ports::{ConfigStore, ShownWindow, Windows, WindowUse};
@@ -90,8 +90,8 @@ fn applied() -> RouteAnswer {
 }
 
 /// ME `was` with these settings from now on (None: a new one).
-fn edit(was: Option<&str>, name: &str, width: u32) -> MeEdit {
-    MeEdit { was: was.map(|was| was.into()), name: name.into(), width: Some(width), height: Some(18), dsks: Some(2), frame_rate: None }
+fn edit(was: Option<&str>, name: &str, width: i32) -> MeEdit {
+    MeEdit { was: was.map(|was| was.into()), name: name.into(), width: PictureSide::new(width), height: PictureSide::new(18), dsks: DskCount::new(2), frame_rate: None }
 }
 
 /// The operator applies what waited: the routing, for these MEs.
@@ -357,7 +357,8 @@ fn an_me_that_does_not_start_goes_back() {
     let h = sw.handle();
     let routes = vec![of_a(window(2)), floating()];
     assert_eq!(ask(&h, live(routes.clone())), applied());
-    let huge = apply(vec![Route::program(Sink::Window(window(2)), &"WALL".into()), floating()], vec![edit(Some("A"), "WALL", 10_000_000)]);
+    saved.set_saved_width(PictureSide::new(10_000_000));
+    let huge = apply(vec![Route::program(Sink::Window(window(2)), &"WALL".into()), floating()], vec![edit(Some("A"), "WALL", 64)]);
     let refused = ask(&h, huge);
     assert!(refused.error.unwrap().contains("all is as before") && !refused.partly);
     assert_eq!((sw.ending(), sw.mes()[0].name.as_str(), h.snapshot().outputs.routes.clone()), (None, "A", routes));

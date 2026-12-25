@@ -7,6 +7,7 @@ use std::sync::Arc;
 use laterna_core::api::command::{RouteAnswer, RouteRequest};
 use laterna_core::ports::ConfigStore;
 use laterna_show_types::ids::MeName;
+use laterna_core::show::routing::me_edit::{self, FRAME_RATES};
 use laterna_core::show::routing::restart::Drastic;
 use laterna_core::show::routing::route::{self, Route};
 use laterna_core::show::routing::surface::{self, Surface};
@@ -44,9 +45,10 @@ impl Routing {
 /// Checks a routing request against the show as it is: its MEs (the asked for, if it has some), its routes `now`, its frame rate, how many `displays` are
 /// connected. What of it needs a new start of the show, if anything does.
 pub fn check(request: &RouteRequest, mes: &[MeName], now: &[Route], rate: FrameRate, displays: usize) -> Result<Option<Drastic>, String> {
-    if request.frame_rate.is_some_and(|rate| !(1.0..=240.0).contains(&rate.fps())) {
+    if request.frame_rate.is_some_and(|rate| !FRAME_RATES.contains(&rate.fps())) {
         return Err("the show's frame rate is 1 to 240".into());
     }
+    request.mes.as_deref().map_or(Ok(()), me_edit::check)?;
     let asked = request.mes.as_ref().map(|mes| mes.iter().map(|me| me.name.clone()).collect::<Vec<_>>());
     let mes = asked.as_deref().unwrap_or(mes);
     route::check(&request.routes, mes)?;
@@ -118,7 +120,7 @@ pub fn apply(routing: &Routing) -> RouteAnswer {
 pub mod tests {
     use std::sync::mpsc::Sender;
 
-    use laterna_core::show::routing::me_edit::MeEdit;
+    use laterna_core::show::routing::me_edit::{MeEdit, PictureSide};
     use laterna_core::show::config::ShowConfig;
     use laterna_core::show::routing::display::DisplayId;
     use laterna_core::show::routing::output_window::{OutputWindow, WindowId};
@@ -159,7 +161,7 @@ pub mod tests {
     #[test]
     fn routes_are_checked_with_the_mes_asked_for() {
         let on = |me: &str| vec![Route::program(Sink::Syphon("x".into()), &me.into())];
-        let wall = MeEdit { was: Some("A".into()), name: "WALL".into(), width: Some(1024), height: Some(256), dsks: None, frame_rate: None };
+        let wall = MeEdit { was: Some("A".into()), name: "WALL".into(), width: PictureSide::new(1024), height: PictureSide::new(256), dsks: None, frame_rate: None };
         let check = |routes, frame_rate| check(&RouteRequest { routes, frame_rate, mes: Some(vec![wall.clone()]), ..Default::default() }, &["A".into()], &on("A"), FrameRate::per_second(50), 1);
         assert_eq!(check(on("WALL"), None), Ok(Some(Drastic::Mes)));
         assert_eq!(check(on("WALL"), Some(FrameRate::per_second(25))), Ok(Some(Drastic::FrameRate)), "more than the MEs");

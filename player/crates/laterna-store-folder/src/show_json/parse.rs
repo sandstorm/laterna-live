@@ -142,6 +142,8 @@ fn parse_reference(json: &Value, me_names: &[MeName]) -> Result<Option<Reference
 
 #[cfg(test)]
 mod tests {
+    use laterna_core::show::routing::me_edit::{DskCount, PictureSide};
+
     use super::*;
     use laterna_core::show::routing::display::DisplayId;
     use laterna_core::show::routing::output_window::{OutputWindow, WindowId};
@@ -177,9 +179,9 @@ mod tests {
         assert_eq!(s.groups.iter().map(|g| (g.name.as_str(), g.auto_restart)).collect::<Vec<_>>(), [("Backgrounds", None), ("video", Some(AutoRestart(true)))]);
         assert_eq!(s.groups[0].folder, dir.join("led"));
         let led = &s.mes[0];
-        assert_eq!((led.config.width, led.config.height), (Some(768), Some(256)));
+        assert_eq!((led.config.width, led.config.height), (PictureSide::new(768), PictureSide::new(256)));
         assert_eq!(led.routes[1].sink, Sink::Window(OutputWindow { display: Some(DisplayId(1)), full_screen: FullScreen(true), ..OutputWindow::new(WindowId(5)) }));
-        assert_eq!(s.mes[1].config.dsks, Some(3));
+        assert_eq!(s.mes[1].config.dsks, DskCount::new(3));
         assert_eq!((led.config.frame_rate, s.mes[1].config.frame_rate), (None, Some(FrameRate::new(60000, 1001))));
         assert_eq!((s.mes[0].routes.len(), s.mes[1].routes.len()), (3, 1), "each output on its ME");
     }

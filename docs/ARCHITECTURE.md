@@ -534,6 +534,9 @@ For each: what it uses and who uses it (the report), then a crate if that goes o
   (`OperatorSettings`) is apart from what the show's other parts said (`Reported`).
 - (done 2026-12-25) What a new routing restarts is decided by the server alone (`Drastic`, `Restart`); the page asks (`check`). It
   had the rule a second time (`drastic.ts`), and took each change apart into what is live and what waits.
+- (done 2026-12-25) What an ME may be (how many, name, size, DSKs, frame rate) is checked in one place, `me_edit::check`, before
+  anything is saved; its measures are `PictureSide` and `DskCount`. The page had the limits a second time (`meError`) and now
+  shows the server's answer; show.json's writer had them as JSON.
 
 ### Step 8: folders and READMEs (7.5)
 

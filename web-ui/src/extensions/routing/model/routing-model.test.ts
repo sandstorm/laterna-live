@@ -50,6 +50,19 @@ async function onSurface(key: string, input = { me: "LED", feed: "clean" }): Pro
   return id;
 }
 
+describe("an ME's settings", () => {
+  it("are asked of the show, and nothing changes", async () => {
+    reply = async () => ({ ok: false, error: "two MEs are called LED" });
+    const stage = findMe(model.draft, "STAGE")!;
+    expect(await model.meError("STAGE", { ...stage, name: "LED" })).toBe("two MEs are called LED");
+    expect(sent.at(-1)).toMatchObject({ check: true, mes: [{ was: "STAGE", name: "LED" }, { name: "LED" }] });
+    reply = async () => ({ ok: true });
+    expect(await model.meError(null, newMe(model.draft.mes))).toBeNull();
+    expect(sent.at(-1)!.mes).toHaveLength(model.draft.mes.length + 1);
+    expect([model.waiting, model.undoSteps]).toEqual([[], 0]);
+  });
+});
+
 describe("an edit", () => {
   it("goes to the show at once, and can be undone", async () => {
     model.change(WINDOW, { name: "Beamer" });

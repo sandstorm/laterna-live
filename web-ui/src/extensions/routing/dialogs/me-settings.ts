@@ -1,7 +1,7 @@
 import type { MeEdit } from "../../../generated/index.ts";
 import { openDialog } from "../../../hosts/dialog/dialog.ts";
 import { html } from "../../../hosts/dom/dom.ts";
-import { meError, newMe, USUAL_DSKS } from "../model/mes/me-edits.ts";
+import { newMe, USUAL_DSKS } from "../model/mes/me-edits.ts";
 import type { RoutingModel } from "../model/routing-model.ts";
 import "./me-settings.css";
 
@@ -35,10 +35,10 @@ export class MeSettings {
     const now = mes.find((me) => me.name === name) ?? newMe(mes);
     const others = mes.filter((me) => me !== now);
     const error = html`<div class="dialog__error"></div>`;
-    const save = (event: SubmitEvent) => {
-      event.preventDefault();
+    const save = async () => {
       const edited = editedMe(form.elements as Inputs, now);
-      const wrong = meError(edited, others);
+      const wrong = await this.#model.meError(name, edited);
+      if (!dialog.open) return;
       if (wrong !== null) return void (error.textContent = wrong);
       dialog.close();
       if (name === null) this.#model.addMe(edited);
@@ -49,7 +49,7 @@ export class MeSettings {
       this.#model.removeMe(now.name);
     };
     const remove = html`<button type="button" class="dialog__button me-settings__remove" onclick=${removeIt}>remove ME</button>`;
-    const form = html<HTMLFormElement>`<form onsubmit=${save}>
+    const form = html<HTMLFormElement>`<form onsubmit=${(event: SubmitEvent) => (event.preventDefault(), void save())}>
       <h3 class="dialog__title">${name === null ? "New ME" : `Settings of ${name}`}</h3>
       ${this.#fields(now)}
       ${error}
