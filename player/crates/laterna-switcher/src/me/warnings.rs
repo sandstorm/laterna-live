@@ -13,23 +13,26 @@ impl Me {
         self.health.crashed(error);
     }
 
-    /// What is wrong now (MeView::warnings); a scene that crashed is noted once (`SourceRegistry`) (its button's dot), one
-    /// that hangs or no longer hangs is logged.
-    pub(super) fn warnings(&mut self) -> Vec<String> {
+    /// The scenes that crashed or hang now, for `warnings`. One that crashed is noted once (`SourceRegistry`: its button's dot),
+    /// one that hangs or no longer hangs is logged.
+    pub(super) fn note_troubled_scenes(&mut self) {
         let (crashed, stuck) = self.troubled_scenes();
-        for (scene, error) in crashed.iter().filter(|(scene, _)| !self.health.noted.contains(scene)) {
+        for (scene, error) in crashed.iter().filter(|(scene, _)| !self.health.crashed_scenes.iter().any(|(noted, _)| noted == scene)) {
             self.show.reads.sources.set_note(scene, Some(error.clone()));
         }
-        self.health.noted = crashed.iter().map(|(scene, _)| scene.clone()).collect();
         for scene in stuck.iter().filter(|scene| !self.health.stuck.contains(scene)) {
             log::warn!("{}: {}: hangs (a frame takes more than 3 s; its last frame stays, cue it again for a new copy)", self.name, scene);
         }
         for scene in self.health.stuck.iter().filter(|scene| !stuck.contains(scene)) {
             log::info!("{}: {}: no longer hangs", self.name, scene);
         }
-        self.health.stuck = stuck;
+        (self.health.crashed_scenes, self.health.stuck) = (crashed, stuck);
+    }
+
+    /// What is wrong now (`MeView::warnings`): the outputs, the scenes as last noted, the ME's own crash.
+    pub(super) fn warnings(&self) -> Vec<String> {
         let mut warnings = self.outputs.warnings();
-        warnings.extend(crashed.into_iter().map(|(scene, error)| format!("{}: {}; its last frame stays, cue it again for a new copy", scene, error)));
+        warnings.extend(self.health.crashed_scenes.iter().map(|(scene, error)| format!("{}: {}; its last frame stays, cue it again for a new copy", scene, error)));
         warnings.extend(self.health.stuck.iter().map(|scene| format!("{}: hangs; its last frame stays, cue it again for a new copy", scene)));
         warnings.extend(self.health.own_crash());
         warnings

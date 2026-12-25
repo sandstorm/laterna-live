@@ -530,6 +530,8 @@ For each: what it uses and who uses it (the report), then a crate if that goes o
   a command's family is found by serde's list of its names (`names` in `command_json`).
 - (done 2026-12-25) How a source renders is one value, `SourceSettings`: the handle sets it, its thread takes it over whole. It was
   copied field by field from `SourceState` to `Renderer`.
+- (done 2026-12-25) An ME's `warnings()` only reads; `note_troubled_scenes` logs and notes. What the operator set
+  (`OperatorSettings`) is apart from what the show's other parts said (`Reported`).
 
 ### Step 8: folders and READMEs (7.5)
 

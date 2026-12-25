@@ -11,6 +11,7 @@ use super::me::Me;
 
 impl Me {
     pub(super) fn publish_view(&mut self) {
+        self.note_troubled_scenes();
         let warnings = self.warnings();
         let now = Instant::now();
         let window = self.outputs.windows().pacing().map(|window| &**window);

@@ -13,6 +13,7 @@ pub mod measure;
 mod me_slot;
 mod mes;
 mod operator;
+mod reported;
 mod output_commands;
 mod publish;
 mod routing;

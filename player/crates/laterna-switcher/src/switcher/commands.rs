@@ -233,7 +233,7 @@ impl Desk {
             ShowCommand::SetEditorReload { reload } => self.set_editor_reload(reload),
             ShowCommand::EditTimeline { scene, view } => self.operator.edit_timeline(scene, view, Instant::now()),
             ShowCommand::CloseTimeline { scene } => self.operator.close_timeline(&scene),
-            ShowCommand::SpeedEditorLights { page, lights, wheel, take } => self.operator.speed_editor.light(page, lights, wheel, take, Instant::now()),
+            ShowCommand::SpeedEditorLights { page, lights, wheel, take } => self.reported.speed_editor.light(page, lights, wheel, take, Instant::now()),
             ShowCommand::SetMode { mode } => self.set_mode(mode),
             ShowCommand::AddGroup { id, group } => {
                 let answer = self.add_group(&group);
@@ -246,10 +246,10 @@ impl Desk {
     pub(super) fn internal_command(&mut self, command: InternalCommand) {
         match command {
             InternalCommand::WindowClosed(window) => self.window_closed(window),
-            InternalCommand::Displays(displays) => self.operator.displays = displays,
-            InternalCommand::Controller(controller) => self.operator.controller = controller,
-            InternalCommand::SpeedEditor(input) => self.operator.speed_editor_input = input,
-            InternalCommand::RenderJob(job) => self.operator.render_job = job.map(std::sync::Arc::new),
+            InternalCommand::Displays(displays) => self.reported.displays = displays,
+            InternalCommand::Controller(controller) => self.reported.controller = controller,
+            InternalCommand::SpeedEditor(input) => self.reported.speed_editor_input = input,
+            InternalCommand::RenderJob(job) => self.reported.render_job = job.map(std::sync::Arc::new),
             InternalCommand::SongAdded => self.find_songs(),
             InternalCommand::LinkSongFolder(folder) => match self.state.shared().song_folders().with(folder) {
                 Ok(folders) => self.set_song_folders(folders),

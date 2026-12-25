@@ -89,7 +89,7 @@ impl Desk {
     fn free_display(&self) -> Option<DisplayId> {
         let routes = self.routing.routes.lock();
         let filled: Vec<DisplayId> = routes.iter().filter(|route| route.open).filter_map(|route| route.sink.window()?.fills()).collect();
-        (1..self.operator.displays.len()).chain([0]).map(DisplayId).find(|display| !filled.contains(display))
+        (1..self.reported.displays.len()).chain([0]).map(DisplayId).find(|display| !filled.contains(display))
     }
 
     /// The routing changed, applied and saved; not while the setup has the cards, nor to one that cannot be.

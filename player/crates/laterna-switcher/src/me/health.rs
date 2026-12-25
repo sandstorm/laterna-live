@@ -25,8 +25,8 @@ pub struct Health {
     crashed: Option<(String, Instant)>,
     /// frames in a row that crashed
     crashes: u32,
-    /// crashed scenes already noted (`SourceRegistry`)
-    pub(super) noted: Vec<SceneId>,
+    /// the scenes that crashed, and why (noted: `SourceRegistry`)
+    pub(super) crashed_scenes: Vec<(SceneId, String)>,
     /// the scenes whose frame is stuck (logged)
     pub(super) stuck: Vec<SceneId>,
     drops: Drops,
@@ -60,7 +60,7 @@ impl Health {
         Health {
             crashed: None,
             crashes: 0,
-            noted: vec![],
+            crashed_scenes: vec![],
             stuck: vec![],
             drops: Default::default(),
             skipped: 0,
@@ -179,9 +179,8 @@ impl Health {
     }
 
     /// The crash of the ME's own code, while it is shown.
-    pub(super) fn own_crash(&mut self) -> Option<String> {
-        self.crashed.take_if(|(_, when)| when.elapsed() > CRASH_SHOWN);
-        self.crashed.as_ref().map(|(error, _)| format!("the ME itself {}", error))
+    pub(super) fn own_crash(&self) -> Option<String> {
+        self.crashed.as_ref().filter(|(_, when)| when.elapsed() <= CRASH_SHOWN).map(|(error, _)| format!("the ME itself {}", error))
     }
 
     pub fn delete(&mut self) {

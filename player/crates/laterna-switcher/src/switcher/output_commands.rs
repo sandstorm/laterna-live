@@ -57,7 +57,7 @@ impl Desk {
         let mut request = routing::resolved(request, &self.routing.surfaces.lock());
         let mes = self.mes_now();
         request.mes = request.mes.filter(|asked| *asked != mes);
-        let drastic = match routing::check(&request, &self.routing.mes(), &now, self.clock.frame_rate(), self.operator.displays.len()) {
+        let drastic = match routing::check(&request, &self.routing.mes(), &now, self.clock.frame_rate(), self.reported.displays.len()) {
             Ok(drastic) => drastic,
             Err(e) => return record(&self.answers, |a| a.with_route(id, refused(e))),
         };

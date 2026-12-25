@@ -33,6 +33,7 @@ use super::me_slot::MeSlot;
 use super::measure::Next;
 use super::song_finder::SongFinder;
 use super::operator::OperatorSettings;
+use super::reported::Reported;
 use super::routing::Routing;
 use super::show_clock::ShowClock;
 use super::switcher::Shared;
@@ -98,8 +99,10 @@ pub(super) struct Desk {
     pub(super) routing_revision: RoutingRevision,
     /// The open windows as the `Windows` port was last asked to show them (`follow_windows`).
     pub(super) windows: Vec<ShownWindow>,
-    /// The settings around the MEs (active ME, editor reload), the controller, the displays.
+    /// The settings around the MEs (active ME, setup mode, editor reload).
     pub(super) operator: OperatorSettings,
+    /// What the controllers, the main thread and a render last reported.
+    pub(super) reported: Reported,
     /// The MEs as show.json has them, for Setup to edit (`OutputsView::show_mes`). `None` without a show.json.
     /// Read at the start and after the MEs were saved.
     pub(super) show_mes: Option<ShowMes>,

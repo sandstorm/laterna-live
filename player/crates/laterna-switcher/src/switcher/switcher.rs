@@ -38,6 +38,7 @@ use super::desk::Desk;
 use super::automix::new_automix;
 use super::me_slot::MeSlot;
 use super::operator::OperatorSettings;
+use super::reported::Reported;
 use super::show_clock::ShowClock;
 use super::measure::{self, Measure};
 use super::routing::Routing;
@@ -121,7 +122,7 @@ impl Switcher {
         }
         let routing = Arc::new(Routing { presenters, routes: Arc::new(Mutex::new(routes)), surfaces: Arc::new(Mutex::new(config.surfaces.clone())), applying: Default::default(), config: ports.config.clone(), wizard: ports.wizard, setup: Default::default() });
         let main_thread_frames = Arc::new(AtomicU64::new(0));
-        let operator = OperatorSettings { active_me: MeId(0), mode: Default::default(), editor_reload: config.editor_reload, edited_timeline: None, controller: Default::default(), displays: vec![], render_job: None, speed_editor_input: Default::default(), speed_editor: Default::default() };
+        let operator = OperatorSettings { active_me: MeId(0), mode: Default::default(), editor_reload: config.editor_reload, edited_timeline: None };
         let timelines = Timelines::new(ports.timelines.clone());
         let music = Music::new(state.shared().music().clone(), songs.clone());
         let song_finder = SongFinder::start(ports.timelines.clone(), songs.clone(), LOOK_AGAIN);
@@ -130,6 +131,7 @@ impl Switcher {
             show_mes: ports.config.as_ref().and_then(|config| config.mes()),
             clock: ShowClock::new(config.frame_rate, clock.clone(), leader, clock_thread),
             operator,
+            reported: Reported::default(),
             config,
             ports,
             catalog,
